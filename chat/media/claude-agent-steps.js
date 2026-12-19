@@ -4,16 +4,16 @@
 
 'use strict';
 /*
- * On a Claude Code page, the steps of a subagent are drawn while the turn that waits for it runs, as the Claude Code
+ * On a Claude Code page, the steps of a subagent are drawn while the turn waiting on it is running, as the Claude Code
  * panel's new look draws a subagent's own messages: in the log in the order they come, after the rows of the model's
- * reply that made the calls, since a subagent's messages come once the reply's calls have all come. So the steps of all
- * the subagents of one reply are drawn together, in the order they came, under the reply's last Agent call's row
- * (chat.js paintAgentSteps, paintAll()), and none under the others. Each step is a row on the log's line. A message has
- * the reply's look and a grey dot. A call has a dot for its state, the head the panel gives the call's row
- * (claude-call-head.js: a file's name as a link, then what follows it and its folder in grey, or the call's words), and
- * the body the panel gives the same call's row in the main conversation, shown open (bodyOf(),
- * claude-agent-steps.css): a command's box with the command and its output, a tool's fields and result, or a search's
- * words at the right. The steps are not shown:
+ * reply that made the calls, since a subagent's messages arrive only after all of the reply's calls. So the steps of
+ * all the subagents of one reply are drawn together, in the order they came, under the row of the reply's last Agent
+ * call (chat.js paintAgentSteps, paintAll()), and none under the others. Each step is a row on the log's line. A
+ * message has the reply's look and a grey dot. A call has a dot for its state, then the head the panel's row for that
+ * call has (claude-call-head.js: a file's name as a link, then what follows it and its folder in grey, or the call's
+ * words), then, open, the body that row has in the main conversation (bodyOf(), claude-agent-steps.css): a command's
+ * box with the command and its output, a tool's fields and result, or a search's words at the right. The steps are not
+ * shown:
  *
  *   - for a subagent that runs in the background, whose messages the panel shows only in the subagent's details on the
  *     agent map;
@@ -42,8 +42,8 @@
  *   paintAll(entry, members, d)
  *                              the same for the steps of several subagents together (merged()), `members` being
  *                              [{ child, background }]; with none to draw the box is hidden.
- *   merged(members)            those steps in the order they came: { entries, dropped }, or null for none.
- *   bodyOf(step, d)            what a call step's row has besides its head: { end, exit, box }.
+ *   merged(members)            the steps merged into one list: { entries, dropped }, or null for none.
+ *   bodyOf(step, d)            the parts of a call step's row other than its head: { end, exit, box }.
  *   readWords(result, input)   the text at the right of a Read's row.
  *
  * The parts without a DOM can be required by the tests; the page loads the file as window.ClaudeAgentSteps before
@@ -88,7 +88,7 @@
   const lineCount = (s) => s.split('\n').filter((l) => l.trim() !== '').length;
 
   /* The text at the right of a Read's row, as the panel's ReadLineCount: Empty file where the program notes the file is
-     empty, the range read ("lines 10-14") where the read returned as many lines as its `limit` asked for, else ''. */
+     empty, the range read ("lines 10-14") when the read returned the full `limit` of lines, else ''. */
   function readWords(result, input) {
     if (EMPTY_FILE.test(result)) return 'Empty file';
     const first = Number((NUMBERED.exec(result) || [])[1]);
@@ -101,7 +101,7 @@
     return n > 0 && n === Number(input.limit) ? (n === 1 ? `line ${first}` : `lines ${first}-${first + n - 1}`) : '';
   }
 
-  /* What the box of call step `e` shows of its result `result`: for a call that failed, what d.shown(e) gives where the
+  /* The part of `result` that the box of call step `e` shows: for a call that failed, what d.shown(e) gives where the
      page gives it (none of the program's own sentence for a call the user stopped or declined, as the panel's box
      leaves it out), else the result. */
   function shownOf(e, d, result) {
@@ -132,9 +132,9 @@
     const sign = SHELLS[name];
     if (sign) {
       const command = typeof input.command === 'string' ? input.command : '';
-      /* A command that failed with an exit code (d.exit(e): { word, failed, out }) also has `exit`, what the row says at
-         its right in place of the word for how the call ended, and its box the output without that code's line, as
-         the panel writes the code at the row's end alone. */
+      /* A command that failed with an exit code also has `exit` (from d.exit(e): { word, failed, out }), what the row
+         says at its right in place of the word for how the call ended, and its box the output without that code's line,
+         as the panel writes the code at the row's end alone. */
       const code = failed && typeof d.exit === 'function' ? d.exit(e) : null;
       const exit = code && code.word ? { word: String(code.word), failed: code.failed !== false } : null;
       const out = exit && typeof code.out === 'string' ? code.out.replace(/\s+$/, '') : shownOf(e, d, result);
@@ -194,26 +194,26 @@
     } else if (h.words) head.append(make('span', 'step-words', h.words));
   }
 
-  /* The words for how a call ended that are a failure's, drawn in the error ink (claude-agent-steps.css step-end). */
+  /* End words that mean the call failed, drawn in the error ink (claude-agent-steps.css step-end). */
   const FAILED_END = /^Failed\b/;
-  /* A call that ended without failing, one the user stopped, declined or interrupted (its end a word that is not a
-     failure's, or its exit code one that names no failure), is marked step-halted: its dot is the ring the panel draws
-     for such a call, not the red dot of one that failed (claude-agent-steps.css). */
+  /* A call that ended without failing, one the user stopped, declined or interrupted (its end word is not a failure's,
+     or its exit code is not a failure), is marked step-halted: its dot is the ring the panel draws for such a call, not
+     the red dot of one that failed (claude-agent-steps.css). */
   const halted = (e, exit) => e.state === 'error' && (exit ? exit.failed === false : !!e.end && !FAILED_END.test(String(e.end)));
   function stepRow(doc, e, d, open) {
     const make = (tag, cls, text) => { const n = doc.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
     if (e.kind === 'tool') {
       const state = `state-${e.state === 'error' ? 'error' : e.state === 'running' ? 'running' : 'done'}`;
       const h = typeof d.head === 'function' ? d.head(e) : null;
-      /* On a Claude Code page, where d.head gives the panel's heads, the row does not fold: its head, then its body at
-         its right or in a box under it (bodyOf()). */
+      /* On a Claude Code page, where d.head supplies the panel's row heads, the row does not fold: it shows the head,
+         then the body at its right or in a box under it (bodyOf()). */
       if (h) {
         const row = make('div', `agent-step step-call step-whole ${state}`);
         const head = make('div', 'step-head');
         headInto(head, h, make);
         const body = bodyOf(e, d);
-        /* A command that failed with an exit code ends with that code in the error pill of the main conversation's
-           command rows (chat.css .exit-code), or the word for how it ended by it, in place of Failed. */
+        /* A command with an exit code shows exit.word in place of Failed: in the error pill of the main conversation's
+           command rows (chat.css .exit-code) when the code names a failure, as plain words otherwise. */
         if (body.exit) head.append(make('span', body.exit.failed ? 'step-exit exit-code' : 'step-said', body.exit.word));
         else if (e.state === 'error' && e.end) head.append(make('span', `step-end${FAILED_END.test(String(e.end)) ? ' failed' : ''}`, String(e.end)));
         else if (body.end) head.append(make('span', 'step-said', body.end));
@@ -278,9 +278,9 @@
   }
 
   /* The steps of the subagents `members` ([{ child, background }]) to draw together, in the order they came among the
-     conversation's subagents (each step's `n`, src/ui/view-model.js childStep; one without it after those with it, in
-     the members' order), the steps of each as steps() gives them, and how many were dropped from the start of their
-     lists; null for none. */
+     conversation's subagents (each step's `n`, src/ui/view-model.js childStep; steps without an `n` come last, in the
+     members' order), the steps of each as steps() gives them, and how many were dropped from the start of their lists;
+     null for none. */
   function merged(members) {
     const all = [];
     let dropped = 0;

@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * Tests for messages that wait to be written at all (src/engines/claude/conversation.js waitToWrite()): the agent's
- * sendWait event says why, head().sendWait keeps it until an event with no reason clears it, and the page draws it as a
- * line over the held rows. While the old program's turn holds them, the line has Switch now, which the panel passes on
- * to the agent's switchNow(). And the panel's send: it saves the edited files first for a limited time, and a
- * conversation that keeps its sends (the conversation host's) is given the message's operation id and the save to run
- * once it has kept the message; a message reported as never having reached the host goes back to the box. Events are
- * made up.
+ * Tests for messages held back before they are written to the program (src/engines/claude/conversation.js
+ * waitToWrite()). The agent's sendWait event gives the reason, head().sendWait holds it until an event without a
+ * reason clears it, and the page shows it in a line above the held rows. While the old program's turn holds the
+ * messages, that line offers Switch now, which the panel hands to the agent's switchNow(). The panel's send saves the
+ * edited files first, waiting a limited time. A conversation that keeps its own sends, as the conversation host's do,
+ * gets the message's operation id and the save to run once it has kept the message. A message reported as never
+ * reaching the host goes back to the box. Events are made up.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -40,7 +40,7 @@ test('a sendWait event is kept in head().sendWait until one with no reason clear
   assert.equal(vm.head(s).sendWait, null, 'an unknown reason says nothing');
 });
 
-test('the page draws the line over the held rows in the queue-paused line\'s style', () => {
+test('the page draws the line above the held rows like the queue-paused line', () => {
   const at = PAGE.indexOf('function sendWaitLine(w)');
   assert.ok(at > 0);
   const fn = PAGE.slice(at, PAGE.indexOf('\n  }\n', at));
@@ -59,7 +59,7 @@ function setup(conversation, more = {}) {
   return { vscode, panel, chat };
 }
 
-test('the panel shows why messages wait and passes Switch now on to the agent', async () => {
+test('the panel shows the reason and hands Switch now to the agent', async () => {
   const c = createFakeConversation({ turns: [] });
   c.engine = 'claude';
   const calls = [];

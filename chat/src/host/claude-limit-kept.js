@@ -4,24 +4,24 @@
 
 'use strict';
 /*
- * The usage warnings over a Claude Code page's message box (media/claude-banners.js) that the user closed, kept for the
- * account on this computer, so that a warning closed in one conversation does not show in the others, after a reload
- * and after VS Code is quit and opened again, until the window it warns of resets, as Claude Code's panel keeps them.
- * They are kept in a file of the chat pages' folder (paths.js root()), as the auto mode lines are
- * (claude-mode-line-kept.js), so that every window and every VS Code on this computer reads the same record: a page's
- * own storage is the page's, and does not always last (see there).
+ * The usage warnings over a Claude Code page's message box (media/claude-banners.js) that the user closed, kept per
+ * account on this computer as Claude Code's panel keeps them. A warning closed in one conversation stays hidden in the
+ * others, across reloads and restarts of VS Code, until the usage window it warns of resets.
+ * They are kept in a file in the chat pages' folder (paths.js root()), like the auto mode lines
+ * (claude-mode-line-kept.js), so that all windows and VS Code instances on this computer read the same record. A page's
+ * own storage does not always last (claude-mode-line-kept.js says why).
  *
  * The file holds { closed: ["<account> <warning>", ...] }: <account> is accountOf(), <warning> the page's key of the
  * warning, "<five_hour|seven_day>:<reset time in epoch seconds>:<early|late>" (KEY). An entry is dropped once its
- * reset time has passed, and only the newest KEPT are kept.
+ * reset time has passed, and at most KEPT entries, the newest, are kept.
  *
  *   fileOf(root?)                     the file's path
  *   accountOf(email, org, machine)    the account's name in the file, a hash of the three as Claude Code's panel names
- *                                     it: '' without an email, whose warnings are not kept
+ *                                     it: '' without an email, and then no warning is kept
  *   closedFor(file, account, now)     the warnings closed for `account` whose window has not reset, oldest first; none
  *                                     for a file that is missing or not of this shape
- *   close(file, account, key, now)    keeps `key` closed for `account`; returns closedFor() after it. Throws when the
- *                                     file cannot be written
+ *   close(file, account, key, now)    keeps `key` closed for `account` and returns closedFor()'s result. Throws when
+ *                                     the file cannot be written
  */
 const crypto = require('crypto');
 const fs = require('fs');

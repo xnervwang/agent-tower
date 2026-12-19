@@ -8,10 +8,10 @@
  * Focus view with a reply between two runs of calls (lib/claude-focus-text.js). Before the last command's result it
  * waits for the step's `gate=<name>` gate (t7-bg-kit.js), so that the step can read the page while that command runs.
  *
- * `[turn:claude-focus-text] notice gate=<name>` instead runs one command in the background (FOCUS.watch) and answers
- * with one short line (FOCUS.started). Once that turn has ended and the step has opened the gate, the command's task
- * ends, as Claude Code reports a background command that finished between two turns: its task_notification, the
- * notice's record in the transcript, then a result with no turns (num_turns 0).
+ * `[turn:claude-focus-text] notice gate=<name>` instead starts one background command (FOCUS.watch) and replies with
+ * one short line (FOCUS.started). After that turn has ended and the step has opened the gate, the command's task ends
+ * the way Claude Code reports a background command finishing between turns: a task_notification, the notice's record
+ * in the transcript, then a result with num_turns 0.
  */
 const fs = require('fs');
 const path = require('path');

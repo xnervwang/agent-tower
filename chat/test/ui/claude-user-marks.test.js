@@ -202,15 +202,15 @@ test("the first line of your words keeps 20px free at its right for Fork or rewi
     'content: ""; float: right; width: 20px; height: 1lh; height: calc(var(--vscode-chat-font-size, 13px) + 11px);', 'as high as a chip beside the attachments');
 });
 
-test('with the list of your messages open, that room is at the first line\'s left, where the button then is, the time and the words after it', () => {
+test('with the list of your messages open, the room moves to the first line\'s left', () => {
   const OPEN = 'body.outline-open:not([data-agent="Codex"]) .msg.user:not(.peer) .user-box';
   for (const sel of [`${OPEN} > .user-att[hidden] + .fold > .fold-clip::before`, `${OPEN} > .user-att:not([hidden])::before`]) {
     assert.strictEqual(decls(sel).replace(/\s+/g, ' ').trim(), 'float: left;', sel);
-    /* After the rules it overrides, and as specific as they are with the list's class on the body. */
-    assert.ok(CSS.indexOf(sel) > CSS.indexOf(sel.replace('body.outline-open:not', 'body:not')), `${sel} comes after the room at the right`);
+    /* These come after the rules they override, and the list's class on the body makes them as specific. */
+    assert.ok(CSS.indexOf(sel) > CSS.indexOf(sel.replace('body.outline-open:not', 'body:not')), `${sel} is placed after the right-side rule`);
   }
-  /* The time floats at the first line's left too (chat.css .msg.user .meta), after the room, which comes first in the
-     box (::before). */
+  /* The time floats left as well (chat.css .msg.user .meta). The room is the box's ::before, so the time comes
+     after it. */
   assert.match(fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8'), /\n\.msg\.user \.meta \{\n {2}float: left;/);
 });
 

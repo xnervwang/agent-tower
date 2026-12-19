@@ -60,7 +60,7 @@ async function run(t) {
   try {
     await c.send('[turn:claude-row-dot]');
     const ended = await c.ended(ROWS.done);
-    check(!!ended, 'the turn of seven commands ends: one silent, one failed, one declined, one stopped, one refused, one interrupted and one left running', ended && ended.log.slice(-400));
+    check(!!ended, 'the turn ends after its seven commands (silent, failed, declined, stopped, refused, interrupted and left running)', ended && ended.log.slice(-400));
     common.drewCleanly(check, ended, 'the rows and their dots');
     const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= NEAR;
     const NONE = 'rgba(0, 0, 0, 0)';
@@ -97,7 +97,7 @@ async function run(t) {
           { dot: d, fill });
       }
       const stopLine = row(ROWS.interrupted.description);
-      check(!!stopLine && stopLine.words === '', `${name}: the command whose only result is the stop line shows no word at its end`, stopLine && { words: stopLine.words, classes: stopLine.classes });
+      check(!!stopLine && stopLine.words === '', `${name}: a command whose only result is the stop line has no word at the row's end`, stopLine && { words: stopLine.words, classes: stopLine.classes });
 
       const hc = tag.startsWith('high-contrast');
       const opts = { features: ['claude-row-dot'], part: common.EDITOR,

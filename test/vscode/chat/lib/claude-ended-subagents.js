@@ -115,9 +115,8 @@ async function run(t) {
     check(await c.send(`[turn:claude-ended-subagents] List the expense files, then wait in the background.`), 'the message goes to the stand-in program', await now());
     const left = await when((r) => r.status === 'idle' && r.log.includes(RUN.closing) && r.shown && r.label === '1 task', 60000);
     check(!!left, 'the turn ends with its subagent finished and a command left in the background: the pill says "1 task"', left || await now());
-    // The conversation's lines of task ends: none, neither the subagent's nor that of the command it ran itself.
     check(!!left && JSON.stringify(left.ends) === JSON.stringify([]),
-      `the conversation has no line of a task's end: none for the subagent the turn waited for, as the Claude Code panel draws none, and none for its own command “${RUN.own.description}”`, left && left.ends);
+      `no task-end line is drawn for the subagent the turn waited for (the Claude Code panel draws none) or for its command “${RUN.own.description}”`, left && left.ends);
     await shot('claude-ended-subagents-06-lines', { features: ['claude-subagent-end-lines'], part: kit.EDITOR,
       expect: `A Claude Code chat tab in a dark theme after a turn that ran a subagent: the subagent's row "Agent ${RUN.agent.description}", the command "Wait in the background" started in the background and the reply "${RUN.closing}"; under the box a pill "1 task". Not: a line "Agent “${RUN.agent.description}” Finished", a line "Command “${RUN.own.description}” Finished" or any other line of a task's end.` });
 

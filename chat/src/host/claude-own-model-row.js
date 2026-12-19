@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * The row of the model a Claude Code conversation chose, which its page's model list keeps after the program's list
- * drops it, as Claude Code's panel keeps its session's own model row. While the list has a row for the choice and the
- * choice is held on a running program (conversation.js pickHeldBy), that row is remembered, locked when it was one of
- * the models the account cannot use. A later list with no row for the choice gets it back (after the models on offer,
- * or after the locked ones if it was locked) while the choice, the run of the program that holds it and the account the
- * list is for stay the same. Nothing is remembered for a choice of Default, and the row is forgotten when the program
- * ends or another run starts.
+ * When the program's model list drops the model a Claude Code conversation chose, the page's model list still shows a
+ * row for it, as Claude Code's panel keeps its session's own model row. While the list has a row for the choice and the
+ * choice is held on a running program (conversation.js pickHeldBy), that row is remembered, marked locked if the
+ * account cannot use that model. A later list without a row for the choice gets the remembered row back, placed after
+ * the models on offer, or after the locked models for a locked row. This lasts while the choice, the run of the program
+ * that holds it and the account the list is for stay the same. Nothing is remembered for a choice of Default, and the
+ * row is forgotten when the program ends or another run starts.
  *
  *   rowFor(rows, selection)   the row of `rows` (page rows, { id: 'claude/<value>', resolvedModel }) that names the
  *                             choice `selection` (a 'claude/<value>' id), as the panel finds it: Default for none; else
@@ -21,7 +21,7 @@
  *                             or null.
  *                             `kept` is what keep() last gave, or null
  *
- * It is pure, so the host and its tests call it the same way.
+ * Both functions are pure.
  */
 const PROVIDER = 'claude/';
 

@@ -207,8 +207,8 @@ body[data-agent="Claude Code"] .agent-report-icon {
 body[data-agent="Claude Code"] .tool.agent-row > .agent-times {
   display: none;
 }
-/* The line under a background subagent's row that says how it is (claude-running-rows.js bgLine()) is heard, not drawn,
-   as the panel's: the row's right end shows it already. */
+/* The status line under a background subagent's row (claude-running-rows.js bgLine()) is heard, not drawn, as the
+   panel's: the row's right end shows it already. */
 body[data-agent="Claude Code"] .tool.agent-row > .agent-line {
   position: absolute;
   width: 1px;

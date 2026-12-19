@@ -11,9 +11,9 @@
  * beside the scrollbar, except on a page 400px wide or narrower (media/rail-peek.js RAIL_NARROW), whose column has the
  * panel's margins. The rail stands at the scrollbar's left and 4px over the topmost open request; where it has no room
  * there it is hidden while the request waits. On the narrow page it stands over the column's right end and is drawn
- * only while it is in use; while the list of your messages is open, which keeps it drawn, the column keeps the rail's
- * room again. The declarations are worked out here for pages of the widths the panel was measured at and held against
- * its readings.
+ * only while it is in use. While the list of your messages is open the rail stays drawn, and the column keeps the
+ * rail's room again. The declarations are worked out here for pages of the widths the panel was measured at and held
+ * against its readings.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -80,8 +80,8 @@ function length(value, pct, vars) {
   return Function(`return (${js});`)();
 }
 
-/* The selectors a rule of the narrow block may give the page's room for the rail by: every Claude Code or OpenCode
-   page, or those whose list of your messages is closed. Whether such a selector applies to a page whose list is open
+/* The selectors that a rule of the narrow block may use to give the page room for the rail: every Claude Code or
+   OpenCode page, or those whose list of your messages is closed. Whether such a selector applies to a page whose list is open
    (`open`) or closed. */
 const NARROW_ROOM_SELECTORS = [PAGE, `${PAGE}:not(.outline-open)`];
 const narrowApplies = (sel, open) => sel === PAGE || (sel === `${PAGE}:not(.outline-open)` && !open);
@@ -94,7 +94,7 @@ function varsOf({ nav, sb, open = false }, W) {
   assert.ok(dock, "chat.css sets every agent's page's --dock");
   const page = decls(PAGE);
   const roomRules = NARROW_RULES.filter((x) => x.decls['--rail-room'] !== undefined);
-  assert.deepEqual(roomRules.flatMap((x) => x.selectors).filter((sel) => !NARROW_ROOM_SELECTORS.includes(sel)), [], 'the narrow block gives the room by a selector worked out here');
+  assert.deepEqual(roomRules.flatMap((x) => x.selectors).filter((sel) => !NARROW_ROOM_SELECTORS.includes(sel)), [], 'the narrow block gives the room only through the selectors listed here');
   const narrow = W <= NARROW_W ? (roomRules.find((x) => x.selectors.some((sel) => narrowApplies(sel, open))) || { decls: {} }).decls : {};
   const room = !nav ? decls(OFF)['--rail-room'] : narrow['--rail-room'] || page['--rail-room'];
   return { '--dock': dock[1], '--chat-edge': page['--chat-edge'], '--rail-room': room, '--sb': `${sb}px` };
@@ -224,7 +224,7 @@ test('a page 400px wide or narrower keeps no room for the rail, as the Claude Co
   assert.deepEqual(laidOut(300, { nav: false, sb: 10 }).column, [16, 284], 'and with the rail off the same column');
 });
 
-test('on such a page with the list of your messages open, which keeps the rail drawn, the log\'s column, the pinned message and the find bar keep the rail\'s room again and end 8px short of the rail, as on a wider page, so that it stands over none of their words; an open request is still as wide as the message box, and with the list closed the column is the panel\'s', () => {
+test('with the list of your messages open on such a page, the log\'s column, the pinned message and the find bar keep the rail\'s room and end 8px short of it, as on a wider page', () => {
   for (const W of [280, 297, 300, 360, 399, 400]) {
     for (const sb of [10, 0]) {
       const v = laidOut(W, { nav: true, sb, open: true });
@@ -239,7 +239,7 @@ test('on such a page with the list of your messages open, which keeps the rail d
   assert.deepEqual(laidOut(300, { nav: false, sb: 10, open: true }).column, [16, 284], 'with the rail off, no room for it');
 });
 
-test('as the list of your messages opens or closes, and a narrow page\'s log gains or gives back the rail\'s room so that its lines wrap again, chat.js keeps the row being read where it is, on a Claude Code or OpenCode page that is not following the log\'s end', () => {
+test('chat.js keeps the row being read in place when the list of your messages opens or closes and a narrow page\'s lines wrap again, on a Claude Code or OpenCode page that is not following the log\'s end', () => {
   const js = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
   const at = js.indexOf("document.body.classList.toggle('outline-open'");
   assert.ok(at > 0, 'chat.js marks the page while the list is open');

@@ -28,9 +28,9 @@
  *       the box out of the page, the button Collapse; answered, the box is back with its words.
  * Beside the first request over the empty box the stop button, alone at the end of the box's row, keeps 32px before it.
  * Then the turn is sent again in a tab 262px wide, where the row under the box needs fitting steps (composer-fit.js).
- * Each time the box comes back, its row has its final layout from the first frame the box is shown
- * (lib/frame-rows.js), with the steps a fit from scratch gives. The next request is opened in the box's place, the tab
- * is made 300px wide while the box is hidden, and the request is folded: the same holds at 300px.
+ * Each time the box comes back, its row is in its final layout from the box's first frame (lib/frame-rows.js), with
+ * the same steps a fresh fit gives. The next request is opened in the box's place, the tab is made 300px wide while
+ * the box is hidden, and the request is folded: the same holds at 300px.
  * The first request's card also has Down in the empty box going to its second answer; under the second, folded, the
  * command's row shows its command, as the panel's Bash row does.
  * Every length within half a pixel, or a screen pixel in a zoomed-out window, where the edges and the blocks are laid on
@@ -329,9 +329,9 @@ async function run(t) {
     check(!end.card && end.box.shown && end.box.value === '' && end.status === 'idle',
       'Esc in the empty box declines the request as Esc on its card does: the box stays empty and the turn goes on to its end', { box: end.box, status: end.status });
 
-    /* In a narrow tab, the box comes back from under a request opened in its place, once when the request is folded to
-       its title and once when it is answered. From the first frame the box is shown, its row has the layout it settles
-       on, not the one fitted while the box was hidden. */
+    /* In a narrow tab the box comes back twice from under a request opened in its place: when the request is folded to
+       its title and when it is answered. Each time the row is drawn in its settled layout as soon as the box
+       reappears, not first in the layout fitted while the box was hidden. */
     for (const name of [STATES.go, STATES.again, STATES.ask, STATES.last]) fs.rmSync(path.join(folder, name), { force: true });
     const narrowAt = await widthTo({ page, call, until }, f, NARROW[0]);
     check(!!narrowAt.width && Math.abs(narrowAt.width - NARROW[0]) <= 2, `the tab is made ${NARROW[0]}px wide`, narrowAt);
@@ -351,8 +351,9 @@ async function run(t) {
     }, MODE).catch(() => '');
     if (widest) await f.selectOption(MODE, widest).catch(() => {});
     /* Waits until the picker shows that mode and reserves no space, to within a screen pixel in a zoomed-out window,
-       where the select's width and the measured words differ by a fraction of one. Until then it can still hold the
-       space reserved for the mode shown before. The select's width and its words' measured width go with a failure. */
+       where the select's width and the measured text differ by a fraction of a pixel. Until then it can still hold the
+       space reserved for the mode shown before. A failure reports the select's width and the measured width of its
+       text. */
     const roomOf = () => f.evaluate(([sel, v]) => {
       const s = document.querySelector(sel);
       if (!s || s.value !== v) return null;
@@ -367,7 +368,7 @@ async function run(t) {
     }, [MODE, widest]).catch(() => null);
     let roomLast = null;
     const roomNow = await until(async () => { const x = await roomOf(); if (x) roomLast = x; return x && SP.near(parseFloat(x.room), 0, PX, 0) ? x : null; }, 5000, 100);
-    check(!!widest && !!roomNow, 'the mode with the longest name is picked, and its picker reserves no extra space', { widest, ...(roomNow || roomLast || {}) });
+    check(!!widest && !!roomNow, 'the longest mode name is selected, with no extra space reserved beside the picker', { widest, ...(roomNow || roomLast || {}) });
     const again = await k.send(f, log, `${TURN} once more`);
     check(again, 'the turn is sent again from the empty box', sentIn(log));
     const foldBtn = () => f.locator('.permission:not(.settled) button.perm-fold').first();
@@ -394,8 +395,8 @@ async function run(t) {
     const folds = () => backWith(() => foldBtn().click(), (y) => !!y.card && y.card.state === 'folded' && y.box.shown);
     const answers = () => backWith(() => f.locator('.permission:not(.settled) .perm-actions > button[data-decision="allowOnce"]').first().click(),
       (y) => !y.card && y.box.shown && !y.bar.covered);
-    /* The row's steps after a fit from scratch at the page's width, set off the way a change to its parts sets one
-       off. */
+    /* The row's steps after a fresh fit at the page's width, triggered the same way a change to the row's parts
+       triggers one. */
     const fittedAgain = () => f.evaluate(async () => {
       const model = document.querySelector('#tools .model-pill');
       if (model) { model.classList.add('cc-refit'); model.classList.remove('cc-refit'); }
@@ -406,14 +407,14 @@ async function run(t) {
       const breaks = FR.shapeBreaks(got.shown);
       const first = got.shown[0], last = got.shown[got.shown.length - 1];
       const fresh = await fittedAgain();
-      check(!!last && !!last.lowered && last.lowered === fresh, `${how}, at ${width}px the row under the box has the steps a fit from scratch gives at that width`,
+      check(!!last && !!last.lowered && last.lowered === fresh, `${how}, at ${width}px the row under the box has the same steps as a fresh fit`,
         { kept: last && FR.shapeOf(last), fresh });
       check(!!first && !breaks.length && FR.shapeOf(first) === FR.shapeOf(last),
-        `${how}, the row under the box has its final layout from the first frame the box is shown`,
+        `${how}, the row's layout does not change after the box's first frame back`,
         { first: first && FR.shapeOf(first), last: last && FR.shapeOf(last), breaks: breaks.slice(0, 10), frames: got.shown.length });
     };
     const firstOpen = await openIt(STATES.first);
-    check(!!firstOpen.card && firstOpen.card.state === 'opened' && !firstOpen.box.shown, `at ${NARROW[0]}px the request is opened in the box's place and the box is hidden`, firstOpen.card);
+    check(!!firstOpen.card && firstOpen.card.state === 'opened' && !firstOpen.box.shown, `at ${NARROW[0]}px the request opens in the box's place and hides the box`, firstOpen.card);
     await sameFromFirst(await folds(), NARROW[0], 'folded to its title at the width the box left at');
     await openIt(STATES.first);
     await sameFromFirst(await answers(), NARROW[0], 'answered at the width the box left at');
@@ -421,7 +422,7 @@ async function run(t) {
     const nextOpen = await openIt(STATES.second);
     check(!!nextOpen.card && nextOpen.card.state === 'opened' && !nextOpen.box.shown, 'the next request is opened in the box\'s place', nextOpen.card);
     const widened = await widthTo({ page, call, until }, f, NARROW[1]);
-    check(!!widened.width && Math.abs(widened.width - NARROW[1]) <= 2, `the tab is made ${NARROW[1]}px wide while the box is hidden`, widened);
+    check(!!widened.width && Math.abs(widened.width - NARROW[1]) <= 2, `the tab is resized to ${NARROW[1]}px while the box is hidden`, widened);
     await sameFromFirst(await folds(), NARROW[1], `folded to its title after the tab was made ${NARROW[1]}px wide meanwhile`);
     if (modeWas) await f.selectOption(MODE, modeWas).catch(() => {});
   } finally {

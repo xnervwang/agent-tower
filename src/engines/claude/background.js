@@ -639,17 +639,18 @@ function uuidOf(line) {
  * branch, a session_cron_carry attachment ({ tasks: [{ id, cron, prompt, createdAt, recurring, maxAgeMs }], ended:
  * [id] }) adds the prompts it carries: a compaction writes one with the prompts the session had then, and Claude Code's
  * panel ends a copy of a conversation (a fork, or the copy a rewind goes on in) with one whose `ended` names the
- * prompts the copy does not keep. A CronCreate call whose result's account (toolUseResult) names a job not durable adds
- * that job, and a CronDelete call cancels one; a result that is an error, or a CronCreate result with no account, does
- * nothing. A prompt that a carry on the branch names as ended is not taken up, whether it was scheduled before that
- * carry or after it. The record it resumes at is `at` when the program was started there
- * (--resume-session-at, a rewind's) and the transcript has it; else the one the last last-prompt record names
- * (leafUuid) when no record follows that one, a compaction's boundary following the record it compacted after
- * (logicalParentUuid); else the last record of the transcript that no record follows. A subagent's records
- * (isSidechain) are not on the branch.
- * [{ id, cron, prompt, recurring, durable: false, until, createdAt, maxAgeMs }]: `until` the time a CronCreate's result
- * named (0 for a carried prompt), `createdAt` when it was scheduled (its result's record's time, or the carry's), and
- * `maxAgeMs` as the result or the carry gave it, undefined when it gave none; which are still due is resumed()'s.
+ * prompts the copy does not keep. A CronCreate call adds the job its result's account (toolUseResult) names, when that
+ * job is not durable, and a CronDelete call cancels one; a result that is an error, or a CronCreate result with no
+ * account, does nothing. A prompt that a carry on the branch names as ended is not taken up, whether it was
+ * scheduled before that carry or after it. The program resumes at `at` when it was started there
+ * (--resume-session-at, which a rewind uses) and the transcript has that record. Otherwise it resumes at the record
+ * the last last-prompt record names (leafUuid), if no record follows that one; a compaction's boundary counts as
+ * following the record it compacted after (logicalParentUuid). Failing both, it resumes at the last record of the
+ * transcript that no record follows. A subagent's records (isSidechain) are not on the branch.
+ * Returns [{ id, cron, prompt, recurring, durable: false, until, createdAt, maxAgeMs }]. `until` is the time a
+ * CronCreate's result named (0 for a carried prompt). `createdAt` is when the prompt was scheduled: the time of its
+ * result's record, or of the carry. `maxAgeMs` comes from the result or the carry, undefined when neither gives one.
+ * resumed() decides which are still due.
  * Null when the transcript cannot be read. It is read JOBS_CHUNK bytes at a time, and of the records that do not
  * schedule or cancel only the uuids that chain them are kept.
  */
@@ -667,12 +668,13 @@ async function sessionJobsOf(file, { at = '' } = {}) {
 }
 
 /*
- * The prompts of its session that a program took up as it started, as its answer to initialize `answer` lists them:
- * work_in_flight.session_cron_list, [{ id, schedule, recurring, prompt, next_fire_at }], `schedule` the cron expression
- * and `next_fire_at` the time its scheduler fires the prompt next (Claude Code 2.1.351 and later; durable prompts and
- * the wake-up are not among them). { jobs: [{ id, cron, prompt, recurring, durable: false, until }] } for such a list,
- * empty or not, `until` 0 for an entry with no time; { jobs: null } for an answer without the field, as an older
- * program's is; { jobs: null, odd } for a field in a form not known here, `odd` saying how.
+ * Reads, from a program's answer to initialize `answer`, the prompts of its session that it took up as it started:
+ * work_in_flight.session_cron_list, [{ id, schedule, recurring, prompt, next_fire_at }], where `schedule` is the cron
+ * expression and `next_fire_at` the time its scheduler fires the prompt next (Claude Code 2.1.351 and later; durable
+ * prompts and the wake-up are not among them). Returns
+ * { jobs: [{ id, cron, prompt, recurring, durable: false, until }] } for such a list, empty or not, with `until` 0 for
+ * an entry with no time; { jobs: null } for an answer without the field, as an older program's is; and
+ * { jobs: null, odd } for a field in a form not known here, with `odd` describing what is wrong with it.
  */
 function listedJobs(answer) {
   const w = answer && typeof answer === 'object' ? answer.work_in_flight : undefined;
@@ -771,7 +773,6 @@ function jobsReader() {
     const branch = new Set();
     for (let u = from; u && !branch.has(u) && parents.has(u); u = parents.get(u)) branch.add(u);
     const found = new Map();
-    /* The prompts a carry on the branch names as ended, wherever on the branch they were scheduled. */
     const ended = new Set();
     for (const e of events) {
       if (!branch.has(e.at) || (e.call && !branch.has(e.call))) continue;
@@ -1184,13 +1185,12 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
       }
     },
 
-    /* The program resumed the session: `list` is sessionJobsIn()'s, the prompts of its session it takes up again from
-       the transcript, and those are its session's prompts from now on, a prompt of its session pending from before
-       that the list does not have being gone (the branch the program goes on with does not schedule it). Of the list,
-       as the program takes them up: a one-shot prompt is due at the first match of its cron expression after it was
-       scheduled, and gone once that has passed; a recurring one ends `maxAgeMs` after it was scheduled (30 days when
-       its result gave none or 0). A prompt pending from before keeps what was learnt of it. Null (no transcript read)
-       changes nothing. */
+    /* The program resumed the session. `list` is what sessionJobsIn() read from the transcript: the prompts of its
+       session that the program takes up again. One pending from before that the list lacks is dropped, because the
+       branch the program goes on with does not schedule it. A one-shot prompt of the list is due at the first match of
+       its cron expression after it was scheduled, and is gone once that time has passed; a recurring one ends
+       `maxAgeMs` after it was scheduled (30 days when its result gave none or 0). A prompt of the list that is already
+       pending is left as it was. A null list (no transcript read) changes nothing. */
     resumed(list) {
       if (!Array.isArray(list)) return;
       const at = now();
@@ -1209,11 +1209,10 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
       for (const [k, t] of timers) if (!t.durable && t.kind !== 'wakeUp' && !kept.has(k)) timers.delete(k);
     },
 
-    /* The program started and listed the prompts of its session it took up (listedJobs()'s `jobs`): those are its
-       session's prompts from now on, each due when the program says it fires next, a prompt of its session pending from
-       before that the list does not name being gone. One pending from before that the list names keeps what was learnt
-       of it (the end of a recurring one, which the list does not give). A durable prompt and the wake-up are left as
-       they are. Null (no list) changes nothing. */
+    /* The program started and listed, in listedJobs()'s `jobs`, the prompts it took up for its session; each is due
+       when the program says it fires next. One pending from before that the list does not name is dropped. One the
+       list names keeps the end time and last firing time already known for it, which the list does not give. Durable
+       prompts and the wake-up are left as they are. A null list changes nothing. */
     listed(list) {
       if (!Array.isArray(list)) return;
       const at = now();
@@ -1231,10 +1230,9 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
 
     /* The process has exited: its tasks and its wake-up are gone. What runs outside it, its detached commands and
        workers, goes on. The background commands, monitors and subagents that were still running are kept for
-       stopped(). The prompts it scheduled with CronCreate stay, durable or not: those of its session only are not
-       delivered until a program runs the session again, and the next program, which resumes the session, takes them up
-       again from the transcript (sessionJobsIn(); Claude Code 2.1.352 lists them as it starts and runs them). The
-       wake-up that program does not deliver. */
+       stopped(). The prompts it scheduled with CronCreate stay, durable or not. Those of its session only are not
+       delivered until a program resumes the session; that program takes them up again from the transcript
+       (sessionJobsIn(); Claude Code 2.1.352 lists them as it starts and runs them). It does not deliver the wake-up. */
     ended() {
       const out = [];
       running = false;
@@ -1294,7 +1292,7 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
       const due = [];
       let lock = null;
       for (const [k, t] of timers) {
-        /* A one-shot prompt of its session only whose time came while no program ran is never delivered: the program
+        /* A one-shot prompt that is not durable is never delivered if its time came while no program ran: the program
            that resumes the session leaves it out (resumed()). */
         const missed = !running && !t.durable && t.kind === 'timer' && t.until && t.until <= at;
         if (missed || (t.expiresAt && t.expiresAt <= at) || (t.kind !== 'loop' && t.until && t.until + STALE_MS < at)) { timers.delete(k); continue; }

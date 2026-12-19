@@ -9,10 +9,10 @@
  * the model schedules two one-shot prompts with CronCreate, one kept only by its session and one durable, and ends its
  * turn. The calls' results are what Claude Code 2.1.346 gives CronCreate, as src/engines/claude/background.js reads
  * them. With CLAUDE_STAND_IN_TRANSCRIPT=1, PAD_BYTES of a record the engine does not read (a file-history snapshot)
- * follow them in the transcript, so that the CronCreate calls are further than 8 MB from its end. With the words `exit`
- * the turn is an answer alone, after which the program exits by itself, as a program that ends normally. With `more`
- * the model schedules one more session-only prompt (TIMERS.extra); with `swap` it deletes that one with CronDelete
- * and schedules another (TIMERS.later), for a rewind to before that message. The ids and words are made up.
+ * follow them in the transcript, so that the CronCreate calls are further than 8 MB from its end. With `exit` the turn
+ * is only an answer, and the program then exits by itself with status 0. With `more` the model schedules one more
+ * session-only prompt (TIMERS.extra); with `swap` it deletes that one with CronDelete and schedules another
+ * (TIMERS.later), for a rewind to before that message. The ids and words are made up.
  */
 const fs = require('fs');
 const os = require('os');
@@ -26,7 +26,7 @@ const TIMERS = Object.freeze({
   durable: Object.freeze({ id: 'st-durable', prompt: 'Look at the nightly report', durable: true }),
   extra: Object.freeze({ id: 'st-extra', prompt: 'Read the release notes', durable: false }),
   later: Object.freeze({ id: 'st-later', prompt: 'Ask about the deploy', durable: false }),
-  /* The prompt the stand-in's answer to initialize lists, which no turn schedules (claude-stand-in.js
+  /* A prompt that no turn schedules; the stand-in's answer to initialize lists it (claude-stand-in.js
      CLAUDE_STAND_IN_CRON_LIST). */
   listed: Object.freeze({ id: 'st-listed', prompt: 'Water the plants', durable: false }),
   more: 'One more reminder is scheduled.',
@@ -34,7 +34,7 @@ const TIMERS = Object.freeze({
 });
 const PAD_BYTES = 9 * 1024 * 1024;
 
-/* Where the stand-in writes the transcript of session `sessionId` (claude-stand-in.js transcriptOf()). */
+/* The stand-in's transcript path for `sessionId`, as claude-stand-in.js transcriptOf() builds it. */
 const transcriptOf = (sessionId) => path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'projects',
   process.cwd().replace(/[^a-zA-Z0-9]/g, '-'), `${sessionId}.jsonl`);
 

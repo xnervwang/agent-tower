@@ -13,11 +13,11 @@
  * so the call says the same either way.
  */
 
-/* Whether event `ev` ends a call cut off by a stop while its permission request was still waiting. */
+/* Whether event `ev` is the end of a call whose turn was stopped while its permission request was still waiting. */
 const stoppedBeforeRun = (ev) => !!ev && (ev.type === 'toolResult' || ev.type === 'toolEnd') && ev.outcome === 'interrupted' && ev.beforeRun === true;
 
-/* `events` as a page draws them again: each such end becomes declined, without `beforeRun` and `cut`, and the other
-   events stay as they are. With no such end it returns `events` itself. */
+/* `events` for a page that redraws the conversation: each such end has the outcome 'declined' and loses `beforeRun`
+   and `cut`. */
 function drawnAgain(events) {
   const list = Array.isArray(events) ? events : [];
   if (!list.some(stoppedBeforeRun)) return list;
