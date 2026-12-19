@@ -6209,6 +6209,12 @@ async function main() {
     /* Each state of a Claude Code conversation pictured in Claude Code's own panel and in Agent Tower's page, joined side
        by side in <out>/cc-compare (lib/cc-compare.js): cc-compare every state once, the others the grid of one place. */
     const ccT = { page, call, check, shot, out: OUT, prepared: ccPrepared, stepsBefore: () => stepsStarted - 1 };
+    /* Undo and Redo from the keys, the Command Palette and the Edit menu in Claude Code's own panel, noted to compare
+       Agent Tower's pages with (lib/menu-undo-official.js). */
+    if (!real && step('menu-undo-official')) await require('./lib/menu-undo-official').run(ccT);
+    /* Where the focus goes as the Command Palette closes over Claude Code's own panel and over Agent Tower's Claude Code
+       and Codex pages, and the palette's Undo with the focus in Claude Code's side bar view, noted (lib/menu-undo-probe.js). */
+    if (!real && step('menu-undo-probe')) await require('./lib/menu-undo-probe').run(ccT);
     if (!real && step('cc-compare')) await ccCompare.run(ccT, 'cc-compare');
     if (!real && step('cc-compare-side')) await ccCompare.run(ccT, 'cc-compare-side');
     if (!real && step('cc-compare-mid')) await ccCompare.run(ccT, 'cc-compare-mid');
@@ -6219,12 +6225,6 @@ async function main() {
     /* Cmd+Esc to the editor and back with Claude Code's own panel open beside Agent Tower's pages: each press back goes
        to the chat page it came from (lib/claude-esc-official.js). */
     if (!real && step('claude-esc-official')) await require('./lib/claude-esc-official').run({ ...ccT, user: p.user });
-    /* Undo and Redo from the keys, the Command Palette and the Edit menu in Claude Code's own panel, noted to compare
-       Agent Tower's pages with (lib/menu-undo-official.js). */
-    if (!real && step('menu-undo-official')) await require('./lib/menu-undo-official').run(ccT);
-    /* Where the focus goes as the Command Palette closes over Claude Code's own panel and over Agent Tower's Claude Code
-       and Codex pages, and the palette's Undo with the focus in Claude Code's side bar view, noted (lib/menu-undo-probe.js). */
-    if (!real && step('menu-undo-probe')) await require('./lib/menu-undo-probe').run(ccT);
 
     /*
      * The steps on a conversation corpus (--corpus, test/vscode/lib/corpus.js), each in a VS Code of its own with Agent
