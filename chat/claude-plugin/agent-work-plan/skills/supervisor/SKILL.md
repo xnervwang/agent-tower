@@ -139,7 +139,8 @@ To pass something on to a conversation you lead:
    (step 3), add no prefix of your own.
 7. Tell the user in one line what you sent and to whom, without asking a question. If the script says it was not sent,
    say why in the same line; do not send it another way. A plain send still reaches a conversation whose agent is
-   running in Agent Tower's background process after its tab closes. If the user named a conversation that no VS Code
+   running in Agent Tower's background process after its tab closes, and no tab opens for it: the user sees the
+   message, marked as yours, when they open the conversation. If the user named a conversation that no VS Code
    window shows and its agent is not running in the background process, open it with `--resume` and the message
    (below). When the script cannot confirm whether it sent the message, check with `steward-peek.py --said` and the
    session id. Resend the message only if it is missing. Follow

@@ -13,7 +13,7 @@
  * timer wakes with every window closed still moves the others on. What a request does here:
  *
  *   send, notices      the host's deliver(): not while the conversation waits for an approval or an answer. A supervisor's
- *                      message to one no window shows has a window whose first folder is its folder show it first
+ *                      message to one no window shows goes to it here as the user's message, and no tab opens for it
  *   rename             the engine renames it
  *   close              a busy conversation only when confirmed; the tab that shows it is closed, and the conversation goes
  *                      on in the host, its turn and background work too, until the host lets go of it as of any
@@ -152,16 +152,12 @@ function createHostSupervisors(api, deps) {
     return { outcome: 'opened', reason: '', opened: true };
   }
 
-  /* A supervisor's message to a conversation no window shows: a window whose first folder is its folder shows it first,
-     so that the user sees the message and its answer. */
-  async function deliver(k, text, { show: showIt = false } = {}) {
+  /* A supervisor's message, or a notice, to a conversation the host runs: handed to it here, whether or not a window
+     shows it. One no window shows opens no tab: the user sees the message, drawn as its supervisor's, once they open
+     the conversation. */
+  async function deliver(k, text) {
     if (!ours(k)) return no('its agent does not run in the conversation host');
-    const hk = hostKey(k), p = parse(k), r = api.record(hk);
-    if (showIt && r && !(r.attached > 0)) {
-      const row = rowOf(k);
-      await showFirst(p.sourceId, p.sessionId, (row && row.cwd) || r.cwd || '', hk);
-    }
-    return api.deliver(hk, text);
+    return api.deliver(hostKey(k), text);
   }
 
   async function open(asker, folder, text, { temp = false } = {}) {

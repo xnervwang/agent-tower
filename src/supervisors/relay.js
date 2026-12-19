@@ -210,7 +210,7 @@ const introWhy = (why) => (why === 'unhanded' ? 'did not hand you over' : why ==
  *                        the user typed there in the 30 minutes before it, as its transcript shows
  *   room(key)            optional: the conversations on supervisor `key`'s full list that may give up their place (service.js roomOf)
  *   titleOf(key)         its title, or ''
- *   deliver(key, text, { show }), rename(key, title, { by, steward }), close(key, confirmed), resume(key, text),
+ *   deliver(key, text), rename(key, title, { by, steward }), close(key, confirmed), resume(key, text),
  *   open(asker, folder, text, { temp }), setModel(key, { model, effort, by }), draft(key, row, text, from),
  *   archive(asker, keys)  -> Promise of the core's results
  *   list(asker, action, target) -> { outcome, reason }: a change of the supervisor's own list (src/supervisors/view.js)
@@ -565,8 +565,10 @@ function create(deps) {
       const signed = text && ['send', 'resume', 'open', 'hand-over'].includes(action) ? table.withFrom(asker, title, body) : text;
       if (signed && ['send', 'resume', 'open', 'hand-over'].includes(action)) typed.noteTyped(deps.dir, signed, now());
       begin();
-      /* A message to a conversation no window shows opens it in one first, where its agent can do that (deps.deliver). */
-      if (action === 'send') r = await deps.deliver(to, signed, { show: true });
+      /* A message to a conversation whose agent goes on in the conversation host with no window showing it goes to
+         the host as the user's message, signed as any other, and no tab opens for it: a tab is only there to look at the
+         conversation, and the user closed it. */
+      if (action === 'send') r = await deps.deliver(to, signed);
       else if (action === 'rename') {
         const got = await deps.rename(to, text, said.why || !(req.asked === true || Number(req.saidAt) > 0) ? { by: 'supervisor', steward: asker } : { by: 'user', steward: '' });
         r = got && got.outcome === 'done' ? { outcome: 'submitted', reason: '' } : got;

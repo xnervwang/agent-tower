@@ -158,9 +158,36 @@ async function run(t) {
     await lf.fill('#input', `Use the supervise_relay tool to pass ${docsKey} this message: Reply with only the word relayed.`);
     await lf.press('#input', 'Enter');
   }
-  const relayed = await until(() => (/relayed/.test(said(D)) ? true : null), 60000);
-  const showed = relayed ? await until(() => shownHere(D), 20000) : null;
-  check(!!relayed && !!showed, 'supervise_relay passes it the message, which it answers, and a window opens its tab to show it', { relayed, showed });
+  /* What the host's conversation recorded: the message as it came, signed with its supervisor's line, and the reply to it. */
+  const RELAYED = 'Reply with only the word relayed.';
+  const heard = () => {
+    let evs = [];
+    try { evs = (((JSON.parse(fs.readFileSync(path.join(chatHome, 'fake-backend.json'), 'utf8')).sessions || {})[D] || {}).events) || []; } catch (_) { evs = []; }
+    const at = evs.findIndex((e) => e && e.type === 'userMessage' && String(e.text).endsWith(RELAYED));
+    if (at < 0) return null;
+    const reply = evs.slice(at + 1).filter((e) => e && e.type === 'text').map((e) => e.delta).join('');
+    return { first: String(evs[at].text).split('\n')[0], reply };
+  };
+  const relayed = await until(() => { const h = heard(); return h && /relayed/.test(h.reply) ? h : null; }, 60000);
+  /* A tab the relay would open comes within a second or two of the message; this waits longer than that. */
+  await sleep(5000);
+  const tabless = !(await shownHere(D)) && !(await held(D)).some((h) => h.attached > 0);
+  check(!!relayed && /^Sent by the supervisor .*Alive lead/.test(relayed.first) && tabless,
+    'supervise_relay passes it the message in the host, signed with its supervisor\'s line; it answers, and no tab of it opens', { relayed, tabless, held: await held(D) });
+  /* Opened afterwards, its page draws the message as its supervisor's, as one a page took while it was open. */
+  await call(`return vscode.commands.executeCommand("agentTower.openConversation", { sourceId: ${JSON.stringify(OC)}, sessionId: arg, title: "Alive docs" });`, D).catch(() => {});
+  const rf = (await until(() => shownHere(D), 15000)) ? await frameWith(page, '#input', 30000, D) : null;
+  const drawn = rf ? await until(() => rf.evaluate((words) => {
+    const m = [...document.querySelectorAll('#log .msg.user:not(.queued-msg)')].find((x) => ((x.querySelector('.bubble') || {}).textContent || '') === words);
+    if (!m) return null;
+    const tag = m.querySelector('.peer-tag'), name = m.querySelector('a.peer-name');
+    return { sup: m.classList.contains('peer-sup'), name: name ? name.textContent : '', tag: tag && !tag.hidden ? tag.textContent : '' };
+  }, RELAYED).catch(() => null), 20000) : null;
+  check(!!drawn && drawn.sup && drawn.name === 'Alive lead' && drawn.tag === 'supervisor \u00b7 not from you',
+    'opened afterwards, its page shows the message as the user\'s side of the turn, marked as its supervisor Alive lead\'s and not from the user', drawn);
+  await page.mouse.move(2, 450);
+  await shot('ha3-relayed-unshown', { part: EDITOR, features: ['host-alive', 'message from another conversation'],
+    expect: 'The "Alive docs" chat tab, opened after its supervisor Alive lead passed it a message while its tab was closed. Near the bottom, the message "Reply with only the word relayed." in a grey bubble under a small round purple mark, the name "Alive lead" in the link colour and "supervisor · not from you" beside it, then the reply "relayed". No error.' });
 
   // A7b. With New conversations turned on for Alive lead in the Supervisor panel, a conversation opened after it is
   //      ticked for Alive lead: the host's supervisors take a conversation in as new by when it started, which the

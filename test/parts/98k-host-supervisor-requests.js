@@ -8,8 +8,9 @@
  * stand-in for the host's moduleApi and its own call always confirmed:
  *   - resume: a conversation the host has open whose tab the user closed (no window attached) is opened in a window and
  *     given the message; one a window shows is refused, naming that window;
- *   - send: a message to a conversation no window shows has a window show it first; one shown goes straight in; the end
- *     of the turn it starts is told to the supervisor, counted from when the message reached the conversation;
+ *   - send: a message to a conversation no window shows goes to it in the host, and no window is asked to show it; one
+ *     shown goes straight in too; the end of the turn it starts is told to the supervisor, counted from when the
+ *     message reached the conversation;
  *   - open: refused while no window has the folder as its first folder, with nothing started; carried out once one has;
  *   - archive: a conversation at work, waiting for the user or running background work is left with its reason, the
  *     others go to a window;
@@ -100,9 +101,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     recs.get(`claude:${M}`).attached = 0;
     log.delivered.length = 0; log.actions.length = 0;
     const s1 = await send(M, 'Check the totals.');
-    eq([s1 && s1.outcome, log.actions.map(([n, a]) => [n, a.sessionId, a.folder]), log.delivered.map(([k, t]) => [k, t.split('\n').pop()])],
-      ['submitted', [['openHere', M, project]], [[`claude:${M}`, 'Check the totals.']]],
-      'a message to a conversation no window shows has a window whose first folder is its folder show it, then reaches it');
+    eq([s1 && s1.outcome, log.actions.map(([n, a]) => [n, a.sessionId]), log.delivered.map(([k, t]) => [k, t.split('\n').pop()]), log.attachedAt.slice(-1)],
+      ['submitted', [], [[`claude:${M}`, 'Check the totals.']], [0]],
+      'a message to a conversation no window shows reaches it in the host as it is, and no window is asked to open its tab');
     recs.get(`claude:${M}`).attached = 1;
     log.delivered.length = 0; log.actions.length = 0;
     const s2 = await send(M, 'And this.');

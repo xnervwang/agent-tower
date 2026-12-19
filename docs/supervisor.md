@@ -224,7 +224,7 @@ To start a conversation through a supervisor, you need an open VS Code window on
 
 Closing a tab, putting a suggested answer on a plan row and archiving a conversation also need an open VS Code window; without one, the background process skips the request and tells the supervisor why.
 
-A supervisor can send a message to a conversation after you close its tab. A window with the conversation's folder as its first folder reopens the tab before delivery. A request to resume a conversation opens it the same way.
+A supervisor can send a message to a conversation after you close its tab, while its agent goes on in the background process. The message goes to the conversation there as your message, and no tab opens for it: you closed the tab because you didn't want to watch it. When you open the conversation, the message is drawn as the supervisor's, with its name and `supervisor · not from you` beside it. A request to resume a conversation opens its tab in a window with the conversation's folder as its first folder.
 
 If a window already shows the conversation, the reply to a resume request names that window and refuses the request because a plain message reaches the conversation there. While the conversation waits for your approval or answer, messages from the supervisor aren't delivered, and the supervisor is told why.
 
