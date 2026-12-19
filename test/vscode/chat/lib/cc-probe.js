@@ -1188,7 +1188,8 @@ async function run(t) {
   if (!check(!!installed, 'cc-probe: Claude Code\'s own extension is installed beside Agent Tower', installed)) return;
   const trust = await t.call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
     return require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg).trusted;`, prep.folder).catch((e) => String(e));
-  check(trust === true, 'cc-probe: the folder is trusted in Claude Code\'s own record of trusted folders, so that its panel does not ask', trust);
+  const asPanel = await cc.panelTrust(t, prep.folder);
+  check(trust === true && asPanel.trusted === true, 'cc-probe: the folder Agent Tower marked trusted is trusted to Claude Code\'s own program started in it as VS Code gives it, as its panel starts it, so the panel does not ask', { trust, asPanel });
   const was = {
     channels: await t.call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.claude.channels").globalValue;').catch(() => undefined),
     theme: await t.call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;').catch(() => undefined),
