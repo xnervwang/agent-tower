@@ -4687,6 +4687,10 @@ async function main() {
     /* Claude Code's Sandbox dialog scrolling inside as the Status dialog does, 600px wide, and the keys that scroll both,
        in a dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-sandbox-scroll.js). */
     if (!real && step('claude-sandbox-scroll')) await require('./lib/claude-sandbox-scroll').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Claude Code's Permission rules dialog while Remove rule waits for the program: Removing… after the turning ring,
+       as wide as Remove rule, the row of buttons drawn busy, the dialog settled at its height, on the stand-in claude
+       program (lib/claude-busy-rings.js). */
+    if (!real && step('claude-busy-rings')) await require('./lib/claude-busy-rings').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The box for an answer of one's own on Claude Code's question card, once Other is picked, as the Claude Code panel
        draws it: its place and size, its placeholder, words, edge, ring and fill with the focus in it and elsewhere, in a
        dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-other-box.js). */
