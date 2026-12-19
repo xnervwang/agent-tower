@@ -93,3 +93,51 @@ test('drawn again, a call stopped while its request waited is declined, its tool
   assert.deepEqual(drawnAgain(events).map((e) => [e.type, e.outcome, e.cut, e.beforeRun]),
     [['toolResult', 'declined', undefined, undefined], ['toolEnd', 'declined', undefined, undefined], ['toolResult', 'interrupted', true, undefined]]);
 });
+
+/* Just enough of a document for paintAgent() (as in claude-running-rows.test.js): elements with classes, attributes,
+   children in order and a parent. */
+function fakeRow() {
+  const doc = {};
+  const make = (tag) => ({
+    tagName: tag.toUpperCase(), ownerDocument: doc, attrs: new Map(), childNodes: [], parentNode: null, hidden: false, title: '', _text: '', classes: new Set(),
+    get className() { return [...this.classes].join(' '); },
+    set className(v) { this.classes = new Set(String(v).split(/\s+/).filter(Boolean)); },
+    get classList() { const n = this; return { add: (...c) => c.forEach((x) => n.classes.add(x)), remove: (...c) => c.forEach((x) => n.classes.delete(x)), contains: (c) => n.classes.has(c),
+      toggle: (c, on) => { const v = on === undefined ? !n.classes.has(c) : !!on; if (v) n.classes.add(c); else n.classes.delete(c); return v; } }; },
+    get textContent() { return this.childNodes.length ? this.childNodes.map((c) => c.textContent).join('') : this._text; },
+    set textContent(v) { this.childNodes = []; this._text = String(v); },
+    get previousSibling() { const p = this.parentNode; if (!p) return null; const i = p.childNodes.indexOf(this); return i > 0 ? p.childNodes[i - 1] : null; },
+    setAttribute(k, v) { this.attrs.set(k, String(v)); }, getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; },
+    removeAttribute(k) { this.attrs.delete(k); }, addEventListener() {},
+    append(...kids) { for (const k of kids) { if (k.parentNode) k.parentNode.childNodes.splice(k.parentNode.childNodes.indexOf(k), 1); k.parentNode = this; this.childNodes.push(k); } },
+    after(k) { const p = this.parentNode; if (k.parentNode) k.parentNode.childNodes.splice(k.parentNode.childNodes.indexOf(k), 1); k.parentNode = p; p.childNodes.splice(p.childNodes.indexOf(this) + 1, 0, k); },
+    querySelector(sel) { const cls = sel.replace(/^\./, ''); const walk = (n) => { for (const c of n.childNodes) { if (c.classes && c.classes.has(cls)) return c; const f = walk(c); if (f) return f; } return null; }; return walk(this); },
+  });
+  doc.createElement = make;
+  doc.createElementNS = (ns, tag) => make(tag);
+  const el = make('div'); el.className = 'tool tl';
+  const head = make('div'); head.className = 'tool-head';
+  const lead = make('span'); lead.className = 'tool-lead';
+  const summary = make('span'); summary.className = 'tool-summary'; summary.textContent = 'Count the readers';
+  const state = make('span'); state.className = 'tool-state';
+  lead.append(summary);
+  head.append(lead, state);
+  el.append(head, make('div'));
+  return { el, head, summary, state };
+}
+
+test("an Agent call whose result is only the stop line says no word and nothing of its subagent's state, and keeps the icon for its transcript", () => {
+  const CR = require('../../media/claude-running-rows.js');
+  const stopped = { childId: 'toolu_fake_9', title: 'Count the readers', status: 'stopped', since: 1000, ended: 4000, entries: [], dropped: 0, last: '' };
+  const r = fakeRow();
+  CR.paintAgent(r, { name: 'Agent', state: 'error', child: stopped }, { said: '', ended: true, show: () => {} });
+  const end = r.head.querySelector('.agent-end');
+  const link = r.head.querySelector('.agent-report');
+  assert.deepEqual([end.hidden, end.textContent, link.hidden, r.el.classList.contains('agent-declined')], [true, '', false, false]);
+  const other = fakeRow();
+  CR.paintAgent(other, { name: 'Agent', state: 'error', child: stopped }, { said: '', show: () => {} });
+  assert.equal(other.head.querySelector('.agent-end').textContent, 'Stopped', 'without `ended`, the row says what the subagent was at');
+  const declined = fakeRow();
+  CR.paintAgent(declined, { name: 'Agent', state: 'error', child: stopped }, { said: 'Declined', ended: true, show: () => {} });
+  assert.deepEqual([declined.head.querySelector('.agent-report').hidden, declined.el.classList.contains('agent-declined')], [true, true], 'a declined one has no transcript to open');
+});

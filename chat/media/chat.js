@@ -12791,8 +12791,12 @@
     /* The word the row's state shows for how the call ended (P.outcomeOf), such as Declined; with it the row shows
        nothing of what the subagent was at. */
     const blocked = CL ? CL.blockOf(item) : null;
+    /* That word as the row writes it (CEW.declinedWord): none for a call whose result, with nothing said of why, is the
+       program's line for a stop, whose subagent ran; the row still shows nothing of what the subagent was at. */
+    const ended = blocked ? null : P.outcomeOf(AGENT, item);
     CLR.paintAgent(entry, item, {
-      said: blocked ? '' : (P.outcomeOf(AGENT, item) || {}).label || '',
+      said: ended ? (CEW ? CEW.declinedWord(item, ended.label) : ended.label) || '' : '',
+      ended: !!ended,
       waits: !!child && childWaits(child.childId),
       parked: !!sub && sub.parked === true,
       times: child && child.since ? `${stamp(child.since)}${child.ended ? `→${clock(child.ended)}` : ''}` : '',

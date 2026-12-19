@@ -122,8 +122,8 @@ module.exports = async ({ eq, ok, bad, tmp, wait, root }) => {
     eq(card && [card.id, card.text, card.detail.file, evs.indexOf(card) === evs.findIndex((e) => e.type === 'toolCall' && e.id === 'tu-plan') + 1],
       ['plan:tu-plan', PLAN, PLAN_FILE, true], 'ExitPlanMode\'s plan follows its call as an other event of kind plan, with the plan\'s Markdown and its file');
     const outcomes = evs.filter((e) => e.type === 'toolResult').map((e) => [e.id, e.outcome || null, e.reason || null]);
-    eq(outcomes, [['tu-plan', 'approved', null], ['tu-w', 'declined', null], ['tu-e', 'declined', 'use a smaller change'], ['tu-b', 'interrupted', null], ['tu-x', null, null], ['tu-plan2', 'kept', null]],
-      'a result says what became of the call: a plan approved or kept, a call declined (with what the user said instead) or stopped while it ran; a failure of its own says nothing more');
+    eq(outcomes, [['tu-plan', 'approved', null], ['tu-w', 'declined', null], ['tu-e', 'declined', 'use a smaller change'], ['tu-b', 'declined', null], ['tu-x', null, null], ['tu-plan2', 'kept', null]],
+      'a result says what became of the call: a plan approved or kept, a call declined (with what the user said instead), and one stopped while it ran declined as the others where the program gives no kind for it (the panel then writes nothing at its row\'s end); a failure of its own says nothing more');
   }
   {
     const m = mapper();

@@ -10,9 +10,9 @@
  *   - while the conversation runs, a turn with one Agent call that failed of itself and one the user declined: the
  *     pill under the box says "1 agent failed"; the failed call's row says Failed at its right; the declined call's
  *     row says Declined and nothing else there, and opened it shows no box of a subagent and no icon for its
- *     transcript, since it has none; a third call the user stopped says Interrupted and nothing else beside it, the
- *     icon for its transcript at the row's right after the word; the agent map lists the declined and the stopped ones
- *     as stopped, not failed;
+ *     transcript, since it has none; a third call the user stopped, whose result is only the program's line for a stop
+ *     with nothing said of why, says nothing at its right but the icon for its transcript, as the panel writes no word
+ *     for it; the agent map lists the declined and the stopped ones as stopped, not failed;
  *   - once its tab is closed and opened again, the page drawn from the transcript says the same.
  * The channel setting and the tab are put back as they were.
  */
@@ -74,8 +74,8 @@ async function run(t) {
     check(JSON.stringify(declined.words) === JSON.stringify(['Declined']) && declined.fits && !declined.icon,
       `${tag}: the declined call's row says Declined and nothing else at its right, whole, not Declined and Failed side by side, and has no icon for a transcript`, declined);
     const stopped = rowOf(r, RUN.stopping);
-    check(JSON.stringify(stopped.words) === JSON.stringify(['Interrupted']) && stopped.fits && stopped.iconAtEnd,
-      `${tag}: the stopped call's row says Interrupted and nothing else at its right, its icon after the word at the row's right`, stopped);
+    check(JSON.stringify(stopped.words) === JSON.stringify([]) && stopped.icon && stopped.iconAtEnd,
+      `${tag}: the stopped call's row, its result only the line for a stop, says no word at its right, only its icon at the row's right`, stopped);
     await c.f.evaluate((d) => { const r = [...document.querySelectorAll('#log > .tool[data-tool="Agent"]')].find((x) => x.textContent.includes(d)); if (r && !r.classList.contains('open')) r.querySelector('.tool-summary').click(); }, RUN.declined.description);
     const opened = await when((x) => { const d = rowOf(x, RUN.declined); return !!d && d.open; }, 3000) || await now();
     const d2 = rowOf(opened, RUN.declined);
@@ -97,7 +97,7 @@ async function run(t) {
     if (await checks('live')) {
       await pointerAway(page, c.f, until);
       await shot('claude-agent-declined-01-live', { features: ['claude-agent-declined'], part: kit.EDITOR,
-        expect: `A Claude Code chat tab in a dark theme after a turn with two Agent calls: a row "Agent ${RUN.failing.description}" with a red "Failed" pill at its right and its prompt and "${RUN.failed}" under it, then a row "Agent ${RUN.declined.description}" with a grey "Declined" pill at its right and nothing else beside it, then a row "Agent ${RUN.stopping.description}" with "Interrupted" and a small page icon at its right, then the reply "${RUN.closing}". Under the message box a pill with a red dot that says "1 agent failed". Not: "2 agents failed" or "3 agents failed", a "Failed" or "Stopped" pill next to "Declined" or "Interrupted", a "Failed" squeezed to one letter, a box with a dot and "Stopped" under the declined row, a page icon right after a title.` });
+        expect: `A Claude Code chat tab in a dark theme after a turn with two Agent calls: a row "Agent ${RUN.failing.description}" with a red "Failed" pill at its right and its prompt and "${RUN.failed}" under it, then a row "Agent ${RUN.declined.description}" with a grey "Declined" pill at its right and nothing else beside it, then a row "Agent ${RUN.stopping.description}" with only a small page icon at its right, then the reply "${RUN.closing}". Under the message box a pill with a red dot that says "1 agent failed". Not: "2 agents failed" or "3 agents failed", a "Failed" or "Stopped" pill next to "Declined", a word beside the page icon of "${RUN.stopping.description}", a "Failed" squeezed to one letter, a box with a dot and "Stopped" under the declined row, a page icon right after a title.` });
     }
     const uri = await call('const x = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((y) => y.input instanceof vscode.TabInputCustom && y.input.uri.path.split("/")[1] === arg); return x ? x.input.uri.toString() : "";', c.id);
     await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)); return true;', c.id).catch(() => false);
@@ -108,7 +108,7 @@ async function run(t) {
       if (await checks('opened again')) {
         await pointerAway(page, c.f, until);
         await shot('claude-agent-declined-02-reopened', { features: ['claude-agent-declined'], part: kit.EDITOR,
-          expect: `The same Claude Code conversation opened again from its transcript, in a dark theme: the row "Agent ${RUN.failing.description}" with a red "Failed" pill, the row "Agent ${RUN.declined.description}" with only a grey "Declined" pill at its right, the row "Agent ${RUN.stopping.description}" with "Interrupted" and a page icon at its right, the reply "${RUN.closing}", and under the message box "1 agent failed" by a red dot. Not: "2 agents failed" or "3 agents failed", "Declined" or "Interrupted" with "Failed" or "Stopped" beside it, a subagent box under the declined row, a page icon right after a title.` });
+          expect: `The same Claude Code conversation opened again from its transcript, in a dark theme: the row "Agent ${RUN.failing.description}" with a red "Failed" pill, the row "Agent ${RUN.declined.description}" with only a grey "Declined" pill at its right, the row "Agent ${RUN.stopping.description}" with only a page icon at its right, the reply "${RUN.closing}", and under the message box "1 agent failed" by a red dot. Not: "2 agents failed" or "3 agents failed", "Declined" with "Failed" or "Stopped" beside it, a word beside the page icon of "${RUN.stopping.description}", a subagent box under the declined row, a page icon right after a title.` });
       }
     }
   } finally {
