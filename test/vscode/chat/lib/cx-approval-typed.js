@@ -25,12 +25,15 @@
  * box's words kept or gone, and whether they reached the model as a message of their own once the turn was over;
  * `escape-again`, one command declined with Esc, then Esc pressed once more as soon as the keyboard is back in the box,
  * the model still holding its answer; `escape-twice`, one command, Esc pressed twice in one go, the second before the
- * page has had a moment of its own to give the keyboard back. For those two, what came of the second Esc is read: where
+ * page has had a moment of its own to give the keyboard back; `escape-thrice`, as escape-again with the Esc after the
+ * decline pressed twice in one go. For those three, what came of the second Esc (and the third) is read: where
  * it landed (as it went down and as it came up), whether it armed the stop button, which then shows "Esc" for two
  * seconds (looked for within one and a half), whether the turn was stopped (the codex program then drops the request
  * the model stand-in holds; waited for three seconds) or went on to its end once the model answered, where the
  * keyboard is, what the box holds and where its caret is, and whether a card or a notice came (an approval, an element
- * with the role of a dialog, a menu, a list, a tooltip or an alert, and the lines of text new in the page).
+ * with the role of a dialog, a menu, a list, a tooltip or an alert, and the lines of text new in the page). And
+ * `escape-typing`, Esc pressed twice in one go while the turn waits for the model with the words typed in the box,
+ * before any approval, the same read of what came of it; when the turn goes on, its command is allowed with Enter.
  * Each page is also read the moment the key that answers an approval has been handled (armAnswerRead): in the same
  * task as the answer, so before anything the host sends about the request, its end among it, can come in.
  * Agent Tower's suggestion of Approve for me, which would take the box's place after the third approval allowed by
@@ -70,6 +73,8 @@ const ROUNDS = Object.freeze([
   { key: 'again', message: 'Approval check once more: run the command that asks first', commands: ['echo approval-check-more'], keys: ['Enter'], again: true, done: 'Again check done.' },
   { key: 'escape-again', message: 'Approval check with Esc again: run the command that asks first', commands: ['echo approval-check-esc-again'], keys: ['Escape'], escAgain: 'after', done: 'Esc again check done.' },
   { key: 'escape-twice', message: 'Approval check with Esc twice: run the command that asks first', commands: ['echo approval-check-esc-twice'], keys: ['Escape'], escAgain: 'together', done: 'Esc twice check done.' },
+  { key: 'escape-thrice', message: 'Approval check with Esc thrice: run the command that asks first', commands: ['echo approval-check-esc-thrice'], keys: ['Escape'], escAgain: 'after', presses: 2, done: 'Esc thrice check done.' },
+  { key: 'escape-typing', message: 'Approval check with Esc while typing: run the command that asks first', commands: ['echo approval-check-esc-typing'], keys: ['Enter'], typingEsc: true, done: 'Esc typing check done.' },
 ]);
 /* Each page's message box: Codex's own composer is an editable part, Agent Tower's a text box. */
 const BOX = { official: '[contenteditable="true"], textarea', tower: '#input' };
@@ -349,9 +354,28 @@ async function turn(t, { f, read, side, r, asked, snap }) {
   check(typing.inBox && typing.boxText === TYPED && !typing.asking, `${name}: the words are typed in the box, the keyboard in it, before the approval comes`, typing);
   const before = await read(true);
   const result = { before, approvals: [] };
-  model.release();
   let stopped = false;
-  for (const [k, key] of r.keys.entries()) {
+  /* escape-typing: Esc twice in one go now, the turn waiting for the model and the words typed, no approval yet; then
+     the stop button it armed (within one and a half seconds), whether the codex program dropped the request the model
+     stand-in holds (within three), and the page. A turn it stopped takes no approval. */
+  if (r.typingEsc) {
+    const cutWas = model.dropped();
+    const was = await pageText(f);
+    result.typingArmed = await armAnswerRead(f, side, 'Escape', 2);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    const got = await answerRead(f);
+    result.typingLanded = got.landed;
+    result.typingUp = got.up;
+    result.typingMark = await until(() => f.evaluate(escMarkOf).catch(() => null), 1500);
+    result.typingSoon = await read(true);
+    result.typingCut = !!(await until(() => (model.dropped() > cutWas ? true : null), 3000));
+    result.typingAfter = await read(true);
+    result.typingText = newLines(was, await pageText(f));
+    stopped = result.typingCut;
+  }
+  model.release();
+  for (const [k, key] of (stopped ? [] : [...r.keys.entries()])) {
     /* The approval of this command: after the one before it, once the model was sent that one's output. */
     const came = await until(async () => { const x = await read(); return x.asking && (k === 0 || asked.slice(from).some((y) => y.outputs >= k)) ? x : null; }, 30000);
     if (!check(!!came, `${name}: approval ${k + 1}, of "${r.commands[k]}", shows with its Allow once`, await read())) break;
@@ -396,8 +420,8 @@ async function turn(t, { f, read, side, r, asked, snap }) {
       await until(async () => { const x = await read(); return x.inBox ? x : null; }, 3000);
       one.escAt = await read(true);
       was = await pageText(f);
-      one.escArmed = await armAnswerRead(f, side, key);
-      await page.keyboard.press(key);
+      one.escArmed = await armAnswerRead(f, side, key, r.presses || 1);
+      for (let i = 0; i < (r.presses || 1); i++) await page.keyboard.press(key);
       const second = await answerRead(f);
       one.escNow = second.now;
       one.escLanded = second.landed;
@@ -407,7 +431,7 @@ async function turn(t, { f, read, side, r, asked, snap }) {
       one.escMark = await until(() => f.evaluate(escMarkOf).catch(() => null), 1500);
       one.escSoon = await read(true);
       one.soonText = newLines(was, await pageText(f));
-      if (r.key === 'escape-again') await snap(side, 'escape-again', `${PAGES[side]} with the short conversation, after Esc declined the approval of "${r.commands[k]}" with "${TYPED}" typed, then Esc again once the keyboard was back in the message box, the model holding its next answer: the turn stopped or going on, the box with the words or not, a card or notice or none.`);
+      if (r.key === 'escape-thrice') { /* pictured as escape-again is */ } else if (r.key === 'escape-again') await snap(side, 'escape-again', `${PAGES[side]} with the short conversation, after Esc declined the approval of "${r.commands[k]}" with "${TYPED}" typed, then Esc again once the keyboard was back in the message box, the model holding its next answer: the turn stopped or going on, the box with the words or not, a card or notice or none.`);
       else await snap(side, 'escape-twice', `${PAGES[side]} with the short conversation, after Esc was pressed twice in one go with the approval of "${r.commands[k]}" waiting and "${TYPED}" typed, the model holding its next answer: the approval declined, the turn stopped or going on, the box with the words or not, a card or notice or none.`);
       one.cut = !!(await until(() => (model.dropped() > cutWas ? true : null), 3000));
       one.escAfter = await read(true);
@@ -458,6 +482,12 @@ async function turn(t, { f, read, side, r, asked, snap }) {
       + `; the moment ${one.key} was handled ${one.now ? `the keyboard was ${said(one.now)}, the box ${box(one.now)}${one.now.asking ? ', the card still showing its Allow once' : ''}` : 'nothing was read'}`
       + `${one.again ? `; Enter again with the keyboard ${said(one.againAt)} left the box ${box(one.again)}` : ''}${escaped(one)}`);
   }
+  if (r.typingEsc) {
+    console.log(`  note  ${STEP} ${side} ${r.key}: Esc twice while the turn waited, the words typed, went down ${(result.typingLanded || []).map(landed).join(' then ') || 'where it was not read'}`
+      + ` and came up ${(result.typingUp || []).map(landed).join(' then ') || 'where it was not read'}, ${result.typingMark ? `arming the stop button (${JSON.stringify(result.typingMark)})` : 'arming no stop button within one and a half seconds'}`
+      + `: the turn ${result.typingCut ? 'was stopped, the request the model held dropped' : 'was not stopped within three seconds'}, the keyboard ${said(result.typingAfter)}, the box ${box(result.typingAfter)}`
+      + `${(result.typingAfter.popups || []).length ? `, over the page ${JSON.stringify(result.typingAfter.popups)}` : ''}${result.typingText && result.typingText.length ? `, new in the page ${JSON.stringify(result.typingText)}` : ''}`);
+  }
   console.log(`  note  ${STEP} ${side} ${r.key}: ${result.stopped ? 'the turn stopped' : result.done ? 'the turn ended' : 'the turn did not end'}; then the keyboard ${said(result.end)}, the box ${box(result.end)}`
     + `${typeof result.typedWent === 'boolean' ? `; the words typed ${result.typedWent ? 'reached' : 'did not reach'} the model as a message` : ''}`);
   return result;
@@ -472,7 +502,26 @@ function compareSides(check, o, w) {
   const did = (one) => (!one.heard ? 'nothing' : one.ran ? 'allowed' : 'declined');
   for (const r of ROUNDS) {
     const oa = o[r.key].approvals, wa = w[r.key].approvals;
-    if (!check(oa.length === r.keys.length && wa.length === oa.length, `${STEP}: ${r.key}: each page showed its ${r.keys.length} approval(s)`, { official: oa.length, tower: wa.length })) continue;
+    /* Esc twice while typing (escape-typing): whether the turn stops, and the page then, as on Codex's own page; a
+       turn it stopped there takes no approval. */
+    if (r.typingEsc) {
+      const x = o[r.key], y = w[r.key];
+      const fate = (res) => (res.typingCut ? 'stops the turn' : 'leaves the turn going on');
+      const seen = (res) => ({ cut: res.typingCut, mark: res.typingMark, landed: res.typingLanded, up: res.typingUp, text: res.typingText });
+      const how = 'Esc pressed twice in one go while the turn waits for the model, the words typed in the box and no approval yet,';
+      check(fate(y) === fate(x), `${STEP}: ${r.key}: ${how} ${fate(x)}, as on Codex's own page`, { official: seen(x), tower: seen(y) });
+      check(!!y.typingMark === !!x.typingMark, `${STEP}: ${r.key}: and ${x.typingMark ? 'arms the stop button, which shows "Esc"' : 'arms no stop button'}, as on Codex's own page`, { official: seen(x), tower: seen(y) });
+      const p = x.typingAfter, q = y.typingAfter;
+      if (p && q) {
+        check(box(q) === box(p) && where(q) === where(p), `${STEP}: ${r.key}: and then the box is ${box(p)} with the keyboard ${where(p) === 'box' ? 'in it' : `at ${where(p)}`}, as on Codex's own page`, { official: p, tower: q });
+        if (p.boxShown) check(words(q) === words(p), `${STEP}: ${r.key}: and the words typed are ${words(p)} in the box then, as on Codex's own page`, { official: p.boxText, tower: q.boxText });
+        if (p.boxShown && p.caret && p.inBox) {
+          check(!!q.caret && q.caret.start === p.caret.start && q.caret.end === p.caret.end, `${STEP}: ${r.key}: and the caret is where Codex's own page has it (${p.caret.start})`, { official: p.caret, tower: q.caret });
+        }
+      }
+    }
+    const shows = r.typingEsc && o[r.key].typingCut ? 0 : r.keys.length;
+    if (!check(oa.length === shows && wa.length === oa.length, `${STEP}: ${r.key}: each page showed its ${shows} approval(s)`, { official: oa.length, tower: wa.length })) continue;
     for (const [k, x] of oa.entries()) {
       const y = wa[k];
       const at = `${STEP}: ${r.key}: approval ${k + 1}`;
@@ -505,7 +554,8 @@ function compareSides(check, o, w) {
        keyboard, the words and the caret are then and whether an approval shows, as on Codex's own page. */
     if (r.escAgain) {
       const x = oa[0], y = wa[0];
-      const how = r.escAgain === 'after' ? 'Esc pressed once more as soon as the approval is declined, the keyboard back in the box,' : 'Esc pressed twice in one go on the approval';
+      const how = r.escAgain === 'together' ? 'Esc pressed twice in one go on the approval'
+        : `Esc pressed ${r.presses === 2 ? 'twice more in one go' : 'once more'} as soon as the approval is declined, the keyboard back in the box,`;
       const fate = (one, res) => (one.cut || (!one.heard && !one.after.asking) ? 'stops the turn' : !one.heard ? 'leaves the approval waiting'
         : res.done ? 'leaves the turn going on to its end' : 'leaves the turn not ending');
       const seen = (one, res) => ({ heard: one.heard, cut: one.cut, output: one.output, done: res.done, stopped: res.stopped, landed: one.escLanded || one.landed, up: one.escUp || one.up });
