@@ -91,6 +91,11 @@
  *                 Agent Tower's Open diff once the card is hovered
  *   replies       a message a hook blocked, a reply with tables and a Mermaid chart, a turn that     C7.19 C7.20 C7.21
  *                 enters a worktree
+ *   replywidth    in the side bar 300px, then 520px wide, four replies (words alone; words and a     —
+ *                 call in one message; a thought and words in one message; a subagent's words, its
+ *                 call's row opened; stand-in-turns/cc-reply-width.js): each paragraph's line ends and
+ *                 the room its words have (replyRoom()), and what is drawn beside the first
+ *                 paragraph's lines at rest and with the pointer on it (roomBeside())
  *   clear         /clear on a conversation with history                                              C7.24
  *   btw           /btw while a turn runs                                                             C7.26
  *   subcalls      each subagent in the conversation of the subagent state opened from each page's   C1.28
@@ -138,6 +143,7 @@ const scroll = require('./cc-scroll');
 const { until, sleep } = require('./window');
 const { LIVE } = require('../helper/stand-in-turns/cc-compare');
 const TURNS = require('../helper/stand-in-turns/cc-probe');
+const REPLY_WIDTH = require('../helper/stand-in-turns/cc-reply-width');
 
 const I = cc.internals;
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
@@ -808,6 +814,102 @@ function writeFired(prep) {
   ccData.copyAs(prep.home, prep.folder, FIRED_ID, ccData.officialSideId(FIRED_ID));
   prep.sources.fired = FIRED_ID;
   prep.shapes[FIRED_ID] = ccData.shapeOf(file);
+}
+
+/* In the page: for each of `marks`, the paragraph or list item of a reply whose words start with it (the last one on
+   the page), with the right end of each of its lines (the right edge of its last word's box on that line), its own box,
+   its max-width, whether it is the first child of the reply's words, and the right end of the room those words have:
+   the content box of the element under the reply's own (Claude Code's assistant message, Agent Tower's .msg.reply or,
+   for a subagent's words, its .agent-step.step-text) that holds them; then the reply's own content box, the inner
+   right end of the log that scrolls it, the page's width and the reply's marks (its data- attributes, among them
+   Claude Code's data-says, and its classes). `advance` is the median step from one word's left edge to the next on its
+   first line. */
+function replyRoom(marks) {
+  const msgSel = '[data-testid="assistant-message"], .msg.reply, .agent-step.step-text';
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const r1 = (v) => Math.round(v * 10) / 10;
+  const inner = (e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.right - parseFloat(s.paddingRight) - parseFloat(s.borderRightWidth); };
+  const scroller = (e) => {
+    for (let x = e.parentElement; x; x = x.parentElement) {
+      if (/(auto|scroll)/.test(getComputedStyle(x).overflowY) && x.scrollHeight > x.clientHeight) return x;
+    }
+    return null;
+  };
+  const out = { view: innerWidth, items: [] };
+  for (const mark of marks) {
+    const el = [...document.querySelectorAll('p, li')].filter((e) => e.closest(msgSel) && tidy(e.textContent).startsWith(mark) && e.getClientRects().length).pop();
+    if (!el) { out.items.push({ mark, found: false }); continue; }
+    const msg = el.closest(msgSel);
+    let root = el;
+    while (root.parentElement && root.parentElement !== msg) root = root.parentElement;
+    const lines = new Map();
+    const lefts = new Map();
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      const re = /\S+/g;
+      for (let m = re.exec(n.nodeValue); m; m = re.exec(n.nodeValue)) {
+        const r = document.createRange();
+        r.setStart(n, m.index);
+        r.setEnd(n, m.index + m[0].length);
+        for (const b of r.getClientRects()) {
+          if (b.width <= 0) continue;
+          const k = Math.round(b.top + b.height / 2);
+          lines.set(k, Math.max(lines.has(k) ? lines.get(k) : -Infinity, b.right));
+          if (!lefts.has(k)) lefts.set(k, []);
+          lefts.get(k).push(b.left);
+        }
+      }
+    }
+    const keys = [...lines.keys()].sort((a, b) => a - b);
+    const ends = keys.map((k) => lines.get(k));
+    const steps = keys.length ? lefts.get(keys[0]).slice(1).map((x, i) => x - lefts.get(keys[0])[i]).filter((d) => d > 0).sort((a, b) => a - b) : [];
+    const sc = scroller(el);
+    const room = inner(root);
+    const widest = ends.length ? Math.max(...ends) : NaN;
+    out.items.push({ mark, found: true, tag: el.tagName.toLowerCase(), firstChild: el === root.firstElementChild && el.tagName === 'P',
+      lines: ends.length, ends: ends.map(r1), widest: r1(widest), room: r1(room), gap: r1(room - widest), box: r1(el.getBoundingClientRect().right),
+      maxWidth: getComputedStyle(el).maxWidth, reply: r1(inner(msg)), log: sc ? r1(sc.getBoundingClientRect().left + sc.clientLeft + sc.clientWidth) : null,
+      advance: steps.length ? r1(steps[Math.floor(steps.length / 2)]) : null,
+      says: msg.hasAttribute('data-says'), data: [...msg.attributes].map((a) => a.name).filter((n) => n.startsWith('data-')).join(' '),
+      classes: String(msg.className || '').replace(/_[A-Za-z0-9-]{6}\b/g, '').slice(0, 120) });
+  }
+  return out;
+}
+
+/* In the page: what is drawn in the room between the right end of the lines of the reply item that starts with `mark`
+   and the right end of its room (replyRoom()), on each of its lines: the elements document.elementsFromPoint() gives
+   at five points across that room, the item and the elements holding it left out, each named by its tag, its class
+   (without the panel's generated suffix), its label and its words. Empty lists: nothing but the reply there. */
+function roomBeside(mark) {
+  const msgSel = '[data-testid="assistant-message"], .msg.reply, .agent-step.step-text';
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const el = [...document.querySelectorAll('p, li')].filter((e) => e.closest(msgSel) && tidy(e.textContent).startsWith(mark) && e.getClientRects().length).pop();
+  if (!el) return { mark, found: false };
+  const msg = el.closest(msgSel);
+  let root = el;
+  while (root.parentElement && root.parentElement !== msg) root = root.parentElement;
+  const rr = root.getBoundingClientRect();
+  const s = getComputedStyle(root);
+  const right = rr.right - parseFloat(s.paddingRight) - parseFloat(s.borderRightWidth);
+  const box = el.getBoundingClientRect();
+  const lineH = parseFloat(getComputedStyle(el).lineHeight) || 20;
+  const seen = new Map();
+  const rows = [];
+  for (let y = box.top + lineH / 2; y < box.bottom; y += lineH) {
+    if (y < 0 || y > innerHeight) continue;
+    const found = [];
+    for (const x of [right - 19, right - 15, right - 10, right - 5, right - 1]) {
+      for (const e of document.elementsFromPoint(x, y)) {
+        if (e === el || e.contains(el) || el.contains(e)) continue;
+        const name = `${e.tagName.toLowerCase()}.${String(e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className || '').replace(/_[A-Za-z0-9-]{6}\b/g, '').trim().replace(/\s+/g, '.')}`
+          + `${e.getAttribute('aria-label') ? `[${e.getAttribute('aria-label')}]` : ''} ${tidy(e.textContent).slice(0, 40)}`.trim();
+        if (!found.includes(name)) found.push(name);
+        seen.set(name, (seen.get(name) || 0) + 1);
+      }
+    }
+    rows.push({ y: Math.round(y), found });
+  }
+  return { mark, found: true, right: Math.round(right * 10) / 10, lines: rows.length, rows, elements: [...seen.keys()] };
 }
 
 const PROBES = {
@@ -1714,6 +1816,41 @@ const PROBES = {
       await P.settle();
       await P.snap(name);
       if (name === 'mermaid') { await P.scrollTo('T3-END'); await P.snap('mermaid-chart'); }
+    }
+  } },
+  replywidth: { place: 'side', items: [], run: async (P) => {
+    const M = REPLY_WIDTH.MARKS;
+    const clear = () => P.t.call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
+    if (!(await P.open('empty'))) return;
+    for (const [how, last] of [['', M.three], ['call', M.after], ['think', M.thought], ['agent', M.done]]) {
+      await P.send(`[turn:cc-reply-width] ${how}`.trim());
+      if (!(await P.waitText(last, 20000))) P.note('turn not shown', { how, last });
+      await P.settle();
+    }
+    /* The subagent's words show once its call's row is opened, on both pages. */
+    const opened = await P.clickText({ text: REPLY_WIDTH.AGENT.description, up: 'button, summary, [role="button"], [aria-expanded], .call-head, .fold-head, .tool-head' }).catch(() => null);
+    P.note('subagent row opened', { opened, shown: await P.waitText(M.sub, 10000) });
+    await P.settle();
+    for (const width of [300, 520]) {
+      /* The side bar's width as dragged; a note's own `side` names the page. */
+      const bar = await I.sideWidth(P.t, width);
+      await sleep(600);
+      await P.settle();
+      P.note(`w${width} room`, { bar, ...(await P.frame.evaluate(replyRoom, Object.values(M)).catch((e) => ({ error: e.message }))) });
+      for (const [label, mark] of [['plain', M.one], ['call', M.lead], ['think', M.thought], ['sub', M.sub]]) {
+        await P.scrollTo(mark);
+        await P.t.page.mouse.move(2, 2);
+        await clear();
+        await sleep(500);
+        P.note(`w${width} ${label} beside at rest`, await P.frame.evaluate(roomBeside, mark).catch((e) => ({ error: e.message })));
+        await P.snap(`w${width}-${label}`);
+        const hit = await P.clickText({ text: mark, stay: true }, { hover: true }).catch(() => null);
+        if (hit && !hit.error) {
+          await sleep(500);
+          P.note(`w${width} ${label} beside hovered`, await P.frame.evaluate(roomBeside, mark).catch((e) => ({ error: e.message })));
+          await P.snap(`w${width}-${label}-hover`);
+        } else P.note(`w${width} ${label} not hovered`, { hit });
+      }
     }
   } },
   fired: { place: 'mid', items: [], before: async (t, prep) => { writeFired(prep); }, run: async (P) => {
