@@ -44,7 +44,7 @@
  * (handleTaskProgress): { step, tool, summary, toolUses }, each only once known. `step` is the latest message's
  * description where it differs from the task's own, else its last_tool_name, from the latest message that had one and
  * no summary; `tool` that message's last_tool_name; `summary` the latest summary, kept once one came; `toolUses` the
- * latest count. Bidirectional control characters in them are written as \uXXXX, as the panel writes them. A page words
+ * latest count. Bidirectional control characters in them are escaped as \uXXXX, as the panel does. A page words
  * them (chat/media/claude-subagent-progress.js).
  */
 const path = require('path');
@@ -55,7 +55,7 @@ const MAX_KEPT = 500;
 
 const count = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
-/* The most of a progress message's words kept; a page shows the first line of them, cut far shorter. */
+/* How many characters of a progress message's words are kept; a page shows only their first line, cut far shorter. */
 const MAX_WORDS = 2000;
 /* Bidirectional control characters, which Claude Code's panel writes as \uXXXX in a subagent's words (its We()). */
 const BIDI = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
@@ -110,10 +110,9 @@ function fieldsOf(s) {
   return out;
 }
 
-/* Takes in task_progress message `msg` for subagent `s` (whose task's own description is `s.described`: its
-   task_started's, which the program sends before any progress, else its Agent call's), as Claude Code's panel does
-   (handleTaskProgress): the step only from a message with no summary, the summary kept once one came, the count of
-   calls from each. */
+/* Takes in task_progress message `msg` for subagent `s`, as Claude Code's panel does (handleTaskProgress): a message
+   with a summary sets the summary, one without sets the step, and each sets the count of calls. `s.described` is the
+   task's own description, from task_started, which the program sends before any progress, else from its Agent call. */
 function progressed(s, msg) {
   const p = s.progress || (s.progress = { step: '', tool: '', summary: '', toolUses: 0 });
   const description = said(msg.description);

@@ -53,9 +53,9 @@
  *     replayed where the model reads it, after the tool results it came with, and goes into that turn, at the time it
  *     came; a replay seen before (its uuid) is not given again;
  *   - a scheduled prompt that fires (scheduled) comes as a command_lifecycle message with a wakeup_source and no text:
- *     its prompt is the one of the record the program writes of it in the transcript as it starts on it, read back
- *     from the transcript's end (onStarted()), or, until that is there, the one the CronCreate or ScheduleWakeup call
- *     that set it gave, found by what fired;
+ *     its prompt comes from the record the program writes to the transcript when it starts on that prompt, read back
+ *     from the transcript's end (onStarted()); until that record is there, it is the prompt the CronCreate or
+ *     ScheduleWakeup call that set it gave, found by what fired;
  *   - a background task that ended (task-notification) comes as a task_notification system message, and the program
  *     takes it up later like a message of its own: in the next model call of a turn that runs, or in a turn of its own
  *     once none runs. Its userMessage, the text noticeText() makes, waits for that. One the program takes up and
@@ -244,16 +244,16 @@ function fetchedOf(text, meta, resultMeta) {
  * ExitPlanMode, { outcome: 'approved' } once the plan is accepted and { outcome: 'kept' } (with `reason`) when the model
  * is told to go on planning. null for any other result. `meta` is the program's own account of the call
  * (tool_use_result), which for the first two is REJECTED; `entry` is the program's entry for the result in
- * tool_result_meta (resultMetaOf(), transcriptResultMeta()). What is known of whether a refused call ran says Stopped or
- * Interrupted for it in place of this (ranOutcome()).
+ * tool_result_meta (resultMetaOf(), transcriptResultMeta()). Where it is known whether a refused call ran, ranOutcome()
+ * gives Stopped or Interrupted for it in place of this.
  * A declined call whose entry does not say why it did not run (no kind: a transcript an older program wrote, or a
  * transcript record that holds several results) is also `unrecorded`: Claude Code's panel then reads the result as an
- * error it has no word for, and does not say Declined at the row's end. So is any other call whose result, with no
- * kind, is one of the program's own sentences for a call that did not end on its own (UNRECORDED_ENDS: its stop line,
- * a subagent's refusal, a task's stop), a question and a plan aside: the panel writes nothing at its row's end and
- * nothing in its box, a change's row Stopped or Not applied (media/claude-end-words.js declinedWord). A call stopped
+ * error it has no word for, and does not say Declined at the row's end. So is any other call but a question or a plan
+ * whose result, with no kind, is one of the program's sentences for a call that was cut short (UNRECORDED_ENDS: its
+ * stop line, a subagent's refusal, a task's stop): the panel writes nothing at its row's end and nothing in its box,
+ * and a change's row says Stopped or Not applied (media/claude-end-words.js declinedWord). A call stopped
  * while it ran is only interrupted where it has a kind.
- * By the kind of why a call other than ExitPlanMode did not run (call-end.js rowKind()), as the panel says Stopped,
+ * By the reason a call other than ExitPlanMode did not run (call-end.js rowKind()), as the panel says Stopped,
  * Declined or Blocked whatever its result's words: interrupted, cancelled or left unanswered is { outcome:
  * 'interrupted' }; a refusal of a permission rule's request that the user withdrew (result Aborted) is that too, one
  * the user answered no to (permission_decision source user_reject, no reason_type) or whose result is one of the
@@ -285,8 +285,8 @@ function resultOutcome(text, { isError = false, meta = null, tool = '', entry = 
   return { outcome: 'declined', ...said, ...(kind ? {} : { unrecorded: true }) };
 }
 const ASK_TOOL = 'AskUserQuestion';
-/* The program's own sentences for a call that did not end on its own, other than its refusals (DECLINED_HEAD): its
-   line for a call the user's stop ended, a subagent's call the user turned down, an action the user turned down, and
+/* The program's sentences for a call that was cut short, other than its refusals (DECLINED_HEAD): its line for a
+   call the user's stop ended, a subagent's call the user turned down, an action the user turned down, and
    the call of a task that was stopped before it ran or while it ran. */
 const UNRECORDED_ENDS = new Set(['[Request interrupted by user for tool use]', SUBAGENT_REFUSED,
   'The user doesn\'t want to take this action right now. STOP what you are doing and wait for the user to tell you how to proceed.',
@@ -297,9 +297,9 @@ const UNRECORDED_ENDS = new Set(['[Request interrupted by user for tool use]', S
 const OWN_WORDS = new Set([ASK_TOOL, PLAN_TOOL]);
 
 /*
- * The outcome of call `id` of tool `tool` of the conversation's own, by what `runs` (call-end.js createCallRuns()) knows
- * of whether it and the calls of its reply ran, as the panel says it in place of what its kind and words make of it
- * (resultOutcome()): { outcome: 'interrupted' } for one cancelled with another (Stopped), { outcome: 'interrupted', cut:
+ * The outcome of a call the conversation itself made (`id`, of tool `tool`), from what `runs` (call-end.js
+ * createCallRuns()) knows of whether it and the calls of its reply ran, which the panel shows instead of the outcome
+ * its kind and words give (resultOutcome()): { outcome: 'interrupted' } for one cancelled with another (Stopped), { outcome: 'interrupted', cut:
  * true } for one that may have run (Interrupted); null for neither, and for a question and a plan. While the
  * conversation runs (`live`), a cut call the program says was stopped while its request still waited (call_ended
  * stopped_before_run in `entry`) carries `beforeRun` too: the transcript then says it never ran, so a page that draws
@@ -335,14 +335,8 @@ function resultMetaOf(list, id) {
 
 /*
  * The same entry made from a transcript record `r` that holds one tool result, as the program's own history reader
- * makes it: the transcript keeps why the call did not run as toolDenialKind, that it never ran as toolDenialBeforeRun
- * (before_run, as Claude Code's panel reads it from the transcript), how it ended as toolCallEnded, the remedy as
- * toolResultRemedy, the invalid input as toolInputInvalid, a file tool's refusal as toolResultFileRefusal, a plugin's
- * rewrite as toolResultRewritten and what changed the input the call ran with as executedInput (inputChangedOf()), and
- * what refused the call as the program says it live (refused_by, refusedByOf()); a refusal the program decided
- * (permissionDecision with decision reject) as permission_decision { decision, source, reason_type }, the parts of a
- * result written for the model alone as toolResultForClaude (for_claude, forClaudeTextsOf()), and the kind of a call
- * whose request got no answer as unanswered (unansweredEntry()). null when the record says none of these.
+ * makes it from the record's fields below; before_run is read as Claude Code's panel reads it from the transcript, and
+ * refused_by names what refused the call as the program says it live. null when the record says none of these.
  */
 function transcriptResultMeta(r) {
   const rec = r && typeof r === 'object' ? r : {};
@@ -369,7 +363,8 @@ function transcriptResultMeta(r) {
 }
 
 /* The parts of a result written for the model alone as a transcript keeps them (toolResultForClaude), as the panel
-   takes them: one to FOR_CLAUDE_MOST texts, each of one to FOR_CLAUDE_CHARS characters; null for anything else. */
+   takes them: 1 to FOR_CLAUDE_MOST non-empty texts of at most FOR_CLAUDE_CHARS characters each; null for anything
+   else. */
 const FOR_CLAUDE_MOST = 16;
 const FOR_CLAUDE_CHARS = 2000;
 function forClaudeTextsOf(v) {
@@ -476,11 +471,13 @@ function rowEndOf({ tool = '', text = '', isError = false, entry = null, account
   }
   return out;
 }
-/* The longest of the program's words in its account of a call that rowEndOf() reads. */
+/* rowEndOf() takes a string of the program's account of a call only up to this many characters; a longer one counts
+   as none. */
 const ACCOUNT_WORDS_MOST = 500;
 
 /* The program's entry for a result (`entry`) as the panel reads it for a message or transcript record `m` that says the
-   request of its calls got no answer (call-end.js unansweredOf()): its kind 'unanswered', where it has a kind. */
+   request of its calls got no answer (call-end.js unansweredOf()): with its kind replaced by 'unanswered' when it has
+   one. */
 function unansweredEntry(entry, m) {
   const e = entry && typeof entry === 'object' ? entry : null;
   const kind = e && (e.non_execution_kind || e.stop_kind === 'user-rejected');
@@ -859,7 +856,7 @@ function firedWords(rec) {
  * command's) when it is there; else one written before `from` that nothing answered before the prompt fired at `at`,
  * as the program writes the record as it starts on the prompt, its reply possibly before the engine reads that it
  * fired; else the first written after `from` of `source`. One in `taken` (shown for an earlier prompt) or written more
- * than a minute before `at` is none. null when none.
+ * than a minute before `at` does not count. null when there is none.
  */
 function firedRecordIn(buf, start, { from, source, uuid, at, taken }) {
   let before = null;
@@ -890,9 +887,9 @@ function firedRecordIn(buf, start, { from, source, uuid, at, taken }) {
   }
   return before || after;
 }
-/* How far before the transcript's end, when a scheduled prompt fires, its record is looked for, and how much after
-   that at most; how many times, each once the transcript has grown, while the turn the prompt began runs; and how long
-   before the prompt fired a record of it can have been written. */
+/* Where a fired scheduled prompt's record is looked for: from FIRED_BEFORE bytes before the transcript's end when it
+   fired to at most FIRED_AFTER after that, at most FIRED_TRIES times (each after the transcript has grown, while the
+   turn the prompt began runs). A record written more than FIRED_STALE_MS before the prompt fired is not its. */
 const FIRED_BEFORE = 128 << 10;
 const FIRED_AFTER = 1 << 20;
 const FIRED_TRIES = 6;
@@ -1494,7 +1491,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     } catch (_) { return null; } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch (_) { /* closed */ } }
   };
   /* The words of fired prompt `p` from its record, once the transcript holds it: the prompt's userMessage again, under
-     its id, which takes the place of the one given, when the words differ from those it gave. Each prompt is looked for
+     the same id, replacing the one sent earlier when its words differ. Each prompt is looked for
      again only once the transcript has grown, at most FIRED_TRIES times, and not after the turn it began has ended
      (`last`). Returns whether it is done with. */
   const refill = (p, out, last = false) => {
@@ -1515,8 +1512,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     if (readFired.size > 200) readFired.delete(readFired.values().next().value);
     return firedWords(rec);
   };
-  /* What the scheduled prompts that fired still wait for is looked for, after a message of the program's (`ended`: the
-     result that ends a turn, after which none is). */
+  /* Looks again for the records of fired scheduled prompts whose words are still missing, after a message of the
+     program's (`ended`: the result that ends a turn, after which they are not looked for again). */
   const refillAll = (out, ended = false) => {
     if (!unread.length) return;
     unread = unread.filter((p) => !refill(p, out, ended));
@@ -1723,16 +1720,15 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       const id = String(b.tool_use_id || '');
       const ev = { type: 'toolResult', id, content: resultText(b.content), isError: b.is_error === true, at };
       Object.assign(ev, inBlocksOf(toolNames.get(id) || '', b.content));
-      /* The program's entry for the result, its kind unanswered where the message says the request got no answer. */
+      /* The program's entry for the result, marked unanswered when the message says nobody answered the request. */
       const entry = unansweredEntry(resultMetaOf(msg.tool_result_meta, id), msg);
       if (!msg.parent_tool_use_id) {
         const base = resultOutcome(ev.content, { isError: ev.isError, meta: results.length === 1 ? msg.tool_use_result : null, tool: toolNames.get(id) || '', entry });
-        /* What is known of whether it and the calls of its reply ran says how it ended, where it says (ranOutcome()). */
+        /* Where it is known whether it and the calls of its reply ran, ranOutcome() says how it ended. */
         const ran = ev.isError ? ranOutcome(runs, id, toolNames.get(id) || '', entry, { live: true }) : null;
         const how = ran || base;
         if (how) Object.assign(ev, how);
         if (runs.tracked(id)) { ranSent.set(id, { base, tool: toolNames.get(id) || '', entry, sent: JSON.stringify(how) }); if (ranSent.size > 500) ranSent.delete(ranSent.keys().next().value); }
-        /* What its row says at its end beyond the user's answer (rowEndOf()). */
         Object.assign(ev, rowEndOf({ tool: toolNames.get(id) || '', text: ev.content, isError: ev.isError, entry, account: meta, decided: !!how }));
       }
       /* A failed call whose words are for the model rather than the person (forClaudeOf()). */

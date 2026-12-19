@@ -988,7 +988,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     const signedIn = info && info.details && info.details.signIn && typeof info.details.signIn === 'object' ? info.details.signIn : null;
     return signedIn && typeof signedIn.method === 'string' ? signedIn.method : null;
   }
-  /* What of the account's commands the page was last given, the rows and the unlisted ones, and whether /feedback came
+  /* Which of the account's commands the page was last given, as rows and as unlisted ones, and whether /feedback came
      alone (accountKey), null before it asked: when that changes, it is given its commands again, the feedback part on
      a turn's start or end, when the program has said whether the organization refuses feedback. */
   let accountGiven = null;

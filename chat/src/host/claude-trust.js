@@ -19,11 +19,10 @@
  * a conversation stopped for want of that trust, with the panel's words, and once it is trusted they tell the
  * conversation, so that the agent can start the command again. A conversation that says and marks its folder's trust
  * itself (folderTrust() and trustFolder(), src/engines/claude/trust.js) is asked and told; for another folder, or a
- * conversation without those calls, the trust is read and written as the engine reads and writes its own folders
- * (src/engines/claude/trust.js folderTrust(), trustFolder()), on every system, in the config file of the environment
- * the conversation's program runs in: a channel that sets CLAUDE_CONFIG_DIR has its program read the trust there. The
- * home folder is never asked about: Claude Code keeps no answer for it. On Windows a folder is the conversation's
- * whatever the case of its letters.
+ * conversation without those calls, this file calls those trust.js functions itself, on every system, with the
+ * environment the conversation's program runs in, whose config file holds the trust: a channel that sets
+ * CLAUDE_CONFIG_DIR has its program read the trust there. The home folder is never asked about: Claude Code keeps no
+ * answer for it. On Windows a folder matches the conversation's regardless of letter case.
  *
  *   conversationEnv(conv, channels, base)   the environment conversation `conv`'s program runs in, as a window knows it
  *   untrustedFolderOf(text)          the folder a command's output says is not trusted, '' when it does not name one,
@@ -53,9 +52,9 @@ function untrustedFolderOf(text) {
 }
 
 /*
- * The environment Claude Code conversation `conv`'s program runs in, as a window knows it: `base`, the window's, with
- * the variables of its channel on top, the channel its Channel option names, else the default one (`channels()`, the
- * window's Claude Code channels, src/engines/channels.js), as the engine starts the program.
+ * The environment Claude Code conversation `conv`'s program runs in, as a window knows it: `base`, the window's, plus
+ * the variables of the channel its Channel option names, else of the default channel (`channels()`, the window's Claude
+ * Code channels, src/engines/channels.js), as the engine starts the program.
  */
 function conversationEnv(conv, channels, base = process.env) {
   let name = '';
@@ -86,7 +85,7 @@ function createClaudeTrust({ vscode, env = () => process.env, home = os.homedir(
   const windows = platform === 'win32';
   const P = windows ? path.win32 : path;
   const engine = () => engineTrust || require('../../../src/engines/claude/trust');
-  /* Whether two paths name one folder: on Windows whatever the case of their letters and their separators. */
+  /* Whether two paths name one folder; on Windows regardless of letter case and of which slash separates them. */
   const same = (a, b) => (windows ? path.win32.resolve(a).toLowerCase() === path.win32.resolve(b).toLowerCase() : path.resolve(a) === path.resolve(b));
   /* The environment the engine reads Claude Code's config in for conversation `conv`, with this home folder. */
   const engineEnv = (conv) => {

@@ -904,8 +904,8 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   const flushCompaction = () => { if (compaction) { out.push(compaction); compaction = null; } };
   /* The tool of each call, by its id, for what its result says (mapper.js resultOutcome()). */
   const tools = new Map();
-  /* Whether each refused call ran, and the calls of each reply (call-end.js createCallRuns()), and the results of the
-     refused calls it knows that of, which end as it says once every record is read. */
+  /* Whether each refused call ran, and the calls of each reply (call-end.js createCallRuns()); and the results of the
+     refused calls it tracks, whose ends are settled from it once every record is read. */
   const runs = createCallRuns({ most: Infinity });
   const refusedResults = [];
   /* The input of each WebSearch call by its id, for web-search-hits.js webSearchOf() to read with the call's result. */
@@ -1294,8 +1294,8 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   lineUp(lastAt);
   end();
   release();
-  /* Each refused call ends as what is known of whether it and the calls of its reply ran makes it, all records read
-     (mapper.js ranOutcome()), as the panel draws a conversation it read from its transcript. */
+  /* Once every record is read, each refused call ends as mapper.js ranOutcome() makes of whether it and the other calls
+     of its reply ran, as the panel draws a conversation it read from its transcript. */
   for (const { ev, tool, entry } of refusedResults) {
     const ran = ranOutcome(runs, ev.id, tool, entry);
     if (!ran) continue;
@@ -1404,8 +1404,8 @@ function settle(out, ended, { total, newest, lead, from = null, until = null, fi
 /*
  * The program's entry for the result a subagent's transcript record `r` holds alone, as Claude Code's host gives it for
  * a subagent's transcript (its getSubagentTranscript with the declined calls asked for): what the record says of the
- * call (transcriptResultMeta()), the decision that refused it kept only where the settings refused a call the user
- * turned down (permission_decision { decision 'reject', source 'config' }), and before_run only where `lastRefused`
+ * call (transcriptResultMeta()), with the refusing decision only where the settings refused a call the user turned
+ * down (permission_decision { decision 'reject', source 'config' }), and before_run only where `lastRefused`
  * says it (subagentLastRefused()). null for none.
  */
 function subagentResultMeta(r, lastRefused = '') {
