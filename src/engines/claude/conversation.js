@@ -13,9 +13,11 @@
  * ends with dispose(), when it fails, or once no window has shown the conversation for IDLE_STOP_MS while it had
  * nothing to do (setShown(), from the conversation host); the next message starts it again on the same session.
  * dispose() closes its input: a turn it runs that was not stopped (abort()) it finishes before it exits, and it is not
- * killed meanwhile; the engine's processes file then names it as let go of (processes.js letGo()), so that a window
- * that opens the conversation meanwhile follows it as it follows one an earlier window left (below), whether or not
- * the extension host or the conversation host that started it still runs.
+ * killed meanwhile, unless a permission prompt of that turn waits, which no one could answer: the program is then killed
+ * once it has refused the call, as Claude Code's own extension ends its programs as the window goes. The engine's
+ * processes file names a program left to finish as let go of (processes.js letGo()), so that a window that opens the
+ * conversation meanwhile follows it as it follows one an earlier window left (below), whether or not the extension host
+ * or the conversation host that started it still runs.
  * Before each start the conversation is looked for in other processes (sessions.js): one open in a terminal or Claude
  * Code's own panel is not started here, since two processes would write one transcript.
  *
@@ -308,6 +310,12 @@ const STOP_WAIT_MS = 10000;
 const LIVE_FORMAT = 1;
 const TAKE_OVER_MS = 60000;
 const EXIT_WAIT_MS = 3000;
+/* How long a program let go of while a permission prompt of its turn waits (stopAsked()) has, once its input closed, to
+   give the call that waited its result before it is killed anyway: the wait Claude Code's own extension gives a program
+   whose input it closed before it kills it. */
+const ASKED_STOP_MS = 2000;
+/* How long after that kill such a program is waited for at most (conv.stopping()). */
+const ASKED_EXIT_MS = 1000;
 /* While the conversation is open in another process, how often a waiting message checks again whether it still is,
    besides each time the processes that have conversations open change (catchUp()). */
 const ELSEWHERE_LOOK_MS = 3000;
@@ -321,6 +329,9 @@ const OPENING_HOLD_MS = 10 * 60 * 1000;
 const IDLE_STOP_MS = 5 * 60 * 1000;
 /* What the log says stopped a program as its conversation was let go, when dispose() is given no reason. */
 const CLOSED = 'the conversation was closed';
+/* Whether program message `msg` gives one of the calls `ids` (a Set of tool use ids) its result. */
+const answersCall = (msg, ids) => !!msg && msg.type === 'user' && !!msg.message && Array.isArray(msg.message.content)
+  && msg.message.content.some((b) => !!b && b.type === 'tool_result' && ids.has(String(b.tool_use_id || '')));
 /* How often the records of a `claude --bg` session the conversation started are read while it has not ended. */
 const JOB_CHECK_MS = 5000;
 const STDERR_KEPT = 8192;
@@ -723,6 +734,8 @@ function homeShown(folder, { home = os.homedir(), platform = process.platform, r
  *   onProcess()      optional: hears that the program started or exited, which changes whether running() is true
  *   now              for checks
  *   exitWaitMs       for checks: how long a process has to exit after stop() before it is killed, else EXIT_WAIT_MS
+ *   askedStopMs      for checks: how long a process let go of while a permission prompt waits has to answer the call
+ *                    that waited before it is killed (stopAsked()), else ASKED_STOP_MS
  *   idleStopMs       for checks: how long the program of a conversation no window shows, with nothing to do, goes on
  *                    before it is stopped (setShown), else IDLE_STOP_MS
  *   relaunchSettleMs for checks: how long a process that is to go (launchChanged) is kept once its background work has
@@ -735,6 +748,7 @@ function createConversation(opts) {
   const { ctx = {}, cwd, now = Date.now, program = async () => '', onChange = () => {} } = opts;
   const spawn = opts.spawn || (typeof ctx.spawn === 'function' ? ctx.spawn : childProcess.spawn);
   const exitWait = opts.exitWaitMs > 0 ? opts.exitWaitMs : EXIT_WAIT_MS;
+  const askedWait = opts.askedStopMs > 0 ? opts.askedStopMs : ASKED_STOP_MS;
   const idleStopMs = opts.idleStopMs > 0 ? opts.idleStopMs : IDLE_STOP_MS;
   const relaunchSettleMs = opts.relaunchSettleMs > 0 ? opts.relaunchSettleMs : RELAUNCH_SETTLE_MS;
   const switchWait = opts.switchWaitMs > 0 ? opts.switchWaitMs : SWITCH_WAIT_MS;
@@ -1703,6 +1717,7 @@ function createConversation(opts) {
     proto = createProtocol({
       output: child.output, input: child.input, offset, replay,
       onMessage: (msg) => {
+        if (askedStop && askedStop.child === child && answersCall(msg, askedStop.ids)) askedStop.kill('it gave the call that waited its result');
         if (typeof opts.onMessage === 'function') { try { opts.onMessage(msg); } catch (_) { /* the engine's own */ } }
         hear(msg);
         if (msg.type === 'auth_status' && startClock) startClock.signingIn(msg.isAuthenticating === true);
@@ -1950,6 +1965,10 @@ function createConversation(opts) {
   let ending = null;
   /* The process dispose() let go with a turn running, which finishes that turn and exits by itself. */
   let finishing = null;
+  /* The process dispose() ends because a permission prompt of its turn waited (stopAsked()): { child, ids, kill }, `ids`
+     the calls that waited, and kill(why), which kills it once; and the promise that resolves once it has exited. */
+  let askedStop = null;
+  let askedExit = null;
 
   /*
    * A conversation no window shows (setShown(false), which the conversation host calls on each change of its state)
@@ -3243,6 +3262,45 @@ function createConversation(opts) {
   };
   /* Ends the process: its input closes, and it is killed if it has not exited after the exit wait. */
   conv.stop = (reason = 'asked to stop') => endInput(reason, true);
+  /* Ends the process dispose() lets go of while a permission prompt of its turn waits (permission or plan; a question
+     the program stops the turn for by itself), as Claude Code's own extension ends its programs as the window goes,
+     answering none of the prompts that wait: its input closes, which the program takes as a refusal of each call that
+     waited, and it is killed once it has given one of them that result, or after the asked wait, so that the model does
+     not go on with a turn no one can answer. */
+  const stopAsked = (reason) => {
+    const child = proc;
+    if (!child) return;
+    const ids = new Set([...pendingAsks.values()].filter((a) => !a.isQuestion).map((a) => String(a.req.tool_use_id || '')).filter(Boolean));
+    ending = child;
+    reviewIdle();
+    stopReasons.set(child, String(reason));
+    say(`claude (pid ${child.pid}): the engine stops it: ${reason}; a permission prompt waited, so it is killed once it has refused the call`);
+    let t = null;
+    const stop = {
+      child, ids,
+      kill: (why) => {
+        if (askedStop !== stop) return;
+        askedStop = null;
+        clearTimeout(t);
+        say(`claude (pid ${child.pid}): killed, since ${why}`);
+        child.kill();
+      },
+    };
+    askedStop = stop;
+    askedExit = new Promise((resolve) => {
+      child.onExit(() => { clearTimeout(t); if (askedStop === stop) askedStop = null; resolve(); });
+      /* One that a kill does not end is not waited for long after it. */
+      const cap = setTimeout(resolve, askedWait + ASKED_EXIT_MS);
+      if (cap.unref) cap.unref();
+    });
+    child.end();
+    t = setTimeout(() => stop.kill(`it had not refused the call ${askedWait / 1000} s after its input closed`), askedWait);
+    if (t.unref) t.unref();
+  };
+  /* Resolves once the process stopAsked() ends has exited, ASKED_EXIT_MS after it was to be killed at the latest; at
+     once when there is none. The engine's dispose() waits for it, and VS Code for that as the window goes, so that the
+     extension host does not exit first and leave the program to go on with the turn. */
+  conv.stopping = () => askedExit || Promise.resolve();
   /* The engine's own stop of a process with nothing to do (quietNow()): the idle stop, and that of a process its
      channel would now start otherwise. */
   const quietStop = (reason) => endInput(reason, true, true);
@@ -3326,10 +3384,12 @@ function createConversation(opts) {
     try { opts.processes.letGo(child.pid, on); } catch (_) { /* the entry stays as it was */ }
   };
   /*
-   * A turn that runs and was not stopped is not killed: the program finishes it with its input closed and exits (a
-   * permission prompt that waits it takes as failed), while the window letting it go may take longer than the exit wait
-   * to be gone (VS Code gives its extensions up to 5 s to deactivate). A window that opens the conversation meanwhile
-   * waits for the process (begin). The engine disposes the conversation again as the window goes; that leaves it so.
+   * A turn that runs and was not stopped is not killed: the program finishes it with its input closed and exits, while
+   * the window letting it go may take longer than the exit wait to be gone (VS Code gives its extensions up to 5 s to
+   * deactivate). A window that opens the conversation meanwhile waits for the process (begin). Such a turn in which a
+   * permission prompt waits (a tool call's, or a plan's) is ended instead (stopAsked()): the program would take the
+   * prompt as refused and the model would go on without anyone to answer it. The engine disposes the conversation again
+   * as the window goes; that leaves it so.
    * Its process ends either way, so a stop launchChanged() left for the turn's end is dropped. `o.why`, when given, is
    * what the log says stopped the process (the conversation host's reason for letting the conversation go); else that
    * the conversation was closed, unless an earlier dispose() said why. A process already stopping (its input closed)
@@ -3347,7 +3407,8 @@ function createConversation(opts) {
     releaseStale();
     if (jobTimer) { clearInterval(jobTimer); jobTimer = null; }
     if (proc && proc !== finishing && proc !== ending) {
-      if (turnGoesOn()) { const child = proc; endInput(closedWhy, false); noteLetGo(child, true); } else conv.stop(closedWhy);
+      if (turnGoesOn() && [...pendingAsks.values()].some((a) => !a.isQuestion)) stopAsked(closedWhy);
+      else if (turnGoesOn()) { const child = proc; endInput(closedWhy, false); noteLetGo(child, true); } else conv.stop(closedWhy);
     }
     /* A program an earlier window left goes on unfollowed; a page that opens the conversation again follows it anew. */
     if (leftTurn) {
