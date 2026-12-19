@@ -13,8 +13,8 @@
  *   - in the Agent map (opened with /tasks), running work marked in the green of the tab marks, the conversation's row
  *     ringed in it while only work it started runs, and a subagent that finished in the success green
  *     (--cc-success-mark);
- *   - a wait for you in the tab marks' fixed red, the same in every theme: the conversation's row in the map, and the
- *     background pill's dot. The pictures show the row's dot set to the waiting one by the test.
+ *   - a wait for you in the fixed red of the tab marks, the same in every theme, on the conversation's row in the map
+ *     and on the background pill's dot. For the pictures, the test sets the row's dot to the waiting one.
  * The test adds the line, the bar and the message to the page the way the page draws them (chat.js), so that their
  * styles can be read without the program running a compaction, a plan or a command; the theme and the tab are put back
  * as they were.
@@ -125,7 +125,7 @@ function read() {
       dot.remove();
     }
   }
-  /* The pill's dot while the conversation waits for you, read with the pill's data-dot set to it for the moment. */
+  /* The pill's dot while the conversation waits for you: data-dot is set to 'waiting' just for this reading. */
   const pill = document.getElementById('background');
   const sum = pill && pill.querySelector(':scope > summary');
   if (sum) {
@@ -148,7 +148,8 @@ function read() {
   };
 }
 
-/* In the page: the conversation's row in the open map drawn with the waiting dot (`on`), for a picture, or as it was. */
+/* In the page: gives the conversation's row in the open map the waiting dot for a picture (`on`), or puts its own
+   dot back. */
 function showWaiting(on) {
   const dot = document.querySelector('#background .map-dialog .map-main .map-dot');
   if (!dot) return false;

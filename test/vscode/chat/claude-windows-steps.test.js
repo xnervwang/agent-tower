@@ -21,15 +21,15 @@
  *                            asks that it wraps at one of the widths at least
  *   the selection's path     claude-sent-selection-eye looks for the file's path in the text that went for a selection
  *                            as VS Code has it, with a lower-case drive letter on Windows, not as the run gave the folder
- *   the arrow's picture      claude-answer-arrow cuts the strip out of a picture of the whole window by its box, read
- *                            just before and just after the picture and taken only when the two agree, not from a
- *                            picture of the strip alone, which on Windows showed it 2 pixels from its box
- *   the long open's limit    claude-long-open gives Windows, whose test machine opens the conversation slower, a limit
- *                            of its own, the same share above that machine's time as Linux's, and checks the quickest
- *                            of three conversations each opened for the first time, so that what the window does once
- *                            is not counted against the open
- *   the read tab             claude-official-glyphs reads the tab while the window has the focus, putting the window in
- *                            front again whenever another program's window has taken the focus back
+ *   the arrow's screenshot   claude-answer-arrow cuts the strip out of a screenshot of the whole window, using the
+ *                            strip's box read just before and just after it and only when the two readings agree; a
+ *                            screenshot of the strip alone came out 2 pixels off its box on Windows
+ *   the long open's limit    claude-long-open gives Windows, whose test machine opens the conversation more slowly, a
+ *                            time limit of its own, in the same proportion to that machine's usual time as Linux's
+ *                            limit is to Linux's, and checks the fastest of three conversations each opened for the
+ *                            first time, so that one-time work in the window is not counted against the open
+ *   reading the tab          claude-official-glyphs reads the tab while the window has the focus, bringing the window
+ *                            to the front again whenever another program's window has taken the focus
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -109,7 +109,7 @@ test('the text that went for a selection is looked for with the file\'s path as 
   assert.doesNotMatch(src, /Said = `[^`]*\$\{file\}/, 'neither text is looked for with the path the run gave');
 });
 
-test("the arrow's strip is cut out of a picture of the whole window by a box that reads the same before and after it", async () => {
+test("the arrow's strip is cut out of a screenshot of the whole window, using a box that reads the same before and after the screenshot", async () => {
   const AA = require('./lib/claude-answer-arrow');
   const pixels = require('../lib/pixels');
   /* A 40 by 30 window, black, with one white pixel at (12, 9). */
@@ -125,35 +125,35 @@ test("the arrow's strip is cut out of a picture of the whole window by a box tha
   const page = { screenshot: async () => { shots++; return png; } };
   const box = { x: 10, y: 8, width: 5, height: 4 };
   const got = await AA.stripPicture(page, fakeStrip([box, box]));
-  assert.ok(got.img, 'a box that reads the same before and after the picture is taken');
+  assert.ok(got.img, 'a box that stays put gives a cut-out');
   assert.deepEqual([got.img.width, got.img.height, got.img.dx, got.img.dy], [5, 4, 0, 0]);
   assert.equal(got.img.data.readUInt32BE((1 * 5 + 2) * 4) >>> 8, 0xffffff, "the cut-out is the window's pixels in the box");
   shots = 0;
   const moved = { x: 10, y: 10, width: 5, height: 4 };
   const later = await AA.stripPicture(page, fakeStrip([box, moved, moved, moved]));
   assert.deepEqual([shots, later.boxes.length, later.img && later.img.data.readUInt32BE((1 * 5 + 2) * 4) >>> 8], [2, 2, 0],
-    'a box that moved during the picture is read again, and the picture taken again, until the two agree');
+    'when the box moves during the screenshot, the box and the screenshot are taken again until two box readings agree');
   const never = await AA.stripPicture(page, { scrollIntoViewIfNeeded: async () => {}, boundingBox: (() => { let y = 0; return async () => ({ x: 10, y: y++, width: 5, height: 4 }); })() }, 3);
-  assert.deepEqual([never.img, never.boxes.length], [null, 3], 'a box that never agrees gives no picture');
+  assert.deepEqual([never.img, never.boxes.length], [null, 3], 'a box that never settles gives no cut-out');
   const src = fs.readFileSync(path.join(LIB, 'claude-answer-arrow.js'), 'utf8');
-  assert.doesNotMatch(src, /strip\.screenshot\(/, 'no picture of the strip alone');
+  assert.doesNotMatch(src, /strip\.screenshot\(/, 'no screenshot of the strip alone');
   assert.match(src, /const pic = await stripPicture\(page, strip\);\n\s*if \(!check\(!!pic\.img, /);
 });
 
-test("the long conversation's limit is 2.5 s on Windows and 2 s elsewhere, held by the quickest of three first opens", () => {
+test("the long conversation's open limit is 2.5 s on Windows and 2 s elsewhere, checked against the fastest of three first opens", () => {
   const LO = require('./lib/claude-long-open');
   assert.deepEqual([LO.openMs('win32'), LO.openMs('linux'), LO.openMs('darwin')], [2500, 2000, 2000]);
   assert.equal(LO.OPEN_MS, LO.openMs(process.platform));
   const src = fs.readFileSync(path.join(LIB, 'claude-long-open.js'), 'utf8');
-  assert.equal(new Set(LO.IDS).size, 3, 'three conversations of their own, so that none is opened from what an earlier open left');
+  assert.equal(new Set(LO.IDS).size, 3, 'three separate conversations, so that no open reuses what an earlier open left behind');
   assert.match(src, /const files = IDS\.map\(\(id\) => data\.write\(home, folder, id, data\.long\(id, folder, /, 'each with a transcript of its own');
-  assert.match(src, /observed\.best = shown\.length === IDS\.length \? Math\.min\(\.\.\.shown\) : -1;/, 'the quickest is checked, and only once all three have shown');
+  assert.match(src, /observed\.best = shown\.length === IDS\.length \? Math\.min\(\.\.\.shown\) : -1;/, 'the fastest is checked, and only after all three have shown');
   assert.match(src, /check\(observed\.best >= 0 && observed\.best <= OPEN_MS, /);
 });
 
-test('the stopped tab is read while the window has the focus, the window put in front again each time it has lost it', async () => {
+test('the stopped tab is read only while the window has the focus, and the window is brought to the front each time it loses it', async () => {
   const { readFocused } = require('./lib/window-front');
-  /* The window loses the focus twice before the tab reads as read; front() on this system only raises the page. */
+  /* The window loses the focus twice before the tab shows as read; front() on this system only raises the page. */
   const focus = [false, true, false, true, true];
   let i = 0, raised = 0, reads = 0;
   const page = { bringToFront: async () => { raised++; } };
@@ -161,7 +161,7 @@ test('the stopped tab is read while the window has the focus, the window put in 
   assert.deepEqual([got.value, got.fronted.length, raised, reads], ['plain', 2, 2, 2]);
   const none = await readFocused(page, null, async () => false, async () => 'plain', 30, 5);
   assert.equal(none.value, null, 'without the focus the tab is not read at all');
-  assert.ok(none.fronted.length >= 2, 'and the window is put in front each time');
+  assert.ok(none.fronted.length >= 2, 'and the window is brought to the front each time');
   const src = fs.readFileSync(path.join(LIB, 'claude-official-glyphs.js'), 'utf8');
   assert.match(src, /const read = await readFocused\(page, proc, isFocused, /);
 });

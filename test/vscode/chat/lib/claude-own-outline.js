@@ -6,12 +6,12 @@
 /*
  * The list of your messages beside the log (the rail's outline) on a Claude Code page, for test/vscode/chat/run.js on
  * the stand-in claude program (lib/t3-replies-common.js, the turn of helper/stand-in-turns/claude-not-typed.js), with
- * agentTower.chat.runInBackground off so that a reload draws the conversation again from its transcript. While the
- * conversation runs, a scheduled prompt the program fired without giving its words is a line in the log, a clock, the
- * time and "Scheduled task started", with no chevron, that a click does not open into an empty box, and the list holds
- * the message typed alone. Drawn again from the transcript, the log has a supervisor's message, another conversation's
- * message passed on by Agent Tower, one sent with SendMessage, what a `claude --bg` session handed back and a scheduled
- * prompt with its words, and the list still holds only the message typed. The setting goes back as it was.
+ * agentTower.chat.runInBackground off so that a reload redraws the conversation from its transcript. While the
+ * conversation runs, a scheduled prompt the program fired without sending its text is a line in the log: a clock, the
+ * time and "Scheduled task started", with no chevron. Clicking it does not open an empty box, and the list holds only
+ * the typed message. After a reload the log has a supervisor's message, another conversation's message passed on by
+ * Agent Tower, one sent with SendMessage, what a `claude --bg` session handed back and a scheduled prompt with its
+ * text, and the list still holds only the typed message. The setting is restored.
  */
 const common = require('./t3-replies-common');
 const { LINES } = require('../helper/stand-in-turns/claude-not-typed');
@@ -40,7 +40,7 @@ function readOwn() {
       peer: text.includes('The upload client passes again.'), job: text.includes('The docs build is green.'), cron: text.includes('Post the count of passing tests.') } };
 }
 
-/* In the page: clicks the line of the scheduled prompt that has no words. */
+/* In the page: clicks the line of the scheduled prompt that has no words, then presses Enter on it. */
 function pressMark() {
   const h = document.querySelector('#log .msg.user.line-msg.line-mark .line-head');
   if (!h) return false;
@@ -83,19 +83,19 @@ async function steps(t, reloaded) {
     const live = await when((x) => x.said.after && x.marks.length >= 1, 20000);
     const m = live ? live.marks[0] : null;
     check(!!m && m.label === 'Scheduled task started' && /\d/.test(m.time) && !m.chev && m.role === null && !m.boxShown && m.inColumn,
-      'a scheduled prompt the program fired without its words is a line in the column with a clock, its time and "Scheduled task started", no chevron and no box', live || (await read()));
+      'a scheduled prompt fired without its text is a line in the column: a clock, its time and "Scheduled task started", with no chevron and no box', live || (await read()));
     await c.f.evaluate(pressMark);
     await sleep(300);
     const pressed = await read();
     check(!!pressed && pressed.marks.length >= 1 && !pressed.marks[0].open && !pressed.marks[0].boxShown, 'a click or Enter on that line opens no empty message', pressed);
-    // OO2. The list beside the log holds the message typed alone.
+    // OO2. The list beside the log.
     await openList();
     const listed = await when((x) => x.shown && x.rows.length >= 1, 10000);
     check(!!listed && mine(listed).length === 1 && /Note it\./.test(mine(listed)[0].text) && !listed.rows.some((x) => /\(no text\)/.test(x.text)) && listed.users >= 2,
-      'while it runs the list of your messages holds the message typed and no row for the scheduled prompt', listed);
+      'while the conversation runs, the list holds the typed message and no row for the scheduled prompt', listed);
     await shot('claude-own-outline-01-running', { features: ['claude-own-outline'], part: common.EDITOR,
       expect: 'A Claude Code page with its list of your messages open over the top right of the log: one row, the message typed ("[turn:claude-not-typed] Note it."). In the log, under the reply "Noted.", a small grey line in the middle of the column with a clock, a time and "Scheduled task started", with no chevron after it, then the reply "Checked the deploy.". Not: a row "(no text)", or an empty message box with only a time.' });
-    // OO3. Drawn again from the transcript, with the messages nobody typed in the log.
+    // OO3. After a reload, with the messages nobody typed in the log.
     await reloaded();
     let f = await c.again(30000);
     if (!f) {
@@ -105,11 +105,11 @@ async function steps(t, reloaded) {
     }
     if (!check(!!f, 'after the window reloads the conversation\'s tab has its page again')) return c;
     const back = await when((x) => Object.keys(x.said).filter((k) => k !== 'after').every((k) => x.said[k]), 30000);
-    check(!!back, 'drawn again from its transcript, the log has the supervisor\'s message, the other conversation\'s, the one sent with SendMessage, the background session\'s result and the scheduled prompt', back || (await read()));
+    check(!!back, 'after the reload the log has the supervisor\'s message, the other conversation\'s, the one sent with SendMessage, the background session\'s result and the scheduled prompt', back || (await read()));
     await openList();
     const again = await when((x) => x.shown && x.rows.length >= 1, 10000);
     check(!!again && mine(again).length === 1 && /Note it\./.test(mine(again)[0].text) && !again.rows.some((x) => x.from) && again.users >= 6,
-      'drawn again, the list of your messages still holds only the message typed, though the log has six messages', again);
+      'after the reload the list still holds only the typed message, though the log has six messages', again);
     await shot('claude-own-outline-02-reopened', { features: ['claude-own-outline'], part: common.EDITOR,
       expect: 'The same conversation after the window reloads: the log shows a supervisor\'s message ("Run the upload tests again." with its Sent by line), "The build is green on main." from Build helper, a grey line "Message from Peer chat: …", "The docs build is green." from Docs pass and a box with a thin grey edge headed by a clock, a time and "Scheduled task started" holding "Post the count of passing tests."; the list of your messages over the top right still has the one row "[turn:claude-not-typed] Note it.". Not: a row for any of the others, a row with a compass or a sender\'s name.' });
     await c.f.click('#navBtn').catch(() => {});

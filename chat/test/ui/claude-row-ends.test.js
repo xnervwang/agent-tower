@@ -4,19 +4,19 @@
 
 'use strict';
 /*
- * How a Claude Code page ends the row of a call that the user's answer did not end, and what its box says, as the
- * Claude Code panel's new look words them by what the program says of the call (media/claude-end-words.js,
- * media/claude-refusal-words.js, media/claude-extras.js blockOf, wired in media/chat.js; the engine's fields carried by
- * src/ui/view-model.js):
+ * The word at the end of a Claude Code call's row, and what the row's box says, when something other than the user's
+ * answer ended the call. The Claude Code panel's new look picks these words from what the program reports about the
+ * call (media/claude-end-words.js, media/claude-refusal-words.js, media/claude-extras.js blockOf, wired in
+ * media/chat.js; the engine's fields carried by src/ui/view-model.js):
  *  - Blocked, Not run, Withheld and Stopped from the engine's `endWord`;
- *  - a command's exit code on a PowerShell's and a TaskOutput's row too, how a Bash command ended by its code alone
- *    (Killed · exit 137 and the like), Stopped for one the user's stop killed, nothing for a result that is only words
- *    for the model;
- *  - for a Bash command that did not fail, Failed or Tests failed where the program says it failed all the same, and
- *    the program's words for its exit code in place of No output;
- *  - in the box, the sentence of what turned the call down (Deny rule, Hook, Don't ask mode, Claude Code, Auto mode,
- *    Safety check, Privacy check), folding the program's words where it stands for them, and under a call auto mode
- *    refused the permission rule that would let it run.
+ *  - the exit code on PowerShell and TaskOutput rows too; for a Bash command whose output is only its exit code, how
+ *    it ended (Killed · exit 137 and the like); Stopped for a command the user's stop killed; nothing for a result
+ *    that is only words for the model;
+ *  - Failed or Tests failed for a Bash command whose call succeeded but which the program reports as failed, and the
+ *    program's words for its exit code in place of No output;
+ *  - in the box, a sentence naming what turned the call down (Deny rule, Hook, Don't ask mode, Claude Code, Auto mode,
+ *    Safety check, Privacy check), with the program's own words folded under it where the sentence replaces them, and
+ *    under a call auto mode refused, the permission rule that would let it run.
  * None of it on a Codex or an OpenCode page. The ids and words are made up, shaped as Claude Code 2.1.352 gives them.
  */
 const test = require('node:test');
@@ -40,21 +40,21 @@ function pageLine(has) {
   assert.ok(line, `chat.js has ${has}`);
   return line.trim();
 }
-/* What chat.js makes of the const of one line that starts `start` on a page of agent `agent`, given the page's other
-   names. */
+/* Runs the line of chat.js that starts with `start`, a const declaration, as a page of `agent` would, with `names`
+   giving the page's other variables, and returns that const's value. */
 function pageValue(start, agent, names = {}) {
   const line = pageLine(start);
   const keys = ['AGENT', 'window', ...Object.keys(names)];
   return new Function(...keys, `${line}\nreturn ${start.replace(/^const /, '').replace(/ =.*$/, '')};`)(agent, { ClaudeEndWords: CEW, ClaudeRefusalWords: RW }, ...Object.values(names));
 }
 
-test('a call no answer of the user\'s ended says the engine\'s word: Blocked as auto mode\'s, Not run, Withheld and Stopped as a declined call\'s', () => {
+test('a call ended by something other than the user\'s answer shows the engine\'s word: Blocked styled as auto mode\'s, and Not run, Withheld and Stopped styled as a declined call\'s', () => {
   assert.deepEqual(['Blocked', 'Not run', 'Withheld', 'Stopped'].map((w) => CEW.heldWord(tool({ endWord: w }))),
     [{ word: 'Blocked', declined: false }, { word: 'Not run', declined: true }, { word: 'Withheld', declined: true }, { word: 'Stopped', declined: true }]);
   assert.equal(CEW.heldWord(tool({ endWord: 'Blocked', outcome: 'declined' })), null, 'not one the user declined');
   assert.equal(CEW.heldWord(tool({ endWord: 'Blocked', state: 'done' })), null, 'nor one that did not fail');
   assert.equal(CEW.heldWord(tool({ endWord: 'Gone' })), null, 'nor a word the engine does not give');
-  assert.equal(CEW.heldWord(tool({ endWord: 'Blocked', name: 'AskUserQuestion' })), null, 'nor a question, whose row is its own');
+  assert.equal(CEW.heldWord(tool({ endWord: 'Blocked', name: 'AskUserQuestion' })), null, 'nor a question, which has its own kind of row');
   const held = (agent, item) => pageValue('const held = CEW', agent, { CEW: pageValue('const CEW = AGENT', agent), blocked: null, declined: null, killedByStop: false, item });
   assert.deepEqual(['Claude Code', 'OpenCode', 'Codex'].map((a) => held(a, tool({ endWord: 'Blocked' }))), [{ word: 'Blocked', declined: false }, null, null], 'on a Claude Code page only');
   assert.deepEqual(pageValue('const held = CEW', 'Claude Code', { CEW, blocked: null, declined: null, killedByStop: true, item: tool({}) }), { word: 'Stopped', declined: true },
@@ -63,7 +63,7 @@ test('a call no answer of the user\'s ended says the engine\'s word: Blocked as 
   assert.match(PAGE, /entry\.state\.classList\.toggle\('ef-word', !!failedWord\);\n\s*\/\*[^*]*\*\/\n\s*if \(held\) entry\.state\.classList\.remove\('ef-word'\);/, 'and not as Failed');
   assert.match(PAGE, /if \(held && held\.declined\) entry\.state\.classList\.add\('declined'\);/);
   assert.match(PAGE, /if \(held && held\.word === 'Blocked'\) entry\.el\.classList\.add\('auto-blocked'\);/, 'Blocked in auto mode\'s pill and dot');
-  assert.match(PAGE, /const ended = !!P\.outcomeOf\(AGENT, it\) \|\| \(typeof CEW !== 'undefined' && !!CEW && !!CEW\.heldWord\(it\)\);/, 'its result not drawn as a failing command\'s');
+  assert.match(PAGE, /const ended = !!P\.outcomeOf\(AGENT, it\) \|\| \(typeof CEW !== 'undefined' && !!CEW && !!CEW\.heldWord\(it\)\);/, 'its result not drawn in a failing command\'s style');
 });
 
 test('a failed PowerShell or TaskOutput says its exit code from its first line, else Failed; none where its result is only words for the model', () => {
@@ -80,7 +80,7 @@ test('a failed PowerShell or TaskOutput says its exit code from its first line, 
   assert.match(PAGE, /const shown = killedByStop \? null : code != null && given == null && CEW \? lead : code != null \? code : lead;/, 'a PowerShell\'s code, which the page reads nowhere else');
 });
 
-test('a Bash command whose output is its exit code alone says how it ended by the code, one the user\'s stop killed Stopped', () => {
+test('a Bash command whose output is only its exit code says how it ended, and one the user\'s stop killed says Stopped', () => {
   const word = (code, result, command = 'make', over = {}) => CEW.exitWord(tool({ result, ...over }), code, command);
   assert.deepEqual([137, 139, 143, 144].map((c) => word(c, `Exit code ${c}`).word), ['Killed \u00b7 exit 137', 'Crashed \u00b7 exit 139', 'Terminated \u00b7 exit 143', 'Terminated \u00b7 exit 144']);
   assert.deepEqual([word(124, 'Exit code 124', 'timeout 30 make'), word(124, 'Exit code 124', 'FOO=1 sudo /usr/bin/gtimeout 5 make'), word(124, 'Exit code 124', 'make')],
@@ -99,7 +99,7 @@ test('a Bash command whose output is its exit code alone says how it ended by th
   assert.match(PAGE, /if \(exitAs && shown != null\) \{ put\(entry\.exit, exitAs\.word\); if \(HD\) HD\.beside\(entry\.lead, exitAs\.word\); \}/, 'in place of "Exit code 137"');
 });
 
-test('a Bash command that did not fail says Failed or Tests failed where the program says it failed, and what its exit code means when silent', () => {
+test('a Bash command whose call succeeded says Failed or Tests failed when the program reports a failure, and what its exit code means when it printed nothing', () => {
   const done = (over) => tool({ state: 'done', result: '(Bash completed with no output)', ...over });
   assert.deepEqual([CEW.doneWord(done({ runFailure: 'tests' })), CEW.doneWord(done({ runFailure: 'exit' })), CEW.doneWord(done({})), CEW.doneWord(done({ runFailure: 'tests', name: 'PowerShell' }))],
     ['Tests failed', 'Failed', '', '']);
@@ -113,10 +113,10 @@ test('a Bash command that did not fail says Failed or Tests failed where the pro
   assert.match(PAGE, /const quietWord = silent && CEW \? CEW\.quietWords\(item, P\.commandOf\(item\.input\)\) : '';/);
   assert.match(PAGE, /else if \(silent && quietWord\) entry\.state\.textContent = quietWord;\n\s*else if \(silent\) entry\.state\.textContent = 'No output';/);
   assert.match(PAGE, /else if \(shellWord\) entry\.state\.textContent = shellWord;\n\s*else if \(ranFailed\) entry\.state\.textContent = ranFailed;/);
-  assert.match(PAGE, /if \(ranFailed\) entry\.state\.classList\.add\('ef-word'\);/, 'drawn as a failed call\'s');
+  assert.match(PAGE, /if \(ranFailed\) entry\.state\.classList\.add\('ef-word'\);/, 'drawn in a failed call\'s style');
 });
 
-test('the box of a call the settings, a hook or a mode turned down says so in the panel\'s sentence', () => {
+test('when the settings, a hook or a mode turned a call down, its box says so in the panel\'s sentence', () => {
   const r = (over, command = 'ls') => RW.refusalOf(tool({ turnedDown: true, ...over }), command);
   const said = (x) => x && [x.text, x.foot || '', x.folds];
   assert.deepEqual(said(r({ refusedBy: 'rule', result: 'Permission to use Bash with command mkdir -p n has been denied.' }, 'mkdir -p n')), ['Deny rule: Matches this command.', '', true]);
@@ -140,17 +140,17 @@ test('the box of a call the settings, a hook or a mode turned down says so in th
   assert.equal(r({ refusedBy: 'auto_mode', result: 'Reason: x' }), null, 'auto mode\'s refusal keeps its own box');
   assert.equal(r({ refusedBy: 'rule', result: 'Permission to use Bash with command ls has been denied.\u2026' }), null, 'nor a result cut short');
   const long = r({ refusedBy: 'rule', result: `Permission to use Bash with command ${'x'.repeat(900)} has been denied.` }, 'x'.repeat(900));
-  assert.deepEqual([long.folds, long.text], [false, `Deny rule: Permission to use Bash with command ${'x'.repeat(900)} has been denied.`], 'words too long to fold show whole after the label');
+  assert.deepEqual([long.folds, long.text], [false, `Deny rule: Permission to use Bash with command ${'x'.repeat(900)} has been denied.`], 'words too long to fold are shown in full after the label');
 });
 
-test('a call auto mode refused shows its reason as the panel words it, and under it the permission rule that would let it run', () => {
+test('a call auto mode refused shows its reason in the panel\'s wording, with the permission rule that would let it run under it', () => {
   const HEAD = 'Permission for this action was denied by the Claude Code auto mode classifier. Reason: ';
   const RULE = ' To allow this type of action in the future, the user can add a permission rule for Bash to their settings.';
   const item = tool({ refusedBy: 'auto_mode', ruleTool: 'Bash', result: `${HEAD}[Data Exfiltration] Sends the notes to a site.${RULE}` });
   assert.equal(X.blockOf(item), 'Data exfiltration\nSends the notes to a site.', 'the kind of action on a line of its own, the rule\'s sentence left out');
   assert.equal(RW.autoFoot(item), 'To allow it, add a permission rule for Bash.');
   assert.equal(RW.autoFoot({ ...item, ruleTool: undefined }), '', 'only where the engine names the tool');
-  assert.equal(RW.autoFoot({ ...item, result: `${HEAD}Sends the notes.` }), '', 'and the program says so');
+  assert.equal(RW.autoFoot({ ...item, result: `${HEAD}Sends the notes.` }), '', 'and only where the program\'s result offers the rule');
   assert.equal(X.blockOf(tool({ result: `${HEAD}Blocked by classifier.` })), 'No reason provided');
   assert.equal(X.blockOf(tool({ result: `${HEAD}Deploying is outside the task. If you have other tasks that don't depend on this action, continue working on those.` })),
     'Deploying is outside the task.', 'the program\'s advice after the reason left out where it ends the result too');
@@ -196,7 +196,7 @@ function node(tag, cls = '') {
   return n;
 }
 
-test('the sentence is drawn with its label in bold; where it folds, a press opens the program\'s words under it; the line under it', () => {
+test('the sentence is drawn with its label in bold and a footer line under it; where it folds, a press opens the program\'s words under it', () => {
   const DOC = { createElement: (tag) => node(tag) };
   const pre = node('pre');
   const box = node('div', 'tool-row tool-out');
@@ -219,7 +219,7 @@ test('the sentence is drawn with its label in bold; where it folds, a press open
   assert.equal(pre.getAttribute('aria-label'), 'Hook: Not this file. Full text');
   assert.equal(entry.rwSaid.hidden, true);
   assert.equal(entry.rwFoot.textContent, 'PreToolUse \u00b7 /p/check.sh');
-  assert.deepEqual(wrap.children.map((c) => c.className), ['rw-folds', 'rw-foot', 'rw-said', 'out-foot'], 'the line, then the words, right after the sentence');
+  assert.deepEqual(wrap.children.map((c) => c.className), ['rw-folds', 'rw-foot', 'rw-said', 'out-foot'], 'the footer line, then the program\'s words, right after the sentence');
   assert.equal(box.classList.contains('rw-refusal'), true);
   pre.listeners.click[0]({ type: 'click', preventDefault() {}, stopPropagation() {} });
   assert.equal(fills, 1);
@@ -246,7 +246,7 @@ test('the view keeps the engine\'s words for a Claude Code call\'s row end, and 
   assert.deepEqual([ok.runFailure, ok.exitWords, ok.exitMeaning], ['tests', 'No matches found', 'no_match']);
 });
 
-test('the probe stand-in stops a command with the program\'s own words, which the box shows nothing of', () => {
+test('the probe stand-in stops a command with the program\'s own words, and the box shows none of them', () => {
   const turn = require('../../../test/vscode/chat/helper/stand-in-turns/cc-probe.js');
   assert.equal(EW.OWN.has(turn.STOPPED), true);
   assert.equal(EW.shown(turn.STOPPED), '');

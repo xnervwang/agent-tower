@@ -3,13 +3,13 @@
 // All rights reserved.
 
 'use strict';
-/* A profile of the stand-in claude program (../claude-stand-in.js) for the model list of a conversation whose model a
-   later list no longer has (test/vscode/chat/lib/claude-model-own-row.js, lib/cc-probe.js ownrow), on top of
-   cc-probe.js: a program started before the file SECOND_MARK names exists lists FIRST, Sonnet 4.6 among its models; one
-   started after lists SECOND, Opus 4.1 in its place; both with LOCKED, a model the account cannot use. Each takes the
-   three usual efforts with Medium applied; set_model moves the program to the row picked (Default for one neither list
-   has), whose model it then applies: model() names it for each turn's init and each answer, and get_settings says it
-   is applied. */
+/* A profile of the stand-in claude program (../claude-stand-in.js), built on cc-probe.js, for the model list of a
+   conversation whose model a later list drops (test/vscode/chat/lib/claude-model-own-row.js, lib/cc-probe.js ownrow).
+   A program started before the SECOND_MARK file exists lists FIRST, which has Sonnet 4.6; one started after it exists
+   lists SECOND, with Opus 4.1 in that place. Both also list LOCKED, a model the account cannot use. Each model takes
+   the three usual efforts with Medium applied. set_model switches to the picked row, or to Default for a model in
+   neither list; from then on model() reports that row's model in each turn's init and each answer, and get_settings
+   reports it as applied. */
 const fs = require('fs');
 const base = require('./cc-probe');
 
@@ -22,10 +22,11 @@ const HAIKU = row('haiku', 'claude-haiku-5-5', 'Haiku', 'Haiku 5.5 \u00b7 Fastes
 const FIRST = Object.freeze([DEFAULT, OPUS, SONNET, row('claude-sonnet-4-6', 'claude-sonnet-4-6', 'Sonnet 4.6', 'Sonnet 4.6 \u00b7 Legacy'), HAIKU]);
 const SECOND = Object.freeze([DEFAULT, OPUS, SONNET, row('claude-opus-4-1', 'claude-opus-4-1', 'Opus 4.1', 'Opus 4.1 \u00b7 Legacy'), HAIKU]);
 const LOCKED = Object.freeze([row('fable', 'claude-fable-5-2', 'Fable', 'Fable 5.2 \u00b7 Not on your plan')]);
-/* The file whose being there has a program list SECOND: beside the stand-in's log, which each page's channel names. */
+/* The marker file next to the stand-in's log (each page's channel names the log); a program started while it exists
+   lists SECOND. */
 const SECOND_MARK = (log = process.env.CLAUDE_STAND_IN_LOG || '') => (log ? `${log}.second` : '');
 
-/* The list this program gives, read once as it answers initialize. */
+/* The list this program gives, chosen once when it answers initialize. */
 let list = null;
 const listed = () => {
   if (!list) list = SECOND_MARK() && fs.existsSync(SECOND_MARK()) ? SECOND : FIRST;

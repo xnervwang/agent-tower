@@ -11,10 +11,10 @@
  * words it also starts a command in the background (a Bash call with run_in_background, which the program lists among
  * its background tasks), which runs until the program exits.
  *
- * With `open=<file> turn=<file> release=<file>` in the words, a message another conversation sends the program straight
- * to its inbox later has it begin work of its own: once the first file exists it says it started on that message
- * (command_lifecycle started, with no wakeup_source); once the second exists the turn shows (init, the message and one
- * line); once the third exists the turn ends. The ids and words are made up.
+ * With `open=<file> turn=<file> release=<file>` in the words, the program later starts a turn of its own for a message
+ * another conversation sent straight to its inbox. When the first file appears it reports that it started on that
+ * message (command_lifecycle started, with no wakeup_source); when the second appears it sends the turn (init, the
+ * message and a one-line reply); when the third appears the turn ends. The ids and words are made up.
  */
 const fs = require('fs');
 
@@ -51,7 +51,6 @@ async function play(ctx, words) {
   const turn = /\bturn=(\S+)/.exec(String(words || ''));
   const release = /\brelease=(\S+)/.exec(String(words || ''));
   if (!opened || !turn || !release) return;
-  /* The message from another conversation, in a turn the program begins by itself. */
   (async () => {
     await waitFor(opened[1]);
     const command = `00000000-0000-4000-a000-${String(Date.now()).slice(-12).padStart(12, '0')}`;

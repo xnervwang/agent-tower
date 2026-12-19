@@ -4,12 +4,12 @@
 
 'use strict';
 /* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-row-dot]`, for the window test of the
-   dots of a Claude Code page's call rows (lib/claude-row-dot.js). The model runs a command that prints nothing, one that
-   fails, one the user declined (the program's entry holds the decision that refused it, so the call never ran), one the
-   user stopped while it ran, one refused with nothing said of whether it ran (no answer on the page refused it), and one
-   whose result is only the program's line for a stop, with nothing said of why, each call's result after it as the
-   program gives it, then starts a last command whose result has not come when the turn ends. No words come before the
-   calls, so that the turn's rows fit in the window's log without scrolling. */
+   dots of a Claude Code page's call rows (lib/claude-row-dot.js). The model runs six commands, each followed by its
+   result as the program gives it: one that prints nothing; one that fails; one the user declined, whose entry records
+   the refusing decision, so the call never ran; one the user stopped while it ran; one refused with no word on whether
+   it ran, which no answer on the page refused; and one whose only result is the program's stop line, with no reason
+   given. It then starts a last command whose result has not come when the turn ends. No words come before the calls,
+   so that the turn's rows fit in the window's log without scrolling. */
 
 const ROWS = Object.freeze({
   silent: Object.freeze({ command: 'true', description: 'Run a no-op command' }),
@@ -35,7 +35,8 @@ async function play(ctx) {
     ctx.answer([{ type: 'tool_use', id, name, input }], 'tool_use');
     return id;
   };
-  /* The error result of call `id`, `meta` the program's account of it and `entry` its entry in tool_result_meta. */
+  /* Sends the error result of call `id`, with `meta` as its tool_use_result and `entry` as its tool_result_meta
+     entry. */
   const failed = (id, content, meta, entry) => ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content, is_error: true }] },
     parent_tool_use_id: null, ...ctx.base(), ...(meta ? { tool_use_result: meta } : {}), ...(entry ? { tool_result_meta: [{ id, ...entry }] } : {}) });
 

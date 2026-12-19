@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * The list of your messages beside the log (the rail's outline) on a Claude Code page lists only the messages the user
- * typed, while the conversation runs and once it is drawn again from its transcript: none a supervisor passed on, none
- * another conversation, a subagent or a `claude --bg` session sent, and no scheduled prompt. The Codex and OpenCode
- * pages list as before. A scheduled prompt the program fired without giving its words is, on a Claude Code page, a line
- * that says what fired it and opens nothing, not an empty message.
+ * On a Claude Code page, the list of your messages beside the log (the rail's outline) shows only messages the user
+ * typed, both while the conversation runs and after it is redrawn from its transcript. It leaves out messages a
+ * supervisor passed on, messages from another conversation, a subagent or a `claude --bg` session, and scheduled
+ * prompts. The Codex and OpenCode pages list every message. On a Claude Code page, a scheduled prompt the program fired
+ * without sending its text is a line that says what fired it and opens nothing, not an empty message.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -35,7 +35,7 @@ const ENVELOPE = 'Another Claude session sent a message:\n<cross-session-message
   + 'The upload client passes again.\n</cross-session-message>';
 const users = (rows) => rows.filter((r) => r.kind === 'user').map((r) => r.label);
 
-test('with `own` the outline lists only the messages the user typed, numbered among themselves; without it every message is a row', () => {
+test('with `own` the outline lists only typed messages, numbered in order; without it every message has a row', () => {
   const items = [
     { id: 'a', kind: 'user', text: 'Fix the loader.', at: 1 },
     { id: 'b', kind: 'user', text: 'Run the tests.', at: 2, supervisor: { sessionId: SUP, title: 'Lead planner' } },
@@ -59,7 +59,7 @@ test('with `own` the outline lists only the messages the user typed, numbered am
 
 const claude = (events) => VM.reduceAll([{ type: 'ui.agent', engine: 'claude' }, ...events], null, 1000);
 
-test('while a Claude Code conversation runs, the outline leaves out what nobody typed, a scheduled prompt fired without its words too', () => {
+test('while a Claude Code conversation runs, the outline leaves out every message nobody typed, including a scheduled prompt fired without its text', () => {
   const m = M.createMapper({ now: () => 5000, durable: () => [] });
   const fired = m.feed({ type: 'command_lifecycle', command_uuid: 'fire-1', state: 'started', wakeup_source: 'schedule_wakeup', session_id: SESSION });
   const said = fired.find((e) => e.type === 'userMessage');
@@ -77,7 +77,7 @@ test('while a Claude Code conversation runs, the outline leaves out what nobody 
   assert.deepEqual(users(C.outlineRows(s.items, null, { own: true })), ['Fix the loader.']);
 });
 
-test('drawn again from its transcript, the outline of a Claude Code conversation lists the messages typed and the slash command, nothing else', async () => {
+test('redrawn from its transcript, the outline of a Claude Code conversation lists only the typed message and the slash command', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'own-outline-'));
   let n = 0;
   let parent = null;
@@ -116,15 +116,15 @@ function row() {
   return { doc, entry: { el, box } };
 }
 
-test('on a Claude Code page a scheduled prompt fired without its words is a line saying what fired it, with nothing to open', () => {
+test('on a Claude Code page a scheduled prompt with no text is a line saying what fired it, with nothing to open', () => {
   const empty = { kind: 'user', wakeup: true, fired: 'Scheduled task started', text: '' };
   const line = LM.lineOf(empty, false, true);
   assert.deepEqual([line.kind, line.icon, line.label, line.preview, line.mark], ['wake', 'clock', 'Scheduled task started', '', true]);
   assert.equal(LM.lineOf(empty, true, true).label, '定时唤醒', 'in the badges\' language');
   assert.equal(LM.lineOf({ ...empty, fired: '' }, false, true).label, 'Scheduled wake-up');
   assert.equal(LM.lineOf({ ...empty, text: 'Look again.' }, false, true), null, 'a prompt with words keeps its box on a Claude Code page');
-  assert.equal(LM.lineOf({ ...empty, text: 'Look again.' }).mark, undefined, 'and folds to a line on the other pages, as before');
-  assert.equal(LM.lineOf(empty).mark, undefined, 'without `mark`, as on the other pages, as before');
+  assert.equal(LM.lineOf({ ...empty, text: 'Look again.' }).mark, undefined, 'and folds to a line on the other pages');
+  assert.equal(LM.lineOf(empty).mark, undefined, 'no mark when called without `mark`, as on the other pages');
   const { doc, entry } = row();
   assert.equal(LM.paint(entry, empty, { doc, time: '10:42', mark: true }), true);
   const head = entry.lineHead;

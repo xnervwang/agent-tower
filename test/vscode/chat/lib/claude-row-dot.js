@@ -8,13 +8,13 @@
  * (lib/t3-replies-common.js, helper/stand-in-turns/claude-row-dot.js), as the Claude Code panel's new look draws the dot
  * of a row whose secondary line says how the call ended (chat/media/claude-row-look.css), in Dark 2026, Light 2026 and
  * the two high contrast themes:
- *   Declined, Stopped, Interrupted (a refusal with nothing said of whether the call ran), and Stopped on a call the
- *   turn left running
+ *   Declined, Stopped, Interrupted (refused, with no word on whether the call ran), and Stopped on a call the turn
+ *   left running
  *                        a ring 1.5px wide in the panel's quiet ink with nothing inside it, the dot's own 7px circle,
  *                        where every row's dot is
- *   a command that went through, one that failed, and one whose result is only the program's line for a stop
+ *   a command that went through, one that failed, and one whose only result is the program's stop line
  *                        the panel's green dot (--cc-success-mark) and its red one (--cc-error-mark; in a light high contrast
- *                        theme the error text's colour), filled, with no ring; the last with no word at its end
+ *                        theme the error text's colour), filled, with no ring; the last shows no word at its end
  * Each colour is compared with what the theme's variables give on the page, and each dot is read with the log at its
  * top, where your message is not pinned over the rows, and checked to be drawn where nothing covers it. The theme and
  * the tab are put back as they were.
@@ -60,7 +60,7 @@ async function run(t) {
   try {
     await c.send('[turn:claude-row-dot]');
     const ended = await c.ended(ROWS.done);
-    check(!!ended, 'the turn of a silent, a failed, a declined, a stopped, a cut and an interrupted command, and one left running, ends', ended && ended.log.slice(-400));
+    check(!!ended, 'the turn of seven commands ends: one silent, one failed, one declined, one stopped, one refused, one interrupted and one left running', ended && ended.log.slice(-400));
     common.drewCleanly(check, ended, 'the rows and their dots');
     const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= NEAR;
     const NONE = 'rgba(0, 0, 0, 0)';
