@@ -7024,8 +7024,9 @@
     entry.body = el('div', 'aside-text');
     entry.el.append(summary, entry.body);
   }
-  /* A line of the program's (`system`: a notice, a task's end) is drawn as a group chat draws its own lines, small and
-     grey in the middle of the log, and opens to the message as it came (`raw`). */
+  /* A line of the program's (`system`: a notice, a hand-off another conversation passed on, a task's end) is drawn as a
+     group chat draws its own lines, small and grey in the middle of the log, and opens in its place to the message as
+     it came (`raw`, asideWords). */
   function fillAside(entry, item) {
     /* Agent Tower's notice has a face of its own, as another conversation's message has (paintTowerNotice). */
     const tower = item.system === true && P.TOWER_NOTICE.test(String(item.label || ''));
@@ -7034,12 +7035,36 @@
     if (tower) { paintTowerNotice(entry, item); return; }
     stampIn(entry.time, item);
     put(entry.label, O.asideLine(item));
-    put(entry.body, item.system === true && item.raw ? item.raw : item.text || '');
+    if (item.system === true) { asideWords(entry, item.raw || item.text || ''); return; }
+    if (entry.asideWords) { entry.asideWords = null; entry.body.replaceChildren(); }
+    put(entry.body, item.text || '');
+  }
+  /* The whole text of a notice's line once it is opened, which takes the line's place as one block (chat.css): at the
+     block's top right corner, at the end of its first line, a chevron folds it back to its line; folded from the
+     keyboard, the line has the focus again. */
+  function asideWords(entry, text) {
+    if (!entry.asideWords) {
+      const fold = el('button', 'aside-fold');
+      fold.type = 'button';
+      fold.setAttribute('aria-label', 'Fold');
+      fold.append(icon('chevron-down'));
+      fold.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const keyed = document.activeElement === fold;
+        entry.el.open = false;
+        const line = entry.el.querySelector(':scope > summary');
+        if (keyed && line) line.focus();
+      });
+      entry.asideWords = el('span', 'aside-words');
+      entry.body.replaceChildren(fold, entry.asideWords);
+    }
+    put(entry.asideWords, text);
   }
   /* Agent Tower's notice, as another conversation's message is drawn (paintSender), so that it reads as Agent Tower's
      and not as words you typed: its mark (template#towerMark, the extension's icon) at its left, over its line the name
      Agent Tower and the time, and its line saying which conversations it tells of and what happened to them
-     (P.towerSummary), in a grey bubble cut at the log's column with a chevron; a click opens the whole notice under it. */
+     (P.towerSummary), in a grey bubble cut at the log's column with a chevron; a click opens that bubble in place to
+     the whole notice (asideWords), with no line of its own left above the notice's text. */
   function paintTowerNotice(entry, item) {
     if (!entry.tn) {
       const mark = el('span', 'tn-mark');
@@ -7058,7 +7083,7 @@
     const said = P.towerSummary(item.text);
     put(entry.tn.words, said);
     if (entry.tn.words.title !== said) entry.tn.words.title = said;
-    put(entry.body, item.raw || item.text || '');
+    asideWords(entry, item.raw || item.text || '');
   }
   /* A notice's words, with the time and the delay after the turn's message in front of one that has an `origin`; a line
      of the program's in the middle of the log, opening to the message as it came where that says more. */

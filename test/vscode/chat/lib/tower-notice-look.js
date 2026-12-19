@@ -12,8 +12,8 @@
  * passed on and one another conversation sent. In Dark Modern and Light Modern each notice is drawn as another
  * conversation's message is: Agent Tower's mark (the extension's icon) at its left, the name Agent Tower and the time
  * over one line in a grey bubble saying which conversation and what happened, in the type of the other conversation's
- * message, with no dashed frame; a click opens the whole notice under it. The theme and the tabs are put back as they
- * were.
+ * message, with no dashed frame; a click opens that bubble in place to the whole notice. The theme and the tabs are put
+ * back as they were.
  */
 const path = require('path');
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
@@ -91,23 +91,15 @@ function toggleNotice(i) {
   return true;
 }
 
-/* t: { page, call, check, shot, until, sleep, frameWith, folder } */
-async function run(t) {
-  const { page, call, check, shot, until, frameWith } = t;
-  const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
-  const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
+/* A conversation's page for each agent, { engine, agent, open }: `open()` opens a new conversation's tab, a Claude Code
+   one on the stand-in claude program, a Codex one on the stand-in app-server and an OpenCode one, and gives
+   { id, done } for its tab, `done()` closing it, or null. */
+function agentPages(t) {
+  const { call, until } = t;
   const chatTabs = () => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
     .map((x) => ({ id: x.input.uri.path.split("/")[1], active: x.isActive }));`).then((x) => x || [], () => []);
   const closeChat = (id) => call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)); return true;', id).catch(() => false);
-  /* The picture of each agent's page, by its name. */
-  const picture = (engine, opts) => {
-    switch (engine) {
-      case 'claude': return shot('tower-notice-look-claude-dark', opts);
-      case 'codex': return shot('tower-notice-look-codex-dark', opts);
-      default: return shot('tower-notice-look-opencode-dark', opts);
-    }
-  };
-  const pages = [
+  return [
     { engine: 'claude', agent: 'Claude Code', open: async () => { const c = await t3.open(t, 'tower-notice'); return c ? { id: c.id, done: () => c.close() } : null; } },
     { engine: 'codex', agent: 'Codex', open: async () => {
       const known = (await chatTabs()).map((x) => x.id);
@@ -122,6 +114,22 @@ async function run(t) {
       return id ? { id, done: () => closeChat(id) } : null;
     } },
   ];
+}
+
+/* t: { page, call, check, shot, until, sleep, frameWith, folder } */
+async function run(t) {
+  const { page, call, check, shot, until, frameWith } = t;
+  const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
+  const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
+  /* The picture of each agent's page, by its name. */
+  const picture = (engine, opts) => {
+    switch (engine) {
+      case 'claude': return shot('tower-notice-look-claude-dark', opts);
+      case 'codex': return shot('tower-notice-look-codex-dark', opts);
+      default: return shot('tower-notice-look-opencode-dark', opts);
+    }
+  };
+  const pages = agentPages(t);
   try {
     for (const p of pages) {
       await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
@@ -150,7 +158,7 @@ async function run(t) {
         }
         await chat.evaluate(toggleNotice, 1);
         const open = await until(async () => { const v = await chat.evaluate(readNotices).catch(() => null); return v && v.notices[1] && v.notices[1].open && v.notices[1].body.includes('is waiting for the user') ? v : null; }, 10000, 200);
-        check(!!open && open.notices[1].body.includes(NOTICES[1].text.split('\n')[0].slice(0, 40)), `${p.agent}: a click opens the whole notice under its line`, open && open.notices[1]);
+        check(!!open && open.notices[1].body.includes(NOTICES[1].text.split('\n')[0].slice(0, 40)), `${p.agent}: a click opens the whole notice in its line's place`, open && open.notices[1]);
         await chat.evaluate(toggleNotice, 1);
       } finally {
         await opened.done();
@@ -161,4 +169,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readNotices, viewFor };
+module.exports = { run, readNotices, viewFor, agentPages };
