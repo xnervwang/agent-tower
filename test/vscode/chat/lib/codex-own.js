@@ -199,7 +199,7 @@ async function keyboardFound({ call, until }, chat, uri, file) {
   fs.writeFileSync(file, '');
   const arg = { file, uri };
   const FRONT = `const g = vscode.window.tabGroups.activeTabGroup; const i = g && g.activeTab && g.activeTab.input;
-    return i instanceof vscode.TabInputText && i.uri.fsPath === arg.file ? 'file' : i instanceof vscode.TabInputCustom && i.uri.toString() === arg.uri ? 'chat' : '';`;
+    return i instanceof vscode.TabInputText && i.uri.fsPath === vscode.Uri.file(arg.file).fsPath ? 'file' : i instanceof vscode.TabInputCustom && i.uri.toString() === arg.uri ? 'chat' : '';`;
   const front = () => call(FRONT, arg).catch(() => '');
   const held = () => chat.evaluate(() => document.hasFocus()).catch(() => null);
   let beside = false;
@@ -208,7 +208,7 @@ async function keyboardFound({ call, until }, chat, uri, file) {
        the page is seen holding none, so that it shows any finding VS Code made before. */
     for (let i = 0; i < 3 && !beside; i++) {
       await call(`const d = await vscode.workspace.openTextDocument(vscode.Uri.file(arg.file));
-        const g = vscode.window.tabGroups.all.find((x) => x.tabs.some((y) => y.input instanceof vscode.TabInputText && y.input.uri.fsPath === arg.file));
+        const g = vscode.window.tabGroups.all.find((x) => x.tabs.some((y) => y.input instanceof vscode.TabInputText && y.input.uri.fsPath === vscode.Uri.file(arg.file).fsPath));
         await vscode.window.showTextDocument(d, { viewColumn: g ? g.viewColumn : vscode.ViewColumn.Beside, preserveFocus: false, preview: false });
         return true;`, arg).catch(() => {});
       beside = !!(await until(async () => ((await held()) === false && (await front()) === 'file' ? true : null), 5000));
@@ -218,7 +218,7 @@ async function keyboardFound({ call, until }, chat, uri, file) {
     const found = !click && await until(async () => ((await held()) === true && (await front()) === 'chat' ? true : null), 5000);
     return { found: !!found, beside, held: await held(), click };
   } finally {
-    await call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && x.input.uri.fsPath === arg.file);
+    await call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && x.input.uri.fsPath === vscode.Uri.file(arg.file).fsPath);
       if (t.length) await vscode.window.tabGroups.close(t, true); return t.length;`, arg).catch(() => {});
   }
 }
