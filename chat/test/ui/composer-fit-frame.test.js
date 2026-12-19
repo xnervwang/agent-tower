@@ -17,8 +17,10 @@
  * anything else, so what the fitting resizes still reaches its observers in that frame. A width only the box took is
  * fitted on the next animation frame, never in the observer: fitted there, the row would resize the bottom bar and the
  * log under the box after their observers were told of them, which the browser leaves to the next frame and reports as
- * "ResizeObserver loop completed with undelivered notifications". The window steps narrow-row-frames and cx-jumps read
- * the row on every frame, and narrow-row-frames narrows the box alone and checks it is not fitted in its observer.
+ * "ResizeObserver loop completed with undelivered notifications". A change to the row's parts or the page's looks
+ * while the row waits for that frame, as pick-room.js sets the mode picker's room in its own observer in the same round,
+ * waits for that fitting too. The window steps narrow-row-frames and cx-jumps read the row on every frame, and
+ * narrow-row-frames narrows the box alone and checks it is not fitted in its observer and the page reports no loop.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -169,6 +171,38 @@ test('a width only the box took is fitted on the next animation frame, never in 
     p.sized(true);
     assert.equal(p.fits(), was, `${agent}: the page's height alone fits nothing`);
     assert.equal(p.frames.length, 0);
+  }
+});
+
+test('a change to the row\'s parts or the page\'s looks while the row waits for a width only the box took is fitted with it on the next frame', () => {
+  /* The box squeezed by a part beside it squeezes the mode picker too, and pick-room.js sets the picker's room in its own
+     observer, in the same round as the box's observer: fitted at once through the row's mutation observer, the row would
+     change the box's height after the bottom bar's and the log's observers were told of them, the loop the box's
+     observer leaves the fitting to the next frame for. */
+  for (const agent of ['Claude Code', 'Codex', 'OpenCode']) {
+    const p = page(agent);
+    p.composer.clientWidth = 300;
+    p.composer.dataset.fit = 'probe';
+    p.sized();
+    const was = p.fits();
+    p.changed();
+    p.looked();
+    assert.equal(p.composer.dataset.fit, 'probe', `${agent}: not fitted in that round`);
+    assert.equal(p.frames.length, 1, `${agent}: still the one animation frame`);
+    assert.equal(p.fits(), was, `${agent}: no other fitting counted`);
+    p.run();
+    assert.equal(p.composer.dataset.fit, undefined, `${agent}: fitted on that frame`);
+    p.composer.dataset.fit = 'probe';
+    p.changed();
+    assert.equal(p.composer.dataset.fit, undefined, `${agent}: a change after that fitting is fitted at once again`);
+    assert.equal(p.frames.length, 0, `${agent}: with no animation frame asked for`);
+    /* A width the page's root took with the box is fitted in the observer, and a change in that round at once. */
+    p.composer.clientWidth = 262;
+    p.sized(true);
+    p.composer.dataset.fit = 'probe';
+    p.changed();
+    assert.equal(p.composer.dataset.fit, undefined, `${agent}: a change in a round with the page's root is fitted at once`);
+    assert.equal(p.frames.length, 0, `${agent}: and asks for no animation frame`);
   }
 });
 
