@@ -1627,6 +1627,9 @@ function createConversation(opts) {
     const own = c && c.sent && !c.aborting ? untaken.find((e) => e.turn === c) : null;
     if (own && own.lost < 2 && !disposed && !suspended) { c.sent = false; c.again = own; } else failTurn(message, { code, signal, stderr: tail });
     for (const ev of mapper.processEnded()) emit(ev);
+    /* After a rewind the next program goes on from the record it went back to: the prompts pending until it starts are
+       the ones it takes up from there (waitingPrompts()). */
+    if (rewound && !disposed && !suspended) { const file = transcript(); if (file) waitingPrompts(file); }
     if (switched) switchedWork(pid);
     /* Told directly: the listeners went with dispose() before the process exited. */
     if (handedOver) {
@@ -2945,14 +2948,24 @@ function createConversation(opts) {
   /* `opts.before` asks for the turns before an earlierHistory event's place (sessions.js historyOf); without it the
      history ends with the messages the program holds (heldTail()). */
   /* While no program runs the conversation, the prompts of its session that its transcript has wait for the next one,
-     which takes them up as it starts (background.js sessionJobsOf()): read as a page opens the conversation, they are
-     pending meanwhile, not to be delivered. */
+     which takes them up as it starts (background.js sessionJobsOf()), from the record a rewind went back to while no
+     message has followed it, as the next program goes on from there (--resume-session-at): read as a page opens the
+     conversation, as a rewind lands and once the program a rewind stopped has exited, they are pending meanwhile, not
+     to be delivered. A read that a rewind overtook is read again from where the rewind went. */
   let readingJobs = null;
   const waitingPrompts = (file) => {
     if (readingJobs) return;
-    readingJobs = sessionJobsOf(file).then((list) => {
-      if (!disposed && !proc && !starting) for (const ev of mapper.untilNext(list)) emit(ev);
-    }, () => {}).finally(() => { readingJobs = null; });
+    const at = rewound ? rewound.at : '';
+    let again = false;
+    readingJobs = sessionJobsOf(file, { at }).then((list) => {
+      if (disposed || proc || starting) return;
+      if ((rewound ? rewound.at : '') !== at) { again = true; return; }
+      for (const ev of mapper.untilNext(list)) emit(ev);
+    }, () => {}).finally(() => {
+      readingJobs = null;
+      const next = again ? transcript() : '';
+      if (next) waitingPrompts(next);
+    });
   };
   conv.history = (opts) => {
     const whole = !opts || opts.before === undefined;
@@ -3178,7 +3191,8 @@ function createConversation(opts) {
   /*
    * Rewinds the conversation to before its message `before`, the conversation only: the files stay as they are. The
    * program goes on from `at`, the record before that message, at its next start (--resume-session-at), so a program
-   * that runs is stopped; the history ends before the message until one follows. Refused while a turn runs.
+   * that runs is stopped; the history ends before the message until one follows. Refused while a turn runs. The
+   * prompts of its session pending until then are those the next program takes up from `at` (waitingPrompts()).
    */
   conv.rewindTo = ({ at, before } = {}) => {
     if (!SESSION_ID.test(String(at || '')) || !SESSION_ID.test(String(before || ''))) throw new Error('Not a message of this conversation.');
@@ -3186,6 +3200,7 @@ function createConversation(opts) {
     if (conv.hasWork()) throw Object.assign(new Error('This conversation still has work in the background, messages it was sent or a question for you. Wait for that to end, or stop it, before rewinding the conversation.'), { code: 'busy' });
     keepRewound({ at, before });
     if (proc && proc !== ending) conv.stop('the conversation was rewound');
+    else if (!proc && !starting) { const file = transcript(); if (file) waitingPrompts(file); }
   };
   /*
    * Has the program put the files back as they were before the user's message `messageId`, from its checkpoints of

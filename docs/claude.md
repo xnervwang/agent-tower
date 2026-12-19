@@ -372,7 +372,7 @@ The result says `No problems reported` or lists one row per problem with its lin
 
 Open the [Agent map](chat.md#agent-map) from the background pill under the message box, or type `/tasks` or `/workflows`. The map groups your conversation's background work by kind: **Background tasks**, **Detached commands** (Linux only), **Scheduled prompts**, `claude -p` sessions and `claude --bg` sessions. If nothing is running in the background, `/tasks` and `/workflows` show only the conversation's own row.
 
-When the conversation's `claude` process stops, or you open the conversation while no process runs it, its session-only scheduled prompts stay on the map with a grey dot, and none is sent until its next `claude` process takes them up again. A `/loop` wake-up ends with the process.
+When the conversation's `claude` process stops, or you open the conversation while no process runs it, its session-only scheduled prompts stay on the map with a grey dot, and none is sent until its next `claude` process takes them up again. After a rewind, the map lists the session-only prompts that the next process takes up from the point you rewound to. A `/loop` wake-up ends with the process.
 
 ### Run in background
 
