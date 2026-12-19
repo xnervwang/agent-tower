@@ -21,15 +21,15 @@
  *       at 300 pixels Fork from here and Rewind to here show their icons alone, their names in their tooltips and for a
  *       screen reader, and at 520 their full words.
  *
- * Then with the list of your messages open from the rail's handle, which lies over the log's right side and so moves
- * the buttons to the message's left end, the pointer on a part of the message the list leaves uncovered:
+ * Then with the list of your messages open from the rail's handle, which lies over the log's right side, as high as
+ * its rows from the log's top, and so moves the buttons to the message's left end; the message in the middle of the
+ * log and the pointer on its left end (on a part of it the list leaves uncovered, should the list reach it):
  *
  *   OB4 on your latest message, and on the message another conversation sent before it (its sender's round mark and
- *       name over its words, its lines running to its box's edge too), the page lays out its buttons and none of them
- *       is over any of the message's words, its time and its sender's mark and name included, as OB1 measures them;
- *       and no word is cut: each lies inside its box, the sender's mark and name inside the message. Where the list
- *       covers the whole message (the side bar at 300 pixels leaves it a sliver at most) the pointer cannot reach it,
- *       and the buttons' boxes are measured where the page lays them out, shown or not.
+ *       name over its words, its lines running to its box's edge too), the page shows its buttons and none of them is
+ *       over any of the message's words, its time and its sender's mark and name included, as OB1 measures them; and
+ *       no word in the message's box is cut: each lies inside the box. Where the list covers all of the message the
+ *       pointer cannot reach it, and the buttons' boxes are measured where the page lays them out, shown or not.
  *
  * The side bar is left shown or closed, and as wide, as the step found it, with the agent of new conversations and the
  * programs' channels as they were.
@@ -88,7 +88,10 @@ function readButtons(arg) {
   const words = [];
   const walk = document.createTreeWalker(whole ? m : clip, NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-    if (whole && (!n.parentElement || n.parentElement.closest('.user-actions, button') || getComputedStyle(n.parentElement).visibility === 'hidden')) continue;
+    /* The words drawn: those in the box and, over another conversation's box, its sender's mark and line; not a
+       screen reader's own words. */
+    if (whole && (!n.parentElement || !n.parentElement.closest('.user-box, .msg.user > .peer-mark, .msg.user > .meta') || n.parentElement.closest('.user-actions, button')
+      || getComputedStyle(n.parentElement).visibility === 'hidden')) continue;
     const cs = getComputedStyle(n.parentElement);
     const inBox = userBox.contains(n);
     pen.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
@@ -100,8 +103,7 @@ function readButtons(arg) {
       r.setEnd(n, w.index + w[0].length);
       for (const x of r.getClientRects()) {
         if (x.width <= 0.5 || x.height <= 0.5 || x.bottom <= cr.top + 0.5 || x.top >= cr.bottom - 0.5) continue;
-        const holder = inBox ? ub : mb;
-        words.push({ ...R(x), top: x.top + up, bottom: x.bottom - down, word: w[0], out: x.left < holder.left - 0.5 || x.right > holder.right + 0.5 });
+        words.push({ ...R(x), top: x.top + up, bottom: x.bottom - down, word: w[0], out: inBox && (x.left < ub.left - 0.5 || x.right > ub.right + 0.5) });
       }
     }
   }
@@ -145,7 +147,8 @@ function spotOf(start) {
   const list = document.getElementById('outline');
   const l = list && !list.hidden && list.getClientRects().length ? list.getBoundingClientRect() : null;
   const y = Math.round(b.height / 2);
-  if (!l || l.left >= b.left + 9) return { x: 4, y };
+  /* The list is as high as its rows, from the log's top: a box under it, or left clear by it, is pointed at its left end. */
+  if (!l || l.bottom <= b.top + y || l.top >= b.top + y || l.left >= b.left + 9) return { x: 4, y };
   if (l.right <= b.right - 9) return { x: Math.round(l.right - b.left + 4), y };
   return null;
 }
@@ -315,9 +318,9 @@ async function run(t) {
             check(r4.cut.length === 0, `${atList}: no word of ${who} is cut: each lies inside its box`, { cut: r4.cut, box: r4.box, msg: r4.msg });
           }
           await picture(`${tag} list`, { features: ['own message buttons room'], part: PART,
-            expect: `The chat side bar, ${want} pixels wide, with a${p.engine === 'opencode' ? 'n OpenCode' : p.engine === 'codex' ? ' Codex' : ' Claude Code'} conversation and the list of your messages open over the right side of the log${want === 300 ? ', covering nearly all of it' : ''}. ${p.engine === 'codex'
-              ? 'Under your last message\'s box, at its left end, its row of small buttons'
-              : 'With the pointer over the left end of your last message, "Check these rows one by one: a b c d …", a small square button with a bent arrow (Fork or rewind) at the top left of its box, before its time'}${want === 300 ? ' (under the list, which hides it)' : ''}; the message's first line starts after the button, so the button covers neither the time nor any letter, and no word is cut.` });
+            expect: `The chat side bar, ${want} pixels wide, with a${p.engine === 'opencode' ? 'n OpenCode' : p.engine === 'codex' ? ' Codex' : ' Claude Code'} conversation and the list of your messages open at the top of the log, over its right side. ${p.engine === 'codex'
+              ? 'With the pointer over the left end of your last message, "Check these rows one by one: a b c d …", its row of small buttons under its box, at its left end, over none of its words'
+              : 'With the pointer over the left end of your last message, "Check these rows one by one: a b c d …", a small square button with a bent arrow (Fork or rewind) at the top left of its box; the message\'s first line, its time first, starts after the button, so the button covers neither the time nor any letter, and no word is cut'}.` });
           await listTo(false);
         }
         await page.mouse.move(2, 450).catch(() => {});
