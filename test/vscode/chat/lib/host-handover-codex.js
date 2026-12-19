@@ -172,6 +172,12 @@ async function run(t) {
       const next = await until(() => { const now = hostProcesses(base); return now.length === 1 && now[0].pid !== hostPid && (!claimed || buildOfProc(now[0]) === claimed) ? now : null; }, HOST_MS);
       mark(`${how}: the next host is ${next ? next[0].pid : 'not there'}`);
       check(!!next, `${tag}: the next host runs${claimed ? ', from the newer build' : ''}`, { before, now: hostProcesses(base), claimed });
+      /* The pages are worked only once the next host has taken the app-server on and read its output up to where the
+         host before left it: until then a page shows what it had, and an answer given there reaches no host. A killed
+         host's lock is taken over only once it is stale, some seconds on. */
+      const nextPid = next ? next[0].pid : 0;
+      const tookOn = await until(() => hostLogLines().some((l) => l.pid === nextPid && /Codex: the app-server \d+ taken on is read up to where the earlier host left it/.test(l.text)) || null, HOST_MS);
+      check(!!tookOn, `${tag}: the next host takes the app-server on and reads it up to where the host before left it`, { nextPid });
       const still = appServers();
       check(JSON.stringify(still) === JSON.stringify(servers), `${tag}: the same app-server runs on under it`, { before: servers, now: still });
 
