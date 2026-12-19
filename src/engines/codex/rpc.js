@@ -169,6 +169,9 @@ function createRpc(child, opts = {}) {
       for (const p of pending.values()) if (p.timer) clearTimeout(p.timer);
       pending.clear();
     },
+    /* The output goes on from byte `at`, what came before it no longer kept (a runner's gap): what was read of a line
+       that did not end is dropped with it. */
+    jumpTo(at) { buf = []; offset = Math.max(0, Math.floor(Number(at) || 0)); lineStart = offset; },
     get closed() { return closed; },
     get detached() { return detached; },
     /* How many requests sent have had no answer yet. */

@@ -144,7 +144,7 @@ const firstTitle = require('./first-title');
 const { stopChild } = require('./subagent-stop');
 const { effortAfterPick } = require('./effort-pick');
 const { notLoaded } = require('./unstarted');
-const { CLOSED } = require('./rpc');
+const { CLOSED, NO_ANSWER } = require('./rpc');
 const { filesOf, legacyFilesOf } = require('./edit-files');
 const permissionPicks = require('./permission-picks');
 const { withEnd } = require('../../../chat/src/notices');
@@ -688,7 +688,10 @@ function createConversation(opts) {
   let asking = 0;
   const asked = new Set();
   const begun = new Set();
+  /* The turn a later host tells again, whose being asked for is as the earlier host found it (takeOver()). */
+  let forcedAsk = null;
   function solicited(tid) {
+    if (forcedAsk && forcedAsk.turnId === tid) { const v = forcedAsk.asked; forcedAsk = null; return v; }
     const r = askedFor(tid);
     if (runTurn && runTurn.turnId === tid && runTurn.asked === undefined) runTurn.asked = r;
     return r;
@@ -1709,7 +1712,7 @@ function createConversation(opts) {
     if (turnId && followUpOf(extra) === 'queue') {
       const inQueue = codexQueue ? await enqueue(input, clientId) : null;
       if (inQueue) return inQueue.done;
-      if (turnId) return new Promise((resolve) => queued.push({ input, more: { ...more, ...trigger }, resolve, clientId, shown }));
+      if (turnId) { unwritten.set(clientId, { text, extra }); return new Promise((resolve) => queued.push({ input, more: { ...more, ...trigger }, resolve, clientId, shown })); }
     }
     if (!turnId) modelChangeRow();
     const naming = !turnId && !persisted && !firstNamed && !String(thread.name || '').trim();
@@ -2090,13 +2093,30 @@ function createConversation(opts) {
      event the conversation's record already has, which is not given again. */
   function onServerRequest(method, p, requestId, from = null, how = {}) {
     const key = String(requestId);
+    /* Read again from the output an earlier host read (replaying): told again as it went then, once. One answered
+       then is not answered again, nor one answered then without asking. */
+    const known = replaying && !how.silent ? asks.get(key) : null;
+    if (known && known.quiet) return Promise.resolve(NO_ANSWER);
+    if (known) { asks.delete(key); if (!known.settled && Number(known.askedAt) > 0) how = { ...how, askedAt: known.askedAt }; }
     noteAsk(method, requestId, p, from, how);
     return new Promise((resolve, reject) => {
       const add = (entry, ev) => {
+        const shown = from ? { ...ev, subagent: { childId: String(from.childId), title: String(from.title || '') } } : ev;
+        if (known && known.settled) {
+          emit(shown);
+          if (known.declined) userDeclined.add(known.declined);
+          const { type: kind, ...was } = known.settled;
+          const settled = { type: kind, requestId: key, ...was, ...(kind === 'questionSettled' ? { at: now() } : {}) };
+          noteSettled(key, settled, known.declined);
+          emit(settled);
+          refreshWaiting();
+          resolve(NO_ANSWER);
+          return;
+        }
         const kept = { ...entry, resolve, ...(from ? { from: String(from.childId) } : {}) };
         pending.set(key, kept);
         refreshWaiting();
-        if (!how.silent) emit(from ? { ...ev, subagent: { childId: String(from.childId), title: String(from.title || '') } } : ev);
+        if (!how.silent) emit(shown);
         /* A request nobody has to answer is answered here when its time is up, as Codex's panel answers it. */
         if (entry.timeout) {
           const spent = Number(how.askedAt) > 0 ? Math.max(0, now() - Number(how.askedAt)) : 0;
@@ -2472,7 +2492,8 @@ function createConversation(opts) {
   }
   /* This conversation in the checkpoint (checkpoint.js): its thread, its settings, its state as the turn it runs began
      (or now, between turns), the byte that turn began at, that turn, and the requests asked of it and sent by it. A
-     request still open gets its parameters when it came before the turn that runs: no line of that turn tells it again. */
+     request still open keeps its parameters, for one no line read again asks again (adopt(): one asked between turns,
+     or in a turn whose start is no longer kept). */
   function durable() {
     /* Between turns, past the line read last: it is written once that line has been taken. */
     const from = runTurn ? runTurn.from : (server && server.rpc ? Number(server.rpc.offset) || 0 : 0);
@@ -2484,7 +2505,7 @@ function createConversation(opts) {
       turn: runTurn ? { turnId: runTurn.turnId, asked: runTurn.asked !== false, ...(runTurn.notice !== null && runTurn.notice !== undefined ? { notice: runTurn.notice } : {}) } : null,
       asks: [...asks.values()].map((a) => {
         const out = { ...a };
-        if (a.settled || a.quiet || (runTurn && a.at >= from)) delete out.params;
+        if (a.settled || a.quiet) delete out.params;
         return out;
       }),
       reqs: [...reqs.values()].filter((r) => r.answeredAt === null || (runTurn && r.answeredAt >= from)).map((r) => ({ ...r })),
@@ -3012,8 +3033,110 @@ function createConversation(opts) {
         asks.set(String(a.rpcId), { ...a });
         if (!a.settled && !a.quiet && a.params && typeof a.params === 'object' && Number(a.at) < skipBefore) early.push({ ...a });
       }
-      return { early };
+      /* The requests that start or join a turn, whose answers are read again or still to come: the engine waits for
+         each (reqAnswered()). Those that start a turn count as on their way until then. */
+      reqs.clear();
+      const waits = [];
+      for (const r of Array.isArray(t && t.reqs) ? t.reqs : []) {
+        if (!r || !(Number(r.id) > 0) || typeof r.method !== 'string') continue;
+        const x = { id: Number(r.id), method: r.method, clientId: String(r.clientId || ''), answeredAt: null };
+        reqs.set(x.id, x);
+        if (x.method === 'turn/start') { starting++; asking++; } else if (x.method === 'thread/compact/start') asking++;
+        waits.push({ ...x });
+      }
+      /* The turn that runs: running from now, as the host asks before it reads anything, and told again from its first
+         event as the output is read again, asked for as the earlier host found it. */
+      const turn = t && t.turn && t.turn.turnId ? t.turn : null;
+      if (turn) {
+        runTurn = { turnId: String(turn.turnId), from: skipBefore, asked: turn.asked !== false, notice: noticeText };
+        base = b;
+        forcedAsk = { turnId: runTurn.turnId, asked: runTurn.asked };
+        turnId = runTurn.turnId;
+        turnStatus = 'working';
+      }
+      return { early, reqs: waits };
     },
+    /*
+     * For the engine: the answer to request `r` (takeOver()'s reqs) has come, read again or new: `ok` and `value` (its
+     * result, or its error), `at` the byte its line starts at, `old` whether the earlier host read it. What followed it
+     * then follows it now: a turn/start's answer names its turn, a turn/steer's says Codex took the message into the
+     * turn. A message Codex refused to take, newly, is said with a toast: the send() that would have queued it went with
+     * the earlier host.
+     */
+    _reqAnswered(r, { ok, value, at = 0, old = false } = {}) {
+      if (disposed) return;
+      const known = reqs.get(Number(r.id));
+      if (known) known.answeredAt = at;
+      const lost = () => emit({ type: 'toast', level: 'warning', at: now(), text: 'A message sent as the background host handed over was not taken by Codex. Send it again.' });
+      if (r.method === 'turn/start') {
+        starting = Math.max(0, starting - 1);
+        if (ok) {
+          persisted = true;
+          const started = value && value.turn && value.turn.id ? String(value.turn.id) : '';
+          answered(started);
+          if (started && !turnId && !ended.has(started)) { turnId = started; turnStatus = 'working'; }
+        } else {
+          answered('');
+          emit({ type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: errorOf(value) });
+        }
+      } else if (r.method === 'turn/steer') {
+        if (ok) emit({ type: 'userMessageTaken', clientId: r.clientId });
+        else if (!old) lost();
+      } else if (r.method === 'thread/queue/add') {
+        if (ok) refreshQueue();
+        else { mine.delete(r.clientId); if (!old) lost(); }
+      } else if (r.method === 'thread/compact/start' && !ok) {
+        answered('');
+        compactionsAsked = Math.max(0, compactionsAsked - 1);
+        emit({ type: 'compaction', status: 'failed', error: String((value && value.message) || value || '') });
+      }
+      if (known && (!runTurn || at < runTurn.from)) reqs.delete(known.id);
+      saveSoon();
+    },
+    /*
+     * For the engine: a request of takeOver()'s reqs still has no answer RECOVER_MS after the output was read on:
+     * the earlier host may have gone before it was written. A turn/start whose message Codex's record does not hold
+     * ends with an error, the message not sent; one it holds goes on waiting for its turn. Others are forgotten.
+     */
+    async _reqUnanswered(r) {
+      const known = reqs.get(Number(r.id));
+      if (disposed || !known || known.answeredAt !== null) return;
+      if (r.method !== 'turn/start') { reqs.delete(known.id); return; }
+      const holds = r.clientId ? await recordHolds(server, r.clientId) : null;
+      if (disposed || known.answeredAt !== null || !reqs.has(known.id) || holds === true) return;
+      reqs.delete(known.id);
+      starting = Math.max(0, starting - 1);
+      answered('');
+      log(`codex ${id}: a turn/start an earlier host sent got no answer, and ${holds === false ? 'Codex has no record of its message' : 'whether Codex has its message is not known'}`);
+      emit({ type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: { kind: 'unavailable', message: holds === false
+        ? 'The background host stopped before this message reached Codex. Send it again.' : 'The background host stopped as this message went to Codex, and whether Codex has it is not known.' },
+        ...(holds === false ? {} : { unsure: true }) });
+      saveSoon();
+    },
+    /*
+     * For the engine: the start of the turn this conversation runs is no longer kept with the app-server's output
+     * (`at`, the first byte still kept): the turn is told from Codex's record of it instead, as far as it has gone,
+     * the requests still open in it asked again, and the output is read on from `replayTo`, where the earlier host
+     * read it to.
+     */
+    async _tellFromRecord({ replayTo = 0 } = {}) {
+      skipBefore = Math.max(skipBefore, Number(replayTo) || 0);
+      replaying = false;
+      const tid = runTurn ? runTurn.turnId : turnId;
+      let turn = null;
+      try {
+        const r = await server.request('thread/turns/list', { threadId: id, limit: 1, sortDirection: 'desc', itemsView: 'full' });
+        turn = r && Array.isArray(r.data) ? r.data.find((x) => x && String(x.id || '') === tid) || null : null;
+      } catch (e) { log(`codex thread/turns/list of ${id}: ${e.message}`); }
+      if (disposed) return [];
+      const events = turn ? historyEvents({ ...thread, turns: [{ ...turn, status: 'inProgress', completedAt: null }] }).filter((ev) => ev.type !== 'turnEnd') : [];
+      if (!events.some((ev) => ev.type === 'turnStart')) emit({ type: 'turnStart', turnId: tid, at: now(), ...(model ? { modelId: `codex/${model}` } : {}) });
+      for (const ev of events) emit(ev);
+      emit({ type: 'toast', level: 'info', at: now(), text: 'The start of this turn was read back from Codex\'s record, as the background host that ran it had handed over: what streamed before may show differently.' });
+      return [...asks.values()].filter((a) => !a.settled && !a.quiet && a.params && typeof a.params === 'object').map((a) => ({ ...a }));
+    },
+    /* For the engine: asks request `a` again, as one whose line no longer is read again, telling it. */
+    _askAgain: (a) => onServerRequest(a.method, a.params, a.rpcId, a.from && a.from.childId ? a.from : null, { askedAt: a.askedAt, at: Number(a.at) }),
     /* For the engine: asks request `a` again as it was asked of the host before (takeOver()), without telling it
        again: a Promise of its answer, which the engine writes to Codex. */
     _restoreAsk: (a) => onServerRequest(a.method, a.params, a.rpcId, a.from && a.from.childId ? a.from : null, { silent: true, askedAt: a.askedAt, at: Number(a.at) }),

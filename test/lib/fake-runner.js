@@ -76,6 +76,7 @@ function createFakeRunners({ spawnProcess = cp.spawn } = {}) {
       if (start < prog.out.length) child.stdout.write(prog.out.subarray(start));
       child.position = prog.out.length;
       prog.view = child;
+      if (!prog.views.includes(child)) prog.views.push(child);
       if (prog.exited) setImmediate(() => ended(prog, child));
     };
     return child;
@@ -93,7 +94,7 @@ function createFakeRunners({ spawnProcess = cp.spawn } = {}) {
 
   function spawn(command, args = [], opts = {}) {
     const proc = spawnProcess(command, args, { stdio: ['pipe', 'pipe', 'pipe'], env: opts.env, cwd: opts.cwd || undefined });
-    const prog = { proc, out: Buffer.alloc(0), keptFrom: 0, state: null, states: [], lines: [], kept: [], ends: 0, stops: 0, exited: null, view: null, opts };
+    const prog = { proc, out: Buffer.alloc(0), keptFrom: 0, state: null, states: [], lines: [], kept: [], ends: 0, stops: 0, exited: null, view: null, views: [], opts };
     programs.push(prog);
     proc.stdin.on('error', () => {});
     proc.stdout.on('data', (d) => {
@@ -102,9 +103,10 @@ function createFakeRunners({ spawnProcess = cp.spawn } = {}) {
       if (v && v.following && !v.detached) { v.stdout.write(d); v.position = prog.out.length; }
     });
     proc.stderr.on('data', (d) => { const v = prog.view; if (v && !v.detached) v.stderr.write(d); });
+    /* Every child still reading it hears its exit, as each connection to a runner does. */
     proc.on('exit', (code, signal) => {
       prog.exited = { code, signal };
-      setImmediate(() => { const v = prog.view; if (v && v.following && !v.detached) ended(prog, v); });
+      setImmediate(() => { for (const v of prog.views) if (v.following && !v.detached) ended(prog, v); });
     });
     const child = viewOf(prog, null);
     prog.view = child;

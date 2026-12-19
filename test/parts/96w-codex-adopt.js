@@ -162,8 +162,8 @@ module.exports = async ({ eq, ok, bad, wait, root, tmp }) => {
       eq([t.thread.id, 'turns' in t.thread, 'preview' in t.thread, t.turn && t.turn.turnId, t.turn && t.turn.asked, t.turnFrom > 0 && t.turnFrom < st.offset],
         [conv.id, false, false, start.turnId, true, true], 'the conversation keeps its thread without its turns or words, the turn that runs, asked for by this conversation, and the byte it began at');
       const ask = t.asks[0] || {};
-      eq([t.asks.length, ask.method, ask.settled, 'params' in ask, ask.at >= t.turnFrom], [1, 'item/commandExecution/requestApproval', null, false, true],
-        'the approval asked in that turn is kept open, without its parameters, which reading the turn again gives');
+      eq([t.asks.length, ask.method, ask.settled, !!ask.params, ask.at >= t.turnFrom], [1, 'item/commandExecution/requestApproval', null, true, true],
+        'the approval asked in that turn is kept open with its parameters');
       const baseThen = JSON.stringify(t.base);
       const req = evs.find((e) => e.type === 'permission');
       conv.respondPermission(req.requestId, 'allowOnce');
@@ -239,7 +239,7 @@ module.exports = async ({ eq, ok, bad, wait, root, tmp }) => {
       const z = await engineA.createSession('/w', { model: 'codex/gpt-test', channel: 'Idle' });
       await z.send('hi');
       const [busy, idle] = runners.programs;
-      await engineA._handover.suspend();
+      await engineA.suspend();
       await wait(20);
       eq([busy.state.suspended, busy.ends, busy.exited, !!idle.exited || idle.stops > 0 || idle.ends > 0], [true, 0, null, true],
         'the app-server with something going is left running with a last checkpoint, its input open, and the one with nothing going is stopped');
@@ -252,7 +252,7 @@ module.exports = async ({ eq, ok, bad, wait, root, tmp }) => {
       const child = runners.takeOver(busy);
       child.kept.threads[y.id].asks.forEach((a) => { if (String(a.rpcId) === String(countId)) a.askedAt = Date.now() - 4900; });
       engineB = engineIn(runners, { env, dataDir, extra: { channels } });
-      const r = await engineB._handover.adopt([child]);
+      const r = await engineB.adopt([child]);
       const back = new Map(r.conversations.map((c) => [c.conv.id, c]));
       eq([back.size, back.has(x.id), back.has(y.id), back.has(z.id), r.conversations.every((c) => c.replaysTurn === '')], [2, true, true, false, true],
         'the next host takes on each conversation of the app-server left running, none with a turn to tell again');
@@ -284,6 +284,204 @@ module.exports = async ({ eq, ok, bad, wait, root, tmp }) => {
       runners.stopAll();
     }
   });
+  /* ── a turn running as the host hands over ── */
+  /* Events as two hosts tell them alike: without their times and the bookkeeping a host gives as it reads on (the slash
+     commands, the options, the queue), with their fields in one order. */
+  const sorted = (v) => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v);
+  const noAt = (evs) => evs.filter((e) => !['commands', 'options', 'queue'].includes(e.type)).map((e) => { const { at, ...rest } = e; return sorted(rest); });
+  const answersTo = (log, id) => readJsonLines(log).filter((l) => l.answer === id);
+  /* Two engines on the stand-in with Codex's queue (conv.js) and requests asked at will (adopt.js), the second taking
+     over from the first through `runners`. */
+  const pair = () => {
+    const fs = require('fs');
+    const runners = createFakeRunners();
+    const log = path.join(tmp('codex-adopt-log4'), 'requests.jsonl');
+    const state = path.join(tmp('codex-adopt-state4'), 'state.json');
+    fs.writeFileSync(state, '{}');
+    fs.writeFileSync(log, '');
+    const env = { FAKE_CODEX_EXTRA: [adoptFake, convFake].join(path.delimiter), FAKE_CONV_STATE: state, FAKE_CODEX_LOG: log };
+    const dataDir = tmp('codex-adopt-data4');
+    const make = (e = env) => engineIn(runners, { env: e, dataDir });
+    return { runners, log, env, make };
+  };
+  await section('a turn running with requests answered and open is told again from its start in the next host', async () => {
+    const { runners, log, make } = pair();
+    const a = make();
+    let b = null;
+    try {
+      const x = await a.createSession('/w', { model: 'codex/gpt-test' });
+      const xa = watch(x);
+      const holding = x.send('hold');
+      await until(() => x.status === 'working');
+      const ask1 = (await x._server.request('fake/ask', { threadId: x.id, kind: 'form' })).id;
+      await until(() => xa.some((e) => e.type === 'question' && e.requestId === String(ask1)));
+      x.respondQuestion(String(ask1), { action: 'accept', content: { name: 'Ann' } });
+      await until(() => answersTo(log, ask1).length === 1);
+      const ask2 = (await x._server.request('fake/ask', { threadId: x.id, kind: 'form' })).id;
+      await until(() => xa.some((e) => e.type === 'question' && e.requestId === String(ask2)));
+      const prog = runners.programs[0];
+      await a.suspend();
+      eq(await Promise.race([holding, wait(500).then(() => 'still')]), null, 'the send() of the running turn ends with nothing as the host hands over');
+      const fromStart = xa.slice(xa.findIndex((e) => e.type === 'turnStart'));
+      b = make();
+      const r = await b.adopt([runners.takeOver(prog)]);
+      const x2 = r.conversations[0].conv;
+      eq([r.conversations.length, r.conversations[0].replaysTurn, x2.turnRunning], [1, fromStart[0].turnId, true],
+        'the next host is told which turn runs, and the conversation is running before anything is read');
+      const xb = watch(x2);
+      r.start();
+      await until(() => xb.filter((e) => e.type === 'question').length === 2);
+      await wait(30);
+      eq(noAt(xb), noAt(fromStart), 'the turn is told again from its first event, event for event as the earlier host told it');
+      eq(fromStart[0].unsolicited, undefined, 'its turnStart is the user\'s, as it was');
+      eq(answersTo(log, ask1).length, 1, 'the request answered before is shown answered, and not answered again');
+      eq(x2.respondQuestion(String(ask2), { action: 'accept', content: { name: 'Bo' } }), true, 'the one still open is answered in the next host');
+      await until(() => answersTo(log, ask2).length === 1);
+      eq(answersTo(log, ask2).map((l) => l.result.content), [{ name: 'Bo' }], 'its answer goes under the id Codex asked it with');
+      await x2._server.request('fake/release', {});
+      await until(() => xb.some((e) => e.type === 'turnEnd'));
+      eq([xb.filter((e) => e.type === 'turnEnd').length, x2.turnRunning, prog.lines.filter((l) => /"method":"initialize"/.test(l)).length, prog.exited],
+        [1, false, 1, null], 'the turn ends once in the same app-server, which was not sent initialize again');
+    } finally { await a.dispose().catch(() => {}); if (b) await b.dispose().catch(() => {}); runners.stopAll(); }
+  });
+  await section('a message steered into the running turn and one queued behind it', async () => {
+    const { runners, log, make } = pair();
+    const a = make();
+    let b = null;
+    try {
+      const x = await a.createSession('/w', { model: 'codex/gpt-test' });
+      const xa = watch(x);
+      x.send('hold');
+      await until(() => x.status === 'working');
+      const steered = x.send('steer this', { followUp: 'steer' });
+      await until(() => xa.some((e) => e.type === 'userMessageTaken'));
+      const queued = x.send('queued after');
+      await until(() => xa.some((e) => e.type === 'queue' && e.items.length === 1));
+      const prog = runners.programs[0];
+      await a.suspend();
+      eq([await Promise.race([steered, wait(300).then(() => 'still')]), await Promise.race([queued, wait(300).then(() => 'still')])], [null, null],
+        'the send() of a message steered and of one in Codex\'s queue end with nothing: Codex has both');
+      b = make();
+      const r = await b.adopt([runners.takeOver(prog)]);
+      const x2 = r.conversations[0].conv;
+      const xb = watch(x2);
+      r.start();
+      await until(() => xb.some((e) => e.type === 'queue' && e.items.length === 1));
+      await wait(30);
+      const users = (evs) => evs.filter((e) => e.type === 'userMessage').map((e) => e.text);
+      eq([users(xb), xb.filter((e) => e.type === 'userMessageTaken').length], [['steer this'], 1], 'the steered message is told again once, as taken into the turn');
+      await x2._server.request('fake/release', {});
+      await until(() => xb.filter((e) => e.type === 'turnEnd').length === 2);
+      eq([users(xb), readJsonLines(log).filter((l) => l.method === 'turn/start').length, readJsonLines(log).filter((l) => l.method === 'thread/queue/add').length],
+        [['steer this', 'queued after'], 1, 1], 'the queued message starts its own turn once the turn ends, shown once, and nothing is sent to Codex again');
+    } finally { await a.dispose().catch(() => {}); if (b) await b.dispose().catch(() => {}); runners.stopAll(); }
+  });
+  await section('a message held here behind the running turn is left to whoever sends it again', async () => {
+    const runners = createFakeRunners();
+    const fs = require('fs');
+    const log = path.join(tmp('codex-adopt-log5'), 'requests.jsonl');
+    fs.writeFileSync(log, '');
+    const a = engineIn(runners, { env: { FAKE_CODEX_LOG: log } });
+    let b = null;
+    try {
+      const x = await a.createSession('/w', { model: 'codex/gpt-test' });
+      x.send('wait');
+      await until(() => x.status === 'working');
+      const second = x.send('second');
+      /* Codex refused to queue it: only then is it held here. */
+      await until(() => readJsonLines(log).some((l) => l.method === 'thread/queue/add'));
+      await until(() => x.unsent().length === 1 && x.queued().items.length === 0);
+      await wait(20);
+      const prog = runners.programs[0];
+      await a.suspend();
+      eq([x.unsent().map((u) => u.text), await Promise.race([second, wait(300).then(() => 'still')])], [['second'], 'still'],
+        'a message this conversation held, as Codex has no queue, is listed as never sent, and its send() is not answered');
+      b = engineIn(runners, { env: { FAKE_CODEX_LOG: log } });
+      const r = await b.adopt([runners.takeOver(prog)]);
+      const x2 = r.conversations[0].conv;
+      r.start();
+      await x2.abort();
+      await until(() => !x2.turnRunning);
+      eq(readJsonLines(log).filter((l) => l.method === 'turn/start').length, 1, 'and the next host does not send it');
+    } finally { await a.dispose().catch(() => {}); if (b) await b.dispose().catch(() => {}); runners.stopAll(); }
+  });
+  await section('a host that stopped without handing over, its checkpoint written as a turn/start went out', async () => {
+    const { runners, log, make } = pair();
+    const a = make();
+    let b = null;
+    try {
+      const x = await a.createSession('/w', { model: 'codex/gpt-test' });
+      const xa = watch(x);
+      x.send('hold');
+      await until(() => x.status === 'working' && xa.some((e) => e.type === 'turnStart'));
+      const prog = runners.programs[0];
+      const at = prog.lines.findIndex((l) => /"method":"turn\/start"/.test(l));
+      const child = runners.takeOver(prog);
+      child.kept = JSON.parse(JSON.stringify(prog.states[prog.kept[at] - 1]));
+      b = make();
+      const r = await b.adopt([child]);
+      const x2 = r.conversations[0].conv;
+      const xb = watch(x2);
+      eq([r.conversations[0].replaysTurn, x2.turnRunning], ['', false], 'a turn/start on its way has no turn to tell again');
+      r.start();
+      await until(() => xb.some((e) => e.type === 'turnStart'));
+      await x2._server.request('fake/release', {});
+      await until(() => xb.some((e) => e.type === 'turnEnd'));
+      await wait(30);
+      const start = xb.find((e) => e.type === 'turnStart');
+      eq([start.unsolicited, xb.filter((e) => e.type === 'turnEnd').length, readJsonLines(log).filter((l) => l.method === 'turn/start').length, x2.turnRunning],
+        [undefined, 1, 1, false], 'its answer and its turn are read as they come: the turn is the user\'s, ends once, and the message is not sent again');
+    } finally { await a.dispose().catch(() => {}); if (b) await b.dispose().catch(() => {}); runners.stopAll(); }
+  });
+  await section('the start of the running turn is no longer kept with the output', async () => {
+    const { runners, make } = pair();
+    const a = make();
+    let b = null;
+    try {
+      const x = await a.createSession('/w', { model: 'codex/gpt-test' });
+      x.send('hold');
+      await until(() => x.status === 'working');
+      const prog = runners.programs[0];
+      await a.suspend();
+      runners.keepFrom(prog, prog.out.length);
+      b = make();
+      const r = await b.adopt([runners.takeOver(prog)]);
+      const x2 = r.conversations[0].conv;
+      const xb = watch(x2);
+      r.start();
+      await until(() => xb.some((e) => e.type === 'turnStart'));
+      eq([xb.some((e) => e.type === 'userMessage' && e.text === 'hold'), xb.some((e) => e.type === 'toast'), prog.exited, prog.stops],
+        [true, true, null, 0], 'the turn is told from Codex\'s record as far as it has gone, and the app-server is not stopped');
+      await x2._server.request('fake/release', {});
+      await until(() => xb.some((e) => e.type === 'turnEnd'));
+      eq([xb.filter((e) => e.type === 'turnEnd').length, x2.turnRunning], [1, false], 'and it ends there once');
+    } finally { await a.dispose().catch(() => {}); if (b) await b.dispose().catch(() => {}); runners.stopAll(); }
+  });
+  await section('the channel starts Codex otherwise in the next host', async () => {
+    const { runners, log, env, make } = pair();
+    const a = make();
+    let b = null;
+    try {
+      const x = await a.createSession('/w', { model: 'codex/gpt-test' });
+      await x.send('hi');
+      const ask = (await x._server.request('fake/ask', { threadId: x.id, kind: 'form' })).id;
+      await until(() => readJsonLines(log).some((l) => l.method === 'fake/ask'));
+      await wait(30);
+      const prog = runners.programs[0];
+      await a.suspend();
+      b = make({ ...env, FAKE_CODEX_OTHER: '1' });
+      const r = await b.adopt([runners.takeOver(prog)]);
+      const x2 = r.conversations[0].conv;
+      r.start();
+      await wait(50);
+      eq([b.appServers().length, x2._server.pid, prog.exited], [0, prog.proc.pid, null], 'the app-server taken on takes no new turn, and the conversation waits there while its request is open');
+      x2.respondQuestion(String(ask), { action: 'accept', content: { name: 'Cy' } });
+      await until(() => runners.programs.length === 2 && x2._server.pid === runners.programs[1].proc.pid, 800);
+      await until(() => !!prog.exited, 500);
+      eq([answersTo(log, ask).length, x2._server.pid === runners.programs[1].proc.pid, !!prog.exited], [1, true, true],
+        'once answered, the conversation goes on in the app-server the channel starts now, and the old one stops');
+    } finally { await a.dispose().catch(() => {}); if (b) await b.dispose().catch(() => {}); runners.stopAll(); }
+  });
   await section('a checkpoint the engine cannot take on', async () => {
     const runners = createFakeRunners();
     const engine = engineIn(runners);
@@ -294,7 +492,7 @@ module.exports = async ({ eq, ok, bad, wait, root, tmp }) => {
       const child = runners.takeOver(prog);
       child.kept.format = 99;
       const engineB = engineIn(runners);
-      const r = await engineB._handover.adopt([child]);
+      const r = await engineB.adopt([child]);
       await until(() => prog.stops > 0);
       eq([r.conversations.length, prog.stops > 0], [0, true], 'a checkpoint of a format the engine does not know is not taken on: its program is stopped, and no conversation comes back');
       await engineB.dispose();
