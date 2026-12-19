@@ -46,6 +46,7 @@ const { configFor, windowFor, tidy } = require('./codex-config');
 const { commandProcesses } = require('./background');
 const { EngineError } = require('../contract');
 const { launchOf, pick: pickChannel } = require('../channels');
+const listFiles = require('./list-files');
 const { createUnsentIds } = require('../unsent-ids');
 const { createPausedQueues } = require('./paused-queues');
 const { mergeOnce, profileStorageDirs } = require('../data-dir');
@@ -110,21 +111,13 @@ const ROW_FIELDS_WAIT_MS = 1500;
    of the same folders asked for while one runs share it, and one that ended less than LIST_REUSE_MS ago is given again
    while the engine has said nothing changed since (onDidChangeSessions). */
 const LIST_REUSE_MS = 3000;
-/* A window's listing is also given again, for up to QUIET_LIST_MS, while the engine has said nothing changed and Codex's
-   own files the list comes from are as they were when it was made: its state database and the index of conversation
-   names, by their modification time and size alone, never their contents. It then starts no app-server and does not
-   count as a use of one, so an app-server no conversation runs on is let go (SERVER_IDLE_MS) while windows keep asking. */
+/* A window's listing is also given again, for up to QUIET_LIST_MS, while the engine has said nothing changed and what
+   the list shows of Codex's own files it comes from (list-files.js) is as it was when the listing ended: their size and
+   time, or where those changed, the rows of Codex's databases the list is made of. It then starts no app-server and does
+   not count as a use of one, so an app-server no conversation runs on is let go (SERVER_IDLE_MS) while windows keep
+   asking. What a listing has the app-server write, as it repairs the record of a conversation it finds on disk, is part
+   of what the listing is compared with, so it does not make the next listing read Codex again. */
 const QUIET_LIST_MS = 10 * 60 * 1000;
-const LIST_FILES = /^(state_\d+\.sqlite(-wal)?|session_index\.jsonl)$/;
-/* The modification time and size of the files of LIST_FILES in Codex's home `home`, as one string; '' when there are
-   none or the folder cannot be read. */
-function listFilesStamp(home) {
-  if (!home) return '';
-  let names;
-  try { names = fs.readdirSync(home).filter((n) => LIST_FILES.test(n)).sort(); } catch (_) { return ''; }
-  if (!names.length) return '';
-  return names.map((n) => { try { const st = fs.statSync(path.join(home, n)); return `${n}:${st.mtimeMs}:${st.size}`; } catch (_) { return `${n}:gone`; } }).join('|');
-}
 /* The folder the engine keeps its own files in: ctx.dataDir, or ctx.storageDir in the unit checks that give none. */
 const ownDir = (ctx) => String((ctx && (ctx.dataDir || ctx.storageDir)) || '');
 /* The modification time and size of file `f`, as one string; '' when there is none. */
@@ -395,19 +388,33 @@ function createEngine(ctx = {}) {
   /* Bumped by every change the engine tells of, so that a listing kept from before it is not given again. */
   let listChanges = 0;
   const fireSessions = (ev) => { listChanges++; for (const fn of [...sessionListeners]) { try { fn(ev); } catch (e) { log(`session listener: ${e.message}`); } } };
-  /* key -> { changes, stamp, running, rows, at, next }: the listing of those folders running or last ended
-     (listShared); `stamp` Codex's list files as they were when it started (listFilesStamp). */
+  /* key -> { changes, base, running, rows, at, next }: the listing of those folders running or last ended
+     (listShared); `base` what the list shows of Codex's files once it ended, { home, files, content } (list-files.js),
+     or null when that changed while it ran. */
   const listings = new Map();
   /* Codex's home of each channel, as its app-server named it at the last listing. */
   const listHomes = new Map();
-  const listStampNow = () => listFilesStamp(listHomes.get(pick().name) || '');
-  /* The rows a window's listing of `opts` is given again with no app-server (QUIET_LIST_MS), or null. */
-  const quietRows = (opts) => {
-    const k = listings.get(JSON.stringify(opts || {}));
-    if (!k || !k.rows || k.running || k.changes !== listChanges || !k.stamp) return null;
+  const listHomeNow = () => listHomes.get(pick().name) || '';
+  /* What the list shows of Codex's files in `home` now: { home, files, content }, `content` a Promise. */
+  const listBase = (home) => ({ home, files: listFiles.stamp(home), content: listFiles.content(home).catch(() => null) });
+  /* Promise of the rows a window's listing of `opts` is given again with no app-server (QUIET_LIST_MS), or null. */
+  const quietRows = async (opts) => {
+    const key = JSON.stringify(opts || {});
+    const k = listings.get(key);
+    const still = () => listings.get(key) === k && k.rows && !k.running && k.changes === listChanges && k.base;
+    if (!k || !still()) return null;
     const quietMs = Number.isFinite(ctx.quietListMs) ? ctx.quietListMs : QUIET_LIST_MS;
     if (Date.now() - k.at >= quietMs) return null;
-    return k.stamp === listStampNow() ? rowsCopy(k.rows) : null;
+    const base = k.base;
+    if (!base.home || base.home !== listHomeNow() || !base.files) return null;
+    const files = listFiles.stamp(base.home);
+    if (files !== base.files) {
+      /* The files were written: the rows are still the list's if what it shows of them is the same. */
+      const [was, now] = await Promise.all([base.content, listFiles.content(base.home).catch(() => null)]);
+      if (was === null || now === null || was !== now || !still() || k.base !== base) return null;
+      base.files = files;
+    }
+    return still() ? rowsCopy(k.rows) : null;
   };
   const rowsCopy = (rows) => rows.map((r) => ({ ...r }));
   /* Rows given again with no app-server read, with where each is open now (elsewhere.js keptRows). */
@@ -428,9 +435,23 @@ function createEngine(ctx = {}) {
     }
     const reuseMs = Number.isFinite(ctx.listReuseMs) ? ctx.listReuseMs : LIST_REUSE_MS;
     if (k && k.rows && k.changes === listChanges && Date.now() - k.at < reuseMs) return rowsCopy(k.rows);
-    const entry = { changes: listChanges, stamp: listStampNow(), running: null, rows: null, at: 0, next: null };
-    entry.running = listNow(opts).then((rows) => { entry.rows = rows; entry.at = Date.now(); entry.running = null; return rows; },
-      (e) => { entry.running = null; if (listings.get(key) === entry) listings.delete(key); throw e; });
+    const entry = { changes: listChanges, base: null, running: null, rows: null, at: 0, next: null };
+    /* What the list shows of Codex's files before the listing, to know whether it changed while the listing ran. */
+    const homeBefore = listHomeNow();
+    const filesBefore = homeBefore ? listFiles.stamp(homeBefore) : '';
+    const before = homeBefore ? listFiles.content(homeBefore).catch(() => null) : Promise.resolve(null);
+    entry.running = listNow(opts).then(async (rows) => {
+      /* The listing is compared with Codex's files as they are once it ended, what it had the app-server write in them
+         included; unless what the list shows of them changed while it ran, which may have come after the part of the
+         listing that reads it. Where the databases cannot be read, by the files' size and time alone. */
+      const home = listHomeNow();
+      const base = home ? listBase(home) : null;
+      const [was, now] = await Promise.all([before, base ? base.content : null]);
+      const same = was !== null && now !== null ? was === now : !!base && filesBefore === base.files;
+      entry.base = base && homeBefore === home && same ? base : null;
+      entry.rows = rows; entry.at = Date.now(); entry.running = null;
+      return rows;
+    }, (e) => { entry.running = null; if (listings.get(key) === entry) listings.delete(key); throw e; });
     listings.delete(key);
     listings.set(key, entry);
     while (listings.size > LISTINGS_KEPT) listings.delete(listings.keys().next().value);
@@ -1431,10 +1452,12 @@ function createEngine(ctx = {}) {
       const entry = servers.get(pick().name);
       if (background !== true) {
         /* Nothing changed since the last listing (quietRows): its rows, with no app-server started or kept. */
-        const kept = quietRows(o);
-        if (kept) return Promise.resolve(mine(marked(kept)));
-        if (entry) entry.usedAt = Date.now();
-        return listShared(o, listNow).then(mine);
+        return quietRows(o).then((kept) => {
+          if (kept) return mine(marked(kept));
+          const now = servers.get(pick().name);
+          if (now) now.usedAt = Date.now();
+          return listShared(o, listNow).then(mine);
+        });
       }
       if (!entry) return Promise.resolve(mine(marked(lastListed(o))));
       return quietly(() => listShared(o, listNow)).then(mine);
