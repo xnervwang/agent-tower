@@ -21,13 +21,14 @@ const NOT_FOUND = 'Couldn’t move this to the background. It may have just fini
 
 /* The card of call `name` (Bash by default): its state, whether Run in background shows, and the words it says why with;
    where the button is (on the head, or on a line drawn right after the head), how far its right edge is from the right
-   edge of what holds it, whether it is framed; whether the words come after the card's command. */
+   edge of what holds it, whether it is framed; whether the words are drawn under the card's command. */
 function readCall(name = 'Bash') {
   const r = [...document.querySelectorAll('#log .tool:not(.other)')].find((x) => (x.querySelector('.tool-name') || {}).textContent === name);
   if (!r) return null;
   const head = r.querySelector('.tool-head');
   const b = r.querySelector('.tool-bg');
   const note = r.querySelector('.tool-bg-note');
+  const body = r.querySelector('.tool-body');
   const box = b && b.parentElement;
   const s = b ? getComputedStyle(b) : null;
   /* What is drawn right before the line that holds the button, past what is not drawn at all. */
@@ -37,7 +38,7 @@ function readCall(name = 'Bash') {
     note: note ? note.textContent.trim() : '', noteShown: !!note && !note.hidden && note.getClientRects().length > 0 && !!note.textContent.trim(),
     onHead: !!b && !!head && head.contains(b), ownLine: !!box && box !== head && box.classList.contains('tool-bg-line') && before === head,
     rightGap: b && box ? Math.round(box.getBoundingClientRect().right - b.getBoundingClientRect().right) : null, framed: !!s && parseFloat(s.borderTopWidth) >= 1,
-    afterCommand: !!note && !!note.previousElementSibling && note.previousElementSibling.classList.contains('tool-body') };
+    afterCommand: !!note && !!body && body.getClientRects().length > 0 && note.getBoundingClientRect().top >= body.getBoundingClientRect().bottom - 1 };
 }
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
