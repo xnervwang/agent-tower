@@ -5471,7 +5471,8 @@ async function main() {
        (lib/own-message-fold-room.js). */
     if (!real && step('own-message-fold-room')) await require('./lib/own-message-fold-room').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* The buttons shown when you point at your message, none over its words and each on one line, on a Claude Code, a
-       Codex and an OpenCode page in the chat's side bar 300 and 520 pixels wide (lib/own-message-buttons-room.js). */
+       Codex and an OpenCode page in the chat's side bar 300 and 520 pixels wide, with the list of your messages closed
+       and open (lib/own-message-buttons-room.js). */
     if (!real && step('own-message-buttons-room')) await require('./lib/own-message-buttons-room').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* Your message pinned over the top of the log and a long one folded, on a Claude Code, an OpenCode and a Codex
        page: the pin placed again when a theme lays the rows out again, anything brought into view landing clear of it,

@@ -111,6 +111,10 @@
  *   fired         a conversation whose scheduled prompts fired (records as Claude Code writes them:  —
  *                 a long prompt, a ScheduleWakeup's, one its code worked out), drawn from its
  *                 transcript; then /rewind's list
+ *   ownmark       in the side bar at 300 and then 520 pixels, a message sent whose lines run to its   —
+ *                 box's edge, pointed at: where each page puts its Fork or rewind button and the
+ *                 words it lies over (ownMark()); on Agent Tower's page also with its list of your
+ *                 messages open
  * The new conversation's page with its latest conversations (C7.09) is cc-compare's empty state.
  *
  * Controls are found by their title or name, or by short words alone (findControl()): a container's whole text, or a
@@ -326,6 +330,75 @@ function openCalls() {
   const shut = h.tagName === 'SUMMARY' ? !(h.parentElement && h.parentElement.open) : h.getAttribute('aria-expanded') === 'false';
   if (shut) h.click();
   return { clicked: shut, words: String(h.innerText || '').trim() };
+}
+
+/* Your message whose words include `start`, on either page, and its Fork or rewind button: the message's box and the
+   box its words are drawn on (Agent Tower's .user-box; on Claude Code's panel the part of the message that holds the
+   words, and whether the panel draws it as a bubble), the button's box and whether it shows, and the box of each word
+   of the message (its time too on Agent Tower's page) cut to its letters as the font draws them, with the words the
+   button lies over; the page's width, and on Agent Tower's page whether its list of your messages is open and its
+   box. With `mark`, the message's words box gets data-ccp-hit and `point` is a spot in it, at its left end, that the
+   list does not cover, for the pointer. */
+function ownMark({ start, mark = false }) {
+  const R = (b) => ({ top: +b.top.toFixed(1), bottom: +b.bottom.toFixed(1), left: +b.left.toFixed(1), right: +b.right.toFixed(1), width: +b.width.toFixed(1), height: +b.height.toFixed(1) });
+  const named = (b) => b.getAttribute('title') === 'Fork or rewind' || b.getAttribute('aria-label') === 'Fork or rewind';
+  const msgOf = (b) => b.closest('.msg.user') || b.closest('[data-transcript-message]') || b.closest('[class*="userMessageContainer_"]');
+  const buttons = [...document.querySelectorAll('button')].filter(named);
+  const b = buttons.find((x) => { const m = msgOf(x); return m && (m.textContent || '').includes(start) && !m.closest('#pinned, #outline'); });
+  if (!b) return { found: false, buttons: buttons.length };
+  const m = msgOf(b);
+  /* The words' box: Agent Tower's .user-box, or the child of the panel's message that holds the words. */
+  let box = m.querySelector(':scope > .user-box');
+  if (!box) {
+    const w = document.createTreeWalker(m, NodeFilter.SHOW_TEXT);
+    let n = w.nextNode();
+    while (n && !n.nodeValue.includes(start)) n = w.nextNode();
+    box = n ? n.parentElement : m;
+    while (box.parentElement && box.parentElement !== m) box = box.parentElement;
+  }
+  /* The nearest element round the words that has a fill: the bubble as it is drawn. */
+  let fill = null;
+  for (let e = box; e && e !== m.parentElement; e = e.parentElement) { const bg = getComputedStyle(e).backgroundColor; if (bg && !/rgba\(0, 0, 0, 0\)|transparent/.test(bg)) { fill = e; break; } }
+  const pen = document.createElement('canvas').getContext('2d');
+  const words = [];
+  const walk = document.createTreeWalker(m, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    const p = n.parentElement;
+    if (!p || p.closest('button, [role="menu"], .user-actions') || !p.getClientRects().length || getComputedStyle(p).visibility === 'hidden') continue;
+    const cs = getComputedStyle(p);
+    pen.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    for (const x of n.nodeValue.matchAll(/\S+/g)) {
+      const mt = pen.measureText(x[0]);
+      const up = Math.max(0, mt.fontBoundingBoxAscent - mt.actualBoundingBoxAscent), down = Math.max(0, mt.fontBoundingBoxDescent - mt.actualBoundingBoxDescent);
+      const r = document.createRange();
+      r.setStart(n, x.index);
+      r.setEnd(n, x.index + x[0].length);
+      for (const c of r.getClientRects()) {
+        if (c.width <= 0.5 || c.height <= 0.5) continue;
+        words.push({ word: x[0], time: !!p.closest('.meta'), ...R({ top: c.top + up, bottom: c.bottom - down, left: c.left, right: c.right, width: c.width, height: c.bottom - down - c.top - up }) });
+      }
+    }
+  }
+  const br = R(b.getBoundingClientRect());
+  const meets = (x) => x.left < br.right - 0.5 && x.right > br.left + 0.5 && x.top < br.bottom - 0.5 && x.bottom > br.top + 0.5;
+  let shown = getComputedStyle(b).visibility === 'visible' && getComputedStyle(b).display !== 'none';
+  for (let e = b; e && e !== m.parentElement; e = e.parentElement) if (parseFloat(getComputedStyle(e).opacity) < 0.05) shown = false;
+  const top = words.length ? Math.min(...words.map((x) => x.top)) : 0;
+  const first = words.filter((x) => x.top < top + 4).sort((p, q) => p.left - q.left);
+  const list = document.getElementById('outline');
+  const lr = list && !list.hidden && list.getClientRects().length ? R(list.getBoundingClientRect()) : null;
+  const bx = R(box.getBoundingClientRect());
+  let point = null;
+  if (mark) {
+    for (const x of document.querySelectorAll('[data-ccp-hit]')) x.removeAttribute('data-ccp-hit');
+    box.setAttribute('data-ccp-hit', '');
+    const xAt = lr && lr.left < bx.left + 8 ? null : 4;
+    point = xAt === null ? null : { x: xAt, y: Math.round(bx.height / 2) };
+  }
+  return { found: true, width: document.documentElement.clientWidth, bubble: m.hasAttribute('data-bubble'), msg: R(m.getBoundingClientRect()), box: bx,
+    fill: fill ? R(fill.getBoundingClientRect()) : null, button: { ...br, shown }, toBox: { leftGap: +(bx.left - br.right).toFixed(1), rightGap: +(br.left - bx.right).toFixed(1), fromBoxLeft: +(br.left - bx.left).toFixed(1), fromBoxRight: +(bx.right - br.right).toFixed(1), fromBoxTop: +(br.top - bx.top).toFixed(1) },
+    words: words.length, over: words.filter(meets).map((x) => ({ word: x.word, time: x.time, left: x.left, right: x.right, top: x.top, bottom: x.bottom })),
+    firstLine: first.length ? { start: first[0].left, end: first[first.length - 1].right, words: first.map((x) => x.word).join(' ') } : null, list: lr, point };
 }
 
 /* Marks with data-ccp-hit the element that shows `text` (the last one drawn when `last`), or the nearest of `up` around
@@ -585,6 +658,11 @@ const pasteImage = (P) => P.frame.evaluate((b64) => {
 const OFFICIAL_MODE = { sel: 'button', re: '\\(Shift\\+Tab\\)|^(Manual|Accept edits|Plan|Plan mode|Auto|Bypass permissions)$', exact: true, prefer: 'lowest' };
 const TOWER_MODE = { sel: '.mode-pick, #mode' };
 const MENU_ITEMS = '[role="menuitem"], [role="menuitemradio"], [role="option"], li, button, .menu-item, div[tabindex]';
+/* Probe ownmark's message: mostly words of one letter, so that each of its lines runs to within a letter of its box's
+   edge, and the word the stand-in answers with. */
+const OWN_MARK_START = 'Check these rows one by one:';
+const OWN_MARK_LETTERS = 'a b c d e f g h i j k l m n o p q r s t u v w x y z';
+const OWN_MARK = `${OWN_MARK_START} ${OWN_MARK_LETTERS} ${OWN_MARK_LETTERS}, then reply with the single word Checked.`;
 /* A file the message box and the editor work on. */
 const SEL_FILE = (prep) => {
   const file = path.join(prep.folder, 'sel.js');
@@ -1678,6 +1756,40 @@ const PROBES = {
     await P.key('Enter');
     await sleep(3000);
     await P.snap('asked');
+  } },
+  ownmark: { place: 'side', items: [], run: async (P) => {
+    if (!(await P.open('empty'))) return;
+    await P.send(OWN_MARK);
+    /* The answer: the word a second time on the page, the message itself having the first. */
+    const answered = await until(() => P.frame.evaluate(() => (document.body.innerText.match(/\bChecked\b/g) || []).length >= 2).catch(() => false), 20000, 200);
+    P.note('answered', { answered: !!answered });
+    await P.settle();
+    /* Agent Tower's list of your messages opened or closed with its handle on the rail. */
+    const listTo = async (open) => {
+      const now = await P.frame.evaluate(() => { const b = document.getElementById('navBtn'); return b && !b.hidden ? b.getAttribute('aria-pressed') === 'true' : null; }).catch(() => null);
+      if (now === null || now === open) return now;
+      await P.frame.click('#navBtn', { timeout: 5000 }).catch((e) => P.note('list handle click failed', { error: e.message }));
+      await sleep(600);
+      return P.frame.evaluate(() => document.getElementById('navBtn').getAttribute('aria-pressed') === 'true').catch(() => null);
+    };
+    for (const want of [300, 520]) {
+      const got = await I.sideWidth(P.t, want);
+      await P.refind(OWN_MARK_START);
+      await P.settle(3000);
+      for (const list of P.side === 'tower' ? [false, true] : [false]) {
+        const open = P.side === 'tower' ? await listTo(list) : null;
+        await P.scrollTo(OWN_MARK_START);
+        /* The pointer on the left end of the message's words box, where the list does not cover it. */
+        const at = await P.frame.evaluate(ownMark, { start: OWN_MARK_START, mark: true }).catch((e) => ({ error: e.message }));
+        if (at && at.point) await P.frame.hover('[data-ccp-hit]', { position: at.point, force: true, timeout: 5000 }).catch((e) => P.note('hover failed', { error: e.message }));
+        else await P.t.page.mouse.move(2, 2);
+        await sleep(700);
+        const m = await P.frame.evaluate(ownMark, { start: OWN_MARK_START }).catch((e) => ({ error: e.message }));
+        P.note('own mark', { want, got, list: open, pointed: !!(at && at.point), ...m });
+        await P.snap(`w${want}${list ? '-list' : ''}`);
+      }
+      if (P.side === 'tower') await listTo(false);
+    }
   } },
 };
 
