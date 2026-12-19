@@ -30,8 +30,8 @@ module.exports = async ({ eq, root }) => {
   eq(dots, [['dialog', 'red'], ['dialog with a question too', 'red'], ['no reason', 'red'], ['asked, stopped', 'red'],
     ['asked through the plan', 'red'], ['asked, still working', 'green'], ['asked, background left', 'red'],
     ['working', 'green'], ['background', 'greenRing'], ['stopped', '']],
-  'a dialog waiting is red, as a plan question is unless a turn runs, when the dot is the turn\'s green, as the tab draws it; then a turn is green, background work alone a green ring, and the rest have no dot');
-  eq(R.DOTS, ['red', 'green', 'greenRing', ''], 'the dots are the tab marks\' three and none: no red ring, and no ring but the green one');
+  'a waiting dialog is red, and so is a plan question unless a turn runs, when the dot is the turn\'s green as on the tab; a running turn is green, background work alone a green ring, and the rest have no dot');
+  eq(R.DOTS, ['red', 'green', 'greenRing', ''], 'the dots are the tab marks\' three, or none');
   eq(R.DOTS.includes('blue'), false, 'no dot is blue: blue is the stripe of a conversation open in this window');
   eq([R.needsYou(row({ title: 'a', activity: 'waiting' })), R.needsYou(row({ title: 'b', asks: true, activity: 'working' })),
     R.needsYou(row({ title: 'c', activity: 'working' })), R.needsYou(row({ title: 'd', asks: true, activity: 'background' })),

@@ -12,7 +12,7 @@
  *   a model the list does not have   kept with a custom provider or an API key, at config.toml's effort, else the
  *                                    default model's default effort, which its turns use; with a ChatGPT sign-in on
  *                                    the openai provider, the list's default in its place, at config.toml's effort
- *                                    where that model takes it, else at its own default effort
+ *                                    if that model supports it, otherwise at the model's default effort
  *   the first message                its thread starts once Codex has answered configRequirements/read and
  *                                    permissionProfile/list, the page holding it back meanwhile
  *                                    (holdsFirstMessage); a conversation opened again sends at once
@@ -173,7 +173,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
         const conv = await making;
         eq(h.sent('thread/start').length, 1, 'once Codex answers, the thread starts');
         const settled = await until(() => !page.holdsFirstMessage() && events.some((e) => e.type === 'options'));
-        eq(!!settled, true, 'and the page stops holding the message back, with its options sent again to say so');
+        eq(!!settled, true, 'and the page stops holding the message once the options are sent again');
         conv.dispose();
         page.dispose();
       });
@@ -282,7 +282,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       };
       const allowed = await opened('win-read-only', null);
       const t = allowed.h.sent('turn/start').pop() || {};
-      eq([allowed.h.sent('turn/start').length, t.permissions], [1, ':read-only'], 'win-read-only: once the choices are read, the message goes read only');
+      eq([allowed.h.sent('turn/start').length, t.permissions], [1, ':read-only'], 'win-read-only: once the choices are read, the message is sent read only');
       allowed.conv.dispose();
       const left = await opened('win-no-read-only', { allowedSandboxModes: ['workspace-write'], allowedApprovalPolicies: ['on-request'] });
       eq([left.h.sent('turn/start').length, left.r && left.r.error && left.r.error.windowsSandbox], [0, true],

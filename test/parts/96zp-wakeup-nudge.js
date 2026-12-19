@@ -26,7 +26,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
   fs.mkdirSync(plans, { recursive: true });
   const logFile = path.join(tmp('codex-wakeup-nudge-log'), 'fake.log');
   let clock = Date.UTC(2026, 11, 13, 12, 0, 0);
-  /* In Codex's default mode: Codex's panel counts approvals in no other mode. */
+  /* In Codex's default mode, the only mode where Codex's panel counts approvals. */
   const env = { CODEX_HOME: home, FAKE_CODEX_LOG: logFile, FAKE_CODEX_EXTRA: extra, FAKE_CODEX_MODE: 'auto' };
   const engineWith = (timing) => createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env }],
     env: { ...process.env, CODEX_HOME: home }, home, codexSettings: () => ({ wakeUps: true }), wakeupTiming: timing });

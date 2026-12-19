@@ -303,7 +303,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       eq([got && got[0], w.delivered.map(([k]) => k)], ['submitted', [M]], 'a request written by the shared Python\'s request_relay is confirmed, carried out and answered');
     }
   }
-  /* ── A temporary conversation whose tab closed takes no message, and a supervisor is told why ── */
+  /* ── A temporary conversation with its tab closed ── */
   {
     const shared = tmp('sup-service-temp-shared');
     const w = world('temp', path.join(shared, 'supervisors'));
@@ -316,14 +316,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const id = request(w, send(SUP, M, 'Carry on.', termOf(w, M)));
     await w.svc.pass();
     eq([answer(w, id) && answer(w, id).outcome, answer(w, id) && /temporary conversation is closed and waiting to be deleted/.test(answer(w, id).reason), w.delivered],
-      ['notReceived', true, []], 'a send to a temporary conversation whose tab closed is not delivered, and the supervisor is told it was closed');
+      ['notReceived', true, []], 'a message to it is not delivered, and the supervisor is told the conversation is closed and waiting to be deleted');
     rec.setTemp([['claude-code', M]], null);
     rec.flush();
     rec.dispose();
     clock += 1000;
     const again = request(w, Object.assign(send(SUP, M, 'Carry on.', termOf(w, M)), { at: clock }));
     await w.svc.pass();
-    eq([answer(w, again) && answer(w, again).outcome, w.delivered.length], ['submitted', 1], 'once kept, it takes the message again');
+    eq([answer(w, again) && answer(w, again).outcome, w.delivered.length], ['submitted', 1], 'once kept, it receives messages again');
   }
   done();
   await wait(1);

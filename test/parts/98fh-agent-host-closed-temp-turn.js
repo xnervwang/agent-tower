@@ -5,9 +5,9 @@
 'use strict';
 /*
  * A temporary conversation whose tab closed, in the conversation host (src/agent-host/host.js, closed-temps.js): a turn
- * it begins with no window showing it, as a prompt its program scheduled, is stopped as it starts, and the host's log
- * says why; once the user keeps it, its turns run as any other's. Against the scripted engine of
- * test/fake-host-engine.js, made-up ids, and the session list's record written as a window writes it.
+ * it begins while no window shows it, such as a prompt its program scheduled, is stopped as it starts, and the host's
+ * log says why; once the user keeps it, its turns run as any other's. Against the scripted engine of
+ * test/fake-host-engine.js, made-up ids, and a session list record in the form a window writes.
  */
 const path = require('path');
 
@@ -51,14 +51,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     fake.emitTo(id, { type: 'turnStart', turnId: 'own-1', at: Date.now(), unsolicited: true });
     const stopped = await until(() => aborts.length === 1, 3000);
     eq([!!stopped, lines.some((l) => l.includes('stopping the turn own-1') && l.includes('temporary conversation whose tab closed'))], [true, true],
-      'a turn a closed temporary conversation begins with no window showing it is stopped as it starts, and the log says why');
-    eq(host.records.has(`opencode:${id}`), true, 'and the host keeps the conversation, its program and work, for the deletion to stop');
+      'the turn is stopped as it starts, and the log says why');
+    eq(host.records.has(`opencode:${id}`), true, 'the host keeps the conversation, its program and its work, so the deletion can stop them');
 
     record.setTemp([[sourceIdOf('opencode'), id]], null);
     record.flush();
     fake.emitTo(id, { type: 'turnStart', turnId: 'own-2', at: Date.now(), unsolicited: true });
     await wait(300);
-    eq(aborts.length, 1, 'once it is kept, a turn it begins on its own runs');
+    eq(aborts.length, 1, 'once it is kept, its next turn runs');
   } finally {
     record.dispose();
     await w.dispose();

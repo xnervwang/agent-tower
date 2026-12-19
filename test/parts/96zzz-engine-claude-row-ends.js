@@ -4,16 +4,16 @@
 
 'use strict';
 /*
- * What the Claude engine tells a page of how a call of the conversation itself ended beyond the user's answer, as
- * Claude Code's panel reads it from the program's entry for the result and its account of the call
+ * What the Claude engine tells a page about how a call made by the conversation itself ended, besides the user's
+ * answer, as Claude Code's panel reads it from the program's entry for the result and its account of the call
  * (src/engines/claude/call-end.js rowKind, heldWord; mapper.js resultOutcome, rowEndOf, transcriptResultMeta;
  * history.js):
  *  - a call interrupted, cancelled or left unanswered is stopped (outcome 'interrupted') whatever its words; a
  *    refusal of a rule's request the user withdrew is stopped, one they answered no to is declined, one the settings
  *    turned down is neither;
- *  - the word its row ends in where no answer of the user's ended it (`endWord`: Not run, Blocked, Withheld,
- *    Stopped), whether the settings or auto mode turned it down (`turnedDown`) and what the sentence that says why
- *    needs (`longSleep`, `checkFailure`, `removalRisk`, `ruleTool`, `rewritten`);
+ *  - the word at the end of its row when no answer of the user's ended it (`endWord`: Not run, Blocked, Withheld,
+ *    Stopped), whether the settings or auto mode turned it down (`turnedDown`) and the facts the sentence explaining
+ *    why needs (`longSleep`, `checkFailure`, `removalRisk`, `ruleTool`, `rewritten`);
  *  - for a Bash call that is not an error, the program's word for one that failed all the same (`runFailure`) and
  *    what it makes of its exit code (`exitWords`, `exitMeaning`), from an account the panel trusts;
  *  - opened again from the transcript: the decision, the parts written for the model alone and a request left
@@ -37,7 +37,7 @@ module.exports = async ({ eq, root, tmp }) => {
   const HOOK = { decision: 'reject', source: 'hook', reason_type: 'hook' };
   const out = (o) => o && o.outcome;
 
-  /* The kind of why a call did not run. */
+  /* Why a call did not run, as a kind. */
   eq([CE.rowKind({ non_execution_kind: 'interrupted' }), CE.rowKind({ non_execution_kind: 'cancelled' }), CE.rowKind({ non_execution_kind: 'unanswered' }),
     CE.rowKind({ non_execution_kind: 'permission-rule', permission_decision: RULE }), CE.rowKind({ non_execution_kind: 'permission-rule', permission_decision: HOOK }),
     CE.rowKind({ non_execution_kind: 'permission-rule' }), CE.rowKind({ non_execution_kind: 'permission-rule', permission_decision: { decision: 'reject', source: 'user_abort' } }),
@@ -45,9 +45,9 @@ module.exports = async ({ eq, root, tmp }) => {
     CE.rowKind({ non_execution_kind: 'user-rejected', permission_decision: { decision: 'reject', source: 'user_reject' } }), CE.rowKind({ stop_kind: 'user-rejected' }),
     CE.rowKind({ permission_decision: { decision: 'reject', reason_type: 'rule' } }), CE.rowKind({}), CE.rowKind(null)],
   ['interrupted', 'interrupted', 'unanswered', 'blocked', 'blocked', 'permission-rule', 'interrupted', 'blocked', 'user-rejected', 'user-rejected', 'blocked', '', ''],
-  'the kind of a call that did not run, by its entry and the decision');
+  'a call that did not run gets its kind from its entry and the decision');
 
-  /* What the user's answer did, by that kind. */
+  /* What the user's answer did, for each kind. */
   eq([out(M.resultOutcome(NO, { isError: true, tool: 'Bash', entry: { non_execution_kind: 'interrupted' } })),
     out(M.resultOutcome('[Request interrupted by user for tool use]', { isError: true, tool: 'Read', entry: { non_execution_kind: 'cancelled' } })),
     out(M.resultOutcome(NO, { isError: true, tool: 'Edit', entry: { non_execution_kind: 'unanswered' } })),
@@ -60,9 +60,9 @@ module.exports = async ({ eq, root, tmp }) => {
     out(M.resultOutcome(NO, { isError: true, tool: 'Bash', entry: { non_execution_kind: 'user-rejected' } })),
     M.resultOutcome(NO, { isError: false, tool: 'Bash', entry: { non_execution_kind: 'interrupted' } })],
   ['interrupted', 'interrupted', 'interrupted', 'interrupted', 'declined', 'declined', 'declined', null, null, 'declined', null],
-  'interrupted, cancelled or unanswered is stopped whatever its words; a withdrawn request stopped, a no to a rule\'s request declined, a refusal the settings made neither');
+  'a call interrupted, cancelled or left unanswered is stopped whatever its words; a withdrawn request is stopped, a no to a rule\'s request declined, and a refusal by the settings is neither');
 
-  /* The word of a row that no answer of the user's ended. */
+  /* The word at the end of a row that no answer of the user's ended. */
   const held = (tool, text, entry) => CE.heldWord({ tool, text, isError: true, entry });
   eq([held('Bash', 'Blocked: sleep 600', { remedy: { kind: 'advice_to_claude', long_sleep: true } }),
     held('Grep', 'x', { non_execution_kind: 'permission-rule', permission_decision: RULE, remedy: { long_sleep: true } }),
@@ -78,13 +78,13 @@ module.exports = async ({ eq, root, tmp }) => {
     held('mcp__easel__chart', 'Not drawn. The data has no rows.', { non_execution_kind: 'permission-rule', permission_decision: RULE }),
     held('Bash', 'Exit code 1', null), CE.heldWord({ tool: 'Bash', text: 'x', isError: false, entry: { non_execution_kind: 'permission-rule' } })],
   ['Not run', 'Blocked', 'Not run', 'Blocked', 'Blocked', 'Blocked', 'Blocked', '', 'Blocked', 'Stopped', 'Withheld', '', '', ''],
-  'Not run for a long wait of a shell and a call auto mode could not check; Blocked for the settings, auto mode and the program\'s own blocks; Withheld; Stopped for a call cancelled with another');
+  'Not run for a long shell wait and for a call auto mode could not check; Blocked for the settings, auto mode and the program\'s own blocks; Withheld; Stopped for a call cancelled along with another');
 
   /* A subagent's call: the program's block in its words, which the engine gives without the wrapper; the agent map
-     has no word for a call cancelled with another that has no kind. */
+     has no word for a call with no kind that was cancelled along with another. */
   eq([CE.callEnd({ tool: 'Bash', text: 'Blocked: sleep 600 is not allowed; use run_in_background to work around this block.', isError: true }),
     CE.callEnd({ tool: 'Bash', text: 'Cancelled: parallel tool call Bash(ls) errored', isError: true })], ['Blocked', 'Failed'],
-  'a subagent\'s call blocked in the program\'s words reads so without the wrapper, and one cancelled with another is Failed');
+  'a subagent\'s call blocked in the program\'s words reads Blocked without the wrapper, and one cancelled along with another call is Failed');
 
   /* While the conversation runs. */
   const call = (id, name, input) => ({ type: 'assistant', parent_tool_use_id: null,
@@ -125,7 +125,7 @@ module.exports = async ({ eq, root, tmp }) => {
       ['tu-grep', { exitWords: 'No matches found', exitMeaning: 'no_match' }],
       ['tu-maybe', {}],
       ['tu-ok', {}],
-    ], 'live: each call carries what its row says at its end, from the entry and from an account that may not have been rewritten');
+    ], 'live: each call gets the end of its row from the entry and from an account that may not have been rewritten');
   }
 
   /* Opened again from the transcript. */
@@ -162,7 +162,7 @@ module.exports = async ({ eq, root, tmp }) => {
       ['tu-h-tests', { runFailure: 'tests' }],
       ['tu-h-old', {}],
       ['tu-h-test', { exitWords: 'Condition is false', exitMeaning: 'condition_false' }],
-    ], 'opened again: the transcript\'s kind, decision, unanswered request, parts for the model and trusted account read as while it ran');
-    eq(M.transcriptResultMeta({ toolResultForClaude: ['', 'x'] }), null, 'parts for the model that are not each a text are not taken');
+    ], 'opened again: the kind, decision, unanswered request, parts for the model and trusted account in the transcript read as they did while it ran');
+    eq(M.transcriptResultMeta({ toolResultForClaude: ['', 'x'] }), null, 'parts for the model are taken only when each is a text');
   }
 };
