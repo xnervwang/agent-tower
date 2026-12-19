@@ -67,6 +67,7 @@ const NEEDS = {
   'host-handover-mix': [],
   'host-handover-queued': [],
   'host-handover-codex': [],
+  'host-handover-each': [],
   'cx-send-keep': [],
   'send-keep': [],
   'host-behind': [],

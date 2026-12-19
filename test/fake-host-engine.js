@@ -28,14 +28,19 @@
  * Given `processId(id)`, each conversation also has processId(), as a Claude Code conversation does, where it is the
  * pid of the program that runs only that conversation; Codex and OpenCode conversations share a program and have none.
  * emitTo(id, ev) gives event `ev` as conversation `id`'s, for a check that scripts a conversation's events itself.
+ * `store` ({ records: Map, n: 0 }), when given, is where the conversations' records and the count behind their ids and
+ * turn ids are kept, so that two engines, as two hosts each have one, share them as two programs share the files on disk.
  */
 
-function createFakeEngine({ reportsPending = true, duringHistory = null, processId = null } = {}) {
-  const records = new Map();
+function createFakeEngine({ reportsPending = true, duringHistory = null, processId = null, store = null } = {}) {
+  const shared = store && typeof store === 'object' ? store : { records: new Map(), n: 0 };
+  if (!(shared.records instanceof Map)) shared.records = new Map();
+  if (!Number.isInteger(shared.n)) shared.n = 0;
+  const records = shared.records;
   const live = new Map();
   const answers = [];
   const emitters = new Map();
-  let n = 0;
+  const next = () => ++shared.n;
 
   function conversation(id, cwd) {
     const subs = new Set();
@@ -73,7 +78,7 @@ function createFakeEngine({ reportsPending = true, duringHistory = null, process
       },
       dispose() { c.disposed = true; live.delete(id); },
       send(text) {
-        const turnId = `t${++n}`;
+        const turnId = `t${next()}`;
         return (async () => {
           c.status = 'working'; c.waitingTool = ''; c.waitingKind = '';
           if (c.turnRunning === false) c.turnRunning = true;
@@ -85,25 +90,25 @@ function createFakeEngine({ reportsPending = true, duringHistory = null, process
           const later = /^streamask (\d+)$/.exec(cmd);
           if (later) {
             for (let i = 0; i < Number(later[1]); i++) { emit({ type: 'text', delta: `${i},` }); await new Promise((r) => setTimeout(r, 20)); }
-            const requestId = `p${n}`;
+            const requestId = `p${shared.n}`;
             c.status = 'waiting'; c.waitingTool = 'bash'; c.waitingKind = 'permission';
             const ok = await new Promise((resolve) => { asks.set(requestId, resolve); emit({ type: 'permission', requestId, request: { kind: 'command', tool: 'bash', summary: 'ls' } }); });
             c.status = 'working'; c.waitingTool = ''; c.waitingKind = '';
             emit({ type: 'text', delta: ok ? 'allowed' : 'stopped' });
           } else if (cmd === 'ask') {
-            const requestId = `p${n}`;
+            const requestId = `p${shared.n}`;
             c.status = 'waiting'; c.waitingTool = 'bash'; c.waitingKind = 'permission';
             const ok = await new Promise((resolve) => { asks.set(requestId, resolve); emit({ type: 'permission', requestId, request: { kind: 'command', tool: 'bash', summary: 'ls' } }); });
             c.status = 'working'; c.waitingTool = ''; c.waitingKind = '';
             emit({ type: 'text', delta: ok ? 'allowed' : 'stopped' });
           } else if (cmd === 'askplan') {
-            const requestId = `p${n}`;
+            const requestId = `p${shared.n}`;
             c.status = 'waiting'; c.waitingTool = 'ExitPlanMode'; c.waitingKind = 'plan';
             const ok = await new Promise((resolve) => { asks.set(requestId, resolve); emit({ type: 'permission', requestId, request: { kind: 'other', tool: 'ExitPlanMode', summary: 'Accept this plan?', plan: '# Plan' } }); });
             c.status = 'working'; c.waitingTool = ''; c.waitingKind = '';
             emit({ type: 'text', delta: ok ? 'accepted' : 'kept planning' });
           } else if (cmd === 'askform') {
-            const requestId = `q${n}`;
+            const requestId = `q${shared.n}`;
             c.status = 'waiting'; c.waitingTool = 'question'; c.waitingKind = 'question';
             const ok = await new Promise((resolve) => {
               asks.set(requestId, resolve);
@@ -136,11 +141,11 @@ function createFakeEngine({ reportsPending = true, duringHistory = null, process
             for (const ev of JSON.parse(cmd.slice(5))) emit({ at: Date.now(), ...ev });
           } else if (cmd.startsWith('call ')) {
             const call = JSON.parse(cmd.slice(5));
-            emit({ type: 'toolCall', id: `call${n}`, name: call.name, input: call.input || {}, at: Date.now() });
-            emit({ type: 'toolResult', id: `call${n}`, content: 'done', isError: false, at: Date.now() });
+            emit({ type: 'toolCall', id: `call${shared.n}`, name: call.name, input: call.input || {}, at: Date.now() });
+            emit({ type: 'toolResult', id: `call${shared.n}`, content: 'done', isError: false, at: Date.now() });
           } else if (cmd === 'askinput') {
             /* A permission request whose call says what it is about (waitingInput), as Claude Code's does. */
-            const requestId = `p${n}`;
+            const requestId = `p${shared.n}`;
             c.status = 'waiting'; c.waitingTool = 'Bash'; c.waitingKind = 'permission'; c.waitingInput = 'npm test';
             const ok = await new Promise((resolve) => { asks.set(requestId, resolve); emit({ type: 'permission', requestId, request: { kind: 'command', tool: 'Bash', command: 'npm test' } }); });
             c.status = 'working'; c.waitingTool = ''; c.waitingKind = ''; c.waitingInput = '';
@@ -170,7 +175,7 @@ function createFakeEngine({ reportsPending = true, duringHistory = null, process
     canRename: () => true,
     listSessions: async () => [...records.entries()].map(([id, r]) => ({ id, title: r.title, cwd: r.cwd, status: live.has(id) ? live.get(id).status : 'idle', lastActiveAt: Date.now() })),
     async createSession(cwd) {
-      const id = `ses_fake${String(++n).padStart(4, '0')}`;
+      const id = `ses_fake${String(next()).padStart(4, '0')}`;
       records.set(id, { cwd, title: '', events: [] });
       return conversation(id, cwd);
     },
