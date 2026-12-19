@@ -33,21 +33,28 @@ test('a line is cut at the width its box was first drawn at, so moving the page 
   assert.ok(wider.change.rows[0].t.endsWith('--region=us-west-2 '), 'the wider one after the space, as the panel\'s row at 34 columns ends');
 });
 
-test('after moving the page to the panel\'s columns, the step widens it till the box has followed and moves it back before it reads the rows', () => {
-  const nudge = STEP.indexOf('COL.nextWidth(page, held, edit, want)');
-  const unsure = STEP.indexOf('if (seen && !(low === high && high === seen.rows[0].box)) {');
-  const redraw = STEP.indexOf('far = await sizeTo(far + high + DF.FOLLOW_STEP + 8 - box);');
-  const read = STEP.indexOf('box = await boxNow();', redraw);
-  const back = STEP.indexOf('page = await sizeTo(page);', read);
-  const again = STEP.indexOf('seen = await settled(tag);', back);
-  const drawn = STEP.indexOf('the rows are drawn again for the width of their box');
-  assert.ok(nudge > 0 && unsure > nudge && redraw > unsure && read > redraw && back > read && again > back && drawn > again,
-    'resized to that width, then, unless the lines are surely drawn for it, widened past the step as the box is read and back, then read');
-  assert.match(STEP.slice(unsure, redraw), /!\(low === high && high === box\)/, 'widened until the box is past the step of every width it has had');
-  assert.match(STEP.slice(read, back), /boxIs\(box\);/, 'each width it is widened to counts');
+test('the step makes sure the box\'s lines are drawn for its width, at each width before it reads them and after moving the page to the panel\'s columns', () => {
+  const sure = STEP.indexOf('const surely = async (at, went) => {');
+  const body = STEP.slice(sure, STEP.indexOf('\n    };\n', sure));
+  assert.ok(sure > 0, 'a helper that makes sure');
+  assert.match(body, /if \(box > 0 && low === high && high === box\) return at;/, 'nothing to do where they surely are');
+  assert.match(body, /!\(low === high && high === box\)/, 'widened until the box is past the step of every width it has had');
+  assert.match(body, /far = await sizeTo\(far \+ high \+ DF\.FOLLOW_STEP \+ 8 - box\);\n\s*box = await boxNow\(\);\n\s*boxIs\(box\);/, 'each width it is widened to read off the box and counted');
+  assert.match(body, /const back = await sizeTo\(at\);\n\s*boxIs\(await boxNow\(\)\);/, 'and moved back');
   assert.match(STEP, /const boxIs = \(b\) => \{ \[low, high\] = COL\.drawnFor\(\[low, high\], b, DF\.FOLLOW_STEP\); \};/);
+  const loop = STEP.indexOf('for (const [px, name, tag, want] of WIDTHS)');
+  const sized = STEP.indexOf('const got = await sizeTo(px);', loop);
+  const first = STEP.indexOf('let page = await surely(got, went);', sized);
+  const read = STEP.indexOf('let seen = await settled(tag);', first);
+  const nudge = STEP.indexOf('COL.nextWidth(page, held, edit, want)', read);
+  const unsure = STEP.indexOf('if (seen && !(low === high && high === seen.rows[0].box)) {', nudge);
+  const again = STEP.indexOf('page = await surely(page, went);', unsure);
+  const reread = STEP.indexOf('seen = await settled(tag);', again);
+  const drawn = STEP.indexOf('the rows are drawn again for the width of their box', reread);
+  assert.ok(loop > sure && sized > loop && first > sized && read > first && nudge > read && unsure > nudge && again > unsure && reread > again && drawn > reread,
+    'sized, made sure, read, moved to the columns, made sure again unless they surely are, read again');
   const settles = STEP.split('seen = await settled(tag);\n').slice(1).filter((rest) => /^\s*if \(seen\) boxIs\(seen\.rows\[0\]\.box\);/.test(rest)).length;
-  assert.equal(settles, 2, 'each reading after a move to the columns or back counts the box');
+  assert.equal(settles, 2, 'each reading after a move to the columns or after making sure counts the box');
 });
 
 test('the widths a box\'s lines may be drawn for, through the moves of a page 393px wide whose box holds more columns than the panel\'s', () => {

@@ -268,6 +268,28 @@ async function run(t) {
     let low = 0, high = 0;
     const boxIs = (b) => { [low, high] = COL.drawnFor([low, high], b, DF.FOLLOW_STEP); };
     const boxNow = async () => { const r = await c.f.evaluate(readWords, ROWS[0]).catch(() => null); return r ? r.box : 0; };
+    /* Once the page has been moved a few pixels, or sized from a width within FOLLOW_STEP of this one, the box's lines
+       may still be drawn for another width, wider or narrower: the page `at` pixels wide is widened until the box is
+       more than FOLLOW_STEP wider than any width it has had since they were surely drawn, read off the box itself, as a
+       box does not widen with the page where a page past 400px takes back the rail's room beside its rows
+       (chat/media/rail-peek.js RAIL_NARROW), and moved back, so that they are drawn for about its width; each page
+       and box it is moved to put in `went`. The page's width after. */
+    const surely = async (at, went) => {
+      let box = await boxNow();
+      boxIs(box);
+      if (box > 0 && low === high && high === box) return at;
+      let far = at;
+      for (let i = 0; i < 4 && box > 0 && !(low === high && high === box); i++) {
+        far = await sizeTo(far + high + DF.FOLLOW_STEP + 8 - box);
+        box = await boxNow();
+        boxIs(box);
+        went.push({ page: far, box });
+      }
+      const back = await sizeTo(at);
+      boxIs(await boxNow());
+      await c.f.evaluate(bringIn, "fetch('https://example.com/api");
+      return back;
+    };
     for (const [px, name, tag, want] of WIDTHS) {
       await theme(name);
       /* The wide box draws its lines at the editor's size only where that is over 12/13 of the chat's; where the
@@ -284,13 +306,14 @@ async function run(t) {
       const got = await sizeTo(px);
       check(Math.abs(got - px) <= 2, `${tag}: the chat's page is about ${px} pixels wide`, got);
       await c.f.evaluate(bringIn, "fetch('https://example.com/api");
+      const went = [];
+      let page = await surely(got, went);
       let seen = await settled(tag);
-      if (!check(!!seen, `${tag} at ${px}px: the rows are drawn for the width of their box`, seen)) continue;
+      if (!check(!!seen, `${tag} at ${px}px: the rows are drawn for the width of their box`, { seen, went, low, high })) continue;
       boxIs(seen.rows[0].box);
       /* The columns a page of this width gives a line depend on the machine's monospace font: the page is moved a
          little at a time until the new file's line holds those the panel's rows were measured at and the Edit's added
          line one fewer, as the panel's (claude-long-words-columns.js nextWidth). */
-      let page = got;
       const tried = [];
       const toColumns = async () => {
         for (let i = 0; i < 12 && seen; i++) {
@@ -308,24 +331,11 @@ async function run(t) {
         }
       };
       await toColumns();
-      /* So once the page has been moved a few pixels, or sized from a width within FOLLOW_STEP of this one, the box's
-         lines may still be drawn for another width, wider or narrower: the page is widened until the box is more than
-         FOLLOW_STEP wider than any width it has had since they were surely drawn, read off the box itself, as a box does not
-         widen with the page where a page past 400px takes back the rail's room beside its rows (chat/media/rail-peek.js
-         RAIL_NARROW), and moved back, so that they are drawn for about the width they are compared at, read again, and
-         moved on to those columns once more where coming back left it a pixel off (a move too small to draw them
-         again). */
-      const went = [];
+      /* Those moves of a few pixels leave the lines drawn for the width before them (surely): drawn for this one, read
+         again, and moved on to those columns once more where coming back left it a pixel off (a move too small to draw
+         them again). */
       if (seen && !(low === high && high === seen.rows[0].box)) {
-        let far = page, box = seen.rows[0].box;
-        for (let i = 0; i < 4 && box > 0 && !(low === high && high === box); i++) {
-          far = await sizeTo(far + high + DF.FOLLOW_STEP + 8 - box);
-          box = await boxNow();
-          boxIs(box);
-          went.push({ page: far, box });
-        }
-        page = await sizeTo(page);
-        await c.f.evaluate(bringIn, "fetch('https://example.com/api");
+        page = await surely(page, went);
         seen = await settled(tag);
         if (seen) boxIs(seen.rows[0].box);
         await toColumns();
