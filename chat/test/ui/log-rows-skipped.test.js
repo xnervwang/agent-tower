@@ -8,8 +8,9 @@
  * a key typed in the message box lays out and paints the rows in sight alone however long the conversation is: without
  * it, on a conversation of ten thousand rows each key that makes the bottom bar a line higher or lower lays every row
  * out again. Left out are what sticks to an edge of the log or stands over its end, which a skipped row could not keep
- * in place, and every row with a screen reader on, as in Claude Code's panel. A skipped row clips what it holds to its
- * own box and stacks it under the rows after it, so the menus a row opens are put on the page's body, outside the row.
+ * in place, your messages, whose buttons stand 10px over the message (chat.css .user-actions) and would be cut, and
+ * every row with a screen reader on, as in Claude Code's panel. A skipped row clips what it holds to its own box and
+ * stacks it under the rows after it, so the menus a row opens are put on the page's body, outside the row.
  * The window step typing-lag times the keys on a long conversation.
  */
 const test = require('node:test');
@@ -48,11 +49,11 @@ test('the log\'s rows out of sight are skipped, keeping the height they were las
   assert.ok(!r.decls.has('contain-intrinsic-size'), 'only the block size is held: a row\'s width stays the log\'s');
 });
 
-test('what sticks to an edge of the log or stands over its end is not skipped', () => {
+test('your messages, whose buttons stand over their top edge, and what sticks to an edge of the log or stands over its end are not skipped', () => {
   const r = rules(CHAT_CSS).find((x) => x.selector.startsWith(SKIP));
   assert.ok(r);
   const left = r.selector.slice(SKIP.length, -1).split(/,\s*(?![^()]*\))/).map((s) => s.trim());
-  for (const s of ['#status', '#queued', '.cc-perch', '.next-notice', '.permission:not(.settled)', '.question:not(.settled)']) {
+  for (const s of ['.msg.user', '#status', '#queued', '.cc-perch', '.next-notice', '.permission:not(.settled)', '.question:not(.settled)']) {
     assert.ok(left.includes(s), `${s} is left out`);
   }
 });
@@ -62,6 +63,11 @@ test('no rule turns content-visibility on for the log or anything over it', () =
     if (!r.decls.has('content-visibility') || r.selector.startsWith(SKIP)) continue;
     assert.doesNotMatch(r.selector, /(^|[\s>,])(#log|#middle|body|html)(?=$|[\s,:.[])(?!\s*>)/, `${r.selector} sets content-visibility`);
   }
+});
+
+test('the buttons over your message stand over its top edge, which is why your messages are not skipped', () => {
+  const r = rules(CHAT_CSS).find((x) => x.selector === '.user-actions');
+  assert.ok(r && /^-/.test(r.decls.get('top') || ''), '.user-actions stands over the message');
 });
 
 test('the menus a row opens are put on the page\'s body, outside the row', () => {
