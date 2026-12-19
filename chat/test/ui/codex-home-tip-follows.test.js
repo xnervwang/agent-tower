@@ -137,6 +137,6 @@ test('a hover whose control stays shown survives other changes to the page', (t)
     assert.ok(tip(p), 'a change to the page and a resize leave it');
     assert.equal(add.getAttribute('aria-describedby'), tip(p).id, 'and the control still points to it with aria-describedby');
     p.leave(add);
-    assert.equal(tip(p), null, 'it goes as the pointer leaves, as before');
+    assert.equal(tip(p), null, 'and it still goes when the pointer leaves');
   } finally { o.restore(); }
 });

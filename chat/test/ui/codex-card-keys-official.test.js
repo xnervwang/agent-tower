@@ -97,7 +97,7 @@ test('Up and Down scroll the answer they pick into sight when the card scrolls, 
   assert.deepEqual([along.doc.activeElement, along.form.scrollTop], [along.inputs[1], 0]);
 });
 
-test('chat.js lets a Codex question\'s card handle no key while something is open over the page: its arrows, its Enter, its numbers', () => {
+test('chat.js lets a Codex question\'s card handle no key while something is open over the page: arrows, Enter and number keys', () => {
   assert.match(PAGE, /if \(AGENT === 'Codex'\) entry\.el\.addEventListener\('keydown', \(e\) => \{ if \(!cxCovered\(entry\.el\)\) cxCardKey\(entry, e\); \}\);/);
   assert.match(PAGE, /\(AGENT === 'Codex' \? \(ask\.el\.contains\(at\) \? !cxCovered\(ask\.el\) : cxPageEnter\(ask, e, at\)\) : at === document\.body \|\| at === log \|\| ask\.el\.contains\(at\)\);/,
     'Enter in the card, as from outside it; other pages keep their existing rule');
@@ -442,7 +442,7 @@ test("Esc puts the model's questions away and keeps the pick, as Codex's card do
   const answer = a.entries.map((e) => e.cxAskBtn).find(Boolean);
   assert.ok(answer && !answer.hidden, 'Answer question shows in the log while the turn runs');
   answer.click();
-  assert.equal(a.picked(), '001', 'the option picked is still picked');
+  assert.equal(a.picked(), '001', 'the option stays picked');
 });
 
 test("Dismiss at the head of the model's questions puts them away as Esc does: nothing skipped or sent, the pick kept, nothing focused", () => {
@@ -459,7 +459,7 @@ test("Dismiss at the head of the model's questions puts them away as Esc does: n
   const answer = a.entries.map((e) => e.cxAskBtn).find(Boolean);
   assert.ok(answer && !answer.hidden, 'Answer question shows in the log while the turn runs');
   answer.click();
-  assert.equal(a.picked(), '001', 'the option picked is still picked');
+  assert.equal(a.picked(), '001', 'the option stays picked');
 });
 
 test("the model's questions handle no key on their card while something is open over the page, and scroll a picked option into sight on a card that scrolls", () => {

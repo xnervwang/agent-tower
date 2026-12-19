@@ -97,7 +97,7 @@ test('Up and Down on the card pick the next or previous answer and stop at eithe
   const c = card();
   /* Codex's card starts on its first answer, so Down from a card with nothing picked goes to the second. */
   assert.equal(c.press('ArrowDown'), true);
-  assert.equal(c.checked(), '010', 'from the first answer the card starts on, Down picks the second');
+  assert.equal(c.checked(), '010', 'Down from the first answer, where the card starts, picks the second');
   assert.deepEqual(c.picks[0], { q: 0, n: 1, arrow: true }, 'an arrow\'s pick, which does not move on to the next question');
   assert.equal(c.doc.activeElement, c.entry.el, 'the focus stays on the card');
   c.press('ArrowDown');
@@ -170,7 +170,7 @@ test('Left and Right show the previous or next question on a card with several, 
   c.press('ArrowLeft');
   assert.equal(c.entry.qPage, 0, 'nothing before the first');
   c.press('ArrowDown');
-  assert.deepEqual([c.checked(0), c.checked(1)], ['010', '000'], 'Up and Down pick on the question shown');
+  assert.deepEqual([c.checked(0), c.checked(1)], ['010', '000'], 'Up and Down pick an answer of the question shown');
   const one = card();
   assert.equal(one.press('ArrowRight'), false, 'one question: the card leaves Right alone');
 });
