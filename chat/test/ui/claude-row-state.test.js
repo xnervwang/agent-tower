@@ -106,17 +106,19 @@ test('in a light theme the pill is the strong ink on 15% of it; in a high contra
    result as the program gives it, read by the Claude engine (mapper.resultOutcome), as its page then holds them. */
 function endedRows() {
   const DECLINED = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file).";
+  /* The program's kind for a refusal, with which a declined call says Declined and one stopped while it ran Stopped. */
+  const REFUSED = { non_execution_kind: 'user-rejected' };
   const calls = [
-    ['c1', 'Bash', DECLINED, true],
+    ['c1', 'Bash', DECLINED, true, REFUSED],
     ['c2', 'ExitPlanMode', 'User chose to stay in plan mode. Keep planning.', true],
     ['c3', 'ExitPlanMode', 'User has approved your plan. You can now start coding.', false],
-    ['c4', 'Bash', `${DECLINED} Correction to the text above: this call was stopped while running, not refused before it ran.`, true],
+    ['c4', 'Bash', `${DECLINED} Correction to the text above: this call was stopped while running, not refused before it ran.`, true, REFUSED],
   ];
   const events = [{ type: 'ui.agent', engine: 'claude' }, { type: 'turnStart', turnId: 't1', at: 1 }, { type: 'userMessage', text: 'go', at: 1 }];
   let at = 2;
-  for (const [id, name, content, isError] of calls) {
+  for (const [id, name, content, isError, entry] of calls) {
     events.push({ type: 'toolCall', id, name, input: {}, at: at++ });
-    events.push({ type: 'toolResult', id, content, isError, ...(M.resultOutcome(content, { isError, tool: name }) || {}), at: at++ });
+    events.push({ type: 'toolResult', id, content, isError, ...(M.resultOutcome(content, { isError, tool: name, entry }) || {}), at: at++ });
   }
   events.push({ type: 'toolCall', id: 'c5', name: 'Bash', input: { command: 'sleep 90' }, at: at++ });
   events.push({ type: 'turnEnd', turnId: 't1', reason: 'aborted', at: at++ });

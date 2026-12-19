@@ -880,8 +880,15 @@
  *                    keep planning), with `reason` the words the user gave with a denial; a page names the row's end by
  *                    it rather than by what the program told the model. A declined one also has `unrecorded: true`
  *                    when the program's entry for the result does not say why the call did not run (an older
- *                    transcript), for which the Claude Code panel does not write Declined at the row's end. A call
- *                    the program says was interrupted, cancelled or left unanswered is 'interrupted' whatever its words.
+ *                    transcript), for which the Claude Code panel does not write Declined at the row's end; so does a
+ *                    call whose result, with nothing said of why, is another of the program's sentences for a call
+ *                    that did not end on its own (its stop line among them). A call the program says was interrupted,
+ *                    cancelled or left unanswered is 'interrupted' whatever its words. A refused call that may have run
+ *                    (no answer of the user's on the page refused it, and nothing says whether it ran) is 'interrupted'
+ *                    with `cut: true`, the row saying Interrupted, `beforeRun: true` too where the program says its
+ *                    request still waited; one cancelled with another call of its reply is 'interrupted'.
+ *   toolEnd          Claude Code: a call whose toolResult came before, which a result of another call of the same reply
+ *                    ends otherwise now: its `outcome`, `cut` and `beforeRun` in place of the ones its toolResult gave.
  *                    A Claude Code call of the conversation itself carries what its row says at its end beyond that
  *                    (src/engines/claude/mapper.js rowEndOf): `endWord` 'Not run', 'Blocked', 'Withheld' or 'Stopped' for
  *                    an error no answer of the user's ended; `turnedDown: true` where the settings or auto mode turned
@@ -1099,7 +1106,8 @@
  *   { type: 'toolOutput', id: string, delta: string, at: number, skipped?: number } |
  *   { type: 'toolResult', id: string, content: string, isError: boolean, display?: { image?: { path: string } | { url: string },
  *     patch?: { path: string, rows: Array<{ k: string, t: string, o?: number, n?: number }>, added: number, removed: number, more?: number }, [key: string]: any }, at: number,
- *     outcome?: 'declined' | 'interrupted' | 'approved' | 'kept', reason?: string } |
+ *     outcome?: 'declined' | 'interrupted' | 'approved' | 'kept', reason?: string, cut?: true, beforeRun?: true } |
+ *   { type: 'toolEnd', id: string, outcome: 'declined' | 'interrupted', cut?: true, beforeRun?: true, at: number } |
  *   { type: 'permission', requestId: string, request: PermissionRequest, toolId?: string, subagent?: { childId: string, title: string },
  *     blocking?: false, autoResolveMs?: number } |
  *   { type: 'permissionSettled', requestId: string, decision: PermissionDecision, choice?: string, backToPlan?: true, timedOut?: true } |

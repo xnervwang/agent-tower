@@ -29,7 +29,7 @@ const DECLINE = "The user doesn't want to proceed with this tool use. The tool u
 /* The error result of call `id` with `content`, as the program sends that of a call the user declined. */
 function declined(ctx, id) {
   ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: DECLINE, is_error: true }] }, parent_tool_use_id: null, ...ctx.base(),
-    tool_use_result: 'User rejected tool use', tool_result_meta: [{ id, non_execution_kind: 'user-rejected' }] });
+    tool_use_result: 'User rejected tool use', tool_result_meta: [{ id, non_execution_kind: 'user-rejected', permission_decision: { decision: 'reject', source: 'user_reject' } }] });
 }
 
 /* Resolves once file `file` is there: the step's word that it has read the row it waits on. */

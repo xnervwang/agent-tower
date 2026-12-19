@@ -27,8 +27,9 @@ async function play(ctx) {
   const call = (name, input) => { const id = ctx.id('toolu'); ctx.answer([{ type: 'tool_use', id, name, input }], 'tool_use'); return id; };
   ctx.result(call('Bash', { command: FOLD.command, description: FOLD.ran }), FOLD.printed, { stdout: FOLD.printed, stderr: '', interrupted: false });
   const refused = call('Bash', { command: FOLD.command, description: FOLD.declined });
+  /* The user's refusal, with the decision that refused it, by which the page knows the call never ran. */
   ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: refused, content: DECLINED, is_error: true }] },
-    parent_tool_use_id: null, ...ctx.base() });
+    parent_tool_use_id: null, ...ctx.base(), tool_result_meta: [{ id: refused, non_execution_kind: 'user-rejected', permission_decision: { decision: 'reject', source: 'user_reject' } }] });
   const a = FOLD.agent;
   const taskId = ctx.id('task');
   const agentId = call('Agent', { description: a.description, prompt: a.prompt, subagent_type: a.type, run_in_background: true });

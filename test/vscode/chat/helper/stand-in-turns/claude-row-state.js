@@ -37,14 +37,16 @@ async function play(ctx) {
     ctx.answer([...(words ? [{ type: 'text', text: words }] : []), { type: 'tool_use', id, name, input }], 'tool_use');
     return id;
   };
-  const refused = (id, content) => ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content, is_error: true }] },
-    parent_tool_use_id: null, ...ctx.base(), tool_use_result: REJECTED });
+  /* A refused call's result; `decided` with the decision that refused it, by which the page knows the call never ran. */
+  const refused = (id, content, decided = false) => ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content, is_error: true }] },
+    parent_tool_use_id: null, ...ctx.base(), tool_use_result: REJECTED,
+    ...(decided ? { tool_result_meta: [{ id, non_execution_kind: 'user-rejected', permission_decision: { decision: 'reject', source: 'user_reject' } }] } : {}) });
 
   const silent = call('Bash', ROWS.silent, ROWS.opening);
   ctx.result(silent, '(Bash completed with no output)', { stdout: '', stderr: '', interrupted: false, isImage: false, noOutputExpected: true });
   const fetch = call('WebFetch', { url: ROWS.fetch.url, prompt: ROWS.fetch.prompt });
   ctx.result(fetch, ROWS.fetch.answer, { bytes: 528, code: 200, codeText: 'OK', result: ROWS.fetch.answer, durationMs: 120, url: ROWS.fetch.url });
-  refused(call('Bash', ROWS.declined), DECLINED);
+  refused(call('Bash', ROWS.declined), DECLINED, true);
   refused(call('Bash', ROWS.stopped), STOPPED);
   refused(call('Bash', ROWS.ran), RAN);
   ctx.result(call('EnterPlanMode', {}), PLAN_OTHER);

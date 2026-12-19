@@ -1788,12 +1788,12 @@
   }
   /* What the user's answer did to a call, in the words of Claude Code's panel, when the engine says (the item's
      `outcome`): { label, reason }, `reason` the words the user gave; else what declineOf reads in the result. The row
-     shows the label, its box what endedOut gives. A call stopped while it ran is Stopped, one stopped while its request
-     waited (`beforeRun`) Interrupted. */
+     shows the label, its box what endedOut gives. A call stopped while it ran is Stopped; one that may have run when it
+     was stopped or refused (Claude Code's `cut`), or was stopped while its request waited (`beforeRun`), Interrupted. */
   const OUTCOME_WORDS = Object.freeze({ declined: 'Declined', interrupted: 'Stopped', approved: 'Approved', kept: 'Stayed in plan mode' });
   function outcomeOf(agent, item) {
     const it = item && typeof item === 'object' ? item : {};
-    if (it.outcome === 'interrupted' && it.beforeRun === true) return { label: 'Interrupted', reason: '' };
+    if (it.outcome === 'interrupted' && (it.cut === true || it.beforeRun === true)) return { label: 'Interrupted', reason: '' };
     if (OUTCOME_WORDS[it.outcome]) return { label: OUTCOME_WORDS[it.outcome], reason: typeof it.reason === 'string' ? it.reason : '' };
     return declineOf(agent, it.state, it.result || '');
   }
@@ -12804,8 +12804,12 @@
     /* The word the row's state shows for how the call ended (P.outcomeOf), such as Declined; with it the row shows
        nothing of what the subagent was at. */
     const blocked = CL ? CL.blockOf(item) : null;
+    /* That word as the row writes it (CEW.declinedWord): none for a call whose result, with nothing said of why, is the
+       program's line for a stop, whose subagent ran; the row still shows nothing of what the subagent was at. */
+    const ended = blocked ? null : P.outcomeOf(AGENT, item);
     CLR.paintAgent(entry, item, {
-      said: blocked ? '' : (P.outcomeOf(AGENT, item) || {}).label || '',
+      said: ended ? (CEW ? CEW.declinedWord(item, ended.label) : ended.label) || '' : '',
+      ended: !!ended,
       waits: !!child && childWaits(child.childId),
       parked: !!sub && sub.parked === true,
       times: child && child.since ? `${stamp(child.since)}${child.ended ? `→${clock(child.ended)}` : ''}` : '',

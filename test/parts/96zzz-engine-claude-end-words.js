@@ -7,7 +7,9 @@
  * What the Claude engine tells a page of a call's end where Claude Code's panel words the row by what the program
  * says of the call (src/engines/claude/mapper.js resultOutcome, edit-patch.js uncountedWrite, history.js):
  *  - A declined call whose entry says why it did not run (non_execution_kind, toolDenialKind in a transcript) is
- *    declined; one whose entry does not (a transcript an older program wrote) is declined and `unrecorded`.
+ *    declined where the user said no to it on the page (the mapper's declinedHere()) or the transcript holds the
+ *    decision that refused it (permissionDecision); one whose entry does not (a transcript an older program wrote) is
+ *    declined and `unrecorded`.
  *  - A Write that ended done with an account that tells no lines it added or removed, or with none, is `uncounted`;
  *    one whose account says it made the file, or that gives the lines it changed, is not.
  * The program's output and transcript records are shaped as Claude Code 2.1.35x writes them; the ids are made up.
@@ -52,8 +54,9 @@ module.exports = async ({ eq, root, tmp }) => {
   {
     const m = mapper();
     m.startTurn('t1');
+    feedAll(m, [call('tu-said', 'Edit', { file_path: '/p/a.js', old_string: 'a', new_string: 'b' })]);
+    m.declinedHere('tu-said');
     const evs = feedAll(m, [
-      call('tu-said', 'Edit', { file_path: '/p/a.js', old_string: 'a', new_string: 'b' }),
       result('tu-said', NO, true, { tool_use_result: 'User rejected tool use', tool_result_meta: [{ id: 'tu-said', non_execution_kind: 'user-rejected' }] }),
       call('tu-bare', 'Edit', { file_path: '/p/a.js', old_string: 'a', new_string: 'b' }), result('tu-bare', NO, true),
       call('tu-none', 'Write', { file_path: '/p/notes.md', content: TEXT }), result('tu-none', 'File created successfully at: /p/notes.md', false, { tool_use_result: {} }),
@@ -84,7 +87,8 @@ module.exports = async ({ eq, root, tmp }) => {
       lines.push(rec({ type: 'user', uuid: `r-${id}`, timestamp: at(s++), ...fields,
         message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content, is_error: isError }] } }));
     };
-    turn('tu-h-said', 'Bash', { command: 'git push' }, NO, true, { toolUseResult: 'User rejected tool use', toolDenialKind: 'user-rejected' });
+    turn('tu-h-said', 'Bash', { command: 'git push' }, NO, true, { toolUseResult: 'User rejected tool use', toolDenialKind: 'user-rejected',
+      permissionDecision: { decision: 'reject', source: 'user_reject' } });
     turn('tu-h-bare', 'Bash', { command: 'git push' }, NO, true, { toolUseResult: {} });
     turn('tu-h-none', 'Write', { file_path: '/p/notes.md', content: TEXT }, 'File created successfully at: /p/notes.md', false, { toolUseResult: {} });
     turn('tu-h-made', 'Write', { file_path: '/p/notes.md', content: TEXT }, 'File created successfully at: /p/notes.md', false,
@@ -100,10 +104,10 @@ module.exports = async ({ eq, root, tmp }) => {
   {
     const SI = require(path.join(root, 'test', 'vscode', 'chat', 'helper', 'claude-stand-in.js'));
     const msg = result('tu-s', NO, true);
-    eq([SI.withDenialKind(msg).tool_result_meta, SI.withDenialKind(msg, true).toolDenialKind,
+    eq([SI.withDenialKind(msg).tool_result_meta, [SI.withDenialKind(msg, true).toolDenialKind, SI.withDenialKind(msg, true).permissionDecision],
       SI.withDenialKind({ ...msg, tool_result_meta: [] }).tool_result_meta, SI.withDenialKind(result('tu-s', 'Error: no', true)).tool_result_meta,
       SI.withDenialKind({ ...msg, parent_tool_use_id: 'tu-agent' }).tool_result_meta],
-    [[{ id: 'tu-s', non_execution_kind: 'user-rejected' }], 'user-rejected', [], undefined, undefined],
-    'the stand-in adds the program\'s word for a declined call alone in its message, not over a turn\'s own, nor to another result or a subagent\'s');
+    [[{ id: 'tu-s', non_execution_kind: 'user-rejected' }], ['user-rejected', { decision: 'reject', source: 'user_reject' }], [], undefined, undefined],
+    'the stand-in adds the program\'s word for a declined call alone in its message, and in the transcript the decision that refused it, not over a turn\'s own, nor to another result or a subagent\'s');
   }
 };

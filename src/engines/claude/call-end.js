@@ -193,4 +193,96 @@ function turnedDown({ tool = '', text = '', kind = '' } = {}) {
   return !ownMcpRefusal(name, t) && (ROW_BLOCKED.has(kind) || blockedInWords(name, t));
 }
 
-module.exports = { callEnd, notDelivered, agentStopped, rowKind, heldWord, turnedDown, unansweredOf, checkFailureOf, removalRiskOf, ruleToolOf, ROW_BLOCKED };
+/* ---------- whether a refused call ran, and the calls of the same reply ---------- */
+
+/* The program's sentence for a call the user turned down without words, and how it begins for one that was stopped
+   while it ran (a correction follows it). */
+const STOP_AND_WAIT = `${STOP_HEAD} and wait for the user to tell you how to proceed.`;
+const RAN_LEAD = `${STOP_AND_WAIT} Correction`;
+/* The tools a call of which, made in one reply with another, the panel takes to have been cancelled with that one when
+   neither says whether it ran. */
+const CANCELLED_WITH = new Set(['Edit', 'Write', 'NotebookEdit', 'Bash', 'PowerShell']);
+/* The kinds that do not leave a call refused with STOP_AND_WAIT to the user's answer. */
+const NOT_ANSWERED = new Set(['user-rejected', 'unanswered', 'interrupted', 'cancelled']);
+
+/*
+ * Whether each call of the conversation itself that the user turned down ran, as the panel works it out, and what that
+ * makes of the calls made in one reply with it. A call whose kind (rowKind()) is user-rejected and whose result is
+ * STOP_AND_WAIT ran ('ran': the result is the program's correction that it was stopped while it ran), did not run
+ * ('not run': its entry says it never ran, before_run, or holds the decision that refused it, which the program records
+ * in its transcript), or may have run ('unknown'). The panel then says, for such a call (endOf()):
+ *   'cancelled'  it was cancelled with another call of its reply: one the user said no to on the page (declined()), or
+ *                one refused with STOP_AND_WAIT for a kind of its own, is not it; or one of them ran; or one did not run
+ *                and this one may have; or it is not the first of them to come, and it or the first is a change or a
+ *                command (CANCELLED_WITH). Its row says Stopped.
+ *   'cut'        it may have run, and the user did not say no to it on the page. Its row says Interrupted.
+ *   ''           neither: its row says what its kind makes of it.
+ * A reply's calls are those of the messages that carry its id (the model's message id), in the order they came.
+ */
+function createCallRuns({ most = 2000 } = {}) {
+  const replyOf = new Map();
+  const callsOf = new Map();
+  const runs = new Map();
+  const saidNo = new Set();
+  const trim = (m) => { while (m.size > most) m.delete(m.keys().next().value); };
+  const groupOf = (id) => {
+    const reply = replyOf.get(id);
+    return (reply !== undefined && callsOf.get(reply)) || [{ id, name: '' }];
+  };
+  return {
+    /* Call `id` of tool `name`, in the reply whose id is `reply` ('' for none: a reply of its own). */
+    call(id, name, reply = '') {
+      const key = String(id || '');
+      if (!key) return;
+      const r = reply ? String(reply) : `own:${key}`;
+      replyOf.set(key, r);
+      const list = callsOf.get(r) || [];
+      if (!list.some((c) => c.id === key)) list.push({ id: key, name: String(name || '') });
+      callsOf.set(r, list);
+      trim(replyOf); trim(callsOf);
+    },
+    /* The user said no to call `id` on the page, before its result came. */
+    declined(id) {
+      const key = String(id || '');
+      if (key && !runs.has(key)) { saidNo.add(key); trim(saidNo); }
+    },
+    /* The result of call `id`: its `text`, and the program's `entry` for it (tool_result_meta). */
+    result(id, { text = '', entry = null } = {}) {
+      const key = String(id || '');
+      if (!key) return;
+      const e = entry && typeof entry === 'object' ? entry : {};
+      const t = String(text || '');
+      const kind = rowKind(e);
+      runs.delete(key);
+      if (kind === 'user-rejected' && t.startsWith(STOP_AND_WAIT)) {
+        const d = e.permission_decision && typeof e.permission_decision === 'object' ? e.permission_decision : {};
+        runs.set(key, t.startsWith(RAN_LEAD) ? 'ran' : e.before_run === true || d.decision === 'reject' ? 'not run' : 'unknown');
+        trim(runs);
+      } else if (kind && kind === e.non_execution_kind && !NOT_ANSWERED.has(kind) && t.startsWith(STOP_AND_WAIT)) {
+        saidNo.add(key); trim(saidNo);
+      }
+    },
+    /* Whether call `id` is one whether it ran is known of (result()). */
+    tracked: (id) => runs.has(String(id || '')),
+    /* The calls of the reply of call `id`, itself among them. */
+    siblings: (id) => groupOf(String(id || '')).map((c) => c.id),
+    /* What the panel makes of call `id`: 'cancelled', 'cut' or '' (see above). */
+    endOf(id) {
+      const key = String(id || '');
+      const group = groupOf(key);
+      const known = group.filter((c) => runs.has(c.id));
+      const self = known.find((c) => c.id === key);
+      if (!self) return '';
+      const refused = group.find((c) => saidNo.has(c.id));
+      const seen = new Set(known.map((c) => runs.get(c.id)));
+      const cancelled = refused ? refused !== self
+        : seen.has('ran') || (seen.has('not run') && runs.get(key) === 'unknown')
+          || (self !== known[0] && [self, known[0]].some((c) => CANCELLED_WITH.has(c.name)));
+      if (cancelled) return 'cancelled';
+      return runs.get(key) === 'unknown' && !saidNo.has(key) ? 'cut' : '';
+    },
+  };
+}
+
+module.exports = { callEnd, notDelivered, agentStopped, rowKind, heldWord, turnedDown, unansweredOf, checkFailureOf, removalRiskOf, ruleToolOf, createCallRuns,
+  ROW_BLOCKED, STOP_AND_WAIT };

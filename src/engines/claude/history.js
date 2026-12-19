@@ -118,7 +118,7 @@ const fs = require('fs');
 const path = require('path');
 const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, syntheticOrigin, syntheticMessage, queuedUserOf, resultOutcome, planOf, localCommandOf,
   promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, besideWordsOf, failedCall, errorOf, forClaudeOf, forClaudePartsOf, inBlocksOf, transcriptResultMeta, failureOf, agentEndNotice,
-  rowEndOf } = require('./mapper');
+  rowEndOf, ranOutcome } = require('./mapper');
 const { patchOf, uncountedWrite } = require('./edit-patch');
 const { readLinesOf } = require('./read-lines');
 const { searchCountOf } = require('./search-count');
@@ -130,7 +130,7 @@ const { splitEnd } = require('../../../chat/src/notices');
 const { ASK_TOOL, settledQuestion } = require('./question-answer');
 const { withEnding, TASK_OUTCOMES, TASK_TOOLS, MAX_LABEL } = require('./background');
 const { callReport, handedReport } = require('./subagent-report');
-const { agentStopped } = require('./call-end');
+const { agentStopped, createCallRuns } = require('./call-end');
 
 /* A transcript record's account of its call (toolUseResult) where the Claude Code panel trusts what it says of how the
    call ran: written by a program from web-search-hits.js TRUSTED_FROM on, for a result no plugin rewrote, and not
@@ -904,6 +904,10 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   const flushCompaction = () => { if (compaction) { out.push(compaction); compaction = null; } };
   /* The tool of each call, by its id, for what its result says (mapper.js resultOutcome()). */
   const tools = new Map();
+  /* Whether each refused call ran, and the calls of each reply (call-end.js createCallRuns()), and the results of the
+     refused calls it knows that of, which end as it says once every record is read. */
+  const runs = createCallRuns({ most: Infinity });
+  const refusedResults = [];
   /* The input of each WebSearch call by its id, for web-search-hits.js webSearchOf() to read with the call's result. */
   const searchInputs = new Map();
   /* The calls that may run a command or a monitor in the background, by id: { kind, title, command, taskId, output,
@@ -1149,6 +1153,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
           const input = b.input && typeof b.input === 'object' ? b.input : {};
           out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input, at, ...reply, ...beside });
           tools.set(String(b.id), String(b.name));
+          runs.call(b.id, b.name, typeof m.id === 'string' ? m.id : '');
           if (b.name === 'WebSearch') searchInputs.set(String(b.id), input);
           if (TASK_TOOLS[b.name]) {
             const command = typeof input.command === 'string' ? input.command : '';
@@ -1187,6 +1192,11 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         const entry = single ? transcriptResultMeta(r) : null;
         const how = resultOutcome(ev.content, { isError: ev.isError, meta: single ? r.toolUseResult : null, tool: tools.get(id) || '', entry });
         if (how) Object.assign(ev, how);
+        /* Whether it ran, if it was refused, for how it ends once every record is read (createCallRuns()). */
+        if (ev.isError) {
+          runs.result(id, { text: ev.content, entry });
+          if (runs.tracked(id)) refusedResults.push({ ev, tool: tools.get(id) || '', entry });
+        }
         /* What its row says at its end beyond the user's answer, as while it ran (mapper.js rowEndOf), the call's account
            taken only where the panel trusts the transcript's (trustedAccount). */
         Object.assign(ev, rowEndOf({ tool: tools.get(id) || '', text: ev.content, isError: ev.isError, entry, account: single ? trustedAccount(r) : null, decided: !!how }));
@@ -1284,6 +1294,14 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   lineUp(lastAt);
   end();
   release();
+  /* Each refused call ends as what is known of whether it and the calls of its reply ran makes it, all records read
+     (mapper.js ranOutcome()), as the panel draws a conversation it read from its transcript. */
+  for (const { ev, tool, entry } of refusedResults) {
+    const ran = ranOutcome(runs, ev.id, tool, entry);
+    if (!ran) continue;
+    delete ev.reason; delete ev.unrecorded;
+    Object.assign(ev, ran);
+  }
   for (const [id, c] of inBackground) out.push({ type: 'subagent', childId: id, title: c.title, status: 'stopped', toolId: id, ...when(lastAt) });
   decorate(out, (id) => fieldsOf(subData.get(id)));
   const recorded = cost && typeof cost.totalCostUSD === 'number' ? cost.totalCostUSD : null;
