@@ -131,6 +131,7 @@ const NEEDS = {
   't4-context-switch': [],
   't4-context-quiet': [],
   'b44-earlysend': [],
+  'todo-lens': [],
   'part-broken': [],
   'opencode-find': [],
   'opencode-layout': [],

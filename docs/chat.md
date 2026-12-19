@@ -33,6 +33,14 @@ When you set `agentTower.chat.model`, new conversations with that model's agent 
 
 ![The New bar at the top of the Conversations sidebar](../images/shots/new-conversation.png)
 
+Set `agentTower.chat.commentCodeLens` to `claude`, `codex` (the default), or `opencode` to show **Implement with Claude Code**, **Implement with Codex**, or **Implement with OpenCode**, respectively. The link appears only in a trusted workspace and only while Agent Tower finds the selected agent's program on your machine.
+
+The link appears above each TODO comment in a file on disk, regardless of the file's language or length. A `//`, `#`, or `--` line comment or a `/* */` block comment qualifies if its text starts with `TODO`, including `TODO:` and `TODO-`, in any letter case. Text inside quoted strings does not count. With `off`, no link appears and Agent Tower does not read files to look for TODO comments.
+
+Select the link to start a new conversation with that agent in **Agent Tower Chat** in the sidebar. The agent works in the workspace folder that contains the file. The first message names the file and the comment's line. It asks the agent to implement the code the comment describes, replace the comment with the implementation, and remove the comment when done.
+
+This is the same request the Codex extension sends from its own **Implement with Codex** link. If no workspace folder contains the file, no conversation starts. Agent Tower's output channel reports that it found no project root for the file.
+
 ## Open a conversation
 
 Run **Open Conversation** to list conversations from all three agents in the window's first folder (the top folder in the **Explorer**) and its subfolders, most recently active first. If you have no folder open, the list includes all conversations. Pick one to open it in a chat tab.
@@ -517,6 +525,7 @@ These settings apply to the chat pages of all three agents; for settings specifi
 | `agentTower.chat.reopenDroppedTabs` | `true` | Reopens the chat tabs VS Code did not restore when the window opened again, as [Open a conversation](#open-a-conversation) describes |
 | `agentTower.chat.enableNewConversationShortcut` | `false` | Makes Ctrl+N (Cmd+N on macOS) in a chat tab or the Agent Tower Chat view start a conversation with the agent shown there, except in a Codex conversation. Off, the key is VS Code's New File there too |
 | `agentTower.chat.reopenClosedSessionShortcut` | `true` | Makes Ctrl+Shift+T (Cmd+Shift+T on macOS) reopen the conversation you closed last, if nothing else was closed after it. Off, the key is VS Code's Reopen Closed Editor |
+| `agentTower.chat.commentCodeLens` | `codex` | Which agent's **Implement with ...** link appears above TODO comments (`claude`, `codex` or `opencode`), or `off` for none: [Start a conversation](#start-a-conversation). It replaces `agentTower.chat.codex.commentCodeLens`, whose value Agent Tower copies once, in your user settings and the workspace's: on becomes `codex`, off becomes `off` |
 | `agentTower.chat.planBar` | `true` | Shows the [plan bar](plan-bar.md) above the message box |
 | `agentTower.chat.conversationLinks` | `true` | Turns another conversation's title or session ID in a reply into a link that opens it |
 | `agentTower.chat.replyImages` | `true` | Draws the images a reply gives by an absolute path, a `file://` address or a `data:` URL: [Images in replies](#images-in-replies) |
