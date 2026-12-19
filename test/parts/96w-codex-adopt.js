@@ -433,6 +433,29 @@ module.exports = async ({ eq, ok, bad, note, wait, root, tmp }) => {
         [undefined, 1, 1, false], 'its answer and its turn are read as they come: the turn is the user\'s, ends once, and the message is not sent again');
     } finally { await a.dispose().catch(() => {}); if (b) await b.dispose().catch(() => {}); runners.stopAll(); }
   });
+  await section('requests the host before sent after its last checkpoint', async () => {
+    const { runners, make } = pair();
+    const a = make();
+    let b = null;
+    try {
+      const x = await a.createSession('/w', { model: 'codex/gpt-test' });
+      await x.send('hi');
+      const prog = runners.programs[0];
+      /* The checkpoint as it is now; then the host before asks Codex 300 more things and has them answered, more than the
+         next host asks as it opens the conversation. */
+      const child = runners.takeOver(prog);
+      await Promise.all(Array.from({ length: 300 }, () => x._server.request('thread/read', { threadId: x.id, includeTurns: false })));
+      b = make();
+      const r = await b.adopt([child]);
+      const x2 = r.conversations[0].conv;
+      /* Asked before the output is read again, as the parts of the next host ask as they open the conversation. */
+      const asking = Promise.all(Array.from({ length: 10 }, () => x2._server.request('fake/pid', {})));
+      r.start();
+      const mine = await asking;
+      eq(mine.map((m) => m && m.pid), Array.from({ length: 10 }, () => prog.proc.pid),
+        'the next host numbers its requests past those, so that none of its own takes an answer the app-server gave the host before');
+    } finally { await a.dispose().catch(() => {}); if (b) await b.dispose().catch(() => {}); runners.stopAll(); }
+  });
   await section('the start of the running turn is no longer kept with the output', async () => {
     const { runners, make } = pair();
     const a = make();
