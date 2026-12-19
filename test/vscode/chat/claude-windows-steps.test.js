@@ -22,12 +22,13 @@
  *   the selection's path     claude-sent-selection-eye looks for the file's path in the text that went for a selection
  *                            as VS Code has it, with a lower-case drive letter on Windows, not as the run gave the folder
  *   the arrow's screenshot   claude-answer-arrow cuts the strip out of a screenshot of the whole window, using the
- *                            strip's box read just before and just after it and only when the two readings agree; a
- *                            screenshot of the strip alone came out 2 pixels off its box on Windows
- *   the open-time limit      claude-long-open gives Windows, whose test machine opens the conversation more slowly, a
- *                            time limit of its own, in the same proportion to that machine's usual time as Linux's
- *                            limit is to Linux's, and checks the fastest of three conversations each opened for the
- *                            first time, so that one-time work in the window is not counted against the open
+ *                            strip's box as read just before and just after the screenshot, and keeps the cut only if
+ *                            the two readings agree; a screenshot of the strip alone came out 2 pixels off its box on
+ *                            Windows
+ *   the open-time limit      claude-long-open gives Windows its own time limit, because its test machine opens the
+ *                            conversation more slowly. The limit is in the same proportion to that machine's usual
+ *                            time as Linux's limit is to Linux's. The check uses the fastest of three conversations,
+ *                            each opened for the first time, so one-time work in the window does not count against it
  *   reading the tab          claude-official-glyphs reads the tab only while the window has the focus, bringing the
  *                            window to the front again whenever it loses it
  */
@@ -109,7 +110,7 @@ test('the text that went for a selection is looked for with the file\'s path as 
   assert.doesNotMatch(src, /Said = `[^`]*\$\{file\}/, 'neither text is looked for with the path the run gave');
 });
 
-test("the arrow's strip is cut out of a screenshot of the whole window, using a box that reads the same before and after the screenshot", async () => {
+test("the arrow's strip is cut out of a whole-window screenshot only when its box is the same before and after", async () => {
   const AA = require('./lib/claude-answer-arrow');
   const pixels = require('../lib/pixels');
   /* A 40 by 30 window, black, with one white pixel at (12, 9). */
@@ -140,7 +141,7 @@ test("the arrow's strip is cut out of a screenshot of the whole window, using a 
   assert.match(src, /const pic = await stripPicture\(page, strip\);\n\s*if \(!check\(!!pic\.img, /);
 });
 
-test("the long conversation's open limit is 2.5 s on Windows and 2 s elsewhere, checked against the fastest of three first opens", () => {
+test("the long conversation's open limit is 2.5 s on Windows and 2 s elsewhere, checked against the fastest of three first-time opens", () => {
   const LO = require('./lib/claude-long-open');
   assert.deepEqual([LO.openMs('win32'), LO.openMs('linux'), LO.openMs('darwin')], [2500, 2000, 2000]);
   assert.equal(LO.OPEN_MS, LO.openMs(process.platform));
@@ -151,7 +152,7 @@ test("the long conversation's open limit is 2.5 s on Windows and 2 s elsewhere, 
   assert.match(src, /check\(observed\.best >= 0 && observed\.best <= OPEN_MS, /);
 });
 
-test('the stopped tab is read only while the window has the focus, and the window is brought to the front each time it loses it', async () => {
+test('the stopped tab is read only while the window has the focus, and the window is brought back to the front whenever it loses the focus', async () => {
   const { readFocused } = require('./lib/window-front');
   /* The window loses the focus twice before the tab shows as read; front() on this system only raises the page. */
   const focus = [false, true, false, true, true];

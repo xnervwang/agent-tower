@@ -5,10 +5,10 @@
 'use strict';
 /* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-row-ends]`, for the window test of
    how a Claude Code page ends the row of a call the user did not refuse, and what the call's box says
-   (lib/claude-row-ends.js). Each call's result follows the call in the form Claude Code 2.1.352 gives it, with its
-   tool_result_meta entry and tool_use_result:
+   (lib/claude-row-ends.js). After each call comes its result as Claude Code 2.1.352 sends it, with a tool_result_meta
+   entry and a tool_use_result:
      stop     a Bash call whose permission request was cut off when the turn was stopped
-     killed   a Bash command that was killed, its result "Exit code 137" alone
+     killed   a Bash command killed by a signal, its result "Exit code 137" alone
      slow     a Bash command that timeout(1) stopped, "Exit code 124" alone
      ps       a PowerShell command that failed, whose output starts with its exit code
      tests    a Bash command whose tests failed though it ended with 0 (hiddenRunFailure)

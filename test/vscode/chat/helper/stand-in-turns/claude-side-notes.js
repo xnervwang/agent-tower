@@ -5,11 +5,11 @@
 'use strict';
 /*
  * A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-side-notes] <what> [ms]`, used by the
- * window test of what the program says beside the conversation (lib/claude-side-notes.js). Each `what` sends what
- * Claude Code 2.1.352 sends then, with made-up words and ids, and ends the turn with a result and no reply streamed,
- * so that nothing streams after it but where it says:
- *   auth-ok      auth_status: the sign-in command starts and prints a line, then another `ms` (default 2500) later,
- *                then ends without an error; then a reply streams
+ * window test of the program's side notes: sign-in progress, usage warnings, refusal fallbacks and notifications
+ * (lib/claude-side-notes.js). Each `what` sends what Claude Code 2.1.352 sends in that situation, with made-up words
+ * and ids, and ends the turn with a result; no reply is streamed unless the entry below says so:
+ *   auth-ok      auth_status: the sign-in command starts and prints a line, prints another `ms` (default 2500) later,
+ *                and ends without an error `ms` after that; then a reply streams
  *   auth-fail    auth_status: the command starts, prints a line and an error, and `ms` later ends with that error
  *   limit        rate_limit_event: the 5-hour window at 82%, warned of (allowed_warning), with its windows, and `ms` later
  *                at 91%
@@ -18,9 +18,9 @@
  *                and says the turn runs on the fallback model, then the fallback model's answer, streamed
  *   undo, fast, hybrid, other   a system notification of key model-pick-undone, fast-mode-overage-rejected,
  *                hybrid-connection-changed, or one the Claude Code panel leaves alone
- * Once a limit turn has said the 5-hour window, the profile stand-in-profiles/claude-side-notes.js answers get_usage
- * (usageAnswer()) with that window as the latest event said it, on a Max plan whose usage credits CREDITS hit their
- * monthly spend limit, $50.00 of $50.00 spent; before that it answers none, as before.
+ * Once a limit turn has reported the 5-hour window, the profile stand-in-profiles/claude-side-notes.js answers
+ * get_usage (usageAnswer()) with that window as the latest event reported it, on a Max plan whose usage credits
+ * CREDITS have hit their monthly spend limit ($50.00 of $50.00 spent). Before that, get_usage gets no answer.
  */
 const WORDS = Object.freeze({
   authFirst: 'Opening the browser to sign in to AWS.',
@@ -43,7 +43,7 @@ const NOTICE_WORDS = Object.freeze({ undo: WORDS.undone, fast: WORDS.fastOff, hy
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const CREDITS = Object.freeze({ is_enabled: false, spend_limit_reached: true, monthly_limit: 5000, used_credits: 5000, currency: 'USD' });
-/* The 5-hour window the last limit event said ({ utilization, resetsAt, warning }), null before one. */
+/* The 5-hour window as the last limit event reported it ({ utilization, resetsAt, warning }); null before any. */
 let fiveHour = null;
 
 /* The program's get_usage answer once a limit turn has run: no cost yet, the 5-hour window in get_usage's shape, the

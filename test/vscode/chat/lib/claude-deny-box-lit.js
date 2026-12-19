@@ -21,8 +21,8 @@
  * wider than 35em of the chat's size (edgeCases()); Enter from the empty message box with the box lit denies with its
  * words; Esc in the box declines the request by stopping the turn, its words going to the message box after the draft
  * there, with the focus. Colours are compared as the card resolves the theme's variables, within one of each channel;
- * lengths within half a pixel. The theme, the chat's size, the editor's layout and the channel setting are put back as
- * they were.
+ * lengths within half a pixel. The theme, the chat's font size, the editor's layout and the channel setting are
+ * restored afterwards.
  */
 const common = require('./t3-replies-common');
 const room = require('./editor-room');
@@ -86,9 +86,9 @@ async function narrowed(px) {
   return out;
 }
 
-/* In the page: for each width of `widths`, the page's body that many pixels wide, the box (which holds words and the
-   focus) as narrowed() reads it, with the page's middle's width and size, the viewport's width, the box's own size and
-   how much narrower than the middle its words' room is; the body's width put back after. */
+/* In the page: sets the page's body to each width in `widths` in turn and reads the box, which holds words and has
+   the focus, as narrowed() does: the width and font size of the page's middle, the viewport's width, the box's own
+   font size, and how much narrower than the middle the box's text area is. Restores the body's width afterwards. */
 async function edges(widths) {
   const was = document.body.style.width;
   const row = document.querySelector('.permission:not(.settled) .perm-deny-row');
@@ -110,21 +110,22 @@ async function edges(widths) {
   return out;
 }
 
-/* The chat's sizes at which edgeCases() reads the box on the page as wide as the editor gives it, and, on a page
-   NARROW_PAGE wide, under the 400px from which the card's sides are wider (claude-look.css), those at which 35em is
-   narrower than that. */
+/* The chat font sizes at which edgeCases() checks the box with the page as wide as the editor makes it (EDGE_SIZES),
+   and those it checks on a page NARROW_PAGE wide (NARROW_SIZES). That page is under 400px, the width from which the
+   card's sides get wider (claude-look.css), and at these sizes 35em is narrower than it. */
 const EDGE_SIZES = Object.freeze([13, 16, 20]);
 const NARROW_PAGE = 380;
 const NARROW_SIZES = Object.freeze([10]);
 
 /*
- * The box holding words with the focus in it, read at each chat size of EDGE_SIZES and NARROW_SIZES (chat.fontSize)
- * with the page's body a pixel narrower than 35em of that size, exactly as wide, half a pixel and a pixel wider
- * (edges()): it writes "Enter to send" and keeps 6.5em clear exactly where the page's middle is wider than 35em of the
- * page's size, else "Enter" and 3.2em, as when the page's middle was the container measured; the box at the page's
- * size, its words' room 75px narrower than the page's middle, 67px on a page under 400px (claude-look.css
- * .perm-deny-row). Each size is read on the page as the editor lays it out and, for NARROW_SIZES, at NARROW_PAGE, the chat's group
- * that share of the editor area (lib/editor-room.js). The chat's size and the editor's layout are put back after.
+ * Checks the box, holding words and with the focus, at each chat font size in EDGE_SIZES and NARROW_SIZES
+ * (chat.fontSize), with the page's body set a pixel narrower than 35em at that size, exactly 35em, and half a pixel
+ * and a pixel wider (edges()). The box shows "Enter to send" and keeps 6.5em clear exactly when the page's middle is
+ * wider than 35em at the page's font size, and otherwise "Enter" and 3.2em, as it did when the page's middle was the
+ * measured container. The box has the page's font size, and its text area is 75px narrower than the page's middle, or
+ * 67px on a page under 400px (claude-look.css .perm-deny-row). EDGE_SIZES are checked with the page as wide as the
+ * editor lays it out, and NARROW_SIZES at NARROW_PAGE, with the chat's editor group resized to give that width
+ * (lib/editor-room.js). The chat's font size and the editor's layout are restored afterwards.
  */
 async function edgeCases(t, c, box) {
   const { call, check, until } = t;
@@ -135,19 +136,19 @@ async function edgeCases(t, c, box) {
     return until(async () => ((await c.f.evaluate(() => parseFloat(getComputedStyle(document.getElementById('middle')).fontSize)).catch(() => 0)) === n ? true : null), 15000, 200);
   };
   const judge = async (where, n) => {
-    if (!check(!!(await took(n)), `${where}: the page takes a chat size of ${n}px`)) return;
+    if (!check(!!(await took(n)), `${where}: the page uses a chat font size of ${n}px`)) return;
     await box.click();
     await until(async () => ((await c.f.evaluate(() => document.activeElement && document.activeElement.classList.contains('perm-deny') && document.hasFocus())) ? true : null), 5000, 100);
     const e = 35 * n;
     for (const x of await c.f.evaluate(edges, [e - 1, e, e + 0.5, e + 1])) {
       check(x.focused && x.rowSize === x.size && near(x.less, x.viewport < 400 ? 67 : 75) && x.content === ENTER(x.wide) && near(x.padRight, (x.wide ? 6.5 : 3.2) * x.boxSize),
-        `${where}, at a chat size of ${n}px, the page's middle ${x.middle}px wide ${x.wide ? 'over' : 'not over'} 35em: the box writes "${x.wide ? 'Enter to send' : 'Enter'}" and keeps ${x.wide ? '6.5em' : '3.2em'} clear`, x);
+        `${where}, at a chat font size of ${n}px with the page's middle ${x.middle}px wide (${x.wide ? 'over' : 'not over'} 35em): the box shows "${x.wide ? 'Enter to send' : 'Enter'}" and keeps ${x.wide ? '6.5em' : '3.2em'} clear`, x);
     }
   };
   try {
     for (const n of EDGE_SIZES) await judge('on the page as wide as the editor gives it', n);
     const w = (await room.widthTo(t, c.f, NARROW_PAGE, { most: 0.85, least: 0.12 })).width;
-    if (check(w > 0 && w < 400 && w > 35 * Math.max(...NARROW_SIZES) + 1, `the chat's page laid out ${NARROW_PAGE}px wide, under 400px`, w)) {
+    if (check(w > 0 && w < 400 && w > 35 * Math.max(...NARROW_SIZES) + 1, `the chat's page is laid out ${NARROW_PAGE}px wide, under 400px`, w)) {
       for (const n of NARROW_SIZES) await judge(`on a page ${w}px wide`, n);
     }
   } finally {
@@ -273,7 +274,7 @@ async function run(t) {
         await edgeCases(t, c, box);
         await box.click();
         await pointerAway(page, c.f, until);
-        check(!!(await read((r) => r.at === 'box' && r.value === WORDS)), 'dark: after the chat\'s sizes and widths, the focus is in the box holding the words again');
+        check(!!(await read((r) => r.at === 'box' && r.value === WORDS)), 'dark: after the font size and width checks, the focus is back in the box with its words');
       } else if (hc) {
         await shot('claude-deny-box-lit-03-words-high-contrast', { features: ['claude-deny-box-lit'], part: EDITOR,
           expect: `The same card in Default High Contrast on a black page: none of the three answers filled white, "Esc to cancel" at No's right, the box with the theme's focus ring holding "${WORDS}" and "Enter to send" at its right in white a little dimmed. Not: a white-filled answer, or "Esc" alone at No's right.` });

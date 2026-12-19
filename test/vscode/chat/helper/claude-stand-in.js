@@ -24,10 +24,10 @@
  * CLAUDE_STAND_IN_TRANSCRIPT=1 has it write the conversation's transcript where Claude Code writes it (projects/ under
  * CLAUDE_CONFIG_DIR, else ~/.claude, in the folder named after its working folder): each message it reads, each answer
  * of the model whole and each call's result, a record each, with the time it was written; and for a rename
- * (rename_session) a custom-title record, as Claude Code's rename writes one. Each record follows the one before it
- * that this process wrote; with CLAUDE_STAND_IN_CHAIN=1 as well, the first one follows the transcript's last record
- * that has a uuid, whatever key it begins with (chainEnd()), as a program that resumes the session goes on from it,
- * and a message read is kept under the uuid it was written with, as the program keeps it.
+ * (rename_session) a custom-title record, as Claude Code's rename writes one. Each record is parented to the one this
+ * process wrote before it. With CLAUDE_STAND_IN_CHAIN=1 the first one is parented to the transcript's last record with
+ * a uuid, whatever key its JSON starts with (chainEnd()), since a resumed program continues from that record, and a
+ * message read from stdin is recorded under the uuid it came with, as the program records it.
  *
  * A message whose words begin with `[turn:<name>]` plays the turn of stand-in-turns/<name>.js instead: the module's
  * `play(ctx, words)` gets the words after the tag and a context with what TURN uses (`answer`, `result`, `out`, `id`,
@@ -59,13 +59,14 @@
  * messages written to it wait, neither recorded nor played, until that file exists, as a program slow to take them.
  * CLAUDE_STAND_IN_HOLD, when set to <subtype>=<file>, has the control requests of that subtype wait, in the order
  * written, until that file exists, the others answered meanwhile, as a program slow to answer one kind of request.
- * CLAUDE_STAND_IN_CHAIN=1 also has each record it keeps in the transcript under no uuid of its own get a random one, as
- * the program's records do (keptUuid()), rather than one numbered from the start of the process, which the next process
- * would give its own records again.
- * CLAUDE_STAND_IN_CRON_LIST, when set, names a file: while it exists, the answer to initialize has what it holds (JSON)
- * as work_in_flight.session_cron_list, the list Claude Code 2.1.351 and later give of the prompts of its session that a
- * program took up as it started ([{ id, schedule, recurring, prompt, next_fire_at }]), whatever the transcript has
- * (cronListField()). Without the file, as without the variable, the answer has no work_in_flight.
+ * CLAUDE_STAND_IN_CHAIN=1 also gives each transcript record that has no uuid of its own a random one (keptUuid()), as
+ * the program does, instead of one numbered from the start of the process, which the next process would reuse for its
+ * own records.
+ * CLAUDE_STAND_IN_CRON_LIST, when set, names a JSON file. While the file exists, the answer to initialize reports its
+ * contents as work_in_flight.session_cron_list, regardless of the transcript (cronListField()). Claude Code 2.1.351
+ * and later list there the session's scheduled prompts that the program picked up at startup
+ * ([{ id, schedule, recurring, prompt, next_fire_at }]). If the variable is unset or the file is missing, the answer
+ * has no work_in_flight.
  *
  * A declined call's result, alone in its user message, goes with the program's word for why the call did not run
  * (withDenialKind), as the program sends it and writes it in the transcript, unless the turn gives its own.
@@ -116,9 +117,9 @@ function declinedAlone(message) {
 }
 /* User message `m` of the conversation's own (not a subagent's) as the program sends it: a declined call's result with
    the program's entry saying why the call did not run (tool_result_meta, non_execution_kind 'user-rejected'), unless
-   the turn gives entries of its own. `transcript` for the record the transcript keeps of it, where the program writes
-   that as toolDenialKind, with the user's reject decision (permissionDecision), from which Claude Code's panel reads in
-   the transcript that the call never ran. */
+   the turn gives entries of its own. With `transcript` set, it is the record the transcript keeps instead, where the
+   program writes that entry as toolDenialKind together with the user's reject decision (permissionDecision); Claude
+   Code's panel reads these to know that the call never ran. */
 function withDenialKind(m, transcript = false) {
   if (!m || m.type !== 'user' || m.parent_tool_use_id) return m;
   const id = declinedAlone(m.message);
@@ -158,10 +159,10 @@ function transcriptOf(sessionId, cwd, env = process.env) {
   const root = env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
   return path.join(root, 'projects', String(cwd).replace(/[^a-zA-Z0-9]/g, '-'), `${sessionId}.jsonl`);
 }
-/* The uuid of the record of transcript `text` that a program resuming the session goes on from: the last record that
-   has a uuid, whatever key it begins with, as Claude Code 2.1.352 goes on from a copy the engine writes
-   (src/engines/claude/fork.js), whose last records (a session_cron_carry attachment, a plan-mode one) begin with their
-   type; a record with none (a title, a summary) is passed over. Null when no record has one. */
+/* The uuid of the record in transcript `text` that a resumed program continues from: the last record with a uuid,
+   whatever key its JSON starts with. Claude Code 2.1.352 continues this way from a copy written by the engine
+   (src/engines/claude/fork.js), whose last records (a session_cron_carry attachment, a plan-mode one) start with
+   "type". Records without a uuid (a title, a summary) are skipped. Null if no record has one. */
 function chainEnd(text) {
   const lines = String(text).split('\n');
   for (let i = lines.length - 1; i >= 0; i--) {
@@ -172,14 +173,14 @@ function chainEnd(text) {
   }
   return null;
 }
-/* The uuid of the record numbered `n` that a process keeps in the transcript (`n` counted from its start), for one that
-   has none of its own: with CLAUDE_STAND_IN_CHAIN=1 a random one, as the program gives each record, so that the processes
-   that go on with one transcript never give two of its records the same uuid; else one made from `n`. */
+/* The uuid for the `n`th record (counted from the start of the process) that this process writes without a uuid of
+   its own. With CLAUDE_STAND_IN_CHAIN=1 it is random, as the program's are, so processes that take turns on one
+   transcript never reuse a uuid; otherwise it is built from `n`. */
 function keptUuid(n, env = process.env) {
   return env.CLAUDE_STAND_IN_CHAIN === '1' ? crypto.randomUUID() : `00000000-0000-4000-9000-${String(n).padStart(12, '0')}`;
 }
-/* The work_in_flight field of the answer to initialize, with CLAUDE_STAND_IN_CRON_LIST naming a file that exists: what
-   the file holds as its session_cron_list, beside the counts the program gives; {} otherwise. */
+/* The work_in_flight field for the answer to initialize when CLAUDE_STAND_IN_CRON_LIST names an existing file: the
+   file's contents as session_cron_list, next to the counts the program reports. {} otherwise. */
 function cronListField(env = process.env) {
   const file = env.CLAUDE_STAND_IN_CRON_LIST || '';
   if (!file) return {};
@@ -239,9 +240,9 @@ function main() {
     process.stdout.write(`${JSON.stringify(withDenialKind(m))}\n`);
   };
   const base = () => ({ session_id: sessionId, uuid: `00000000-0000-4000-8000-${String(++seq).padStart(12, '0')}` });
-  /* Sends the program's task_progress message for call `b` of the subagent that call `parent` started, before the call
-     itself: its words (activityWords, else the task's description), its tool and the calls so far; no tokens are
-     counted. */
+  /* Sends the program's task_progress message for call `b`, made by the subagent that call `parent` started, just
+     before `b` runs: its words (activityWords, else the task's description), its tool and the calls so far; no tokens
+     are counted. */
   const progress = (parent, b) => {
     let t = tasks.get(parent);
     if (!t) { t = { taskId: `task_${parent}`, description: agentCalls.get(parent) || '', uses: 0 }; tasks.set(parent, t); }

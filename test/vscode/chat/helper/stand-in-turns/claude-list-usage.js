@@ -5,15 +5,15 @@
 'use strict';
 /*
  * A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-list-usage] <what>`, used by the
- * window test of the usage meter in the session list (lib/claude-list-usage.js). Each `what` sends the
- * rate_limit_event Claude Code 2.1.352 sends then, its windows with the warning share WARNING, and ends the turn with a
- * result and no reply:
+ * window test of the usage meter in the session list (lib/claude-list-usage.js). Each `what` emits the
+ * rate_limit_event that Claude Code 2.1.352 sends in that situation, with WARNING as its windows' warning share, and
+ * ends the turn with a result and no reply:
  *   calm   the 5-hour window at 30% and the weekly window at 12% (allowed), and no Fable window
  *   near   the 5-hour window at 86%, past the warning share (allowed_warning)
  *   full   the 5-hour window reached (rejected)
- * It keeps the windows its events have said, as the program holds them, for the get_usage answer of the profile
- * stand-in-profiles/claude-list-usage.js (usageAnswer()): the windows in get_usage's shape, with the plan's usage
- * credits CREDITS, a monthly limit of $50.00 of which $12.34 is spent.
+ * The module remembers the windows its events have reported, as the program does, for the get_usage answer of the
+ * profile stand-in-profiles/claude-list-usage.js (usageAnswer()): those windows in get_usage's shape, plus the plan's
+ * usage credits CREDITS, $12.34 spent of a $50.00 monthly limit.
  */
 const WARNING = 80;
 const CREDITS = Object.freeze({ is_enabled: true, monthly_limit: 5000, used_credits: 1234, currency: 'USD', utilization: null });
@@ -41,7 +41,7 @@ function infoOf(what) {
   return null;
 }
 
-/* Puts the windows of an event in those held: one it says is gone leaves, one it leaves out stays. */
+/* Merges an event's windows into those held: a window the event sets to null is dropped, and one it omits is kept. */
 function keep(windows) {
   for (const [k, w] of Object.entries(windows || {})) {
     if (w === null) delete held[k];

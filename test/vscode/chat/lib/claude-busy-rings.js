@@ -4,21 +4,21 @@
 
 'use strict';
 /*
- * Claude Code's Permission rules dialog while a change it asked for is on its way, as the Claude Code panel's new look
- * draws it, measured in the window (getComputedStyle and the parts' boxes) for test/vscode/chat/run.js, on the stand-in
- * claude program of a channel whose profile (helper/stand-in-profiles/t1-menu-mcp.js) lists two allow rules; once the
- * dialog is open, the program's answers to list_permission_rules wait (CLAUDE_STAND_IN_HOLD) until the step lets them
- * go, so that the change is seen while it waits. In the theme the window has, Dark Modern:
+ * Claude Code's Permission rules dialog while a change it requested is in progress, as the new look of the Claude Code
+ * panel draws it. Measured in the window (getComputedStyle and the parts' boxes) for test/vscode/chat/run.js, with a
+ * stand-in claude program channel whose profile (helper/stand-in-profiles/t1-menu-mcp.js) lists two allow rules. Once
+ * the dialog is open, the program holds back its answers to list_permission_rules (CLAUDE_STAND_IN_HOLD) until the
+ * step releases them, so the in-progress state stays on screen. In the window's theme, Dark Modern:
  *
- *   settled   with its rules drawn the dialog is settled (data-settled) and keeps the height it has
- *             (--cl-settled-height), which it keeps while it loads again
- *   at rest   Remove on a rule asks Remove allow rule? with Remove rule and Cancel
- *   working   Remove rule pressed says Removing… after the turning ring the panel's new look draws before what its
- *             dialogs mark as working: open at its top, turning, in Claude's orange; the button as wide as it was at
- *             rest; the row of buttons drawn as buttons that cannot be pressed, dashed, the one that works in the error
- *             label, the other in the words of a button that cannot be pressed
+ *   settled   once its rules are drawn, the dialog is marked settled (data-settled) and records its height
+ *             (--cl-settled-height), which it keeps while it reloads
+ *   at rest   Remove on a rule asks "Remove allow rule?" with Remove rule and Cancel
+ *   working   after Remove rule is pressed, the button says Removing…, preceded by the spinning ring that the panel's
+ *             new look puts before anything its dialogs mark as working: open at the top, in Claude's orange. The button
+ *             keeps its width, and both buttons are drawn disabled with dashed edges, the working one's text in the
+ *             error label colour and Cancel's in the disabled text colour
  *
- * The channel setting is put back as it was.
+ * The channel setting is restored afterwards.
  */
 const fs = require('fs');
 const path = require('path');
@@ -29,9 +29,9 @@ const EDITOR = '#workbench\\.parts\\.editor';
 const BOX = '.cl-cover > .cl-dialog-box.cl-settings-box';
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 
-/* In the page: the Permission rules dialog, its height and whether it is settled, its list of rules, and the panel
-   that asks before a rule is removed, its buttons, the ring of the one that works and the colours its words are to
-   have; null while it is not open. */
+/* In the page: the Permission rules dialog's height and whether it is settled, its rules, and the confirmation panel
+   shown before a rule is removed, with its buttons, the working button's ring and the colours its text should have.
+   Null while the dialog is closed. */
 function readRules(box) {
   const b = document.querySelector(box);
   if (!b || !b.getClientRects().length) return null;
@@ -39,7 +39,7 @@ function readRules(box) {
   cv.width = cv.height = 1;
   const cx = cv.getContext('2d', { willReadFrequently: true });
   const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); return [...cx.getImageData(0, 0, 1, 1).data]; };
-  /* The colour a token of the page gives, read from a part put in the dialog for the moment. */
+  /* The colour the page's CSS variable `token` resolves to, read from a temporary element added to the dialog. */
   const ink = (token) => { const p = document.createElement('span'); p.style.color = `var(${token})`; b.append(p); const c = rgba(getComputedStyle(p).color).slice(0, 3).join(); p.remove(); return c; };
   const cs = getComputedStyle(b);
   const row = b.querySelector('.cl-rule-panel > .cl-rule-buttons');
@@ -66,8 +66,8 @@ async function run(t) {
   const k = kit(t);
   const was = await k.channels();
   const log = path.join(root, 'claude-busy-rings.jsonl');
-  /* The program's list_permission_rules answers wait while this file is not there: there at first, so that the dialog
-     opens with its rules, taken away before Remove rule is pressed. */
+  /* The program holds its list_permission_rules answers while this file is missing. The file exists at first, so the
+     dialog opens with its rules, and is removed just before Remove rule is pressed. */
   const letGo = path.join(root, 'claude-busy-rings-rules');
   fs.writeFileSync(letGo, '');
   let id = '';
@@ -75,7 +75,7 @@ async function run(t) {
     await k.setting('agentTower.chat.claude.channels', [{ name: 'Stand-in busy rings', program: process.execPath, args: [STAND_IN],
       env: { CLAUDE_STAND_IN_LOG: log, CLAUDE_STAND_IN_PROFILE: 't1-menu-mcp', CLAUDE_STAND_IN_HOLD: `list_permission_rules=${letGo}` } }]);
     const trust = await k.trust(folder);
-    check(!!trust && trust.trusted, 'the workspace folder is trusted for Claude Code, as Claude Code records it', trust);
+    check(!!trust && trust.trusted, 'Claude Code\'s own record marks the workspace folder as trusted', trust);
     const c = await k.open();
     id = c.id;
     const f = c.f;
@@ -97,14 +97,14 @@ async function run(t) {
     await f.locator(`${BOX} .cl-rule-panel > .cl-rule-buttons > button`).first().click({ timeout: 5000 });
     const busy = await until(async () => { const x = await f.evaluate(readRules, BOX); return x && x.busy && x.buttons[0].text === 'Removing\u2026' ? x : null; }, 10000, 100);
     const busySeen = busy || await f.evaluate(readRules, BOX);
-    if (check(!!busy, 'Remove rule pressed says Removing… while the program is asked, the row of buttons busy', busySeen)) {
+    if (check(!!busy, 'pressing Remove rule shows Removing… while the program handles the request, and the button row is busy', busySeen)) {
       const b = busy.buttons[0], r = b.ring;
       check(b.rest === 'Remove rule' && !!r && r.content === '""' && r.width >= 8 && r.width === r.height && r.top === 0 && r.animation === 'cl-working-turn' && r.state === 'running'
         && (!busy.dark || r.ink === '217,119,87'),
-      'Removing… after the panel\'s turning ring, open at its top, in Claude\'s orange', b);
+      'Removing… follows the panel\'s spinning ring, open at the top, in Claude\'s orange', b);
       check(near(b.width, rest), 'Remove rule stays as wide as it was at rest while it says Removing…', { rest, working: b.width });
-      check(busy.buttons.every((x) => x.border === 'dashed' && x.pointer === 'none'), 'both buttons are drawn as buttons that cannot be pressed, dashed, and take no press', busy.buttons);
-      check(b.color === busy.error && busy.buttons[1].color === busy.off, 'Removing… in the error label, Cancel in the words of a button that cannot be pressed', { buttons: busy.buttons, error: busy.error, off: busy.off });
+      check(busy.buttons.every((x) => x.border === 'dashed' && x.pointer === 'none'), 'both buttons are drawn disabled, with dashed edges, and ignore clicks', busy.buttons);
+      check(b.color === busy.error && busy.buttons[1].color === busy.off, 'Removing… is in the error label colour, and Cancel in the disabled text colour', { buttons: busy.buttons, error: busy.error, off: busy.off });
       check(near(busy.height, ask.height, 1), 'the dialog keeps its height while it works', { before: ask.height, working: busy.height });
       await shot('claude-busy-rings-01-removing', { features: ['claude-busy-rings'], part: EDITOR,
         expect: 'The page dimmed under the Permission rules dialog showing "Remove allow rule?" with a rule and its source under it, a grey note, then two buttons with dashed edges on a faint grey fill: the first one says "Removing…" in red after a small orange ring open at its top, centred in a button as wide as "Remove rule" would make it, and "Cancel" is in grey. Nothing in the dialog is faded but those two buttons.' });
