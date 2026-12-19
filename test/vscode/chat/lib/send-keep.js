@@ -125,6 +125,8 @@ async function run(t, engine) {
   /* Once the page of `id` is idle with `words` in one message and one reply, what it shows; null until then. */
   const answeredOnce = (id, words, ms) => until(async () => { const s = await look(id, words); return s && s.status === 'idle' && s.replies >= 1 ? s : null; }, ms, 300)
     .then(async (s) => { if (!s) return { ok: false, page: await look(id, words) }; await sleep(2000); const again = await look(id, words); return { ok: !!again && again.users === 1 && again.replies === 1, page: again }; });
+  /* The end of the page's log, for a check that fails. */
+  const logTail = async (id) => { const f = await page(id, 3000).catch(() => null); return f ? f.evaluate(() => { const l = document.getElementById('log'); return l ? l.innerText.slice(-600) : ''; }).catch(() => '') : ''; };
   const queuedNow = async (id) => { const s = await look(id, W.queued); return s && s.queued.some((q) => q.includes(W.queued)) ? s : null; };
   /* The README edited and its save made to hang: a save participant that never ends. */
   const hangSave = () => w.call(`const d = await vscode.workspace.openTextDocument(arg); const ed = await vscode.window.showTextDocument(d, { preview: false, preserveFocus: true });
@@ -192,7 +194,8 @@ async function run(t, engine) {
     await page(id);
     const s6 = await answeredOnce(id, W.closed, 40000);
     const again6 = chatLogLines(user).filter((l) => KEPT.test(l)).length - kept6;
-    check(s6.ok && again6 >= 1, `${label}: a message whose tab closed before the host had it is sent again as its tab opens, and answered once`, { page: s6.page, sentAgain: again6 });
+    check(s6.ok && again6 >= 1, `${label}: a message whose tab closed before the host had it is sent again as its tab opens, and answered once`,
+      { page: s6.page, sentAgain: again6, log: await logTail(id), sends: chatLogLines(user).filter((l) => /sending |message [0-9a-f]+:/.test(l)).slice(-12) });
 
     // SK7. The same, the window reloaded.
     const kept7 = chatLogLines(user).filter((l) => KEPT.test(l)).length;
@@ -204,12 +207,14 @@ async function run(t, engine) {
     await page(id, 60000);
     const s7 = await answeredOnce(id, W.reloaded, 60000);
     const again7 = chatLogLines(user).filter((l) => KEPT.test(l)).length - kept7;
-    check(s7.ok && again7 >= 1, `${label}: a message sent just before the window reloads, before the host had it, is sent again after the reload, and answered once`, { page: s7.page, sentAgain: again7 });
+    check(s7.ok && again7 >= 1, `${label}: a message sent just before the window reloads, before the host had it, is sent again after the reload, and answered once`,
+      { page: s7.page, sentAgain: again7, log: await logTail(id), sends: chatLogLines(user).filter((l) => /sending |message [0-9a-f]+:/.test(l)).slice(-12) });
   } finally {
     await stopHang();
     if (w && w.page) await w.page.screenshot({ path: path.join(t.out, `${label}-last.png`) }).catch(() => {});
     if (engine === 'codex') { try { fs.copyFileSync(codexLog, path.join(t.out, `${label}-codex.jsonl`)); } catch (_) { /* none */ } }
     try { fs.writeFileSync(path.join(t.out, `${label}-chat.log`), `${chatLogLines(user).join('\n')}\n`); } catch (_) { /* none */ }
+    try { fs.copyFileSync(path.join(d.run, 'host.log'), path.join(t.out, `${label}-host.log`)); } catch (_) { /* none */ }
     if (id || start) await closeTabs([start, id]);
     await w.close().catch(() => {});
     await askHost('stop', { d }).catch(() => null);
