@@ -217,6 +217,9 @@ function create(deps) {
      work. */
   let endedSeen = new Map();
   const busyAt = new Map();
+  /* The pass at which each conversation's current spell of working or background work began; a turn end stamped
+     before it is a turn's that ended before that spell. */
+  const busyFrom = new Map();
   /* The endedAt each conversation had as a pass first counted it running background work after its turn. */
   const bgFrom = new Map();
   let first = true;
@@ -284,13 +287,14 @@ function create(deps) {
         else leftAt.delete(c.key);
       } else leftAt.delete(c.key);
       after.set(c.key, state);
-      if (BUSY.has(state)) busyAt.set(c.key, at);
+      if (BUSY.has(state)) { busyAt.set(c.key, at); if (!busyFrom.has(c.key)) busyFrom.set(c.key, at); } else busyFrom.delete(c.key);
       if (state === 'background') { if (!bgFrom.has(c.key)) bgFrom.set(c.key, ends.get(c.key)); } else {
         if (was === 'background' && state === 'stopped' && bgFrom.has(c.key) && ends.get(c.key) > bgFrom.get(c.key)) woke.add(c.key);
         bgFrom.delete(c.key);
       }
     }
     for (const k of busyAt.keys()) if (!ends.has(k)) busyAt.delete(k);
+    for (const k of busyFrom.keys()) if (!ends.has(k)) busyFrom.delete(k);
     for (const k of bgFrom.keys()) if (!ends.has(k)) bgFrom.delete(k);
     endedSeen = ends;
     return { after, ran, woke };
@@ -327,7 +331,7 @@ function create(deps) {
     const byKey = new Map(list.map((c) => [c.key, c]));
     /* The turn ends as the last pass knew them: a job heard of now that ended before a turn this pass sees ran was seen
        by that turn. */
-    const endedBefore = new Map(endedSeen);
+    const endedBefore = new Map(endedSeen), busyFromBefore = new Map(busyFrom);
     const { after, ran, woke } = settled(list, at);
     const plans = new Map();
     const plan = (k) => { if (!plans.has(k)) plans.set(k, planOf((byKey.get(k) || {}).plan)); return plans.get(k); };
@@ -375,10 +379,13 @@ function create(deps) {
               const by = startedOf(k);
               const p = plan(k), since = Number(c.lastActiveAt) || 0;
               /* Only the first turn to end after the supervisor's message reached it, and not one the user typed in
-                 after that message; a turn that ended well before the message, as one seen late, is not its turn. */
+                 after that message; a turn that ended well before the message, as one seen late, is not its turn. An end
+                 stamped before the spell of work that just stopped is an earlier turn's, read before this one's came. */
               const typed = typedOf(c.plan, since - 60000, by.at);
               const userTyped = !!typed || Number(c.lastUserAt) > by.at;
-              const first = by.s === s && by.at > 0 && !(Number(mine.reported[k]) >= by.at) && !((ended || since) && (ended || since) < by.at - LATE_MS);
+              const spell = Number(busyFromBefore.get(k)) || 0, own = (v) => v > 0 && !(v < spell);
+              const endAt = own(ended) ? ended : own(since) ? since : 0;
+              const first = by.s === s && by.at > 0 && !(Number(mine.reported[k]) >= by.at) && !(endAt && endAt < by.at - LATE_MS);
               if (first && !userTyped) {
                 const r = turnReplyOf(c.plan, since - 60000);
                 const from = r && r.turnAt ? r.turnAt : since - 60000;
