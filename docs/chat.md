@@ -127,7 +127,7 @@ Type `@` to list files and folders. Select a folder or drop it on the page to in
 
 #### Pasting long text
 
-In Claude Code and OpenCode, pasting more than 50k characters adds a **Pasted text** chip to the message box. A smaller paste that takes the box above 50k characters also becomes a chip if it contains more than 800 characters or more than two line breaks. Click the chip, or focus it and press Enter or Space, to read the text in a read-only editor tab named `Attachment`. Select the chip's **x** to remove it.
+In Claude Code and OpenCode, pasting more than 50k characters adds a **Pasted text** chip to the message box. A smaller paste that takes the box above 50k characters also becomes a chip if it contains more than 800 characters or more than two line breaks. Click the chip, or focus it and press Enter or Space, to read the text in a read-only editor tab named `Attachment`. Select the chip's **x** to remove it. Right after the paste, Ctrl+Z (Cmd+Z on macOS) removes the chip too, as long as you haven't typed or attached anything since.
 
 Each chip counts toward the limit of 8 PDF and text files per message. If the text in the box, the chips and the new paste together exceed 150 KB, the paste isn't added. A banner at the top of the message box shows how many KB over the limit the message would be. Models with a context window under 200k tokens have a lower limit.
 

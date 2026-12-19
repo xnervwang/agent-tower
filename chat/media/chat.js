@@ -3305,6 +3305,13 @@
     return before.length ? [...before, ...ownTexts()].slice(-200) : ownTexts();
   }
   let attSeq = 0;
+  /* The Pasted text cards Undo can take off (C.pasteMarks): each card's id and the box's words just after its paste. */
+  let pasteHeld = new Map();
+  /* The box's words before each pick from its menus put words in it (putBox), until the message goes: Undo back to one of
+     them leaves the caret after them, as on Claude Code's panel. */
+  const putFrom = new Set();
+  /* Whether putBox is changing the box's words now, which its input handler leaves its menu alone for. */
+  let boxPutting = false;
   /* The open list under the input: { kind: 'slash' | 'at' | 'skill' | 'plus' | 'approve', items, index, token, loading? }. */
   let menu = null;
   /* Whether the / menu open now has asked the host for the commands again (renderMenu), once each time one opens. */
@@ -15728,6 +15735,7 @@
     return images.length > 1 ? `Image ${images.indexOf(img) + 1}` : 'Image';
   };
   function renderAttachments() {
+    prunePasteHeld();
     const chips = [];
     for (const img of images) {
       const chip = el('span', 'att-chip att-image');
@@ -16067,7 +16075,8 @@
      the words, their line breaks as \n, become a card of the box (a document named Pasted text, pasted: true, which
      goes as the agent takes a text file), in place of the selection, and a screen reader hears it. One that would take
      the message past its limit (C.pasteTooLarge), or one the message has no room for, adds nothing and says why in the
-     banner. True when the page took the paste. */
+     banner. The selection goes as the browser deletes it, so that Undo brings it back, and the card is kept for the
+     Undo that takes it off (undoPaste). True when the page took the paste. */
   function pasteText(e) {
     if (AGENT === 'Codex' || !caps.text) return false;
     const words = (e && e.clipboardData && e.clipboardData.getData('text/plain')) || '';
@@ -16083,10 +16092,45 @@
     const utf8 = enc.encode(text);
     const fits = C.documentFits(utf8.length, heldDocuments());
     if (fits) { showLeftOut(C.attachRefusal({ [fits]: [C.PASTE_NAME] }, takes())); return true; }
-    if (to > from) { input.setRangeText('', from, to, 'end'); input.dispatchEvent(new Event('input')); }
-    documents.push({ id: ++attSeq, kind: 'text', name: C.PASTE_NAME, mediaType: 'text/plain', data: base64Of(utf8), size: utf8.length, pasted: true, text });
+    const id = ++attSeq;
+    documents.push({ id, kind: 'text', name: C.PASTE_NAME, mediaType: 'text/plain', data: base64Of(utf8), size: utf8.length, pasted: true, text });
+    /* The card is kept for Undo with the box's words once the selection the paste replaces is gone. That goes when the
+       paste is over, as on Claude Code's panel: VS Code pastes into the page through an editing command, inside which
+       the browser runs no other. */
+    const keep = () => { if (documents.some((d) => d.id === id)) pasteHeld.set(id, input.value); };
+    if (to <= from) keep();
+    else {
+      const was = input.value;
+      queueMicrotask(() => {
+        if (input.value === was && !putBox(was.slice(0, from) + was.slice(to), from, { quiet: false })) input.dispatchEvent(new Event('input'));
+        keep();
+      });
+    }
     renderAttachments();
     sayToReader(`Attached ${C.PASTE_NAME}`);
+    saveDraftSoon();
+    return true;
+  }
+  /* Drops the Pasted text cards Undo can no longer take off (C.pasteMarks): the box's words changed since, the card is
+     gone, or something was attached after it. */
+  function prunePasteHeld() {
+    if (!pasteHeld.size) return;
+    const last = [...images, ...documents].reduce((n, a) => Math.max(n, a.id || 0), 0);
+    pasteHeld = C.pasteMarks(pasteHeld, { text: input.value, last, held: documents.filter((d) => d.pasted).map((d) => d.id) });
+  }
+  /* Ctrl+Z or Cmd+Z takes off the last Pasted text card that went in since the box's words last changed, as on Claude
+     Code's panel, the words in the box left as they are; a screen reader hears it, as when its × takes it off. True when
+     a card went. */
+  function undoPaste() {
+    prunePasteHeld();
+    if (!pasteHeld.size) return false;
+    const id = Math.max(...pasteHeld.keys());
+    pasteHeld.delete(id);
+    const i = documents.findIndex((d) => d.id === id);
+    if (i < 0) return false;
+    sayToReader(`Removed ${documents[i].name}`);
+    documents.splice(i, 1);
+    renderAttachments();
     saveDraftSoon();
     return true;
   }
@@ -16689,6 +16733,29 @@
     input.focus();
   }
 
+  /* Puts `next` in the message box in place of its words, the caret at `caret` (its end when not given), through the
+     browser's own editing (document.execCommand), as Claude Code's panel puts a pick from its menus in its box: Undo
+     takes the pick back and then what was typed before it, where setting the box's value would drop all of that. The
+     box's input handler leaves its menu alone meanwhile unless `quiet` is false. Falls back to setting the value where
+     the browser does not leave the box holding `next`. True when the browser's editing did it, its input event sent. */
+  function putBox(next, caret, { quiet = true } = {}) {
+    const edit = C.boxEdit(input.value, next);
+    let edited = false;
+    if (edit) {
+      putFrom.add(input.value);
+      boxPutting = quiet;
+      try {
+        if (document.activeElement !== input) input.focus({ preventScroll: true });
+        input.setSelectionRange(edit.start, edit.end);
+        try { edited = document.execCommand(edit.insert ? 'insertText' : 'delete', false, edit.insert) === true; } catch (_) { edited = false; }
+        if (input.value !== next) { input.value = next; edited = false; }
+      } finally { boxPutting = false; }
+    }
+    const at = typeof caret === 'number' ? caret : next.length;
+    input.setSelectionRange(at, at);
+    return edited;
+  }
+
   /* Whether the row accept takes was picked with Tab, which it reads once. */
   let pickByTab = false;
   function accept(i) {
@@ -16700,8 +16767,7 @@
       const put = CX.accept(menu, it, input.value);
       closeMenu();
       if (put) {
-        input.value = put.text;
-        input.setSelectionRange(put.caret, put.caret);
+        putBox(put.text, put.caret);
         saveDraft();
         paintSend();
       }
@@ -16721,7 +16787,7 @@
     const unslashed = () => input.value.slice(0, menu.token.start) + input.value.slice(menu.token.end).replace(/^ /, '');
     /* /goal in a Codex conversation turns the box into goal mode, as Codex's own page does: the next message is the goal. */
     if (menu.kind === 'slash' && it.page && it.name === 'goal' && caps.goal) {
-      input.value = unslashed();
+      putBox(unslashed());
       closeMenu();
       setGoalMode(true);
       return;
@@ -16731,7 +16797,7 @@
     let r;
     /* Branch chat and MCP open their own lists on a Codex page (codex-chrome.js), the slash left out of the box. */
     if (menu.kind === 'slash' && CH && CH.slashPick(it)) {
-      input.value = unslashed();
+      putBox(unslashed());
       closeMenu();
       saveDraft();
       paintSend();
@@ -16755,8 +16821,7 @@
     /* Claude Code's /fork picked with Enter or a click forks the whole session at once, as its panel's does, though
        it takes a prompt (page-extras.js runsWhenPicked); the box is left as it was before the slash. */
     if (menu.kind === 'slash' && X.runsWhenPicked(it, AGENT) && !viaTab && !fillsAfterWords) {
-      input.value = unslashed();
-      input.setSelectionRange(menu.token.start, menu.token.start);
+      putBox(unslashed(), menu.token.start);
       closeMenu();
       saveDraft();
       paintSend();
@@ -16766,8 +16831,7 @@
     /* Claude Code's Export session opens its dialog at once, as its panel's does, though /export takes words
        (claude-export.js); the box is left as it was before the slash. */
     if (menu.kind === 'slash' && EX && EX.opensAtOnce(it)) {
-      input.value = unslashed();
-      input.setSelectionRange(menu.token.start, menu.token.start);
+      putBox(unslashed(), menu.token.start);
       closeMenu();
       saveDraft();
       paintSend();
@@ -16777,8 +16841,7 @@
     /* A page command that takes words (/goal) is put in the box as an agent's command is, for its words to follow. */
     if (menu.kind === 'slash' && it.page && !X.takesWords(it.name, hostCommands) && !fillsAfterWords) {
       /* The command runs here and leaves the box as it was before the slash. */
-      input.value = unslashed();
-      input.setSelectionRange(menu.token.start, menu.token.start);
+      putBox(unslashed(), menu.token.start);
       closeMenu();
       saveDraft();
       paintSend();
@@ -16805,8 +16868,7 @@
       r = C.insertToken(input.value, menu.token, token);
       if (!picked.some((p) => p.path === it.path)) picked.push({ path: it.path, rel: it.rel, name: it.name, ...(it.folder ? { token, folder: true } : {}) });
     }
-    input.value = r.text;
-    input.setSelectionRange(r.caret, r.caret);
+    putBox(r.text, r.caret);
     closeMenu();
     saveDraft();
     paintSend();
@@ -17124,6 +17186,8 @@
     recall.at = -1;
     if (CM) CM.sent();
     input.value = '';
+    putFrom.clear();
+    pasteHeld.clear();
     images.length = 0;
     documents.length = 0;
     selections.length = 0;
@@ -17143,9 +17207,15 @@
   input.addEventListener('keydown', (e) => {
     const composing = e.isComposing || e.keyCode === 229;
     if (e.key !== 'Escape') escAt = 0;
-    /* The platform's Select All selects the box's words, as the browser does, and goes no further (C.selectAllKey): sent
-       on to VS Code it comes back as a second select all that takes in the next key typed. */
-    if (C.selectAllKey(e, MAC_KEYS)) { e.stopPropagation(); return; }
+    /* The platform's Select All selects the box's words here and goes no further (C.selectAllKey). On a Mac the browser
+       leaves Cmd+A to the window, and VS Code selects only once the key has gone to it and back; sent on to VS Code
+       elsewhere it comes back as a second select all that takes in the next key typed. */
+    if (C.selectAllKey(e, MAC_KEYS)) { e.preventDefault(); e.stopPropagation(); input.select(); return; }
+    /* Ctrl+Z or Cmd+Z right after a paste that went in as a Pasted text card takes the card off, as on Claude Code's
+       panel (undoPaste); otherwise it goes on to VS Code, which undoes in the box. */
+    if (C.undoPasteKey(e) && undoPaste()) { e.preventDefault(); e.stopPropagation(); return; }
+    /* Cmd+Y redoes in a Codex conversation's box on a Mac, as in Codex's composer (C.macRedoKey). */
+    if (AGENT === 'Codex' && MAC_KEYS && C.macRedoKey(e)) { e.preventDefault(); e.stopPropagation(); document.execCommand('redo'); return; }
     /* Only Esc counts toward the two that open the list of /rewind (rewindsOnEsc). */
     if (e.key === 'Escape' && !composing && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.repeat && !goalMode) {
       const twice = C.escTwice({ last: escAt, now: Date.now(), closes: !nothingOpen(), counts: rewindsOnEsc() });
@@ -17255,14 +17325,17 @@
       submit();
     }
   });
-  input.addEventListener('input', () => {
+  input.addEventListener('input', (e) => {
+    /* Undo back to the words before a pick from the menus leaves the caret after them, not those words selected. */
+    if (e && e.inputType === 'historyUndo' && putFrom.has(input.value)) input.setSelectionRange(input.selectionEnd, input.selectionEnd);
+    prunePasteHeld();
     saveDraftSoon();
     typedAt = performance.now();
     /* A request coming in folds again while the box holds something, once its text changed after an answer (CS). */
     if (CS) CS.edited();
     paintMarks();
     paintSend();
-    updateMenu();
+    if (!boxPutting) updateMenu();
     /* Words typed into a message brought back with Up make it a new one. */
     if (recall.at >= 0 && input.value !== (sentTexts()[recall.at] || '')) recall.at = -1;
   });

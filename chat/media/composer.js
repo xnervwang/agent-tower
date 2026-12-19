@@ -502,6 +502,49 @@
     return String(e.key || '').toLowerCase() === 'a';
   }
 
+  /* Whether keydown `e` is the Undo that takes back a paste which went in as a Pasted text card, as Claude Code's panel
+     reads it: the Z key with Ctrl or Cmd, one of the two and no other modifier, on every system. */
+  function undoPasteKey(e) {
+    if (!e || e.isComposing || e.keyCode === 229 || e.altKey || e.shiftKey || !!e.ctrlKey === !!e.metaKey) return false;
+    return e.keyCode === 90;
+  }
+
+  /* Whether keydown `e` is Cmd+Y, which Codex's composer takes as Redo on a Mac beside Cmd+Shift+Z; VS Code gives the
+     key no Redo there. */
+  function macRedoKey(e) {
+    if (!e || e.isComposing || e.keyCode === 229 || !e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return false;
+    return e.keyCode === 89 || String(e.key || '').toLowerCase() === 'y';
+  }
+
+  /* The Pasted text cards that Undo can still take off, as Claude Code's panel keeps them: `marks` maps a card's id to the
+     box's words just after the paste. A card stays while the box holds those words and the card is still there, and
+     none does once anything else was attached after them (`last`, the id of the newest attachment; `held`, the ids of
+     the Pasted text cards there). A new Map. */
+  function pasteMarks(marks, { text = '', last = null, held = [] } = {}) {
+    const out = new Map();
+    if (!(marks instanceof Map) || !marks.has(last)) return out;
+    const have = new Set(held);
+    for (const [id, words] of marks) if (words === text && have.has(id)) out.set(id, words);
+    return out;
+  }
+
+  /* The one edit that turns the box's words `from` into `to`: { start, end, insert }, the part of `from` replaced and
+     what replaces it, with the words both start and end with left out and no surrogate pair split; null when the two
+     are the same. */
+  function boxEdit(from, to) {
+    const a = String(from == null ? '' : from);
+    const b = String(to == null ? '' : to);
+    if (a === b) return null;
+    const max = Math.min(a.length, b.length);
+    let s = 0;
+    while (s < max && a.charCodeAt(s) === b.charCodeAt(s)) s++;
+    if (s > 0 && s < a.length && /[\uD800-\uDBFF]/.test(a.charAt(s - 1))) s--;
+    let e = 0;
+    while (e < max - s && a.charCodeAt(a.length - 1 - e) === b.charCodeAt(b.length - 1 - e)) e++;
+    if (e > 0 && /[\uDC00-\uDFFF]/.test(a.charAt(a.length - e))) e--;
+    return { start: s, end: a.length - e, insert: b.slice(s, b.length - e) };
+  }
+
   /* Whether the context ring stays hidden: a share of the window `pct` (null while not known) at or below
      `threshold`, a percentage; never with a threshold of 0. */
   function belowThreshold(pct, threshold) {
@@ -1608,5 +1651,5 @@
   /* Where the rows of the / and @ lists mark the words typed (slash-match.js matchIn). */
   const matchIn = (text, typed, apart = false) => matchOf().matchIn(text, typed, apart);
 
-  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, slashAround, codexDraft, CODEX_EMPTY_ONLY, filterCommands, slashItems, goalTitle, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoCopyAll, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, selectAllKey, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, suggestionShows, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap, modelPillTip, nameParts, commandRange, subagentsRun };
+  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, slashAround, codexDraft, CODEX_EMPTY_ONLY, filterCommands, slashItems, goalTitle, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoCopyAll, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, selectAllKey, undoPasteKey, macRedoKey, pasteMarks, boxEdit, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, suggestionShows, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap, modelPillTip, nameParts, commandRange, subagentsRun };
 }));
