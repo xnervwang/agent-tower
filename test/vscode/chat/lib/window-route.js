@@ -22,6 +22,10 @@
  * given the run's user data folder (src/window-open.js bringToFront).
  * window-route also opens, from A's Find Conversation, a conversation of a worktree of A's folder (.claude/worktrees/wt)
  * while a window on that worktree is open: it opens in that window (src/session-list.js opening).
+ * Before it closes a window it saw brought to the front, the step waits for the command lines that did so to end: on
+ * macOS that command line reaches the running VS Code through `open`, seconds later, and when the window has closed by
+ * then VS Code opens it again, without the run's flags; with no keychain in the run's home folder, macOS then asks for
+ * one in a dialog that holds VS Code until someone answers it. The step checks that no window comes back.
  * The window Open Its Folder in a New Window opens is started from A's extension host with A's arguments, so it loads
  * A's copy of the test's helper with A's control folder; on its own folder that copy leaves A's requests alone
  * (helper/extension.js forThisWindow). The step checks that A's calls stay A's while that window is open: answered by
@@ -140,6 +144,35 @@ async function run(t) {
     walk(path.join(t.user, 'logs'), 0);
     return out;
   };
+  /* The command lines still running that bring a window on `folder` to the front with the run's user data folder
+     (src/window-open.js bringToFront), or null when they cannot be read. */
+  const bringing = (folder) => {
+    try {
+      if (process.platform === 'win32') {
+        return execSync('powershell -NoProfile -Command "Get-CimInstance Win32_Process | ForEach-Object { $_.CommandLine }"', { encoding: 'utf8', maxBuffer: 1 << 24 })
+          .split(/\r?\n/).filter((l) => holds(l, folder) && holds(l, t.user) && !/Get-CimInstance/.test(l));
+      }
+      return execSync('ps -eo args=', { encoding: 'utf8', maxBuffer: 1 << 24 }).split('\n')
+        .filter((l) => l.includes(folder) && l.includes(t.user) && !/ps -eo/.test(l));
+    } catch (_) { return null; }
+  };
+  /* Waits for the window on `folder` to have been brought to the front since its log had `before` such lines (at most
+     10 s), then for those command lines to end: none seen for 2 s, within 30 s. Resolves whether they ended. */
+  const settled = async (folder, before = -1) => {
+    if (before >= 0) await until(() => frontLines(folder).length > before || null, 10000, 250);
+    const end = Date.now() + 30000;
+    let quiet = Date.now();
+    while (Date.now() < end) {
+      const got = bringing(folder);
+      if (got === null) return false;
+      if (got.length) quiet = Date.now();
+      else if (Date.now() - quiet >= 2000) return true;
+      await sleep(250);
+    }
+    return false;
+  };
+  /* The run's VS Code windows, as pages that are not closed. */
+  const workbenches = () => t.browser.contexts().flatMap((c) => c.pages()).filter((p) => !p.isClosed() && /workbench\.html/.test(p.url()));
   const pidOf = (w) => w.call('return process.pid;').catch(() => 0);
   const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
   /* The extension hosts that announced themselves in A's control folder from a window on another folder, and those
@@ -236,14 +269,18 @@ async function run(t) {
     await front('window B', folderB);
 
     // The worktree case, while window B is still open.
-    if (!t.host) await worktree(t, { name, entries, tabsIn, hasIn, closeIn, listedBy, pidOf, ext, logHas });
+    if (!t.host) await worktree(t, { name, entries, tabsIn, hasIn, closeIn, listedBy, pidOf, ext, logHas, frontLines, settled, workbenches });
 
     // No window of X's project.
     await closeIn(b, x.id);
     await sleep(1000);
+    await settled(folderB);
     await b.close().catch(() => {});
     b = null;
     await until(async () => { const e = await entries(); return Array.isArray(e) && e.every((r) => r.pid !== pidB) ? true : null; }, 30000, 1000);
+    await sleep(3000);
+    if (!check(workbenches().length === 1, `${name}: with window B closed, window A is the run's only window: no window comes back on a folder whose window closed`,
+      workbenches().map((p) => p.url().slice(-60)))) return;
     await clearToasts();
     /* The words after the title: the link gives no title, and window A's lists may not know one either. */
     const want = fill(textOf.noWindow.slice(textOf.noWindow.indexOf('\u0001') + 1), '', path.basename(folderB));
@@ -267,6 +304,7 @@ async function run(t) {
     await clickOnY(href);
     await until(toast, 20000);
     const had = new Set(t.browser.contexts().flatMap((c) => c.pages()));
+    const frontB = frontLines(folderB).length;
     await page.locator('.notifications-toasts .notification-toast .monaco-button', { hasText: text.OPEN_NEW }).first().click().catch(() => {});
     fresh = await until(() => t.browser.contexts().flatMap((c) => c.pages()).find((p) => !had.has(p) && !p.isClosed() && /workbench\.html/.test(p.url())), 60000);
     const opened = fresh ? await until(async () => { const e = await entries(); return (e || []).find((r) => r.folders.some((f) => same(path.resolve(f), path.resolve(folderB))) && r.sessions.includes(x.id)) || null; }, 180000, 2000) : null;
@@ -282,11 +320,15 @@ async function run(t) {
     const inA = (await entries()).find((r) => r.pid === pidA) || null;
     check(!!inA && !inA.sessions.includes(x.id), `${name}: and window A does not open it too`, inA);
     if (fresh) {
+      await settled(folderB, frontB);
       await fresh.close({ runBeforeUnload: true }).catch(() => {});
       const gone = opened ? await until(async () => !(await entries()).some((r) => r.pid === opened.pid && Date.now() - r.at < 120000) || null, 30000, 1000) : true;
       if (!gone) console.log(`  note  ${name}: the window ${text.OPEN_NEW} opened still has its entry after its page closed`);
       if (opened && !await until(() => !alive(opened.pid) || null, 30000, 500)) console.log(`  note  ${name}: the extension host of the window ${text.OPEN_NEW} opened (${opened.pid}) still runs 30 s after its page closed`);
       fresh = null;
+      await sleep(3000);
+      if (!check(workbenches().length === 1, `${name}: with the window ${text.OPEN_NEW} opened closed, window A is the run's only window again`,
+        workbenches().map((p) => p.url().slice(-60)))) return;
     }
     if (!t.host) {
       /* Open here from the notification, X's tab is in window A: A's list has its row with the name of its project, and
@@ -325,10 +367,11 @@ async function run(t) {
 
 /* A conversation of a worktree of A's folder (.claude/worktrees/wt), which also shows in A's session list, opened from
    A's Find Conversation while a window on that worktree is open: it opens there. */
-async function worktree(t, { name, entries, tabsIn, hasIn, closeIn, listedBy, pidOf, ext, logHas }) {
+async function worktree(t, { name, entries, tabsIn, hasIn, closeIn, listedBy, pidOf, ext, logHas, frontLines, settled, workbenches }) {
   const { page, call, check, until, sleep, openWindow, folder, root } = t;
   const tree = path.join(folder, '.claude', 'worktrees', 'wt');
   fs.mkdirSync(tree, { recursive: true });
+  const windows = workbenches().length;
   const w = await openWindow({ name: `${name}-wt`, folder: tree });
   let z = null;
   try {
@@ -343,6 +386,7 @@ async function worktree(t, { name, entries, tabsIn, hasIn, closeIn, listedBy, pi
     const both = (await listedBy(pidW, z.id)) && (await listedBy(pidA, z.id));
     await until(async () => { const e = await entries(); return Array.isArray(e) && !e.some((r) => r.sessions.includes(z.id)) ? true : null; }, 30000, 1000);
     check(!!both, `${name}: the worktree's conversation shows in the session lists of both A and the worktree's window`, both);
+    const fronts = frontLines(tree).length;
     await call('vscode.commands.executeCommand("agentTower.findConversation"); return true;');
     await page.waitForSelector('.quick-input-widget input', { state: 'visible', timeout: 15000 }).catch(() => {});
     await within(page.keyboard.type(z.id.slice(0, 13)), 15000, "typing in window A's Find Conversation");
@@ -351,6 +395,7 @@ async function worktree(t, { name, entries, tabsIn, hasIn, closeIn, listedBy, pi
     const there = await until(() => hasIn(w, z.id), 20000);
     check(!!there && !(await hasIn({ call }, z.id)),
       `${name}: Find Conversation in A opens a conversation of the worktree whose window is open in that window, not in A`, { A: await tabsIn({ call }), W: await tabsIn(w) });
+    if (there) await settled(tree, fronts);
   } finally {
     /* Z's own close() goes through the worktree's window, so it comes before that window closes. */
     const { tidy, report } = tidier(check, `${name}: the worktree's window and its conversation's tabs close at the end of that case, each in its time`);
@@ -358,6 +403,8 @@ async function worktree(t, { name, entries, tabsIn, hasIn, closeIn, listedBy, pi
     if (z) await tidy("Z's tab in window A", () => closeIn({ call }, z.id), 90000);
     await tidy("the worktree's window", async () => { await w.close(); return w.page.isClosed(); }, 120000);
     report();
+    await sleep(3000);
+    check(workbenches().length === windows, `${name}: once the worktree's window has closed, no window opens on it again`, workbenches().map((p) => p.url().slice(-60)));
   }
 }
 
