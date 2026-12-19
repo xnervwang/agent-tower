@@ -71,7 +71,7 @@ test('a Default that resolves to a model of no known family is named "Default", 
     "a family's row that resolves to a gateway's model is named by the row's name, not by the version in its description");
 });
 
-test('Claude models are named by the model a row resolves to, or by the model the reply came from', () => {
+test('Claude models are named after the model a row resolves to, or the model of the latest reply', () => {
   assert.equal(page({ list: REAL, current: 'claude/claude-opus-5-5' }).name, 'Opus 5.5');
   assert.equal(page({ list: REAL, current: 'claude/default' }).name, 'Opus 5.5');
   assert.equal(page({ list: REAL, current: 'claude/sonnet' }).name, 'Sonnet 5.5');
@@ -82,7 +82,7 @@ test('Claude models are named by the model a row resolves to, or by the model th
   assert.equal(page({ list: own, current: 'claude/research' }).name, 'Research profile');
 });
 
-test('a model with no row in the list is named from its id with (1M) and Fast, else "Other model"; the card names none', () => {
+test('a model with no row in the list is named from its id with (1M) and Fast, else "Other model"; the card shows no model', () => {
   for (const [id, name] of [
     ['claude/claude-sonnet-4-5', 'Sonnet 4.5'],
     ['claude/claude-opus-4-1[1m]', 'Opus 4.1 (1M)'],

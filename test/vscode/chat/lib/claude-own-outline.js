@@ -94,7 +94,7 @@ async function steps(t, reloaded) {
       'while the conversation runs, the list holds the typed message and no row for the scheduled prompt', listed);
     await shot('claude-own-outline-01-running', { features: ['claude-own-outline'], part: common.EDITOR,
       expect: 'A Claude Code page with its list of your messages open over the top right of the log: one row, the message typed ("[turn:claude-not-typed] Note it."). In the log, under the reply "Noted.", a small grey line in the middle of the column with a clock, a time and "Scheduled task started", with no chevron after it, then the reply "Checked the deploy.". Not: a row "(no text)", or an empty message box with only a time.' });
-    // OO3. After a reload, with the messages nobody typed in the log.
+    // OO3.
     await reloaded();
     let f = await c.again(30000);
     if (!f) {

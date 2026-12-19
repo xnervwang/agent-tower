@@ -33,8 +33,6 @@ async function play(ctx) {
     ctx.answer([{ type: 'tool_use', id, name, input }], 'tool_use');
     return id;
   };
-  /* Sends the error result of call `id`, with `meta` as its tool_use_result and `entry` as its tool_result_meta
-     entry. */
   const failed = (id, content, meta, entry) => ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content, is_error: true }] },
     parent_tool_use_id: null, ...ctx.base(), ...(meta ? { tool_use_result: meta } : {}), ...(entry ? { tool_result_meta: [{ id, ...entry }] } : {}) });
 

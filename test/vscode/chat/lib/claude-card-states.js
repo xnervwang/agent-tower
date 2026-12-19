@@ -54,7 +54,7 @@ const OPENED_FOOT = 16;
 const DRAFT = 'a draft left in the box';
 /* Tab widths at which the box comes back. */
 const NARROW = Object.freeze([262, 300]);
-/* The frames read once the box is back. */
+/* How many frames to read after the box is back. */
 const BACK_FRAMES = 30;
 
 /* In the page: the request card waiting, the message box, the bar under the log and where the focus is. */

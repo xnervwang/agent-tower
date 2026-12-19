@@ -5,10 +5,9 @@
 'use strict';
 /*
  * On a Claude Code page, the list of your messages beside the log (the rail's outline) shows only messages the user
- * typed, both while the conversation runs and after it is redrawn from its transcript. It leaves out messages a
- * supervisor passed on, messages from another conversation, a subagent or a `claude --bg` session, and scheduled
- * prompts. A scheduled prompt without its text is a line that says what fired it and opens nothing, not an empty
- * message. The Codex and OpenCode pages list every message.
+ * typed. It leaves out messages a supervisor passed on, messages from another conversation, a subagent or a `claude
+ * --bg` session, and scheduled prompts. A scheduled prompt without its text is a line that says what fired it and
+ * opens nothing, not an empty message.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

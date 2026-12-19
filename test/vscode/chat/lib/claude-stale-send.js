@@ -91,8 +91,8 @@ async function run(t) {
       usage: { input_tokens: 1, output_tokens: 1 } } });
     add({ type: 'system', subtype: 'turn_duration', durationMs: 1000 });
   };
-  /* Starts a process that holds the conversation open, with a session record like the one Claude Code's panel's
-     process writes, until gone() is called. */
+  /* Starts a process that holds the conversation open, with a session record like the one Claude Code's process
+     writes, until gone() is called. */
   const opened = async () => {
     const c = cp.spawn(process.execPath, ['-e', IDLE], { stdio: 'ignore' });
     kids.push(c);
@@ -105,7 +105,7 @@ async function run(t) {
     const status = (st) => fs.writeFileSync(rec, JSON.stringify({ ...JSON.parse(fs.readFileSync(rec, 'utf8')), status: st, statusUpdatedAt: Date.now() }));
     return { status, gone: () => { try { fs.unlinkSync(rec); } catch (_) { /* gone */ } try { c.kill(); } catch (_) { /* gone */ } } };
   };
-  /* Another process opens the conversation for a moment and adds a turn, so the engine sees a process come and go. */
+  /* Another process opens the conversation for a moment and adds a turn. */
   const otherTurn = async (n) => {
     const o = await opened();
     await sleep(4000);

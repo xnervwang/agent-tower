@@ -31,8 +31,6 @@ function pageLine(has) {
   assert.ok(line, `chat.js has ${has}`);
   return line.trim();
 }
-/* Runs the line of chat.js that starts with `start`, a const declaration, as a page of `agent` would, with `names`
-   giving the page's other variables, and returns that const's value. */
 function pageValue(start, agent, names = {}) {
   const line = pageLine(start);
   const keys = ['AGENT', 'window', ...Object.keys(names)];
@@ -49,7 +47,7 @@ test('a call ended by something other than the user\'s answer shows the engine\'
   const held = (agent, item) => pageValue('const held = CEW', agent, { CEW: pageValue('const CEW = AGENT', agent), blocked: null, declined: null, killedByStop: false, item });
   assert.deepEqual(['Claude Code', 'OpenCode', 'Codex'].map((a) => held(a, tool({ endWord: 'Blocked' }))), [{ word: 'Blocked', declined: false }, null, null], 'on a Claude Code page only');
   assert.deepEqual(pageValue('const held = CEW', 'Claude Code', { CEW, blocked: null, declined: null, killedByStop: true, item: tool({}) }), { word: 'Stopped', declined: true },
-    'a command the user\'s stop killed says Stopped');
+    'a command killed by the user\'s stop says Stopped');
   assert.match(PAGE, /else if \(blocked\) entry\.state\.textContent = 'Blocked';\n\s*else if \(held\) entry\.state\.textContent = held\.word;/, 'after auto mode\'s Blocked');
   assert.match(PAGE, /entry\.state\.classList\.toggle\('ef-word', !!failedWord\);\n\s*\/\*[^*]*\*\/\n\s*if \(held\) entry\.state\.classList\.remove\('ef-word'\);/, 'and not as Failed');
   assert.match(PAGE, /if \(held && held\.declined\) entry\.state\.classList\.add\('declined'\);/);
