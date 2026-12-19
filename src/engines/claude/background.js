@@ -34,9 +34,9 @@
  * prompt STALE_MS past its time with no such message is taken as fired too: the program runs prompts only while it is
  * idle, and one that waited for a turn to end fires as that turn ends. A recurring prompt's next time is worked out from
  * its cron expression, in the local time zone, shifted by the fixed offset the program gave it. Prompts other than
- * durable ones are not delivered while no process runs the session, and a program that resumes it takes its CronCreate
- * ones up again from the transcript (sessionJobsIn()); durable ones are kept in the project's
- * .claude/scheduled_tasks.json (durableJobs()).
+ * durable ones are not delivered while no process runs the session; they stay pending meanwhile, and a program that
+ * resumes the session takes its CronCreate ones up again from the transcript (sessionJobsIn()), a wake-up not. Durable
+ * ones are kept in the project's .claude/scheduled_tasks.json (durableJobs()).
  *
  * `claude --bg` sessions. The Bash call that starts one prints `backgrounded · <job id>` and hints that name the id again
  * (launchesIn()). The session's record is ~/.claude/jobs/<job id>/state.json: { state: 'working' | 'blocked' | 'done' |
@@ -535,52 +535,218 @@ function durableJobs(cwd, sessionId) {
   return Object.defineProperty(list, 'session', { value: { id: str(sessionId), cwd: str(cwd) }, enumerable: false });
 }
 
-/*
- * The prompts of its session only that the transcript `file` says the conversation scheduled with CronCreate and did
- * not cancel with CronDelete, in its last `maxBytes`: what a program that resumes the session takes up again and
- * delivers (Claude Code 2.1.351 lists a one-shot one due later and a recurring one in CronList, and fires them; a
- * ScheduleWakeup it does not deliver). [{ id, cron, prompt, recurring, durable: false, until, createdAt, maxAgeMs }],
- * `until` the time the result named, `createdAt` the result's record's time.
- */
-function sessionJobsIn(file, { maxBytes = LAUNCH_BYTES } = {}) {
-  let text = '';
-  let fd;
+/* How a transcript is read for the prompts of its session (sessionJobsIn()): this many bytes at a time. */
+const JOBS_CHUNK = 4 << 20;
+const CHAIN_START = Buffer.from('{"parentUuid":');
+const LEAF_START = Buffer.from('{"type":"last-prompt"');
+const SIDE_KEY = Buffer.from(',"isSidechain":');
+const SIDE_TRUE = Buffer.from('"isSidechain":true');
+const PARENT_KEY = Buffer.from('"parentUuid":');
+const LOGICAL_KEY = Buffer.from('"logicalParentUuid":"');
+const UUID_KEY = Buffer.from('"uuid":"');
+const CRON_CALL = Buffer.from('"name":"Cron');
+const CARRY_AT = Buffer.from(',"attachment":{"type":"session_cron_carry"');
+const RESULT_KEY = Buffer.from('"tool_result"');
+/* How far into a record its parent and whether it is a subagent's are looked for, when they are not where Claude Code
+   writes them. */
+const HEAD_BYTES = 512;
+const atOffset = (line, key, i) => line.length >= i + key.length && line.compare(key, 0, key.length, i, i + key.length) === 0;
+
+/* Calls take(line) for each line of `file`, first to last, `line` a Buffer without its line end, reading JOBS_CHUNK
+   bytes at a time. */
+function eachLineSync(file, take) {
+  const fd = fs.openSync(file, 'r');
   try {
-    fd = fs.openSync(file, 'r');
-    const size = fs.fstatSync(fd).size;
-    const n = Math.min(size, maxBytes);
-    const buf = Buffer.alloc(n);
-    fs.readSync(fd, buf, 0, n, size - n);
-    text = buf.toString('utf8');
-  } catch (_) { return []; } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch (_) { /* closed */ } }
+    const buf = Buffer.allocUnsafe(JOBS_CHUNK);
+    let carry = null;
+    for (let pos = 0; ;) {
+      const n = fs.readSync(fd, buf, 0, JOBS_CHUNK, pos);
+      if (!n) break;
+      pos += n;
+      const data = carry ? Buffer.concat([carry, buf.subarray(0, n)]) : buf.subarray(0, n);
+      let at = 0;
+      for (let nl; (nl = data.indexOf(0x0a, at)) >= 0; at = nl + 1) if (nl > at) take(data.subarray(at, nl));
+      carry = at < data.length ? Buffer.from(data.subarray(at)) : null;
+    }
+    if (carry && carry.length) take(carry);
+  } finally { fs.closeSync(fd); }
+}
+
+/* As eachLineSync(), without blocking: resolves once every line has been taken. */
+async function eachLine(file, take) {
+  const fh = await fs.promises.open(file, 'r');
+  try {
+    const buf = Buffer.allocUnsafe(JOBS_CHUNK);
+    let carry = null;
+    for (let pos = 0; ;) {
+      const { bytesRead: n } = await fh.read(buf, 0, JOBS_CHUNK, pos);
+      if (!n) break;
+      pos += n;
+      const data = carry ? Buffer.concat([carry, buf.subarray(0, n)]) : buf.subarray(0, n);
+      let at = 0;
+      for (let nl; (nl = data.indexOf(0x0a, at)) >= 0; at = nl + 1) if (nl > at) take(data.subarray(at, nl));
+      carry = at < data.length ? Buffer.from(data.subarray(at)) : null;
+    }
+    if (carry && carry.length) take(carry);
+  } finally { await fh.close(); }
+}
+
+/* The parent of the record on `line` ('' for none), the record a compaction's boundary follows (`logical`, its
+   logicalParentUuid, '' for none), and whether it is a subagent's; null for a line that is no record of the
+   conversation's messages. Claude Code writes parentUuid first and isSidechain after it. */
+function linkOf(line) {
+  let parent;
+  let side;
+  if (atOffset(line, CHAIN_START, 0)) {
+    const none = line[CHAIN_START.length] === 0x6e;
+    const end = none ? CHAIN_START.length + 4 : line.indexOf(0x22, CHAIN_START.length + 1);
+    if (end < 0) return null;
+    parent = none ? '' : line.toString('latin1', CHAIN_START.length + 1, end);
+    const s = none ? end : end + 1;
+    side = atOffset(line, SIDE_KEY, s) ? line[s + SIDE_KEY.length] === 0x74 : line.subarray(0, HEAD_BYTES).indexOf(SIDE_TRUE) >= 0;
+  } else {
+    const head = line.subarray(0, HEAD_BYTES);
+    const i = head.indexOf(PARENT_KEY);
+    if (i < 0) return null;
+    const from = i + PARENT_KEY.length;
+    parent = head[from] === 0x22 ? head.toString('latin1', from + 1, Math.max(from + 1, head.indexOf(0x22, from + 1))) : '';
+    side = head.indexOf(SIDE_TRUE) >= 0;
+  }
+  let logical = '';
+  if (!parent) {
+    const head = line.subarray(0, HEAD_BYTES);
+    const i = head.indexOf(LOGICAL_KEY);
+    const to = i < 0 ? -1 : head.indexOf(0x22, i + LOGICAL_KEY.length);
+    if (to > 0) logical = head.toString('latin1', i + LOGICAL_KEY.length, to);
+  }
+  return { parent, logical, side };
+}
+
+/* The record's own uuid: its last "uuid" key, which Claude Code writes after the message. */
+function uuidOf(line) {
+  const i = line.lastIndexOf(UUID_KEY);
+  if (i < 0) return '';
+  const from = i + UUID_KEY.length, to = line.indexOf(0x22, from);
+  return to > from ? line.toString('latin1', from, to) : '';
+}
+
+/*
+ * The prompts of its session only that a program resuming the session from transcript `file` takes up again, as
+ * Claude Code 2.1.352 does: those of the branch it goes on with, from the record it resumes at back to the start of
+ * the transcript or to the last compaction on that branch (a compact_boundary record, which has no parent). On that
+ * branch, a compaction's session_cron_carry attachment ({ tasks: [{ id, cron, prompt, createdAt, recurring, maxAgeMs
+ * }] }) gives the prompts the session had then, a CronCreate call whose result's account (toolUseResult) names a job
+ * not durable adds that job, and a CronDelete call cancels one; a result that is an error, or a CronCreate result with
+ * no account, does nothing. The record it resumes at is `at` when the program was started there
+ * (--resume-session-at, a rewind's) and the transcript has it; else the one the last last-prompt record names
+ * (leafUuid) when no record follows that one, a compaction's boundary following the record it compacted after
+ * (logicalParentUuid); else the last record of the transcript that no record follows. A subagent's records
+ * (isSidechain) are not on the branch.
+ * [{ id, cron, prompt, recurring, durable: false, until, createdAt, maxAgeMs }]: `until` the time a CronCreate's result
+ * named (0 for a carried prompt), `createdAt` when it was scheduled (its result's record's time, or the carry's), and
+ * `maxAgeMs` as the result or the carry gave it, undefined when it gave none; which are still due is resumed()'s.
+ * Null when the transcript cannot be read. It is read JOBS_CHUNK bytes at a time, and of the records that do not
+ * schedule or cancel only the uuids that chain them are kept.
+ */
+function sessionJobsIn(file, { at = '' } = {}) {
+  const jobs = jobsReader();
+  try { eachLineSync(file, jobs.take); } catch (_) { return null; }
+  return jobs.end(at);
+}
+
+/* As sessionJobsIn(), without blocking: a Promise of its list. */
+async function sessionJobsOf(file, { at = '' } = {}) {
+  const jobs = jobsReader();
+  try { await eachLine(file, jobs.take); } catch (_) { return null; }
+  return jobs.end(at);
+}
+
+/* What sessionJobsIn() keeps of a transcript's lines: take(line) for each, first to last, then end(at) for the list. */
+function jobsReader() {
+  const parents = new Map();
+  /* The records a compaction's boundary follows, which the program does not resume at either. */
+  const compacted = new Set();
   const calls = new Map();
-  const jobs = new Map();
-  for (const line of text.split('\n')) {
-    const named = line.includes('"CronCreate"') || line.includes('"CronDelete"');
-    if (!named && !(calls.size && line.includes('"tool_result"') && [...calls.keys()].some((id) => line.includes(id)))) continue;
+  const events = [];
+  let leaf = '';
+  const take = (line) => {
+    const link = linkOf(line);
+    if (!link) {
+      if (atOffset(line, LEAF_START, 0)) {
+        let r;
+        try { r = JSON.parse(line.toString('utf8')); } catch (_) { r = null; }
+        if (r && r.type === 'last-prompt') leaf = str(r.leafUuid);
+      }
+      return;
+    }
+    if (link.side) return;
+    const id = uuidOf(line);
+    if (!id) return;
+    parents.set(id, link.parent);
+    if (link.logical) compacted.add(link.logical);
+    const carry = line.subarray(0, HEAD_BYTES).indexOf(CARRY_AT) >= 0;
+    if (!carry && line.indexOf(CRON_CALL) < 0 && !(calls.size && line.indexOf(RESULT_KEY) >= 0)) return;
     let r;
-    try { r = JSON.parse(line); } catch (_) { continue; }
-    const content = r && r.message && Array.isArray(r.message.content) ? r.message.content : [];
+    try { r = JSON.parse(line.toString('utf8')); } catch (_) { return; }
+    if (!r || r.isSidechain === true) return;
+    if (r.type === 'attachment' && r.attachment && r.attachment.type === 'session_cron_carry') {
+      events.push({ at: id, carry: Array.isArray(r.attachment.tasks) ? r.attachment.tasks : [] });
+      return;
+    }
+    const content = r.message && Array.isArray(r.message.content) ? r.message.content : [];
     for (const b of content) {
       if (!b) continue;
-      if (b.type === 'tool_use' && (b.name === 'CronCreate' || b.name === 'CronDelete') && b.id) calls.set(String(b.id), { name: b.name, input: b.input && typeof b.input === 'object' ? b.input : {} });
-      else if (b.type === 'tool_result' && calls.has(String(b.tool_use_id))) {
+      if (r.type === 'assistant' && b.type === 'tool_use' && (b.name === 'CronCreate' || b.name === 'CronDelete') && b.id) {
+        calls.set(String(b.id), { name: b.name, input: b.input && typeof b.input === 'object' ? b.input : {}, at: id });
+      } else if (r.type === 'user' && b.type === 'tool_result' && calls.has(String(b.tool_use_id))) {
         const call = calls.get(String(b.tool_use_id));
         calls.delete(String(b.tool_use_id));
         if (b.is_error) continue;
-        const res = r.toolUseResult && typeof r.toolUseResult === 'object' ? r.toolUseResult : {};
-        const said = typeof b.content === 'string' ? b.content : Array.isArray(b.content) ? b.content.map((c) => (c && typeof c.text === 'string' ? c.text : '')).join('\n') : '';
-        if (call.name === 'CronDelete') { const del = str(res.id) || str(call.input.id); if (del) jobs.delete(del); continue; }
-        const m = typeof res.id === 'string' ? null : SCHEDULED.exec(said);
-        const id = m ? m[2] : str(res.id);
-        const durable = m ? call.input.durable === true && !/Session-only/.test(said) : res.durable === true;
-        if (!id || durable) continue;
-        jobs.set(id, { id, cron: str(call.input.cron), prompt: str(call.input.prompt), recurring: m ? m[1] === 'recurring job' : res.recurring === true, durable: false,
-          until: num(res.nextFireAt), createdAt: time(r.timestamp), maxAgeMs: num(res.maxAgeMs) });
+        const res = r.toolUseResult && typeof r.toolUseResult === 'object' && !Array.isArray(r.toolUseResult) ? r.toolUseResult : null;
+        if (call.name === 'CronDelete') {
+          const del = (res && str(res.id)) || str(call.input.id);
+          if (del) events.push({ at: id, call: call.at, del });
+          continue;
+        }
+        if (!res || !str(res.id) || res.durable === true) continue;
+        events.push({ at: id, call: call.at, job: { id: res.id, cron: str(call.input.cron), prompt: str(call.input.prompt), recurring: res.recurring === true, durable: false,
+          until: num(res.nextFireAt), createdAt: time(r.timestamp), maxAgeMs: typeof res.maxAgeMs === 'number' ? res.maxAgeMs : undefined } });
       }
     }
-  }
-  return [...jobs.values()];
+  };
+  const end = (at) => {
+    /* The record the program resumes at, and the branch back from it. */
+    let from = at && parents.has(at) ? at : '';
+    if (!from && leaf && parents.has(leaf) && !compacted.has(leaf)) {
+      from = leaf;
+      for (const p of parents.values()) if (p === from) { from = ''; break; }
+    }
+    if (!from) {
+      const ids = [...parents.keys()];
+      const followed = new Set(compacted);
+      for (let i = ids.length - 1; i >= 0 && !from; i--) {
+        if (!followed.has(ids[i])) from = ids[i];
+        else if (parents.get(ids[i])) followed.add(parents.get(ids[i]));
+      }
+    }
+    const branch = new Set();
+    for (let u = from; u && !branch.has(u) && parents.has(u); u = parents.get(u)) branch.add(u);
+    const found = new Map();
+    for (const e of events) {
+      if (!branch.has(e.at) || (e.call && !branch.has(e.call))) continue;
+      if (e.carry) {
+        found.clear();
+        for (const t of e.carry) {
+          if (!t || !str(t.id) || !str(t.cron) || !num(t.createdAt)) continue;
+          found.set(t.id, { id: t.id, cron: t.cron, prompt: str(t.prompt), recurring: t.recurring === true, durable: false, until: 0, createdAt: num(t.createdAt),
+            maxAgeMs: typeof t.maxAgeMs === 'number' ? t.maxAgeMs : undefined });
+        }
+      } else if (e.del) found.delete(e.del);
+      else found.set(e.job.id, e.job);
+    }
+    return [...found.values()];
+  };
+  return { take, end };
 }
 
 /* Whether the scheduler lock of project `cwd` (.claude/scheduled_tasks.lock) is held by a process that still runs with
@@ -977,27 +1143,37 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
     },
 
     /* The program resumed the session: `list` is sessionJobsIn()'s, the prompts of its session it takes up again from
-       the transcript, each due when its result said; a one-shot one whose time has passed is not, nor one that expired. */
+       the transcript, and those are its session's prompts from now on, a prompt of its session pending from before
+       that the list does not have being gone (the branch the program goes on with does not schedule it). Of the list,
+       as the program takes them up: a one-shot prompt is due at the first match of its cron expression after it was
+       scheduled, and gone once that has passed; a recurring one ends `maxAgeMs` after it was scheduled (30 days when
+       its result gave none or 0). A prompt pending from before keeps what was learnt of it. Null (no transcript read)
+       changes nothing. */
     resumed(list) {
+      if (!Array.isArray(list)) return;
       const at = now();
-      for (const j of Array.isArray(list) ? list : []) {
-        if (!j || !j.id || timers.has(j.id)) continue;
-        const expiresAt = j.recurring ? (j.createdAt || at) + (num(j.maxAgeMs) || 30 * 86400000) : 0;
+      const kept = new Set();
+      for (const j of list) {
+        if (!j || !str(j.id) || !str(j.cron)) continue;
+        const created = num(j.createdAt) || at;
+        const expiresAt = j.recurring ? created + (num(j.maxAgeMs) || 30 * 86400000) : 0;
         if (expiresAt && expiresAt <= at) continue;
-        const until = num(j.until) || nextCron(str(j.cron), j.createdAt || at);
-        if (!j.recurring && !(until > at)) continue;
-        setTimer({ id: j.id, kind: j.recurring ? 'loop' : 'timer', cron: j.cron, prompt: j.prompt, until, durable: false, expiresAt });
+        const due = j.recurring ? 0 : nextCron(j.cron, created);
+        if (!j.recurring && !(due > at)) continue;
+        kept.add(j.id);
+        if (timers.has(j.id)) continue;
+        setTimer({ id: j.id, kind: j.recurring ? 'loop' : 'timer', cron: j.cron, prompt: j.prompt, until: j.recurring ? num(j.until) || nextCron(j.cron, at) : due, durable: false, expiresAt });
       }
+      for (const [k, t] of timers) if (!t.durable && t.kind !== 'wakeUp' && !kept.has(k)) timers.delete(k);
     },
 
-    /* The process has exited: its tasks and its prompts other than durable ones are gone. What runs outside it, its
-       detached commands and workers, goes on. The background commands, monitors and subagents that were still running
-       are kept for stopped(). With `keepSession` its session's CronCreate prompts stay, undelivered until a program
-       runs again: one that resumes the session reads them back from its transcript (Claude Code 2.1.351 runs a
-       session-only recurring prompt in the program `--resume` starts, and lists a one-shot one due later), and the
-       conversation starts such a program at once. Its wake-up goes: the program that resumes the session does not
-       deliver it (sessionJobsIn()). */
-    ended({ keepSession = false } = {}) {
+    /* The process has exited: its tasks and its wake-up are gone. What runs outside it, its detached commands and
+       workers, goes on. The background commands, monitors and subagents that were still running are kept for
+       stopped(). The prompts it scheduled with CronCreate stay, durable or not: those of its session only are not
+       delivered until a program runs the session again, and the next program, which resumes the session, takes them up
+       again from the transcript (sessionJobsIn(); Claude Code 2.1.352 lists them as it starts and runs them). The
+       wake-up that program does not deliver. */
+    ended() {
       const out = [];
       running = false;
       const gone = [];
@@ -1010,7 +1186,7 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
         end(t, 'stopped', '', out, { force: true, exited: true });
       }
       lost = gone;
-      for (const [k, t] of timers) if (!t.durable && (!keepSession || t.kind === 'wakeUp')) timers.delete(k);
+      for (const [k, t] of timers) if (t.kind === 'wakeUp') timers.delete(k);
       return out;
     },
 
@@ -1056,7 +1232,10 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
       const due = [];
       let lock = null;
       for (const [k, t] of timers) {
-        if ((t.expiresAt && t.expiresAt <= at) || (t.kind !== 'loop' && t.until && t.until + STALE_MS < at)) { timers.delete(k); continue; }
+        /* A one-shot prompt of its session only whose time came while no program ran is never delivered: the program
+           that resumes the session leaves it out (resumed()). */
+        const missed = !running && !t.durable && t.kind === 'timer' && t.until && t.until <= at;
+        if (missed || (t.expiresAt && t.expiresAt <= at) || (t.kind !== 'loop' && t.until && t.until + STALE_MS < at)) { timers.delete(k); continue; }
         const until = untilOf(t, at);
         const item = until ? { kind: t.kind, until, label: t.label } : { kind: t.kind, label: t.label };
         if (t.kind !== 'wakeUp') {
@@ -1072,5 +1251,5 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
   };
 }
 
-module.exports = { createWork, createJobs, launchesIn, durableJobs, sessionJobsIn, lockHeld, parseCron, nextCron, prevCron, costOf, wholeName, workerIdsIn, transcriptIn, withEnding, EARLY_MS, STALE_MS,
+module.exports = { createWork, createJobs, launchesIn, durableJobs, sessionJobsIn, sessionJobsOf, lockHeld, parseCron, nextCron, prevCron, costOf, wholeName, workerIdsIn, transcriptIn, withEnding, EARLY_MS, STALE_MS,
   DEAD_AFTER_MS, ENDED_STATES, TASK_OUTCOMES, TASK_TOOLS, MAX_LABEL };

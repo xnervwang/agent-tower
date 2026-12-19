@@ -315,7 +315,8 @@ module.exports = async ({ eq, tmp, root }) => {
     ]);
     const evs = m.processEnded();
     eq([of(evs, 'background').map((e) => [e.id, e.status, e.outcome]), evs.filter((e) => e.type === 'subagent').map((e) => [e.childId, e.status]), pendings(evs)],
-      [[['tu7', 'done', undefined]], [['ag7', 'stopped']], [[]]], 'what ran in the process ends with it, a command with no outcome since the program said none, a subagent stopped, and its prompts go too');
+      [[['tu7', 'done', undefined]], [['ag7', 'stopped']], [[{ kind: 'loop', until: T0 + 60000, label: 'Poll', id: 'j7', prompt: 'Poll', cron: '* * * * *', recurring: true, durable: false, firedAt: 0, armed: false }]]],
+      'what ran in the process ends with it, a command with no outcome since the program said none, a subagent stopped; the prompt its session scheduled stays, not delivered until a program resumes the session');
   }
 
   /* Durable prompts the program takes up again */

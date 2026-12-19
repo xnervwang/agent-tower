@@ -1984,16 +1984,20 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     out.push({ type: 'permissionMode', mode: m });
   };
 
-  /* The program of conversation `sessionId` in folder `cwd` runs: the durable prompts it takes up again from the
-     project's file, and those of its session it takes up again from the transcript (sessionJobsIn()), once. */
-  const seed = (cwd, sessionId) => {
+  /* A program of conversation `sessionId` in folder `cwd` runs: the durable prompts it takes up again from the
+     project's file, and those of its session it takes up again from the transcript (sessionJobsIn()), once for each
+     program (processEnded()); `at`, the record a program started at (--resume-session-at) goes on from. */
+  const seed = (cwd, sessionId, at = '') => {
     if (seeded || !cwd || !sessionId || typeof durable !== 'function') return;
     seeded = true;
     let list = [];
     try { list = durable(cwd, sessionId) || []; work.scheduled(list); } catch (_) { /* none read */ }
-    let resumed = [];
-    try { const file = String(transcript(sessionId) || ''); resumed = file ? sessionJobsIn(file) : []; work.resumed(resumed); } catch (_) { /* none read */ }
-    for (const j of [...(Array.isArray(list) ? list : []), ...resumed]) if (j && typeof j.prompt === 'string' && j.prompt) prompts.push({ kind: 'cron', prompt: j.prompt, label: promptLine(j.prompt) });
+    let resumed = null;
+    try { const file = String(transcript(sessionId) || ''); resumed = file ? sessionJobsIn(file, { at }) : null; work.resumed(resumed); } catch (_) { /* none read */ }
+    for (const j of [...(Array.isArray(list) ? list : []), ...(resumed || [])]) {
+      if (j && typeof j.prompt === 'string' && j.prompt && !prompts.some((p) => p.kind === 'cron' && p.prompt === j.prompt)) prompts.push({ kind: 'cron', prompt: j.prompt, label: promptLine(j.prompt) });
+    }
+    if (prompts.length > 50) prompts.splice(0, prompts.length - 50);
   };
 
   const onSystem = (msg, out, at) => {
@@ -2200,19 +2204,21 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
        durable prompts of the project's file then, and those of its session that the transcript has, and holds its
        scheduler lock, though it says so in its init message
        only once a turn begins (a program resumed for a page that opens the conversation, or by a conversation host
-       that starts again, may run none for a long time). The conversation sends its pending list next (pendingNow()). */
-    programStarted(sessionId, cwd) { seed(String(cwd || ''), String(sessionId || '')); },
-    /* The program has exited: what ran in its process ended with it, and its prompts other than durable ones, but for
-       its CronCreate ones with `keepSession` (a program stopped so that another can take the conversation up at once;
-       the new one reads them back from the transcript, background.js ended()). */
-    processEnded({ keepSession = false } = {}) {
+       that starts again, may run none for a long time). The conversation sends its pending list next (pendingNow()).
+       `at` is the record it was started at (--resume-session-at), '' for none. */
+    programStarted(sessionId, cwd, { at = '' } = {}) { seed(String(cwd || ''), String(sessionId || ''), String(at || '')); },
+    /* The program has exited: what ran in its process ended with it, and its wake-up; the prompts it scheduled with
+       CronCreate stay, those of its session only not delivered until the next program, which reads them back from the
+       transcript as it starts (background.js ended(), resumed()). */
+    processEnded() {
       const out = [];
       /* A sign-in command still running ended with the program, as Claude Code's host takes the panel's box away. */
       if (auth.state === 'running') { auth = notes.NO_AUTH; out.push({ type: 'authStatus', ...auth }); }
       unhide(out);
       letGo(out);
       if (compacted) { out.push(compacted); compacted = null; }
-      take(work.ended({ keepSession }), out);
+      seeded = false;
+      take(work.ended(), out);
       for (const [id, sub] of [...subagents]) if (sub.background) { out.push({ type: 'subagent', childId: id, title: sub.title, status: 'stopped', toolId: id }); subagents.delete(id); }
       /* The notices it did not take up were never given to the model. */
       notices = [];
@@ -2225,6 +2231,16 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     /* The background work that was still running when the program last exited, which ended with it (background.js
        stopped()): [{ id, type, description, command }]. */
     stoppedWork: () => work.stopped(),
+    /* The prompts of its session that its transcript has (background.js sessionJobsOf()), read while no program runs
+       the conversation: they wait for the next program, which takes them up as it starts. The `pending` event when the
+       list changes; nothing for a transcript not read. */
+    untilNext(list) {
+      const out = [];
+      if (!Array.isArray(list)) return out;
+      work.resumed(list);
+      notePending(out);
+      return out;
+    },
     /* What the conversation waits for now, as a `pending` event, taken as sent. */
     pendingNow() {
       const items = work.pending();

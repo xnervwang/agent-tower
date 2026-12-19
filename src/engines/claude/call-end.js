@@ -162,10 +162,9 @@ function agentStopped(text) {
 
 /* ---------- the conversation's own calls ---------- */
 
-/* The kinds rowKind() gives a call the settings or auto mode turned down, which the panel says Blocked for, and the
-   ones of them that auto mode or a permission decision gives (all but a permission rule's). */
-const ROW_BLOCKED = new Set(['blocked', 'permission-rule', 'automode-blocked', 'automode-unavailable', 'automode-parsing-error']);
-const AUTO_OR_DECIDED = new Set(['blocked', 'automode-blocked', 'automode-unavailable', 'automode-parsing-error']);
+/* The kinds rowKind() gives a call the settings or auto mode turned down, which the panel says Blocked for: those of
+   AUTO_OR_DECIDED_KINDS and a permission rule's. */
+const ROW_BLOCKED = new Set([...AUTO_OR_DECIDED_KINDS, 'permission-rule']);
 /* The reasons an automode-unavailable entry's remedy gives for auto mode not checking a call. */
 const CHECK_FAILURES = new Set(['timed_out', 'rate_limited', 'overloaded', 'server_error', 'connection_failed', 'response_ended', 'other']);
 const REMOVAL_RISKS = new Set(['top_folder', 'working_folder', 'variable_target', 'command_output', 'unknown_target', 'unread_command']);
@@ -254,7 +253,7 @@ function heldWord({ tool = '', text = '', isError = false, entry = null, kind = 
   const name = String(tool || '');
   const e = entry && typeof entry === 'object' ? entry : {};
   const remedy = e.remedy && typeof e.remedy === 'object' ? e.remedy : {};
-  if ((SHELLS.has(name) && remedy.long_sleep === true) || (AUTO_OR_DECIDED.has(kind) && !!checkFailureOf(e))) return 'Not run';
+  if ((SHELLS.has(name) && remedy.long_sleep === true) || (AUTO_OR_DECIDED_KINDS.has(kind) && !!checkFailureOf(e))) return 'Not run';
   if (ROW_BLOCKED.has(kind) && !ownMcpRefusal(name, t)) return 'Blocked';
   if (WITHHELD_TOOLS.has(name) && t.startsWith(withheldHead(name))) return 'Withheld';
   if (blockedInWords(name, t)) return 'Blocked';

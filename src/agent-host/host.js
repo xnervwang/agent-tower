@@ -245,9 +245,11 @@ const keyOf = (engine, id) => `${engine}:${id}`;
 /* JSON.stringify(ev), or '' for an event it cannot write. */
 const jsonOf = (ev) => { try { return JSON.stringify(ev) || ''; } catch (_) { return ''; } };
 
-/* The well-formed items of a `pending` event. */
+/* The well-formed items of a `pending` event, but for a prompt a Claude Code conversation's session scheduled that waits
+   for its next program (durable false, armed false: src/engines/claude/background.js ended()): nothing goes on for it
+   until a program runs the conversation again, so it keeps the conversation no busier than nothing would. */
 function pendingItems(ev) {
-  return (Array.isArray(ev && ev.items) ? ev.items : []).filter((x) => x && PENDING_KINDS.includes(x.kind)).map((x) => {
+  return (Array.isArray(ev && ev.items) ? ev.items : []).filter((x) => x && PENDING_KINDS.includes(x.kind) && !(x.durable === false && x.armed === false)).map((x) => {
     const o = { kind: x.kind, label: String(x.label || '') };
     if (Number(x.until) > 0) o.until = Number(x.until);
     return o;

@@ -259,7 +259,7 @@ const { userSetting } = require('./choices');
 const { createMapper, permissionOf, grantOffer, grantOf, commandsOf, errorOf, userText, syntheticOrigin, selectionSaid, PROVIDER, PLAN_TOOL, planOf } = require('./mapper');
 const notes = require('./program-notes');
 const { withFileChange } = require('./edit-preview');
-const { createJobs } = require('./background');
+const { createJobs, sessionJobsOf } = require('./background');
 const { stopWork } = require('./stop');
 const sessions = require('./sessions');
 const { withMillionMark, restrictionOf, baseModel, replyEffortOf, originOf, startsTurn } = require('./history');
@@ -1634,7 +1634,7 @@ function createConversation(opts) {
     const c = current;
     const own = c && c.sent && !c.aborting ? untaken.find((e) => e.turn === c) : null;
     if (own && own.lost < 2 && !disposed && !suspended) { c.sent = false; c.again = own; } else failTurn(message, { code, signal, stderr: tail });
-    for (const ev of mapper.processEnded({ keepSession: switched })) emit(ev);
+    for (const ev of mapper.processEnded()) emit(ev);
     if (switched) switchedWork(pid);
     /* Told directly: the listeners went with dispose() before the process exited. */
     if (handedOver) {
@@ -1950,7 +1950,7 @@ function createConversation(opts) {
           emit({ type: 'options', options: conv.options() });
           /* The first list of what it waits for, empty or with the durable timers it keeps, which it took up as it
              started, before any init message. */
-          mapper.programStarted(id, cwd);
+          mapper.programStarted(id, cwd, { at: goesOnFromRewind && rewound ? rewound.at : '' });
           emit(mapper.pendingNow());
           resolve();
         });
@@ -2975,12 +2975,23 @@ function createConversation(opts) {
   };
   /* `opts.before` asks for the turns before an earlierHistory event's place (sessions.js historyOf); without it the
      history ends with the messages the program holds (heldTail()). */
+  /* While no program runs the conversation, the prompts of its session that its transcript has wait for the next one,
+     which takes them up as it starts (background.js sessionJobsOf()): read as a page opens the conversation, they are
+     pending meanwhile, not to be delivered. */
+  let readingJobs = null;
+  const waitingPrompts = (file) => {
+    if (readingJobs) return;
+    readingJobs = sessionJobsOf(file).then((list) => {
+      if (!disposed && !proc && !starting) for (const ev of mapper.untilNext(list)) emit(ev);
+    }, () => {}).finally(() => { readingJobs = null; });
+  };
   conv.history = (opts) => {
     const whole = !opts || opts.before === undefined;
     /* While the conversation follows a program an earlier window left, the history is the replay given so far, with
        the turn that program runs open (followLeft()). */
     if (whole && leftTurn) return Promise.resolve(leftTurn.events());
     const file = transcript();
+    if (whole && file && !proc && !starting) waitingPrompts(file);
     const size = whole && file ? sizeOf(file) : -1;
     /* The newest reply's figures are kept as shown once its turn is over: not while a turn runs here. */
     const kept = { figures: keptFigures(), ...(whole && file && !current ? { onNewest: keepNewest } : {}) };

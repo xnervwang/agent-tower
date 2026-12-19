@@ -24,7 +24,9 @@
  * CLAUDE_STAND_IN_TRANSCRIPT=1 has it write the conversation's transcript where Claude Code writes it (projects/ under
  * CLAUDE_CONFIG_DIR, else ~/.claude, in the folder named after its working folder): each message it reads, each answer
  * of the model whole and each call's result, a record each, with the time it was written; and for a rename
- * (rename_session) a custom-title record, as Claude Code's rename writes one.
+ * (rename_session) a custom-title record, as Claude Code's rename writes one. Each record follows the one before it
+ * that this process wrote; with CLAUDE_STAND_IN_CHAIN=1 as well, the first one follows the transcript's last record,
+ * as a program that resumes the session goes on from it.
  *
  * A message whose words begin with `[turn:<name>]` plays the turn of stand-in-turns/<name>.js instead: the module's
  * `play(ctx, words)` gets the words after the tag and a context with what TURN uses (`answer`, `result`, `out`, `id`,
@@ -218,6 +220,12 @@ function main() {
   /* The transcript, with CLAUDE_STAND_IN_TRANSCRIPT=1: each record after the one before it. */
   const transcript = process.env.CLAUDE_STAND_IN_TRANSCRIPT === '1' ? transcriptOf(sessionId, process.cwd()) : '';
   let parentUuid = null;
+  if (transcript && process.env.CLAUDE_STAND_IN_CHAIN === '1') {
+    try {
+      const last = fs.readFileSync(transcript, 'utf8').split('\n').filter((l) => l.startsWith('{"parentUuid"')).pop();
+      if (last) parentUuid = JSON.parse(last).uuid || null;
+    } catch (_) { /* a new transcript */ }
+  }
   const keep = (given) => {
     if (!transcript) return;
     const rec = withDenialKind(given, true);
