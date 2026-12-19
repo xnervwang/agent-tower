@@ -482,6 +482,59 @@ module.exports = async ({ eq, ok, bad, wait, root, tmp }) => {
         'once answered, the conversation goes on in the app-server the channel starts now, and the old one stops');
     } finally { await a.dispose().catch(() => {}); if (b) await b.dispose().catch(() => {}); runners.stopAll(); }
   });
+  /* ── who holds a conversation of an app-server taken on ── */
+  await section('the host that took an app-server on holds its conversations', async () => {
+    const fs = require('fs');
+    const H = require(path.join(dir, 'holders.js'));
+    const proc = tmp('codex-adopt-proc');
+    const hosts = tmp('codex-adopt-hosts');
+    const put = (pid, ppid, argv, env = null) => {
+      fs.mkdirSync(path.join(proc, String(pid)), { recursive: true });
+      fs.writeFileSync(path.join(proc, String(pid), 'cmdline'), `${argv.join('\0')}\0`);
+      fs.writeFileSync(path.join(proc, String(pid), 'stat'), `${pid} (x) S ${ppid} 0 0`);
+      if (env) fs.writeFileSync(path.join(proc, String(pid), 'environ'), `${env.join('\0')}\0`);
+    };
+    const A = '01a2abcd-0000-7000-8000-0000000000aa';
+    const B = '01a2abcd-0000-7000-8000-0000000000bb';
+    /* Host 89, which started app-server 91, is gone; host 90 took it on. */
+    put(90, 1, ['/usr/bin/node', '/home/u/.agent-tower/host/1.0.1-abc/src/agent-host/main.js']);
+    put(91, 1, ['/usr/bin/codex', 'app-server'], [`${H.HOST_ENV}=89`]);
+    const kind = (threadId, hostPid = 10) => H.holderKind(91, { proc, hostPid, hosts, threadId });
+    eq(kind(A), 'agentTowerGone', 'with no host naming it, an app-server whose host is gone is letting go');
+    H.writeHostRecord(hosts, { pid: 90, open: [A], closed: { [B]: Date.now() - 1000 }, servers: [91] });
+    eq([kind(A), kind(B), kind(A, 90)], ['agentTowerBackground', 'agentTowerBackgroundLeaving', 'agentTowerHere'],
+      'once a running host\'s record names it among its app-servers, it is that host\'s: keeping a conversation open, letting one go, and its own to that host');
+    const hs = H.holdersOfThread(A, { proc, hostPid: 10, hosts, text: `1: FLOCK ADVISORY WRITE 91 08:01:123 0 EOF`, stat: () => ({ dev: 0x801n, ino: 123n }) });
+    eq(hs.map((h) => [h.pid, h.kind, h.leaving]), [[91, 'agentTowerBackground', false]], 'and the list of its holders has it kept open in the background process, not let go of');
+  });
+  await section('the host records as an app-server is taken on', async () => {
+    const H = require(path.join(dir, 'holders.js'));
+    const runners = createFakeRunners();
+    const dataDir = tmp('codex-adopt-data6');
+    const hosts = path.join(dataDir, H.HOSTS_DIR);
+    const a = engineIn(runners, { dataDir, extra: { hostPid: 2147480001 } });
+    let b = null;
+    try {
+      const x = await a.createSession('/w', { model: 'codex/gpt-test' });
+      const y = await a.createSession('/w', { model: 'codex/gpt-test' });
+      x.send('wait');
+      await until(() => x.status === 'working');
+      await y.send('hi');
+      const prog = runners.programs[0];
+      await a.suspend();
+      const before = H.readHostRecord(hosts, 2147480001);
+      eq([!!before && before.stopping, before && before.open.sort(), before && before.servers], [false, [x.id, y.id].map((v) => v.toLowerCase()).sort(), [prog.proc.pid]],
+        'a host that hands over leaves its record as it was, its conversations open and not stopping');
+      b = engineIn(runners, { dataDir, extra: { hostPid: 2147480002 } });
+      const r = await b.adopt([runners.takeOver(prog)]);
+      r.start();
+      await wait(30);
+      const mine = H.readHostRecord(hosts, 2147480002);
+      eq([H.readHostRecord(hosts, 2147480001), mine && mine.open.sort(), mine && mine.servers], [null, [x.id, y.id].map((v) => v.toLowerCase()).sort(), [prog.proc.pid]],
+        'the host that takes the app-server on names it and its conversations in its own record, and the record of the host before, which names nothing more, goes');
+      await r.conversations.find((c) => c.conv.id === x.id).conv.abort();
+    } finally { await a.dispose().catch(() => {}); if (b) await b.dispose().catch(() => {}); runners.stopAll(); }
+  });
   await section('a checkpoint the engine cannot take on', async () => {
     const runners = createFakeRunners();
     const engine = engineIn(runners);

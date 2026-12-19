@@ -1498,8 +1498,10 @@ function createEngine(ctx = {}) {
 
   /* ---------- leaving the app-servers to the next conversation host, and taking them on there ---------- */
 
-  /* Set by suspendNow(): the engine let go of its app-servers for the next conversation host. */
+  /* Set by suspendNow(): the engine let go of its app-servers for the next conversation host, and the pids of those it
+     left running. */
   let suspended = false;
+  const leftRunning = [];
   /* Whether conversation `c` has something going in its app-server that stopping it would cut off: a turn, a request
      that starts one on its way, messages in Codex's queue, work left running, a request waiting for an answer, a
      sub-agent's turn (conversation.js runsHere), or an active goal, toward which Codex starts the next turn by itself. */
@@ -1539,6 +1541,7 @@ function createEngine(ctx = {}) {
       for (const c of convs) { try { c._letGo(); } catch (e) { log(`letting go of ${c.id}: ${e.message}`); } }
       if (left) {
         h.detach();
+        leftRunning.push(Number(h.pid));
         log(`app-server ${h.pid} is left running for the next conversation host with ${convs.length} conversation(s), ${going.length} of them with something going: ${going.map((c) => c.id).join(', ')}`);
       } else Promise.resolve(h.stop()).catch(() => {});
     }
@@ -1607,6 +1610,7 @@ function createEngine(ctx = {}) {
         out.push({ conv, replaysTurn: t.turn && t.turn.turnId ? String(t.turn.turnId) : '' });
       }
       if (!same) retiring.set(handle, entry);
+      each('adoptedHost', { hostPid: Number(kept.hostPid) || 0, pid: child.pid, threads: a.convs.map((c) => c.id) });
       adopted.push(a);
       log(`took on the app-server ${child.pid} of channel ${key} an earlier host left${same ? '' : ', which takes no new turn here'}, with ${a.convs.length} conversation(s), reading its output again from byte ${from} (to ${replayTo})`);
     }
@@ -1690,7 +1694,6 @@ function createEngine(ctx = {}) {
     }
     for (const c of a.convs) {
       if (open.get(c.id) !== c) continue;
-      each('adopted', c);
       Promise.resolve().then(() => c.checkBackground()).catch((e) => log(`the background work of ${c.id}: ${e.message}`));
       Promise.resolve().then(() => c._refreshQueue()).catch((e) => log(`the queue of ${c.id}: ${e.message}`));
       if (retiring.has(a.handle)) c._relaunch();
@@ -2024,7 +2027,10 @@ function createEngine(ctx = {}) {
     const known = folderNow.get(String(id));
     return known && known.from === from && known.cwd ? known.cwd : '';
   };
-  const api = { ctx, log, server, quietly, isQuiet: () => quiet.getStore() === true, open, fireSessions, holderOf, subAgentsOf, subAgentThreadsOf, codexHomeOf, ownServers, pick, features, openConfig, modelOf, choiceOf, forkParams, noteFork, folderOf };
+  /* The pids of every app-server of this engine still running, those that take no new turn too; once it handed over,
+     those it left running for the next host. */
+  const serverPids = () => (suspended ? leftRunning.slice() : [...new Set([...[...servers.values()].map((e) => e.handle), ...retiring.keys()].filter((h) => h && !h.exited && !h.detached).map((h) => Number(h.pid)).filter((x) => x > 0))]);
+  const api = { ctx, log, server, quietly, isQuiet: () => quiet.getStore() === true, open, fireSessions, holderOf, serverPids, subAgentsOf, subAgentThreadsOf, codexHomeOf, ownServers, pick, features, openConfig, modelOf, choiceOf, forkParams, noteFork, folderOf };
   features = FEATURES.map((m) => {
     try { return m.create(api) || {}; } catch (e) { log(`feature: ${e.message}`); return {}; }
   });

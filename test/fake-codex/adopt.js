@@ -12,6 +12,10 @@
  *                   is up (its _meta.autoResolutionMs). Answered at once with { id }, the request's id; once the client
  *                   answers it, the notification fake/answered { id, result } follows.
  *   fake/pid        { pid }, this process's id.
+ *   turn/start      of a message "ask approval": a turn that asks to run a command (item/commandExecution/requestApproval,
+ *                   an id of this module's) and ends once answered, its reply "approved: <decision>"; of "stream <n> <ms>":
+ *                   a turn whose reply comes as n pieces "0," "1," ... one every ms milliseconds, then ends. Other
+ *                   messages go to the next module.
  *
  * Each answer the client writes to one of these requests, and to any request whose id it does not know, is logged as
  * a line { answer: id, result } in FAKE_CODEX_LOG, so that an answer written twice is seen twice.
@@ -38,15 +42,63 @@ process.stdin.on('data', (d) => {
     if (msg.method || msg.id === undefined) continue;
     if (open.has(msg.id) || msg.id >= 5000) {
       note({ answer: msg.id, result: msg.result === undefined ? null : msg.result, ...(msg.error ? { error: msg.error } : {}) });
-      const send = open.get(msg.id);
+      const then = open.get(msg.id);
       open.delete(msg.id);
-      if (send) send({ method: 'fake/answered', params: { id: msg.id, result: msg.result === undefined ? null : msg.result } });
+      if (then) then({ method: 'fake/answered', params: { id: msg.id, result: msg.result === undefined ? null : msg.result } });
     }
   }
 });
 
+let turns = 0;
+const textOf = (input) => ((input || []).find((c) => c && c.type === 'text') || {}).text || '';
+
+function startTurn(params, fake) {
+  const text = textOf(params.input);
+  const stream = /^stream (\d+) (\d+)$/.exec(text);
+  if (text !== 'ask approval' && !stream) return false;
+  const threadId = String(params.threadId || '');
+  const turnId = `turn-a${process.pid}-${++turns}`;
+  const n = (m, p) => fake.send({ method: m, params: { threadId, turnId, ...p } });
+  fake.reply({ turn: { id: turnId, items: [], status: 'inProgress', error: null } });
+  const user = { type: 'userMessage', id: `u-${turnId}`, content: params.input, clientId: params.clientUserMessageId || null };
+  const end = (reply) => {
+    n('item/completed', { item: { type: 'agentMessage', id: `a-${turnId}`, text: reply }, completedAtMs: Date.now() });
+    n('turn/completed', { turn: { id: turnId, items: [], status: 'completed', error: null } });
+  };
+  setImmediate(() => {
+    n('turn/started', { turn: { id: turnId, items: [], status: 'inProgress', error: null } });
+    n('item/started', { item: user, startedAtMs: Date.now() });
+    n('item/completed', { item: user, completedAtMs: Date.now() });
+    if (stream) {
+      const count = Number(stream[1]);
+      const every = Number(stream[2]);
+      n('item/started', { item: { type: 'agentMessage', id: `a-${turnId}`, text: '' }, startedAtMs: Date.now() });
+      let i = 0;
+      const next = () => {
+        if (i >= count) { end(Array.from({ length: count }, (_, k) => `${k},`).join('')); return; }
+        n('item/agentMessage/delta', { itemId: `a-${turnId}`, delta: `${i},` });
+        i += 1;
+        setTimeout(next, every);
+      };
+      next();
+      return;
+    }
+    const cmd = { type: 'commandExecution', id: `c-${turnId}`, command: 'echo hi', cwd: '/w', status: 'inProgress', commandActions: [], aggregatedOutput: null, exitCode: null, durationMs: null, processId: null, source: 'agent' };
+    n('item/started', { item: cmd, startedAtMs: Date.now() });
+    const id = nextAsk++;
+    open.set(id, (msg) => {
+      const decision = msg && msg.params && msg.params.result ? msg.params.result.decision : '';
+      n('item/completed', { item: { ...cmd, status: decision === 'accept' ? 'completed' : 'declined', aggregatedOutput: 'hi\n', exitCode: 0 }, completedAtMs: Date.now() });
+      end(`approved: ${decision}`);
+    });
+    fake.send({ id, method: 'item/commandExecution/requestApproval', params: { threadId, turnId, itemId: cmd.id, kind: 'command', startedAtMs: Date.now(), command: 'echo hi', cwd: '/w', reason: 'needs approval' } });
+  });
+  return true;
+}
+
 function handle(method, params, fake) {
   if (method === 'fake/pid') { fake.reply({ pid: process.pid }); return true; }
+  if (method === 'turn/start') return startTurn(params, fake);
   if (method !== 'fake/ask') return false;
   const id = nextAsk++;
   open.set(id, fake.send);

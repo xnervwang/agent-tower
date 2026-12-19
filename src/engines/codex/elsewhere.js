@@ -150,7 +150,7 @@ function create(api) {
   let recorded = false;
   const writeRecord = () => {
     if (!hosts) return;
-    const servers = typeof api.ownServers === 'function' ? api.ownServers().map((o) => Number(o.pid)).filter((p) => p > 0) : [];
+    const servers = (typeof api.serverPids === 'function' ? api.serverPids() : typeof api.ownServers === 'function' ? api.ownServers().map((o) => o.pid) : []).map(Number).filter((p) => p > 0);
     if (!H.writeHostRecord(hosts, { pid: hostPid, open: [...openHere], closed: closedHere, stopping, servers }, { now: clock() })) log(`the host record in ${hosts} could not be written`);
     else recorded = true;
   };
@@ -468,21 +468,45 @@ function create(api) {
         return out;
       },
     },
+    /* The conversation host hands over (index.js suspend()): the record stays as it is, its conversations still open,
+       and is no longer written; the host that takes the app-servers on writes its own (adoptedHost()). */
+    suspend() {
+      writeRecord();
+      stopTimers();
+    },
+    /* App-server `pid` was taken on from the host whose extension host is `hostPid`, with conversations `threads`: that
+       host's record no longer names them, and is removed once it names nothing; this host's names them. */
+    adoptedHost({ hostPid: was, pid, threads = [] } = {}) {
+      if (!hosts) return;
+      const ids = new Set(threads.map((x) => String(x).toLowerCase()));
+      const rec = Number(was) > 0 && Number(was) !== hostPid ? H.readHostRecord(hosts, Number(was)) : null;
+      if (rec) {
+        const open = rec.open.filter((x) => !ids.has(x));
+        const servers = (rec.servers || []).filter((x) => x !== Number(pid));
+        if (!open.length && !servers.length) H.dropHostRecord(hosts, rec.pid);
+        else H.writeHostRecord(hosts, { ...rec, open, servers }, { now: rec.at || clock() });
+      }
+      writeRecord();
+    },
     dispose() {
-      stopped = true;
       stopping = true;
       writeRecord();
-      if (watchTimer) clearTimeout(watchTimer);
-      if (scanTimer) clearTimeout(scanTimer);
-      if (lockTimer) clearTimeout(lockTimer);
-      lockTimer = null;
-      unwatchLocks();
-      if (keptTimer) clearTimeout(keptTimer);
-      if (beatTimer) clearInterval(beatTimer);
-      watchTimer = scanTimer = keptTimer = beatTimer = null;
-      watched.clear();
+      stopTimers();
     },
   };
+  /* Nothing more is watched, swept or written on the beat. */
+  function stopTimers() {
+    stopped = true;
+    if (watchTimer) clearTimeout(watchTimer);
+    if (scanTimer) clearTimeout(scanTimer);
+    if (lockTimer) clearTimeout(lockTimer);
+    lockTimer = null;
+    unwatchLocks();
+    if (keptTimer) clearTimeout(keptTimer);
+    if (beatTimer) clearInterval(beatTimer);
+    watchTimer = scanTimer = keptTimer = beatTimer = null;
+    watched.clear();
+  }
 }
 
 /*
