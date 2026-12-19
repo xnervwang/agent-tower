@@ -250,6 +250,10 @@
 .sketch-tool[aria-pressed="true"]:hover:not(:disabled) {
   background: var(--sketch-pressed);
 }
+/* Select's cursor sits a pixel right and down of the middle, as Codex's does. */
+.sketch-tool[data-tool="select"] > svg {
+  transform: translate(1px, 1px);
+}
 
 /* The shapes' menu under Shapes: the eight shapes, four by two. */
 .sketch-shapes-menu {

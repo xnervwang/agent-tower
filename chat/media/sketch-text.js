@@ -33,10 +33,11 @@
  *   overlay({ page, host, … })            the field over the canvas
  */
 (function (root, factory) {
-  const api = factory();
-  if (typeof module === 'object' && module.exports) module.exports = api;
+  const node = typeof module === 'object' && module.exports;
+  const api = factory(node ? require('./sketch-doc.js') : root.ChatSketchDoc);
+  if (node) module.exports = api;
   else root.ChatSketchText = api;
-}(typeof self !== 'undefined' ? self : this, () => {
+}(typeof self !== 'undefined' ? self : this, (D) => {
   const SIZE = Object.freeze({ min: 8, max: 128, size: 24 });
   /* The room round a text's words in its box, a line's height to its size, the size lines are laid out at, and the width
      of a new box, as Codex's Sketch has them. */
@@ -275,6 +276,97 @@
     }
     return was + added.slice(0, lo).join('');
   }
+  /* ---------- words picked, moved and resized ---------- */
+
+  const box0 = (b) => ({ x: Math.min(b.x, b.x + b.width), y: Math.min(b.y, b.y + b.height), width: Math.abs(b.width), height: Math.abs(b.height) });
+  /* Text `o` (sketch-doc.js) with its box as its words make it: as wide as it is and at least its widest letter, as high
+     as its lines. */
+  function normalize(o, L = rough()) {
+    const size = sizeOf(o.style.size), b = box0(o.bounds);
+    const width = Math.max(b.width, L.narrowest(o.text, size));
+    return { ...o, bounds: { x: b.x, y: b.y, width, height: boxHeight(L.lines(o.text, width, size).length, size) } };
+  }
+  /* Text `o` moved and made narrower or lower to stay on `surface`, as Codex's Sketch keeps a text on its canvas. */
+  function keepOn(o, surface, L = rough()) {
+    if (!surface) return o;
+    const s = box0(surface), size = sizeOf(o.style.size);
+    const least = Math.min(L.narrowest(o.text, size), s.width);
+    const right = s.x + s.width, bottom = s.y + s.height;
+    const x = clamp(o.bounds.x, s.x, right - least);
+    const width = clamp(o.bounds.width, least, right - x);
+    const y = clamp(o.bounds.y, s.y, bottom - Math.min(boxHeight(1, size), s.height));
+    const f = normalize({ ...o, bounds: { ...o.bounds, x, y, width } }, L);
+    return { ...f, bounds: { ...f.bounds, x, y, width, height: Math.min(f.bounds.height, Math.max(bottom - y, 0)) } };
+  }
+  /* The handle `h` of text `o` has turned into, dragged to `p` past the box's other side. */
+  function wordsHandle(o, h, p) {
+    const b = box0(o.bounds);
+    let x0 = b.x, y0 = b.y, x1 = b.x + b.width, y1 = b.y + b.height;
+    if (h.includes('w')) x0 = p.x;
+    if (h.includes('e')) x1 = p.x;
+    if (h.includes('n')) y0 = p.y;
+    if (h.includes('s')) y1 = p.y;
+    return D.turned(h, { width: x1 - x0, height: y1 - y0 });
+  }
+  /*
+   * Text `o` with handle `h` dragged to `p`, as Codex's Sketch resizes words: a side's handle makes the box wider or
+   * narrower (no narrower than its widest letter), the words wrapping again; a corner's or the top's or the bottom's makes
+   * the words larger or smaller with their box, from its other corner (the middle of its other side), down to the size
+   * of their padding.
+   */
+  function resizeWords(o, h, p, L = rough()) {
+    const b = box0(o.bounds), m = sizeOf(o.style.size);
+    const right = b.x + b.width, bottom = b.y + b.height;
+    const to = wordsHandle(o, h, p);
+    if (h === 'e' || h === 'w') {
+      const anchor = h === 'w' ? right : b.x;
+      const width = Math.max(Math.abs(p.x - anchor), L.narrowest(o.text, m));
+      return normalize({ ...o, bounds: { ...b, x: to === 'w' ? anchor - width : anchor, width } }, L);
+    }
+    const least = PADDING / m;
+    const ratio = (d, base) => Math.max(least, inner(Math.abs(d)) / base);
+    const k = h.includes('w') ? ratio(right - p.x, inner(b.width)) : h.includes('e') ? ratio(p.x - b.x, inner(b.width))
+      : ratio(h.includes('n') ? bottom - p.y : p.y - b.y, inner(b.height));
+    const size = sizeOf(m * k);
+    const width = Math.max(L.narrowest(o.text, size), inner(b.width) * (size / m) + 2 * PADDING);
+    const M = normalize({ ...o, style: { ...o.style, size }, bounds: { ...b, width } }, L);
+    const across = h.includes('w') || h.includes('e'), down = h.includes('n') || h.includes('s');
+    const x = across ? (h.includes('w') ? right : b.x) - (to.includes('w') ? M.bounds.width : 0) : b.x + b.width / 2 - M.bounds.width / 2;
+    const y = down ? (h.includes('n') ? bottom : b.y) - (to.includes('n') ? M.bounds.height : 0) : b.y + b.height / 2 - M.bounds.height / 2;
+    return { ...M, bounds: { ...M.bounds, x, y } };
+  }
+  /* Text `o` resized (resizeWords) on `surface`, staying inside it and where `o` already was: past that, as far towards
+     `p` as keeps it there. */
+  function resizeOn(o, h, p, surface, L = rough()) {
+    if (h === 'start' || h === 'end') return o;
+    if (!surface) return resizeWords(o, h, p, L);
+    const s = box0(surface), within = D.union(s, box0(o.bounds));
+    const at = h === 'e' || h === 'w' ? { ...p, x: clamp(p.x, s.x, s.x + s.width) } : p;
+    const first = resizeWords(o, h, at, L);
+    if (D.contains(within, first.bounds)) return first;
+    const from = D.handlePoint(o, h);
+    if (!from || !D.contains(within, o.bounds)) return keepOn(first, s, L);
+    let best = o, lo = 0, hi = 1;
+    for (let i = 0; i < 20; i++) {
+      const t = (lo + hi) / 2;
+      const got = resizeWords(o, h, { x: from.x + (at.x - from.x) * t, y: from.y + (at.y - from.y) * t }, L);
+      if (D.contains(within, got.bounds)) { lo = t; best = got; } else hi = t;
+    }
+    return best;
+  }
+  /* Whether `p` is near text `o`'s letters, within `tol`: on one of its lines as far as its words reach, not anywhere in
+     its box, as Codex's Sketch picks words. */
+  function onWords(o, p, tol = 0, L = rough()) {
+    if (!o || o.kind !== 'text' || !o.text) return false;
+    const b = box0(o.bounds), size = sizeOf(o.style.size), k = size / BASE, lh = lineHeight(BASE) * k, t = Math.max(tol, 0);
+    return L.lines(o.text, b.width, size).some((line, i) => {
+      const w = line.length ? L.measure(line) * k : 0;
+      if (!(w > 0)) return false;
+      const x = b.x + PADDING, y = b.y + PADDING + i * lh;
+      return p.x >= x - t && p.x <= x + w + t && p.y >= y - t && p.y <= y + lh + t;
+    });
+  }
+
 
   /*
    * The field over the canvas that words are typed in: in `host` (the canvas's element, its units `scale` screen
@@ -368,5 +460,6 @@
     return { field, box, update, focus, destroy, isComposing: () => composing };
   }
 
-  return { SIZE, PADDING, LINE, BASE, FIRST_WIDTH, lineHeight, graphemes, roughWidth, wrapParagraph, layouter, rough, lines, boxHeight, newBox, place, fits, fit, overlay };
+  return { SIZE, PADDING, LINE, BASE, FIRST_WIDTH, lineHeight, graphemes, roughWidth, wrapParagraph, layouter, rough, lines, boxHeight, newBox, place, fits, fit,
+    normalize, keepOn, wordsHandle, resizeWords, resizeOn, onWords, overlay };
 }));

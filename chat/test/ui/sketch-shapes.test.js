@@ -98,8 +98,8 @@ test('what a shape covers takes in half its line\'s width; an arrow\'s its head 
   assert.deepEqual(D.bounds({ kind: 'text', bounds: { x: 1, y: 2, width: 30, height: 40 } }), { x: 1, y: 2, width: 30, height: 40 });
 });
 
-test('a shape is one step of the history, Shift read as the pointer moves; one under 2 pixels is not drawn; the tool stays', () => {
-  const e = Ed.create({ color: '#000000', wait: (fn) => fn() });
+test('a shape is one step of the history, Shift read as the pointer moves; one under 2 pixels is not drawn; the drawer keeps the tool', () => {
+  const e = Ed.create({ color: '#000000', wait: (fn) => fn(), selectAfter: false });
   e.setTool('ellipse');
   e.down({ pointerId: 1, x: 100, y: 100 }, BOX);
   e.move({ pointerId: 1, x: 160, y: 120 });
@@ -116,6 +116,20 @@ test('a shape is one step of the history, Shift read as the pointer moves; one u
   assert.equal(e.getSnapshot().document.objects.length, 1, 'a click with a shape draws nothing');
   e.undo();
   assert.equal(e.getSnapshot().document.objects.length, 0);
+});
+
+test('in the square box a shape drawn picks the select tool and the shape; Undo lets it go, Redo picks it again', () => {
+  const e = Ed.create({ color: '#000000', wait: (fn) => fn() });
+  e.setTool('triangle');
+  e.down({ pointerId: 1, x: 100, y: 100 }, BOX);
+  e.move({ pointerId: 1, x: 160, y: 150 });
+  e.up(1);
+  const [o] = e.getSnapshot().document.objects;
+  assert.deepEqual([e.getSnapshot().activeTool, e.getSnapshot().selectionId], ['select', o.id]);
+  e.undo();
+  assert.deepEqual([e.getSnapshot().document.objects.length, e.getSnapshot().selectionId], [0, null]);
+  e.redo();
+  assert.equal(e.getSnapshot().selectionId, o.id);
 });
 
 test('the shapes share the pen\'s width; a width out of its range is held in it', () => {

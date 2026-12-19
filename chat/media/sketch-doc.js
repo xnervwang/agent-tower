@@ -222,11 +222,12 @@
     for (const poly of polygons || []) for (const [x, y] of (poly && poly[0]) || []) pts.push({ x, y });
     return boxOfPoints(pts, 0);
   }
-  /* What object `o` covers, its line's width taken in; null for one that draws nothing. A shape's is its outline's box
-     and half its line's width round it, an arrow's its line's and its head's, a text's its box. */
+  /* What object `o` covers, its line's width taken in; null for one that draws nothing. A pen line's is the box of the
+     points it is drawn through (smooth) and their widths, a shape's its outline's box and half its line's width round
+     it, an arrow's its line's and its head's, a text's its box. It is the box a picked object's handles are on. */
   function bounds(o) {
     if (!o) return null;
-    if (o.kind === 'stroke') return boxOfPoints(o.points || [], (p) => widthAt(p, o.style.width) / 2);
+    if (o.kind === 'stroke') return boxOfPoints(smooth(o.points || [], o.style.width), (p) => widthAt(p, o.style.width) / 2);
     if (o.kind === 'ink') return o.bounds || polygonsBox(o.polygons);
     if (o.kind === 'line') return boxOfPoints([o.from, o.to], o.style.width / 2);
     if (o.kind === 'arrow') {
@@ -234,7 +235,7 @@
       return union(boxOfPoints([o.from, h.base], o.style.width / 2), boxOfPoints([o.to, h.left, h.right], 0));
     }
     if (isBoxed(o.kind)) {
-      const pts = o.kind === 'rectangle' || o.kind === 'ellipse' ? null : shapePoints(o.kind, o.bounds);
+      const pts = o.kind === 'rectangle' || o.kind === 'ellipse' ? null : shapePoints(o.kind, o.bounds, o);
       return grow((pts && boxOfPoints(pts, 0)) || norm(o.bounds), o.style.width / 2);
     }
     if (o.kind === 'text') return norm(o.bounds);
@@ -309,8 +310,14 @@
     const box = boxOfPoints(pts, 0);
     return Object.freeze(pts.map((p) => Object.freeze({ x: (p.x - box.x) / box.width, y: (p.y - box.y) / box.height })));
   })();
-  /* The corners of a triangle, a diamond, a star or a heart drawn in `b`, in order round it. */
-  function shapePoints(kind, b) {
+  /* The corners of a triangle, a diamond, a star or a heart drawn in `b`, in order round it, turned over side to side or
+     top to bottom where shape `o` was resized past its other side (flipX, flipY). */
+  function shapePoints(kind, b, o = null) {
+    const pts = cornersOf(kind, b);
+    if (!pts || !o || (o.flipX !== true && o.flipY !== true)) return pts;
+    return pts.map((p) => ({ x: o.flipX === true ? 2 * b.x + b.width - p.x : p.x, y: o.flipY === true ? 2 * b.y + b.height - p.y : p.y }));
+  }
+  function cornersOf(kind, b) {
     const x0 = b.x, y0 = b.y, x1 = b.x + b.width, y1 = b.y + b.height, cx = x0 + b.width / 2, cy = y0 + b.height / 2;
     const unit = (pts) => pts.map((p) => ({ x: x0 + p.x * b.width, y: y0 + p.y * b.height }));
     if (kind === 'triangle') return [{ x: cx, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
@@ -320,9 +327,10 @@
     return null;
   }
   /* The bounds a shape of `kind` is drawn in so that its outline fills box `drag`: the star's outline does not reach
-     the bottom and the sides of its own bounds, so they are made larger than the box dragged. */
-  function boxFor(kind, drag) {
-    const own = kind === 'rectangle' || kind === 'ellipse' ? null : boxOfPoints(shapePoints(kind, { x: 0, y: 0, width: 1, height: 1 }) || [], 0);
+     the bottom and the sides of its own bounds, so they are made larger than the box dragged. `o` is turned over as the
+     shape is (shapePoints). */
+  function boxFor(kind, drag, o = null) {
+    const own = kind === 'rectangle' || kind === 'ellipse' ? null : boxOfPoints(shapePoints(kind, { x: 0, y: 0, width: 1, height: 1 }, o) || [], 0);
     if (!own || !(own.width > 0) || !(own.height > 0)) return norm(drag);
     const sx = drag.width / own.width, sy = drag.height / own.height;
     return norm({ x: drag.x - own.x * sx, y: drag.y - own.y * sy, width: sx, height: sy });
@@ -418,10 +426,274 @@
     if (o.kind === 'line' || o.kind === 'arrow') return Object.freeze({ id: o.id || newId(), kind: o.kind, from: Object.freeze({ x: o.from.x, y: o.from.y }), to: Object.freeze({ x: o.to.x, y: o.to.y }), style });
     return Object.freeze({ id: o.id || newId(), kind: o.kind, bounds: Object.freeze(norm(o.bounds)), style });
   }
+  /* ---------- picking, moving and resizing an object ---------- */
+
+  /* The distance from `p` to the segment from `a` to `b`. */
+  function toSegment(p, a, b) {
+    const dx = b.x - a.x, dy = b.y - a.y;
+    if (dx === 0 && dy === 0) return dist(p, a);
+    const t = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy), 0, 1);
+    return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+  }
+  /* Whether `p` is within `r` of the line through `points`, piece by piece; a piece of one point is a disc. */
+  function nearLine(points, p, r) {
+    for (const piece of pieces(points)) {
+      if (piece.length === 1) { if (dist(piece[0], p) <= r) return true; continue; }
+      for (let i = 1; i < piece.length; i++) if (toSegment(p, piece[i - 1], piece[i]) <= r) return true;
+    }
+    return false;
+  }
+  /* Whether `p` is inside ring `ring` ([[x, y], …]), even-odd. */
+  function inRing(p, ring) {
+    let inner = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i], [xj, yj] = ring[j];
+      if ((yi > p.y) !== (yj > p.y) && p.x < (xj - xi) * (p.y - yi) / (yj - yi) + xi) inner = !inner;
+    }
+    return inner;
+  }
+  const side = (a, b, c) => (a.x - c.x) * (b.y - c.y) - (b.x - c.x) * (a.y - c.y);
+  /* Whether `p` is inside the triangle a, b, c (not one of no area). */
+  function inTriangle(p, a, b, c) {
+    if ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) === 0) return false;
+    const r = side(p, a, b), s = side(p, b, c), t = side(p, c, a);
+    return !((r < 0 || s < 0 || t < 0) && (r > 0 || s > 0 || t > 0));
+  }
+  /* How far `p` is from the outline of the ellipse round (cx, cy) of radii rx, ry: its nearest point found by the angle,
+     as Codex's Sketch finds it. */
+  function toEllipse(p, cx, cy, rx, ry) {
+    const x = Math.abs(p.x - cx), y = Math.abs(p.y - cy);
+    const sq = (a) => (rx * Math.cos(a) - x) ** 2 + (ry * Math.sin(a) - y) ** 2;
+    let lo = 0, hi = Math.PI / 2;
+    for (let i = 0; i < 32; i++) { const third = (hi - lo) / 3; if (sq(lo + third) <= sq(hi - third)) hi -= third; else lo += third; }
+    return Math.sqrt(sq((lo + hi) / 2));
+  }
+  /*
+   * Whether `p` is on object `o` within `tol`, as Codex's Sketch picks an object: a pen line, a line or an outline within
+   * half its width, an arrow's line or inside its head, an ink inside it or at its edge, words inside their box (the
+   * editor looks at where their letters are too, sketch-text.js onWords).
+   */
+  function hits(o, p, tol = 0) {
+    const t = Math.max(Number.isFinite(tol) ? tol : 0, 0), b = bounds(o);
+    if (!b || !isIn(p, grow(b, t))) return false;
+    const r = (o.style && Number.isFinite(o.style.width) ? o.style.width / 2 : 0) + t;
+    if (o.kind === 'ink') {
+      return o.polygons.some((poly) => (poly[0] && inRing(p, poly[0]) && !poly.slice(1).some((h) => inRing(p, h)))
+        || poly.some((ring) => ring.some((pt, i) => i > 0 && toSegment(p, { x: ring[i - 1][0], y: ring[i - 1][1] }, { x: pt[0], y: pt[1] }) <= t + 1e-9)));
+    }
+    if (o.kind === 'stroke') return nearLine(smooth(o.points, o.style.width), p, r);
+    if (o.kind === 'line') return toSegment(p, o.from, o.to) <= r;
+    if (o.kind === 'arrow') {
+      const h = arrowHead(o);
+      return toSegment(p, o.from, h.base) <= r || inTriangle(p, o.to, h.left, h.right);
+    }
+    if (o.kind === 'text') return isIn(p, grow(o.bounds, t));
+    const v = norm(o.bounds);
+    if (o.kind === 'rectangle') return !isIn(p, v) || Math.min(p.x - v.x, v.x + v.width - p.x, p.y - v.y, v.y + v.height - p.y) <= r;
+    if (o.kind === 'ellipse') {
+      const rx = v.width / 2, ry = v.height / 2;
+      if (rx === 0 || ry === 0) return toSegment(p, { x: v.x, y: v.y }, { x: v.x + v.width, y: v.y + v.height }) <= r;
+      return toEllipse(p, v.x + rx, v.y + ry, rx, ry) <= r;
+    }
+    const pts = shapePoints(o.kind, v, o) || [];
+    return nearLine(pts, p, r) || (pts.length > 1 && toSegment(p, pts[pts.length - 1], pts[0]) <= r);
+  }
+
+  /* Whether box `inner` lies inside box `outer`. */
+  function contains(outer, inner) {
+    const a = norm(outer), b = norm(inner);
+    return b.x >= a.x && b.y >= a.y && b.x + b.width <= a.x + a.width && b.y + b.height <= a.y + a.height;
+  }
+  /*
+   * The handles of a picked object, as Codex's Sketch puts them: a line's and an arrow's two ends ('start', 'end'),
+   * else the corners and the middles of the sides of its box (bounds), nw, n, ne, e, se, s, sw, w; the middle of a side
+   * is left out where the box is no longer than `spacing` along it, so that a small object keeps its corners apart.
+   */
+  function handles(o, spacing = 0) {
+    if (!o) return [];
+    if (o.kind === 'line' || o.kind === 'arrow') return [{ handle: 'start', point: o.from }, { handle: 'end', point: o.to }];
+    const b = bounds(o);
+    if (!b) return [];
+    const x0 = b.x, y0 = b.y, x1 = b.x + b.width, y1 = b.y + b.height, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    const c = Math.max(Number.isFinite(spacing) ? spacing : 0, 0);
+    return [{ handle: 'nw', point: { x: x0, y: y0 } }, { handle: 'n', point: { x: mx, y: y0 } }, { handle: 'ne', point: { x: x1, y: y0 } },
+      { handle: 'e', point: { x: x1, y: my } }, { handle: 'se', point: { x: x1, y: y1 } }, { handle: 's', point: { x: mx, y: y1 } },
+      { handle: 'sw', point: { x: x0, y: y1 } }, { handle: 'w', point: { x: x0, y: my } }]
+      .filter(({ handle: h }) => c === 0 || (h === 'n' || h === 's' ? b.width > c : h !== 'e' && h !== 'w' ? true : b.height > c));
+  }
+  /* The handle of `o` nearest `p` within `tol`, or null. */
+  function handleAt(o, p, tol, spacing = 0) {
+    let best = null, near = Math.max(tol, 0);
+    for (const h of handles(o, spacing)) { const d = dist(h.point, p); if (d <= near && (best == null || d < near)) { best = h.handle; near = d; } }
+    return best;
+  }
+  /* Where handle `h` of `o` is. */
+  const handlePoint = (o, h) => { const got = handles(o).find((x) => x.handle === h); return got ? got.point : null; };
+  /* Which handle `h` has become once a resize has turned the box over (a box of negative width or height). */
+  function turned(h, box) {
+    if (!box || h === 'start' || h === 'end') return h;
+    const n = h.includes('n') !== (box.height < 0), w = h.includes('w') !== (box.width < 0);
+    if (h.length === 2) return n ? (w ? 'nw' : 'ne') : (w ? 'sw' : 'se');
+    return h === 'n' || h === 's' ? (n ? 'n' : 's') : (w ? 'w' : 'e');
+  }
+
+  /* `o` moved by `d` ({ x, y }). */
+  function moved(o, d) {
+    if (!d || (!d.x && !d.y)) return o;
+    const by = (p) => ({ ...p, x: p.x + d.x, y: p.y + d.y });
+    if (o.kind === 'stroke') return { ...o, points: o.points.map(by) };
+    if (o.kind === 'line' || o.kind === 'arrow') return { ...o, from: by(o.from), to: by(o.to) };
+    const b = { ...o.bounds, x: o.bounds.x + d.x, y: o.bounds.y + d.y };
+    if (o.kind === 'ink') return { ...o, bounds: b, polygons: o.polygons.map((poly) => poly.map((ring) => ring.map(([x, y]) => [x + d.x, y + d.y]))) };
+    return { ...o, bounds: b };
+  }
+  /* Move `d` of `o` made as much smaller as keeps it inside `surface`, as Codex's Sketch keeps an object it moves: one
+     larger than the canvas way covers it that way; one already partly off the canvas is not pulled back. */
+  function keptIn(o, d, surface) {
+    const r = surface ? bounds(o) : null;
+    if (!r) return d;
+    const a = norm(surface);
+    const axis = (t, at, len, from, room) => {
+      const end = at + len, edge = from + room;
+      return clamp(t, len <= room ? Math.min(from - at, 0) : edge - end, len <= room ? Math.max(edge - end, 0) : from - at);
+    };
+    return { x: axis(d.x, r.x, r.width, a.x, a.width), y: axis(d.y, r.y, r.height, a.y, a.height) };
+  }
+  /* Where a copy of `o` pasted goes from it, `d` ({ x, y }, 12 screen pixels each way): that way, else back the other
+     way, else not at all, on each axis, whichever keeps it inside `surface`. */
+  function pasteShift(o, d, surface) {
+    const r = surface ? bounds(o) : null;
+    if (!r) return d;
+    const s = norm(surface);
+    const axis = (at, len, from, room, by) => { const ok = (v) => at + v >= from && at + len + v <= from + room; return ok(by) ? by : ok(-by) ? -by : 0; };
+    return { x: axis(r.x, r.width, s.x, s.width, d.x), y: axis(r.y, r.height, s.y, s.height, d.y) };
+  }
+
+  /* A pen line of one point, which is a dot: its size is what a resize changes. */
+  const isDot = (o) => o.kind === 'stroke' && !(o.resizeBasis && (o.resizeBasis.x != null || o.resizeBasis.y != null))
+    && o.points.length > 0 && o.points.every((p) => p.x === o.points[0].x && p.y === o.points[0].y);
+  /* The box a resize scales: a pen line's points' (a dot's bounds), a line's or an arrow's two ends', an ink's, a
+     rectangle's or an ellipse's bounds, the other shapes' corners'. */
+  function geomBox(o) {
+    if (o.kind === 'stroke') return isDot(o) ? bounds(o) : boxOfPoints(o.points, 0);
+    if (o.kind === 'line' || o.kind === 'arrow') return boxOfPoints([o.from, o.to], 0);
+    if (o.kind === 'ink' || o.kind === 'rectangle' || o.kind === 'ellipse') return norm(o.bounds);
+    if (isBoxed(o.kind)) return boxOfPoints(shapePoints(o.kind, o.bounds, o), 0);
+    return null;
+  }
+  /*
+   * Box `t` with handle `h` dragged to `p`, as Codex's Sketch scales one: a corner keeps the box's shape, `p` taken along
+   * its diagonal, and a side moves that side alone; past the other side the box turns over (a negative width or height).
+   * `within` holds the moved corner or side.
+   */
+  function scaleBox(t, h, p, within = null) {
+    const w = h.includes('w'), n = h.includes('n');
+    const ax = t.x + (w ? t.width : 0), ay = t.y + (n ? t.height : 0);
+    const l = inside(p, within);
+    if (h.length !== 2 || t.width === 0 || t.height === 0) {
+      const x = w ? l.x : t.x, y = n ? l.y : t.y;
+      return { x, y, width: (h.includes('e') ? l.x : t.x + t.width) - x, height: (h.includes('s') ? l.y : t.y + t.height) - y };
+    }
+    const u = w ? ax - p.x : p.x - ax, v = n ? ay - p.y : p.y - ay;
+    let c = (u * t.width + v * t.height) / (t.width ** 2 + t.height ** 2);
+    if (within) {
+      const fx = w !== c < 0, fy = n !== c < 0;
+      const lx = fx ? ax - within.x : within.x + within.width - ax, ly = fy ? ay - within.y : within.y + within.height - ay;
+      c = Math.sign(c) * Math.min(Math.abs(c), lx / t.width, ly / t.height);
+    }
+    const dx = t.width * c, dy = t.height * c;
+    return { x: w ? ax - dx : ax, y: n ? ay - dy : ay, width: dx, height: dy };
+  }
+  /* The box `o` is scaled to (geomBox's) with handle `h`, which is on its bounds, dragged to `p`; a dot stays round. */
+  function resizeBox(o, h, p, within = null) {
+    const r = geomBox(o), s = bounds(o);
+    if (!r || !s) return null;
+    if (isDot(o)) {
+      const t = scaleBox(s, h, p, null), across = h === 'e' || h === 'w', down = h === 'n' || h === 's';
+      const l = down ? t.height : t.width, u = Math.max(Math.min(s.width, 1), Math.abs(l)), k = l < 0 ? -u : u;
+      return { x: down ? s.x + (s.width - u) / 2 : h.includes('w') ? s.x + s.width - k : s.x,
+        y: across ? s.y + (s.height - u) / 2 : h.includes('n') ? s.y + s.height - k : s.y, width: down ? u : k, height: across ? u : k };
+    }
+    const at = { x: p.x + r.x - s.x + (h.includes('w') ? 0 : r.width - s.width), y: p.y + r.y - s.y + (h.includes('n') ? 0 : r.height - s.height) };
+    return scaleBox(r, h, at, o.kind === 'ink' ? within : o.kind === 'stroke' || !within ? null : inset(within, o.style.width));
+  }
+  /* A pen line scaled from box `was` to `r`: its points move, its width stays; a dot is made larger. A line made flat
+     one way keeps where its points were along that way (resizeBasis), so that it can be made wide again. */
+  function resizeStroke(o, was, r) {
+    if (isDot(o)) {
+      return { ...o, style: { ...o.style, width: o.style.width * Math.abs(r.width) / was.width },
+        points: o.points.map((p) => ({ ...p, x: r.x + r.width / 2, y: r.y + r.height / 2 })) };
+    }
+    const basis = o.resizeBasis || {};
+    const canX = was.width > 0 || basis.x != null, canY = was.height > 0 || basis.y != null;
+    const sx = canX && (r.x !== was.x || r.width !== was.width), sy = canY && (r.y !== was.y || r.height !== was.height);
+    if (!sx && !sy) return o;
+    const at = (axis, p, i) => (axis === 'x'
+      ? (was.width === 0 ? (basis.x && basis.x[i] != null ? basis.x[i] : 0) : (p.x - was.x) / was.width)
+      : (was.height === 0 ? (basis.y && basis.y[i] != null ? basis.y[i] : 0) : (p.y - was.y) / was.height));
+    const fx = o.points.map((p, i) => at('x', p, i)), fy = o.points.map((p, i) => at('y', p, i));
+    const bx = r.width === 0 && canX ? fx : undefined, by = r.height === 0 && canY ? fy : undefined;
+    const out = { ...o, points: o.points.map((p, i) => ({ ...p, x: sx ? r.x + r.width * fx[i] : p.x, y: sy ? r.y + r.height * fy[i] : p.y })) };
+    if (bx || by) out.resizeBasis = { x: bx, y: by }; else delete out.resizeBasis;
+    return out;
+  }
+  /* An ink scaled from box `was` to `r`, turned over where `r` is. */
+  function resizeInk(o, was, r) {
+    const kx = was.width > 0 ? r.width / was.width : 0, ky = was.height > 0 ? r.height / was.height : 0;
+    return { ...o, bounds: norm(r), polygons: o.polygons.map((poly) => poly.map((ring) => ring.map(([x, y]) => [r.x + (x - was.x) * kx, r.y + (y - was.y) * ky]))) };
+  }
+  /*
+   * `o` (not words: sketch-text.js resize) with handle `h` dragged to `p`, as Codex's Sketch resizes an object: a line's
+   * or an arrow's end moves, held in the canvas with its width; a pen line's points or an ink are scaled; a shape's box is
+   * scaled and the shape turned over where it is dragged past its other side. All of it stays inside `surface` and where
+   * `o` already was: past that, as far towards `p` as keeps it there.
+   */
+  function resized(o, h, p, surface = null) {
+    const q = bounds(o);
+    if (!q) return o;
+    const within = surface ? union(norm(surface), q) : null;
+    const two = o.kind === 'line' || o.kind === 'arrow';
+    const apply = (pt) => {
+      if (two) {
+        if (h !== 'start' && h !== 'end') return o;
+        const key = h === 'start' ? 'from' : 'to';
+        const at = inside(pt, within ? inset(within, o.kind === 'arrow' && h === 'end' ? 0 : o.style.width) : null);
+        return at.x === o[key].x && at.y === o[key].y ? o : { ...o, [key]: { x: at.x, y: at.y } };
+      }
+      if (h === 'start' || h === 'end') return o;
+      const was = geomBox(o), r = resizeBox(o, h, pt, within);
+      if (!was || !r || (r.x === was.x && r.y === was.y && r.width === was.width && r.height === was.height)) return o;
+      if (o.kind === 'stroke') return resizeStroke(o, was, r);
+      if (o.kind === 'ink') return resizeInk(o, was, r);
+      const next = { ...o };
+      delete next.flipX;
+      delete next.flipY;
+      if ((o.flipX === true) !== (r.width < 0)) next.flipX = true;
+      if ((o.flipY === true) !== (r.height < 0)) next.flipY = true;
+      next.bounds = boxFor(o.kind, norm(r), next);
+      return next;
+    };
+    const fits = (x) => { const b = within ? bounds(x) : null; return !b || contains(within, b); };
+    const first = apply(p);
+    if (fits(first)) return first;
+    const from = two ? (h === 'start' ? o.from : o.to) : { x: q.x + (h.includes('w') ? 0 : q.width), y: q.y + (h.includes('n') ? 0 : q.height) };
+    let best = o, lo = 0, hi = 1;
+    for (let i = 0; i < 24; i++) {
+      const t = (lo + hi) / 2;
+      const got = apply({ x: from.x + (p.x - from.x) * t, y: from.y + (p.y - from.y) * t });
+      if (fits(got)) { lo = t; best = got; } else hi = t;
+    }
+    return best;
+  }
+  /* The handle `h` of `o` has turned into, dragged to `p`: what the pointer looks like while it drags. */
+  const resizedHandle = (o, h, p) => turned(h, o.kind === 'line' || o.kind === 'arrow' ? null : resizeBox(o, h, p));
+
   /* Whether `p` is inside text object `o`'s box. */
   const onText = (o, p) => !!o && o.kind === 'text' && isIn(p, norm(o.bounds));
 
   return { PEN, ERASER, START_PRESSURE, LEAST_PRESSURE, MIN_STEP, SHAPES, BOXED, LEAST_SHAPE, STAR, HEART, clamp, dist, newId, empty, withObjects, stylusPressure,
     startPressure, nextPressure, widthAt, inside, isIn, pieces, tidy, smooth, bounds, union, meets, documentBounds, polygonsBox, same, finishStroke,
-    isShape, isBoxed, norm, grow, inset, shapePoints, boxFor, constrain, arrowHead, fitArrow, shapeFrom, tooSmall, finishShape, onText };
+    isShape, isBoxed, norm, grow, inset, shapePoints, boxFor, constrain, arrowHead, fitArrow, shapeFrom, tooSmall, finishShape, onText,
+    toSegment, inRing, hits, contains, handles, handleAt, handlePoint, turned, moved, keptIn, pasteShift, isDot, geomBox, scaleBox, resizeBox, resized,
+    resizedHandle };
 }));

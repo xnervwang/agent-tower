@@ -94,9 +94,10 @@ Codex sketch icons
 The icons of Sketch on the chat pages are drawings of the icon table in webview/assets/async/391223.eff55bab8c.js of
 OpenAI's Codex extension for Visual Studio Code (openai.chatgpt, version 26.1215.40051), their 16-unit paths copied
 unchanged: the multicolour scribble that marks Sketch in the "+", "@" and "/" menus (chat/media/sketch.js), and the
-cross, the two U-turn arrows, the check mark, the pen, the text tool's T, the circle and square of Shapes and the
-eraser of the Sketch editor's buttons, and the line, the arrow, the rectangle, the circle, the triangle, the diamond,
-the star and the heart of its menu of shapes (chat/media/sketch-ui.js). Copyright OpenAI.
+cross, the two U-turn arrows, the check mark, the rounded cursor of the select tool, the pen, the text tool's T, the
+circle and square of Shapes and the eraser of the Sketch editor's buttons, and the line, the arrow, the rectangle, the
+circle, the triangle, the diamond, the star and the heart of its menu of shapes (chat/media/sketch-ui.js). Copyright
+OpenAI.
 
 Starlark grammar
 

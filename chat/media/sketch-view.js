@@ -19,6 +19,13 @@
  * Each pointer move takes every point the browser gathered since the last one (getCoalescedEvents), as Codex's
  * editor does, so a fast line keeps its shape; Shift held as it moves keeps a shape square or a line at 45 degrees.
  *
+ * The object picked is marked as Codex's Sketch marks it, over the drawing: a dashed blue box round it (a dashed line
+ * along a line or an arrow) and its handles, small white squares edged in blue, 10 screen pixels across; the box of
+ * words being typed has them too. While an object is dragged it is drawn where it goes, unmarked, and words moved show
+ * the lines they line up on: dashed for a start, a middle or an end, plain with short ends across for an even gap. The
+ * pointer over the select tool's canvas shows what a press does there: a hand over an object, the way a handle drags
+ * over it. A double click on words with the select tool opens them to type in, their words selected.
+ *
  *   create({ editor, surface, size, background, doc, text })   the canvas in element `surface`, `size` { width, height };
  *                                                               `text` lays words out (sketch-text.js layouter)
  *   exportDrawing(doc, { background, padding, text, … })         { kind: 'success', blob, width, height, bounds } or
@@ -114,7 +121,7 @@
     if (o.kind === 'rectangle') { ctx.strokeRect(b.x, b.y, b.width, b.height); return; }
     ctx.beginPath();
     if (o.kind === 'ellipse') ctx.ellipse(b.x + b.width / 2, b.y + b.height / 2, b.width / 2, b.height / 2, 0, 0, 2 * Math.PI);
-    else (D.shapePoints(o.kind, b) || []).forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+    else (D.shapePoints(o.kind, b, o) || []).forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
     ctx.closePath();
     ctx.stroke();
   }
@@ -140,6 +147,57 @@
   }
   let roughLayout = null;
   const layoutOf = (opts) => (opts && opts.text) || (roughLayout = roughLayout || T.rough());
+  /* ---------- what marks the object picked ---------- */
+
+  const MARK = '#2563eb';
+  /* Object `o` marked as picked, `k` screen pixels a unit: its dashed box (or line) and its handles (sketch-doc.js
+     handles), a side's left out on a box no longer than 28 screen pixels that way. */
+  function drawPicked(ctx, o, k) {
+    const b = D.bounds(o);
+    if (!b) return;
+    const lw = 1.5 / k, n = 10 / k;
+    ctx.save();
+    ctx.strokeStyle = MARK;
+    ctx.fillStyle = '#ffffff';
+    ctx.lineWidth = lw;
+    ctx.setLineDash([6 * lw, 4 * lw]);
+    if (o.kind === 'line' || o.kind === 'arrow') segment(ctx, o.from, o.to);
+    else ctx.strokeRect(b.x, b.y, b.width, b.height);
+    ctx.setLineDash([]);
+    for (const { point } of D.handles(o, 28 / k)) { ctx.beginPath(); ctx.rect(point.x - n / 2, point.y - n / 2, n, n); ctx.fill(); ctx.stroke(); }
+    ctx.restore();
+  }
+  /* The lines words being moved line up on (sketch-editor.js snap), `k` screen pixels a unit. */
+  function drawGuides(ctx, guides, k) {
+    if (!guides || !guides.length) return;
+    const lw = 1.25 / k, i = lw / 1.25;
+    ctx.save();
+    ctx.strokeStyle = MARK;
+    ctx.lineWidth = lw;
+    ctx.globalAlpha = 0.72;
+    ctx.lineCap = 'round';
+    ctx.setLineDash([6 * i, 5 * i]);
+    for (const g of guides) {
+      if (g.kind !== 'alignment') continue;
+      ctx.beginPath();
+      if (g.axis === 'x') { ctx.moveTo(g.coordinate, g.start - 6 * i); ctx.lineTo(g.coordinate, g.end + 6 * i); } else { ctx.moveTo(g.start - 6 * i, g.coordinate); ctx.lineTo(g.end + 6 * i, g.coordinate); }
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 0.92;
+    ctx.lineCap = 'butt';
+    ctx.setLineDash([]);
+    const tick = 4 * i;
+    const along = (g, a, b) => { ctx.beginPath(); if (g.axis === 'x') { ctx.moveTo(a, g.coordinate); ctx.lineTo(b, g.coordinate); } else { ctx.moveTo(g.coordinate, a); ctx.lineTo(g.coordinate, b); } ctx.stroke(); };
+    const end = (g, at) => { ctx.beginPath(); if (g.axis === 'x') { ctx.moveTo(at, g.coordinate - tick); ctx.lineTo(at, g.coordinate + tick); } else { ctx.moveTo(g.coordinate - tick, at); ctx.lineTo(g.coordinate + tick, at); } ctx.stroke(); };
+    for (const g of guides) {
+      if (g.kind !== 'equal-gap') continue;
+      const ends = new Set();
+      for (const [a, b] of [[g.firstStart, g.firstEnd], [g.secondStart, g.secondEnd]]) { ends.add(a); ends.add(b); if (Math.abs(b - a) >= tick) along(g, a, b); }
+      for (const at of ends) end(g, at);
+    }
+    ctx.restore();
+  }
+
   function drawObject(ctx, o, opts) {
     ctx.save();
     try {
@@ -149,8 +207,14 @@
       else if (o.kind === 'text') drawText(ctx, o, layoutOf(opts));
     } finally { ctx.restore(); }
   }
-  /* Every object of `doc` but the one `skip` names (words being typed again). */
-  const drawAll = (ctx, doc, opts) => { for (const o of doc.objects) if (!opts || o.id !== opts.skip) drawObject(ctx, o, opts); };
+  /* Every object of `doc` but the one `skip` names (words being typed again), the one `swap` names ({ id, object }, an
+     object being moved or resized) drawn as it is going to be. */
+  const drawAll = (ctx, doc, opts) => {
+    for (const o of doc.objects) {
+      if (opts && o.id === opts.skip) continue;
+      drawObject(ctx, opts && opts.swap && o.id === opts.swap.id ? opts.swap.object : o, opts);
+    }
+  };
   /* The eraser's path cut out of what is drawn under it. */
   function cutOut(ctx, points, width) {
     ctx.save();
@@ -238,6 +302,8 @@
     /* The canvas is what the keyboard lands on in the editor, as Codex's is an application for a screen reader. */
     base.setAttribute('role', 'application');
     base.setAttribute('aria-label', label);
+    /* The keys it takes, as Codex's canvas lists them. */
+    base.setAttribute('aria-keyshortcuts', 'Meta+C Control+C Meta+V Control+V Meta+Z Control+Z Meta+Shift+Z Control+Shift+Z Control+Y Enter Space Delete Escape ArrowUp ArrowDown ArrowLeft ArrowRight');
     base.tabIndex = 0;
     const box = { x: 0, y: 0, width: size.width, height: size.height };
     for (const c of [base, over]) {
@@ -257,6 +323,7 @@
       const fw = frame.clientWidth, fh = frame.clientHeight;
       if (!(fw > 0) || !(fh > 0)) return;
       scale = Math.min(fw / size.width, fh / size.height);
+      editor.setSurface(box, scale);
       Object.assign(surface.style, { width: `${size.width * scale}px`, height: `${size.height * scale}px`,
         left: `${(fw - size.width * scale) / 2}px`, top: `${(fh - size.height * scale) / 2}px` });
       const t = editor.getSnapshot().textEdit;
@@ -266,6 +333,8 @@
     let hover = null;
     let frame = 0;
     let erasedBase = null;
+    /* The drawing is drawn again in the next frame: an object being moved or resized is drawn where it goes. */
+    let baseDue = false;
     /* The words being typed again are left off the canvas: the field shows them. */
     const skipOf = (s) => (s.textEdit && !s.readOnly ? s.textEdit.objectId : null);
     function paintBase() {
@@ -273,10 +342,12 @@
       bctx.setTransform(1, 0, 0, 1, 0, 0);
       bctx.clearRect(0, 0, base.width, base.height);
       bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawAll(bctx, s.document, { text: L, skip: skipOf(s) });
+      const g = s.gesture;
+      drawAll(bctx, s.document, { text: L, skip: skipOf(s), swap: g && g.preview ? { id: g.id, object: g.preview } : null });
     }
     function paintOver() {
       frame = 0;
+      if (baseDue) { baseDue = false; paintBase(); }
       const s = editor.getSnapshot();
       octx.setTransform(1, 0, 0, 1, 0, 0);
       octx.clearRect(0, 0, over.width, over.height);
@@ -295,15 +366,12 @@
         cutOut(bctx, g.points, g.style.width);
         for (const o of s.document.objects) if (o.kind === 'text') drawObject(bctx, o, { text: L });
       }
-      /* The box of the words being typed, dashed, as Codex's Sketch marks it. */
-      if (s.textEdit && !s.readOnly) {
-        const b = D.norm(s.textEdit.bounds), lw = 1.5 / scale;
-        octx.save();
-        octx.strokeStyle = '#2563eb';
-        octx.lineWidth = lw;
-        octx.setLineDash([6 * lw, 4 * lw]);
-        octx.strokeRect(b.x, b.y, b.width, b.height);
-        octx.restore();
+      if (g && g.guides.length) drawGuides(octx, g.guides, scale);
+      /* The box of the words being typed, and the object picked, marked as Codex's Sketch marks them; an object being
+         moved or resized (but words, whose size changes with their box) is not marked until it is let go. */
+      if (s.textEdit && !s.readOnly) drawPicked(octx, { kind: 'text', text: s.textEdit.text, bounds: s.textEdit.bounds, style: s.textEdit.style }, scale);
+      else if (s.selection && !(g && (g.kind === 'move' || (g.kind === 'resize' && s.selection.kind !== 'text')))) {
+        drawPicked(octx, g && g.kind === 'resize' && g.preview ? g.preview : s.selection, scale);
       }
       const ring = s.activeTool === 'eraser' && !s.readOnly && hover ? hover : null;
       if (ring) {
@@ -337,27 +405,39 @@
         onDone: ({ focusCanvas }) => { editor.commitText(); if (focusCanvas) base.focus({ preventScroll: true }); } });
       fieldKey = t.key;
       field.update(t, scale);
-      field.focus();
+      field.focus(t.selectAll);
     }
-    const cursorOf = (s) => (s.readOnly ? 'default' : s.activeTool === 'eraser' ? 'none' : s.activeTool === 'text' ? 'text' : 'crosshair');
+    /* What the pointer looks like over the canvas: what a press of the select tool does where it is (sketch-editor.js
+       cursorAt), or the tool's own. */
+    let hoverType = 'mouse';
+    function cursorOf(s) {
+      if (s.readOnly) return 'default';
+      const c = editor.cursorAt(hover, hoverType);
+      if (c) return c;
+      return s.activeTool === 'eraser' ? 'none' : s.activeTool === 'text' ? 'text' : s.activeTool === 'select' ? 'default' : 'crosshair';
+    }
 
     let lastDoc = null;
     let lastSkip = null;
     let wasErasing = false;
+    let hadPreview = false;
     const off = editor.subscribe(() => {
       const s = editor.getSnapshot();
       const erasingNow = !!(s.gesture && s.gesture.tool === 'eraser') || s.erasing;
-      if (s.document !== lastDoc || skipOf(s) !== lastSkip || (wasErasing && !erasingNow)) {
+      const preview = !!(s.gesture && s.gesture.preview);
+      if (s.document !== lastDoc || skipOf(s) !== lastSkip || (wasErasing && !erasingNow) || (hadPreview && !preview)) {
         lastDoc = s.document;
         lastSkip = skipOf(s);
-        if (!erasingNow || !s.erasing) { erasedBase = null; paintBase(); }
-      }
+        if (!erasingNow || !s.erasing) { erasedBase = null; baseDue = false; paintBase(); }
+      } else if (preview) baseDue = true;
+      hadPreview = preview;
       wasErasing = erasingNow;
       base.style.cursor = cursorOf(s);
       syncText(s);
       soon();
     });
     lastDoc = editor.getSnapshot().document;
+    editor.setSurface(box, scale);
     paintBase();
     base.style.cursor = cursorOf(editor.getSnapshot());
 
@@ -366,34 +446,59 @@
       const r = base.getBoundingClientRect();
       const k = r.width > 0 ? size.width / r.width : 1;
       return { pointerId: e.pointerId, x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k, client: { x: e.clientX, y: e.clientY },
-        time: Number.isFinite(e.timeStamp) ? e.timeStamp : null, pointerType: e.pointerType || 'mouse', pressure: e.pressure, shiftKey: e.shiftKey === true };
+        time: Number.isFinite(e.timeStamp) ? e.timeStamp : null, pointerType: e.pointerType || 'mouse', pressure: e.pressure, shiftKey: e.shiftKey === true,
+        altKey: e.altKey === true };
     }
     const listeners = [];
     const on = (t, ev, fn, o) => { t.addEventListener(ev, fn, o); listeners.push(() => t.removeEventListener(ev, fn, o)); };
-    on(base, 'pointerdown', (e) => {
+    const capture = (id) => { try { base.setPointerCapture(id); } catch (_) { /* the pointer went already */ } };
+    /* A press on the canvas, or on the box of words being typed round their field. While words are typed it puts them on
+       the canvas (the select tool picked then) and goes on as a press of that tool, as one in Codex's Sketch does, but on
+       a handle of an empty new box, which resizes it, the field keeping the focus. */
+    function press(e) {
       if (e.button !== 0 && e.pointerType === 'mouse') return;
-      /* A press while words are typed puts them on the canvas, and only that, as one in Codex's Sketch ends typing. */
       const s = editor.getSnapshot();
-      if (s.textEdit && !s.readOnly) { e.preventDefault(); editor.commitText(); base.focus({ preventScroll: true }); return; }
+      if (s.textEdit && !s.readOnly) {
+        e.preventDefault();
+        const got = editor.down(at(e), box, scale);
+        const g = editor.getSnapshot().gesture;
+        if (g && g.kind === 'draft') { capture(e.pointerId); return; }
+        if (got !== 'text') base.focus({ preventScroll: true });
+        if (got && got !== 'text' && got !== 'picked') capture(e.pointerId);
+        return;
+      }
       base.focus({ preventScroll: true });
       const got = editor.down(at(e), box, scale);
       if (!got) return;
       e.preventDefault();
-      if (got === 'text') return;
-      try { base.setPointerCapture(e.pointerId); } catch (_) { /* the pointer went already */ }
-    });
+      if (got === 'text' || got === 'picked') return;
+      capture(e.pointerId);
+    }
+    on(base, 'pointerdown', press);
+    on(words, 'pointerdown', (e) => { if (!(e.target && typeof e.target.closest === 'function' && e.target.closest('textarea'))) press(e); });
     on(base, 'pointermove', (e) => {
       hover = e.pointerType === 'touch' ? null : at(e);
+      hoverType = e.pointerType || 'mouse';
       const s = editor.getSnapshot();
-      if (!s.hasActiveGesture) { if (s.activeTool === 'eraser') soon(); return; }
+      if (!s.hasActiveGesture) { base.style.cursor = cursorOf(s); if (s.activeTool === 'eraser') soon(); return; }
       const list = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
       for (const c of list.length ? list : [e]) editor.move({ ...at(c), pointerId: e.pointerId });
     });
-    const lift = (e) => { if (editor.up(e.pointerId)) e.preventDefault(); };
+    /* A double click on words with the select tool opens them to type in, all their words selected. */
+    on(base, 'dblclick', (e) => {
+      const s = editor.getSnapshot();
+      if (s.readOnly || s.hasActiveGesture || s.textEdit || s.activeTool !== 'select') return;
+      const o = editor.targetAt(at(e));
+      if (!o || o.kind !== 'text') return;
+      e.preventDefault();
+      editor.select(o.id);
+      editor.editPicked({ selectAll: true });
+    });
+    const lift = (e) => { if (editor.up(e.pointerId, at(e))) e.preventDefault(); };
     on(base, 'pointerup', lift);
     on(base, 'lostpointercapture', (e) => editor.up(e.pointerId));
     on(base, 'pointercancel', () => editor.cancel());
-    on(base, 'pointerleave', () => { hover = null; soon(); });
+    on(base, 'pointerleave', () => { hover = null; base.style.cursor = cursorOf(editor.getSnapshot()); soon(); });
     on(base, 'contextmenu', (e) => e.preventDefault());
 
     /* Where a box of the drawing (its units) is on the screen, for the attached picture's flight from it. */
@@ -414,5 +519,5 @@
     return { canvas: base, fit, screenRect, destroy, textField: () => (field ? field.field : null), get scale() { return scale; } };
   }
 
-  return { drawObject, drawAll, drawShape, pictureScale, inkedBox, exportDrawing, create };
+  return { drawObject, drawAll, drawShape, drawPicked, drawGuides, pictureScale, inkedBox, exportDrawing, create };
 }));

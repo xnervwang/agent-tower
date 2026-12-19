@@ -93,9 +93,11 @@ test('the text tool\'s press opens a box at its size and colour; the words go on
   assert.deepEqual([t.text, t.style.size, t.style.color, t.objectId], ['', 24, '#2563eb', null]);
   assert.equal(e.setText('Hello'), 'Hello');
   assert.equal(e.isEmpty(), false, 'words being typed are a drawing to attach');
-  assert.equal(click(e, 300, 250), 'text', 'a press elsewhere puts them on the canvas, and only that');
+  assert.equal(click(e, 300, 250), true, 'a press elsewhere puts them on the canvas and goes on as a press of the select tool');
   assert.equal(e.getSnapshot().textEdit, null);
   assert.deepEqual(texts(e), ['Hello']);
+  assert.deepEqual([e.getSnapshot().activeTool, e.getSnapshot().selectionId], ['select', null], 'the select tool is picked, and the press on nothing let the words go');
+  e.setTool('text');
   click(e, 300, 250);
   e.commitText();
   assert.deepEqual(texts(e), ['Hello'], 'a box left empty is not kept');
@@ -103,24 +105,62 @@ test('the text tool\'s press opens a box at its size and colour; the words go on
   assert.deepEqual(texts(e), []);
 });
 
-test('a press on words opens them again; taking all of them out takes them off the canvas', () => {
+test('words put on the canvas are picked with the select tool; the text tool\'s press on their letters picks them, Enter opens them again', () => {
   const e = editor();
   e.setTool('text');
   click(e, 100, 100);
   e.setText('Hello');
   e.commitText();
   const [o] = e.getSnapshot().document.objects;
-  click(e, o.bounds.x + 5, o.bounds.y + 5);
+  assert.deepEqual([e.getSnapshot().activeTool, e.getSnapshot().selectionId], ['select', o.id]);
+  e.setTool('text');
+  assert.equal(e.getSnapshot().selectionId, null, 'another tool lets the words go');
+  assert.equal(click(e, o.bounds.x + T.PADDING + 10, o.bounds.y + T.PADDING + 15), 'picked');
+  assert.deepEqual([e.getSnapshot().activeTool, e.getSnapshot().selectionId, e.getSnapshot().textEdit], ['select', o.id, null]);
+  assert.equal(e.editPicked(), true);
   assert.equal(e.getSnapshot().textEdit.objectId, o.id);
   e.commitText();
   assert.equal(e.getSnapshot().canRedo, false);
   e.undo();
   assert.deepEqual(texts(e), [], 'opening them and changing nothing added no step');
   e.redo();
-  click(e, o.bounds.x + 5, o.bounds.y + 5);
+  assert.equal(e.getSnapshot().selectionId, o.id, 'Redo picks them again');
+  e.editPicked({ selectAll: true });
+  assert.equal(e.getSnapshot().textEdit.selectAll, true);
   e.setText('');
   e.commitText();
-  assert.deepEqual(texts(e), []);
+  assert.deepEqual([texts(e), e.getSnapshot().selectionId], [[], null], 'taking all of them out takes them off the canvas, and nothing is picked');
+});
+
+test('the text tool\'s press in the empty part of a text\'s box, away from its letters, opens a box of its own', () => {
+  const e = editor();
+  e.setTool('text');
+  click(e, 100, 100);
+  e.setText('Hi');
+  e.commitText();
+  const [o] = e.getSnapshot().document.objects;
+  e.setTool('text');
+  assert.equal(click(e, o.bounds.x + 200, o.bounds.y + T.PADDING + 15), 'text');
+  assert.equal(e.getSnapshot().textEdit.objectId, null);
+});
+
+test('an empty new box\'s handles resize it and its text size; Esc on the drag puts it back', () => {
+  const e = editor();
+  e.setTool('text');
+  click(e, 100, 100);
+  const t0 = e.getSnapshot().textEdit;
+  const se = { x: t0.bounds.x + t0.bounds.width, y: t0.bounds.y + t0.bounds.height };
+  assert.equal(e.down({ pointerId: 2, x: se.x, y: se.y }, BOX), true);
+  assert.equal(e.getSnapshot().gesture.kind, 'draft');
+  e.move({ pointerId: 2, x: se.x + 120, y: se.y + 60 });
+  const t1 = e.getSnapshot().textEdit;
+  assert.ok(t1 && t1.style.size > 24 && e.getSnapshot().textSizePx > 24, JSON.stringify(t1 && t1.style));
+  e.up(2);
+  assert.ok(e.getSnapshot().textEdit, 'the box stays open to type in');
+  e.down({ pointerId: 3, x: t1.bounds.x + t1.bounds.width, y: t1.bounds.y + t1.bounds.height }, BOX);
+  e.move({ pointerId: 3, x: 390, y: 290 });
+  e.cancel();
+  assert.deepEqual(e.getSnapshot().textEdit.style.size, t1.style.size);
 });
 
 test('an input method\'s words are taken whole while it composes, and made to fit against the words before it once done', () => {
@@ -152,6 +192,7 @@ test('the colour and the text size picked while typing are the words\' own; anot
   assert.equal(e.getSnapshot().canUndo, true);
   assert.equal(e.undo(), true, 'Undo puts the words on the canvas and takes that step back');
   assert.deepEqual(texts(e), ['Hi']);
+  e.setTool('text');
   click(e, 100, 200);
   e.setText('Later');
   e.setReadOnly(true);

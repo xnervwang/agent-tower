@@ -87,7 +87,7 @@
       const rx = b.width / 2, ry = b.height / 2;
       const n = Math.max(32, Math.ceil(Math.PI * (rx + ry) / 2));
       pts = Array.from({ length: n }, (_, i) => ({ x: b.x + rx + rx * Math.cos(2 * Math.PI * i / n), y: b.y + ry + ry * Math.sin(2 * Math.PI * i / n) }));
-    } else pts = D.shapePoints(o.kind, b) || [];
+    } else pts = D.shapePoints(o.kind, b, o) || [];
     return pts.length ? [...pts, pts[0]] : pts;
   }
   /* An object's area: a line's band as it is drawn (its smoothed points, sketch-doc.js smooth), a shape's outline's band,

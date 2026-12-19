@@ -10,21 +10,30 @@
  * In a page at least 640 pixels wide when it opens it is a square box in the middle of the page; in a narrower one, as
  * a sidebar's page mostly is, a drawer from the bottom 70% of the view high, which closes when it is pressed on its own
  * edge, above or below the canvas, and dragged down past half its height (or flicked down), as Codex's does.
- * Which one is decided once, as it opens. Over the canvas: × at the top left, the tools in the middle (the pen, the
- * text, the shapes and the eraser; the drawer has no text, as Codex's has none), Undo and Redo at the top right (the
- * drawer has no Redo, as Codex's has none), the width slider at the left, and along the bottom the colours, a custom
- * colour first, and Attach sketch. In the drawer the tools hide while a line is drawn.
+ * Which one is decided once, as it opens. Over the canvas: × at the top left, the tools in the middle (select, the pen,
+ * the text, the shapes and the eraser; the drawer has no select and no text, as Codex's has none), Undo and Redo at the
+ * top right (the drawer has no Redo, as Codex's has none), the width slider at the left, and along the bottom the
+ * colours, a custom colour first, and Attach sketch. In the drawer the tools hide while a line is drawn.
  *
  * Shapes opens a menu of the eight shapes under it, four by two, as Codex's does; picking one makes it the tool and
  * closes the menu. Opened from the keyboard the focus goes into it, and Esc closes it, not the editor, and gives the
  * focus back to Shapes; a press anywhere else closes it too, and one on the canvas does nothing more.
  *
  * The width slider is the stroke width of the pen and the shapes (2–48), the text size of the text tool (8–128) and the
- * eraser's size (4–96), as Codex's Sketch has them. While words are typed the slider and the colours are theirs, and
- * using them leaves the words open to type in (data-sketch-keep-text, media/sketch-text.js overlay).
+ * eraser's size (4–96), as Codex's Sketch has them. While words are typed the slider is theirs, and using it leaves the
+ * words open to type in (data-sketch-keep-text, media/sketch-text.js overlay); a colour picked while they are typed puts
+ * them on the canvas first, picked, and is then theirs, as Codex's does. While an object is picked the slider is its
+ * width (or its words' size), one drag of it one step, and the colours its colour; what the eraser left of a line has
+ * no width to change, and the slider is off over it with Codex's words for why.
+ *
+ * On the canvas with the select tool, as in Codex's: the arrow keys move the object picked a pixel, ten with Shift, a
+ * run of them one step; Delete and Backspace take it away; Enter opens picked words to type in; Esc lets it go. Copy
+ * and Paste, which VS Code gives the page as its own copy and paste, copy the object picked (and a text's words as plain
+ * text) and paste a copy of it 12 pixels off, picked; a paste of anything else than what the box copied is left alone.
  *
  * Closing a box that holds a drawing, or while a line is being drawn, first asks "Discard changes?" (Keep editing,
- * Discard changes); × , Esc and a click outside the box close it. Esc first stops a line being drawn. Attach sketch is
+ * Discard changes); × , Esc and a click outside the box close it. Esc first stops a line being drawn; on the canvas it
+ * then turns the text tool back to select, and then lets the object picked go. Attach sketch is
  * off while the canvas is empty, and while the page cannot take the picture (a request waiting for its answer, a model
  * that takes no images: `offered()`), when the canvas is read-only too; the page's messages are looked at for that while
  * the box is open, and only then. Attaching exports the drawing (sketch-view.js exportDrawing) on the canvas's colour,
@@ -49,7 +58,8 @@
   const WORDS = Object.freeze({
     title: 'Sketch editor', canvas: 'Sketch canvas', close: 'Close sketch editor', undo: 'Undo', redo: 'Redo', done: 'Attach sketch',
     saving: 'Saving sketch', tools: 'Drawing tools', colors: 'Ink color', pen: 'Pen', eraser: 'Eraser', strokeWidth: 'Stroke width',
-    eraserSize: 'Eraser size', customColor: 'Choose a custom color', selected: 'Selected', notSelected: 'Not selected',
+    eraserSize: 'Eraser size', customColor: 'Choose a custom color', selected: 'Selected', notSelected: 'Not selected', select: 'Select',
+    widthLocked: 'Width cannot be changed after partial erasing. Use the selection handles to resize.',
     discardTitle: 'Discard changes?', discardText: 'Your changes won\u2019t be saved', keep: 'Keep editing', discard: 'Discard changes',
     text: 'Text', shapes: 'Shapes', textSize: 'Text size', line: 'Line', arrow: 'Arrow', rectangle: 'Rectangle', ellipse: 'Ellipse',
     triangle: 'Triangle', diamond: 'Diamond', star: 'Star', heart: 'Heart',
@@ -77,13 +87,21 @@
   const SQUARE_TOOLS = Object.freeze(['select', 'pen', 'text', 'shapes', 'eraser']);
   const SHEET_TOOLS = Object.freeze(['pen', 'shapes', 'eraser']);
   const toolsOf = (sheet) => (sheet ? SHEET_TOOLS : SQUARE_TOOLS).filter((t) => (t === 'shapes' ? D.SHAPES.every((k) => Ed.TOOLS.includes(k)) : Ed.TOOLS.includes(t)));
-  /* What the width slider sets for snapshot `s` of the editor: its range, its value, its name, and which of the three. */
+  /* What the width slider sets for snapshot `s` of the editor: its range, its value, its name, which of the three, and
+     whether it is off over an ink picked (`locked`). With an object picked it is the object's width or its words' size,
+     with words typed their size. */
   function sliderOf(s) {
-    const kind = s.activeTool === 'eraser' ? 'eraser' : s.activeTool === 'text' ? 'text' : 'stroke';
-    const value = kind === 'eraser' ? s.eraserSizePx : kind === 'text' ? s.textSizePx : s.drawingWidthPx;
-    const r = Ed.widthRange(s.activeTool, value);
-    return { min: r.min, max: r.max, value, kind, label: kind === 'eraser' ? WORDS.eraserSize : kind === 'text' ? WORDS.textSize : WORDS.strokeWidth };
+    const o = s.activeTool === 'eraser' ? null : s.selection || null;
+    const kind = s.activeTool === 'eraser' ? 'eraser' : s.activeTool === 'text' || s.textEdit || (o && o.kind === 'text') ? 'text' : 'stroke';
+    let value = kind === 'eraser' ? s.eraserSizePx : kind === 'text' ? s.textSizePx : s.drawingWidthPx;
+    if (s.textEdit && Number.isFinite(s.scale)) value = s.textEdit.style.size * s.scale;
+    else if (o && s.selectionWidthPx != null) value = s.selectionWidthPx;
+    const r = Ed.widthRange(kind === 'eraser' ? 'eraser' : kind === 'text' ? 'text' : 'pen', value);
+    return { min: r.min, max: r.max, value, kind, label: kind === 'eraser' ? WORDS.eraserSize : kind === 'text' ? WORDS.textSize : WORDS.strokeWidth,
+      locked: !!o && o.kind === 'ink' };
   }
+  /* The type the box's copy of an object is put on the clipboard under. */
+  const CLIP = 'application/x-agent-tower-sketch-object';
   /* The page's words for why it did not take the sketch, from what `attach` gave; '' once it took it. */
   const refusalOf = (r) => (r && typeof r === 'object' && typeof r.refused === 'string' ? r.refused : '');
   /* What key event `e` asks the box for: 'undo', 'redo', or 'keep' for a key the message box would act on. */
@@ -100,9 +118,10 @@
   /* Whether `t` takes typed keys itself (Undo there is its own), a colour or range input aside. */
   const typesIn = (t) => !!t && (t.isContentEditable || (typeof t.matches === 'function' && t.matches('textarea, select, input:not([type="color"]):not([type="range"])')));
 
-  /* The icons of Codex's Sketch editor (ThirdPartyNotices.txt), 16 units: its buttons', its tools', Shapes' and each
-     shape's in the menu (the ellipse's is Codex's circle). */
+  /* The icons of Codex's Sketch editor (ThirdPartyNotices.txt), 16 units: its buttons', its tools' (select's is Codex's
+     rounded cursor), Shapes' and each shape's in the menu (the ellipse's is Codex's circle). */
   const ICONS = Object.freeze({
+    select: '<path fill="none" d="M7.5054 12.44927C7.12667 13.26073 5.95423 13.20367 5.65619 12.3592L2.69589 3.97171C2.41623 3.17931 3.17931 2.41623 3.97171 2.69589L12.3592 5.65619C13.20367 5.95423 13.26073 7.12667 12.44927 7.5054L9.40793 8.92467C9.19507 9.024 9.024 9.19507 8.92467 9.40793L7.5054 12.44927Z" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />',
     close: '<path d="M11.875 3.375c0.2125-0.2 0.5375-0.2 0.75 0 0.2 0.2125 0.2 0.5375 0 0.75l-3.8875 3.875 3.8875 3.875c0.2 0.2125 0.2 0.5375 0 0.75-0.2125 0.2-0.5375 0.2-0.75 0l-3.875-3.8875-3.875 3.8875c-0.2125 0.2-0.5375 0.2-0.75 0-0.2-0.2125-0.2-0.5375 0-0.75l3.8875-3.875-3.8875-3.875c-0.2-0.2125-0.2-0.5375 0-0.75 0.2125-0.2 0.5375-0.2 0.75 0l3.875 3.8875 3.875-3.8875z" fill="currentColor"/>',
     undo: '<path d="M4.9625 2.3c0.2125-0.2125 0.5375-0.2125 0.75 0 0.2 0.2 0.2 0.5375 0 0.7375l-1.825 1.825h5.45c2.4875 0 4.525 2 4.525 4.4875 0 2.5-2.0375 4.5125-4.525 4.5125h-2.7c-0.2875 0-0.525-0.2375-0.525-0.525 0-0.2875 0.2375-0.525 0.525-0.525h2.7c1.9125 0 3.475-1.55 3.475-3.4625 0-1.9-1.5625-3.4375-3.475-3.4375h-5.35l1.725 1.7125c0.2 0.2125 0.2 0.5375 0 0.75-0.2125 0.2-0.5375 0.2-0.75 0l-2.4875-2.5c-0.3-0.3-0.3-0.7875 0-1.0875l2.4875-2.4875z" fill="currentColor"/>',
     redo: '<path d="M10.1875 2.35c0.2-0.2125 0.5375-0.2125 0.7375 0l2.4875 2.475c0.3375 0.3375 0.3375 0.8875 0 1.225l-2.4875 2.475c-0.2 0.2125-0.5375 0.2125-0.7375 0-0.2-0.2-0.2-0.5375 0-0.7375l1.825-1.825h-5.375c-1.875 0-3.3875 1.525-3.3875 3.4125 0 1.8625 1.5125 3.3875 3.3875 3.3875h2.9375c0.2875 0 0.525 0.225 0.525 0.525 0 0.2875-0.2375 0.525-0.525 0.525h-2.9375c-2.45 0-4.4375-2-4.4375-4.4375 0-2.45 1.975-4.4625 4.4375-4.4625h5.375l-1.825-1.825c-0.2-0.2-0.2-0.5375 0-0.7375z" fill="currentColor"/>',
@@ -163,7 +182,8 @@
     const still = media('(prefers-reduced-motion: reduce)');
     const family = (() => { try { return win.getComputedStyle(page.body).fontFamily || 'sans-serif'; } catch (_) { return 'sans-serif'; } })();
     const words = T.layouter({ page, family });
-    const editor = Ed.create({ color: dark ? '#ffffff' : '#000000', text: words });
+    /* The drawer, which has no select tool, keeps a shape's tool once it is drawn, as Codex's does. */
+    const editor = Ed.create({ color: dark ? '#ffffff' : '#000000', text: words, selectAfter: !sheet });
     const holdFn = typeof holdDialog === 'function' ? holdDialog : hold;
     const make = (tag, cls, text) => { const e = page.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
     /* A button that leaves the focus where it is when pressed with the pointer, as Codex's editor's buttons do. */
@@ -313,10 +333,14 @@
     let asking = null;
     let release = () => {};
 
-    function pick(c) {
+    /* A colour picked, as Codex's takes one: words being typed go on the canvas first, picked; the object picked takes
+       it, a go of the colour picker one step (`group`); the eraser, or select with nothing picked, turns into the pen. */
+    function pick(c, group = null) {
       if (editor.getSnapshot().readOnly) return;
-      editor.setColor(c);
-      if (editor.getSnapshot().activeTool === 'eraser') editor.setTool('pen');
+      if (editor.getSnapshot().textEdit) { editor.commitText(); view.canvas.focus({ preventScroll: true }); }
+      editor.setColor(c, { group });
+      const s = editor.getSnapshot();
+      if (s.activeTool === 'eraser' || (s.activeTool === 'select' && !s.selection)) editor.setTool('pen');
     }
 
     /* Where the menu goes: under Shapes, its middle under Shapes' middle, 10 pixels inside the box's edges. */
@@ -355,8 +379,10 @@
       closeMenu();
     };
     page.addEventListener('pointerdown', outside, true);
-    customInput.addEventListener('click', () => pick(customInput.value));
-    customInput.addEventListener('input', () => pick(customInput.value));
+    /* A go of the colour picker, from the click that opens it: its changes to the object picked undo at once. */
+    let colorGo = null;
+    customInput.addEventListener('click', () => { colorGo = idOf('color'); pick(customInput.value, colorGo); });
+    customInput.addEventListener('input', () => pick(customInput.value, colorGo));
 
     /* ---- the width slider ---- */
     let dragging = false, hovered = false, keyed = false, hinting = !still;
@@ -367,15 +393,31 @@
       const r = slider.getBoundingClientRect();
       const run = Math.max(1, r.height - 32);
       const f = D.clamp(1 - (y - r.top - 16) / run, 0, 1);
-      const sl = sliderOf(editor.getSnapshot());
+      const sl = rangeNow(editor.getSnapshot());
       return Math.round(sl.min + f * (sl.max - sl.min));
     };
+    /* The slider's range while one object is picked, which keeps what it has grown to for that object. */
+    let held = null;
+    const rangeNow = (s) => {
+      const sl = sliderOf(s);
+      const id = sl.kind === 'eraser' ? null : s.textEdit ? `t${s.textEdit.key}` : s.selectionId;
+      if (id == null) { held = null; return sl; }
+      const keep = held && held.id === id;
+      held = { id, min: keep ? Math.min(held.min, sl.min) : sl.min, max: keep ? Math.max(held.max, sl.max) : sl.max };
+      return { ...sl, min: held.min, max: held.max };
+    };
+    /* One drag of the slider, which changes the object picked as one step. */
+    let sliderGo = null;
     const setValue = (v) => {
       const s = editor.getSnapshot();
       if (s.readOnly) return;
-      const sl = sliderOf(s);
+      const sl = rangeNow(s);
+      if (sl.locked) return;
       const w = D.clamp(Math.round(v), sl.min, sl.max);
-      if (sl.kind === 'eraser') editor.setEraserSize(w); else if (sl.kind === 'text') editor.setTextSize(w); else editor.setWidth(w);
+      if (sl.kind === 'eraser') editor.setEraserSize(w);
+      else if (s.textEdit) editor.setTextSize(w);
+      else if (s.selection) editor.setPickedSize(w, { group: sliderGo });
+      else if (sl.kind === 'text') editor.setTextSize(w); else editor.setWidth(w);
     };
     /* The field words were being typed in when the slider was pressed, which has the focus again once it is let go, as
        Codex's slider gives it back. */
@@ -388,6 +430,7 @@
       slider.focus({ preventScroll: true });
       keyed = false;
       dragging = true;
+      sliderGo = idOf('width');
       try { slider.setPointerCapture(e.pointerId); } catch (_) { /* the pointer went already */ }
       setValue(valueAt(e.clientY));
       expand();
@@ -400,6 +443,7 @@
     });
     const stopDrag = () => {
       dragging = false;
+      sliderGo = null;
       const field = typing;
       typing = null;
       if (field && field.isConnected && slider.contains(page.activeElement)) field.focus({ preventScroll: true });
@@ -413,7 +457,7 @@
     slider.addEventListener('blur', () => { keyed = false; expand(); });
     slider.addEventListener('keydown', (e) => {
       if (sliderOff() || e.altKey || e.ctrlKey || e.metaKey) return;
-      const sl = sliderOf(editor.getSnapshot());
+      const sl = rangeNow(editor.getSnapshot());
       const steps = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 };
       let v = null;
       if (Object.prototype.hasOwnProperty.call(steps, e.key)) v = sl.value + steps[e.key] * (e.shiftKey ? 10 : 1);
@@ -438,12 +482,14 @@
       if (redo) redo.disabled = off || !s.canRedo;
       /* The drawer's tools step aside while a line is drawn, as Codex's do. */
       tools.hidden = sheet && s.hasActiveGesture;
-      const sl = sliderOf(s);
+      const sl = rangeNow(s);
       slider.setAttribute('aria-label', sl.label);
       slider.setAttribute('aria-valuemin', String(sl.min));
       slider.setAttribute('aria-valuemax', String(sl.max));
-      slider.setAttribute('aria-valuenow', String(sl.value));
-      slider.setAttribute('aria-disabled', String(off));
+      slider.setAttribute('aria-valuenow', String(Math.round(sl.value)));
+      slider.setAttribute('aria-disabled', String(off || sl.locked));
+      /* Over an ink picked, Codex's words for why its width is not there to change. */
+      if (sl.locked) slider.title = WORDS.widthLocked; else slider.removeAttribute('title');
       slider.style.setProperty('--at', String(sl.max > sl.min ? (sl.value - sl.min) / (sl.max - sl.min) : 0));
       expand();
       const color = s.style.color.toLowerCase();
@@ -474,6 +520,9 @@
       win.clearTimeout(hintTimer);
       win.removeEventListener('message', recheck);
       page.removeEventListener('pointerdown', outside, true);
+      page.removeEventListener('copy', onCopy);
+      page.removeEventListener('cut', onCut);
+      page.removeEventListener('paste', onPaste);
       words.dispose();
       if (sizes) sizes.disconnect();
       view.destroy();
@@ -495,6 +544,10 @@
       const s = editor.getSnapshot();
       if (s.textEdit) { editor.commitText(); view.canvas.focus({ preventScroll: true }); return; }
       if (s.hasActiveGesture) { editor.cancel(); return; }
+      /* On the canvas, as Codex's: the text tool turns back to select, then the object picked is let go. */
+      const onCanvas = surface.contains(page.activeElement);
+      if (onCanvas && s.activeTool === 'text') { editor.setTool('select'); return; }
+      if (onCanvas && s.selection) { editor.clearSelection(); return; }
       requestClose();
     }
     function askDiscard() {
@@ -551,6 +604,58 @@
       if (editor.getSnapshot().readOnly) return;
       if (k === 'undo') editor.undo(); else editor.redo();
     });
+
+    /* ---- the keys of the canvas: the object picked, as Codex's ---- */
+    let nudging = null;
+    view.canvas.addEventListener('keydown', (e) => {
+      if (e.defaultPrevented || e.isComposing || asking) return;
+      const s = editor.getSnapshot();
+      if (s.readOnly || s.hasActiveGesture) return;
+      if (e.key === 'Enter') { if (s.selection && s.selection.kind === 'text' && editor.editPicked()) e.preventDefault(); return; }
+      if (e.key === 'Delete' || e.key === 'Backspace') { if (editor.deleteSelection()) e.preventDefault(); return; }
+      const way = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
+      if (!way || !s.selection) return;
+      const n = e.shiftKey ? 10 : 1;
+      if (!nudging) nudging = idOf('nudge');
+      if (editor.nudge({ x: way[0] * n, y: way[1] * n }, { group: nudging })) e.preventDefault();
+    });
+    /* A run of the arrow keys ends when one is let go, or the canvas loses the focus. */
+    view.canvas.addEventListener('keyup', (e) => { if (/^Arrow/.test(e.key)) nudging = null; });
+    view.canvas.addEventListener('blur', () => { nudging = null; });
+
+    /* ---- copy and paste: the object picked, as Codex's copies it ---- */
+    /* VS Code gives the page its Copy, Cut and Paste by running the page's own commands, which go where the page's
+       selection is (the caret left in the message box behind the box, or the body) rather than to the canvas that has
+       the focus: while the focus is in the box, and not in a field typed in, they are the box's wherever they go, and a
+       paste or a cut that would act on a field behind it does nothing there. */
+    const ours = () => box.contains(page.activeElement) && !typesIn(page.activeElement);
+    const behind = (e) => !!e.target && !box.contains(e.target);
+    let clip = null;
+    const onCopy = (e) => {
+      const s = editor.getSnapshot();
+      if (!ours() || e.defaultPrevented || !e.clipboardData || s.readOnly || s.textEdit || !s.selection) return;
+      const serialized = JSON.stringify({ object: s.selection });
+      clip = { object: s.selection, serialized };
+      try {
+        e.clipboardData.setData(CLIP, serialized);
+        if (s.selection.kind === 'text') e.clipboardData.setData('text/plain', s.selection.text);
+        e.preventDefault();
+      } catch (_) { /* the clipboard takes nothing now */ }
+    };
+    const onCut = (e) => { if (ours() && behind(e)) e.preventDefault(); };
+    const onPaste = (e) => {
+      const s = editor.getSnapshot();
+      if (!ours() || e.defaultPrevented) return;
+      if (behind(e)) e.preventDefault();
+      if (!e.clipboardData || s.readOnly || s.textEdit || s.hasActiveGesture || !clip) return;
+      let got = '';
+      try { got = e.clipboardData.getData(CLIP); } catch (_) { return; }
+      if (got !== clip.serialized) return;
+      if (editor.paste(clip.object) != null) { e.preventDefault(); view.canvas.focus({ preventScroll: true }); }
+    };
+    page.addEventListener('copy', onCopy);
+    page.addEventListener('cut', onCut);
+    page.addEventListener('paste', onPaste);
 
     /* ---- the drawer, dragged down from its edge ---- */
     function slide(y, then) {
@@ -619,5 +724,5 @@
     return { box, editor, close: finish, requestClose, isOpen: () => !ended };
   }
 
-  return { WORDS, LIGHT, DARK, CUSTOM_FIRST, NARROW, MAX_SIDE, SLIDER_HINT_MS, groundOf, isDark, swatches, toolsOf, sliderOf, keyOf, typesIn, refusalOf, ICONS, hold, open };
+  return { WORDS, LIGHT, DARK, CUSTOM_FIRST, NARROW, MAX_SIDE, SLIDER_HINT_MS, CLIP, groundOf, isDark, swatches, toolsOf, sliderOf, keyOf, typesIn, refusalOf, ICONS, hold, open };
 }));

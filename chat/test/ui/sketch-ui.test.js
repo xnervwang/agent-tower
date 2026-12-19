@@ -32,8 +32,8 @@ test('the theme is dark in VS Code\'s dark and high contrast themes, light in a 
   assert.deepEqual([U.groundOf(true), U.groundOf(false)], ['#212121', '#ffffff']);
 });
 
-test('the square box and the drawer list the tools the editor has, in Codex\'s order; the drawer has no text; it opens below 640px', () => {
-  assert.deepEqual(U.toolsOf(false), ['pen', 'text', 'shapes', 'eraser']);
+test('the square box and the drawer list the tools the editor has, in Codex\'s order; the drawer has no select and no text; it opens below 640px', () => {
+  assert.deepEqual(U.toolsOf(false), ['select', 'pen', 'text', 'shapes', 'eraser']);
   assert.deepEqual(U.toolsOf(true), ['pen', 'shapes', 'eraser']);
   assert.ok(U.toolsOf(false).every((t) => t === 'shapes' || Ed.TOOLS.includes(t)));
   assert.equal(U.NARROW, '(max-width: 639px)');
@@ -41,13 +41,13 @@ test('the square box and the drawer list the tools the editor has, in Codex\'s o
 
 test('the slider is the stroke width of the pen and the shapes, the text size of the text tool and the eraser\'s size', () => {
   const e = Ed.create({ color: '#000000' });
-  assert.deepEqual(U.sliderOf(e.getSnapshot()), { min: 2, max: 48, value: 12, kind: 'stroke', label: 'Stroke width' });
+  assert.deepEqual(U.sliderOf(e.getSnapshot()), { min: 2, max: 48, value: 12, kind: 'stroke', label: 'Stroke width', locked: false });
   e.setTool('heart');
-  assert.deepEqual(U.sliderOf(e.getSnapshot()), { min: 2, max: 48, value: 12, kind: 'stroke', label: 'Stroke width' });
+  assert.deepEqual(U.sliderOf(e.getSnapshot()), { min: 2, max: 48, value: 12, kind: 'stroke', label: 'Stroke width', locked: false });
   e.setTool('text');
-  assert.deepEqual(U.sliderOf(e.getSnapshot()), { min: 8, max: 128, value: 24, kind: 'text', label: 'Text size' });
+  assert.deepEqual(U.sliderOf(e.getSnapshot()), { min: 8, max: 128, value: 24, kind: 'text', label: 'Text size', locked: false });
   e.setTool('eraser');
-  assert.deepEqual(U.sliderOf(e.getSnapshot()), { min: 4, max: 96, value: 32, kind: 'eraser', label: 'Eraser size' });
+  assert.deepEqual(U.sliderOf(e.getSnapshot()), { min: 4, max: 96, value: 32, kind: 'eraser', label: 'Eraser size', locked: false });
 });
 
 test('the shapes\' menu: the eight under Shapes, four by two, named as Codex names them, each with Codex\'s icon of it', () => {
