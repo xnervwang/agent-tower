@@ -15,7 +15,11 @@
  *               app-server, the box that edits the last message
  *   Ctrl+O      opens every thinking row and closes them again, with the focus in the message box on the Claude Code and
  *               OpenCode pages and with it on the conversation on every page, and goes no further off a Mac, so that
- *               VS Code opens no file; in a Codex page's message box it is VS Code's, as on Codex's own page
+ *               VS Code opens no file; in a Codex page's message box it is VS Code's, as on Codex's own page. On the
+ *               Claude Code and OpenCode pages a thinking row that comes after it is drawn open or folded as the key
+ *               left the rows, also when the page had no row yet; a row the user folded stays folded; and the Claude
+ *               Code page drawing the conversation again draws its rows so too. A Codex page's row that comes after it
+ *               is drawn as Codex's page draws one, folded once its turn is over
  *   Ctrl+F, P   on a Mac, in the side question box and the side bar's home page box: the caret a character on and a
  *               line up, the keys going no further
  * VS Code's file dialogs are its simple ones while the step runs, so that an Open File it is given shows in the window.
@@ -158,6 +162,65 @@ async function run(t) {
     if (shown) await closeQuickOpen();
     if (!KEYS.mac) check(!reached(r, 'Ctrl+o') && !shown, `${name}: and goes no further, so that VS Code opens no file`, { seen: r.seen, quickOpen: shown });
   };
+  /* Whether each thinking row of page `f` is open; and the same once a turn of conversation `id` added a row to the
+     `n` it had, as the page drew it, or null when none came. */
+  const rowsNow = (f) => f.evaluate(thoughtsNow, THOUGHTS).catch(() => null);
+  const nextThought = async (f, id, n) => {
+    await thought(id);
+    return until(async () => { const r = await rowsNow(f); return r && r.length > n ? r : null; }, 10000, 50);
+  };
+  /* Ctrl+O on page `f`, the keyboard in its message box: every row `open` (true or false) once the page took it. */
+  const pressThoughts = async (f, open) => {
+    await f.evaluate(() => { const i = document.getElementById('input'); i.focus(); return document.activeElement === i; });
+    await page.keyboard.press(KEYS.thoughts);
+    return until(async () => { const r = await rowsNow(f); return r && r.every((o) => o === open) ? r : null; }, 3000, 50);
+  };
+  /* On a Claude Code or OpenCode page `f` of conversation `id`: Ctrl+O, then a turn with a thinking row, drawn open as
+     the key opened the rows; the user folding the first row, which stays folded as the next row comes open; with
+     `redraw`, the page drawing the conversation again, its rows as they were; Ctrl+O opening all of them, as one was
+     folded, and again folding them, and the next row drawn folded. With no row on the page yet, the first Ctrl+O still
+     has the next row open. */
+  const laterThoughts = async (f, id, name, redraw) => {
+    const had = (await rowsNow(f)) || [];
+    if (had.length) {
+      const opened = await pressThoughts(f, true);
+      check(!!opened, `${name}: Ctrl+O opens the thinking rows`, await rowsNow(f));
+    } else {
+      await f.evaluate(() => { const i = document.getElementById('input'); i.focus(); return true; });
+      await page.keyboard.press(KEYS.thoughts);
+      await sleep(300);
+    }
+    const one = await nextThought(f, id, had.length);
+    check(!!one && one[one.length - 1] === true, `${name}: a thinking row that comes after Ctrl+O opened the rows${had.length ? '' : ' (none yet)'} is drawn open`, one || await rowsNow(f));
+    if (!one) return;
+    if (had.length) {
+      await shot('bok2-thought-after-ctrl-o', { features: ['other boxes new line keys'], part: '#workbench\\.parts\\.editor',
+        expect: `A ${name} conversation whose thinking rows are all open, each with its words under its "Thought for 2s" line, the last one too: it came after Ctrl+O opened the rows.` });
+      await f.locator(`#log ${THOUGHTS} > summary`).first().click({ timeout: 5000 });
+      const folded = await until(async () => { const r = await rowsNow(f); return r && r[0] === false ? r : null; }, 3000, 50);
+      check(!!folded, `${name}: a click folds the first thinking row`, await rowsNow(f));
+      const two = await nextThought(f, id, one.length);
+      check(!!two && two[0] === false && two[two.length - 1] === true, `${name}: the next thinking row is drawn open, and the row the user folded stays folded`, two || await rowsNow(f));
+      if (!two) return;
+      if (redraw) {
+        /* The page given its conversation's view anew by the host, as when it draws the conversation again: the page
+           asks for it as it does on taking over another conversation's page (chat.js 'adopt'). */
+        await f.evaluate((s) => { for (const d of document.querySelectorAll(`#log ${s}`)) d.__drawnBefore = true; window.dispatchEvent(new MessageEvent('message', { data: { type: 'adopt' } })); return true; }, THOUGHTS);
+        const again = await until(() => f.evaluate(([s, n]) => {
+          const rows = [...document.querySelectorAll(`#log ${s}`)];
+          return rows.length === n && rows.every((d) => !d.__drawnBefore) ? rows.map((d) => d.open) : null;
+        }, [THOUGHTS, two.length]).catch(() => null), 15000, 100);
+        check(!!again && JSON.stringify(again) === JSON.stringify(two), `${name}: drawn again, the rows are open or folded as before, the one the user folded folded`, { before: two, after: again || await rowsNow(f) });
+      }
+      const all = await pressThoughts(f, true);
+      check(!!all, `${name}: Ctrl+O opens every row, as one was folded`, await rowsNow(f));
+    }
+    const none = await pressThoughts(f, false);
+    check(!!none, `${name}: Ctrl+O again folds every row`, await rowsNow(f));
+    const n = ((await rowsNow(f)) || []).length;
+    const three = await nextThought(f, id, n);
+    check(!!three && three.every((o) => o === false), `${name}: and the thinking row that comes after it is drawn folded`, three || await rowsNow(f));
+  };
   /* On a Mac, Ctrl+F and Ctrl+P in the textarea `sel` of page `f`: the caret a character on and a line up, the keys
      going no further. */
   const macField = async (f, name, sel) => {
@@ -273,6 +336,8 @@ async function run(t) {
       await until(() => f.evaluate((s) => document.querySelectorAll(`#log ${s}`).length > 0 || null, THOUGHTS).catch(() => null), 10000, 100);
       await ctrlO(f, name, () => { const i = document.getElementById('input'); i.focus(); return document.activeElement === i; }, 'in the message box');
       await ctrlO(f, name, offTheBoxes, 'on the conversation');
+      /* The thinking rows that come after Ctrl+O, and the page drawing the conversation again. */
+      await laterThoughts(f, c.id, name, true);
 
       /* A command changed on its card: the card still asking. Last, as the card waits for an answer. */
       await f.fill('#input', '[turn:claude-command-edit] short');
@@ -295,6 +360,8 @@ async function run(t) {
     const name = 'OpenCode';
     try {
       const f = oc.f;
+      /* Ctrl+O with no thinking row on the page yet, and the rows that come after it. */
+      await laterThoughts(f, oc.id, name, false);
       await thought(oc.id);
       await until(() => f.evaluate((s) => document.querySelectorAll(`#log ${s}`).length > 0 || null, THOUGHTS).catch(() => null), 10000, 100);
       await ctrlO(f, name, () => { const i = document.getElementById('input'); i.focus(); return document.activeElement === i; }, 'in the message box');
@@ -367,6 +434,19 @@ async function run(t) {
     await thought(id);
     await until(() => f.evaluate((s) => document.querySelectorAll(`#log ${s}`).length > 0 || null, THOUGHTS).catch(() => null), 10000, 100);
     await ctrlO(f, name, offTheBoxes, 'on the conversation');
+    /* A row that comes after Ctrl+O opened the rows is drawn as Codex's page draws one: folded once its turn is over. */
+    await f.evaluate(offTheBoxes);
+    await page.keyboard.press(KEYS.thoughts);
+    const opened = await until(async () => { const r = await rowsNow(f); return r && r.length && r.every((o) => o) ? r : null; }, 3000, 50);
+    if (check(!!opened, `${name}: Ctrl+O on the conversation opens the thinking rows`, await rowsNow(f))) {
+      await thought(id);
+      const later = await until(async () => {
+        const r = await rowsNow(f);
+        const idle = await f.evaluate(() => document.body.dataset.status === 'idle').catch(() => false);
+        return r && r.length > opened.length && idle && r[r.length - 1] === false ? r : null;
+      }, 10000, 100);
+      check(!!later, `${name}: the thinking row that comes after it is folded once its turn is over, as on Codex's page`, await rowsNow(f));
+    }
     if (!KEYS.mac) {
       await f.evaluate(() => { const i = document.getElementById('input'); i.focus(); return true; });
       await f.evaluate(watchKeys);

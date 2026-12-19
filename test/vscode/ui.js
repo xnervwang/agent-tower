@@ -955,6 +955,22 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     await look('answer-sent', { expect: 'The Answer view with the same question, an empty box, and Sent at HH:MM. in grey beside the buttons, or on a line of its own above them where the view is narrow. No error text.' }, pane('agentTower.answer'));
   });
 
+  /* Alt+Enter (Option+Enter on a Mac) starts a new line in the box, as in the chat pages' boxes, and sends nothing. */
+  await step('answer-keys', async () => {
+    needs('answer-sent');
+    const before = (await answers()).length;
+    const box = answer.locator('#text');
+    await box.fill('one');
+    await box.press('Alt+Enter');
+    await box.pressSequentially('two');
+    const got = await until(async () => { const s = await answerSays(answer); return s.text === 'one\ntwo' ? s : null; }, 5000, 100);
+    check(!!got, 'Alt+Enter in the box starts a new line where the caret is', got || await answerSays(answer));
+    await sleep(600);
+    const after = await answers();
+    check(after.length === before, 'and sends nothing', after.slice(before));
+    await box.fill('');
+  });
+
   await step('answer-drafted', async () => {
     needs('answer-sent');
     await src('return src.configure({ outcome: { outcome: "drafted" } });');
