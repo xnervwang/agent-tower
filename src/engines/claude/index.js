@@ -1641,12 +1641,17 @@ function createEngine(ctx = {}) {
       if (settingsSub) { try { settingsSub.dispose(); } catch (_) { /* gone */ } settingsSub = null; }
       if (tableSub) tableSub.dispose();
       for (const c of open.values()) { try { c.dispose(); } catch (_) { /* gone */ } }
+      /* A program let go of while a permission prompt of its turn waited is killed once it has refused the call
+         (conversation.js stopAsked()), moments after: the engine waits for that, so that the window it goes with does
+         not go first and leave the program to go on with the turn. */
+      const ending = [...open.values()].map((c) => { try { return typeof c.stopping === 'function' ? c.stopping() : null; } catch (_) { return null; } });
       open.clear();
       listeners.clear();
       for (const w of watchers.values()) { try { w.dispose(); } catch (_) { /* gone */ } }
       watchers.clear();
       account.dispose();
       editor.dispose();
+      await Promise.all(ending.filter(Boolean).map((p) => p.catch(() => {})));
     },
     /* The conversation host hands over: the programs that have something to finish go on for the next host to take
        on, and the engine lets go of the rest as dispose() does, the conversations left as they are. */

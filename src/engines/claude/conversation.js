@@ -310,6 +310,8 @@ const EXIT_WAIT_MS = 3000;
    give the call that waited its result before it is killed anyway: the wait Claude Code's own extension gives a program
    whose input it closed before it kills it. */
 const ASKED_STOP_MS = 2000;
+/* How long after that kill such a program is waited for at most (conv.stopping()). */
+const ASKED_EXIT_MS = 1000;
 /* While the conversation is open in another process, how often a waiting message checks again whether it still is,
    besides each time the processes that have conversations open change (catchUp()). */
 const ELSEWHERE_LOOK_MS = 3000;
@@ -1867,8 +1869,9 @@ function createConversation(opts) {
   /* The process dispose() let go with a turn running, which finishes that turn and exits by itself. */
   let finishing = null;
   /* The process dispose() ends because a permission prompt of its turn waited (stopAsked()): { child, ids, kill }, `ids`
-     the calls that waited, and kill(why), which kills it once. */
+     the calls that waited, and kill(why), which kills it once; and the promise that resolves once it has exited. */
   let askedStop = null;
+  let askedExit = null;
 
   /*
    * A conversation no window shows (setShown(false), which the conversation host calls on each change of its state)
@@ -3152,11 +3155,20 @@ function createConversation(opts) {
       },
     };
     askedStop = stop;
+    askedExit = new Promise((resolve) => {
+      child.onExit(() => { clearTimeout(t); if (askedStop === stop) askedStop = null; resolve(); });
+      /* One that a kill does not end is not waited for long after it. */
+      const cap = setTimeout(resolve, askedWait + ASKED_EXIT_MS);
+      if (cap.unref) cap.unref();
+    });
     child.end();
     t = setTimeout(() => stop.kill(`it had not refused the call ${askedWait / 1000} s after its input closed`), askedWait);
     if (t.unref) t.unref();
-    child.onExit(() => { clearTimeout(t); if (askedStop === stop) askedStop = null; });
   };
+  /* Resolves once the process stopAsked() ends has exited, ASKED_EXIT_MS after it was to be killed at the latest; at
+     once when there is none. The engine's dispose() waits for it, and VS Code for that as the window goes, so that the
+     extension host does not exit first and leave the program to go on with the turn. */
+  conv.stopping = () => askedExit || Promise.resolve();
   /* The engine's own stop of a process with nothing to do (quietNow()): the idle stop, and that of a process its
      channel would now start otherwise. */
   const quietStop = (reason) => endInput(reason, true, true);

@@ -9,6 +9,7 @@
  * and the model would go on, so the program is killed once it has refused the call, or after the asked wait when it
  * does not, as Claude Code's own extension ends its programs as the window goes. A plan's prompt is ended so too. A
  * question's the program ends the turn for by itself, and a turn whose prompt was answered goes on to its end as before.
+ * The engine's dispose() waits for such a program to be gone, so that the window it goes with does not go first.
  * Against a stand-in program with made-up ids.
  */
 const fs = require('fs');
@@ -16,8 +17,8 @@ const path = require('path');
 
 /* The stand-in: answers every control request; for a message it begins a turn that calls FAKE_TOOL (Bash by default)
    and asks for its permission. Answered, the call runs and the turn ends once the input closes. Unanswered when the input
-   closes, it refuses the call as the program does ("Tool permission stream closed") and, FAKE_AFTER_END_MS later, the
-   model goes on and the turn ends; with FAKE_QUIET_AT_END=1 it says nothing and runs on; a question it cancels and
+   closes, it refuses the call as the program does ("Tool permission stream closed"), FAKE_REFUSE_MS after, and,
+   FAKE_AFTER_END_MS later, the model goes on and the turn ends; with FAKE_QUIET_AT_END=1 it says nothing and runs on; a question it cancels and
    ends the turn as interrupted. It notes SIGTERM and exits. What it sees goes to FAKE_LOG. */
 function askingProgram() {
   const fsx = require('fs');
@@ -79,15 +80,18 @@ function askingProgram() {
       return;
     }
     if (process.env.FAKE_QUIET_AT_END === '1') { setInterval(() => {}, 1000); return; }
-    out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: callId, content: 'Tool permission request failed: AbortError: Tool permission stream closed before response received', is_error: true }] }, parent_tool_use_id: null });
-    note('refused');
-    setTimeout(() => reply('The command did not run.', 0), Number(process.env.FAKE_AFTER_END_MS || 0));
+    setTimeout(() => {
+      out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: callId, content: 'Tool permission request failed: AbortError: Tool permission stream closed before response received', is_error: true }] }, parent_tool_use_id: null });
+      note('refused');
+      setTimeout(() => reply('The command did not run.', 0), Number(process.env.FAKE_AFTER_END_MS || 0));
+    }, Number(process.env.FAKE_REFUSE_MS || 0));
   });
 }
 
 module.exports = async ({ eq, bad, tmp, wait, root }) => {
   const C = path.join(root, 'src', 'engines', 'claude');
   const { createConversation } = require(path.join(C, 'conversation.js'));
+  const { createEngine } = require(path.join(C, 'index.js'));
   const fake = path.join(tmp('reload-ask-fake'), 'asking-claude.js');
   fs.writeFileSync(fake, `'use strict';\n(${askingProgram.toString()})();\n`);
   const started = [];
@@ -128,6 +132,8 @@ module.exports = async ({ eq, bad, tmp, wait, root }) => {
       const pid = c.pid();
       c.dispose();
       c.dispose();
+      const gone = typeof c.stopping !== 'function' ? 'no stopping()' : await Promise.race([c.stopping().then(() => !alive(pid)), wait(6000).then(() => 'timed out')]);
+      eq(gone, true, 'stopping() of a conversation let go while a permission prompt waits resolves once its program has exited');
       const out = await exited(c, 6000);
       eq([!!ask && ask.type, pid > 0, out, said().includes('refused'), said().includes('SIGTERM'), said().includes('went on')], ['permission', true, true, true, true, false],
         'a conversation let go while a tool call\'s permission prompt waits has its program killed once the program refused the call, before the model goes on, a second dispose() included');
@@ -135,6 +141,29 @@ module.exports = async ({ eq, bad, tmp, wait, root }) => {
         lines.includes(`claude (pid ${pid}): killed, since it gave the call that waited its result`),
         lines.includes(`claude (pid ${pid}) exited with code 143, stopped by the engine: the conversation was closed`), lines.some((l) => /not killed: it finishes the turn/.test(l))],
       [true, true, true, false], 'the log says the program was stopped for the prompt that waited and killed once it refused the call, not let go to finish the turn');
+    }
+
+    /* ---------- the engine's dispose() waits for that program to be gone ---------- */
+    {
+      const dir = tmp('reload-ask-engine');
+      const cwd = path.join(dir, 'cwd');
+      fs.mkdirSync(cwd);
+      const logFile = path.join(dir, 'program.log');
+      const env = { ...process.env, CLAUDE_CONFIG_DIR: path.join(dir, 'config') };
+      for (const k of ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_ENTRYPOINT']) delete env[k];
+      const chan = { name: 'Asking', program: process.execPath, args: [fake], env: { FAKE_LOG: logFile, FAKE_REFUSE_MS: '400', FAKE_AFTER_END_MS: '1500' } };
+      const engine = createEngine({ env, storageDir: path.join(dir, 'store'), channels: () => [chan], log: () => {} });
+      const said = () => { try { return fs.readFileSync(logFile, 'utf8').split('\n').filter(Boolean); } catch (_) { return []; } };
+      const c = await engine.createSession(cwd, {});
+      const { ask } = await promptWaits(c);
+      const pid = c.pid();
+      c.dispose();
+      const t0 = Date.now();
+      const done = await Promise.race([engine.dispose().then(() => true), wait(8000).then(() => false)]);
+      const took = Date.now() - t0;
+      eq([!!ask && ask.type, done, took >= 300, alive(pid), said().includes('refused'), said().includes('SIGTERM'), said().includes('went on')],
+        ['permission', true, true, false, true, true, false],
+        'the engine\'s dispose() resolves only once the program a conversation ended for its waiting permission prompt has refused the call and gone');
     }
 
     /* ---------- a plan's prompt waits: ended the same way ---------- */
