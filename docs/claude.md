@@ -394,7 +394,7 @@ Agent Tower notifies the conversation in a separate turn when either of these st
 
 With `agentTower.chat.runInBackground` on (the default), your Claude Code conversation runs in [Agent Tower's background process](background.md). When a new Agent Tower build takes over that process, it reconnects to the same `claude` process if a turn is in progress, a request or question needs an answer, or a message is queued. The new build can also reconnect to the same `claude` process if it has a background command, monitor, subagent or scheduled prompt. An idle `claude` process stops, and your next message starts one on the new build.
 
-If you turn off `agentTower.chat.runInBackground`, Agent Tower closes the input to `claude` when you close or reload the window. The `claude` process finishes its turn and exits. When you reopen the conversation, you see the reply. If the turn is still running, the tab waits for `claude` to exit before the conversation continues.
+If you turn off `agentTower.chat.runInBackground`, Agent Tower closes the input to `claude` when you close or reload the window. The `claude` process finishes its turn and exits. When you reopen the conversation, you see the reply. If the turn is waiting for your approval or for an answer to a question, it stops instead, and the tool call it was waiting on does not run. If the turn is still running, the tab waits for `claude` to exit before the conversation continues.
 
 ## Focus view
 
