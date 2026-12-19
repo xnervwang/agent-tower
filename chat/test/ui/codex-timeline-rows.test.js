@@ -279,7 +279,7 @@ test('a notice Agent Tower sent is folded the same way, on the right, its lines 
   const text = 'Conversations you manage changed:\n- Build (codex:01234567-89ab-cdef-0123-456789abcdef) is idle\n\n- Tests finished';
   assert.equal(CT.asideFold({ label: 'Agent Tower notice', text }), 'Agent Tower notice: Conversations you manage changed: · Build is idle · Tests finished');
   assert.equal(CT.asideFold({ label: 'Supervisor notice from Agent Tower', system: true, text: '"Release checks" (codex:01234567-89ab-cdef-0123-456789abcdef) finished its turn.\n  Now: idle' }),
-    null, "Agent Tower's notice to a supervisor is left to the look every page gives it");
+    null, "Agent Tower's notice to a supervisor is not folded");
   assert.equal(CT.asideFold({ label: 'Codex Plus notice', text: 'work this conversation left running has ended.\n- npm run build (pid 31337) ended' }),
     'Codex Plus notice: work this conversation left running has ended. · npm run build (pid 31337) ended', 'and so is a notice Codex Plus left in the conversation');
   assert.equal(CT.asideFold({ label: 'Release checks', text: 'x' }), null, 'a sender of another kind is not a notice');
@@ -292,13 +292,13 @@ test('a notice Agent Tower sent is folded the same way, on the right, its lines 
   assert.ok(!findIn(entry.el, /\bcx-hook-label\b/) || findIn(entry.el, /\bcx-hook-label\b/).hidden, 'without Hook feedback');
 });
 
-test("Agent Tower's notice to a supervisor keeps the look chat.js gives it on every page, while Codex's own notices fold", () => {
+test("Agent Tower's notice to a supervisor looks the same on every page, while Codex's own notices fold", () => {
   const P = require('../../media/chat.js');
   const tower = [['Supervisor notice from Agent Tower', 'Conversations you manage changed:\n- "Docs pass" (claude:00000000-0000-4000-8000-0000000000a2) is waiting for the user.'],
     ['Steward notice from Agent Tower', 'Conversations you manage changed:\n- "Build" is idle']];
   for (const [label, text] of tower) {
     assert.ok(P.TOWER_NOTICE.test(label), `chat.js draws ${label} as Agent Tower's notice`);
-    assert.equal(CT.asideFold({ kind: 'aside', label, text, system: true, raw: text }), null, `${label} is not folded as Codex's notices are`);
+    assert.equal(CT.asideFold({ kind: 'aside', label, text, system: true, raw: text }), null, `${label} is not folded`);
   }
   const towerEntry = { el: el('details', 'reasoning aside tl tower-notice'), body: el('div', 'aside-text', tower[0][1]),
     item: { kind: 'aside', id: 'tn1', label: tower[0][0], text: tower[0][1], system: true, raw: tower[0][1] } };
@@ -310,11 +310,11 @@ test("Agent Tower's notice to a supervisor keeps the look chat.js gives it on ev
   ownEntry.el.append(el('summary'), ownEntry.body);
   const { p } = page(() => [towerEntry, ownEntry]);
   p.paintTimeline();
-  assert.equal(towerEntry.el.open, false, 'the notice to a supervisor stays folded under its one line');
-  assert.ok(!towerEntry.el.classList.contains('cx-hook') && !towerEntry.el.classList.contains('cx-notice') && !towerEntry.el.classList.contains('cx-folded'), 'and is not drawn as a hook is');
+  assert.equal(towerEntry.el.open, false, 'the notice to a supervisor stays folded to its summary line');
+  assert.ok(!towerEntry.el.classList.contains('cx-hook') && !towerEntry.el.classList.contains('cx-notice') && !towerEntry.el.classList.contains('cx-folded'), 'and gets none of the classes of a folded Codex row');
   assert.equal(findIn(towerEntry.el, /\bcx-fold-line\b/), null, 'with no line of its own from the Codex page');
-  assert.equal((towerEntry.el.listeners.click || []).length, 0, 'and no click of its own that would open it');
-  assert.ok(ownEntry.el.classList.contains('cx-notice') && ownEntry.el.classList.contains('cx-folded'), "Codex's own notice is folded as before");
+  assert.equal((towerEntry.el.listeners.click || []).length, 0, 'and no click listener that would open it');
+  assert.ok(ownEntry.el.classList.contains('cx-notice') && ownEntry.el.classList.contains('cx-folded'), "Codex's own notice is folded");
   assert.equal(findIn(ownEntry.el, /\bcx-fold-line\b/).textContent, 'Agent Tower notice: work this conversation left running has ended. · npm run build (pid 31337) ended');
 });
 

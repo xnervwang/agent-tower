@@ -19,9 +19,9 @@
  *                               fixed size, with the home page's wording (media/codex-home.js FULL_ACCESS_WORDS),
  *                               which the host gives (src/ui/chat-panel.js askFullAccessInPage); asked from anywhere
  *                               else, with VS Code's warning
- *   a reply's turn box          its Auto-review stats or memory citations, a dialog as Codex's: the focus kept in it
- *                               and Esc closing it wherever the focus is, also while a turn runs, before Esc arms the
- *                               stop button
+ *   a reply's turn box          its Auto-review stats or memory citations, in a dialog like Codex's that keeps the
+ *                               focus inside and closes on Esc wherever the focus is, also while a turn runs, before
+ *                               Esc arms the stop button
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -344,7 +344,7 @@ test('on a conversation\'s page the dialog before Full access keeps the focus am
     const d = doc.body.querySelector('.cx-fa');
     const [learn, cancel, ok] = ['.cx-fa-learn', '.cx-fa-cancel', '.cx-fa-confirm'].map((s) => d.querySelector(s));
     assert.equal(doc.activeElement, learn, 'Learn more has the focus as it opens');
-    /* The dialog's own listeners, those it added to the page's document as it opened. */
+    /* The listeners the dialog added to the page's document as it opened. */
     const mine = (type) => (doc.listeners[type] || []).slice(had[type]);
     assert.equal(mine('keydown').length, 1);
     const press = (key, shiftKey = false) => {
@@ -355,21 +355,21 @@ test('on a conversation\'s page the dialog before Full access keeps the focus am
     const names = new Map([[learn, 'Learn more'], [cancel, 'Cancel'], [ok, 'Confirm']]);
     const went = (key, shift) => { const ev = press(key, shift); return [names.get(doc.activeElement) || 'outside', ev.defaultPrevented]; };
     assert.deepEqual([went('Tab'), went('Tab'), went('Tab')], [['Cancel', true], ['Confirm', true], ['Learn more', true]], 'Tab goes round them, from Confirm on to Learn more');
-    assert.deepEqual([went('Tab', true), went('Tab', true), went('Tab', true)], [['Confirm', true], ['Cancel', true], ['Learn more', true]], 'Shift+Tab back round them, from Learn more back to Confirm');
+    assert.deepEqual([went('Tab', true), went('Tab', true), went('Tab', true)], [['Confirm', true], ['Cancel', true], ['Learn more', true]], 'and Shift+Tab goes the other way, from Learn more to Confirm');
     const box = doc.getElementById('input');
     box.focus();
     for (const fn of mine('focusin')) fn({ type: 'focusin', target: box });
-    assert.equal(doc.activeElement, learn, 'a focus that comes to rest outside it is brought back to the control that had it');
+    assert.equal(doc.activeElement, learn, 'focus moved outside it goes back to the control that had it');
     doc.activeElement = doc.body;
     press('Escape');
-    assert.equal(doc.body.querySelector('.cx-fa'), null, 'Esc closes it with the focus nowhere in it');
+    assert.equal(doc.body.querySelector('.cx-fa'), null, 'Esc closes it with the focus outside it');
     assert.deepEqual(p.posted.filter((m) => m.type === 'fullAccessAnswer').pop(), { type: 'fullAccessAnswer', id: 'f9', ok: false }, 'and answers no');
   } finally { p.restore(); }
 });
 
 /* ---- a reply's turn box ---- */
 
-/* The … menu of a reply of turn `turn`, as chat.js fills it, with the button it hangs from. */
+/* The … menu of the reply in turn `turn`, filled as chat.js fills it, and the button that opens it. */
 function replyMenuOf(doc, turn) {
   const btn = doc.createElement('button');
   btn.className = 'reply-more';
@@ -383,7 +383,8 @@ function replyMenuOf(doc, turn) {
   Object.assign(menu, { host: { item: { turn } }, btn });
   return { menu, btn };
 }
-/* A key pressed where the focus is, as the page's document hears it: a listener that stops it stops it. */
+/* A key pressed where the focus is, sent to the document's keydown listeners; once a listener stops it, the listeners
+   after it do not get it. */
 function pressIn(doc, key, shiftKey = false) {
   let stopped = false;
   const ev = { key, shiftKey, target: doc.activeElement, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() { stopped = true; },
@@ -410,10 +411,10 @@ test('a reply\'s memory citations open in a dialog that keeps the focus on its C
     const input = doc.getElementById('input');
     input.focus();
     for (const fn of doc.listeners.focusin || []) fn({ type: 'focusin', target: input });
-    assert.equal(doc.activeElement, close, 'a focus that comes to rest outside it is brought back');
+    assert.equal(doc.activeElement, close, 'focus moved outside it goes back to Close');
     doc.activeElement = doc.body;
     pressIn(doc, 'Escape');
-    assert.equal(box.parentNode.hidden, true, 'Esc closes it with the focus nowhere in it');
+    assert.equal(box.parentNode.hidden, true, 'Esc closes it with the focus outside it');
     assert.equal(doc.activeElement, btn, 'and the focus goes back to the reply\'s …');
     assert.equal(CH.dialogHeld(), false, 'it lets go of the page\'s keys');
     btn.focus();
@@ -434,10 +435,10 @@ test('while a turn runs, Esc with a dialog open closes the dialog rather than ar
     assert.equal(CH.dialogHeld(), true, 'the dialog holds the page\'s keys');
     doc.activeElement = doc.body;
     pressIn(doc, 'Escape');
-    assert.equal(box.parentNode.hidden, true, 'Esc with the focus on none of its controls closes it');
+    assert.equal(box.parentNode.hidden, true, 'Esc closes it with the focus outside it');
     assert.equal(stopBtn.classList.contains('cx-stop-armed'), false, 'and does not arm the stop button');
     doc.activeElement = doc.body;
     pressIn(doc, 'Escape');
-    assert.equal(stopBtn.classList.contains('cx-stop-armed'), true, 'once it is closed, Esc arms it as before');
+    assert.equal(stopBtn.classList.contains('cx-stop-armed'), true, 'once it is closed, Esc arms it');
   } finally { p.restore(); }
 });

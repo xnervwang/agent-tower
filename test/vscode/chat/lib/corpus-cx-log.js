@@ -22,7 +22,7 @@
  *     row naming its command and each file change one naming its files; and no row of a reply on the page holds the
  *     words of two of the conversation's messages, as when they ran together ("simple.Simple");
  *   - message: in each of the user's messages with no time over it, the first line starts where its box starts, as the
- *     lines under it do, by less than a pixel, and so does that message pinned at the top of the log once it is
+ *     lines under it do, within a pixel, and so does that message pinned at the top of the log once it is
  *     scrolled out of sight; its fenced code is a block in its own font, and the fence lines take no room;
  *   - patch: after the last turn's message its rows come in the order the rollout has them, as for replies, and each
  *     file change is drawn as a file change card that names its files and shows the patch's removed and added lines.

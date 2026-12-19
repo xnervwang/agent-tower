@@ -15,10 +15,10 @@
  *   "fail"      fails with a context window error
  *   "edit <f>"  asks to change line 2 of file <f> and reports the change as applied or declined
  *   otherwise   reasons, replies with text, runs a command, changes a file, updates the plan and reports usage
- * thread/start and thread/resume report Codex's Read only settings, or with FAKE_CODEX_MODE those of the mode it names:
- * auto (Codex's default, approvals on request in the workspace sandbox) or granular. FAKE_CODEX_RESUME_POLICY is the
- * JSON of the { approvalPolicy, sandbox } thread/resume reports in their place, and with
- * FAKE_CODEX_RESUME_USAGE set the thread's token usage follows the answer at once, as Codex sends it.
+ * thread/start and thread/resume report Codex's Read only settings, or, when FAKE_CODEX_MODE is set, the settings of
+ * the mode it names: auto (Codex's default, approvals on request in the workspace sandbox) or granular.
+ * When FAKE_CODEX_RESUME_POLICY is set, thread/resume reports the { approvalPolicy, sandbox } JSON it holds instead.
+ * With FAKE_CODEX_RESUME_USAGE set the thread's token usage follows the answer at once, as Codex sends it.
  * FAKE_CODEX_THREAD_MODEL is the model thread/read and thread/resume give a thread it has not started (gpt-test
  * without it), FAKE_CODEX_PREVIEW the preview of the threads it gives (Fix the parser without it), and
  * FAKE_CODEX_SKILLS the JSON of config.toml's skills.config list that config/read gives. FAKE_CODEX_CHILD is
@@ -38,8 +38,6 @@ const fs = require('fs');
 const path = require('path');
 
 const logFile = process.env.FAKE_CODEX_LOG || '';
-/* The approval policy and sandbox thread/start reports for a thread in folder `cwd`, and thread/resume unless
-   FAKE_CODEX_RESUME_POLICY gives others: Read only's, or those of the mode FAKE_CODEX_MODE names. */
 const GRANULAR = Object.freeze({ granular: { sandbox_approval: false, rules: false, skill_approval: false, request_permissions: true, mcp_elicitations: true } });
 const workspace = (cwd) => ({ type: 'workspaceWrite', writableRoots: [cwd], networkAccess: false, excludeTmpdirEnvVar: false, excludeSlashTmp: false });
 function asking(cwd = '/w') {

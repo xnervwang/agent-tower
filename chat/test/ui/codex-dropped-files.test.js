@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * A file dropped on a Codex page or pasted into its message box, of any type, goes as a file picked with Codex's "+"
- * goes: the same square in the box (media/codex-messages.js fileTile), a copy the engine writes for Codex to read by
- * its path (src/engines/codex/documents.js, its own test in test/parts/96zzq-codex-documents.js), and once only, as
- * Codex's panel keeps a file picked twice once: a second copy of it, or a copy of a file a card already names, does
- * not go in, and a card that comes for a file a copy of which is in the box takes the copy's place (the extension
- * compares the bytes, chat/src/host/codex-files.js sameFile).
+ * A file of any type dropped on a Codex page or pasted into its message box is sent the way a file picked with Codex's
+ * "+" is: it shows as the same square in the box (media/codex-messages.js fileTile), the engine writes a copy for Codex
+ * to read by its path (src/engines/codex/documents.js, tested in test/parts/96zzq-codex-documents.js), and it goes in
+ * only once, as Codex's panel adds a file picked twice only once. A second copy of it, or a copy of a file a card
+ * already names, is not added; when a card comes for a file whose copy is already in the box, the card replaces the
+ * copy. The extension compares the bytes (chat/src/host/codex-files.js sameFile).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -50,16 +50,16 @@ const icon = (n) => el('i', `codicon codicon-${n}`);
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 const px = (css, re) => { const m = re.exec(css); return m ? Number(m[1]) : NaN; };
 
-test('a file dropped or pasted on a Codex page is the square a file picked with "+" is, in a row of one look', () => {
+test('a file dropped or pasted on a Codex page shows as the same square as a file picked with "+"', () => {
   const cm = M.create({ el, icon });
   const tile = cm.fileTile({ name: 'spec.pdf' }, 'doc:7');
   const picked = cm.fileTile({ path: '/w/spec.pdf', name: 'spec.pdf' }, () => {});
-  assert.equal(tile.className, picked.className, 'the same square');
+  assert.equal(tile.className, picked.className);
   assert.deepEqual([tile.find('cx-tile-name').textContent, tile.find('cx-res-remove').dataset.remove, tile.title], ['spec.pdf', 'doc:7', 'spec.pdf'],
     'its name in the bar, and a × the page\'s own listener reads');
-  assert.equal(tile.listeners.click, undefined, 'a copy has no file of its own for a click to open');
+  assert.equal(tile.listeners.click, undefined, 'a click on a copy opens nothing, as it has no file of its own');
   assert.match(PAGE, /if \(CM && !doc\.editor && !doc\.pasted\) \{\n\s*const tile = CM\.fileTile\(\{ name: doc\.name \}, `doc:\$\{doc\.id\}`\);\n\s*tile\.classList\.add\('cx-tile-still'\);/,
-    'the page draws a Codex page\'s file so, and a text an editor command attached keeps its card');
+    'the page draws a Codex page\'s file this way, while a text attached by an editor command keeps its card');
   assert.match(CM_CSS, /#attachments \.att-card\.cx-file-tile\.cx-tile-still \{\s*cursor: default;/, 'the pointer stays an arrow over it');
   /* The page's own 24px chips (a picture) in a row with a square: their words on the line of the square's name, the
      middle of the square's bar. */
@@ -69,7 +69,7 @@ test('a file dropped or pasted on a Codex page is the square a file picked with 
   assert.equal(raised, (bar - chip) / 2, 'a chip beside a square is raised so that its middle is the bar\'s');
 });
 
-test('a Codex page takes a dropped file of any type, as its "+" does, and says the limits of files', () => {
+test('a Codex page takes a dropped file of any type, as its "+" does, and names the files that go over its limits', () => {
   const add = /async function addFiles\(list\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(add, /addDocument\(file, kind, refused\);\n\s*else if \(caps\.anyFile\) addDocument\(file, 'file', refused\);\n\s*else refused\.unsupported\.push/);
   assert.match(PAGE, /anyFile: m\.anyFile === true/, 'the switch comes with the caps');
@@ -80,7 +80,7 @@ test('a Codex page takes a dropped file of any type, as its "+" does, and says t
   assert.match(PAGE, /if \(caps\.anyFile\) more\.push\('paste or drop files'\);/, 'the box\'s hover says files');
 });
 
-test('the same file goes in once: a second copy, or a copy of a file a card names, does not, and a card takes a copy\'s place', async (t) => {
+test('the same file goes in only once', async (t) => {
   const posted = [];
   const cm = M.create({ el, icon, api: { postMessage: (m) => posted.push(m) }, render: () => {} });
   assert.equal(await cm.sameAsCard('notes.txt', 'QQ=='), false, 'no card of that name: kept, and nothing asked');
@@ -88,7 +88,7 @@ test('the same file goes in once: a second copy, or a copy of a file a card name
   cm.takeRanges([{ path: '/w/notes.txt', name: 'notes.txt' }, { path: '/w/a.js', name: 'a.js', startLine: 2, endLine: 3 }]);
   const asked = cm.sameAsCard('notes.txt', 'QQ==');
   assert.deepEqual(posted.map((m) => ({ ...m, id: typeof m.id })), [{ type: 'sameFile', id: 'string', paths: ['/w/notes.txt'], data: 'QQ==' }],
-    'the extension is asked about the whole files of that name');
+    'the extension is asked about each whole file with that name');
   cm.sameAnswered({ id: 'someone else', same: true });
   cm.sameAnswered({ id: posted[0].id, same: true });
   assert.equal(await asked, true);
@@ -96,7 +96,7 @@ test('the same file goes in once: a second copy, or a copy of a file a card name
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const unanswered = cm.sameAsCard('notes.txt', 'Qg==');
   t.mock.timers.tick(5000);
-  assert.equal(await unanswered, false, 'no answer in time: the copy is kept rather than lost');
+  assert.equal(await unanswered, false, 'no answer in time: the copy is kept');
   t.mock.timers.reset();
 
   const held = /const heldAlready = \(name, data\) => \(([^\n]*)\);/.exec(PAGE);
@@ -104,12 +104,12 @@ test('the same file goes in once: a second copy, or a copy of a file a card name
   assert.match(held[1], /documents\.some\(\(d\) => d\.name === name && d\.data === data\) \? Promise\.resolve\(true\) : CM\.sameAsCard\(name, data\)/);
   assert.match(PAGE, /heldAlready\(name, data\)\.then\(\(held\) => \{\n\s*done\(\);\n\s*if \(!held && !documents\.some\(\(d\) => d\.name === name && d\.data === data\)\) keep\(\);/,
     'and again once answered, for the same file dropped twice at once');
-  assert.match(PAGE, /if \(CM && !m\.draft\) dropCopiesOf\(refs\);/, 'a card that comes for a file in the box as a copy');
+  assert.match(PAGE, /if \(CM && !m\.draft\) dropCopiesOf\(refs\);/);
   assert.match(PAGE, /CM\.sameAsCard\(d\.name, d\.data\)\.then\(\(same\) => \{\n\s*const i = documents\.indexOf\(d\);\n\s*if \(!same \|\| i < 0\) return;\n\s*documents\.splice\(i, 1\);/);
   assert.match(PAGE, /\} else if \(m\.type === 'sameFile'\) \{\n\s*if \(CM\) CM\.sameAnswered\(m\);/);
 });
 
-test('the extension says whether a copy is a file a card names by its bytes', async (t) => {
+test('the extension compares a copy\'s bytes with the files the cards name', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tower-same-file-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const notes = path.join(dir, 'notes.txt');
@@ -120,8 +120,8 @@ test('the extension says whether a copy is a file a card names by its bytes', as
   assert.equal(await files.sameFile([notes], bytes), true);
   assert.equal(await files.sameFile([other], bytes), false, 'the same size, other bytes');
   assert.equal(await files.sameFile([notes], Buffer.from('Export notes\n\n')), false, 'another size');
-  assert.equal(await files.sameFile([dir, path.join(dir, 'gone.txt'), 'notes.txt', notes], bytes), true, 'a folder, a file not there and a relative name are passed over');
-  assert.equal(await files.sameFile([notes], Buffer.alloc(0)), false, 'nothing is no file');
+  assert.equal(await files.sameFile([dir, path.join(dir, 'gone.txt'), 'notes.txt', notes], bytes), true, 'a folder, a missing file and a relative name are skipped');
+  assert.equal(await files.sameFile([notes], Buffer.alloc(0)), false, 'empty bytes match no file');
   const said = [];
   const chat = { post: (m) => said.push(m) };
   assert.equal(files.onMessage(chat, { type: 'sameFile', id: 'same-1', paths: [notes], data: bytes.toString('base64') }), true);
@@ -130,7 +130,7 @@ test('the extension says whether a copy is a file a card names by its bytes', as
   assert.deepEqual(said.sort((a, b) => a.id.localeCompare(b.id)), [{ type: 'sameFile', id: 'same-1', same: true }, { type: 'sameFile', id: 'same-2', same: false }]);
 });
 
-test('the panel sends a file of any type to an engine that takes any, and to no other', async (t) => {
+test('the panel sends a file of any type only to an engine that takes any file', async (t) => {
   const panelWith = (takes) => {
     const panel = createFakePanel();
     const conversation = { engine: 'codex', on: () => () => {}, send: async () => null, abort() {}, setModel: async () => {}, dispose() {},
@@ -144,7 +144,7 @@ test('the panel sends a file of any type to an engine that takes any, and to no 
   const doc = { kind: 'file', name: 'spec.pdf', mediaType: 'ignored', data };
   const any = panelWith({ text: true, anyFile: true });
   assert.deepEqual(any.chat.extraOf({ documents: [doc] }).documents, [{ kind: 'file', name: 'spec.pdf', mediaType: 'application/octet-stream', data }]);
-  assert.equal(panelWith({ text: true }).chat.extraOf({ documents: [doc] }).documents, undefined, 'not to an engine that does not say anyFile');
+  assert.equal(panelWith({ text: true }).chat.extraOf({ documents: [doc] }).documents, undefined, 'not to an engine without anyFile');
   await settle();
   assert.equal(any.panel.posted.filter((m) => m.type === 'caps').pop().anyFile, true, 'the switch reaches the page');
 });

@@ -115,7 +115,7 @@ test('the page tells dropped, pasted and picked files apart the same way, and se
     'a file of another type is read, only where the agent takes text');
   assert.match(add, /if \(kind === 'image' && caps\.images\) \{\n\s*if \(!file\.size\) refused\.empty\.push/, 'an empty image is refused as empty');
   assert.match(add, /else if \(\(kind === 'pdf' && caps\.pdf\) \|\| \(kind === 'text' && caps\.text\)\) addDocument\(file, kind, refused\);\n\s*else if \(caps\.anyFile\) addDocument\(file, 'file', refused\);\n\s*else refused\.unsupported\.push/,
-    'a kind the agent does not take is one that does not work, unless it takes any file (codex-dropped-files.test.js)');
+    'a kind the agent does not take is not attached, unless it takes any file (codex-dropped-files.test.js)');
   assert.match(add, /showLeftOut\(C\.attachRefusal\(refused, takes\(\)\)\);/, 'one note for all of them');
   assert.match(PAGE, /e\.preventDefault\(\);\n\s*addFiles\(files\);\n\s*input\.focus\(\);/, 'a drop');
   assert.match(PAGE, /addFiles\(withWords \? files\.filter\(\(f\) => C\.attachKind\(f\.type, f\.name\) === 'image'\) : files\);/, 'a paste');

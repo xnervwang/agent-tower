@@ -62,18 +62,18 @@ test('a command left running that ends with no result is drawn as ended; a stopp
   assert.equal(ofKind(stopped, 'tool')[0].state, 'error', 'a row with its result keeps it');
 });
 
-test('a command that printed before its turn ended, and that the engine says runs on only after the turn, runs again with what it printed', () => {
+test('a command ended with its turn runs again when the engine reports it still running after the turn', () => {
   const ended = run([
     { type: 'turnStart', turnId: 't1', at: 1 },
     { type: 'toolCall', id: 'c3', name: 'shell', input: { command: 'echo "server listening on 4173"; sleep 900' }, at: 2 },
     { type: 'toolOutput', id: 'c3', delta: 'server listening on 4173\n', at: 3 },
     { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 4 },
   ]);
-  assert.equal(ofKind(ended, 'tool')[0].state, 'aborted', 'the turn ends it while nothing says it runs on');
+  assert.equal(ofKind(ended, 'tool')[0].state, 'aborted', 'aborted at the end of the turn');
   const left = run([{ type: 'background', id: 'c3', kind: 'shell', title: 'sleep 900', status: 'running', at: 5 }], ended);
   assert.equal(ofKind(left, 'tool')[0].state, 'running');
   assert.equal(ofKind(left, 'tool')[0].doneAt, null);
-  assert.equal(ofKind(left, 'tool')[0].result, 'server listening on 4173\n', 'with what it printed');
+  assert.equal(ofKind(left, 'tool')[0].result, 'server listening on 4173\n', 'its output is kept');
   const done = run([{ type: 'toolResult', id: 'c3', content: 'server listening on 4173\nstopped', isError: false, at: 9 }], left);
   assert.equal(ofKind(done, 'tool')[0].state, 'done');
 });

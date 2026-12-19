@@ -77,7 +77,7 @@ test('narrow-row-frames ends its first Codex turn only once the stand-in has sta
   assert.equal([...src.matchAll(/fs\.appendFileSync\(ctl,/g)].length, 1, 'that is the one line the step writes for the stand-in');
 });
 
-test('cx-page-steady writes a Codex turn\'s lines only once the stand-in has started the turn, for its first turn, the turns that fill its log and the turns it reads', () => {
+test('cx-page-steady writes a Codex turn\'s lines only after the stand-in has started that turn', () => {
   const src = read('claude-page-steady.js');
   assert.match(src, /const SB = require\('\.\/steady-begun'\);/);
   const codex = src.slice(src.indexOf('async function runCodex('), src.indexOf('async function runOpenCode('));
@@ -86,7 +86,7 @@ test('cx-page-steady writes a Codex turn\'s lines only once the stand-in has sta
   const parts = codex.split('sendThroughForm, ');
   for (let i = 1; i < parts.length; i++) {
     const before = parts[i - 1].slice(parts[i - 1].lastIndexOf('\n', parts[i - 1].length - 400));
-    assert.match(before, /const (\w+) = SB\.begun\(ctl\);/, `send ${i}: the count is read before the message goes`);
+    assert.match(before, /const (\w+) = SB\.begun\(ctl\);/, `send ${i}: the stand-in's turn count is read before the message is sent`);
     const name = before.match(/const (\w+) = SB\.begun\(ctl\);/)[1];
     const after = parts[i].slice(0, parts[i].indexOf('say('));
     assert.ok(after.includes(`SB.startedAfter(until, ctl, ${name})`), `send ${i}: no line is written before the stand-in has started the turn`);

@@ -27,7 +27,7 @@
  * case; at the end one note, kept as tally.json too, says how many of each kind each page had in each case. The checks
  * are that both pages opened and were read, that the file the tab case opened is closed again with the page as wide as
  * before it, that each message is typed into the page's box with the keyboard's focus there, and that the step leaves
- * no file with unsaved changes. Which jumps Agent Tower's page must not have is checked by cx-jumps, on the
+ * no file with unsaved changes. cx-jumps checks which jumps Agent Tower's page must not have, on the
  * stand-in app-server; this step tells which of them Codex's own page has too. AGENT_TOWER_CX_JUMPS, a regular
  * expression of case names, runs only those.
  */
@@ -290,8 +290,8 @@ async function run(t) {
         const whole = await pageWidth(f, 0);
         check(!!other && left === 0 && !!whole, `${STEP}: ${side}: the file the tab case opened is closed again, and the page is as wide as before it`, { file: other, tabsLeft: left, width: whole });
       }
-      /* A message typed into the page's box: only once a click on the box has given it the keyboard's focus, as typed
-         keys go wherever the focus is, another editor's file too. */
+      /* A message typed into the page's box, only once a click on the box has given it the keyboard's focus: otherwise
+         the keys could land in another editor's file. */
       const send = async (words) => {
         await f.click(box[side], { timeout: 10000 }).catch(() => {});
         const focused = await until(() => f.evaluate((sel) => { const b = document.querySelector(sel); const a = document.activeElement;
@@ -400,7 +400,7 @@ async function run(t) {
   } finally {
     await setTheme(themeWas).catch(() => {});
     const unsaved = await call('return vscode.workspace.textDocuments.filter((d) => d.isDirty).map((d) => d.uri.toString());').catch(() => null);
-    check(Array.isArray(unsaved) && !unsaved.length, `${STEP}: the step leaves no file with unsaved changes, which closing the editors after it would ask about`, unsaved);
+    check(Array.isArray(unsaved) && !unsaved.length, `${STEP}: the step leaves no file with unsaved changes, so no save prompt comes when the editors are closed after it`, unsaved);
     await compare.close(t);
   }
 }

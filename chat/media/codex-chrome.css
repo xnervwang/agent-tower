@@ -565,10 +565,10 @@ body.vscode-light .cx-tip-codex .cx-tip-key.cx-tip-key-tooltip, body.vscode-high
 .cx-where-btn:hover, .cx-where-btn[aria-expanded="true"] {
   background: var(--pill);
 }
-/* While an approval waits with its card open it takes the message box's place, as on Codex's own page (chat.js coverBox
-   marks the bar, codex-chrome.js approvalCovers): the box and its row of buttons are out of the page, what is written
-   in it, its files and its caret kept for when the approval is answered or its card folded. Work locally stays, on its
-   own under the card, its foot no longer running under a box. */
+/* On a Codex page the card of a waiting approval takes the message box's place, as on Codex's own page (chat.js
+   coverBox marks the bar, codex-chrome.js approvalCovers): the box and its row of buttons are hidden, with their
+   contents and the caret kept, until the approval is answered or its card is folded. Work locally stays on its own
+   under the card. */
 body[data-agent="Codex"] #bottom[data-cx-approval] #composer {
   display: none;
 }

@@ -6121,9 +6121,10 @@
     /* Not a command's box on a Codex page, its output or the command itself: a click in either on Codex's page opens no
        editor (it shows a long command whole where it is; Open in editor under a long output still opens the output),
        and a command too long for its box, as a narrow page makes many, stays in it. A folded command's box opens
-       whatever it shows (CFD). A WebSearch's box of what it gave the model opens it however much shows, as the panel's
-       does (WS.boxOpens; WS is undeclared where a check runs this on its own), and so does a worktree call's box that
-       left the program's sentence after the result off (TN.worktreeRow `cut`), as the panel's opens the whole result. */
+       whatever it shows (CFD). The box of what a WebSearch gave the model opens on a click however much of it shows,
+       as the panel's does (WS.boxOpens; WS is undeclared where a check runs this on its own), and so does a worktree
+       call's box that left the program's sentence after the result off (TN.worktreeRow `cut`), as the panel's opens
+       the whole result. */
     const cut = () => !(CT && entry.item && P.isShell(entry.item.name))
       && P.partCut([...box.querySelectorAll('pre, .out-line')], (part === 'input' && !!CFD && CFD.folds(entry))
         || (part === 'output' && typeof WS !== 'undefined' && !!WS && WS.boxOpens(entry.item) && !box.classList.contains('search-list'))
@@ -14152,8 +14153,8 @@
   /* When the user last changed the message box's text, for P.keysAnswer. */
   let typedAt = -Infinity;
   /* When the message box last took the focus back here, for a Codex page's questions (focusComingQuestion); -Infinity
-     again once the focus leaves the box, which is then no longer where this page put it. Only the timer below knows
-     that the page moved the focus, not the user: the box's focus event is the same for a click, Tab and input.focus(). */
+     again once the focus leaves the box. Only the timer below knows that the page moved the focus, not the user: the
+     box's focus event is the same for a click, Tab and input.focus(). */
   let refocusedAt = -Infinity;
   if (CH) input.addEventListener('blur', () => { refocusedAt = -Infinity; });
   function noteAsks(here) {
@@ -14191,11 +14192,11 @@
   }
 
   /* On a Codex page an approval that comes in takes the focus on its first answer, Allow once, so that Enter allows it,
-     as Codex's own page has it: from the message box too, whatever it holds, the words typed there staying in it, and
-     from what takes no typed text, not from another field such as the Find in session bar's (codex-chrome.js
-     approvalTakesFocus). Once for each request, when its card can first take the focus, and not while the page has not got
-     the focus or a dialog of the page's is open, which keeps its own. Until the card shows it is looked for again a
-     frame later, ASK_FOCUS_FRAMES times. */
+     as Codex's own page has it. It takes the focus from the message box too, whatever is typed there, which stays in
+     the box, and from anything that takes no typed text, but not from another field such as the Find in session bar
+     (codex-chrome.js approvalTakesFocus). Once for each request, when its card can first take the focus, and not while
+     the page has not got the focus or a dialog of the page's is open, which keeps its own. Until the card shows it is
+     looked for again a frame later, ASK_FOCUS_FRAMES times. */
   const ASK_FOCUS_FRAMES = 10;
   const askFocused = new WeakSet();
   function focusComingAsk(tries) {
@@ -14212,10 +14213,9 @@
     if (window.CodexChrome.approvalTakesFocus(document.activeElement, input)) first.focus({ preventScroll: true });
   }
 
-  /* A Codex question over the box takes the focus on its first answer, so that Enter answers with it (cxPickFirst)
-     (codex-chrome.js askTakesFocus): from what takes no typed text, and from the message box only while it is empty
-     with the focus the page put back there after the request before. Once for each
-     question, a frame later while its card is not drawn yet. */
+  /* A Codex question over the box takes the focus as an approval does (cxPickFirst, codex-chrome.js askTakesFocus),
+     but from the message box only while the box is empty and the page itself put the focus there after the previous
+     request. */
   function focusComingQuestion(tries) {
     const ask = dockedAsk();
     if (!ask || askFocused.has(ask) || ask.askFolded) return;
@@ -15753,8 +15753,9 @@
       chips.push(chip);
     }
     /* A PDF or a text file is a card of its name, as Claude Code's panel draws one; a text an editor command attached
-       opens in an editor on a click, as there. On a Codex page a file dropped or pasted is the square a file picked
-       with "+" is (codex-messages.js fileTile), as Codex's panel draws every file in the row alike; it opens nothing. */
+       opens in an editor on a click, as in that panel. On a Codex page a file dropped or pasted is the square a file
+       picked with "+" is (codex-messages.js fileTile), as Codex's panel draws every file in the row alike; it opens
+       nothing. */
     for (const doc of documents) {
       if (CM && !doc.editor && !doc.pasted) {
         const tile = CM.fileTile({ name: doc.name }, `doc:${doc.id}`);
@@ -15866,12 +15867,10 @@
   /* The sizes of the documents going with the message and of those being read, which the limits count. */
   const documentsReading = [];
   const heldDocuments = () => [...documents.map((d) => d.size), ...documentsReading];
-  /* Whether a Codex page's box holds the file `name` with base64 `data` already, where a file goes in once as Codex's
-     panel takes a file picked twice once: a copy of it dropped or pasted before, or the file a card names
-     (CM.sameAsCard). */
+  /* Whether a Codex page's box already holds the file `name` with base64 `data`, as a copy dropped or pasted before or
+     as the file a card names (CM.sameAsCard). */
   const heldAlready = (name, data) => (documents.some((d) => d.name === name && d.data === data) ? Promise.resolve(true) : CM.sameAsCard(name, data));
-  /* Reads PDF, text or other file `file` (`kind`) into a card, or says which of `refused` (attachRefusal's lists) it
-     goes in. */
+  /* Reads `file` into a card. */
   function addDocument(file, kind, refused) {
     const name = String(file.name || 'Document').slice(0, 200);
     if (!file.size) { refused.empty.push(name); return; }
@@ -15891,8 +15890,8 @@
         renderAttachments();
       };
       if (!CM) { done(); keep(); return; }
-      /* Its size counts among those being read until it is in the box or found to be there already; looked for again
-         once answered, as the same file dropped twice at once is answered twice. */
+      /* Its size counts among those being read until it is in the box or found to be there already. The box is checked
+         again when the answer comes, since the same file dropped twice at once gets two answers. */
       heldAlready(name, data).then((held) => {
         done();
         if (!held && !documents.some((d) => d.name === name && d.data === data)) keep();
@@ -15902,8 +15901,9 @@
   }
   /* Files dropped, pasted or picked on the page, told apart as Claude Code's panel does (C.attachKind): an image goes as
      an image, a PDF or a text file as a card where the agent takes them, a file of another type whose start reads as
-     text as a text file, any other as a file where the agent takes any (`anyFile`, a Codex page's, which so takes
-     every file "+" takes), and the rest is named in the banner with those that are empty or too large. */
+     text as a text file, and any other file as it is where the agent takes files of every type (`anyFile`: a Codex
+     page, which so takes every file "+" takes). The rest is named in the banner with those that are empty or too
+     large. */
   async function addFiles(list) {
     const refused = { empty: [], unsupported: [], tooMany: [], tooLarge: [], overTotal: [], more: [] };
     for (const file of Array.from(list || [])) {
@@ -15924,9 +15924,9 @@
     showLeftOut(C.attachRefusal(refused, takes()));
   }
 
-  /* On a Codex page, a file a card now names that the box holds a copy of, dropped or pasted before, goes in once: the
-     card, which has its path, stays and the copy goes, as Codex's panel keeps a file picked twice once
-     (CM.sameAsCard). `refs` are the files just named ('compose'). */
+  /* On a Codex page, when a card now names a file the box already holds a copy of (dropped or pasted before), the file
+     goes in only once: the card, which has its path, stays and the copy goes, as Codex's panel adds a file picked twice
+     only once (CM.sameAsCard). `refs` are the files just named ('compose'). */
   function dropCopiesOf(refs) {
     const names = new Set((Array.isArray(refs) ? refs : []).filter((r) => r && r.path && !(Number(r.startLine) > 0))
       .map((r) => String(r.name || String(r.path).split(/[\\/]/).pop())));
@@ -17445,7 +17445,7 @@
            keeps the focus it had, as the panel's does, the fill having put it in the title again. */
         if (CS) CS.folded(entry, on, e.detail > 0);
         fill(entry, entry.item);
-        /* A Codex approval folded to its title leaves the message box, which comes back, and takes its place again as it
+        /* A Codex approval folded to its title gives the message box back, and takes the box's place again when it
            opens (coverBox). */
         if (CH) coverBox();
         if (CS && kept && document.activeElement !== entry.fold && document.activeElement !== input) entry.fold.focus({ preventScroll: true });

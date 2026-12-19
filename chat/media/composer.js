@@ -832,9 +832,9 @@
   }
   /* The note for files the page did not attach, '' for none. `empty` and `unsupported` are said as Claude Code's panel
      says them, its list of the files that work keeping only those this agent takes (`takes`: { images, pdf, text,
-     anyFile, files }, files meaning the agent reads files named with an @, anyFile that it takes a file of any type);
-     `tooMany`, `tooLarge` and `overTotal` are the documents past the limits above; `more` the page's own sentences for
-     images past its limits, each said once. */
+     anyFile, files }: `files` says the agent reads files named with an @, `anyFile` that it takes files of any type).
+     The documents over the limits above are in `tooMany`, `tooLarge` and `overTotal`, and `more` holds the page's own
+     sentences for images over its limits, each said once. */
   function attachRefusal({ empty = [], unsupported = [], tooMany = [], tooLarge = [], overTotal = [], more = [] } = {}, takes = {}) {
     const they = (list) => (list.length === 1 ? 'it’s' : 'they’re');
     const docs = takes.anyFile ? 'files' : takes.pdf && takes.text ? 'PDF and text files' : takes.pdf ? 'PDF files' : 'text files';

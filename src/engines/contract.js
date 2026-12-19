@@ -1182,8 +1182,8 @@
  * carries a 'parent-context' first, named "Parent chat" (src/engines/codex/subagent-open.js).
  * A 'document' is a file sent with the message (send's extra.documents): `name` is the file's name ('Document' when
  * it had none), `mediaType` 'application/pdf', 'text/plain' or, for a file of another type, 'application/octet-stream',
- * and `size` its bytes; it carries
- * none of the file, live or replayed, but a long paste of a Claude Code message (DocumentAttachment `pasted`), which
+ * and `size` its bytes; it carries none of the file, live or replayed, but a long paste of a Claude Code message
+ * (DocumentAttachment `pasted`), which
  * carries the paste's whole `text` for the page to open: live, from the userMessage the message is sent with on, and
  * replayed where Claude Code's panel shows a kept paste as an attachment (src/engines/claude/attachments.js
  * pastesRestored()), named Pasted text.
@@ -1205,7 +1205,7 @@
  * userMessage.
  * Codex's takes `text` and `anyFile`, and no `pdf`, since Codex takes no file's content with a message: each file is
  * written to a folder of the conversation's own, a text one decoded to UTF-8 and any other as it is, and named by its
- * path in the message's list of files, after the files the message names and before its words, as Codex's panel sends
+ * path in the message's list of files, after the files the message names, as Codex's panel sends
  * a file picked with its "+"; the message's images go as their own items after its text, as ever
  * (src/engines/codex/documents.js).
  * `context` 'editor' marks a text an editor command attached (a notebook cell, the problems at a place, a failed

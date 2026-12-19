@@ -181,12 +181,12 @@ async function run(t) {
     const ranY = asked('turn/start').filter((p) => p.threadId === y.id).pop() || {};
     check(textOf(ranY) === 'Again in window B' && ranY.model !== 'gpt-other', "cx-scope: the other window's open conversation keeps its own model", ranY);
     /* Codex's composer saves a model picked in its model menu, with its effort, to config.toml for the conversations
-       started after it (setDefaultModelConfig); nothing else is written by the pick. */
+       started after it (setDefaultModelConfig); the pick writes nothing else. */
     const writes = [...asked('config/batchWrite'), ...asked('config/value/write')];
     const savedModel = writes.filter((w) => (w.edits || []).some((e) => e.keyPath === 'model' && e.value === 'gpt-other')
       && (w.edits || []).some((e) => e.keyPath === 'model_reasoning_effort'));
     check(savedModel.length > 0 && writes.every((w) => savedModel.includes(w)),
-      "cx-scope: a model picked in a conversation is saved with its effort to config.toml for the conversations started after it, as Codex's page saves it", writes);
+      "cx-scope: a model picked in a conversation is saved with its effort to config.toml for the conversations started after it, as on Codex's page", writes);
 
     // 1a. The effort and plan mode picked in one conversation.
     /* GPT Other, the model picked above, takes Low, and Codex lists Low as its default. */
@@ -218,9 +218,9 @@ async function run(t) {
     const x2 = await startIn({ page, call }, 'a', 'Second in window A');
     if (check(!!x2, 'cx-scope: a second Codex conversation runs a turn in window A')) {
       const firstX2 = asked('turn/start').find((q) => q.threadId === x2.id) || {};
-      check(firstX2.model === 'gpt-other', "cx-scope: a conversation window A starts after a model is picked runs the model config.toml now names", firstX2);
-      /* Both conversations on the model that has a speed: step 1 moved the first one to another model, which the second
-         started on. */
+      check(firstX2.model === 'gpt-other', "cx-scope: once a model is picked, the next conversation window A starts runs the model config.toml now names", firstX2);
+      /* Both conversations on gpt-test, the model that offers speeds: step 1 moved the first one to another model, which
+         the second started on. */
       const movedFrom = asked('thread/settings/update').length;
       for (const f of [x.f, x2.f]) await f.evaluate(() => { const api = window.ChatVsCodeApi(); for (const id of ['codex/gpt-test', 'gpt-test']) api.postMessage({ type: 'setModel', id }); });
       const moved = await until(() => {

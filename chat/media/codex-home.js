@@ -744,8 +744,7 @@
       ok.addEventListener('click', () => handle.close(true));
       cover.addEventListener('mousedown', (e) => { if (e.target === cover) handle.close(false); });
       document.body.append(cover);
-      /* The first of its controls has the focus, as in Codex's: Learn more; and the focus stays in the dialog, Tab and
-         Shift+Tab going round its three controls, until it closes (codex-chrome.js holdDialog). */
+      /* As in Codex, Learn more has the focus when the dialog opens. */
       learn.focus();
       release = chromeOf().holdDialog(document, d, { controls: () => [learn, cancel, ok], dismiss: () => handle.close(false) });
     }

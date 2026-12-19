@@ -22,7 +22,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
   /* ── the notice goes while the suggestion stands ── */
   const home = tmp('codex-detnote-home');
   const logFile = path.join(tmp('codex-detnote-log'), 'fake.log');
-  /* In Codex's default mode, the one mode in which Codex's panel counts approvals. */
+  /* In Codex's default mode: Codex's panel counts approvals in no other mode. */
   const env = { CODEX_HOME: home, FAKE_CODEX_LOG: logFile, FAKE_CODEX_EXTRA: extra, FAKE_CODEX_MODE: 'auto' };
   const engine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env }],
     env: { ...process.env, CODEX_HOME: home }, home, codexSettings: () => ({ detachedEndNotices: true }) });

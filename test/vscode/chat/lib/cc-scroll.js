@@ -20,9 +20,9 @@
  *                                       stays there (a page can draw more rows once it is there). Resolves to where()
  *                                       of it.
  *   where(frame, { at, words })         where the log is: its scroll position (`top`, `max`, `from` the start and
- *                                       `left` to the end, in pixels), and with `words` whether their element is in
- *                                       view and how far the boxes between it and the log are scrolled inside
- *                                       (`inner`); `ok` when it is where `at` says: at its end, at its start, or
+ *                                       `left` to the end, in pixels), and with `words` whether the words are in
+ *                                       view and how far the boxes between their element and the log are scrolled
+ *                                       inside (`inner`); `ok` when it is where `at` says: at its end, at its start, or
  *                                       ('mark') with the words in view and no box between scrolled; when it is
  *                                       not, `why`: each box from the words' element up to the log (its tag, class,
  *                                       position, overflow, box and scroll) and the log's box.

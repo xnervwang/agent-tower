@@ -7,7 +7,7 @@
  * The conversation lib/cx-row-fold.js opens in Codex's own page and in Agent Tower's, written by
  * test/corpus/codex-work-items.js: one turn with one row of each kind that opens (a command whose output is longer than
  * its box, a command that failed, a command too long for two lines, a file change, an MCP call, and two images the
- * model looked at), with a short line of commentary between each so that no two of them are drawn as one group.
+ * model looked at), with a short line of commentary before each kind so that no two kinds are drawn as one group.
  * cx-compare, which pictures the cases of every module but work-items, pictures this one too.
  */
 const fs = require('fs');

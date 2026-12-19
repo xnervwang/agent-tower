@@ -34,8 +34,8 @@ module.exports = async ({ eq, bad, tmp, root }) => {
   const seq = (evs) => evs.filter((e) => ['userMessage', 'text', 'reasoning', 'toolCall'].includes(e.type))
     .map((e) => (e.type === 'text' ? `T:${e.delta}` : e.type === 'toolCall' ? `C:${e.input.command}` : e.type === 'reasoning' ? `R:${e.delta}` : 'U'));
 
-  /* A turn of four messages with three commands between them. Between the last two messages there is only an
-     apply_patch call whose patch names no file, so it gives no file change. */
+  /* A turn of four messages and three commands: two between messages, the last after the last message. Between the
+     last two messages there is only an apply_patch call whose patch names no file, so it gives no file change. */
   await section('an older Codex\'s turn', async () => {
     const file = write([[0, 'session_meta', { id: 'th', cwd: '/w' }], ...turnHead('t1', 'Current card grid code store pause handle.'),
       ...think(1000, 'Looking first.'),
