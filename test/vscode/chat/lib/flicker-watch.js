@@ -1,0 +1,366 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Records what a chat page does to what it has already drawn, for the window steps that look for a page that flickers
+ * as a reply comes in (lib/reply-flicker.js) and for the probes that do the same on Claude Code's and Codex's own pages
+ * (lib/cc-probe.js, lib/cx-jumps-compare.js). It judges no pixel. In the page, watch() keeps, with the time of each
+ * (wall-clock milliseconds, as the window's screencast stamps its frames):
+ *   - every layout-shift entry the page's PerformanceObserver gives, with its score, whether input came just before it,
+ *     and the elements that moved (their row's data-id where they have one);
+ *   - every element under the log that is taken out or put in once the page has drawn it: a row of the log (a child of
+ *     the element that holds the rows) or a part inside a row, each with its row's id (data-id, or its words where the
+ *     row has no id), and whether an element put in is one that was taken out a moment before (moved, not built anew);
+ *   - the log's scrollTop, scrollHeight and clientHeight on every animation frame where one of them changed;
+ *   - how many rows the log shows, whether the page is hidden, and the page's turn status, on each frame they change;
+ *   - the names the step gives what it is doing (mark()).
+ * The log is the element `log` names (Agent Tower's #log), or with 'auto' Agent Tower's #log where the page has one and
+ * otherwise the largest element of the page that scrolls up and down (Claude Code's and Codex's own pages, which give
+ * theirs no id); its rows are the children of the first
+ * element under it with more than one child. install() puts watch() in every frame the window loads from then on, so
+ * that a page built again (a tab shown again, a reload) is read from its start.
+ *
+ * In the test, judge() reads one stretch of such a record:
+ *   cls        the sum of the layout-shift scores with no input just before them, and the largest one
+ *   rebuilt    rows drawn, taken out and put in again with the same id within REBUILD_MS: the row built anew
+ *   redrawn    parts inside a row drawn, taken out and put in again with the same words within REDRAW_MS, by row
+ *   back       frames on which a log that was at its end (END_PX) scrolled up by more than a pixel
+ *   behind     stretches longer than BEHIND_MS in which a log that had been at its end was not, with no scroll of the
+ *              step's own between
+ *   shrunk     frames on which the log's scrollHeight fell by more than SHRINK_PX
+ *   blank      frames on which the log showed no row after it had shown some, or the page was hidden after it showed
+ */
+const fs = require('fs');
+const path = require('path');
+
+const REBUILD_MS = 2000;
+const REDRAW_MS = 300;
+const END_PX = 2;
+const BEHIND_MS = 150;
+const SHRINK_PX = 8;
+
+/* ---- in the page ---- */
+
+function watch(cfg) {
+  if (typeof window === 'undefined' || typeof document === 'undefined' || location.protocol === 'vscode-file:') return false;
+  if (cfg.until && Date.now() > cfg.until) return false;
+  const was = window.__fw;
+  if (was && (was.on || was.waiting)) { if (cfg.mark) was.markAt(cfg.mark); return true; }
+  const epoch = () => Math.round((performance.timeOrigin + performance.now()) * 10) / 10;
+  const st = { on: false, waiting: true, from: epoch(), marks: [], shifts: [], muts: [], scroll: [], seen: [], frames: [], logs: 0, cap: cfg.cap || 60000,
+    lsOk: false, lsErr: '', mark: cfg.mark || 'start', conversation: '' };
+  window.__fw = st;
+  st.markAt = (name) => { st.mark = name; st.marks.push({ t: epoch(), name }); };
+  st.marks.push({ t: st.from, name: st.mark });
+  const push = (arr, x) => { if (arr.length < st.cap) arr.push(x); };
+  const describe = (e) => {
+    if (!e || e.nodeType !== 1) return e && e.nodeType === 3 ? '#text' : '?';
+    const cls = typeof e.className === 'string' ? e.className.split(/\s+/).filter(Boolean).slice(0, 2).join('.') : '';
+    return `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ''}${cls ? `.${cls}` : ''}`;
+  };
+  const words = (e) => String(e.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  const rect = (r) => (r ? [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] : null);
+  let log = null, rowsAt = null, mo = null;
+  const addedAt = new WeakMap();
+  const taken = new WeakSet();
+  const painted = new WeakSet();
+  const findLog = () => {
+    const sel = cfg.log || '#log';
+    if (sel !== 'auto') return document.querySelector(sel);
+    const own = document.getElementById('log');
+    if (own && document.getElementById('input')) return own;
+    let best = null, area = 0;
+    for (const e of document.querySelectorAll('div, main, section, ul, ol')) {
+      const s = getComputedStyle(e);
+      if (!/(auto|scroll|overlay)/.test(s.overflowY)) continue;
+      const r = e.getBoundingClientRect();
+      const a = r.width * r.height;
+      if (r.height > innerHeight * 0.3 && a > area) { area = a; best = e; }
+    }
+    return best;
+  };
+  /* The element whose children are the log's rows. */
+  const rowsOf = (l) => {
+    let e = l;
+    for (let i = 0; i < 8 && e && e.children.length === 1; i++) e = e.children[0];
+    return e || l;
+  };
+  const rowOf = (n) => {
+    let e = n;
+    while (e && e.parentElement && e.parentElement !== rowsAt) e = e.parentElement;
+    return e && e.parentElement === rowsAt ? e : null;
+  };
+  const keyOf = (row) => (row.dataset && row.dataset.id) || (row.id ? `#${row.id}` : `${describe(row)}:${words(row).slice(0, 40)}`);
+  const frameSince = (t) => st.frames.length > 0 && st.frames[st.frames.length - 1] > t;
+  /* Whether an element was on the page through a frame: one put in since the watch began counts once a frame has been
+     drawn since; one that was there before counts where its row was seen drawn. */
+  const drawn = (n, row) => {
+    const a = addedAt.get(n);
+    if (a !== undefined) return frameSince(a);
+    return !!row && (painted.has(row) || painted.has(n));
+  };
+  const observe = () => {
+    if (mo) mo.disconnect();
+    rowsAt = rowsOf(log);
+    mo = new MutationObserver((recs) => {
+      const t = epoch();
+      for (const r of recs) {
+        if (r.type !== 'childList') continue;
+        const atRows = r.target === rowsAt;
+        const row = atRows ? null : rowOf(r.target);
+        if (!atRows && !row && r.target !== log && !log.contains(r.target)) continue;
+        for (const n of r.removedNodes) {
+          if (n.nodeType !== 1) continue;
+          const host = atRows ? n : row;
+          if (!host || !drawn(n, host)) continue;
+          taken.add(n);
+          push(st.muts, { t, m: st.mark, k: 'del', l: atRows ? 'row' : 'part', row: keyOf(host), tag: describe(n), w: words(n), n: n.getElementsByTagName('*').length });
+        }
+        for (const n of r.addedNodes) {
+          if (n.nodeType !== 1) continue;
+          addedAt.set(n, t);
+          const host = atRows ? n : row;
+          if (!host) continue;
+          push(st.muts, { t, m: st.mark, k: taken.has(n) ? 'move' : 'add', l: atRows ? 'row' : 'part', row: keyOf(host), tag: describe(n), w: words(n) });
+        }
+      }
+    });
+    mo.observe(log, { childList: true, subtree: true });
+    st.logs++;
+  };
+  let lastSig = '';
+  const tick = () => {
+    if (!st.on) return;
+    const t = epoch();
+    if (st.frames.length < st.cap) st.frames.push(t);
+    if (!log || !log.isConnected) {
+      const l = findLog();
+      if (l) { log = l; observe(); push(st.marks, { t, name: `${st.mark} (log found again)` }); }
+    }
+    if (log) {
+      if (rowsAt && !rowsAt.isConnected) observe();
+      const top = Math.round(log.scrollTop * 10) / 10, h = log.scrollHeight, ch = log.clientHeight;
+      const last = st.scroll[st.scroll.length - 1];
+      if (!last || last.top !== top || last.h !== h || last.ch !== ch) push(st.scroll, { t, top, h, ch, m: st.mark });
+      let vis = 0;
+      for (const r of rowsAt.children) {
+        const b = r.getBoundingClientRect();
+        if (b.height > 0.5) { painted.add(r); vis++; }
+      }
+      const body = document.body;
+      const mid = document.getElementById('middle');
+      const hid = document.hidden || !body || getComputedStyle(body).visibility === 'hidden' || (!!mid && getComputedStyle(mid).opacity === '0');
+      const s = body ? (body.dataset.status || '') : '';
+      const sig = `${vis}|${hid ? 1 : 0}|${s}`;
+      if (sig !== lastSig) { push(st.seen, { t, vis, hid, s, m: st.mark }); lastSig = sig; }
+    }
+    if (cfg.maxMs && t - st.from > cfg.maxMs) { st.on = false; if (mo) mo.disconnect(); return; }
+    requestAnimationFrame(tick);
+  };
+  const begin = () => {
+    st.waiting = false;
+    st.on = true;
+    st.started = epoch();
+    st.conversation = (document.body && document.body.dataset.conversation) || '';
+    try {
+      const po = new PerformanceObserver((list) => {
+        for (const e of list.getEntries()) {
+          push(st.shifts, { t: Math.round((performance.timeOrigin + e.startTime) * 10) / 10, v: Math.round(e.value * 100000) / 100000, input: !!e.hadRecentInput, m: st.mark,
+            src: (e.sources || []).slice(0, 4).map((x) => {
+              const n = x.node && x.node.nodeType === 1 ? x.node : x.node && x.node.parentElement;
+              const r = n && n.closest ? n.closest('[data-id]') : null;
+              return { n: `${describe(x.node)}${r ? `@${r.dataset.id}` : ''}`, p: rect(x.previousRect), c: rect(x.currentRect) };
+            }) });
+        }
+      });
+      po.observe({ type: 'layout-shift', buffered: true });
+      st.lsOk = true;
+    } catch (e) { st.lsErr = String(e && e.message); }
+    log = findLog();
+    if (log) observe();
+    requestAnimationFrame(tick);
+  };
+  /* Waits for the page's log, and for the conversation `cfg.conversation` where it names one. */
+  const giveUp = Date.now() + (cfg.waitMs || 120000);
+  const look = () => {
+    const ok = document.body && findLog() && (!cfg.conversation || document.body.dataset.conversation === cfg.conversation);
+    if (ok) { begin(); return; }
+    if (Date.now() > giveUp) { st.waiting = false; return; }
+    setTimeout(look, 25);
+  };
+  look();
+  return true;
+}
+/* Names what the step does from now on; false where the page has no watch. */
+function mark(name) {
+  const st = window.__fw;
+  if (!st) return false;
+  st.markAt(name);
+  return st.on;
+}
+/* What the watch kept from wall-clock time `from` on, without stopping it. */
+function take(from = 0) {
+  const st = window.__fw;
+  if (!st) return null;
+  const after = (x) => x.t >= from;
+  return { on: st.on, from: st.from, started: st.started || 0, lsOk: st.lsOk, lsErr: st.lsErr, logs: st.logs, conversation: st.conversation,
+    marks: st.marks.filter(after), shifts: st.shifts.filter(after), muts: st.muts.filter(after), scroll: st.scroll.filter(after), seen: st.seen.filter(after),
+    frames: st.frames.filter((t) => t >= from), dpr: window.devicePixelRatio || 1, view: [innerWidth, innerHeight] };
+}
+/* Stops the watch; what it kept. */
+function stop() {
+  const st = window.__fw;
+  if (!st) return null;
+  const got = take(0);
+  st.on = false;
+  window.__fw = null;
+  return got;
+}
+
+/* ---- in the test ---- */
+
+/* The page frames of window `page` loaded in the next `ms` milliseconds start a watch as soon as they have a log. */
+async function install(page, { ms = 20 * 60000, maxMs = 10 * 60000, log = '#log' } = {}) {
+  if (page.__fwUntil && page.__fwUntil > Date.now() + 60000) return;
+  page.__fwUntil = Date.now() + ms;
+  await page.addInitScript(watch, { until: page.__fwUntil, maxMs, log, mark: 'opening' });
+}
+const begin = (f, opts = {}) => f.evaluate(watch, { log: '#log', maxMs: 10 * 60000, ...opts });
+
+/* Records the window frame by frame (the DevTools screencast) until stop(); restart() after a reload of the window. */
+async function screencast(page, { maxWidth = 1100, maxHeight = 1000, quality = 55 } = {}) {
+  const frames = [];
+  let cdp = null;
+  const start = async () => {
+    cdp = await page.context().newCDPSession(page);
+    cdp.on('Page.screencastFrame', (f) => {
+      frames.push({ at: Math.round(f.metadata.timestamp * 1000), data: f.data });
+      if (frames.length > 20000) frames.shift();
+      cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
+    });
+    await cdp.send('Page.startScreencast', { format: 'jpeg', quality, maxWidth, maxHeight, everyNthFrame: 1 });
+  };
+  const end = async () => {
+    if (!cdp) return;
+    await cdp.send('Page.stopScreencast').catch(() => {});
+    await cdp.detach().catch(() => {});
+    cdp = null;
+  };
+  await start();
+  return { frames, stop: end, async restart() { await end(); await start(); } };
+}
+
+const r1 = (v) => Math.round(v * 10) / 10;
+const fromEnd = (s) => s.h - s.top - s.ch;
+
+/* What record `got` (take()) shows in wall-clock stretch [from, to]; `own` lists the times of scrolls the step made
+   itself, which are no jump. */
+function judge(got, from, to, { own = [] } = {}) {
+  if (!got) return { read: false };
+  const inside = (x) => x.t >= from && x.t <= to;
+  const shifts = got.shifts.filter((s) => inside(s) && !s.input);
+  const cls = Math.round(shifts.reduce((a, s) => a + s.v, 0) * 100000) / 100000;
+  const top = [...shifts].sort((a, b) => b.v - a.v).slice(0, 5);
+  const muts = got.muts.filter(inside);
+  const quiet = (k) => /^#(status|queued)$/.test(k) || /status|working|spinner/i.test(k.split(':')[0]);
+  const rebuilt = [];
+  const dels = muts.filter((m) => m.k === 'del' && m.l === 'row' && !quiet(m.row));
+  for (const d of dels) {
+    const a = muts.find((m) => m.k === 'add' && m.l === 'row' && m.row === d.row && m.t >= d.t && m.t <= d.t + REBUILD_MS);
+    if (a) rebuilt.push({ row: d.row, at: d.t, back: r1(a.t - d.t), tag: d.tag, w: d.w.slice(0, 50), m: d.m });
+  }
+  const moved = muts.filter((m) => m.k === 'move' && m.l === 'row').length;
+  const redrawn = {};
+  let redrawnAll = 0;
+  const pdels = muts.filter((m) => m.k === 'del' && m.l === 'part' && m.w);
+  const used = new Set();
+  for (const d of pdels) {
+    const i = muts.findIndex((m, j) => !used.has(j) && m.k === 'add' && m.l === 'part' && m.row === d.row && m.tag === d.tag && m.w === d.w && m.t >= d.t && m.t <= d.t + REDRAW_MS);
+    if (i < 0) continue;
+    used.add(i);
+    redrawnAll++;
+    const r = redrawn[d.row] || (redrawn[d.row] = { n: 0, first: d.t, tags: {} });
+    r.n++;
+    r.tags[d.tag] = (r.tags[d.tag] || 0) + 1;
+  }
+  const sc = got.scroll.filter((s) => s.t >= from - 50 && s.t <= to);
+  const back = [], shrunk = [], behind = [];
+  let lost = null;
+  const ownNear = (t) => own.some((o) => Math.abs(o - t) < 250);
+  for (let i = 1; i < sc.length; i++) {
+    const a = sc[i - 1], b = sc[i];
+    if (b.t < from) continue;
+    if (fromEnd(a) <= END_PX && b.top < a.top - 1 && !ownNear(b.t)) back.push({ at: b.t, from: a.top, to: b.top, h: [a.h, b.h], m: b.m });
+    if (b.h < a.h - SHRINK_PX && b.ch === a.ch) shrunk.push({ at: b.t, from: a.h, to: b.h, m: b.m });
+    if (fromEnd(a) <= END_PX && fromEnd(b) > END_PX && !ownNear(b.t)) lost = { at: b.t, far: fromEnd(b), m: b.m };
+    else if (lost && fromEnd(b) <= END_PX) {
+      if (b.t - lost.at > BEHIND_MS) behind.push({ ...lost, ms: r1(b.t - lost.at) });
+      lost = null;
+    } else if (lost) lost.far = Math.max(lost.far, fromEnd(b));
+  }
+  if (lost && to - lost.at > BEHIND_MS) behind.push({ ...lost, ms: r1(to - lost.at), open: true });
+  const seen = got.seen.filter((s) => s.t >= from - 50 && s.t <= to);
+  const blank = [];
+  let had = false, shown = false;
+  for (const s of seen) {
+    if (s.t >= from && had && s.vis === 0) blank.push({ at: s.t, what: 'no row shown', m: s.m });
+    if (s.t >= from && shown && s.hid) blank.push({ at: s.t, what: 'page hidden', m: s.m });
+    if (s.vis > 0) had = true;
+    if (!s.hid) shown = true;
+  }
+  const frames = got.frames.filter((t) => t >= from && t <= to).length;
+  const heights = sc.length ? { first: sc[0].h, last: sc[sc.length - 1].h, min: Math.min(...sc.map((s) => s.h)), max: Math.max(...sc.map((s) => s.h)) } : null;
+  return { read: true, lsOk: got.lsOk, ms: Math.round(to - from), pageFrames: frames, cls, maxShift: top.length ? top[0].v : 0, shifts: shifts.length, top,
+    rebuilt, moved, redrawnAll, redrawn, rowDels: dels.length, back, behind, shrunk, blank, heights,
+    end: sc.length ? r1(fromEnd(sc[sc.length - 1])) : null };
+}
+
+/* The times worth a look in judgement `j`: { at, what }. */
+function events(j) {
+  if (!j || !j.read) return [];
+  const out = [];
+  for (const s of j.top) if (s.v >= 0.001) out.push({ at: s.t, what: `layout shift ${s.v} (${s.src.map((x) => x.n).join(', ')})` });
+  for (const r of j.rebuilt) out.push({ at: r.at, what: `row ${r.row} taken out and put in again ${r.back}ms later` });
+  for (const [row, r] of Object.entries(j.redrawn)) out.push({ at: r.first, what: `${r.n} drawn part(s) of row ${row} built again with the same words` });
+  for (const b of j.back) out.push({ at: b.at, what: `log at its end scrolled up from ${b.from} to ${b.to}` });
+  for (const b of j.behind) out.push({ at: b.at, what: `log left its end by up to ${b.far}px for ${b.ms}ms` });
+  for (const s of j.shrunk) out.push({ at: s.at, what: `log height fell from ${s.from} to ${s.to}` });
+  for (const b of j.blank) out.push({ at: b.at, what: b.what });
+  return out.sort((a, b) => a.at - b.at).slice(0, 30);
+}
+
+/* Writes the screencast frames of stretch [from, to] to <dir>/frames/ (each named by its order and its ms from
+   `from`), the record and its judgement to <dir>/record.json, and for each event the frames just before and after
+   it to <dir>/events.txt. Returns the number of frames written and the event lines. */
+function keep(dir, frames, from, to, got, j, { maxFrames = 600 } = {}) {
+  fs.mkdirSync(path.join(dir, 'frames'), { recursive: true });
+  const mine = frames.filter((f) => f.at >= from - 300 && f.at <= to + 300);
+  const step = mine.length > maxFrames ? Math.ceil(mine.length / maxFrames) : 1;
+  const evs = events(j);
+  const near = new Set();
+  for (const e of evs) {
+    const i = mine.findIndex((f) => f.at > e.at);
+    for (const k of [i - 2, i - 1, i, i + 1, i + 2]) if (k >= 0 && k < mine.length) near.add(k);
+  }
+  const names = [];
+  mine.forEach((f, i) => {
+    if (i % step !== 0 && !near.has(i)) return;
+    const name = `${String(i).padStart(4, '0')}-${Math.round(f.at - from)}ms.jpg`;
+    fs.writeFileSync(path.join(dir, 'frames', name), Buffer.from(f.data, 'base64'));
+    names[i] = name;
+  });
+  fs.writeFileSync(path.join(dir, 'frames', 'INDEX.txt'), `${names.filter(Boolean).join('\n')}\n`);
+  const lines = evs.map((e) => {
+    const i = mine.findIndex((f) => f.at > e.at);
+    const pick = [i - 2, i - 1, i, i + 1].filter((k) => k >= 0 && k < mine.length && names[k]).map((k) => names[k]);
+    return `${Math.round(e.at - from)}ms ${e.what} :: ${pick.join(' ')}`;
+  });
+  fs.writeFileSync(path.join(dir, 'events.txt'), `${lines.join('\n')}\n`);
+  const span = mine.length > 1 ? (mine[mine.length - 1].at - mine[0].at) / 1000 : 0;
+  fs.writeFileSync(path.join(dir, 'record.json'), JSON.stringify({ from, to, screencast: { frames: mine.length, fps: span ? Math.round(mine.length / span) : 0 }, judge: j, record: got }));
+  return { frames: mine.length, fps: span ? Math.round(mine.length / span) : 0, events: lines };
+}
+
+module.exports = { REBUILD_MS, REDRAW_MS, END_PX, BEHIND_MS, SHRINK_PX, watch, mark, take, stop, install, begin, screencast, judge, events, keep };
