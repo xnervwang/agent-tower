@@ -1427,12 +1427,14 @@ const LABEL_MAX = 80;
  * else, on Windows, by the terminal its ancestors name (`terminal(p)` reads what its environment says, terminalOf).
  * `detail` holds the tmux pane, the terminal program, the device, the pid with how long the process has run (its
  * record's startedAt, against `now()`), and the folder; the entry also has that `startedAt`, so that the list says how
- * long it has run as of when its hover is drawn (src/process-lines.js detailNow).
+ * long it has run as of when its hover is drawn (src/process-lines.js detailNow). The folder is shortened under the home
+ * folder; on Windows whatever the case of its letters, as a program VS Code starts has a lower-case drive letter.
  */
 function placeOf(p, { drivenElsewhere = () => false, background = () => false, tty = ttyOf, home = os.homedir(), terminal = terminalOf, root = '', now = Date.now,
-  hostPids = [], descends = descendsFrom } = {}) {
+  hostPids = [], descends = descendsFrom, platform = process.platform } = {}) {
   const e = String(p.entrypoint || ''), k = String(p.kind || '');
-  const folder = p.cwd && home && (p.cwd === home || p.cwd.startsWith(home + path.sep)) ? `~${p.cwd.slice(home.length)}` : p.cwd;
+  const underHome = !!p.cwd && !!home && (platform === 'win32' ? inside(p.cwd, home, 'win32') : p.cwd === home || p.cwd.startsWith(`${home}/`));
+  const folder = underHome ? `~${p.cwd.slice(home.length)}` : p.cwd;
   const ran = Number.isFinite(p.startedAt) && p.startedAt > 0 ? `, running for ${lasted(now() - p.startedAt)}` : '';
   const at = (kind, label, before = [], after = []) => ({ kind, label, detail: [...before, `pid ${p.pid}${ran}`, ...(folder ? [`in ${folder}`] : []), ...after],
     running: p.status === 'busy', ...(ran ? { startedAt: p.startedAt } : {}) });
