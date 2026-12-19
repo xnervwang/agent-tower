@@ -16,7 +16,8 @@
  *                                 id, with the request's model and config.model_reasoning_effort, else config.toml's
  *   thread/turns/list             the turns kept, oldest first; with itemsView notLoaded, without their items
  *   thread/revert                 drops beforeTurnId and every later turn
- *   turn/start                    "hold" runs until fake/release (it then completes) or turn/interrupt; "reroute" is
+ *   turn/start                    "hold", or a text that begins "hold ", runs until fake/release (it then completes) or
+ *                                 turn/interrupt, a queued one too; "reroute" is
  *                                 one in which Codex sends model/rerouted; any other text a turn that answers
  *                                 "Done: <text>". Each turn keeps its user message (id u-<turn id>, clientId the
  *                                 request's clientUserMessageId) and the model it ran with
@@ -44,6 +45,8 @@ let seq = 0;
 const threadId = () => `01a2${(process.pid % 0x10000).toString(16).padStart(4, '0')}-0000-7000-8000-${String(++seq).padStart(12, '0')}`;
 const now = () => Math.floor(Date.now() / 1000);
 const textOf = (input) => ((input || []).find((c) => c && c.type === 'text') || {}).text || '';
+/* Whether a turn of `text` runs until fake/release. */
+const holds = (text) => /^hold(\s|$)/.test(String(text || ''));
 const userItem = (id, input, clientId) => ({ type: 'userMessage', id, content: input, ...(clientId ? { clientId } : { clientId: null }) });
 
 function threadOf(fake, id, kept) {
@@ -100,7 +103,7 @@ function nextQueued(fake, threadId, wanted = '') {
   paused.delete(threadId);
   sendQueueChanged(fake, threadId);
   const turnId = `turn-q${++seq}`;
-  runTurn(fake, threadId, turnId, q.input, q.clientUserMessageId, { hold: textOf(q.input) === 'hold' });
+  runTurn(fake, threadId, turnId, q.input, q.clientUserMessageId, { hold: holds(textOf(q.input)) });
   return turnId;
 }
 
@@ -123,14 +126,14 @@ function handle(method, params, fake) {
       write(s);
       const t = threadOf(fake, tid, kept);
       fake.threads.set(tid, t);
-      fake.reply({ thread: t, model: kept.model, modelProvider: 'test', reasoningEffort: kept.effort, approvalPolicy: 'on-request', sandbox: { type: 'readOnly', networkAccess: false } });
+      fake.reply({ thread: t, model: kept.model, modelProvider: 'test', reasoningEffort: kept.effort, ...fake.asking(t.cwd) });
       return true;
     }
     case 'thread/resume': {
       const kept = of(read(), id);
       const t = threadOf(fake, id, kept);
       fake.threads.set(id, t);
-      fake.reply({ thread: t, model: kept.model, modelProvider: 'test', reasoningEffort: kept.effort, approvalPolicy: 'on-request', sandbox: { type: 'readOnly', networkAccess: false } });
+      fake.reply({ thread: t, model: kept.model, modelProvider: 'test', reasoningEffort: kept.effort, ...fake.asking(t.cwd) });
       return true;
     }
     case 'thread/read': {
@@ -163,7 +166,7 @@ function handle(method, params, fake) {
       write(s);
       const t = threadOf(fake, tid, kept);
       fake.threads.set(tid, t);
-      fake.reply({ thread: t, model: kept.model, modelProvider: 'test', reasoningEffort: kept.effort, approvalPolicy: 'on-request', sandbox: { type: 'readOnly', networkAccess: false } });
+      fake.reply({ thread: t, model: kept.model, modelProvider: 'test', reasoningEffort: kept.effort, ...fake.asking(t.cwd) });
       return true;
     }
     case 'thread/revert': {
@@ -193,7 +196,7 @@ function handle(method, params, fake) {
       write(s);
       paused.delete(id);
       fake.reply({ turn: { id: turnId, items: [], status: 'inProgress', error: null } });
-      setImmediate(() => runTurn(fake, id, turnId, params.input, params.clientUserMessageId, { model: params.model, hold: text === 'hold', reroute: text === 'reroute' }));
+      setImmediate(() => runTurn(fake, id, turnId, params.input, params.clientUserMessageId, { model: params.model, hold: holds(text), reroute: text === 'reroute' }));
       return true;
     }
     case 'turn/steer': {

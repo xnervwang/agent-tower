@@ -69,7 +69,7 @@ test("a Claude Code page lists its models in the order the program gives, with n
   const path = require('path');
   const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
   const INDEX = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
-  assert.match(PAGE, /C\.modelFamilies\(models\.list, groupOf, \{ ordered: AGENT === 'Claude Code' \}\)/);
+  assert.match(PAGE, /C\.modelFamilies\(listed\.before, groupOf, \{ ordered: AGENT === 'Claude Code', apart: AGENT === 'Claude Code' \}\)/);
   assert.match(PAGE, /if \(AGENT === 'OpenCode'\) actions\.push\(modelRow\('model-action', 'Reload the model list', '', \{ action: 'reload' \}, false\)\);/,
     "a Codex page's list asks again itself, with Codex's Retry where it could not list them");
   assert.match(INDEX, /connectProvider: \(conv\.engine \|\| 'opencode'\) === 'opencode' \? \(\) => connectProvider\(\) : undefined,/);

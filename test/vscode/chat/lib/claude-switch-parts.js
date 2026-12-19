@@ -182,7 +182,7 @@ async function run(t) {
       check(slash.every((s) => near(s.end, 7)), "every switch in the command menu ends 7px from its row's right edge", slash.map((s) => ({ name: s.name, end: s.end })));
       await f.evaluate(() => { const r = [...document.querySelectorAll('#menu .menu-item.menu-switch')].find((e) => /Ultracode/.test(e.textContent)); if (r) r.scrollIntoView({ block: 'nearest' }); });
       await shot('claude-switch-parts-04-command-menu', { features: ['claude-switch-parts'], part: EDITOR,
-        expect: 'The command menu open over the message box, which holds "/", in Default Dark Modern, its Model section with two rows that end in a switch: Ultracode\'s off, a dark track with a thin grey line round its inside edge and a small grey knob near its left end, not a solid grey bar; Switch models when a message is flagged on, a blue track with a white knob at its right end. Both switches end the same small distance from their rows\' right edge as Effort\'s slider above them.' });
+        expect: 'The command menu open over the message box, which holds "/", in Default Dark Modern, its Model section with rows that end in a switch: Ultracode\'s off, a dark track with a thin grey line round its inside edge and a small grey knob near its left end, not a solid grey bar; Thinking and Switch models when a message is flagged on, each a blue track with a white knob at its right end. Both switches end the same small distance from their rows\' right edge as Effort\'s slider above them.' });
     }
     await f.fill('#input', '');
     check(await shut(), 'the command menu closes once the box is empty or Escape is pressed');

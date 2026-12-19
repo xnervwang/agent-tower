@@ -867,7 +867,7 @@
  *                    alone, as Codex's page names it, with `namespace` beside it when Codex gives the tool under one; a
  *                    page tells two tools of one name in different namespaces apart by it.
  *                    Claude Code's `besideWords` is true on a call of the conversation's own that came in one message
- *                    with words of the model's (a record of the transcript holding a text besides the call, live and
+ *                    with words of the model's (a transcript record that holds text alongside the call, live and
  *                    replayed), which Claude Code's panel draws in the row of those words and its Focus view keeps.
  *   toolOutput       What a call prints while it runs, as the agent passes it on: `delta` the text printed since the
  *                    last one, and `skipped`, when the agent passes on only the end of what was printed, how many
@@ -1075,7 +1075,9 @@
  *                    `detail.files` [{ path, added, removed }], `path` relative to the conversation's folder when the
  *                    file is in it. Live, it is Codex's own; for a turn whose applied changes Codex sent none for (one
  *                    the user approved before Codex applied it), the engine gives the same row a replay gives, before
- *                    the turn's turnEnd (src/engines/codex/turn-changes.js).
+ *                    the turn's turnEnd (src/engines/codex/turn-changes.js). Codex's `kind` 'autoReviewNudge' is
+ *                    the suggestion of Approve for me; the same row again with `withdrawn` true says it was answered
+ *                    or withdrawn, and the page draws no card for it, live or drawn again.
  *                    Claude Code's `kind` 'plan' is the plan an ExitPlanMode call puts to the user, `text` its
  *                    Markdown, for a card of its own; 'localCommand' is what a command the program ran itself said
  *                    (/model, /cost), `title` its first line, `text` all of it, `detail` { command, args } when the
@@ -1142,7 +1144,7 @@
  *   { type: 'promptSuggestion', suggestion: string } |
  *   { type: 'toast', level: 'info', text: string, at: number } |
  *   { type: 'historyFailed', message: string, at: number } |
- *   { type: 'other', kind: string, title: string, text?: string, detail?: any, id?: string, status?: 'running' | 'done' | 'failed', level?: string, at: number }
+ *   { type: 'other', kind: string, title: string, text?: string, detail?: any, id?: string, status?: 'running' | 'done' | 'failed', level?: string, withdrawn?: boolean, at: number }
  * )} AgentEvent
  */
 
@@ -1183,15 +1185,15 @@
  * carries a 'parent-context' first, named "Parent chat" (src/engines/codex/subagent-open.js).
  * A 'document' is a file sent with the message (send's extra.documents): `name` is the file's name ('Document' when
  * it had none), `mediaType` 'application/pdf', 'text/plain' or, for a file of another type, 'application/octet-stream',
- * and `size` its bytes; it carries
- * none of the file, live or replayed, but a long paste of a Claude Code message (DocumentAttachment `pasted`), which
+ * and `size` its bytes; it carries none of the file, live or replayed, but a long paste of a Claude Code message
+ * (DocumentAttachment `pasted`), which
  * carries the paste's whole `text` for the page to open: live, from the userMessage the message is sent with on, and
  * replayed where Claude Code's panel shows a kept paste as an attachment (src/engines/claude/attachments.js
  * pastesRestored()), named Pasted text.
  * A 'selection' carries the `text` that went to the agent for it, for its card's Show the text that was sent, where
- * the engine has it: Claude Code's the words of its <ide_selection> block, live and replayed, or, live, the lines it
- * sent after the message's words; OpenCode's the selection as it sent it, live and replayed; none of Codex's, whose
- * panel sends no selection's text.
+ * the engine has it: Claude Code's, the words of its <ide_selection> block, live and replayed, or the lines it sent
+ * after the message's words (live only); OpenCode's, the selection as it sent it, live and replayed; none of Codex's,
+ * whose panel sends no selection's text.
  * @typedef {{ kind: 'image' | 'file' | 'selection' | 'paste' | 'parent-context' | 'document', name: string, path?: string, url?: string, mediaType?: string, size?: number, text?: string }} Attachment
  */
 
@@ -1206,7 +1208,7 @@
  * userMessage.
  * Codex's takes `text` and `anyFile`, and no `pdf`, since Codex takes no file's content with a message: each file is
  * written to a folder of the conversation's own, a text one decoded to UTF-8 and any other as it is, and named by its
- * path in the message's list of files, after the files the message names and before its words, as Codex's panel sends
+ * path in the message's list of files, after the files the message names, as Codex's panel sends
  * a file picked with its "+"; the message's images go as their own items after its text, as ever
  * (src/engines/codex/documents.js).
  * `context` 'editor' marks a text an editor command attached (a notebook cell, the problems at a place, a failed
@@ -1469,7 +1471,9 @@
  *                    generateMemories, started }; setMemoryMode('enabled' | 'disabled') sends thread/memoryMode/set,
  *                    setMemories changes either, useMemories only before the first turn.
  *   dismissNudge     optional (Codex): the suggestion of Approve for me was answered; until then the notices the
- *                    engine starts turns with wait; a wake-up goes at its time.
+ *                    engine starts turns with wait; a wake-up goes at its time. Its row comes again marked
+ *                    `withdrawn`, and its count of approvals starts again; dismissNudge(true), Keep manual approvals,
+ *                    ends it.
  *   retrySafetyBuffered   optional (Codex): Retry of a reply Codex holds back for a safety check ({ turnId, model },
  *                    model the row's detail.fasterModel): a running turn is stopped, taken back and sent again on
  *                    `model` (turnTrigger safety_buffer_retry), one that ended only sets the next turn's model and
@@ -1540,7 +1544,7 @@
  *   memories?(): { useMemories: boolean, generateMemories: boolean, started: boolean },
  *   setMemories?(m: { useMemories?: boolean, generateMemories?: boolean }): Promise<boolean>,
  *   setMemoryMode?(mode: 'enabled' | 'disabled'): Promise<void>,
- *   dismissNudge?(): void,
+ *   dismissNudge?(keep?: boolean): void,
  *   retrySafetyBuffered?(o: { turnId: string, model: string }): Promise<AgentEvent | null>,
  *   stopSubagents?(): Promise<void>,
  *   dispose(o?: { why?: string }): void

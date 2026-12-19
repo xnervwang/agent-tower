@@ -43,8 +43,8 @@ const buttonsOf = (html) => [...headOf(html).matchAll(/<button id="(head\w+)" cl
 test('a Claude Code page in the sidebar has the panel\'s header there: the title button, then Bookmarks alone', () => {
   const html = pageOf('claude', true);
   assert.match(html, /<html lang="en" data-place="sidebar"/);
-  assert.match(html, /<body [^>]*>\n<header id="pageHead" class="cc-head" data-side-bar><div class="title-group"><button class="title-text" type="button" title="Untitled" aria-description="Rename session"><span class="title-inner">Untitled<\/span><svg class="title-edit" viewBox="0 0 16 16"[^>]*>/,
-    'first on the page, marked as the sidebar\'s, its title the button that renames the conversation');
+  assert.match(html, /<body [^>]*>\n<div id="atSplash"[\s\S]*?<\/div><\/div><header id="pageHead" class="cc-head" data-side-bar><div class="title-group"><button class="title-text" type="button" title="Untitled" aria-description="Rename session"><span class="title-inner">Untitled<\/span><svg class="title-edit" viewBox="0 0 16 16"[^>]*>/,
+    'first on the page after the opening block, marked as the sidebar\'s, its title the button that renames the conversation');
   assert.deepEqual(buttonsOf(html), [['headMarks', 'Bookmarks']], 'Session history and New session are the view\'s title bar\'s');
   assert.doesNotMatch(headOf(html), /codicon/, 'its mark drawn in lines, as in a tab');
   assert.equal(headOf(html).replace(' data-side-bar', ''), headOf(pageOf('claude', false)), 'the same title button and Bookmarks as in a tab');
@@ -54,7 +54,7 @@ test('a Claude Code page in the sidebar has the panel\'s header there: the title
 
 test('an OpenCode page in the sidebar has its title that renames the conversation and Bookmarks, as a Claude Code page there; a Codex page there has no header', () => {
   const html = pageOf('opencode', true);
-  assert.match(html, /<body [^>]*>\n<header id="pageHead" class="cc-head" data-side-bar><div class="title-group"><button class="title-text" type="button" title="Untitled" aria-description="Rename session">/);
+  assert.match(html, /<body [^>]*>\n<div id="atSplash"[\s\S]*?<\/div><\/div><header id="pageHead" class="cc-head" data-side-bar><div class="title-group"><button class="title-text" type="button" title="Untitled" aria-description="Rename session">/);
   assert.doesNotMatch(html, /class="page-title"/, 'no heading in place of the title button');
   assert.deepEqual(buttonsOf(html), [['headMarks', 'Bookmarks']]);
   assert.doesNotMatch(pageOf('codex', true), /id="pageHead"/, 'a Codex page in the sidebar draws Codex\'s own header');

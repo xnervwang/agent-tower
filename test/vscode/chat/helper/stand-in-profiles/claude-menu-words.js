@@ -6,6 +6,9 @@
 /* A profile of the stand-in claude program (../claude-stand-in.js) for test/vscode/chat/lib/claude-menu-words.js. The
    program lists COMMANDS, among them /clear with its other names and a command whose words in the menu are shorter.
    Its models take the five effort levels, and Medium is the one applied. */
+/* The model the stand-in runs and reports, which Default resolves to, so that the menu checks Default as for the real
+   program. */
+const OWN = 'claude-stand-in-1';
 const LEVELS = Object.freeze(['low', 'medium', 'high', 'xhigh', 'max']);
 const COMMANDS = Object.freeze([
   { name: 'clear', description: 'Start a new session with empty context; loops carry over, and the old one stays in /resume', aliases: ['reset', 'new'] },
@@ -17,7 +20,7 @@ function control(request, defaults) {
   if (request.subtype === 'initialize') {
     const d = defaults(request);
     return { ...d, commands: COMMANDS.map((c) => ({ ...c, ...(c.aliases ? { aliases: c.aliases.slice() } : {}) })),
-      models: [{ value: 'default', resolvedModel: 'stand-in-1', displayName: 'Default', description: 'The stand-in model', supportsEffort: true, supportedEffortLevels: LEVELS.slice() }] };
+      models: [{ value: 'default', resolvedModel: OWN, displayName: 'Default', description: 'The stand-in model', supportsEffort: true, supportedEffortLevels: LEVELS.slice() }] };
   }
   if (request.subtype === 'get_settings') {
     const d = defaults(request);

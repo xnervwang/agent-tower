@@ -10,7 +10,7 @@ Look for the speech-bubble icon on the right of the status bar. The entry reads 
 
 A conversation needs you while it waits for you to approve a tool call, answer a question, make a choice, or review its plan. It also needs you if [a message from another conversation](messages.md#messages-held-for-you-to-review) is in its message box waiting for you to review and send it.
 
-In the [Conversations sidebar](conversations.md#read-a-row), a conversation that needs you has a red dot, or a red ring while its agent is still running. The status bar counts each conversation once, across all projects, including the conversation in front of you. An unread reply alone doesn't count, but you can get a notification for it. See [When a notification is shown](#when-a-notification-is-shown).
+In the [Conversations sidebar](conversations.md#read-a-row), a conversation that needs you has a red dot, or a green dot if it asked a plan question while a turn is running. The status bar counts each conversation once, across all projects, including the conversation in front of you. An unread reply alone doesn't count, but you can get a notification for it. See [When a notification is shown](#when-a-notification-is-shown).
 
 The badge on the panel's **Conversations** tab shows the same number as the status bar. The **Conversations** sidebar icon's badge and the `Needs input` count in the sidebar's filter menu count only conversations in this window's [project](conversations.md#what-the-list-shows).
 
@@ -110,9 +110,33 @@ There's no system notification outside VS Code.
 
 Select **Open** to bring the conversation, and its VS Code window, to the front.
 
-If you closed the tab and its agent is still running in Agent Tower's background process, **Open** reopens the tab in your current window right away. Otherwise, Agent Tower asks the other windows where the conversation is open and waits up to 5 seconds for a reply.
+When your window doesn't show the conversation, these all work the same way:
 
-When no window shows the conversation, Agent Tower opens its own Claude Code, Codex or OpenCode conversation in your current window. A conversation added by another extension opens there only if that extension can open it. If it can't, you see `"<title>" is not open in any VS Code window on this machine.`
+- **Open** on a notification
+- A conversation link on a chat page or in a plan bar
+- A row or its arrow in the **Conversations** view
+- A conversation you pick from the status bar entry
+- A supervisor's badge or label
+
+If another VS Code window on this machine shows the conversation, that window brings the conversation to the front and comes to the front itself.
+
+Otherwise, the conversation opens in its project's window, the one whose **Conversations** sidebar lists it. If several windows list it, Agent Tower picks the one whose workspace folder most closely contains the conversation's working folder. For example, a worktree's own window takes precedence over the window of its parent repository; if your current window matches as closely as another, the conversation opens here.
+
+If another window is the project's window, it opens the conversation and comes to the front. Your status bar shows `Opened in <project>` for 5 seconds, with that window's project name, and you get no notification. If that window doesn't take the request within 5 seconds or takes it and can't open the conversation, you see `"<title>" did not open in the VS Code window for <project>.` with **Open Here**.
+
+If your current window is the project's window, the conversation opens here. If you closed its tab and its agent still runs in Agent Tower's background process, the tab reopens right away.
+
+A supervisor's badge or label has one exception: if the supervisor belongs to your current project, no window shows it, and the background process doesn't hold it, the badge or label doesn't open it. You see `"<title>" is not open in any VS Code window on this machine.`
+
+If no window of the project is open, nothing opens until you choose a button. You see `"<title>" belongs to <project>, which has no VS Code window open.`, where `<project>` is the name of the conversation's working folder. This applies to Claude Code, Codex and OpenCode whether or not the agent still runs in the background process.
+
+**Open Here** opens the conversation in your current window, even for a Claude Code or Codex conversation this window has never listed. If it can't open here, you see `"<title>" could not be opened in this window.`
+
+**Open Its Folder in a New Window** is available only if the working folder exists. Select it to open a new VS Code window on that folder, which for a Claude Code conversation under `.claude/worktrees/<name>` is the worktree itself. If the new window lists the conversation in its **Conversations** sidebar within 3 minutes of your click, it opens the conversation and comes to the front.
+
+If Agent Tower can't identify the working folder, you see `"<title>" is not open in any VS Code window on this machine, and Agent Tower cannot identify its project.` with **Open Here** only.
+
+In Restricted Mode, the conversation opens in your current window if its agent can open it there. Otherwise, you see `"<title>" is not open in any VS Code window on this machine.`
 
 ## Turn notifications off
 
@@ -135,7 +159,7 @@ The `agentTower.notifications.finished` setting controls whether you're notified
 
 Your VS Code windows share counts and notifications through the `~/.agent-work-plan` folder on the machine where the extension runs. In a Remote-SSH window, the extension runs on the remote machine, so the window shares them only with other windows connected there. See [Known limits](known-limits.md#vs-code-windows-on-one-machine).
 
-When you select **Open**, Agent Tower brings another window to the front with VS Code's `code` command. It opens that window's saved workspace file or its first folder. It can't bring a window with no folder open or an untitled workspace to the front this way. See [Known limits](known-limits.md#bringing-another-window-to-the-front).
+To bring another window to the front, Agent Tower runs VS Code's `code` command with that window's folder or saved workspace and passes its user data folder with `--user-data-dir`, including when you start VS Code with your own `--user-data-dir`; in a Remote-SSH window, it runs the remote `code` command without that option. It cannot bring a window with no folder open or an untitled workspace to the front. See [Known limits](known-limits.md#bringing-another-window-to-the-front).
 
 Notifications are always in English. When you set VS Code's display language to Simplified Chinese, the status bar entry and its hover, the hover for the panel's **Conversations** tab badge, and the pick list's placeholder are in Chinese.
 

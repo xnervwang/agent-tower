@@ -136,7 +136,7 @@ async function run(t) {
         `and while it is open the pill's element takes no room under the box and draws nothing there, no empty circle beside the context ring`, got.box);
       if (map && name === 'workflows') {
         await shot('t1-menu-session-02-map', { features: ['claude-menu-session'], part: EDITOR,
-          expect: 'A Claude Code chat tab, dimmed, with the message "[turn:echo] Ready." at its top (the reply under it may be covered by the dialog), and near the top of the page a dialog titled "Agent map" with a close button. Under its title the quiet line "Agents and tasks show here while they run.", then, with no section heading, one row: a grey dot, the conversation\'s title "[turn:echo] Ready." in bold and a chevron at the row\'s right, and under the title the grey line "Main agent · claude-stand-in-1" with the tokens in context. No other row (no background tasks, no sessions), no "Nothing is running" text, and no pill under the message box: nothing between the context ring and the model\'s name.' });
+          expect: 'A Claude Code chat tab, dimmed, with the message "[turn:echo] Ready." at its top (the reply under it may be covered by the dialog), and near the top of the page a dialog titled "Agent map" with a close button. Under its title the quiet line "Agents and tasks show here while they run.", then, with no section heading, one row: a grey dot, the conversation\'s title "[turn:echo] Ready." in bold and a chevron at the row\'s right, and under the title the grey line "Main agent · Default" with the tokens in context. No other row (no background tasks, no sessions), no "Nothing is running" text, and no pill under the message box: nothing between the context ring and the model\'s name.' });
       }
       await f.locator('#background .map-close').first().click({ timeout: 5000 }).catch(() => f.press('#input', 'Escape'));
       const shut = await until(async () => { const x = await f.evaluate(readMap); return !x.shown ? x : null; }, 5000);
@@ -221,7 +221,8 @@ async function run(t) {
     await f.locator('#menu .menu-item', { hasText: 'Clear session' }).first().click({ timeout: 5000 });
     const fresh = await until(async () => { const x = ((await k.tabs()) || []).find((y) => y.active && !known.includes(y.id)); return x ? x : null; }, 20000);
     if (fresh) ids.push(fresh.id);
-    const left = (await k.tabs()) || [];
+    /* The old tab closes once the new one's is open (src/host/claude-clear.js), so it is waited for. */
+    const left = (fresh && await until(async () => { const x = (await k.tabs()) || []; return x.some((y) => y.id === b.id) ? null : x; }, 10000)) || (await k.tabs()) || [];
     check(!!fresh && !!groupBefore && fresh.column === groupBefore.column && !left.some((x) => x.id === b.id),
       'Clear session with the conversation idle opens a new conversation\'s tab in the same group and closes the old one\'s, asking nothing', { fresh, before: groupBefore, tabs: left });
     const fp = fresh ? await until(() => k.pageOf(fresh.id), 30000) : null;

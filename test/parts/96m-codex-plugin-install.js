@@ -253,7 +253,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     fs.mkdirSync(leftCache, { recursive: true });
     const fresh = await engine.pluginStatus({ source: tree, python: S });
     eq([fresh.installed.why, fresh.load, fresh.others, Object.keys(fresh).sort()],
-      ['not installed', 'no entry', [], ['home', 'installed', 'load', 'others', 'unloadedByTokenMode']],
+      ['not installed', 'no entry', [], ['home', 'installed', 'load', 'others', 'pluginsOff', 'unloadedByTokenMode']],
       'before the install the status says what Codex holds, and that it loads no other copy');
     const done = await engine.installPlugin({ source: tree, python: S });
     const st = await engine.pluginStatus({ source: tree, python: S });

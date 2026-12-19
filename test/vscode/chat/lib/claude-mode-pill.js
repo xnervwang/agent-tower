@@ -25,9 +25,14 @@
  * Every colour is worked out in the page from the theme's own colours by those formulas and compared a channel off by
  * one at most; every length within half a pixel. The setting that allows Bypass permissions, the theme, the mode and the
  * channel setting are put back as they were.
+ * A new conversation starts in the mode used last in this window (chat/src/host/claude-settings.js), which an earlier
+ * step may leave at Auto, and Auto leaves the mode list once Plan is picked on this stand-in, whose model does not run
+ * it. So the step has Manual as the mode used last while it opens its conversation, and puts the one before back
+ * afterwards, through the window tests' handle api.test.claudeLastMode.
  */
 const path = require('path');
 const common = require('./t3-replies-common');
+const { CHAT } = require('./window');
 
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light'], ['hc', 'Default High Contrast', 'vscode-high-contrast']]);
 /* The panel's error label from the page's error text, and its turn from orange to red. */
@@ -84,13 +89,17 @@ async function run(t) {
   /* Bypass permissions is listed only while this setting allows it. */
   const allowBypass = (v) => setting('agentTower.chat.claude.allowDangerouslySkipPermissions', v);
   await allowBypass(true);
+  const ext = (body, arg) => call(`${CHAT} ${body}`, arg);
+  const lastWas = await ext('return typeof api.test.claudeLastMode === "function" ? api.test.claudeLastMode() : null;').catch(() => null);
+  const pinned = lastWas !== null && await ext('return api.test.claudeLastMode(arg);', 'default').catch(() => false);
+  const unpin = () => (pinned ? ext('return api.test.claudeLastMode(arg);', lastWas).catch(() => {}) : Promise.resolve());
   const conv = await common.open(t, 'mode-pill', { CLAUDE_STAND_IN_PROFILE: 'claude-default-label', CLAUDE_DEFAULT_LABEL_LOG: path.join(t.root, 'claude-mode-pill-models.jsonl') });
-  if (!conv) { await allowBypass(wasBypass); return; }
+  if (!conv) { await allowBypass(wasBypass); await unpin(); return; }
   const c = conv.f;
   const setMode = (v) => c.evaluate((x) => { const s = document.getElementById('mode'); if (![...s.options].some((o) => o.value === x)) return false; s.value = x; s.dispatchEvent(new Event('change', { bubbles: true })); return true; }, v);
   const listed = await until(() => c.evaluate(() => { const s = document.getElementById('mode'); const v = [...s.options].map((o) => o.value); return !s.hidden && v.includes('plan') && v.includes('bypassPermissions') ? v : null; }), 20000);
   if (!check(!!listed, 'the mode list has Plan and, with the setting on, Bypass permissions', await c.evaluate(() => [...document.getElementById('mode').options].map((o) => o.value)))) {
-    await conv.close(); await allowBypass(wasBypass); return;
+    await conv.close(); await allowBypass(wasBypass); await unpin(); return;
   }
   const before = await c.evaluate(() => document.getElementById('mode').value);
   const at = (o, v) => ({ pick: o.pick && { x: round(o.pick.x), w: round(o.pick.w) }, icon: o.icon && round(o.icon.x - o.pick.x), words: o.words && round(o.words.x - o.icon.right), end: o.words && round(o.pick.right - o.words.right), ...v });
@@ -150,6 +159,7 @@ async function run(t) {
     await setting('workbench.colorTheme', wasTheme).catch(() => {});
     await conv.close();
     await allowBypass(wasBypass).catch(() => {});
+    await unpin();
   }
 }
 

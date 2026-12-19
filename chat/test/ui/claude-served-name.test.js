@@ -131,9 +131,12 @@ test("the view keeps the model the newest reply came from, with the model the co
 test("a Claude Code page names its model button by the newest reply's model before the row's own name, and paints it again when that changes", () => {
   const body = PAGE.slice(PAGE.indexOf('function paintModelBtn('), PAGE.indexOf('const effortBox ='));
   assert.match(body, /modelSel\.dataset\.served = MN\.servedKey\(head && head\.served\)/);
-  assert.match(body, /const served = MN && head && head\.served && modelSel\.dataset\.served !== \(modelSel\.dataset\.servedOff \|\| ''\) \? head\.served : null;/,
+  assert.match(body, /const served = servedNow\(\);/);
+  assert.match(PAGE, /const servedNow = \(\) => \(MN && head && head\.served && modelSel\.dataset\.served !== \(modelSel\.dataset\.servedOff \|\| ''\) \? head\.served : null\);/,
     'a reply a pick left out does not name it');
-  assert.match(body, /MN\.servedName\(row, models\.list, served, current\) \|\| MN\.pillName\(row\)/);
+  assert.match(body, /const pill = MN && current \? MN\.buttonName\(row, models\.list, served, current\) : null;/);
+  assert.equal(N.buttonName(at('default'), LIST, { model: 'claude-opus-4-8', on: 'claude/default' }, 'claude/default').name, 'Opus 4.8',
+    "buttonName gives servedName's name before the row's own");
   const apply = PAGE.slice(PAGE.indexOf('function applyHead('), PAGE.indexOf('paintQueued(h);', PAGE.indexOf('function applyHead(')));
   assert.match(apply, /else if \(MN && MN\.servedKey\(h\.served\) !== \(modelSel\.dataset\.served \|\| ''\)\) paintModelBtn\(modelWaits\(\)\);/);
 });
@@ -146,7 +149,7 @@ test('a pick from the model list, of the row in use too, leaves the newest reply
   const row = at('default');
   const first = { model: 'claude-opus-4-8', on: 'claude/default', n: 1 };
   const off = N.servedKey(first);
-  const name = (served) => (served && N.servedKey(served) !== off ? N.servedName(row, LIST, served, 'claude/default') : '') || N.pillName(row);
+  const name = (served) => N.buttonName(row, LIST, served && N.servedKey(served) !== off ? served : null, 'claude/default').name;
   assert.equal(name(first), 'Opus 5.5', 'the reply the pick left out');
   assert.equal(name({ ...first, n: 2 }), 'Opus 4.8', 'the next reply, from the same model');
 });

@@ -44,6 +44,7 @@ const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const vm = require(path.join(ROOT, 'chat', 'src', 'ui', 'view-model.js'));
 const ICONS = require('./cx-icons');
 const SP = require('./screen-px');
+const { ownTabsClosed, chatTabs, closeNew } = require('./own-tabs');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 const GOALS = path.join(ROOT, 'test', 'fake-codex', 'goals.js');
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -97,7 +98,8 @@ const codexFrame = (t, ms = 30000) => t.until(async () => {
 }, ms);
 
 /* Runs `body` on a new Codex page in the window's folder made a repository, the channel set to the stand-in program
-   for it; the tab is closed and the setting and the folder are as they were after it. `preview`, when given, is the
+   for it; the tab is closed by the id it is named by (lib/own-tabs.js) and the setting and the folder are as they were
+   after it. `preview`, when given, is the
    preview of the stand-in's conversations (FAKE_CODEX_PREVIEW), which titles the one the page starts. */
 async function onCodexPage(t, what, body, preview = '') {
   const { call, check, sleep } = t;
@@ -106,6 +108,8 @@ async function onCodexPage(t, what, body, preview = '') {
   const log = path.join(dir, 'fake-codex.jsonl');
   const goals = path.join(dir, 'goals.json');
   const undo = t.folder ? makeRepo(t.folder) : () => {};
+  /* The window's chat tabs as the step began: the one it opens is closed by its id, whatever a step before left open. */
+  const had = await chatTabs(call);
   /* The stand-in program lists a conversation of its own waiting for an approval; with no notice of it, nothing covers
      the message box in the pictures. */
   await setting(QUIET, false).catch(() => {});
@@ -120,7 +124,7 @@ async function onCodexPage(t, what, body, preview = '') {
     if (!check(!!chat, `a Codex page opens for ${what} through the Codex channel`, { methods: methodsOf(log) })) return;
     await body({ chat, log, goals, again: () => codexFrame(t) });
   } finally {
-    await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
+    await closeNew(call, had);
     await setting(CHANNELS, undefined).catch(() => {});
     await setting(QUIET, undefined).catch(() => {});
     undo();
@@ -169,8 +173,8 @@ const picture = (t) => async (name, opts) => {
 const clipboard = (t) => t.call('return vscode.env.clipboard.readText();');
 const clearClipboard = (t) => t.call('await vscode.env.clipboard.writeText(""); return true;');
 
-/* In the page: the conversation's title in its header, the shared one of a tab (#pageHead) or Codex's own of the side
-   bar (#cxHead); null with neither. */
+/* In the page: the conversation's title in its header, the shared header of a tab (#pageHead) or Codex's own header in
+   the side bar (#cxHead); null with neither. */
 function headTitle() {
   const n = document.querySelector('#pageHead .title-text .title-inner') || document.querySelector('#pageHead .page-title') || document.querySelector('#cxHead .cx-head-title');
   return n ? n.textContent.trim() : null;
@@ -197,7 +201,8 @@ const MD_TITLE = 'Tests #1 fix';
 /* Codex's own page's Copy as Markdown of MD_TURN under MD_TITLE: the title's # escaped, your message quoted, the work
    before the answer quoted in a fold of its messages with the command in a fold of its own, without its shell. */
 const MD_COPY = '# Tests \\#1 fix\n\n> Fix the tests\n\n<details><summary>2 previous messages</summary>\n\n> Looking at them.\n>\n> <details><summary>Ran a command</summary>\n>\n> - Ran `npm test`\n>\n> </details>\n</details>\n\nThey pass now.\n';
-/* A reply whose numbered list has a list inside its second item, the third item after it. */
+/* A reply with a numbered list whose second item holds a list of its own, followed by a third item, whose words
+   (LIST_LAST) the step waits for. */
 const LIST_LAST = 'Write the file.';
 const LIST_REPLY = `Steps:\n\n1. Read the rows.\n2. Join each row with commas.\n   - Quote fields that hold a comma.\n   - Leave numbers as they are.\n3. ${LIST_LAST}`;
 const TABLE_REPLY = 'Totals by month:\nJanuary is up, February is down.\n\n| Month | Total |\n| --- | --- |\n| January | 12 |\n| February | 9 |';
@@ -448,8 +453,8 @@ async function chatStep(t) {
     check(!!cleared && requestsOf(log).some((q) => q.method === 'thread/goal/clear'), 'Clear on the bar clears the goal in Codex and the bar goes', { cleared: !!cleared });
 
     // 936. Copy as Markdown in the header's Copy menu. Every update from the extension carries its own head, so the
-    // conversation's own title is MD_TITLE too (the stand-in's preview), and the turn is drawn once the page has it from
-    // the extension: the updates after that one carry the same title, and none from before it is still on its way.
+    // conversation's own title is MD_TITLE too (the stand-in's preview). The turn is drawn only once the page shows that
+    // title from the extension: every later update carries the same title, and no earlier one is still on its way.
     const named = await until(() => chat.evaluate(headTitle).then((x) => (x === MD_TITLE ? true : null), () => null), 15000);
     if (!check(!!named, `the extension titles the conversation "${MD_TITLE}", the stand-in's preview`, await chat.evaluate(headTitle).catch(() => null))) return;
     if (!check(!!(await draw(t, chat, viewOf(MD_TURN, MD_TITLE), 'They pass now.')), 'the page draws the turn to copy', null)) return;
@@ -466,15 +471,15 @@ async function chatStep(t) {
     check(md === MD_COPY,
       "Copy as Markdown copies the conversation in Codex's own form: the title's # escaped, the message quoted, the work before the answer in a fold of its messages, the command without its shell in a fold of its own, one line break at the end", { got: md, want: MD_COPY });
 
-    /* A numbered list with a list inside an item: the item after the inner list starts as far under its last line as
-       the items of either list are apart, with no room under the inner list that the others have not. */
+    /* A numbered list with a list inside an item: the item after the inner list is as far below that list's last line
+       as any two items are apart. */
     const listTurn = [{ user: 'List the steps', said: [LIST_REPLY] }];
     if (check(!!(await draw(t, chat, viewOf(listTurn, 'Steps'), LIST_LAST)), 'the page draws the reply with a list inside a list', null)) {
       const rows = await chat.evaluate(() => {
         const r = [...document.querySelectorAll('#log .msg.reply')].pop();
         const ol = r && r.querySelector('.md > ol');
         if (!ol) return null;
-        /* Each item's first line, the outer list's and the inner one's in the order they are drawn. */
+        /* The first line of every item of both lists, in the order drawn. */
         return [...ol.querySelectorAll('li')].map((li) => {
           const text = [...li.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
           const range = document.createRange();
@@ -486,7 +491,7 @@ async function chatStep(t) {
       const steps = rows && rows.every((x) => x.top !== null) ? rows.slice(1).map((x, k) => Math.round((x.top - rows[k].top) * 10) / 10) : [];
       check(!!rows && rows.length === 5 && rows.map((x) => x.words).join('|') === `Read the rows.|Join each row with commas.|Quote fields that hold a comma.|Leave numbers as they are.|${LIST_LAST}`
         && steps.length === 4 && Math.max(...steps) - Math.min(...steps) <= 2,
-      "a reply's numbered list keeps its items evenly apart: the item after the list inside the one before it is no farther from it than the others are from each other", { rows, steps });
+      "a reply's numbered list keeps its items evenly apart, also after the list inside its second item", { rows, steps });
     }
 
     // 976 and 977. A reply's line break and table; the Copy under it.
@@ -886,8 +891,8 @@ async function reviewStep(t) {
       return null;
     }, 15000);
     check(settings === 'Plugins', 'a click on it opens Codex Settings at its Plugins section', settings);
-    if (settings) await t.call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
+    if (settings) await t.call('const s = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.label === "Codex Settings"); await vscode.window.tabGroups.close(s); return s.length;').catch(() => {});
   });
 }
 
-module.exports = { chatStep, editStep, reviewStep, viewOf, goalRowClear, goalLabelWhole, MD_COPY };
+module.exports = { chatStep: ownTabsClosed(chatStep), editStep: ownTabsClosed(editStep), reviewStep: ownTabsClosed(reviewStep), viewOf, goalRowClear, goalLabelWhole, MD_COPY };

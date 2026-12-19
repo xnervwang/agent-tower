@@ -14,9 +14,9 @@
  *   high contrast    the theme's colour for an active option
  *   Ultracode's      the theme's purple chart colour
  *
- * Thinking's switch in the model menu and in the command menu, and the model menu's effort slider's fill, are that
- * fill; Ultracode's switch in both menus is Ultracode's colour. The theme and the channel setting are put back as they
- * were.
+ * Thinking's switch in the command menu, and the model menu's effort slider's fill, are that fill; Ultracode's switch
+ * in both menus is Ultracode's colour. The model menu has no Thinking, as the Claude Code panel's has none, though the
+ * program's models say thinking can be turned off. The theme and the channel setting are put back as they were.
  */
 const path = require('path');
 const { kit } = require('./t1-menu');
@@ -94,10 +94,10 @@ async function run(t) {
       return until(() => f.evaluate(([i, x]) => ([i, i.replace(/^Default /, '')].includes(document.body.dataset.vscodeThemeId) && document.body.classList.contains(x)) || null, [idOf, kind]), 15000, 200);
     };
     const formulas = (name) => ({ fill: FILL[name], ultracode: ULTRACODE, button: 'var(--vscode-button-background)' });
-    /* The model menu open with Thinking's and Ultracode's switches drawn in it, both on. */
+    /* The model menu open with Ultracode's switch drawn in it, on. */
     const modelOpen = async (name) => {
       if (!(await f.evaluate(readOn, ['model', formulas(name)])).open) { await page.mouse.move(5, 5); await f.click('#model'); }
-      return until(async () => { const x = await f.evaluate(readOn, ['model', formulas(name)]); const s = x.switches; return s.Thinking && s.Ultracode && s.Thinking.on && s.Ultracode.on ? x : null; }, 15000, 300);
+      return until(async () => { const x = await f.evaluate(readOn, ['model', formulas(name)]); const s = x.switches; return s.Ultracode && s.Ultracode.on ? x : null; }, 15000, 300);
     };
     /* The command menu open on `typed`, with the switch named `row` drawn in it. */
     const slashOn = (name, typed, row) => until(async () => {
@@ -114,30 +114,31 @@ async function run(t) {
     for (const [name, idOf, kind] of THEMES) {
       if (!check(!!await themed(idOf, kind), `(${name}) the page takes ${idOf}`, await f.evaluate(() => [document.body.className, document.body.dataset.vscodeThemeId]))) continue;
 
-      // SO1. The model menu: Thinking's switch, on, is filled as the panel fills it, the effort slider's fill the same;
-      // Ultracode's, on, in Ultracode's colour.
+      // SO1. The model menu: the effort slider's fill is the fill of a switch that is on; Ultracode's switch, on, in
+      // Ultracode's colour; no Thinking, as the panel's model menu has none.
       const x = await modelOpen(name);
-      if (check(!!x, `(${name}) the model button opens the popup with Thinking's and Ultracode's switches, both on`, x || await f.evaluate(readOn, ['model', formulas(name)]))) {
+      if (check(!!x, `(${name}) the model button opens the popup with Ultracode's switch, on`, x || await f.evaluate(readOn, ['model', formulas(name)]))) {
         const s = x.switches;
-        check(!!x.want.fill && same(s.Thinking.bg, x.want.fill) && !s.Thinking.ultracode,
-          `(${name}) Thinking's switch, on, is filled as the panel fills a switch that is on in this theme`, { got: s.Thinking.bg, want: x.want.fill, button: x.want.button });
-        check(same(x.effort, x.want.fill), `(${name}) the effort slider's fill is the same colour`, { effort: x.effort, want: x.want.fill });
+        check(!s.Thinking, `(${name}) the model popup has no Thinking switch, as the Claude Code panel's model menu has none`, Object.keys(s));
+        check(!!x.want.fill && same(x.effort, x.want.fill), `(${name}) the effort slider's fill is the panel's fill of a switch that is on in this theme`,
+          { effort: x.effort, want: x.want.fill, button: x.want.button });
         check(s.Ultracode.ultracode && same(s.Ultracode.bg, x.want.ultracode), `(${name}) Ultracode's switch, on, is in Ultracode's colour, the theme's purple`, { got: s.Ultracode.bg, want: x.want.ultracode });
         if (name === 'dark') {
           await shot('claude-switch-on-01-dark', { features: ['claude-switch-on'], part: EDITOR,
-            expect: 'The model popup open over the message box in Default Dark Modern, under the efforts two rows with a switch at the right, both on with the knob at the right end: "Ultracode", its track purple, and "Thinking", its track a mid blue, the same blue as the effort slider\'s fill above it and a little lighter than the theme\'s blue button colour. Neither on track is grey, and the two are clearly different colours.' });
+            expect: 'The model popup open over the message box in Default Dark Modern, under the efforts one row with a switch at the right, on with the knob at the right end: "Ultracode", its track purple. There is no "Thinking" row in the popup. The effort slider\'s fill is a deep orange, not grey.' });
         } else if (name === 'hc') {
           await shot('claude-switch-on-02-hc', { features: ['claude-switch-on'], part: EDITOR,
-            expect: 'The same model popup in Default High Contrast: Thinking\'s switch on, its track filled in the theme\'s light cyan blue, the colour of the effort slider\'s fill; Ultracode\'s switch on, its track purple. No on track is black or invisible against the black popup.' });
+            expect: 'The same model popup in Default High Contrast: the effort slider\'s fill in the theme\'s light cyan blue; Ultracode\'s switch on, its track purple, not black or invisible against the black popup. There is no "Thinking" row in the popup.' });
         }
       }
       check(await shut('model'), `(${name}) Escape closes the popup`);
 
-      // SO2. The command menu: Thinking's switch and Ultracode's, each on, the same as in the model menu.
+      // SO2. The command menu: Thinking's switch, on, in the fill of the effort slider; Ultracode's, on, as in the model
+      // menu.
       const th = await slashOn(name, '/thinking', 'Thinking');
       if (check(!!th, `(${name}) typing /thinking shows Thinking in the command menu with its switch`, th || await f.evaluate(readOn, ['slash', formulas(name)]))) {
         const s = th.switches.Thinking;
-        check(s.on && s.checked === 'true' && !s.ultracode && same(s.bg, th.want.fill), `(${name}) Thinking's switch in the command menu, on, is filled as in the model menu`, { got: s, want: th.want.fill });
+        check(s.on && s.checked === 'true' && !s.ultracode && same(s.bg, th.want.fill), `(${name}) Thinking's switch in the command menu, on, is filled as the panel fills a switch that is on in this theme`, { got: s, want: th.want.fill });
         if (name === 'light') {
           await shot('claude-switch-on-03-light-command-menu', { features: ['claude-switch-on'], part: EDITOR,
             expect: 'The command menu open over the message box, which holds "/thinking", in Default Light Modern: under the heading Model a row reading "Thinking" with its switch on at the right, the track filled in the theme\'s blue, the knob at the right end. The track is not purple and not grey.' });

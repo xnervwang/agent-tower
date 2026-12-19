@@ -147,11 +147,11 @@
  *
  * Three switches of Claude Code's own model menu are options too, each 'on' or 'off', offered when the program says it
  * has them: Ultracode (`ultracode`, where get_settings says ultracodeAvailable; for this conversation only, as a flag
- * setting the next start applies again), Thinking (`thinking`, for a model whose entry says supportsThinkingOff: off
- * starts the program with --thinking=disabled and sets the thinking budget to 0 while it runs, on starts it and sets
- * it again with the budget Claude Code's panel gives, launch.js THINKING_BUDGET) and `switchModelsOnFlag`, Switch
- * models when a message is flagged, Claude Code's user setting of that name, on unless it says false, written to the
- * user's settings.json.
+ * setting the next start applies again), Thinking (`thinking`, unless the model's entry says supportsThinkingOff
+ * false: off starts the program with --thinking=disabled and sets the thinking budget to 0 while it runs, on starts it
+ * and sets it again with the budget Claude Code's panel gives, launch.js THINKING_BUDGET) and `switchModelsOnFlag`,
+ * Switch models when a message is flagged, Claude Code's user setting of that name, on unless it says false, written to
+ * the user's settings.json.
  *
  * While a permission prompt or a question waits, waitingTool names its tool and waitingInput what the call is about: its
  * command, its file, its address or pattern, or the question asked ('' when its input names none).
@@ -316,6 +316,8 @@ const JOB_CHECK_MS = 5000;
 const STDERR_KEPT = 8192;
 /* How many of the ids of the messages it wrote a conversation keeps, to know them in its transcript. */
 const WROTE_KEPT = 1000;
+/* How many of the ids of the messages its programs printed a conversation keeps, for the same. */
+const HEARD_KEPT = 4000;
 /* What Claude Code's own card answers a call the user declines without saying what to do instead: the program's own
    sentence for such a call, which is also what the model reads in its place. */
 const DENIED = 'The user doesn\'t want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.';
@@ -746,6 +748,13 @@ function createConversation(opts) {
   let initMode = '';
   /* Whether the mode the program starts in is still the engine's to decide (holdMode()), until a mode is picked. */
   let modeHeld = false;
+  /* The latest mode picked ({ value, n }) while the program has yet to answer its set_permission_mode, else null. The
+     options name it meanwhile, as Claude Code's panel shows a mode from the moment it is picked, so that the answer to
+     an earlier pick (Shift+Tab pressed again before the program answered) does not bring the earlier mode back.
+     `modePicks` numbers the picks and `modeAnswered` is the number of the latest one whose answer set `mode`. */
+  let modeAsked = null;
+  let modePicks = 0;
+  let modeAnswered = 0;
   /* The model and effort the running program applies as its settings stand (get_settings), '' when it has not said:
      what a turn runs with when none was chosen here. */
   let applied = { model: '', effort: '', ultracode: false, ultracodeAvailable: false, switchModelsOnFlag: true };
@@ -1426,6 +1435,17 @@ function createConversation(opts) {
   /* The uuids of the messages written to the program, which its transcript keeps on their records: none of those is
      another process's (messagesAfter()). The newest WROTE_KEPT. */
   const wrote = new Set();
+  /* The uuids of the user and assistant messages the conversation's programs printed, which the transcript keeps on
+     their records too: none of those is another process's either (messagesAfter()). The program writes its transcript
+     in batches, which can land seconds after it printed what they hold, so a record of a turn of its own can come after
+     the end of that turn, which is as far as `known` reaches. The newest HEARD_KEPT. */
+  const heard = new Set();
+  const hear = (msg) => {
+    if (!msg || (msg.type !== 'user' && msg.type !== 'assistant') || typeof msg.uuid !== 'string' || !msg.uuid) return;
+    heard.delete(msg.uuid);
+    heard.add(msg.uuid);
+    if (heard.size > HEARD_KEPT) heard.delete(heard.values().next().value);
+  };
   const write = (e) => {
     if (!proto) return false;
     wrote.delete(e.uuid);
@@ -1559,6 +1579,7 @@ function createConversation(opts) {
       output: child.output, input: child.input, offset, replay,
       onMessage: (msg) => {
         if (typeof opts.onMessage === 'function') { try { opts.onMessage(msg); } catch (_) { /* the engine's own */ } }
+        hear(msg);
         /* The organization's settings refused the model: the program runs on the one it names instead. */
         const refused = msg.type === 'system' && msg.subtype === 'informational' && msg.model_restriction && typeof msg.model_restriction === 'object' ? msg.model_restriction : null;
         if (refused) ranOnNow(refused.effective_model);
@@ -1741,11 +1762,11 @@ function createConversation(opts) {
           proto.request('set_permission_mode', { mode: want }).catch(() => { if (mode === want) { mode = current; emit({ type: 'options', options: conv.options() }); } });
         }
         if (current) initMode = current;
-        /* A list that differs from the one the pages have (listModels(), until then the aliases alone) is theirs to list
-           again: modelsChanged. */
+        /* A list that differs from the one the pages have (listModels(), until then the aliases alone), or whose models
+           the account cannot use (unavailable_models) differ, is theirs to list again: modelsChanged. */
         if (Array.isArray(info.models) && typeof opts.onModels === 'function') {
           let fresh = false;
-          try { fresh = opts.onModels(info.models) === true; } catch (_) { /* the start does not depend on it */ }
+          try { fresh = opts.onModels(info.models, Array.isArray(info.unavailable_models) ? info.unavailable_models : []) === true; } catch (_) { /* the start does not depend on it */ }
           if (fresh) emit({ type: 'modelsChanged' });
         }
         /* The default model's entry does not know a model the settings choose; the applied one does. Ultracode chosen
@@ -2162,15 +2183,21 @@ function createConversation(opts) {
      or started with, else the one its settings name, else the program's Default; as `claude/<model>`. Unlike
      getModel(), Default stays Default when the model it resolves to has a row of its own in the list. Before a program
      has said, the settings are read once (a folder Claude Code does not trust has its own unread). */
-  conv.modelSelection = () => {
-    if (model) return `${PROVIDER}/${model}`;
+  const namedBySettings = () => {
     if (settingsNamed === null) {
       let projectOk = true;
       try { projectOk = typeof opts.projectTrusted !== 'function' || opts.projectTrusted() !== false; } catch (_) { projectOk = true; }
       settingsNamed = settingsModel(projectOk ? cwd : '', sessions.homeOf(here()));
     }
-    return `${PROVIDER}/${settingsNamed || 'default'}`;
+    return settingsNamed;
   };
+  conv.modelSelection = () => {
+    if (model) return `${PROVIDER}/${model}`;
+    return `${PROVIDER}/${namedBySettings() || 'default'}`;
+  };
+  /* The model the settings name, else Default, as `claude/<model>`: the row Claude Code's panel keeps out of its model
+     menu's More models fold, with the one it checks, whatever was chosen here. */
+  conv.savedModel = () => `${PROVIDER}/${namedBySettings() || 'default'}`;
 
   conv.options = () => {
     const models = info && Array.isArray(info.models) ? info.models : [];
@@ -2196,7 +2223,8 @@ function createConversation(opts) {
     /* A folder Claude Code does not trust has its own settings left unread, as its program will not read them. */
     let projectOk = true;
     try { projectOk = typeof opts.projectTrusted !== 'function' || opts.projectTrusted() !== false; } catch (_) { projectOk = true; }
-    const named = mode || initMode;
+    /* A mode picked is shown from the pick on, before the program has answered it (modeAsked). */
+    const named = (modeAsked && modeAsked.value) || mode || initMode;
     const shown = named || settingsMode(projectOk ? cwd : '', sessions.homeOf(here())) || 'default';
     /* As Claude Code's mode menu and Shift+Tab go through them: Don't ask only while the conversation is in it, Auto
        mode unless the program says it cannot run here (extras.js autoMode()), which the option then names in
@@ -2217,7 +2245,10 @@ function createConversation(opts) {
       ...(refused ? { bypassRefused: true } : {}) });
     const toggle = (id, on) => ({ id, name: SWITCHES[id].name, description: SWITCHES[id].description, value: on ? 'on' : 'off', values: ON_OFF.slice() });
     if (applied.ultracodeAvailable) out.push(toggle('ultracode', ultracodeWanted === null ? applied.ultracode : ultracodeWanted));
-    if (now_ && now_.supportsThinkingOff === true) out.push(toggle('thinking', !thinkingOff));
+    /* As Claude Code's panel offers Thinking in its command menu: unless the model's row says supportsThinkingOff:
+       false, so also before the program has listed its models. The panel's model menu has no Thinking, nor has the
+       page's. */
+    if (!now_ || now_.supportsThinkingOff !== false) out.push(toggle('thinking', !thinkingOff));
     if (info) out.push(toggle('switchModelsOnFlag', applied.switchModelsOnFlag));
     return out;
   };
@@ -2254,9 +2285,12 @@ function createConversation(opts) {
       if (!MODES.includes(value)) throw new Error(`Unknown permission mode: ${value}`);
       if (value === 'bypassPermissions' && !allowBypass()) throw new Error('Bypass permissions is not allowed: turn on the setting that allows it (Allow Dangerously Skip Permissions) first.');
       let took = true;
+      const pick = { value, n: ++modePicks };
       if (proto && !proto.closed) {
         const asked = proto;
+        modeAsked = pick;
         try { await asked.request('set_permission_mode', { mode: value }); } catch (e) {
+          if (modeAsked === pick) modeAsked = null;
           if (value !== 'bypassPermissions') throw e;
           /* Refused, as by a program started without allowing it: the mode stays, and unless "Switch to bypass
              permissions?" is on offer the conversation says so, as Claude Code's panel does. */
@@ -2269,8 +2303,10 @@ function createConversation(opts) {
           }
         }
       }
-      /* A mode picked ends the engine's hold on it (holdMode()). */
-      if (took) { mode = value; modeHeld = false; }
+      if (modeAsked === pick) modeAsked = null;
+      /* A mode picked ends the engine's hold on it (holdMode()). An answer that comes after a later pick's answer does
+         not undo that pick. */
+      if (took && pick.n > modeAnswered) { modeAnswered = pick.n; mode = value; modeHeld = false; }
     } else if (optionId === 'ultracode' || optionId === 'thinking' || optionId === 'switchModelsOnFlag') {
       if (value !== 'on' && value !== 'off') throw new Error(`${SWITCHES[optionId].name} is on or off, not ${value}`);
       const on = value === 'on';
@@ -2671,9 +2707,9 @@ function createConversation(opts) {
   /* A turn of this conversation's own program ended: what the transcript holds so far is its own. */
   function noteKnown() { const file = ownTranscript(); const s = file ? sizeOf(file) : -1; if (s >= 0) known = s; }
   /* The uuids of the conversation's messages in the bytes of `file` from `from` on, which another process wrote: not
-     the messages this conversation wrote to its program, which the program keeps under their own uuids (`wrote`);
-     with `ownWork`, without those the conversation's running program writes for its background work and as it starts
-     either (catchUp()). */
+     the messages this conversation wrote to its program, which the program keeps under their own uuids (`wrote`), nor
+     those its programs printed (`heard`); with `ownWork`, without those the conversation's running program writes for
+     its background work and as it starts either (catchUp()). */
   function messagesAfter(file, from, { ownWork = false } = {}) {
     const out = new Set();
     let fd;
@@ -2689,6 +2725,7 @@ function createConversation(opts) {
         try { r = JSON.parse(l); } catch (_) { continue; }
         if (!r || (r.type !== 'user' && r.type !== 'assistant') || r.isSidechain === true || r.isMeta) continue;
         if (r.type === 'user' && wrote.has(String(r.uuid || ''))) continue;
+        if (heard.has(String(r.uuid || ''))) continue;
         if (ownWork && r.type === 'user' && syntheticOrigin(r)) continue;
         /* The reply Claude Code writes itself, with no model, for a turn it does not go on with ("No response
            requested."), which a program going on from the transcript writes as it starts. */

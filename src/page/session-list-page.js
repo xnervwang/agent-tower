@@ -33,9 +33,9 @@ function searchToRestore(saved, boot) {
 
 /*
  * The order to draw a section's `rows` in while the rows are held: those in `drawn`, the keys of the rows the section
- * draws now in their order, keep that order. A row new to the section goes where the model puts it, and so does one
- * whose key is in `moving`, a row that opened or closed since it was drawn: held, its stripe would change where it
- * stands, among rows of the other kind. A sub-agent's rows move with the nearest top-level row above them.
+ * draws now in their order, keep that order. A row new to the section, and one whose key is in `moving` (a row that
+ * opened or closed since it was drawn), goes where the model puts it: a moving row kept in place would change its
+ * stripe among rows of the other kind. A sub-agent's rows move with the nearest top-level row above them.
  */
 function heldOrder(drawn, rows, moving) {
   const at = new Map(drawn.map((k, i) => [k, i]));
@@ -216,9 +216,9 @@ function dimShare(fg, bg, least) {
   let tempOn = false;
   const setTempOn = (on) => { tempOn = !!on && !newTemp.disabled; newTemp.classList.toggle('sl-on', tempOn); newTemp.setAttribute('aria-pressed', String(tempOn)); };
   /* A conversation from a half of the New bar, in the agent the bar shows: a click on the half, or New Session in the
-     view's title bar. One click starts one, as on the Claude Code panel: until the host answers that the one asked for
-     has started (the 'created' message with its number), the bar starts no other, and the second click of a double
-     click is the click before it (the click handler below). */
+     view's title bar. A click starts at most one conversation, as on the Claude Code panel: until the host answers that
+     the one asked for has started (the 'created' message with its number), the bar starts no other, and the second
+     click of a double click counts as part of the first (the click handler below). */
   let starting = 0;
   let startSeq = 0;
   function startNew(half) {
@@ -399,7 +399,7 @@ function dimShare(fg, bg, least) {
      redraw. */
   let held = false;
   const still = () => body.matches(':hover') || !!cm || (!!hl && document.hasFocus() && root.contains(document.activeElement));
-  /* Open, as the rules count it (isOpen in src/session-rules.js): the rows with a stripe other than a closed one's. */
+  /* The open rows as the rules count them (isOpen in src/session-rules.js): those whose stripe is not a closed row's. */
   const isOpenRow = (row) => !!row && (row.stripe === 'here' || row.stripe === 'elsewhere' || row.stripe === 'live');
   function letRowsMove() {
     if (!held || still() || !model) return;
@@ -427,8 +427,8 @@ function dimShare(fg, bg, least) {
       se._p.head._ctx = sec.kind === 'group' ? { group: true, made: !!sec.made, first: !!sec.first, last: !!sec.last } : null;
       se._p.head._groupId = sec.groupId || '';
       const rows = sec.rows || [];
-      /* Held, a row that opened or closed since it was drawn still takes its place among the open rows or the closed
-         ones, and the other rows stay where they are. */
+      /* While the rows are held, a row that opened or closed since it was drawn still moves among the open rows or the
+         closed ones, and the other rows stay where they are. */
       const turned = hold ? rows.filter((row) => { const r = se._p.rows.get(row.key); return !!r && !!r._row && isOpenRow(r._row) !== isOpenRow(row); }).map((row) => row.key) : [];
       const drawn = hold ? heldOrder([...se._p.list.children].map((r) => r.dataset.key), rows, turned) : rows;
       if (drawn.some((row, j) => row !== rows[j])) held = true;
@@ -478,6 +478,18 @@ function dimShare(fg, bg, least) {
       setLogo(img, n.id);
       line.append(img, el('span', 'sl-note-text', n.text));
       for (const a of n.actions) { const b = button('sl-note-btn', '', a.label); b.dataset.notice = n.id; b.dataset.i = String(a.i); line.append(b); }
+      lines.push(line);
+    }
+    /* A temporary conversation counting down to its deletion: Keep, Delete Now and Open, as its notification has. */
+    for (const c of model.temps || []) {
+      const line = el('div', 'sl-note sl-notice sl-countdown');
+      line.append(el('span', 'sl-note-text', c.text));
+      for (const [act, label] of [['keep', 'Keep'], ['deleteNow', 'Delete Now'], ['open', 'Open']]) {
+        const b = button('sl-note-btn', '', label);
+        b.dataset.tempKey = c.key;
+        b.dataset.tempAct = act;
+        line.append(b);
+      }
       lines.push(line);
     }
     if (model.restricted) {
@@ -1201,6 +1213,8 @@ function dimShare(fg, bg, least) {
     }
     const nb = t.closest('[data-notice]');
     if (nb) { send({ kind: 'noticeAction', sourceId: nb.dataset.notice, i: Number(nb.dataset.i) }); return; }
+    const tb = t.closest('[data-temp-act]');
+    if (tb) { send({ kind: 'tempAction', key: tb.dataset.tempKey, act: tb.dataset.tempAct }); return; }
     if (t.closest('[data-tool="trust"]')) { send({ kind: 'trust' }); return; }
     const link = t.closest('[data-link]');
     if (link) { send({ kind: 'accountLink', sourceId: link.dataset.source, i: Number(link.dataset.link) }); return; }
@@ -1439,7 +1453,8 @@ function dimShare(fg, bg, least) {
     else if (msg.type === 'search') openSearch();
     else if (msg.type === 'filter') { if (cm) closeCtx(); else openSourceMenu(); }
     else if (msg.type === 'created') { if (msg.id === starting) starting = 0; }
-    else if (msg.type === 'newSession') startNew([newTab, newSide].find((b) => b.classList.contains('sl-primary')) || [newTab, newSide].find((b) => !b.disabled));
+    /* New Session from the title bar: with no model yet, the host starts it instead. */
+    else if (msg.type === 'newSession') { if (!model) send({ kind: 'newSessionMissed' }); else startNew([newTab, newSide].find((b) => b.classList.contains('sl-primary')) || [newTab, newSide].find((b) => !b.disabled)); }
     else if (msg.type === 'startRename' && typeof msg.key === 'string') startRename(rowFor(msg.key));
     else if (msg.type === 'startRenameGroup' && typeof msg.groupId === 'string') startRenameGroup(msg.groupId);
   });

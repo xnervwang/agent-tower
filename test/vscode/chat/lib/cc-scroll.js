@@ -7,22 +7,22 @@
  * Where a Claude Code conversation's log is scrolled to, on Claude Code's own panel and on Agent Tower's Claude Code
  * page, for the comparisons of lib/cc-compare.js and lib/cc-probe.js. The log is moved by its own scroll position
  * alone: scrollIntoView() would scroll every box the words sit in as well, such as a folded message's box on Agent
- * Tower's page, which then shows the middle of the message with its first line cut off, a state the user's own
+ * Tower's page; the box then shows the middle of the message with its first line cut off, a state the user's own
  * scrolling never leaves.
  *
  *   toText(t, frame, words, { start })  scrolls the log until its own text holds `words` (wheeled up and then down,
  *                                       for a page that draws only some of its rows), then puts that text in the
  *                                       middle of the log by the log's scroll position, again until it is in view
- *                                       (a page that draws older rows as the log nears its top pushes it down); with
+ *                                       (a page that draws older rows as the log nears its top pushes the text down); with
  *                                       `start`, puts the log at its start once the text is drawn. Resolves to whether
  *                                       the text was found.
  *   toRest(frame, at)                   scrolls the log to its end ('end') or its start ('start'), again until it
  *                                       stays there (a page can draw more rows once it is there). Resolves to where()
  *                                       of it.
  *   where(frame, { at, words })         where the log is: its scroll position (`top`, `max`, `from` the start and
- *                                       `left` to the end, in pixels), and with `words` whether their element is in
- *                                       view and how far the boxes between it and the log are scrolled inside
- *                                       (`inner`); `ok` when it is where `at` says: at its end, at its start, or
+ *                                       `left` to the end, in pixels), and with `words` whether the words are in
+ *                                       view and how far the boxes between their element and the log are scrolled
+ *                                       inside (`inner`); `ok` when it is where `at` says: at its end, at its start, or
  *                                       ('mark') with the words in view and no box between scrolled; when it is
  *                                       not, `why`: each box from the words' element up to the log (its tag, class,
  *                                       position, overflow, box and scroll) and the log's box.
@@ -107,8 +107,9 @@ function inPage(arg) {
       for (const [e, kept] of undo.reverse()) for (const [k, v, p] of kept) { if (v) e.style.setProperty(k, v, p); else e.style.removeProperty(k); }
     }
   };
-  /* What is put in view for the words: their characters, or the box nearest them that cuts them off wholly (a box that
-     clips what overflows it, such as a folded message's), whose own place is drawn. { rect(), cut } */
+  /* What is put in view for the words: their own characters, or, when a box around them hides them completely (a box
+     that clips what overflows it, such as a folded message's), the nearest such box, whose own place is drawn.
+     { rect(), cut } */
   const anchorOf = (h) => {
     const r = wordsRect(h);
     for (let e = h.el; e && e !== log; e = e.parentElement) {
@@ -203,7 +204,7 @@ async function toText(t, frame, words, { start = false } = {}) {
   let at = await find();
   if (!at.log) return false;
   if (!at.hit) {
-    /* The wheel of the pointer over the log, as the user scrolls: the log's box is in the window's pixels. */
+    /* A mouse wheel turned over the log, as the user scrolls; the log's box is in window pixels. */
     const b = await frame.$('[data-cc-log]').then((h) => h && h.boundingBox()).catch(() => null);
     if (!b) return false;
     await t.page.mouse.move(b.x + b.width / 2, b.y + Math.min(b.height / 2, 200));

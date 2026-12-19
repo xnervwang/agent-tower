@@ -15,7 +15,7 @@
  * command" with a filled dot. Enter on the first row shows its call and Enter on its Collapse row folds it again, the
  * focus moving from that row to the run's row. The next
  * turn, t7-bg-lint, lints in the foreground, and Claude Code says it could not move that call: the row gives the reason
- * in the button's place until the call ends.
+ * at its left, over where the button was, until the call ends.
  */
 const path = require('path');
 const kit = require('./t7-bg-kit');
@@ -25,7 +25,7 @@ const { NOT_MOVED } = require(path.join(__dirname, '..', '..', '..', '..', 'chat
 
 const ASK = '[turn:t7-bg-focus] Read the README and run the tests.';
 const LINT_ASK = '[turn:t7-bg-lint] Lint the sources.';
-/* What Focus view says beside Run in background when Claude Code did not move the call. */
+/* What Focus view says over Run in background when Claude Code did not move the call. */
 const NOT_FOUND = NOT_MOVED.notFound;
 
 /* The page's Focus view rows, last turn last, and where the keyboard's focus is. */
@@ -36,8 +36,17 @@ function readFocus() {
     const bg = l.nextElementSibling && l.nextElementSibling.classList.contains('focus-bg') ? l.nextElementSibling : null;
     const btn = bg ? bg.querySelector('.focus-bg-btn') : null;
     const s = getComputedStyle(l, '::before');
+    /* Where the reason's words start, against where the row's own words start. */
+    const noteEl = bg ? bg.querySelector('.focus-bg-note') : null;
+    const wordsEl = l.querySelector('.focus-words');
+    let noteFromWords = null;
+    if (noteEl && wordsEl && noteEl.textContent.trim()) {
+      const range = document.createRange();
+      range.selectNodeContents(noteEl);
+      noteFromWords = Math.round(range.getBoundingClientRect().left - wordsEl.getBoundingClientRect().left);
+    }
     return { classes: l.className, words: text(l.querySelector('.focus-words')), rest: text(l.querySelector('.focus-rest')), restShown: shown(l.querySelector('.focus-rest')),
-      bg: shown(bg), button: shown(btn), note: bg ? text(bg.querySelector('.focus-bg-note')) : '', focused: document.activeElement === l,
+      bg: shown(bg), button: shown(btn), note: bg ? text(bg.querySelector('.focus-bg-note')) : '', noteFromWords, focused: document.activeElement === l,
       expanded: l.getAttribute('aria-expanded') === 'true', after: l.previousElementSibling ? text(l.previousElementSibling).slice(0, 80) : '',
       dot: { borderWidth: s.borderTopWidth, borderStyle: s.borderTopStyle, borderColor: s.borderTopColor, background: s.backgroundColor } };
   });
@@ -119,7 +128,8 @@ async function run(t) {
         { folded: !!folded, hasFocus: vf.hasFocus, active: vf.active, row: vf.lines[0] });
     }
 
-    // F6. A call Claude Code says it could not move: the reason beside where the button was, the button gone.
+    // F6. A call Claude Code says it could not move: the reason at the row's left, over where the button was, the button
+    // gone, as the Claude Code panel's new look says it.
     await c.send(LINT_ASK);
     const lint = await until(async () => { const v = await read(); const l = last(v); return v.lines.length >= 2 && l.button && /^Running a command/.test(l.words) ? v : null; }, 60000, 200);
     if (!check(!!lint, 'the next turn\'s row has Run in background while its lint runs in the foreground', lint || await read())) return;
@@ -127,10 +137,10 @@ async function run(t) {
     await c.f.evaluate((n) => { document.querySelectorAll('#log .focus-line')[n - 1].nextElementSibling.querySelector('.focus-bg-btn').click(); }, lines);
     const refused = await until(async () => { const v = await read(); const l = last(v); return l && l.note === NOT_FOUND ? v : null; }, 15000, 200);
     const v5 = refused || await read();
-    check(!!refused && last(v5).bg && !last(v5).button,
-      'when Claude Code did not move the call, the row says why beside where the button was, and the button is gone', v5);
+    check(!!refused && last(v5).bg && !last(v5).button && last(v5).noteFromWords !== null && Math.abs(last(v5).noteFromWords) <= 4,
+      'when Claude Code did not move the call, the row says why at its left, where the folded row\'s words start, and the button is gone', v5);
     await shot('t7-bg-focus-04-not-moved', { features: ['claude-focus-view-rows'], part: kit.EDITOR,
-      expect: `Focus view: the first turn's rows "Read a file" and "Ran a command" with filled green dots; then the message "${LINT_ASK}" and its turn's folded row "Running a command…", under it at the right end the grey text "${NOT_FOUND}" and no Run in background button.` });
+      expect: `Focus view: the first turn's rows "Read a file" and "Ran a command" with filled green dots; then the message "${LINT_ASK}" and its turn's folded row "Running a command…", under it the grey text "${NOT_FOUND}" starting where the row's words start, and no Run in background button.` });
     c.open(LINT.gate);
     const over = await until(async () => { const v = await read(); return v.status === 'idle' && v.log.includes(LINT.closing) && !last(v).bg ? v : null; }, 30000, 200);
     check(!!over, 'once the call ends the reason goes with it', over || await read());

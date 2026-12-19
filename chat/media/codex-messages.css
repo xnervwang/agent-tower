@@ -5,8 +5,8 @@
 /* What a Codex conversation's page draws as Codex's own panel does (media/codex-messages.js), over chat.css: only
    under body[data-agent="Codex"], so the other agents' pages keep theirs. */
 
-/* A reply's link to a file: the file's icon in front of its words and location, kept on the line of the words' start
-   (the link does not wrap between the two; its words wrap as words do). */
+/* A reply's link to a file: the file's icon in front of the link's words and the file's location, kept on the line
+   where the words start (the link does not break between the icon and the words, which wrap normally). */
 body[data-agent="Codex"] .md a.cx-file {
   text-decoration: none;
   white-space: nowrap;
@@ -23,9 +23,9 @@ body[data-agent="Codex"] .md a.cx-file:hover .cx-file-name {
   text-decoration: underline;
 }
 
-/* A list inside a list's item that ends the item keeps no room under it (chat.css gives every list 8px under it): the
-   next item of the outer list starts as far under the inner list's last item as the items of either list are apart, as
-   on Codex's page, and an item that goes on after its inner list keeps the 8px over what follows. */
+/* A nested list that ends its item gets no space under it (chat.css gives every list 8px under it), so the next item of
+   the outer list starts as far under the nested list's last item as items in either list are apart, as on Codex's
+   page. An item that goes on after its nested list keeps the 8px above what follows. */
 body[data-agent="Codex"] .md li > :is(ul, ol):last-child {
   margin-bottom: 0;
 }
@@ -293,13 +293,13 @@ body[data-agent="Codex"] #attachments .att-card.cx-file-tile:hover::after {
 body[data-agent="Codex"] #attachments .att-card.cx-file-tile .cx-res-remove {
   z-index: 1;
 }
-/* A file dropped or pasted is the same square (chat.js renderAttachments), with no file of its own for a click to open:
+/* A file dropped or pasted shows as the same square (chat.js renderAttachments), but a click on it opens nothing, so
    the pointer stays an arrow over it. */
 body[data-agent="Codex"] #attachments .att-card.cx-file-tile.cx-tile-still {
   cursor: default;
 }
-/* The page's own 24px chips (a picture, a text an editor command attached) in a row with a file's square: raised by half
-   of what the square's 32px bar is taller, so that their words are on the line of the square's name. */
+/* The page's own 24px chips (a picture, or a text that an editor command attached) in a row with a file's square sit
+   4px higher, half the difference from the square's 32px bar, so that their text lines up with the square's name. */
 body[data-agent="Codex"] #attachments:has(> .cx-file-tile) > .att-chip {
   margin-bottom: 4px;
 }
@@ -476,7 +476,7 @@ body[data-agent="Codex"] .msg.user .bubble > .wake-badge {
   width: fit-content;
   margin: 1px 0 8px;
 }
-/* A message Codex gives no time for, as it gives none for the turns an older Codex wrote, keeps no room for one: its
+/* A message without a time, as Codex gives none for the turns an older Codex wrote, keeps no space for one: its
    first line starts where the lines under it do, as on Codex's panel, in the log and pinned at the top (chat.css keeps
    6px after the time, .msg.user .meta and #pinned .pinned-text). */
 body[data-agent="Codex"] #log .msg.user .meta:has(> .time:empty):not(:has(> :not(.time))) {

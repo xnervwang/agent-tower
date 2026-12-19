@@ -48,7 +48,7 @@ test('Codex\'s warning that a model has no metadata reaches a page of the window
   await new Promise((r) => setImmediate(r));
   one.tell(early);
   one.tell({ ...early, at: 2 });
-  assert.deepEqual(one.notes, [[text, 'warning']], 'the first one once the page is up goes to it at the warning level, and the next ones do not');
+  assert.deepEqual(one.notes, [[text, 'warning']], 'the first one goes to the page once it is up, and the next ones do not');
   const again = page('th-metadata-1');
   again.c.ready();
   await new Promise((r) => setImmediate(r));

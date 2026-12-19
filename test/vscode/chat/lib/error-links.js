@@ -6,7 +6,7 @@
 /*
  * The web address in a turn's error is a link on every agent's page (chat/media/chat.js fillTurnError, linksIn), as
  * Codex's own page links one, for test/vscode/chat/run.js: a made-up turn that failed with an error naming an address,
- * posted the way the extension posts a conversation to the page of a new OpenCode conversation, a new Claude Code one
+ * posted as the extension posts a conversation, to the page of a new OpenCode conversation, a new Claude Code one
  * (the stand-in claude program, lib/t3-replies-common.js) and a new Codex one (the stand-in app-server,
  * lib/cx-timeline-rows.js). On each the address is one link to itself, in another colour than the error's red words,
  * the bracket after it outside the link, and the error's words end with the program's own message (an OpenCode page
@@ -48,7 +48,7 @@ async function checkPage(t, frame, agent, engine) {
   if (!check(!!seen && seen.agent === agent, `${agent}: the page draws the turn's error as a failed row`, seen)) return;
   check(seen.links.length === 1 && seen.links[0].text === ADDRESS && seen.links[0].href === ADDRESS && seen.links[0].shown,
     `${agent}: the web address in the error is one link to itself, the bracket after it outside the link`, seen.links);
-  check(seen.links.length === 1 && seen.links[0].color !== seen.red, `${agent}: the link is not in the error's red`, seen);
+  check(seen.links.length === 1 && seen.links[0].color !== seen.red, `${agent}: the link is not coloured red like the error`, seen);
   check(seen.words.endsWith(SAID), `${agent}: the error's words end with what the program said`, seen.words);
 }
 
@@ -58,7 +58,7 @@ async function run(t) {
   const closeAll = () => call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => false);
   await closeAll();
 
-  /* OpenCode, the engine the run's settings give a new conversation. */
+  /* OpenCode, the engine a new conversation gets from the run's settings. */
   const tabId = () => call('const x = vscode.window.tabGroups.activeTabGroup.activeTab; return x && x.input instanceof vscode.TabInputCustom ? x.input.uri.path.split("/")[1] : "";');
   await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
   const id = await until(async () => (await tabId()) || null, 30000);

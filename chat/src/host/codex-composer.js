@@ -43,7 +43,7 @@
  *                (src/host/codex-hooks.js)
  *   first message  a new conversation's page holds its first message back while Codex has not given the requirements
  *                and permission profiles of its folder (the conversation's holdsFirstMessage()), as Codex's composer
- *                holds a new chat's: the page hears whether it does each time that may have changed
+ *                holds a new chat's: the host tells the page again each time holdsFirstMessage() may have changed
  *
  * The page says 'codexReady' once it has loaded, asks with 'codexSkills', 'codexPlugins', 'codexFeedback',
  * 'codexSpeed', 'codexOpenUrl', 'codexNudgeOff', 'codexApproveDenied', 'codexStopAll', 'codexUpgradeDecided',
@@ -51,7 +51,7 @@
  * 'codexPlugins', 'codexStatus', 'codexFeedbackOpen', 'codexFeedbackDone', 'codexStale' (Codex's skills or plugins
  * changed, so a list it holds is to be read again), 'codexSpeeds', 'codexUpgrade', 'codexUpsell', 'codexNudge',
  * 'codexBuffering', 'codexDenials', 'codexApproveDone', 'codexPersistent', 'codexPersistentModels', 'codexMemoriesOpen',
- * 'codexMemoriesDone', 'codexToast', 'codexStopAllDone' and 'codexFirstHold' { on }; the prompt to reconnect an MCP server whose sign-in
+ * 'codexMemoriesDone', 'codexToast', 'codexStopAllDone' and 'codexFirstHold' { on }. The prompt to reconnect an MCP server whose sign-in
  * expired is src/host/codex-mcp-reauth.js's, and the banner of Codex's Windows sandbox setup src/host/codex-winsandbox.js's.
  */
 const fs = require('fs');
@@ -254,6 +254,9 @@ function upgradeForPage(u) {
 
 /* Where the extension keeps the user's Keep manual approvals. */
 const NUDGE_OFF_KEY = `${brand.prefix}.codexKeepManualApprovals`;
+/* The Codex pages open in this window, each as the function it runs when Keep manual approvals is chosen in another
+   page. Codex's panel then removes the suggestion from every other conversation that shows it. */
+const openParts = new Set();
 /* Where it keeps the pairs of a retiring model and its replacement whose banner the user dismissed or switched from,
    as "<model>><replacement>", for every conversation, as Codex keeps that decision in the app's state. */
 const UPGRADE_KEY = `${brand.prefix}.codexModelUpgradeDecisions`;
@@ -513,7 +516,8 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
     if (!disposed) say({ type: 'codexResumeEnd' });
   }
 
-  /* Whether the page holds the conversation's first message back (holdsFirstMessage()), as last said; null before. */
+  /* Whether the page was last told it holds the conversation's first message back (holdsFirstMessage()); null until
+     it is first told. */
   let holdSaid = null;
   function sayHold() {
     let on = false;
@@ -537,8 +541,10 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
           /* So may whether the first message is held back. */
           if (ev.type === 'options' && holdSaid !== null) sayHold();
         }
-        /* A suggestion of Approve for me the user has turned off holds no turn back. */
-        if (ev && ev.type === 'other' && ev.kind === 'autoReviewNudge' && nudgeOff()) dismissNudge();
+        /* A suggestion of Approve for me can still come after Keep manual approvals was chosen in a page of another
+           window. It is dismissed for good at once, so it holds no turn back and the conversation stops counting, and
+           the page is told to draw no card for it. Its row marked withdrawn is not a new suggestion. */
+        if (ev && ev.type === 'other' && ev.kind === 'autoReviewNudge' && ev.withdrawn !== true && nudgeOff()) { dismissNudge(true); say({ type: 'codexNudge', off: true }); }
         /* After the event's own turn of the engine, which notes the denial once it has sent the review's row. */
         if (ev && (ev.type === 'turnEnd' || (ev.type === 'other' && (ev.kind === 'item/autoApprovalReview/completed' || ev.kind === 'autoReviewApproval')))) setTimeout(readDenials, 0);
       });
@@ -629,8 +635,15 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
     say({ type: 'codexMemoriesDone', ...memoryState(), ...('use' in change && typeof conversation.memories !== 'function' ? { use: change.use } : {}) });
   }
 
-  /* The suggestion of Approve for me answered, or not to be shown: the engine starts its own turns again. */
-  const dismissNudge = () => { try { if (typeof conversation.dismissNudge === 'function') conversation.dismissNudge(); } catch (_) { /* gone */ } };
+  /* Tells the engine that the suggestion of Approve for me was answered or is not to be shown: it starts its own turns
+     again and counts the approvals toward the next suggestion from 0, or, with `keep` (Keep manual approvals), stops
+     counting. */
+  const dismissNudge = (keep) => { try { if (typeof conversation.dismissNudge === 'function') conversation.dismissNudge(keep === true); } catch (_) { /* gone */ } };
+  if (nudgeOff()) dismissNudge(true);
+  /* Keep manual approvals chosen in another page: the suggestion this conversation shows is taken away, and it counts
+     no more. */
+  const keptElsewhere = () => { if (disposed) return; dismissNudge(true); say({ type: 'codexNudge', off: true }); };
+  openParts.add(keptElsewhere);
 
   /* The apps Codex can use, for the `$` list after its skills; none from an engine without appList or when it fails. */
   async function listApps(e) {
@@ -796,11 +809,13 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
         if (id) approveDenied(id);
         return true;
       }
-      /* Keep manual approvals: Codex's suggestion of Approve for me is not shown again, in any conversation. */
+      /* Keep manual approvals: Codex's suggestion of Approve for me is not shown again in any conversation, and every
+         other open conversation removes the one it shows. */
       if (msg.type === 'codexNudgeOff') {
         keep(NUDGE_OFF_KEY, true);
-        dismissNudge();
+        dismissNudge(true);
         say({ type: 'codexNudge', off: true });
+        for (const other of [...openParts]) if (other !== keptElsewhere) other();
         return true;
       }
       if (msg.type === 'codexSkills') { listSkills(seq); return true; }
@@ -821,6 +836,7 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
     },
     dispose() {
       disposed = true;
+      openParts.delete(keptElsewhere);
       if (off) { try { off.dispose(); } catch (_) { /* gone */ } off = null; }
       if (offAccount) { try { offAccount.dispose(); } catch (_) { /* gone */ } offAccount = null; }
       if (offConv) { try { offConv(); } catch (_) { /* gone */ } offConv = null; }

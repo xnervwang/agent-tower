@@ -16,16 +16,15 @@
  */
 
 const DAY_MS = 24 * 3600 * 1000;
-const DOTS = ['red', 'redRing', 'green', 'greenRing', ''];
+const DOTS = ['red', 'green', 'greenRing', ''];
 const FILTERS = ['all', 'open', 'running', 'needs', 'pinned'];
 
-/* Red for whatever waits on the user: a dialog, or a question in the plan asked after their last message. Both come
-   before a turn or background work running. A question while a turn or background work runs is drawn as a ring, since
-   the agent is not yet waiting on it. */
+/* The dot of a conversation's tab (chat/src/host/plan-asks.js dotOf): red for whatever waits on the user, a dialog or a
+   question in the plan asked after their last message; but a question while a turn runs keeps the turn's green, as the
+   agent is not yet waiting on it. Green for a turn running, a green ring for background work alone. */
 function dotOf(row) {
   const a = row && row.activity;
-  const busy = a === 'working' || a === 'background';
-  if (row && (row.asks || a === 'waiting')) return busy ? 'redRing' : 'red';
+  if (a === 'waiting' || (row && row.asks && a !== 'working')) return 'red';
   if (a === 'working') return 'green';
   if (a === 'background') return 'greenRing';
   return '';
@@ -36,8 +35,9 @@ function dotOf(row) {
 const dialogOf = (row) => !!row && row.activity === 'waiting' && !!row.waitingFor && row.waitingFor.kind !== 'planQuestion';
 
 /* What the session list's Needs you filter, its count and badge, the status bar's "N conversations need you" and the
-   Conversations tab's badge all count. */
-const needsYou = (row) => ['red', 'redRing'].includes(dotOf(row));
+   Conversations tab's badge all count: a dialog or a question in the plan, a question asked while a turn runs too, whose
+   dot is the turn's green. */
+const needsYou = (row) => !!row && (!!row.asks || row.activity === 'waiting');
 const runs = (row) => !!row && (row.activity === 'working' || row.activity === 'background');
 const busy = (row) => !!row && (runs(row) || row.activity === 'waiting');
 

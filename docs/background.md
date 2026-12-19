@@ -18,9 +18,11 @@ Run **Agent Tower: Stop Background Conversations** to see which conversations ar
 
 ## After you update Agent Tower
 
-Reload the window to let the background process hand its conversations over to the new version of Agent Tower. The status bar tells you whether the conversations now run on this version or will move to it once none of them is busy.
+Reload the window to let the background process hand its conversations over to the new version of Agent Tower. The status bar tells you whether the conversations now run on this version or will move to it once none of them is busy. Until they move, your chat tabs work as usual through the earlier background process.
 
-Agent Tower postpones the move while a Codex conversation is busy, which includes waiting for your answer and having a subagent still working. Agent Tower also waits while an OpenCode conversation has a message queued behind its turn.
+If a conversation takes more than 3 seconds to open, the tab tells you what it's waiting for below **Opening…**, and the **Agent Tower Chat** log names the conversation and what the tab is waiting for. See [While a conversation opens](chat.md#while-a-conversation-opens).
+
+Agent Tower postpones the move while a Codex conversation is busy, which includes waiting for your answer, having a subagent still working, and answering a message you queued behind its turn. Agent Tower also waits while an OpenCode conversation has a message queued behind its turn that OpenCode hasn't started on yet.
 
 To restart the background process at once, run **Agent Tower: Restart Background Host**. The command asks you to confirm only if the restart would stop work in progress, such as a Codex turn or a queued OpenCode message. Open chat tabs reconnect within seconds, and Claude Code and OpenCode turns keep running.
 

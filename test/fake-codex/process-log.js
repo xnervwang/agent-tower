@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * Which process of test/fake-codex-app-server.js was asked what, for a check that tells the app-server a conversation
- * runs on from another the window starts for the same channel (the work plan's pass, chat/src/host/codex-work-plan.js
- * localOpener, starts one of its own for the first channel and stops it once done). With FAKE_CODEX_PROCESS_LOG set,
- * handle() (FAKE_CODEX_EXTRA) appends one JSON line { pid, method, text } to that file for each request, `text` the
- * words of a turn/start's message, and answers none of them.
+ * Which process of test/fake-codex-app-server.js was asked what. The window's work plan pass
+ * (chat/src/host/codex-work-plan.js localOpener) starts an app-server of its own for the first channel and stops it
+ * once done, and a check uses this file to tell that process from the one a conversation runs on. With
+ * FAKE_CODEX_PROCESS_LOG set, handle() (FAKE_CODEX_EXTRA) appends one JSON line { pid, method, text } to that file for
+ * each request, `text` being the words of a turn/start's message. It answers none of the requests.
  */
 const fs = require('fs');
 
@@ -16,7 +16,7 @@ function handle(method, params) {
   const file = process.env.FAKE_CODEX_PROCESS_LOG || '';
   if (!file) return false;
   const text = method === 'turn/start' ? (((params && params.input) || []).find((c) => c && c.type === 'text') || {}).text || '' : '';
-  try { fs.appendFileSync(file, `${JSON.stringify({ pid: process.pid, method, text })}\n`); } catch (_) { /* the check reads what was written */ }
+  try { fs.appendFileSync(file, `${JSON.stringify({ pid: process.pid, method, text })}\n`); } catch (_) { /* a lost line only makes the check's log shorter */ }
   return false;
 }
 

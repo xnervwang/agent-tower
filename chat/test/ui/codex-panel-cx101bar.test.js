@@ -11,14 +11,14 @@
  *     does from 1074 down to 274 pixels: where every part does not fit whole, Codex's own buttons (IDE context, Plan,
  *     the approval mode) give up their words first, with the agent map's pill at the end of the row's left part, right
  *     before the row's spacer. Only where the row does not fit even with those words all given up do the information,
- *     Focus view and sound buttons move to the left end of a line of their own under the row, with the pill and then
- *     the context ring at that line's right end, so that neither the parts before the pill nor the ring move as the
- *     pill comes and goes.
+ *     Focus view and sound buttons move to the left end of a line of their own under the row, with the context ring
+ *     and then the pill right after them, so that neither the parts before the pill nor the ring move as the pill
+ *     comes and goes, and the line has no gap in its middle.
  *   - IDE context shows only its icon in a row no wider than 325px. The official footer shows its words on a page
  *     393 pixels wide and drops them on one 346 pixels wide.
  *   - In the narrow box IDE context goes on the model's line, so that a side bar 262 pixels wide keeps the
- *     information, Focus view and sound buttons on the buttons' line, as the other pages do. The three give way
- *     only where that line still has no room for them.
+ *     information, Focus view and sound buttons on the buttons' line, as the other pages do. The three go into the …
+ *     button's menu only where that line still has no room for them (media/composer-fit.js).
  *   - Only in the narrow box does the pill get a line of its own, over the model's line, so that the buttons' line
  *     stays at the box's foot whether the pill shows or not.
  *
@@ -95,35 +95,34 @@ function rowAt(page, { plan = false, pill = false } = {}) {
   return CH.rowLayout(fits, (w) => w !== 'plan' || plan);
 }
 
-test('the row keeps every part on one line, Codex\'s own buttons giving up their words first, and moves the information, Focus view and sound buttons, the ring and the pill to a line under it only where even their icons alone do not fit', () => {
+test('the row stays on one line as long as Codex\'s own buttons can give up their words, and only then moves the information, Focus view and sound buttons, the ring and the pill to a line under it', () => {
   assert.equal(typeof CH.rowLayout, 'function', 'rowLayout is exported');
-  /* Codex's composer footer stays on one line on these pages, giving up the words of its controls as it narrows. */
   assert.deepEqual(rowAt(440), { line: false, off: ['ide'] }, '440: one line, IDE context its icon (the approval mode is its icon at that width)');
   assert.deepEqual(rowAt(500), { line: false, off: ['mode'] }, '500: one line, the approval mode its icon, IDE context its words');
   for (const page of [541, 566]) assert.deepEqual(rowAt(page), { line: false, off: ['ide'] }, `${page}: one line, IDE context its icon, the approval mode its words`);
   assert.deepEqual(rowAt(786), { line: false, off: [] }, '786: one line, every word');
-  /* A goal's pill coming into the row: the row stays on one line where the words it gives up make the room, so that the
+  /* A goal's pill coming into the row: the row stays on one line where giving up words makes room for it, so that the
      message box keeps its height. */
   for (const page of [541, 566]) assert.deepEqual(rowAt(page, { pill: true }), { line: false, off: ['ide', 'mode'] }, `${page} with a goal's pill: still one line`);
   assert.deepEqual(rowAt(786, { pill: true }), { line: false, off: [] }, '786 with a goal\'s pill: the pill in the row, every word');
   assert.deepEqual(rowAt(440, { pill: true }), { line: true, off: [] }, '440 with a goal\'s pill: no room even with every word given up, so the line under it');
-  /* With Plan on, Plan keeps its words where IDE context and the approval mode have given theirs up. */
   assert.deepEqual(rowAt(500, { plan: true }), { line: false, off: ['ide', 'mode'] }, '500 with Plan: one line, Plan its words');
   const asked = [];
   CH.rowLayout((line, off) => { asked.push(`${line ? 'line' : 'row'}:${off.join(' ')}`); return false; });
   assert.deepEqual(asked.slice(0, 6), ['row:', 'row:ide plan', 'row:ide mode', 'row:plan mode', 'row:ide plan mode', 'line:'],
-    'the row as it is once, then on one line with words given up, and the line under it only after that');
+    'the row is tried as it is, then with words given up, and the line under it comes last');
 });
 
-test('codex-chrome.css: with the line under the row, the information, Focus view and sound buttons at its left, the pill then the ring at its right', () => {
+test('codex-chrome.css: with the line under the row, the information, Focus view and sound buttons at its left, then the ring and the pill, with no gap in the line\'s middle', () => {
   assert.equal(value(rule(CHROME, LINE), 'flex-wrap'), 'wrap', 'the row goes on to a second line');
   const brk = rule(CHROME, `${LINE}::after`);
   assert.ok(brk, 'a break before that line');
   assert.deepEqual(['content', 'order', 'flex', 'height'].map((p) => value(brk, p)), ['""', '1', '0 0 100%', '0']);
   const order = (sel) => Number(value(rule(CHROME, `${LINE} ${sel}`), 'order'));
   const three = order(':is(#infoBtn, #focusBtn, #sound)'), ring = order('#ring'), pill = order('> #background');
-  assert.ok(three > 1 && pill > three && ring > pill, `after the break the three buttons, then the pill, then the ring (${three}, ${pill}, ${ring})`);
-  assert.equal(value(rule(CHROME, `${LINE} #ring`), 'margin-left'), 'auto', 'the ring at the line\'s right end, the pill before it');
+  assert.ok(three > 1 && ring > three && pill > ring, `after the break the three buttons, then the ring, then the pill, so that the ring keeps its place as the pill comes and goes (${three}, ${ring}, ${pill})`);
+  assert.equal(value(rule(CHROME, `${LINE} #ring`), 'margin-left'), null, 'the ring right after the three, not at the line\'s right end with room left in its middle');
+  assert.doesNotMatch(CHROME, /#tools\[data-cx-line\][^{]*\{[^}]*margin-left: auto/, 'no part of that line pushed to its right end');
   const model = value(rule(CHROME, `${LINE} .model-pill`), 'flex');
   const [grow, , basis] = String(model).split(/\s+/);
   const ide = value(rule(CHROME, 'body.cx-chrome #tools #planToggle, body.cx-chrome #tools #ideCtx'), 'flex');
@@ -146,8 +145,8 @@ test('codex-chrome.css: in the narrow box IDE context goes on the model\'s line,
   assert.ok(narrow, 'rules for the narrow box');
   assert.equal(value(rule(narrow, 'body.cx-chrome #tools #ideCtx'), 'order'), value(rule(CSS, 'body[data-agent] #tools .model-pill'), 'order'),
     'on the model\'s line, as the editor selection\'s chip (.ctx-pill) is on the other pages');
-  assert.equal(value(rule(narrow, 'body.cx-chrome #tools[data-lowered] #ideCtx'), 'order'), value(rule(CSS, 'body[data-agent] #tools[data-lowered] .ctx-pill'), 'order'),
-    'after the ring when the ring has gone up to the model\'s line too, where the selection\'s chip goes then');
+  assert.equal(value(rule(narrow, 'body.cx-chrome #tools[data-lowered] #ideCtx'), 'order'), value(rule(CSS, 'body[data-agent] #tools[data-lowered] .model-pill'), 'order'),
+    'right after the model\'s name whatever goes up after it, the ring too');
   /* The buttons' line of a new conversation then: +, /, the spacer, the information, Focus view and sound buttons, and
      the send button's group with the approval mode as its icon; the row is the side bar less its frame, the page's
      sides, the box's border and the row's padding. */
@@ -161,12 +160,10 @@ test('codex-chrome.css: in the narrow box IDE context goes on the model\'s line,
   const send = px(value(rule(CSS, '.send-btn'), 'width')) + px(value(rule(CSS, '.send-btn'), 'margin-left'));
   const parts = [button, button, 0, button, button, button, mode + gap + send];
   const need = parts.reduce((a, b) => a + b, 0) + gap * (parts.length - 1);
-  const m = /\n@container tools \(width < (\d+(?:\.\d+)?)px\) \{\n/.exec(CHROME);
-  const giveWay = m && value(rule(atRules(CHROME, `@container tools (width < ${m[1]}px)`), 'body.cx-chrome #tools :is(#infoBtn, #focusBtn, #sound)'), 'display') === 'none' ? Number(m[1]) : NaN;
-  t.diagnostic(`the buttons' line ${need}px; rows ${rowOf(262)}px at 262 and ${rowOf(240)}px at 240; the three give way under ${giveWay}px`);
-  assert.equal(giveWay, need, 'the three give way exactly where the line has no room for them');
-  assert.ok(rowOf(262) >= giveWay, `262 pixels wide they stay (${rowOf(262)}px row)`);
-  assert.ok(rowOf(240) < giveWay, `240 pixels wide they give way (${rowOf(240)}px row)`);
+  t.diagnostic(`the buttons' line ${need}px; rows ${rowOf(262)}px at 262 and ${rowOf(240)}px at 240`);
+  assert.doesNotMatch(CHROME, /@container tools \(width < \d/, 'no width at which the three leave the row');
+  assert.ok(rowOf(262) >= need, `262 pixels wide they stay (${rowOf(262)}px row)`);
+  assert.ok(rowOf(240) < need, `240 pixels wide they have no room, and go into the … button's menu (${rowOf(240)}px row)`);
 });
 
 test('codex-chrome.css: the agent map\'s pill on a line of its own over the model\'s line only in the narrow box', () => {

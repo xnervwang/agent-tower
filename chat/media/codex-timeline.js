@@ -17,10 +17,12 @@
  */
 (function (root, factory) {
   const node = typeof module === 'object' && module.exports;
-  const api = factory(node ? require('./rail-over.js') : root.RailOver);
+  const api = factory(node ? require('./rail-over.js') : root.RailOver, node ? () => require('./codex-chrome.js') : () => root.CodexChrome);
   if (node) module.exports = api;
   else root.CodexTimeline = api;
-}(typeof self !== 'undefined' ? self : this, (RailOver) => {
+}(typeof self !== 'undefined' ? self : this, (RailOver, chromeOf) => {
+  /* codex-chrome.js holdDialog. Returns the function to run as it closes. */
+  const holdDialog = (...a) => { const CH = chromeOf(); return CH && typeof CH.holdDialog === 'function' ? CH.holdDialog(...a) : () => {}; };
 
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   /* The time of day as Codex's page writes it: "1:59 AM", "10:10 PM". */
@@ -527,17 +529,27 @@
     && !(m.required === true && m.openAIAuth !== true && !OPENAI_SIGN_INS.includes(m.kind));
 
   /*
-   * What a folded aside says on its one line, as Codex Plus folded a hook's feedback and a notice: a notice as its
-   * sender ("Agent Tower notice: ", "Supervisor notice from Agent Tower: ", "Codex Plus notice: " for one Codex Plus
-   * left in the conversation) and its lines, a hook's feedback its lines alone, each line without a list's mark, the
-   * empty ones left out, the sessions' keys in brackets taken out, joined by " · ". Every notice is folded the same
-   * way, so that two kinds of them do not look different on one page. null for an aside folded otherwise.
+   * What a folded aside says on its one line, as Codex Plus folded a hook's feedback and a notice: a notice shows its
+   * sender ("Agent Tower notice: ", "Codex Plus notice: " for one Codex Plus left in the conversation) and its lines, a
+   * hook's feedback only its lines. The lines are joined by " · ", without list marks, empty lines or the sessions'
+   * keys in brackets. Every label of NOTICE_LABELS folds this way, so different kinds of notice look alike on one
+   * page. null for an aside folded otherwise, and for Agent Tower's notice to a supervisor (towerNotice), which every
+   * agent's page draws the way it draws another conversation's message.
    */
   const NOTICE_LABEL = 'Agent Tower notice';
   const NOTICE_LABELS = /^(?:Agent Tower notice|Codex Plus notice|(?:Supervisor|Steward) notice from .+)$/;
   const SESSION_KEY = /\s\((?:codex:|opencode(?:-plus)?:|claude:)?(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)\)/g;
+  /* Whether chat.js draws `item` as Agent Tower's notice to a supervisor (its fillAside, which matches
+     ChatPage.TOWER_NOTICE): a line from the program with that label. The tests require chat.js; the page loads it
+     after this file, so it is read when an aside is drawn. */
+  function towerNotice(item) {
+    const P = typeof module === 'object' && module.exports ? require('./chat.js')
+      : typeof self !== 'undefined' && self.ChatPage ? self.ChatPage : null;
+    return !!item && item.system === true && !!P && P.TOWER_NOTICE instanceof RegExp && P.TOWER_NOTICE.test(String(item.label || ''));
+  }
   function asideFold(item) {
     const label = String((item && item.label) || '');
+    if (towerNotice(item)) return null;
     const notice = NOTICE_LABELS.test(label);
     if (label !== 'Hook feedback' && !notice) return null;
     const kept = String((item && item.text) || '').replace(SESSION_KEY, '').split(/\r?\n/).map((l) => l.trim().replace(/^[-*]\s+/, '')).filter(Boolean);
@@ -574,8 +586,8 @@
    * nothing under it that says the question again (what) and the reason Codex gave on the grey line under it (desc), as
    * Codex's page asks it, not in a box (detail); { label, tool } for any other headed by Codex's question, that
    * question itself. Null for a request with neither a command nor a question.
-   * A subagent's (`from`, { title }) is asked in Codex's words for it, which name it, marked `actor`: "Do you want <it>
-   * to run this command?", "Allow <it> to edit <file>?" ("the following files" for several).
+   * A subagent's request (`from`, { title }) is asked in Codex's wording, which names the subagent, and is marked
+   * `actor`: "Do you want <it> to run this command?", "Allow <it> to edit <file>?" ("the following files" for several).
    */
   function askWords(req, from) {
     const r = req && typeof req === 'object' ? req : {};
@@ -1129,8 +1141,7 @@
       const shell = isShell(item.name);
       const shut = () => { entry.open = false; entry.el.classList.remove('open'); entry.head.setAttribute('aria-expanded', 'false'); };
       /* In the everyday detail mode neither a command's card nor a file change's diff opens, as Codex's page draws
-         those rows there: the row is a line with nothing under it (cx-noopen), its head no button (plainHead), its
-         clicks kept from chat.js, which would open it; a row it closed opens again once the default mode is back. */
+         those rows there: a single line (cx-noopen). */
       const noOpen = prose() && (shell || item.name === 'apply_patch');
       entry.el.classList.toggle('cx-noopen', noOpen);
       if (noOpen && entry.open) { entry.cxProseShut = true; shut(); }
@@ -1205,10 +1216,7 @@
       paintAutoDeclined(entry, auto, shut);
       plainHead(entry, noOpen);
     }
-    /* The head of a row that does not open (`plain`) is no button there, as Codex's page draws such a row in the
-       everyday detail mode: the Tab key passes it by, a screen reader reads its words and no state of a fold, and it has
-       no tip saying it opens. chat.js makes every call's head a button and says again whether it is open each time it
-       draws the row, just before this; the head is a button again once the row opens again. */
+    /* The head of a row that does not open (`plain`) is no button. chat.js makes every call's head a button. */
     function plainHead(entry, plain) {
       const h = entry.head;
       if (plain) {
@@ -1525,14 +1533,25 @@
       raw.setAttribute('aria-label', 'Show raw tool call output');
       tip(raw, 'Show raw tool call output');
       raw.append(icon('json'));
-      raw.addEventListener('click', (e) => { e.stopPropagation(); showRaw(entry.item || item); });
+      raw.addEventListener('click', (e) => { e.stopPropagation(); showRaw(entry.item || item, raw); });
       kids.push(raw);
       entry.cxMcp.replaceChildren(...kids);
     }
     /* The raw output of an MCP call in a box over the page, as Codex's page opens it: its heading and the JSON, closed by
        its × , Esc or a click outside it. */
     let rawBox = null;
-    function showRaw(item) {
+    let rawRelease = null;
+    let rawFrom = null;
+    function hideRaw() {
+      if (!rawBox || rawBox.hidden) return;
+      if (rawRelease) rawRelease();
+      rawRelease = null;
+      rawBox.hidden = true;
+      const b = rawFrom;
+      rawFrom = null;
+      if (b && b.isConnected !== false && typeof b.focus === 'function') b.focus();
+    }
+    function showRaw(item, from) {
       const host = typeof document !== 'undefined' && document.body ? document.body : null;
       if (!host) return;
       const r = rawOutput(item);
@@ -1540,8 +1559,7 @@
         rawBox = el('div', 'cx-raw');
         rawBox.setAttribute('role', 'dialog');
         rawBox.setAttribute('aria-modal', 'true');
-        rawBox.addEventListener('click', (e) => { if (e.target === rawBox) rawBox.hidden = true; });
-        rawBox.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); rawBox.hidden = true; } });
+        rawBox.addEventListener('click', (e) => { if (e.target === rawBox) hideRaw(); });
         host.append(rawBox);
       }
       const panel = el('div', 'cx-raw-panel');
@@ -1550,13 +1568,16 @@
       close.type = 'button';
       close.setAttribute('aria-label', 'Close');
       close.append(icon('close'));
-      close.addEventListener('click', () => { rawBox.hidden = true; });
+      close.addEventListener('click', hideRaw);
       head.append(el('span', 'cx-raw-title', r.heading), close);
       panel.append(head, el('pre', 'cx-raw-json', r.json));
       rawBox.replaceChildren(panel);
       rawBox.setAttribute('aria-label', r.heading);
       rawBox.hidden = false;
+      rawFrom = from || null;
       if (typeof close.focus === 'function') close.focus();
+      if (rawRelease) rawRelease();
+      rawRelease = holdDialog(document, rawBox, { dismiss: hideRaw });
     }
 
     /* An automatic review's row, as Codex's page draws it (reviewView): the action reviewed in its words, and under it
@@ -2169,13 +2190,14 @@
     /* Codex's page shows one request at a time, in the message box's place: a question of Codex's own (chat.js's ccAsk
        card) first, then an approval, then an MCP server's form (or the settings suggestion), the latest of each in the
        current turn, since the view model ends a turn's requests when the next turn starts. One this page has answered
-       stays until the view model records the answer. The requests not shown are kept out of the page until their turn:
-       an approval is hidden while its call's row stays in the log; a question is hidden while its Question row stays in
-       the log; a form keeps its line in the log (cx-form-queued). chat.js leaves a form's card in the log, so this page
-       moves the one shown into the dock itself, under Work locally and right over the box, which codex-timeline.css
-       hides except for its line of buttons. The form's place in the log is kept (cxSlot) for its line, and the card
-       goes back there once it no longer waits (undockSettings). Cards this page docks get the same docked mark as
-       chat.js's own, so that redrawing the log takes them out of the dock. */
+       stays until the view model records the answer, but for an approval chat.js puts away as it is answered (one whose
+       call has a row of its own), whose place the next one takes at once. The requests not shown are kept out of the
+       page until their turn: an approval is hidden while its call's row stays in the log; a question is hidden while
+       its Question row stays in the log; a form keeps its line in the log (cx-form-queued). chat.js leaves a form's
+       card in the log, so this page moves the one shown into the dock itself, under Work locally and right over the
+       box, which codex-timeline.css hides except for its line of buttons. The form's place in the log is kept (cxSlot)
+       for its line, and the card goes back there once it no longer waits (undockSettings). Cards this page docks get
+       the same docked mark as chat.js's own, so that redrawing the log takes them out of the dock. */
     const dockables = new Set();
     /* Approvals and Codex's own questions that are waiting (paintRequest), kept for settleForms. */
     const asking = new Set();
@@ -2335,8 +2357,8 @@
     }
     function paintRequest(entry, item) {
       if (!entry || !entry.el || !item) return;
-      /* Answered, its time is when it was asked and when it was answered (chat.js); the seconds after your message that
-         chat.js writes after a time would read as how long it waited (codex-timeline.css). */
+      /* Once answered, a request's time shows when it was asked and when it was answered (chat.js); the seconds after
+         your message that chat.js writes after a time would read as how long it waited (codex-timeline.css). */
       entry.el.classList.toggle('cx-ranged', !!(item.decision && item.doneAt));
       if ((item.kind === 'permission' || entry.approvalCard) && entry.decide) paintPermission(entry, item);
       else if (item.kind === 'question') paintQuestion(entry, item);
@@ -2425,10 +2447,10 @@
     /*
      * The lines a turn draws while Codex reconnects to the model (reconnectWords), from the head's retry, after the
      * signal Codex's page puts before them: one for each run of reconnects, which the next reconnect takes over while
-     * nothing came after it, after the row that was last when it came. Once something of the turn comes after it, the
-     * turn has gone on and the line goes, as Codex's page lets the retry go with the next words of the reply. The error a
-     * turn then failed with takes the place of its last line when nothing of the turn came between them, as Codex's page
-     * puts the error where the line was. One with details opens on them, as Codex's page has it.
+     * nothing has come after it; each line sits after the row that was last when its run began. Once something of the
+     * turn comes after it, the line goes, as Codex's page drops the retry with the next words
+     * of the reply. If nothing of the turn came between them, the error the turn then failed with takes the place of
+     * its last line, where Codex's page puts it too, with its details open when it has any.
      */
     let reconnects = [];
     let lastRetryAt = null;
@@ -2468,7 +2490,6 @@
       const after = (x) => items.slice((order.has(x.anchor) ? order.get(x.anchor) : items.length) + 1).filter((it) => it.turn === x.turn);
       const replaced = (x) => x.turn != null && failedNow.has(x.turn) && lastOf.get(x.turn) === x
         && !after(x).some((it) => it.kind !== 'notice' && it.kind !== 'figures');
-      /* Whether the turn of `x` went on after its line: a row of the turn, its error aside, came after the one it follows. */
       const wentOn = (x) => x.turn != null && after(x).some((it) => it.kind !== 'notice');
       for (const x of reconnects) {
         const r = x.row;
@@ -2570,8 +2591,9 @@
       else if (item.kind === 'other' && entry.forked) paintForked(entry);
     }
     /* The rail (chat.css #rail) stays on the log's part of the page over an open request, as the rail beside Codex's own
-       page stays over its message box with the approval in the box's place, and is hidden where it has no room there,
-       the request keeping its width (rail-over.js, claude-row-look.css, as on every agent's page). */
+       page stays over its message box with the approval in the box's place, and is hidden when there is no room for it,
+       the request keeping its width; that part is the same on every agent's page (rail-over.js,
+       claude-row-look.css). */
     const railOver = RailOver ? RailOver.create() : null;
     function railOverAsk(entry) {
       if (railOver) railOver.request(entry);
@@ -3231,9 +3253,9 @@
       /* While a request waits in its place, the message box is put away, as on Codex's page. */
       if (typeof document !== 'undefined' && document.body) document.body.classList.toggle('cx-request-open', !!openRequest());
 
-      /* The time of a reply with buttons, at the end of the time line its buttons share, and where the page's own times
-         are turned off (agentTower.chat.timestamps) the time among your message's buttons, both shown while the pointer
-         is over the message, the time in full in their tip, as Codex's page has them (codex-timeline.css). */
+      /* A reply with buttons gets its time at the end of the time line its buttons share; where the page's own times
+         are turned off (agentTower.chat.timestamps), your message gets its time among its buttons. Both show while the
+         pointer is over the message, with the full time in their tip. */
       for (const e of entries) {
         if (!e.item) continue;
         const user = e.item.kind === 'user';

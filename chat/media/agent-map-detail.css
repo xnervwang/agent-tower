@@ -333,11 +333,11 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .map-section.map-tasks {
 body.vscode-high-contrast:not([data-agent="Codex"]) .map-tasks > .map-item {
   margin-left: 0;
 }
-/* An OpenCode page's background tasks, under its heading Work left running, keep the place of the rows above: as wide
-   as this conversation's row, from 8px out to the left of the dialog's words to the right edge of the dialog's inside,
-   past the section's own room at its right, so that their times and chevrons stand in the column of its chevron; in a
-   high contrast theme in line with the dialog's words, as the background tasks are there. The other cards of the
-   section keep their place. */
+/* An OpenCode page's background tasks, under its heading Work left running, line up with the rows above: as wide as
+   this conversation's row, from 8px left of the dialog's text to the right edge of the dialog's content, past the room
+   the section keeps on its right, so that their times and chevrons line up with this conversation's chevron; in a high
+   contrast theme these tasks line up with the dialog's text, as the .map-tasks section's rows do there. The other
+   cards of the section keep their place. */
 body:not([data-agent="Codex"]) .map-work:not(.map-tasks) > .map-item:has(> .map-card.map-row) {
   align-self: stretch;
   align-items: stretch;

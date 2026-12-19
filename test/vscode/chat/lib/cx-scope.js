@@ -29,8 +29,8 @@
  *   usage banner a usage banner dismissed on one page does not come back there when Codex sends it again, and still
  *                shows on other conversations' pages in either window
  *   meter        with neither agentTower.chat.contextMeter nor agentTower.chat.codex.contextMeter set, a Codex page
- *                has no context meter, as Codex's own page in a new setup; Codex pages follow the shared one where it
- *                is set, until agentTower.chat.codex.contextMeter is set, and then that one
+ *                has no context meter, like Codex's own page in a new setup; Codex pages follow the shared one where it
+ *                is set, and follow agentTower.chat.codex.contextMeter instead once that is set
  *   settings tab the Codex Settings tab does not come back after a reload, like Codex's own settings panel
  *   IDE context  turned off on a page of window A, it reads off on a page of window B once window B is brought to the
  *                front
@@ -181,12 +181,12 @@ async function run(t) {
     const ranY = asked('turn/start').filter((p) => p.threadId === y.id).pop() || {};
     check(textOf(ranY) === 'Again in window B' && ranY.model !== 'gpt-other', "cx-scope: the other window's open conversation keeps its own model", ranY);
     /* Codex's composer saves a model picked in its model menu, with its effort, to config.toml for the conversations
-       started after it (setDefaultModelConfig); nothing else is written by the pick. */
+       started after it (setDefaultModelConfig); the pick writes nothing else. */
     const writes = [...asked('config/batchWrite'), ...asked('config/value/write')];
     const savedModel = writes.filter((w) => (w.edits || []).some((e) => e.keyPath === 'model' && e.value === 'gpt-other')
       && (w.edits || []).some((e) => e.keyPath === 'model_reasoning_effort'));
     check(savedModel.length > 0 && writes.every((w) => savedModel.includes(w)),
-      "cx-scope: a model picked in a conversation is saved with its effort to config.toml for the conversations started after it, as Codex's page saves it", writes);
+      "cx-scope: a model picked in a conversation is saved with its effort to config.toml for the conversations started after it, as on Codex's page", writes);
 
     // 1a. The effort and plan mode picked in one conversation.
     /* GPT Other, the model picked above, takes Low, and Codex lists Low as its default. */
@@ -218,9 +218,9 @@ async function run(t) {
     const x2 = await startIn({ page, call }, 'a', 'Second in window A');
     if (check(!!x2, 'cx-scope: a second Codex conversation runs a turn in window A')) {
       const firstX2 = asked('turn/start').find((q) => q.threadId === x2.id) || {};
-      check(firstX2.model === 'gpt-other', "cx-scope: a conversation window A starts after a model is picked runs the model config.toml now names", firstX2);
-      /* Both conversations on the model that has a speed: step 1 moved the first one to another model, which the second
-         started on. */
+      check(firstX2.model === 'gpt-other', "cx-scope: once a model is picked, the next conversation window A starts runs the model config.toml now names", firstX2);
+      /* Both conversations on gpt-test, the model that offers speeds: step 1 moved the first one to another model, which
+         the second started on. */
       const movedFrom = asked('thread/settings/update').length;
       for (const f of [x.f, x2.f]) await f.evaluate(() => { const api = window.ChatVsCodeApi(); for (const id of ['codex/gpt-test', 'gpt-test']) api.postMessage({ type: 'setModel', id }); });
       const moved = await until(() => {
@@ -305,7 +305,7 @@ async function run(t) {
     const sharedOff = await until(async () => { const r = await look(x.f); return r && r.off.includes('contextMeter') ? r : null; }, 10000);
     await setting('agentTower.chat.codex.contextMeter', true);
     const ownOn = await until(async () => { const r = await look(x.f); return r && !r.off.includes('contextMeter') ? r : null; }, 10000);
-    check(!!sharedOn && !!sharedOff && !!ownOn, 'cx-scope: a Codex page follows agentTower.chat.contextMeter where it is set, until agentTower.chat.codex.contextMeter is set, and then that one',
+    check(!!sharedOn && !!sharedOff && !!ownOn, 'cx-scope: a Codex page follows agentTower.chat.contextMeter where it is set, and follows agentTower.chat.codex.contextMeter instead once that is set',
       { sharedOn: !!sharedOn, sharedOff: !!sharedOff, ownOn: !!ownOn, now: await look(x.f) });
     await setting('agentTower.chat.codex.contextMeter', undefined);
     await setting('agentTower.chat.contextMeter', meterWas === null ? undefined : meterWas);

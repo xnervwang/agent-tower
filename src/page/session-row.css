@@ -51,7 +51,6 @@ body.vscode-high-contrast-light { --sl-here: #1e40af; }
 .sl-dot.d-none { display: none; }
 .sl-dot.d-red { background: #ef4444; box-shadow: var(--sl-ring); }
 .sl-dot.d-green { background: #22c55e; box-shadow: var(--sl-ring); }
-.sl-dot.d-redRing { border: 2px solid #ef4444; background: var(--sl-under); }
 .sl-dot.d-greenRing { border: 2px solid #22c55e; background: var(--sl-under); }
 /* In a narrow list the title gives way first, down to a few letters. Then the marks after it are left out, each one
    whole rather than cut, from the last one back, and the title takes back their room. The count of processes after

@@ -533,8 +533,10 @@ function createSessionManager(deps) {
       default:
         /* What the conversation says, or anything while a turn runs or waits, makes it active. Opening an old one brings
            events of its record that are not (Claude Code's promptCache and sessionChanges, a usage of zeros once the
-           model's window is known), so that its row keeps the time of its last message. */
-        if (e.state === 'working' || e.state === 'waiting' || ACTIVITY_EVENTS.has(ev.type)) e.lastActiveAt = at;
+           model's window is known), so that its row keeps the time of its last message. A row the engine takes back
+           (`withdrawn`, such as Codex's suggestion of Approve for me once it is answered in another conversation's
+           page) does not make it active either. */
+        if (e.state === 'working' || e.state === 'waiting' || (ACTIVITY_EVENTS.has(ev.type) && ev.withdrawn !== true)) e.lastActiveAt = at;
         /* The turn's reply after its last tool call, for the quiet check at its end: a supervisor that reads a
            conversation and then answers with a dash has nothing for the user to read either. */
         e.quiet.event(ev);

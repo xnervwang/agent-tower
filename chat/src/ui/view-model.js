@@ -1500,16 +1500,19 @@ function dropAchieved(s) {
 }
 
 /* The row of a call that runs on in the background (`background` event `id`). A replayed turn ends before the engine
-   says its command still runs, which marked the row stopped; it runs again until its result comes. One that ends with
-   no result coming, as when the agent's program exits, is drawn as ended. The row keeps how its command ended
-   (`backgroundOutcome`, the `outcome` of an end that says it) until the command runs again. */
+   says its command still runs, and that end marked the row stopped. The same happens in a live turn when the engine
+   learns only after the turn is over that its command runs on (a Codex command not of its unified exec, which Codex
+   lists then). The row runs again until its result comes, with what it printed so far, since a stopped row's result
+   is only that. One that ends with no result coming, as when the agent's program exits, is drawn as ended. The row
+   keeps how its command ended (`backgroundOutcome`, the `outcome` of an end that says it) until the command runs
+   again. */
 function leftRunning(s, id, status, at, outcome) {
   const itemId = toolItemOf(s, id);
   const item = itemId ? s.items[indexOf(itemId)] : null;
   if (!item || item.kind !== 'tool') return s;
   const ended = status === 'running' ? (item.backgroundOutcome ? { backgroundOutcome: undefined } : {})
     : outcome && outcome !== item.backgroundOutcome ? { backgroundOutcome: outcome } : {};
-  if (status === 'running' && item.state === 'aborted' && !item.result) return replace(s, itemId, { state: 'running', doneAt: null, ...ended });
+  if (status === 'running' && item.state === 'aborted') return replace(s, itemId, { state: 'running', doneAt: null, ...ended });
   if (status === 'done' && item.state === 'running') return replace(s, itemId, { state: 'done', doneAt: at, ...ended });
   return Object.keys(ended).length ? replace(s, itemId, ended) : s;
 }
@@ -1520,7 +1523,7 @@ function leftRunning(s, id, status, at, outcome) {
    kept as such a data: URL too. A PDF or text file sent with the message (a 'document') is named Document when the
    agent gives it no name. A selection's `startLine` and `endLine` are kept when the agent gives them
    (Claude's, whose card names them as name#from-to), and `opened` for what went with the message from the editor by
-   itself; a Pasted text's words and the text that went for a selection, as `text`. */
+   itself; and as `text`, the words of a Pasted text or the text sent for a selection. */
 const ATTACHMENT_DATA_MAX = 12e6;
 const lineOf = (n) => (Number.isInteger(n) && n > 0 && n < 1e7 ? n : 0);
 function urlOf(a) {
@@ -1540,8 +1543,7 @@ function attachmentsOf(list) {
       ...(url ? { url } : {}),
       ...(a.kind === 'selection' && lineOf(a.startLine) ? { startLine: lineOf(a.startLine), endLine: Math.max(lineOf(a.startLine), lineOf(a.endLine)) } : {}),
       ...(a.opened === true ? { opened: true } : {}),
-      /* A Pasted text's words, and the text that went for a selection, which the engine gives with them
-         (src/engines/contract.js Attachment), for its card to open. */
+      /* Kept as `text` for the card to open, where the engine gives it (src/engines/contract.js Attachment). */
       ...((a.kind === 'document' || a.kind === 'selection') && typeof a.text === 'string' && a.text && a.text.length <= ATTACHMENT_DATA_MAX ? { text: a.text } : {}) }));
 }
 
@@ -2394,6 +2396,9 @@ function onOther(s, ev, at) {
   if (OTHER_LEVELS.includes(ev.level)) patch.level = ev.level;
   /* A note the page's host writes itself rather than the program (the line /copy leaves, host/transcript.js). */
   if (ev.panelNote === true) patch.panelNote = true;
+  /* A row the engine took back (Codex's suggestion of Approve for me once answered or withdrawn) is marked on the
+     item, so that a page rebuilt from the item shows no card for it. */
+  if (ev.withdrawn === true) patch.withdrawn = true;
   if (otherKind === TURN_DIFF && text) {
     const p = patchOps(text);
     if (p.rows.length) patch.change = changeView('patch', p.path, p.rows, false, s.engine);
@@ -2465,6 +2470,13 @@ function peerSender(text, from, fromSession) {
  */
 function originMessage(s, ev, at) {
   const text = String(ev.text || '');
+  /* A Claude Code scheduled prompt shown already under this id takes these words in its place, in its turn and at its
+     time: the engine gives the prompt again once it has read its words back from the transcript (src/engines/claude/
+     mapper.js onStarted()). */
+  if (ev.origin === 'scheduled' && s.engine === 'claude' && typeof ev.messageId === 'string' && ev.messageId) {
+    const shown = s.items.find((it) => it.kind === 'user' && it.wakeup === true && it.messageId === ev.messageId && !it.hidden);
+    if (shown) return replace(s, shown.id, { text, fired: WAKEUPS[ev.wakeup] || WAKEUP_ANY });
+  }
   const from = typeof ev.from === 'string' ? ev.from.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
   const turn = s.turn ? s.turn.id : null;
   const last = s.items[s.items.length - 1];
@@ -2750,7 +2762,7 @@ function reduce(s, ev, now) {
         /* The namespace of a dynamic tool (Codex's), which tells apart two tools of the same name. */
         ...(typeof ev.namespace === 'string' && ev.namespace ? { namespace: ev.namespace } : {}),
         ...(replyIdOf(ev) ? { replyId: replyIdOf(ev) } : {}),
-        /* A call that came in one message with the model's words, which Focus view keeps as Claude Code's panel keeps
+        /* A call that came in one message with the model's words: Focus view keeps it, as Claude Code's panel keeps
            that message's row (src/engines/contract.js toolCall besideWords; media/chat.js focusHidden). */
         ...(ev.besideWords === true ? { besideWords: true } : {}),
       });
@@ -3478,10 +3490,10 @@ function head(s) {
      answer, and runs from the moment the message goes (runs()). */
   const sent = !s.turn && s.engine === 'claude' && (s.sending || []).length > 0;
   /* A Codex conversation gives the user's message back before the turn that answers it starts (its userMessage, then
-     turnStart), and the message belongs to that turn (loose): its page is busy from the message given back on, as a
-     Claude Code page is from the moment it sends, so that the message and the turn's working line come in the same
+     turnStart), and the message belongs to that turn (loose): its page is busy from the moment the message comes back,
+     as a Claude Code page is from the moment it sends, so that the message and the turn's working line come in the same
      update rather than in two that a slow machine draws a frame apart, the message first at rest. A goal's objective
-     given as a message (Sent as goal) is not one: Codex starts the goal's turn by itself or not at all. */
+     given as a message (Sent as goal) is not such a message: Codex starts the goal's turn by itself or not at all. */
   const next = s.engine === 'codex' && s.status === 'idle' && !s.turn && s.loose && s.loose.by === 'user'
     ? s.loose.ids.map((id) => s.items[indexOf(id)]).find((it) => it && it.kind === 'user' && !it.hidden && !it.sending && !it.goal) || null : null;
   const sentAt = sent ? (s.items[indexOf(s.sending[0].id)] || {}).at || null : next ? next.at || null : null;

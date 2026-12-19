@@ -4,18 +4,27 @@
 
 'use strict';
 /*
- * The agent New Conversation starts while agentTower.chat.engine is auto: the first of Claude Code, Codex and OpenCode
- * whose program is on this machine, the order the Conversations list's New bar starts with (src/session-list.js
- * NEW_ORDER). An agent's program is there when its engine finds one (program()) or one of its channels names one.
- * OpenCode when none is: Agent Tower can download it.
+ * The agent of a new conversation that names none (New Conversation, the Agent Tower Chat view's +, the empty sidebar,
+ * Open in Primary Editor and the like). It is one value with the agent the session list's New bar shows
+ * (src/session-list.js newAgent): the agent picked there, in any window, else the one the settings give, which these
+ * pages hand the list for that (chat/index.js offerDefault). agentTower.chat.model is the model of new conversations of
+ * its own agent and picks no agent.
+ *
+ * At auto the settings give the first of Claude Code, Codex and OpenCode whose program is on this machine, the order the
+ * New bar lists its agents in (src/session-list.js NEW_ORDER). An agent's program is there when its engine finds one
+ * (program()) or one of its channels names one. OpenCode when none is: Agent Tower can download it.
  *
  *   pick(engines)   Promise of 'claude', 'codex' or 'opencode'; `engines` as backend.engines() gives them
- *   chosen({ model, engineOfModel, setting, auto })
- *                   the agent New Conversation starts: a Claude Code or Codex `model` (the model setting) picks its
- *                   agent; otherwise `setting` (agentTower.chat.engine) does, and at auto an OpenCode model
- *                   (provider/model, as Choose Model writes it) picks OpenCode, else `auto`, the agent pick() found
+ *   chosen({ listed, setting, auto })
+ *                   the agent of a new conversation: `listed`, the New bar's agent as an engine id, when it is one of
+ *                   ORDER; else `setting` (agentTower.chat.engine), and at auto `auto`, the agent pick() found
+ *   sourceOf(engine)    the session list's source id of an engine id, '' for none of ORDER
+ *   engineOfSource(id)  the engine id of a session list source id, '' for a source these pages do not run
  */
+const { isOpencode } = require('../../../src/source-ids');
+
 const ORDER = Object.freeze(['claude', 'codex', 'opencode']);
+const SOURCES = Object.freeze({ claude: 'claude-code', codex: 'codex', opencode: 'opencode' });
 
 async function here(engine) {
   try { if ((engine.channels() || []).some((c) => c && String(c.program || '').trim())) return true; } catch (_) { /* none named */ }
@@ -31,12 +40,13 @@ async function pick(engines) {
   return 'opencode';
 }
 
-function chosen({ model = '', engineOfModel, setting = 'auto', auto }) {
-  const ofModel = model ? engineOfModel(model) : '';
-  if (ofModel === 'claude' || ofModel === 'codex') return ofModel;
+function chosen({ listed = '', setting = 'auto', auto } = {}) {
+  if (ORDER.includes(listed)) return listed;
   const set = String(setting || 'auto');
-  if (set === 'auto' && ofModel === 'opencode' && model.includes('/')) return 'opencode';
-  return set === 'auto' ? auto : set;
+  return ORDER.includes(set) ? set : auto;
 }
 
-module.exports = { ORDER, pick, chosen };
+const sourceOf = (engine) => SOURCES[engine] || '';
+const engineOfSource = (id) => (id === SOURCES.claude ? 'claude' : id === SOURCES.codex ? 'codex' : isOpencode(id) ? 'opencode' : '');
+
+module.exports = { ORDER, pick, chosen, sourceOf, engineOfSource };

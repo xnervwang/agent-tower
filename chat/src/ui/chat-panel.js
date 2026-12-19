@@ -161,13 +161,12 @@
  * words of the card (see answerFromDiff), and a Claude Code request's Accept Proposed Changes and Reject Proposed
  * Changes instead, as Claude Code's own diff; its right side's path is listed under the context key
  * agentTower.chat.openDiffs while the request is open, and a Claude Code request's under agentTower.chat.proposedDiffs
- * too. That of a
- * Claude Code request to edit or write a file is reviewed one change at a time (diff-review.js, change-bars.js,
- * decideChange), its right side then listed under agentTower.chat.reviewDiffs too. For an
- * agent that takes them (caps.denyMessage), the card's Deny carries the words typed in its box: respond(requestId,
- * 'deny', { message }) is called with them, and without the third argument for a denial with none. An OpenCode
- * request is denied without them, its answer having no room for them, and the words then go as the user's next
- * message, which OpenCode holds behind the turn the denial ends (DENY_NEXT_MESSAGE_ENGINES).
+ * too. The diff of a Claude Code request to edit or write a file is reviewed one change at a time (diff-review.js,
+ * change-bars.js, decideChange), its right side then listed under agentTower.chat.reviewDiffs too. For an agent that
+ * takes them (caps.denyMessage), the card's Deny carries the words typed in its box: respond(requestId, 'deny',
+ * { message }) is called with them, and without the third argument for a denial with none. An OpenCode request is
+ * denied without them, its answer having no room for them, and the words then go as the user's next message, which
+ * OpenCode holds behind the turn the denial ends (DENY_NEXT_MESSAGE_ENGINES).
  *
  * The page's inline script, allowed by its nonce, reports any of the page's scripts or style sheets that did not arrive
  * ('scriptNotDelivered' { file, waited }); the panel then builds the page again, twice at most (src/ui/page-rebuild.js),
@@ -186,6 +185,8 @@ const earlyKeys = require('./early-keys');
 const chatFonts = require('./chat-fonts');
 /* The files the page loads, in their order (page-files.js). */
 const pageFiles = require('./page-files');
+const { pageUri } = require('../../../src/page-mark');
+const openingSplash = require('./opening-splash');
 const claudePageHead = require('./claude-page-head');
 const { historyFor, withEarlier } = require('../host/history');
 const turnPages = require('../host/turn-pages');
@@ -334,6 +335,7 @@ const CHILD_FLUSH_MS = 200;
 const HIDDEN_FLUSH_MS = 1000;
 const ownId = require('../host/source-id');
 const codexPolicy = require('../host/codex-policy');
+const { createModePicks } = require('../host/claude-mode-picks');
 const sendBlocked = require('../host/send-blocked');
 const { imageBytes, CODEX_MAX_BYTES } = require('../host/reply-images');
 const { messageOf } = require('../host/rewind');
@@ -710,10 +712,9 @@ function subscribe(conversation, listener) {
 
 const fileRef = (p) => (typeof p === 'string' && p && p.length <= 1024 && !/[\0\r\n]/.test(p) ? p : '');
 
-/* The PDF, text and other files of a message as send() takes them (src/engines/contract.js DocumentAttachment), from
-   the page's: of the kinds the agent takes (`takes`, its attachments(): `pdf`, `text`, and `anyFile` for a 'file'),
-   each a file's name without a folder and the base64 of a file that is not empty, within the page's limits
-   (media/composer.js documentFits), counted again here.
+/* A message's PDF, text and other files from the page, made into what send() takes (src/engines/contract.js
+   DocumentAttachment). Only the kinds the agent takes are kept, within the page's limits (media/composer.js
+   documentFits).
    A text an editor command attached (`context` 'editor': a notebook cell, the problems at a place, a failed test)
    keeps that mark and its whole name, as its card shows it: a slash there is part of a problem's message, not a
    folder.
@@ -780,9 +781,9 @@ function commandOfInput(input) {
   return v && typeof v.command === 'string' ? v.command : '';
 }
 
-/* The prompt call `item` shows alone in its box on a page of `engine`, the whole of it from the call's input: a Claude
-   Code Agent's (Task in older versions), as media/claude-agent-prompt.js promptOf finds it, or the prompt the view
-   keeps of another page's subagent call (view-model.js SUBAGENT_CALLS); '' for any other call. */
+/* The prompt that call `item` shows alone in its box on a page of `engine`, whole, from the call's input: a Claude Code
+   Agent's (Task in older versions), as media/claude-agent-prompt.js promptOf finds it, or the prompt the view keeps of
+   another agent's subagent call (view-model.js SUBAGENT_CALLS); '' for any other call. */
 function promptOfCall(item, engine) {
   const claude = engine === 'claude';
   if (!item || (claude ? !/^(Agent|Task)$/.test(String(item.name || '')) : typeof item.prompt !== 'string')) return '';
@@ -827,10 +828,15 @@ function ownColor(value) {
 
 function modelForPage(m) {
   /* `description`, where the engine gives one, is the line the model list shows under its name; `resolvedModel`, the
-     model a Claude Code program runs for the row (its Default's), names the row on the model button. */
+     model a Claude Code program runs for the row (its Default's), names the row on the model button; `promoListPrice`,
+     a Claude Code program's list price of a row offered for less, is struck out in its line; `overflow` and `disabled`,
+     as a Claude Code program marks a row, fold it into its menu's More models row and leave it out of the rows each
+     side of that fold counts; `unavailable`, a model its program lists as one the account cannot use, is drawn locked. */
   return { id: m.id, name: m.name || m.id, vendor: m.vendor || '', group: groupOf(m), contextWindow: m.contextWindow || 0,
     ...(typeof m.description === 'string' && m.description.trim() ? { description: m.description.trim().slice(0, 200) } : {}),
-    ...(typeof m.resolvedModel === 'string' && m.resolvedModel.trim() ? { resolvedModel: m.resolvedModel.trim().slice(0, 300) } : {}) };
+    ...(typeof m.resolvedModel === 'string' && m.resolvedModel.trim() ? { resolvedModel: m.resolvedModel.trim().slice(0, 300) } : {}),
+    ...(typeof m.promoListPrice === 'string' && m.promoListPrice.trim() ? { promoListPrice: m.promoListPrice.trim().slice(0, 40) } : {}),
+    ...(m.overflow === true ? { overflow: true } : {}), ...(m.disabled === true ? { disabled: true } : {}), ...(m.unavailable === true ? { unavailable: true } : {}) };
 }
 
 class ChatPanel {
@@ -1002,6 +1008,10 @@ class ChatPanel {
       if (own) this.readOnly = { ...own, child: true };
     }
     this.retryOpen = typeof opts.retry === 'function' ? opts.retry : null;
+    /* `openingTitle`: the conversation's title as the window knows it before the page has drawn it, a string or a
+       function giving one, for the block the page shows while it opens (src/ui/opening-splash.js); the title its view
+       has otherwise. */
+    this.openingTitle = typeof opts.openingTitle === 'function' ? opts.openingTitle : () => String(opts.openingTitle || '');
     this.ideContext = opts.ideContext && typeof opts.ideContext.on === 'function' && typeof opts.ideContext.text === 'function' ? opts.ideContext : null;
     this.branch = typeof opts.branch === 'function' ? opts.branch : null;
     /* A Codex page's `$` skills, "+" plugins, /status and /feedback (src/host/codex-composer.js): the page messages it
@@ -1132,9 +1142,9 @@ class ChatPanel {
       'markdown-it': mdDir, codicons: iconDir, highlight: hlDir, mermaid: this.mermaidDir, images: U.joinPath(this.extensionUri, ...pageFiles.FOLDERS.images) };
     const there = (dir, name) => !!(dir && dir.fsPath) && fs.existsSync(path.join(dir.fsPath, name));
     /* The address media/mermaid-view.js loads mermaid from, named on its own tag; none when the build is not there. */
-    const library = there(dirs.mermaid, 'mermaid.tiny.js') ? `${webview.asWebviewUri(U.joinPath(dirs.mermaid, 'mermaid.tiny.js'))}` : '';
+    const library = there(dirs.mermaid, 'mermaid.tiny.js') ? `${pageUri(webview, U.joinPath(dirs.mermaid, 'mermaid.tiny.js'))}` : '';
     /* The page's style sheets and scripts, as page-files.js lists them, or the package's bundle of them. */
-    const files = pageFiles.tags({ uri: (k, name) => webview.asWebviewUri(U.joinPath(dirs[k], name)), has: (k, name) => there(dirs[k], name),
+    const files = pageFiles.tags({ uri: (k, name) => pageUri(webview, U.joinPath(dirs[k], name)), has: (k, name) => there(dirs[k], name),
       attrs: { library }, withBundle: this.pageBundled === true });
     const src = webview.cspSource;
     const nonce = crypto.randomBytes(16).toString('base64');
@@ -1194,15 +1204,22 @@ class ChatPanel {
     let focusOn = false;
     /* This conversation's own Focus view (view.focus(id), src/host/view-record.js). */
     try { focusOn = !!this.view && typeof this.view.focus === 'function' && this.view.focus(this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '') === true; } catch (_) { focusOn = false; }
-    /* A Codex page that opens on a conversation's messages holds back the whole page until they are drawn and the message
-       box's row with them ('rows'), Codex's mark in its middle meanwhile, as Codex's page opens one: its first frame is
-       then the page as it stays, not its header without the title, an empty log and an empty message box. */
+    /* A Codex page that opens on a conversation's messages holds back the whole page, with Codex's mark in its middle,
+       until they are drawn and the message box's row with them ('rows'), as Codex's own page opens a conversation: its
+       first frame is then the page as it stays, not its header without the title, an empty log and an empty message
+       box. */
     const wholePage = engine === 'codex' && heldWelcome;
+    /* A Claude Code or OpenCode page in the sidebar that opens on a conversation's messages holds back the whole page
+       until they are drawn ('title'): its header is drawn there only once the conversation has a title
+       (media/claude-side-head.css), which comes with them, so that its first frames would otherwise have no header and
+       the log at the page's top, both moving once the messages come. */
+    const sideHeld = sideBar && (engine === 'claude' || engine === 'opencode') && heldWelcome;
     const opening = ['tools', ...(this.worktreeMaybe && this.worktreeOf ? ['worktree'] : []), ...(this.readOnly ? ['held'] : []),
-      ...(!heldWelcome && this.recent ? ['recent'] : []), ...(focusOn ? ['view'] : []), ...(wholePage ? ['rows'] : [])].join(' ');
-    /* The message box's words while it is empty and idle, as the page writes them once it runs (media/chat.js
-       placeholder): on a Codex page Codex's composer's, a follow-up's on a page that opens on messages and else a new
-       conversation's, Codex's home page's in the sidebar (media/codex-chrome.js placeholderOf). */
+      ...(!heldWelcome && this.recent ? ['recent'] : []), ...(focusOn ? ['view'] : []), ...(wholePage ? ['rows'] : []), ...(sideHeld ? ['title'] : [])].join(' ');
+    /* The message box's placeholder while it is empty and idle, as the page writes it once it runs (media/chat.js
+       placeholder). On a Codex page it is the one Codex's composer shows: a follow-up's on a page that opens on
+       messages, else a new conversation's, which in the sidebar is Codex's home page's (media/codex-chrome.js
+       placeholderOf). */
     const idleWords = engine === 'claude' ? 'Ask Claude'
       : engine === 'codex' ? codexPlaceholder({ started: heldWelcome, home: sideBar }) : `Ask ${agent}`;
     /* Each svg carries its own size and fill: drawn before chat.css applies, one without them fills the page's
@@ -1213,10 +1230,16 @@ class ChatPanel {
     /* The page is drawn before its style sheets apply, VS Code's own padding still round it, and laid out again once
        they do, its header, log and message box all moving: it stays hidden until the last of them
        (media/page-shown.css) shows it. */
-    /* A Codex page is given where the conversation's folder is (src/host/codex-chrome.js whereOf) in its HTML, so that
-       its Work locally row and its header in the sidebar are as they will stay from its first frame
-       (media/codex-chrome.js): the host's word after the page has loaded can come after the page's first frames. */
+    /* A Codex page gets the conversation's folder (src/host/codex-chrome.js whereOf) in its HTML, so that its Work
+       locally row and its header in the sidebar are as they will stay from its first frame (media/codex-chrome.js): the
+       host's message after the page has loaded can arrive after the page's first frames. */
     const cxWhere = engine === 'codex' && this.conversation ? codexWhereOf(this.conversation) : null;
+    /* Until it has drawn the conversation the host sends it first, the page shows the block of src/ui/opening-splash.js
+       over itself, the first thing in its body, which shows while the body is still hidden: the agent's logo, its name
+       with the conversation's title, and Opening…. media/chat.js takes it away then. */
+    let splashTitle = '';
+    try { splashTitle = typeof this.openingTitle === 'function' ? String(this.openingTitle() || '') : ''; } catch (_) { splashTitle = ''; }
+    if (!splashTitle && this.state && typeof this.state.title === 'string') splashTitle = this.state.title;
     return `<!DOCTYPE html>
 <html lang="en" data-place="${place}"${engine === 'codex' ? ` data-vscode-context='{"agentTowerCodexNewChatMenu":true}'` : ''}>
 <head>
@@ -1225,11 +1248,12 @@ class ChatPanel {
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 ${pageRebuild.watchScript(nonce, earlyKeys.inline() + chatFonts.inline())}
 <style>body { visibility: hidden; }</style>
+<style>${openingSplash.style()}</style>
 ${files.styles}
 ${chatFonts.style(chatFonts.read(this.vscode))}
 </head>
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}" data-opening="${opening}"${this.givenViews ? ` data-views="${attr(JSON.stringify(this.givenViews))}"` : ''}${cxWhere ? ` data-cx-where="${attr(JSON.stringify(cxWhere))}"` : ''}>
-${wholePage ? `<div id="cxOpening" aria-hidden="true">${AGENT_MARKS.codex}</div>` : ''}${pageHead}<div id="worktreeBar" role="status" hidden></div>
+${openingSplash.markup({ engine, title: splashTitle, pageLate: true })}${wholePage ? `<div id="cxOpening" aria-hidden="true">${AGENT_MARKS.codex}</div>` : ''}${pageHead}<div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
 <div id="welcome"${heldWelcome ? ' hidden data-held=""' : ''}><div class="welcome-words"><div class="wordmark">${wordmarkOf(engine, agent)}</div><p>${welcomeWords(engine, agent)}</p><div id="recent" hidden></div></div><div id="learn" hidden></div><template id="agentMarks">${AGENT_MARK_SET}</template></div>
@@ -1277,7 +1301,7 @@ ${wholePage ? `<div id="cxOpening" aria-hidden="true">${AGENT_MARKS.codex}</div>
   </div>
 </footer>
 <div id="dropCover" hidden><span>Drop to attach as context</span></div>
-${engine === 'claude' && dirs.images ? `<template id="welcomeArt" data-dark="${webview.asWebviewUri(U.joinPath(dirs.images, WELCOME_ART.dark))}" data-light="${webview.asWebviewUri(U.joinPath(dirs.images, WELCOME_ART.light))}"></template>\n` : ''}
+${engine === 'claude' && dirs.images ? `<template id="welcomeArt" data-dark="${pageUri(webview, U.joinPath(dirs.images, WELCOME_ART.dark))}" data-light="${pageUri(webview, U.joinPath(dirs.images, WELCOME_ART.light))}"></template>\n` : ''}
 ${engine === 'codex' ? `<template id="cxClearMark">${CODEX_CLEAR_MARK}</template>` : ''}
 ${TOWER_MARK ? `<template id="towerMark">${TOWER_MARK}</template>` : ''}
 ${files.scripts}
@@ -2233,7 +2257,7 @@ ${files.scripts}
         if (!refs.length && !draft) return;
       }
     }
-    /* `pastes`, the words of Pasted text cards to put in the box again, as a restored tab's draft held them. */
+    /* `pastes`: the text of the Pasted text cards a restored tab's draft held, to put in the box as cards again. */
     const pastes = Array.isArray(payload.pastes) ? payload.pastes.filter((t) => typeof t === 'string' && t).slice(0, 20) : [];
     const msg = { type: 'compose', refs, draft, ...(pastes.length ? { pastes } : {}) };
     if (this.ready) this.post(msg); else this.waiting.push(msg);
@@ -2377,8 +2401,11 @@ ${files.scripts}
     /* With them, for the mode's tooltip, the approval policy and sandbox of a conversation whose engine says them
        (`policy`, src/host/codex-policy.js: null while Codex has reported none). */
     const policy = codexPolicy.policyOf(this.conversation);
-    this.post({ type: 'options', options: this.options, ...(policy === undefined ? {} : { policy }),
-      ...(this.movingTo ? { moving: { id: 'channel', value: this.movingTo } } : {}) });
+    /* A Claude Code conversation's mode picked in the page and not yet answered, with how many picks the page had sent
+       (claude-mode-picks.js). */
+    const picks = this.conversation.engine === 'claude' ? this.modePicks || (this.modePicks = createModePicks()) : null;
+    this.post({ type: 'options', options: picks ? picks.shown(this.options) : this.options, ...(picks ? { modePicks: picks.heard() } : {}),
+      ...(policy === undefined ? {} : { policy }), ...(this.movingTo ? { moving: { id: 'channel', value: this.movingTo } } : {}) });
   }
 
   /* Calls the conversation's optional method `name`; `fallback` if it is missing, throws or returns null. */
@@ -2430,7 +2457,8 @@ ${files.scripts}
         /* Other names a command answers to in the / list (/checkpoint and /undo for /rewind). */
         const aliases = Array.isArray(c.aliases) ? c.aliases.filter((a) => typeof a === 'string' && /^[\w:.-]{1,64}$/.test(a)).slice(0, 8) : [];
         return { name: c.name, description: String(c.description || ''), icon: typeof c.icon === 'string' ? c.icon : '', ...(c.args === true ? { args: true } : {}), ...(c.over === true ? { over: true } : {}),
-          ...(aliases.length ? { aliases } : {}), ...(c.unlisted === true ? { unlisted: true } : {}) };
+          ...(aliases.length ? { aliases } : {}), ...(c.unlisted === true ? { unlisted: true } : {}), ...(c.filterOnly === true ? { filterOnly: true } : {}),
+          ...(c.slashOnly === true ? { slashOnly: true } : {}) };
       });
     /* The agent's program's version, for the foot of the command menu (contract.js programVersion). */
     const version = String(this.read('programVersion', '') || '').trim();
@@ -2885,7 +2913,18 @@ ${files.scripts}
     /* While a model picked in the page is being set, the conversation still reports the earlier model; the list marks
        the pick as chosen meanwhile (setModel). */
     if (this.pickingModel && (this.conversation.engine || '') === 'claude') selection = this.pickingModel;
-    this.post({ type: 'models', models: shown.map(modelForPage), current, ...(selection ? { selection } : {}), error: this.modelsError });
+    /* A Claude Code conversation's list goes on with the models its program lists as ones the account cannot use, which
+       its menu draws locked, and names the model its settings choose, a row its menu keeps out of the More models fold
+       (src/engines/claude/index.js unavailableModels, conversation.js savedModel). */
+    let locked = [];
+    let saved = '';
+    if ((this.conversation.engine || '') === 'claude') {
+      try { locked = typeof this.conversation.unavailableModels === 'function' ? this.conversation.unavailableModels() : []; } catch (_) { locked = []; }
+      try { saved = typeof this.conversation.savedModel === 'function' ? String(this.conversation.savedModel() || '') : ''; } catch (_) { saved = ''; }
+    }
+    const lockedRows = (Array.isArray(locked) ? locked : []).filter((m) => m && typeof m.id === 'string' && !shown.some((x) => x && x.id === m.id))
+      .map((m) => ({ ...m, unavailable: true }));
+    this.post({ type: 'models', models: [...shown, ...lockedRows].map(modelForPage), current, ...(selection ? { selection } : {}), ...(saved ? { saved } : {}), error: this.modelsError });
     this.pickResolves(selection);
   }
 
@@ -3141,9 +3180,9 @@ ${files.scripts}
         codexTimeline.openPlan(this.vscode, msg.text).catch((err) => this.showError(err));
         break;
       /* A call's IN or OUT box, clicked where it shows only part of it: the whole text in an editor (src/host/open-content.js),
-         titled as the Claude Code panel's new look titles it, "Bash input", "Bash output", "Web fetch output" (partTitle),
-         in a tab labelled with the title alone, " (2)" after it while a tab of that label stays open (`named`). Every
-         page names it so. */
+         under the title the Claude Code panel's new look gives it, "Bash input", "Bash output", "Web fetch output"
+         (partTitle), in a tab labelled with the title alone, " (2)" after it while a tab of that label stays open
+         (`named`). Every page names it so. */
       case 'openToolPart': {
         const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'tool');
         const engine = this.state.engine;
@@ -3530,19 +3569,25 @@ ${files.scripts}
       case 'setOption': {
         const id = String(msg.id || '');
         const value = String(msg.value || '');
+        /* A Claude Code page numbers its mode picks (`pick`), and the latest one shows until it is answered, one the
+           conversation does not offer too (claude-mode-picks.js); a Shift+Tab press says when its run began (`cycle`). */
+        const claudeMode = id === 'mode' && this.conversation.engine === 'claude';
+        const pick = claudeMode ? (this.modePicks || (this.modePicks = createModePicks())).pick(value, msg.pick) : null;
+        const cycle = claudeMode && typeof msg.cycle === 'number' && Number.isFinite(msg.cycle) ? msg.cycle : undefined;
         const opt = this.options.find((o) => o && o.id === id);
-        if (!opt || !Array.isArray(opt.values) || !opt.values.some((v) => v && v.value === value)) break;
+        if (!opt || !Array.isArray(opt.values) || !opt.values.some((v) => v && v.value === value)) { if (pick) { this.modePicks.answered(pick); this.postOptions(); } break; }
         /* A Codex conversation changing channel waits, up to about a minute, for Codex on the old one to let go of it:
            meanwhile the options the page is given say where it is going (`moving`). */
         const moves = id === 'channel' && this.conversation.engine === 'codex';
         Promise.resolve().then(() => this.confirmOption(opt, value, { inPage: msg.inPage === true })).then((go) => {
           if (!go) return undefined;
           if (moves) { this.movingTo = value; this.postOptions(); }
-          return this.conversation.setOption(id, value);
+          return cycle === undefined ? this.conversation.setOption(id, value) : this.conversation.setOption(id, value, { cycle });
         }).then(
-          () => { if (moves) this.movingTo = ''; this.options = this.readOptions(); this.postOptions(); },
+          () => { if (moves) this.movingTo = ''; if (pick) this.modePicks.answered(pick); this.options = this.readOptions(); this.postOptions(); },
           (err) => {
             if (moves) this.movingTo = '';
+            if (pick) this.modePicks.answered(pick);
             this.showError(this.conversation.engine === 'codex' && id === 'mode' ? new Error(PERMISSIONS_FAILED) : err);
             this.options = this.readOptions();
             this.postOptions();
@@ -3788,11 +3833,11 @@ ${files.scripts}
       const target = id || (first ? first.id : '');
       if (target) await c.steerQueued(target);
     } else if (action === 'delete') {
-      /* Delete, as on Codex's own page: the message goes and the message box is left as it is. */
+      /* Delete, as on Codex's own page: removes the message and leaves the message box as it is. */
       await c.unqueue(id);
     } else if (action === 'edit') {
-      /* Edit message, as on Codex's own page: the message comes out of the queue and its words and images go into the
-         message box, after what the box holds, so that it is sent again only when you send it. */
+      /* Edit message, as on Codex's own page: the message comes out of the queue, and its words and images go into the
+         message box after what the box holds; it is not sent until you send it again. */
       const got = await c.unqueue(id);
       if (!got) return;
       if (typeof got.text === 'string' && got.text) this.post({ type: 'compose', refs: [], draft: got.text });

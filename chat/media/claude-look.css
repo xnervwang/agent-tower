@@ -1070,6 +1070,11 @@ body:not([data-agent="Codex"]) #modelMenu .menu-desc,
 body:not([data-agent="Codex"]) #modelMenu .model-effort-now {
   color: var(--cc-menu-quiet);
 }
+/* The head of a model's line that is not its name ("Use the default model (currently Opus 5.5) · …") in the menu's
+   ink, on a lit row too, as the panel's model menu draws it (chat.js claudeModelRow). */
+body:not([data-agent="Codex"]) #modelMenu .menu-desc > [data-head] {
+  color: var(--cc-menu-ink);
+}
 body:not([data-agent="Codex"]) #modelMenu .menu-item {
   margin-inline: 5px;
   padding-inline: 7px;

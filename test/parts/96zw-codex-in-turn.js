@@ -7,10 +7,10 @@
  * The commands a Codex conversation's running turn runs, counted for the background pill with no row of their own
  * (src/engines/codex/conversation.js, the runningInTurn event): the turn's unified exec commands from their item/started
  * to their item/completed, each change of that number one event, and 0 just before the turnEnd, with those still
- * running then given as background events; a stopped turn's too; a command of another source is not counted, nor is it
- * background work once its turn is stopped, as Codex runs on only those of its unified exec; nor is a sub-agent's,
- * which is a background event of its own. Against the stand-in app-server with test/fake-codex/in-turn.js
- * and test/fake-codex/subagent-work.js, and a /proc folder of the check's own.
+ * running then given as background events, a stopped turn's the same way. A command of another source is not counted,
+ * and is not background work once its turn is stopped, as Codex keeps running only its unified exec commands; nor is a
+ * sub-agent's command, which is a background event of its own. Against the stand-in app-server with
+ * test/fake-codex/in-turn.js and test/fake-codex/subagent-work.js, and a /proc folder of the check's own.
  */
 const fs = require('fs');
 const path = require('path');
@@ -108,11 +108,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await within(o.sent);
     await settle(o);
     eq([tail(o.events, stopO), o.conv.backgroundWork()], [['turnEnd aborted'], []],
-      'a stopped turn\'s command that Codex\'s unified exec did not start is not background work: nothing counts it as a terminal after the turn');
+      'a stopped turn\'s command that Codex\'s unified exec did not start is not background work');
     await ask(o, 'test/turnCommandEnd', { item: 'o1' });
     await until(() => o.events.some((e) => e.type === 'toolResult' && e.id === 'o1'));
     await settle(o);
-    eq(tail(o.events, stopO), ['turnEnd aborted'], 'and when it ends after the turn, its row gets its result, with no background event');
+    eq(tail(o.events, stopO), ['turnEnd aborted'], 'and its end after the turn adds no background event');
 
     /* ── a turn with no unified exec command ── */
     const d = await engine.createSession('/w', {});

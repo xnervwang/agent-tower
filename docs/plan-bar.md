@@ -51,7 +51,7 @@ Rest your pointer on the line to see `It is doing: <title>`, where `<title>` is 
 
 Click the link to go to that conversation, just as you would with the arrow on its row in the [Conversations view](conversations-panel.md#the-conversations-view). The window showing the conversation comes to the front.
 
-When no window shows the conversation, the link reopens its tab in this window if you closed the tab and its agent is still running in Agent Tower's background process. Otherwise, Agent Tower opens the conversation here if it's one of its own Claude Code, Codex or OpenCode conversations. If it can't open the conversation, you'll see `"<title>" is not open in any VS Code window on this machine.`
+When you follow a plan bar link, Agent Tower brings the window showing the conversation to the front or looks for its project's window if no window shows it. See [Open the conversation from a notification](notifications.md#open-the-conversation-from-a-notification).
 
 ### Rows that wait for another row
 

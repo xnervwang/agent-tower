@@ -9,8 +9,8 @@
  *   - Its turn over with only a command it left in the background running, the conversation is listed as working in the
  *     background, and its row's dot is the green ring of the tab marks, the same ring the tab shows. The command's row
  *     under Work left running is aligned with the conversation's row, as the Claude Code panel's background task stands
- *     under its main agent: its chevron ends where the conversation's does, its time, where it has one, just before it,
- *     and its dot is on the same line down as the conversation's.
+ *     under its main agent: the command row's chevron ends where the conversation's does, its time, where it has one,
+ *     just before it, and its dot is on the same line down as the conversation's.
  *   - While a subagent it started waits on a permission request, the conversation is listed as waiting, and its row's
  *     dot is the red used for a request waiting on you, like the tab's dot, and not the running mark.
  * The request is then allowed, so that the turn ends, and the tab is closed.

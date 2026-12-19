@@ -22,7 +22,7 @@ With nothing to list, the view says `No conversation of this workspace is runnin
 
 ### What a row shows
 
-Each conversation has its agent's logo and the same [activity dot](conversations.md#read-a-row) you see in the **Conversations** sidebar. A red dot means a dialog or plan question is waiting for you. A red ring marks a plan question asked while the agent is still running. A green dot means a turn is running, and a green ring means only background work is running.
+Each conversation has its agent's logo and the same [activity dot](conversations.md#read-a-row) you see in the **Conversations** sidebar. A red dot means a dialog or plan question is waiting for you. A plan question asked while a turn is running keeps the turn's green dot. A green dot means a turn is running, and a green ring means only background work is running.
 
 After the title, you'll see `N questions`, `N open`, `N in a state this version does not know`, and the conversation's state, separated by ` · `. The question count appears only when the plan has a question for you.
 
@@ -42,7 +42,7 @@ While a turn runs, each row the conversation is working on has a blue triangle a
 
 Click the conversation's own row to see [its brief](#see-where-a-conversation-stands) in **Answer** if its agent keeps briefs. Otherwise, clicking the row goes straight to the conversation. For any agent, use the arrow at the end of the row to go to the conversation.
 
-Going to a conversation brings the window showing it to the front. If no window shows it, the conversation opens in this window, just as it does with **Open** on a notification. See [Open the conversation from a notification](notifications.md#open-the-conversation-from-a-notification).
+When you go to a conversation, Agent Tower brings the window showing it to the front or looks for its project's window if no window shows it. See [Open the conversation from a notification](notifications.md#open-the-conversation-from-a-notification).
 
 ### When an agent can't list its conversations
 

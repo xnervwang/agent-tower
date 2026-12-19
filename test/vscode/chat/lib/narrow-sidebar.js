@@ -9,13 +9,15 @@
  * size, and then to 240. A Claude Code page there, and an OpenCode page, with and without lines selected in the editor,
  * laid out as the panel's new look lays out a footer with no room for one row (chat/media/composer-fit.js): the
  * buttons' line at the bottom with the mode and the send button at its end, the model's name above it, followed by
- * whatever went up, and above that whatever had no room there. On a Claude Code or OpenCode page the mode keeps its
- * words whole at every width: where the panel's own steps leave it cut, the page's own buttons (history, information,
- * Focus view, sound) go up one at a time, the leftmost first, so that + and / stay first on the buttons' line and the
- * buttons keep their order. At 289 pixels wide the row has two lines: with the cache warm, the ring after the model's
- * name, the / button left on the buttons' line beside +, and Manual whole; with lines selected the pill "3 lines" after
- * the ring, its words whole, or, where the model's line has no room for it, whole on a line of its own above that line;
- * with the cache cold the watch after the ring too, and the pill cut short before the model's name is (or whole on a
+ * whatever went up, and above that the selection's pill where it had no room there. On a Claude Code or OpenCode page
+ * the mode keeps its words whole at every width: where the panel's own steps leave it cut, the page's own buttons
+ * (history, information, Focus view, sound) go up one at a time, the leftmost first, each where the model's line has
+ * room for it, and the rest into the … button's menu, so that + and / stay first on the buttons' line and the buttons
+ * keep their order; the … button's menu, opened, lists the buttons in it by name, and Esc closes it. At 289 pixels wide
+ * the row has two lines: with the cache warm, the ring after the model's name, the / button left on the buttons' line
+ * beside +, and Manual whole; with lines selected the pill "3 lines" after the ring, its words whole, or, where the
+ * model's line has no room for it, whole on a line of its own above that line; with the cache cold the watch after the
+ * ring too, and the pill cut short before the model's name is (or whole on a
  * line of its own). The same page as it is while a turn runs, its stop button in the send button's place: the mode
  * whole there too. Then the side bar dragged in one go to 700 pixels and back, the row read on every frame
  * (lib/frame-rows.js): while it widens the row never takes a line more than it had a frame before, and while it narrows
@@ -38,11 +40,12 @@
  * page 346 pixels wide with nothing selected, in its mode Ask before edits: the ring after the model's name where the
  * mode's words would be cut with it on the buttons' line, as the panel's footer takes its readings step for a mode that
  * long, and on the buttons' line where they fit; then as many of the page's own buttons go up as the mode needs, the
- * leftmost first, so that the mode stays whole. At 262 pixels wide the same holds, with more of them gone up and + and
- * / at the bottom beside the whole mode and the send button. 289 pixels wide, its stop and send buttons both shown, as
- * they are while a turn runs with words typed, the mode whole; and a turn that starts a subagent, whose filter's pill
- * comes onto the model's line, last there, leaves the buttons' line as it was; with that pill saying "Agents · 1", 400,
- * 300, 262 and 240 pixels wide no part of the row is cut short or over another and the mode is whole.
+ * leftmost first, so that the mode stays whole. At 262 pixels wide the same holds on two lines, with more of them gone
+ * up, the rest in the … button's menu, and + and / at the bottom beside the whole mode and the send button. 289 pixels
+ * wide, its stop and send buttons both shown, as they are while a turn runs with words typed, the mode whole; and a
+ * turn that starts a subagent, whose filter's pill comes onto the model's line, last there, leaves the buttons' line as
+ * it was; with that pill saying "Agents · 1", 400, 300, 262 and 240 pixels wide no part of the row is cut short or over
+ * another and the mode is whole.
  * 286 and 289 pixels wide, the model's name as narrow as "Fake Large Low" or as wide as "Fake Small Default", as when
  * the side bar goes to another conversation: the row takes as many lines either way, the buttons' line the same. Its
  * model menu, opened there as wide as the box, keeps its left edge on the model button's as the side bar is dragged to
@@ -113,7 +116,8 @@ function rowNow() {
   return { composer: document.getElementById('composer').clientWidth, lines, count: lines.length, agent: document.body.dataset.agent || '',
     lowered: tools.dataset.lowered || '', model: lineOf('model'), buttons: lineOf('send-group'), first: lines.length ? lines[lines.length - 1][0] : '',
     last: lines.length ? lines[lines.length - 1][lines[lines.length - 1].length - 1] : '', pillLine: lineOf('ctxPill'), ringLine: lineOf('ring'),
-    clockLine: lineOf('cl-cache'), slashLine: lineOf('slashBtn'), infoLine: lineOf('infoBtn'), subLine: lineOf('subBtn'),
+    clockLine: lineOf('cl-cache'), slashLine: lineOf('slashBtn'), infoLine: lineOf('infoBtn'), subLine: lineOf('subBtn'), moreLine: lineOf('toolsMore'),
+    folded: [...tools.children].filter((e) => e.hasAttribute('data-folded')).map((e) => e.id),
     label: label && !label.hidden ? label.innerText.trim() : '', pillCut: !!label && !label.hidden && label.scrollWidth > label.clientWidth + 1,
     pillWidth: (() => { const c = document.getElementById('ctxPill'); return c && !c.hidden && c.getClientRects().length ? Math.round(c.getBoundingClientRect().width * 10) / 10 : 0; })(),
     modelWords: model ? model.innerText.trim() : '', modelCut: !!model && model.scrollWidth > model.clientWidth + 1, mode, modeCut, modeShown,
@@ -377,7 +381,7 @@ async function run(t) {
   await select();
   const r2 = (await row((r) => pillWhole(r) && r.clockLine < 0 && r.modeCut === 0 && ordered(r))) || await f.evaluate(rowNow);
   check(pillWhole(r2) && r2.clockLine < 0 && r2.modeCut === 0 && ordered(r2),
-    `with 3 lines selected it still has two lines: the model's name whole, the ring and the selection's pill "3 lines" (or "3 lines selected" where it has room), its words whole, and below them the buttons with the whole mode and the send button at their end; or, where the model's line has no room for the pill's words, the pill whole on a line above it`, r2);
+    `with 3 lines selected it still has two lines: the model's name whole, the ring and the selection's pill "3 lines" (or "3 lines selected" where it has room), its words whole, and below them the buttons with the whole mode and the send button at their end; or, where the model's line has no room for the pill's words, a third line above it with the pill whole`, r2);
   const look2 = await f.evaluate(pillLookNow).catch(() => null);
   check(chipLook(look2), "on a Claude Code page the selection's pill is drawn as the panel's selection chip: a fill 20px high with corners of 6px, its lines mark 12px 7px in and 4px before the words, and a 24px × holding a 12px cross", look2);
   const gap2 = await f.evaluate(pillGapNow).catch(() => null);
@@ -478,22 +482,44 @@ async function run(t) {
   /* Reads the row together with roughNow's list of what would make it rough. */
   const readRough = async () => ({ ...(await f.evaluate(rowNow)), rough: await f.evaluate(roughNow) });
   const rowRough = (test) => until(async () => { const r = await readRough(); return test(r) ? r : null; }, 10000);
-  /* The row is not rough when the model's name, +, /, the ring, the information, Focus view and sound buttons, and the
-     mode with the send button are all shown in full, no part overlapping another or leaving the row, and each line's
-     parts are on one centre line starting where the row starts; with `withPill`, the pill "3 lines" is whole too. */
-  const PARTS = ['model', 'attach', 'slashBtn', 'ring', 'infoBtn', 'focusBtn', 'sound', 'send-group'];
+  /* The row is not rough when the model's name, +, /, the ring, and the mode with the send button are all shown in
+     full, each of the information, Focus view and sound buttons with them or in the … button's menu with that button
+     shown (composer-fit.js), no part overlapping another or leaving the row, and each line's parts on one centre line
+     starting where the row starts; two lines, and a third only for the pill "3 lines", whole, with `withPill`. */
+  const PARTS = ['model', 'attach', 'slashBtn', 'ring', 'send-group'];
+  const MENU_PARTS = ['infoBtn', 'focusBtn', 'sound'];
+  const inRowOrMenu = (r) => MENU_PARTS.every((n) => r.lines.some((l) => l.includes(n)) || (r.folded.includes(n) && r.moreLine >= 0));
   const smooth = (r, withPill) => !!r && !!r.rough && !r.rough.problems.length && !r.rough.cut.length && PARTS.every((n) => r.lines.some((l) => l.includes(n)))
-    && !r.modelCut && r.modeCut === 0 && (withPill ? r.pillLine >= 0 && /^3 lines( selected)?$/.test(r.label) && !r.pillCut : r.pillLine < 0);
+    && inRowOrMenu(r) && !r.modelCut && r.modeCut === 0 && (withPill ? r.pillLine >= 0 && /^3 lines( selected)?$/.test(r.label) && !r.pillCut && r.count <= 3 : r.pillLine < 0 && r.count === 2);
+  /* Opens the … button's menu where it shows and reads it 300ms later: the names it lists, then closes it with Esc. */
+  const menuRead = () => f.evaluate(async () => {
+    const more = document.getElementById('toolsMore'), menu = document.getElementById('toolsMenu');
+    if (!more || !more.getClientRects().length) return { shown: false };
+    more.click();
+    /* Still open a moment later: the row fitted again as the focus moved into the menu does not close it. */
+    await new Promise((d) => setTimeout(d, 300));
+    await new Promise((d) => requestAnimationFrame(() => requestAnimationFrame(d)));
+    const rows = menu && !menu.hidden ? [...menu.querySelectorAll('.menu-item .menu-name')].map((e) => e.textContent) : null;
+    const m = menu ? menu.getBoundingClientRect() : null, b = more.getBoundingClientRect();
+    const above = !!m && m.bottom <= b.top + 1;
+    document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await new Promise((d) => requestAnimationFrame(d));
+    return { shown: true, rows, above, closed: !!menu && menu.hidden, folded: [...document.querySelectorAll('#tools > [data-folded]')].map((e) => e.id) };
+  });
+  const MENU_NAMES = { historyBtn: 'Open another conversation', infoBtn: 'About this conversation', focusBtn: 'Focus view', sound: 'Chime when done' };
+  const menuRight = (x) => !!x && (!x.shown || (!!x.rows && x.above && x.closed && x.folded.every((id) => x.rows.includes(MENU_NAMES[id]))));
   await select();
   const r5 = (await rowRough((r) => smooth(r, true))) || await readRough();
-  check(smooth(r5, true), `${NARROWER} pixels wide with the lines selected the row is not rough: the model's name, +, /, the ring, the information, Focus view and sound buttons, the mode with the send button and the pill "3 lines" all shown in full, none overlapping another or leaving the row, and each line's parts on one centre line starting where the row starts`, r5);
+  check(smooth(r5, true), `${NARROWER} pixels wide with the lines selected the row is not rough: the model's name, +, /, the ring, the mode with the send button and the pill "3 lines" all shown in full, the information, Focus view and sound buttons with them or in the … button's menu, none overlapping another or leaving the row, and each line's parts on one centre line starting where the row starts`, r5);
+  const m5 = await menuRead().catch((e) => ({ error: e.message }));
+  check(menuRight(m5), `${NARROWER} pixels wide the … button, where it shows, opens a menu over it listing every button the row has no room for, by name, and Esc closes it`, { m5, folded: r5 && r5.folded });
   await picture('ns5-claude-narrower-dark', { features: ['narrow side bar message box'],
-    expect: `The secondary side bar, ${NARROWER} pixels wide, with the Claude Code page and lines 3 to 5 of narrow-side.txt selected. Under the message box's field: at the bottom + at the left and the mode with the send button at the right end; over them the model's name and effort, the / button, the round context ring and as many of the information, Focus view and sound buttons as that line has room for; on top the rest of those buttons and the pill "3 lines" with its lines icon and ×. No ellipsis anywhere, no cache minutes.` });
+    expect: `The secondary side bar, ${NARROWER} pixels wide, with the Claude Code page and lines 3 to 5 of narrow-side.txt selected. Under the message box's field: at the bottom + and the / button at the left and the mode with the send button at the right end, with the Focus view and sound buttons or a … button between; over them the model's name and effort, the round context ring and as many of the information, Focus view and sound buttons as that line has room for; on top the pill "3 lines" with its lines icon and ×, alone. No line holds those buttons over the model's name, no ellipsis anywhere, no cache minutes.` });
   await unselect();
   const r9 = (await rowRough((r) => smooth(r, false))) || await readRough();
-  check(smooth(r9, false), `${NARROWER} pixels wide with nothing selected the row is not rough either: every part shown in full, none overlapping another or leaving the row, the lines aligned`, r9);
+  check(smooth(r9, false), `${NARROWER} pixels wide with nothing selected the row is not rough either: two lines, every part shown in full or in the … button's menu, none overlapping another or leaving the row, the lines aligned`, r9);
   await picture('ns9-claude-narrower-nosel-dark', { features: ['narrow side bar message box'],
-    expect: `The secondary side bar, ${NARROWER} pixels wide, with the Claude Code page and nothing selected. Under the message box's field: at the bottom + at the left and the mode with the send button at the right end; over them the model's name and effort, the / button, the round context ring and as many of the information, Focus view and sound buttons as that line has room for, the rest of them on a line over it. No ellipsis anywhere.` });
+    expect: `The secondary side bar, ${NARROWER} pixels wide, with the Claude Code page and nothing selected. Under the message box's field two lines: at the bottom + and the / button at the left and the mode with the send button at the right end, with the Focus view and sound buttons or a … button between; over them the model's name and effort, the round context ring and as many of the information, Focus view and sound buttons as that line has room for. No third line, no ellipsis anywhere.` });
 
   // NS14. A file in the editor and nothing selected, from 786 pixels down to 240: the row is not rough, and the file's
   // pill shows the file's whole name, cut short only when it has a line to itself that is still too narrow for it.
@@ -556,19 +582,22 @@ async function run(t) {
     await picture('ns11-opencode-side-346-dark', { features: ['narrow side bar message box'],
       expect: `The secondary side bar, ${OPENCODE_WIDE} pixels wide, with an OpenCode page and nothing selected. Under the message box's field two lines: on the upper one the model's name and its variant, whole, with the round context ring right after it (or, where the mode's words fit beside it, the ring on the lower line after the / button) and maybe the information button after the ring; on the lower one +, the / button, the rest of the information, Focus view and sound buttons, and at the right end the mode Ask before edits, its words whole, and the send button. No third line.` });
 
-    // NS12. 262 pixels wide: the ring goes up, then / and the buttons beside it, as in the panel's footer at that width.
+    // NS12. 262 pixels wide: the ring goes up, then the page's own buttons where the model's line has room for them, the
+    // rest into the … button's menu.
     const narrow262 = await widthTo(OPENCODE_NARROW);
     check(Math.abs(narrow262 - OPENCODE_NARROW) <= 1, `the secondary side bar is dragged to ${OPENCODE_NARROW} pixels`, narrow262);
     /* + and / at the bottom with the mode whole and the send button; the ring and the page's own buttons the mode needs,
-       the leftmost first, on the model's line or a line above it. */
-    const oc262 = (r) => !!r && r.buttons === r.count - 1 && r.lines[r.model][0] === 'model' && !r.modelCut && r.modeCut === 0 && r.pillLine < 0
-      && r.first === 'attach' && r.last === 'send-group' && ordered(r) && r.ringLine >= 0 && r.ringLine < r.buttons;
+       the leftmost first, on the model's line, the rest in the … button's menu; two lines. */
+    const oc262 = (r) => !!r && r.count === 2 && r.buttons === 1 && r.lines[r.model][0] === 'model' && !r.modelCut && r.modeCut === 0 && r.pillLine < 0
+      && r.first === 'attach' && r.last === 'send-group' && ordered(r) && r.ringLine === r.model && inRowOrMenu(r);
     const r12 = (await row(oc262)) || await f.evaluate(rowNow);
     console.log(`  note  narrow side bar: an OpenCode page ${r12.composer}px wide in "${r12.mode}": data-lowered "${r12.lowered}", lines ${JSON.stringify(r12.lines)}`);
     check(oc262(r12),
-      `an OpenCode page ${OPENCODE_NARROW} pixels wide with nothing selected: the ring and then the page's own buttons, the leftmost first, have gone up after the model's name or onto a line over it, until the mode "${r12.mode}" is whole; + and / stay first on the bottom line`, r12);
+      `an OpenCode page ${OPENCODE_NARROW} pixels wide with nothing selected: the ring and then the page's own buttons, the leftmost first, have gone up after the model's name, the rest into the … button's menu, until the mode "${r12.mode}" is whole; + and / stay first on the bottom line; two lines`, r12);
+    const m12 = await menuRead().catch((e) => ({ error: e.message }));
+    check(menuRight(m12), `an OpenCode page ${OPENCODE_NARROW} pixels wide: the … button, where it shows, lists every button the row has no room for, and Esc closes its menu`, { m12, folded: r12 && r12.folded });
     await picture('ns12-opencode-side-262-dark', { features: ['narrow side bar message box'],
-      expect: `The secondary side bar, ${OPENCODE_NARROW} pixels wide, with an OpenCode page and nothing selected. At the bottom of the message box + and the / button at the left and, at the right end, the mode Ask before edits with its words whole and the send button. Over them the model's name and its variant, whole; the round context ring and the information, Focus view and sound buttons after the name where it leaves room for them, the rest on a line over it, in that order.` });
+      expect: `The secondary side bar, ${OPENCODE_NARROW} pixels wide, with an OpenCode page and nothing selected. Two lines under the message box: at the bottom + and the / button at the left and, at the right end, the mode Ask before edits with its words whole and the send button. Over them the model's name and its variant, whole, then the round context ring and as many of the information, Focus view and sound buttons as fit, in that order, and a … button after them where the rest did not fit. No third line.` });
 
     // NS13. Open the model menu there, as wide as the box, then drag the side bar wider and back.
     await f.click('#model');

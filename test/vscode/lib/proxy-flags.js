@@ -8,9 +8,9 @@
  * AGENT_TOWER_UI_PROXY_SERVER to the proxy (http://127.0.0.1:9, where nothing listens, blocks it), and VS Code gets
  * --proxy-server=<it>, and with NO_PROXY (or no_proxy) set, --proxy-bypass-list with the same hosts, as Chromium writes
  * them. A machine that gives its tests such a proxy in HTTPS_PROXY, instead of blocking the network itself, reaches the
- * programs the window starts that way; VS Code itself takes no proxy from the environment but from its command line, or
- * else from the system's settings. Chromium sends localhost and the loopback addresses past a proxy by itself, so the
- * stand-in backends on this machine still answer. Unset or empty, there are no flags.
+ * programs the window starts through that variable; VS Code itself takes no proxy from the environment but from its
+ * command line, or else from the system's settings. Chromium sends localhost and the loopback addresses past a proxy by
+ * itself, so the stand-in backends on this machine still answer. Unset or empty, there are no flags.
  */
 const net = require('net');
 

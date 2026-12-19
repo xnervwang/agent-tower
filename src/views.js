@@ -25,6 +25,7 @@ const folders = require('./folders');
 const sourceIcons = require('./sourceicons');
 const { AnswerView, questionKey } = require('./answer-view');
 const answers = require('./answers');
+const tempWords = require('./temp-words');
 const messages = require('./messages');
 const { sharedHome, privateDir } = require('./files');
 const attention = require('./attention');
@@ -38,6 +39,7 @@ const { startSessionList } = require('./session-list-host');
 const sessionStore = require('./session-store');
 const sessionRules = require('./session-rules');
 const noticeTime = require('./notice-time');
+const routeText = require('./open-route-text');
 const { createUnshown } = require('./unshown-runs');
 const { createEndedWork } = require('./supervisors/turn-ends');
 const windowEvents = require('./supervisors/window-events');
@@ -431,7 +433,12 @@ function create(host, opts = {}) {
   const answerReadyMs = Number.isFinite(opts.answerReadyMs) ? opts.answerReadyMs : windowOpen.READY_MS;
   const answerReadyEvery = Number.isFinite(opts.answerReadyEvery) ? opts.answerReadyEvery : 250;
   const opener = keep(windowOpen.createWindowOpen({ dir: shared(windowOpen.OPEN_DIR), windowId, here: showsHere, reveal: revealHere,
-    front: () => windowOpen.bringToFront(vscode, say), log: say, waitMs: Number.isFinite(opts.openWaitMs) ? opts.openWaitMs : windowOpen.WAIT_MS,
+    front: () => windowOpen.bringToFront(vscode, say, process.platform, context.globalStorageUri, opts.frontRun),
+    log: say, waitMs: Number.isFinite(opts.openWaitMs) ? opts.openWaitMs : windowOpen.WAIT_MS,
+    canShow: (sourceId, sessionId) => trusted() && !closing && !!listed && listed.opensHere(sourceId, sessionId) && !leavesAnswer(sourceId, sessionId),
+    show: (sourceId, sessionId, row) => showHere(sourceId, sessionId, row),
+    showMs: Number.isFinite(opts.showWaitMs) ? opts.showWaitMs : windowOpen.SHOW_MS,
+    laterMs: Number.isFinite(opts.showLaterMs) ? opts.showLaterMs : windowOpen.LATER_MS,
     canPrepare: (sourceId, sessionId) => opensForAnswer(sourceId, sessionId) && !leavesAnswer(sourceId, sessionId),
     prepare: (sourceId, sessionId, row) => readyHere(sourceId, sessionId, row), readyMs: answerReadyMs,
     canClose: (sourceId, sessionId) => trusted() && !closing && showsHere(sourceId, sessionId),
@@ -449,7 +456,9 @@ function create(host, opts = {}) {
     const source = registry.get(sourceId);
     return !!source && sources.call(source, 'canDeliver', [sessionId], false) === true;
   };
-  const opensForAnswer = (sourceId, sessionId) => trusted() && !closing && !!registry.get(sourceId)
+  /* Whether the session list has the conversation as a temporary one closed and counting down to its deletion. */
+  const closedTemp = (sourceId, sessionId) => { try { return !!listed && typeof listed.closedTemporary === 'function' && listed.closedTemporary(sourceId, sessionId) === true; } catch (_) { return false; } };
+  const opensForAnswer = (sourceId, sessionId) => trusted() && !closing && !!registry.get(sourceId) && !closedTemp(sourceId, sessionId)
     && (showsHere(sourceId, sessionId) || (!!listed && listed.opensHere(sourceId, sessionId)));
   /* A source's page stops reporting in both cases: when this window has nothing on the screen, and when its user
      closed the page. So a window whose page has been silent still takes another window's request for an answer,
@@ -482,6 +491,16 @@ function create(host, opts = {}) {
       await new Promise((r) => after(r, answerReadyEvery));
     }
     return { ready: true, reason: '', opened: true, shown };
+  };
+  /* For another window's show request (src/window-open.js showElsewhere): opens the conversation here from the session
+     list, which has it. Resolves whether it is shown here now. */
+  const showHere = async (sourceId, sessionId, row) => {
+    if (closing || !trusted() || !listed || !registry.get(sourceId)) return false;
+    if (showsHere(sourceId, sessionId)) return revealHere(sourceId, sessionId, row);
+    if (!listed.opensHere(sourceId, sessionId)) return false;
+    const r = await listed.openFor(sourceId, sessionId);
+    say(`show ${sourceId}/${sessionId} for another window: ${r.outcome}${r.reason ? ' (' + r.reason + ')' : ''}`);
+    return r.outcome === 'done' || r.outcome === 'here';
   };
   const readyHere = (sourceId, sessionId, row) => (registry.get(sourceId) && !closing && trusted() && canTake(sourceId, sessionId)
     ? Promise.resolve({ ready: true, reason: '', opened: true, shown: showsHere(sourceId, sessionId) })
@@ -578,9 +597,113 @@ function create(host, opts = {}) {
       return !(typeof host.shownAnywhere === 'function' && host.shownAnywhere(sourceId, sessionId));
     } catch (_) { return false; }
   };
+  /* ── Which window a conversation belongs in ── */
+  const ownFolders = () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri && f.uri.scheme === 'file').map((f) => f.uri.fsPath);
+  /* The workspace folders another window of this machine wrote in its window entry (src/session-windows.js). */
+  const windowFolders = (pid) => sessionWindows.foldersOf(registry.list().map((e) => sources.planDirOf(e.source)), pid);
+  /* How closely `list` holds folder `dir`: the length of the real path of the nearest of them that is `dir` or above
+     it, or -1 when none is. */
+  const nearness = (list, dir) => {
+    if (!dir) return -1;
+    let best = -1;
+    for (const f of list || []) { if (folders.folderTest([f])(dir)) best = Math.max(best, folders.realPath(f).length); }
+    return best;
+  };
+  /* `row` ({ title, cwd }) with what a link does not give (its address has the session id alone) filled in: as this
+     window's session list, the list of every conversation (host.everyone), the attention lists or the source's last list
+     here has the conversation, else as the source's rowOf() or its machine-wide list says. A cwd left '' is not known. */
+  const rowFor = async (sourceId, sessionId, row) => {
+    const out = { title: row.title, cwd: row.cwd };
+    const take = (c) => {
+      if (!c) return false;
+      if (!out.title && typeof c.title === 'string') out.title = c.title;
+      if (!out.cwd && typeof c.cwd === 'string') out.cwd = c.cwd;
+      return !!out.cwd;
+    };
+    if (out.cwd && out.title) return out;
+    const same = (c) => !!c && c.sessionId === sessionId;
+    if (take(listed ? listed.row(sourceId, sessionId) : null)) return out;
+    let all = [];
+    try { all = (host.everyone && typeof host.everyone.list === 'function' && host.everyone.list()) || []; } catch (_) { all = []; }
+    if (take(all.find((x) => x.sourceId === sourceId && same(x)))) return out;
+    for (const l of attentionLists) if (l.sourceId === sourceId && take(l.conversations.find(same))) return out;
+    if (take(needs.items().find((x) => x.sourceId === sourceId && same(x)))) return out;
+    const entry = registry.entry(sourceId);
+    if (!entry || out.cwd) return out;
+    if (take((entry.list && entry.list.last && Array.isArray(entry.list.last.list) ? entry.list.last.list : []).find(same))) return out;
+    let own = null;
+    try { own = await Promise.resolve(sources.call(entry.source, 'rowOf', [sessionId], null)); } catch (_) { own = null; }
+    if (take(own)) return out;
+    const got = await listAll(entry, []);
+    take((got.list || []).find(same));
+    return out;
+  };
+  /*
+   * The window a conversation that no window shows belongs in (docs/notifications.md, "Open the conversation from a
+   * notification"): of this window and the other windows whose session list has it, the one whose workspace folders
+   * hold its folder most closely, this one when as closely as another; else this window when its own session list has
+   * it; else another window whose list has it. Returns { here: true }, { pid, label } or null when none.
+   */
+  const homeOf = (sourceId, sessionId, cwd) => {
+    const others = listed ? listed.listingProjects(sourceId, sessionId) : [];
+    const mine = nearness(ownFolders(), cwd);
+    let best = null, bestAt = -1;
+    for (const w of others) { const at = nearness(windowFolders(w.pid), cwd); if (at > bestAt) { best = w; bestAt = at; } }
+    if (mine >= 0 && mine >= bestAt) return { here: true };
+    if (best && bestAt >= 0) return best;
+    if (listed && listed.has(sourceId, sessionId)) return { here: true };
+    return others[0] || null;
+  };
+  /* Sends the conversation to window `home` ({ pid, label }) and says in the status bar where it opened. Resolves
+     whether that window shows it now. */
+  const showAt = async (target, row, home) => {
+    const got = await opener.showElsewhere(Object.assign({}, target, row, { to: home.pid }));
+    say(`open ${target.sourceId}/${target.sessionId}: sent to the window of ${home.label} (process ${home.pid}): `
+      + `${!got.taken ? 'it did not take the request' : got.shown ? 'shown there' : 'not shown there' + (got.reason ? ' (' + got.reason + ')' : '')}`);
+    if (!got.taken || !got.shown) return false;
+    try { vscode.window.setStatusBarMessage(routeText.openedIn(home.label), routeText.STATUS_MS); } catch (_) { /* nowhere to say it */ }
+    return true;
+  };
+  /* For the session list's Open on a row (src/session-list.js opening): a row of another worktree whose own window
+     lists it goes there. Resolves whether it was sent. */
+  const sendHome = async (target) => {
+    if (closing || !trusted() || !listed) return false;
+    const row = { title: String(target.title || ''), cwd: String(target.cwd || '') };
+    const home = homeOf(target.sourceId, target.sessionId, row.cwd);
+    if (!home || home.here) return false;
+    return showAt({ sourceId: target.sourceId, sessionId: target.sessionId }, row, home);
+  };
+  /* Opens it here at the user's word, as from the notification's Open Here: the source opens one it never listed
+     (`asked`), else the session list opens it from its row. */
+  const openHereAsked = async (target, row, openHere) => {
+    let ok = false;
+    if (openHere) { try { ok = (await openHere(target.sessionId, row, { asked: true })) === true; } catch (e) { say('open: ' + ((e && e.message) || e)); } }
+    if (!ok && listed && listed.opensHere(target.sourceId, target.sessionId)) {
+      const r = await listed.openFor(target.sourceId, target.sessionId);
+      ok = r.outcome === 'done' || r.outcome === 'here';
+    }
+    if (!ok) noticeTime.info(vscode, routeText.notOpenedHere(row.title || target.sessionId));
+    return ok;
+  };
+  /* No window of its project is open: the notification says which project it belongs to and offers to open it here or
+     to open its folder in a new window, which opens it once it has started (src/window-open.js leaveShow). The pick is
+     taken in the background, so that the caller does not wait for the user. */
+  const askWhere = (target, row, openHere, project, folder) => {
+    const name = row.title || target.sessionId;
+    const buttons = [routeText.OPEN_HERE].concat(folder ? [routeText.OPEN_NEW] : []);
+    Promise.resolve(noticeTime.info(vscode, project ? routeText.noWindow(name, project) : routeText.noProject(name), ...buttons)).then(async (pick) => {
+      if (pick === routeText.OPEN_HERE) await openHereAsked(target, row, openHere);
+      else if (pick === routeText.OPEN_NEW) {
+        opener.leaveShow(Object.assign({}, target, row, { cwd: row.cwd || folder }));
+        await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(folder), { forceNewWindow: true });
+      }
+    }).catch((e) => say('open: ' + ((e && e.message) || e)));
+  };
+  const isDir = (p) => { try { return !!p && fs.statSync(p).isDirectory(); } catch (_) { return false; } };
   /* Why a link to a conversation of a source that can open one here does not open it here at once, for the log: the
      window then tries its own tab and asks the other windows, which takes up to openWaitMs when none answers. */
-  const notAtOnce = (sourceId, sessionId) => {
+  const notAtOnce = (sourceId, sessionId, held) => {
+    if (held) return 'it belongs in another window, or no window of its project is open';
     const source = registry.get(sourceId);
     if (source && drawnHere(sourceId, source)) {
       if (sources.call(source, 'isFocused', [sessionId], false) === true) return 'this window has it in front';
@@ -592,31 +715,78 @@ function create(host, opts = {}) {
     try { alive = typeof host.hostAlive === 'function' && host.hostAlive(sourceId, sessionId) === true; } catch (_) { alive = false; }
     return alive ? 'another VS Code window shows it' : 'the conversation host does not hold it';
   };
-  /* Opens a conversation from wherever the user is: through the source's own open() when it has one, else in this
-     window or the window that shows it. When no window has it, it opens here if its source can (openHere);
-     otherwise, or when that fails, it says so. With `onlyOpen`, as a supervisor's label or badge opens its supervisor,
-     one that no window shows and the conversation host does not hold is not opened here: that it is open nowhere is
-     said. */
+  /* Whether, by the other windows' entries read now, none of them shows the conversation: for a source whose windows
+     write entries (it has a plan folder), so that this window does not wait for an answer nobody will give. */
+  const noneShows = (source, sourceId, sessionId) => {
+    if (!sources.planDirOf(source) || typeof host.shownElsewhereNow !== 'function') return false;
+    try { return host.shownElsewhereNow(sourceId, sessionId) !== true; } catch (_) { return false; }
+  };
+  /*
+   * Opens a conversation from wherever the user is (docs/notifications.md, "Open the conversation from a notification"):
+   * where a window shows it, in that window, through the source's own open() when it has one; else in the window it
+   * belongs in, which is the window of its project (homeOf): this one, where it opens through the source's openHere(),
+   * or another, which is asked to open it and come to the front while the status bar here says so. When no window of
+   * its project is open, a notification says so and offers to open it here or in a new window of its folder. With
+   * `onlyOpen`, as a supervisor's label or badge opens its supervisor, one of this window's project that no window
+   * shows and the conversation host does not hold is not opened here: that it is open nowhere is said.
+   */
   const openAnywhere = async (target, { onlyOpen = false } = {}) => {
     const source = registry.get(target.sourceId);
     if (!source) return 'nowhere';
+    const { sourceId, sessionId } = target;
     const row = { title: String(target.title || ''), cwd: String(target.cwd || '') };
     const openHere = sources.optional(source, 'openHere');
-    /* Its agent goes on in the conversation host with no page of it in any window (src/host.js openAnywhere): its tab
-       opens again here at once, without first asking the other windows, none of which shows it. */
-    if (openHere && !showsHere(target.sourceId, target.sessionId) && aliveUnshown(target.sourceId, target.sessionId)) {
-      try { if ((await openHere(target.sessionId, row)) === true) return 'here'; } catch (e) { say('open: ' + ((e && e.message) || e)); }
-    } else if (openHere) say(`open ${target.sourceId}/${target.sessionId}: not opened here at once, as ${notAtOnce(target.sourceId, target.sessionId)}`);
+    const shown = showsHere(sourceId, sessionId);
+    /* Its agent goes on in the conversation host with no page of it in any window (src/host.js openAnywhere): no window
+       is asked, and one of this window's project opens here again at once. */
+    const held = !shown && aliveUnshown(sourceId, sessionId);
+    let home;
+    const homeNow = async () => {
+      if (home === undefined) { Object.assign(row, await rowFor(sourceId, sessionId, row)); home = homeOf(sourceId, sessionId, row.cwd); }
+      return home;
+    };
+    let triedHere = false;
+    if (openHere && held && trusted() && ((await homeNow()) || {}).here) {
+      triedHere = true;
+      try { if ((await openHere(sessionId, row)) === true) return 'here'; } catch (e) { say('open: ' + ((e && e.message) || e)); }
+    } else if (openHere) say(`open ${sourceId}/${sessionId}: not opened here at once, as ${notAtOnce(sourceId, sessionId, held)}`);
     let r;
     if (typeof sources.get(source, 'open') === 'function') {
-      try { r = await sources.call(source, 'open', [target.sessionId, row], 'nowhere'); } catch (_) { r = 'nowhere'; }
-    } else r = await opener.open(Object.assign({}, target, row));
+      try { r = await sources.call(source, 'open', [sessionId, row], 'nowhere'); } catch (_) { r = 'nowhere'; }
+    } else if (held || (!shown && noneShows(source, sourceId, sessionId))) r = (!held && (await revealHere(sourceId, sessionId, row))) ? 'here' : 'nowhere';
+    else r = await opener.open(Object.assign({}, target, row));
     if (r !== 'nowhere') return r;
-    if (openHere && !onlyOpen) {
-      try { if ((await openHere(target.sessionId, row)) === true) return 'here'; } catch (e) { say('open: ' + ((e && e.message) || e)); }
+    const nowhere = () => { noticeTime.info(vscode, `"${row.title || sessionId}" is not open in any VS Code window on this machine.`); return 'nowhere'; };
+    /* In Restricted Mode no session list writes what it lists: it opens here when its source can, as before. */
+    if (!trusted() || !listed) {
+      if (openHere && !onlyOpen && !triedHere) {
+        try { if ((await openHere(sessionId, row)) === true) return 'here'; } catch (e) { say('open: ' + ((e && e.message) || e)); }
+      }
+      return nowhere();
     }
-    noticeTime.info(vscode, `"${row.title || target.sessionId}" is not open in any VS Code window on this machine.`);
-    return r;
+    const at = await homeNow();
+    if (at && !at.here) {
+      if (await showAt(target, row, at)) return 'there';
+      Promise.resolve(noticeTime.info(vscode, routeText.notTaken(row.title || sessionId, at.label), routeText.OPEN_HERE))
+        .then((pick) => (pick === routeText.OPEN_HERE ? openHereAsked(target, row, openHere) : undefined))
+        .catch((e) => say('open: ' + ((e && e.message) || e)));
+      return 'nowhere';
+    }
+    if (at && at.here) {
+      if (onlyOpen) return nowhere();
+      if (openHere && !triedHere) {
+        try { if ((await openHere(sessionId, row)) === true) return 'here'; } catch (e) { say('open: ' + ((e && e.message) || e)); }
+      }
+      if (listed.opensHere(sourceId, sessionId)) {
+        const o = await listed.openFor(sourceId, sessionId);
+        if (o.outcome === 'done' || o.outcome === 'here') return 'here';
+      }
+      return nowhere();
+    }
+    const folder = isDir(row.cwd) ? row.cwd : '';
+    say(`open ${sourceId}/${sessionId}: no window of its project is open${row.cwd ? ' (' + row.cwd + ')' : ', and its folder is not known'}`);
+    askWhere(target, row, openHere, row.cwd ? path.basename(row.cwd) || row.cwd : '', folder);
+    return 'nowhere';
   };
   /* ── The session list ── */
   /* Brings forward the window that shows a conversation, without opening it here when none does. */
@@ -634,8 +804,10 @@ function create(host, opts = {}) {
     for (const x of needs.waitingElsewhere()) if (!by.has(keyOfPair(x))) by.set(keyOfPair(x), { waitingFor: x.waitingFor || null });
     return (sourceId, sessionId) => by.get(keyOfPair({ sourceId, sessionId })) || null;
   };
-  const sessionList = startSessionList({ vscode, context, registry, say, trusted, shared, planOf, waits: waitsElsewhere, openElsewhere,
-    stewards: (sourceId, sessionId) => stewardsFor(sourceId, sessionId) }, opts.sessionList || {});
+  const sessionList = startSessionList({ vscode, context, registry, say, trusted, shared, planOf, waits: waitsElsewhere, openElsewhere, sendHome,
+    stewards: (sourceId, sessionId) => stewardsFor(sourceId, sessionId),
+    /* The agent the chat pages' settings pick for new conversations (src/host.js newAgent.setDefault). */
+    newDefault: () => (typeof host.newDefault === 'function' ? host.newDefault() : '') }, opts.sessionList || {});
   keep(sessionList);
   listed = sessionList.list;
   let attentionLists = [];
@@ -1269,6 +1441,8 @@ function create(host, opts = {}) {
       }
       if (closing) { end('notReceived', 'this window is closing'); return; }
       if (!trusted()) { end('notReceived', 'Agent Tower sends nothing in Restricted Mode'); return; }
+      /* A temporary conversation whose tab closed is done with: nothing wakes it until the user keeps it. */
+      if (closedTemp(sourceId, sessionId)) { end('notReceived', tempWords.REFUSED); return; }
       const c = courierNow();
       if (!c) { end('notReceived', 'the answers folder cannot be used in this window'); return; }
       const pending = {

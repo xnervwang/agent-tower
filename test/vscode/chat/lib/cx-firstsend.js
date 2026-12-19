@@ -17,11 +17,12 @@
  *
  * Before its first message such a page offers no Branch chat, as Codex's own new chat page has none (its fork command is
  * there only for a conversation of its own). The agent of new conversations and the channel go back as they were, the
- * tab closes and the sidebar lets go of what it holds.
+ * tab closes by the id it is named by however the step ends (lib/own-tabs.js) and the sidebar lets go of what it holds.
  */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { ownTabsClosed, closeChatTabs } = require('./own-tabs');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -132,7 +133,8 @@ async function run(t) {
             expect: 'A Codex conversation tab after two messages: the user\'s "First message in a tab" with the stand-in\'s reply under it (thinking, a command, a changed file and its text), then "Second message in a tab" and its reply; the message box at the bottom, empty and ready. The tab is titled with the name the stand-in gives the thread; beside it is only the OpenCode tab of the step before, no second Codex tab.' });
         }
       }
-      await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
+      /* The tab keeps the id it opened with when the conversation the first message starts takes its page over. */
+      await closeChatTabs(call, [standbyId]);
     }
 
     // E. The sidebar's empty view while New Conversation starts Codex.
@@ -203,4 +205,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run };
+module.exports = { run: ownTabsClosed(run) };

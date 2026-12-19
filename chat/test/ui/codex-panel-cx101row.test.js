@@ -13,9 +13,10 @@
  *                                at least the official panel's 8px between them (its ROW_KEEP): with less, Codex's
  *                                own buttons give up their words on that line, and only where even that leaves less
  *                                does the row take the line under it
- *   the narrow side bar          the information, Focus view and sound buttons give way where the buttons' line has no
- *                                room for them beside the approval mode's 30px icon; IDE context's words depend on
- *                                the row's own width, with no rule keyed to the window's width
+ *   the narrow side bar          the information, Focus view and sound buttons go into the … button's menu where the
+ *                                buttons' line has no room for them beside the approval mode's 30px icon
+ *                                (media/composer-fit.js); IDE context's words depend on the row's own width, with no
+ *                                rule keyed to the window's width
  *   Work locally                 only its icon on a page no wider than 348px, where Codex's footer, 48px narrower
  *                                than its page, is no wider than the 300px at which Codex drops the words of its
  *                                smallest controls
@@ -192,7 +193,7 @@ test("codex-chrome.css: the approval mode's button has the size of Codex's permi
 
 /* ---- one line, or the line under it ---- */
 
-test("codex-chrome.js: the row stays on one line with every word only while its groups keep the official panel's 8px between them, and otherwise gives up words on that line before it takes the line under it", () => {
+test("codex-chrome.js: the row keeps every word on one line only while its groups keep the official panel's 8px between them", () => {
   assert.equal(CH.ROW_KEEP, 8, "the official panel's ROW_KEEP");
   assert.match(OWN, /const rowFits = \(oneLine, keep = 0\) => \{\n\s*const spacer = keep > 0 \? row\.querySelector\(':scope > \.spacer'\) : null;\n\s*if \(spacer && spacer\.getBoundingClientRect\(\)\.width < keep - GRAIN\) return false;/,
     'the room between the groups is the row\'s spacer, which takes what the parts leave');
@@ -201,26 +202,26 @@ test("codex-chrome.js: the row stays on one line with every word only while its 
   assert.match(OWN, /const keep = !guess && !!model && model\.dataset\.cxModelState === 'loading' \? 0 : ROW_KEEP;/,
     'the 8px, but none while the models load and the name is not known, when the loading bar gives up its room instead (codex-model-pill-first-frame.test.js)');
   /* Widths cx-tl-plan measures for a new conversation's row, with the approval mode's words in a 111.9px button like
-     Codex's: 522.8px of parts on one line (a 741px row less the 218.2px between its groups), 67.9px less with IDE
-     context's words given up and 81.9px less with the approval mode's, and 410.7px with the line under it.
-     `lay(row, narrower)` lays out a row `row` pixels wide with the approval mode's button `narrower` pixels narrower
-     than Codex's 111.9px. */
+     Codex's: 522.8px of parts on one line (a 741px row less the 218.2px between its groups); 67.9px less when IDE
+     context drops its words and 81.9px less when the approval mode drops its; 410.7px when the row uses the line under
+     it. `lay(row, narrower)` lays out a row of that width, the approval mode's button that much narrower than Codex's
+     111.9px. */
   const oneLine = (narrower, off) => 522.8 - narrower - (off.includes('ide') ? 67.9 : 0) - (off.includes('mode') ? 81.9 : 0);
   const lay = (row, narrower = 0) => CH.rowLayout((line, off) => (line ? 410.7 - narrower <= row : row - oneLine(narrower, off) >= CH.ROW_KEEP), (w) => w !== 'plan');
   assert.deepEqual(lay(521), { line: false, off: ['ide'] }, 'a page 566 pixels wide in an editor tab (a 521px row): one line, IDE context its icon');
   assert.deepEqual(lay(519), { line: false, off: ['ide'] }, 'a side bar 566 pixels wide (a 519px row): the same');
   assert.deepEqual(lay(741), { line: false, off: [] }, 'a page 786 pixels wide: one line, every word');
-  assert.deepEqual(lay(530), { line: false, off: ['ide'] }, '7.2px to spare with every word: IDE context gives up its words');
+  assert.deepEqual(lay(530), { line: false, off: ['ide'] }, '7.2px to spare with every word: IDE context its icon alone');
   assert.deepEqual(lay(531), { line: false, off: [] }, '8.2px to spare: one line, every word');
   /* With the button 5.9px narrower (its words in the row's smaller type, with the row's padding), a 566px page has
-     4.1px to spare with every word, under the 8px, so IDE context still gives up its words. */
+     4.1px to spare with every word, under the 8px. */
   assert.deepEqual(lay(521, 5.9), { line: false, off: ['ide'] }, 'a narrower button does not keep every word on the 566px page');
-  assert.deepEqual(lay(360), { line: true, off: ['ide', 'mode'] }, 'a row of 360px, with no room on one line for even their icons: the line under it');
+  assert.deepEqual(lay(360), { line: true, off: ['ide', 'mode'] }, 'a row of 360px, too narrow for even their icons on one line: the row wraps');
 });
 
 /* ---- the narrow side bar ---- */
 
-test("codex-chrome.css: the information, Focus view and sound buttons give way where the buttons' line has no room for them beside the approval mode's 30px icon", () => {
+test("the information, Focus view and sound buttons go into the … button's menu where the buttons' line has no room for them beside the approval mode's 30px icon", () => {
   const side = px(value(rule(CSS, ':root'), '--page-side'));
   const border = 2 * px(value(rule(CSS, '#composer'), 'border'));
   const pad = 2 * px(value(rule(CSS, '#tools'), 'padding'), 1);
@@ -230,12 +231,11 @@ test("codex-chrome.css: the information, Focus view and sound buttons give way w
   const send = px(value(rule(CSS, '.send-btn'), 'width')) + px(value(rule(CSS, '.send-btn'), 'margin-left'));
   const parts = [button, button, 0, button, button, button, OFFICIAL_BUTTON.icon[0] + gap + send];
   const need = parts.reduce((a, b) => a + b, 0) + gap * (parts.length - 1);
-  const m = /\n@container tools \(width < (\d+(?:\.\d+)?)px\) \{\n/.exec(CHROME);
-  assert.ok(m, 'a rule for the narrow side bar');
-  assert.equal(value(rule(atRule(CHROME, `@container tools (width < ${m[1]}px)`), 'body.cx-chrome #tools :is(#infoBtn, #focusBtn, #sound)'), 'display'), 'none');
-  assert.equal(Number(m[1]), need, `they give way under ${need}px, the line they need`);
+  assert.doesNotMatch(CHROME, /@container tools \(width < \d/, 'no rule takes them out of the row at a fixed width');
   assert.ok(rowOf(262) >= need && rowOf(289) >= need, '262 and 289 pixels wide they stay');
-  assert.ok(rowOf(240) < need, `240 pixels wide they give way (${rowOf(240)}px of ${need}px)`);
+  assert.ok(rowOf(240) < need, `240 pixels wide they have no room (${rowOf(240)}px of ${need}px)`);
+  /* There composer-fit.js puts them into the menu (the fold step), on a Codex page as on the others. */
+  assert.match(read('media', 'composer-fit.js'), /const own = \(\) => OWN\.map\(\(id\) => document\.getElementById\(id\)\)\.filter\(\(e\) => e && e\.parentElement === tools\);/);
 });
 
 test("codex-chrome.css: IDE context's words depend on the row's own width, with no rule keyed to the window's width", () => {

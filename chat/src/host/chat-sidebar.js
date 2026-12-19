@@ -25,7 +25,8 @@
  * (`startsAnew`). That one takes over the page the view has (inPlaceOf()), as a Claude Code one's first message leaves
  * its page where it is: its page is not loaded again (src/ui/chat-panel.js adoptsPage). What was picked on such a page
  * (noteStandbyPicks()) is kept with it, for the one made for the empty view after a reload. Until then the view has no
- * Close button, and it waits on an empty page while the conversation is made.
+ * Close button, and while the conversation is made it shows the block a chat page opens with (src/ui/opening-splash.js),
+ * for the agent New Conversation starts (standby.engine()).
  * Otherwise (OpenCode, Codex wanting a sign-in, none made) the view shows its home page, as Codex's sidebar does: Chats,
  * the three conversations of the history list (src/host/history-list.js) active last, which open in the view, and View
  * all (N), which opens that list; and a message box at the bottom whose message starts a conversation in the view, of
@@ -49,6 +50,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const brand = require('../brand');
+const openingSplash = require('../ui/opening-splash');
 
 const VIEW = 'agentTower.chat.sidebar';
 const VIEW_SECONDARY = 'agentTower.chat.sidebarSecondary';
@@ -65,13 +67,13 @@ const AHEAD = 'agentTower.chat.sidebarAhead';
 /* 'open' while the history list is open on the view's page, else 'closed': its title bar then has Hide Session History
    in place of Session History, as Claude Code's sidebar has it. */
 const HISTORY = 'agentTower.chat.sidebarHistory';
-/* While the view shows Codex's sign-in page (the home page's homeInfo.signIn): its title bar then has no Session History
+/* While the view shows Codex's sign-in page (the home page's homeInfo.signIn), its title bar has no Session History
    and no New Session (package.json), as Codex's own view has none before a sign-in. */
 const SIGN_IN = 'agentTower.chat.sidebarSignIn';
-/* True while the view is narrower than NARROW_BELOW pixels, as its page measures itself: its title bar then has no
-   Close button (package.json; the command stays in the Command Palette), only Session History and New Session, as the
-   Claude Code panel's sidebar has, so that the view's name keeps its room there and nothing of the view's is beside
-   VS Code's own close. A … menu for the button would take the same room as the button: VS Code draws one for any
+/* True while the view is narrower than NARROW_BELOW pixels, as its page measures itself: the title bar then drops its
+   Close button (package.json; the command stays in the Command Palette), keeping only Session History and New Session,
+   as the Claude Code panel's sidebar has, so that the view's name keeps its room there and nothing of the view's is
+   beside VS Code's own close. A … menu for the button would take the same room as the button: VS Code draws one for any
    item of the title bar's menu. */
 const NARROW = 'agentTower.chat.sidebarNarrow';
 const NARROW_BELOW = 400;
@@ -79,8 +81,9 @@ const KEY = 'agentTower.chat.sidebarConversation';
 /* The new conversation made for the empty view (deps.standby), as its start() gave it: { id, key, at, startsAnew?,
    picks? }, `picks` what was picked on its page (noteStandbyPicks()). */
 const STANDBY_KEY = 'agentTower.chat.sidebarStandby';
-/* The empty page the view waits on while that conversation is made. */
-const WAITING = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\';"></head><body></body></html>';
+/* The sidebar's home page, as the record of which page has the keyboard names it (page-keys.js). */
+const HOME = Object.freeze({ page: 'sidebar home' });
+
 /* The home page's words: the heading over the conversations active last, their link to the whole list, the message
    box's placeholder, and the send button's name. */
 const EMPTY = 'Chats';
@@ -116,8 +119,8 @@ const PICKER_START = '/* ---- Model popup: start ----';
 const PICKER_END = '/* ---- Model popup: end ---- */';
 /* And the tokens of a Codex page's green in media/chat.css: its part under this heading, up to the rule that points the
    theme's colours at them, which the home page leaves out. They take effect while the page is Codex's home page (its
-   body's data-agent, set on homeCodex), so that Codex's sign-in page over it has the green it has in a tab
-   (codex-signin.css). */
+   body's data-agent, set on homeCodex), so that Codex's sign-in page over it gets the same green as in a tab
+   (codex-signin.css), and the home page's own send button and main buttons get it too (emptyPage). */
 const ACCENT_START = "/* ---------- a Codex page's accent: the green of the extension's icon ---------- */";
 const ACCENT_END = '\nbody[data-agent="Codex"]:not(.vscode-high-contrast) {';
 let dialogStyle = null;
@@ -249,6 +252,13 @@ p.hint { color: var(--vscode-descriptionForeground); }
 #start { position: absolute; right: 8px; bottom: 8px; width: 28px; height: 28px; border: none; border-radius: 50%; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer;
   background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
 #start:hover { background: var(--vscode-button-hoverBackground); }
+/* On Codex's home page its send button, the main buttons of its Share feedback dialog and of its prompt to reconnect an
+   MCP server, and the edge of its message box while the box has the focus are in a Codex page's green, as on a Codex
+   conversation's page (the section "a Codex page's accent" of chat.css, embedded below): the theme's button colours
+   are pointed at the green on those parts alone. The keyboard's focus rings keep the theme's colour, as on a Codex
+   page; a high contrast theme keeps its own colours. */
+body[data-agent="Codex"]:not(.vscode-high-contrast) :is(#start, .cx-fb-cover, .cx-toasts) { --vscode-button-background: var(--cx-accent-fill); --vscode-button-foreground: var(--cx-on-accent); --vscode-button-hoverBackground: var(--cx-accent-hover); }
+body[data-agent="Codex"]:not(.vscode-high-contrast) #home:focus-within { border-color: var(--cx-accent); }
 .home-icon { position: absolute; top: 6px; right: 10px; width: 24px; height: 24px; border: none; border-radius: 4px; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; background: none; color: var(--vscode-icon-foreground, var(--vscode-foreground)); }
 .home-icon:hover, .home-tool:hover { background: var(--vscode-toolbar-hoverBackground); }
 .home-icon[hidden], #homeTools[hidden], #homeChips[hidden] { display: none; }
@@ -443,8 +453,8 @@ window.addEventListener('message', (ev) => { if (CX) CX.onMessage(ev.data); });
 const RA = window.CodexMcpReauth ? window.CodexMcpReauth.create({ api: vscode, document, el: (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; },
   icon: (n) => { const e = document.createElement('span'); e.className = 'home-glyph'; e.innerHTML = (${JSON.stringify({ info: ICONS.info, close: ICONS.close })})[n] || ''; return e; } }) : null;
 window.addEventListener('message', (ev) => { const m = ev.data; if (!RA || !m) return; if (m.type === 'homeCodex' && m.on) vscode.postMessage({ type: 'homeMcpReauth' }); else RA.onMessage(m); });
-/* Codex's home page has Codex's New Chat in its right-click menu (package.json webview/context); its sign-in page has not.
-   While the page is Codex's, its body says so as a conversation's page does, for the green's tokens embedded above. */
+/* On Codex's home page the right-click menu has New Chat in ChatGPT Sidebar (package.json webview/context); on its
+   sign-in page it does not. */
 window.addEventListener('message', (ev) => { const m = ev.data; if (!m || m.type !== 'homeCodex') return; const html = document.documentElement;
   if (m.on && !m.signIn) html.dataset.vscodeContext = JSON.stringify({ agentTowerCodexNewChatMenu: true }); else delete html.dataset.vscodeContext;
   if (m.on) document.body.dataset.agent = 'Codex'; else delete document.body.dataset.agent; });
@@ -482,9 +492,10 @@ window.addEventListener('message', (ev) => {
   drawChats();
 });
 window.addEventListener('focus', () => vscode.postMessage({ type: 'pageFocused' }));
+window.addEventListener('blur', () => vscode.postMessage({ type: 'pageBlurred' }));
 /* The box takes the keyboard's focus as the page loads only when the page has it already, and when VS Code gives the
    page the focus with nothing on it focused, as the chat page's box does (media/chat.js focusBack): the view restored
-   as the window reloads would otherwise take the focus from the part of the window that has it. */
+   as the window reloads would otherwise take the focus away from wherever it is in the window. */
 const homeFocus = () => { const a = document.activeElement; if (!a || a === document.body || a === document.documentElement) box.focus(); };
 window.addEventListener('focus', () => setTimeout(homeFocus, 0));
 if (document.hasFocus()) box.focus();
@@ -552,15 +563,18 @@ function viewPanel(vscode, view, show) {
  *   ask(m)          optional: a Promise of the answer to the home page's homePlugins, homeFiles, homeIde, homeSound,
  *                   homeCopy, homeFeedback, homeMcp, homeStatus or homeInit, or of null
  *                   (src/host/codex-cmds.js homeAsk())
- *   standby         optional: { key(), start(kept) } for the empty view while it is a new conversation's page: key()
+ *   standby         optional: { key(), start(kept), engine() } for the empty view while it is a new conversation's page: key()
  *                   names the choices a conversation New Conversation starts is made with, '' while the view shows its
  *                   home page instead; start(kept) resolves { id, key, at, startsAnew? } of the conversation to show,
  *                   `kept` the one it gave before or null, or null when the view shows its home page after all;
  *                   startsAnew true for one whose first message starts another conversation in its place; `kept`
- *                   has the picks noted for it since (noteStandbyPicks())
+ *                   has the picks noted for it since (noteStandbyPicks()); engine(), optional, the agent New Conversation
+ *                   starts, whose opening block the view shows while start() makes the conversation
+ *   keys            optional: the extension's record of which of its pages has the keyboard (page-keys.js), told
+ *                   when the home page takes the keyboard and lets it go
  *   log(line)       optional
  */
-function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = () => {}, history = null, home = null, ask = null, standby = null, log = () => {} }) {
+function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = () => {}, history = null, home = null, ask = null, standby = null, keys = null, log = () => {} }) {
   const secondary = hasSecondary(vscode.version, vscode.env && vscode.env.appName);
   const viewId = secondary ? VIEW_SECONDARY : VIEW;
   let view = null;
@@ -626,8 +640,8 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   };
   /* A page's word that its history list opened or closed; any page the view loads starts with it closed. */
   const historyHeard = (m) => { if (m && (m.type === 'historyOpen' || m.type === 'historyClose' || m.type === 'historyReady')) markHistory(m.type === 'historyOpen'); };
-  /* The page's width, as the conversation's page in the view says it ({ type: 'sideWidth', width }, media/chat.js):
-     the context key is set once it changes between under NARROW_BELOW and not. */
+  /* The page's width, as the conversation page in the view reports it ({ type: 'sideWidth', width }, media/chat.js):
+     the context key is set only when the width crosses NARROW_BELOW. */
   let narrow = null;
   const widthHeard = (m) => {
     if (!m || m.type !== 'sideWidth' || typeof m.width !== 'number' || !(m.width > 0)) return;
@@ -671,7 +685,9 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   let making = false;
   function stand() {
     const w = view.webview;
-    w.html = WAITING;
+    let engine = '';
+    try { engine = typeof standby.engine === 'function' ? String(standby.engine() || '') : ''; } catch (_) { engine = ''; }
+    w.html = openingSplash.page({ engine, place: 'sidebar' });
     const n = ++standSeq;
     making = true;
     Promise.resolve().then(() => standby.start(kept)).catch((e) => { log(`starting the sidebar's new conversation: ${(e && e.message) || e}`); return null; }).then((k) => {
@@ -684,6 +700,8 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       if (!made) { homePage(); return; }
       shown = k.id;
       attach(k.id, true, k.startsAnew === true);
+      /* The agent or the choices of new conversations changed while it was made: the view follows them now. */
+      if (typeof k.key === 'string' && k.key !== standbyKey()) restand();
     });
   }
   /* The conversation made for the empty view had its first message: it is the conversation shown from now on. */
@@ -753,8 +771,9 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       }
       /* Retry loading models: the page is told again, Codex asked for its models again. */
       else if (m.type === 'homeRetryModels') tellHome();
-      /* The home page took the focus; a conversation's chat page tells pageFocused(). */
-      else if (m.type === 'pageFocused') setAhead(true);
+      /* The home page took the focus, or let it go; a conversation's chat page tells pageFocused(). */
+      else if (m.type === 'pageFocused') { setAhead(true); if (keys) keys.took(HOME); }
+      else if (m.type === 'pageBlurred') { if (keys) keys.left(HOME); }
       else if (m.type === 'homeSettings') {
         const run = m.id === 'shortcuts' ? ['workbench.action.openGlobalKeybindings', brand.prefix.split('.')[0]] : m.id === 'settings' ? [`${brand.prefix}.openCodexSettings`] : null;
         if (run) Promise.resolve(vscode.commands.executeCommand(...run)).catch((e) => log(`the home page's settings: ${(e && e.message) || e}`));
@@ -771,7 +790,8 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   /* What Codex's home page draws, as last told to the page, or null while it is another agent's. */
   let homeInfo = null;
   let homeSeq = 0;
-  /* SIGN_IN set while the view shows the home page and that page is Codex's sign-in page. */
+  /* The value last given to SIGN_IN: true while the view shows its home page (no conversation held) and that page is
+     Codex's sign-in page. */
   let signInFlag = null;
   function markSignIn() {
     const on = !!view && !holder && !!homeInfo && homeInfo.signIn === true;
@@ -900,8 +920,8 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     /* Shows the view, which builds it when it has not been; then webview() is its page's, for the history list. */
     show: () => showView(),
     webview: () => (view ? view.webview : null),
-    /* Whether the history list is open on the view's page; noteHistory(m) hears a message of the conversation's page
-       the view holds (its chat page's own listener passes them on), as the home page's are heard here: the list
+    /* Whether the history list is open on the view's page. noteHistory(m) takes the messages of the conversation page
+       the view holds, which that page's own listener passes on, as the home page's messages are taken here: the list
        opening or closing, and the page's width (widthHeard). */
     historyOpen: () => historyOpen === true,
     noteHistory: (m) => pageHeard(m),
@@ -988,7 +1008,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     standbyOne: () => (holder && standing ? shown : ''),
     /* The agent New Conversation starts may have changed, as once its programs were looked for: the empty view
        follows it. */
-    newEngineChanged() { restand(); },
+    newEngineChanged() { restand(); tellHome(); },
     /* Closes the conversation the view holds. False when it holds none, or only the empty view's own. */
     close() {
       if (standing || (!holder && !shown)) return false;

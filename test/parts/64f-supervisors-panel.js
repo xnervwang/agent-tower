@@ -127,7 +127,7 @@ module.exports = async ({ eq, tmp, root }) => {
   }
 
   /* ── A title wraps in its place ── */
-  eq(/\.name\{[^}]*flex:0 1 auto[^}]*white-space:normal;overflow-wrap:anywhere\}/.test(fs.readFileSync(path.join(root, 'src', 'supervisors', 'view.js'), 'utf8'))
+  eq(/\.name\{[^}]*flex:0 [1-9]\d* auto[^}]*white-space:normal;overflow-wrap:anywhere\}/.test(fs.readFileSync(path.join(root, 'src', 'supervisors', 'view.js'), 'utf8'))
     && /\.when\{[^}]*flex:0 0 auto\}/.test(fs.readFileSync(path.join(root, 'src', 'supervisors', 'view.js'), 'utf8')), true,
   'a long title wraps within its place, and the envelope and the time keep theirs on the line');
 

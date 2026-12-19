@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * The patch text a Codex conversation's file change is drawn from (src/engines/codex/mapper.js patchTextOf), for the
- * shapes thread/read gives a fileChange item: a moved file's diff ends with Codex's "Moved to: <its new path>", which
- * is no line of the patch, and a deleted file's diff is the file's text, every line of which was removed.
+ * The patch text the page draws a Codex file change from (src/engines/codex/mapper.js patchTextOf), for each shape of
+ * fileChange item that thread/read gives: a moved file's diff ends with Codex's "Moved to: <its new path>", which
+ * is not a line of the patch, and a deleted file's diff is the file's whole text, all of it removed.
  */
 const path = require('path');
 
@@ -14,7 +14,7 @@ module.exports = async ({ eq, bad, root }) => {
   const mapper = require(path.join(root, 'src', 'engines', 'codex', 'mapper.js'));
   const vm = require(path.join(root, 'chat', 'src', 'ui', 'view-model.js'));
   const section = async (name, fn) => { try { await fn(); } catch (e) { bad(`${name} threw: ${(e && e.stack) || e}`); } };
-  /* What the page's state machine counts for a fileChange item replayed in a turn: [added, removed] for each change. */
+  /* What the page's state machine counts for a fileChange item replayed in a turn: [added, removed] for the item, or null. */
   const counted = (changes) => {
     const evs = mapper.historyEvents({ id: 'th', cwd: '/w', turns: [{ id: 't1', status: 'completed', items: [
       { type: 'userMessage', id: 'u1', content: [{ type: 'text', text: 'Tidy up.' }] },

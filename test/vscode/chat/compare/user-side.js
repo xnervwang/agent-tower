@@ -51,7 +51,7 @@ function cases({ cwd, now }) {
   add('one-line', (t) => ask(t, 'Where is the retry delay of the inventory sync set?', 'In `src/sync/retry.ts`: it starts at 250 ms and doubles up to 8 s.'));
   add('multi-line', (t) => ask(t, 'Three things about the export:\nfirst, why it is slow;\nsecond, what the join reads;\nthird, what you would change first.'));
   const showMore = [{ click: 'Show more' }, { gone: 'Show more' }, { picture: 'expanded' }];
-  /* Codex's own page folds a message from its 21st line: one shorter is folded on Agent Tower's page only. */
+  /* Codex's own page folds a message from its 21st line: a shorter one is folded on Agent Tower's page only. */
   const showMoreHere = [{ click: { tower: 'Show more' } }, { gone: { tower: 'Show more' } }, { picture: 'expanded' }];
   add('long-30-lines', (t) => ask(t, LINES30, 'All 30 checks are in order.'), { ready: 'Check 01:', marks: [{ name: 'end', text: 'All 30 checks are in order.' }], live: showMore });
   add('long-paragraph', (t) => ask(t, `${LONG_PARA}\n${LONG_TOKEN}`, 'I will start with the join.'), { ready: 'The nightly export reads', marks: [{ name: 'end', text: 'I will start with the join.' }], live: showMoreHere });
@@ -194,7 +194,7 @@ function cases({ cwd, now }) {
   add('live-reconnect', (t) => ask(t, 'Where is the retry delay set?', 'In `src/sync/retry.ts`.'), { live: [
     { respond: [{ status: 401, body: { error: { message: 'Incorrect API key provided.', type: 'invalid_request_error', code: 'invalid_api_key' } } }, { hold: true }] },
     { send: 'Make the cap configurable.' }, { requests: 2 }, { wait: 'Reconnecting' }, { picture: 'reconnecting' }, { release: true }, { wait: 'Done.' }, { picture: 'after' }] });
-  /* Each picture waits for the error's words at the end of the turn, since a page can draw them a moment after the
+  /* Each picture waits for the words at the end of the turn, since a page can draw them a moment after the
      request. */
   liveError('live-usage-limit', [{ status: 429, body: { error: { type: 'usage_limit_reached', message: 'The usage limit has been reached', plan_type: 'plus', resets_in_seconds: 3600 } } }],
     [{ wait: 'You\'ve hit your usage limit.' }]);
@@ -246,23 +246,23 @@ function cases({ cwd, now }) {
 
 /*
  * What Agent Tower's page has to show of each case (lib/cx-compare.js checksAt): each check names what it holds, `at`
- * the picture it is made at ('start' by default), `has` and `hasNot` words of the log as it reads, `count` the rows on
- * screen, `title` words the header must not show. The comparison's table, whose rows are named by what they show, says
- * which check covers which row.
+ * the picture it is made at ('start' by default), `has` and `hasNot` words of the log as it reads, `count` how many
+ * elements of each selector the log shows, `title` words the header must not show. The comparison's table, whose rows
+ * are named by what they show, says which check covers which row.
  */
 const USER = '#log .msg.user';
 const CARD = `${USER} .att-card`;
 const CHECKS = {
   'one-line': [{ what: 'your message and the reply, its code without the backquotes', has: ['Where is the retry delay of the inventory sync set?', 'In src/sync/retry.ts: it starts at 250 ms'] }],
-  'multi-line': [{ what: 'a message of several lines keeps them', has: ['why it is slow;\nsecond, what the join reads;\nthird'] }],
+  'multi-line': [{ what: 'a message of several lines keeps its line breaks', has: ['why it is slow;\nsecond, what the join reads;\nthird'] }],
   'long-30-lines': [{ what: 'a long message is folded with Show more', has: ['Check 01:', 'Show more'] },
     { what: 'opened, it shows all 30 lines', at: 'expanded', has: ['Check 30:'], hasNot: ['Show more'] }],
   'long-paragraph': [{ what: 'a long paragraph is folded with Show more', has: ['The nightly export reads', 'Show more'] },
-    { what: 'opened, the long path is there whole', at: 'expanded', has: ['part-00001.csv'] }],
+    { what: 'opened, it shows the long path whole', at: 'expanded', has: ['part-00001.csv'] }],
   'markdown-code': [{ what: 'a message\'s list item is a dot and its fenced code a block, as on the other pages', count: { [`${USER} .user-bullet`]: 1, [`${USER} .user-code-block`]: 1 } }],
   'image-pasted': [{ what: 'a pasted image is a card on your message', count: { [CARD]: 1 }, has: ['What colour is this chart?'] }],
   'image-local': [{ what: 'an image of a file is a card on your message', count: { [CARD]: 1 } }],
-  'file-mention': [{ what: 'two cards of the file and its lines, and your words without the heading Agent Tower wrote', count: { [CARD]: 2 }, has: ['Check these lines.'],
+  'file-mention': [{ what: 'two cards, for the file and for its lines, and your words without the heading Agent Tower wrote', count: { [CARD]: 2 }, has: ['Check these lines.'],
     hasNot: ['# Files mentioned by the user', '## My request'] }],
   'file-mention-official': [{ what: 'a message Codex\'s own page wrote: its card and your words alone', count: { [CARD]: 1 }, has: ['Why is TOTAL global?'], hasNot: ['## My request for Codex'] }],
   'ide-context': [{ what: 'the context of the editor Codex\'s page sent is not shown', has: ['What does sum do?'], hasNot: ['Context from my IDE setup', 'Open tabs'] }],
@@ -270,7 +270,7 @@ const CHECKS = {
   'skill-and-mention': [{ what: 'your words with the skill named', has: ['$check-budget review the budget'] }],
   'typed-like-context': [{ what: 'words you typed that look like Codex\'s context are your message', has: ['<environment_context>', 'Why does Codex add this?'] }],
   'legacy-user': [{ what: 'an older rollout\'s message of several lines, with its image card', has: ['Three things about the export', 'All 30 checks are in order.'], count: { [CARD]: 1 } }],
-  'steer': [{ what: 'the message steered into the turn is its second message', count: { [USER]: 2 }, has: ['Also check the morning report.'] }],
+  'steer': [{ what: 'the message steered into the turn shows as the second of your messages', count: { [USER]: 2 }, has: ['Also check the morning report.'] }],
   'steer-legacy': [{ what: 'in an older rollout too', count: { [USER]: 2 }, has: ['Also check the morning report.'] }],
   'queue-and-steer-live': [{ what: 'a message sent while the turn runs waits as Queued', at: 'queued', has: ['Also check the tests.', 'Queued'] },
     { what: 'Steer sends it into the turn', at: 'steered', has: ['Also check the tests.'], hasNot: ['Queued'] },
@@ -278,35 +278,36 @@ const CHECKS = {
   'hook-stop': [{ what: 'a Stop hook\'s words are one folded line with Hook feedback', has: ['Run npm test before you finish.', 'Hook feedback'] }],
   'hook-stop-legacy': [{ what: 'in an older rollout too', has: ['Run npm test before you finish.', 'Hook feedback'] }],
   'hook-context': [{ what: 'what a hook adds to the context is not shown', has: ['Push the fix.'], hasNot: ['Repository policy'] }],
-  'hook-prompt-blocked': [{ what: 'a turn whose prompt a hook blocked, which Codex keeps nothing of, has no line of figures alone', has: ['In src/sync/retry.ts.'], hasNot: ['ctx 9%', 'The prompt was blocked'] }],
+  'hook-prompt-blocked': [{ what: 'nothing of a turn whose prompt a hook blocked is shown, not even a line of figures', has: ['In src/sync/retry.ts.'], hasNot: ['ctx 9%', 'The prompt was blocked'] }],
   'tower-notice': [{ what: 'an Agent Tower notice is a folded line, not your message', has: ['Agent Tower notice:'], hasNot: ['[End of this Agent Tower notice'], count: { [USER]: 1 } }],
-  'supervisor-notices': [{ what: 'supervisor notices are folded lines as Agent Tower notices are, and the quiet reply is not shown', has: ['Supervisor notice from Agent Tower:'], count: { [USER]: 1 } }],
+  'supervisor-notices': [{ what: 'supervisor notices are drawn as Agent Tower\'s messages, as on every agent\'s page, each one line of what happened, and the quiet reply is not shown',
+    has: ['Agent Tower', '"Release checks" has been idle for 31 minutes'], hasNot: ['Supervisor notice from Agent Tower:'], count: { [USER]: 1, 'details.aside.tower-notice': 2 } }],
   'peer-message': [{ what: 'another conversation\'s message is drawn as theirs', has: ['Docs pass', 'Please look at budget.py'], hasNot: ['not from the user'] }],
-  'supervisor-relay': [{ what: 'a message a supervisor passed on says so', has: ['Sent by', 'Please rerun the export'] }],
-  'handoff': [{ what: 'a hand-off shows what was written, and the title is that, not the line naming it', has: ['The docs need the new flag before the release.'], title: ['Handoff from', 'codex:'] }],
+  'supervisor-relay': [{ what: 'a message a supervisor passed on shows who sent it', has: ['Sent by', 'Please rerun the export'] }],
+  'handoff': [{ what: 'a hand-off shows what was written, and the title is those words, not the line that names the hand-off', has: ['The docs need the new flag before the release.'], title: ['Handoff from', 'codex:'] }],
   'wake-up': [{ what: 'a wake-up\'s message has its badge, not its first line', has: ['Scheduled wake-up', 'Check whether the nightly export has finished.'], hasNot: ['[Wake-up set in this conversation'] }],
   'old-extension-notices': [{ what: 'the notices Codex Plus and Claude Code Plus left are folded lines, not your messages', has: ['Codex Plus notice:'], count: { [USER]: 1 } }],
-  'compact-auto': [{ what: 'a compaction is its line', has: ['Context automatically compacted', 'And the cap?'] }],
-  'compact-manual': [{ what: 'a /compact read back is its line', has: ['Context automatically compacted'] }],
+  'compact-auto': [{ what: 'a compaction is a line of its own', has: ['Context automatically compacted', 'And the cap?'] }],
+  'compact-manual': [{ what: 'a /compact read back is the same line', has: ['Context automatically compacted'] }],
   'compact-legacy': [{ what: 'in an older rollout too', has: ['Context automatically compacted'] }],
   'compact-live': [{ what: 'while it compacts, one line in Codex\'s words and no working line saying it again', at: 'compacting', has: ['Compacting context'], hasNot: ['Compacting…'] },
     { what: 'done, its line', at: 'compacted', has: ['Context compacted'] }],
   'context-items': [{ what: 'the context Codex adds is not shown', has: ['What does sum do?'], hasNot: ['AGENTS.md instructions', '<environment_context>', 'Approvals: on-request', 'Default mode.'] }],
   'turn-interrupted': [{ what: 'a turn you stopped ends with Interrupted', has: ['Interrupted', 'Go on.'] }],
-  'turn-unfinished': [{ what: 'a turn the file ends in the middle of reads as interrupted', has: ['Interrupted', 'Now run the whole test suite.'] }],
+  'turn-unfinished': [{ what: 'a turn cut off by the end of the file reads as interrupted', has: ['Interrupted', 'Now run the whole test suite.'] }],
   'turn-failed-usage-limit': [{ what: 'the usage limit as Codex\'s page words it', has: ['You\'ve hit your usage limit. Try again later.'] }],
   'turn-failed-context-window': [{ what: 'a full context window in Codex\'s words', has: ['Codex ran out of room in the model\'s context window.'] }],
-  'turn-failed-unauthorized': [{ what: 'a sign-in that failed offers Sign in', has: ['Codex is not signed in.', 'Sign in'] }],
-  'turn-failed-overloaded': [{ what: 'a busy server\'s error offers Retry once, not Try again too', has: ['Codex is experiencing high demand.', 'Retry'], hasNot: ['Try again'] }],
+  'turn-failed-unauthorized': [{ what: 'a failed sign-in offers Sign in', has: ['Codex is not signed in.', 'Sign in'] }],
+  'turn-failed-overloaded': [{ what: 'a busy server\'s error offers Retry once, and no Try again', has: ['Codex is experiencing high demand.', 'Retry'], hasNot: ['Try again'] }],
   'turn-failed-connection': [{ what: 'the web address in the error is a link', count: { '#log .turn-error a.error-link': 1 }, has: ['http://127.0.0.1:9/v1/responses'] }],
   'turn-stop-live': [{ what: 'Esc twice stops the turn', at: 'stopped', has: ['Interrupted'] }],
-  'live-reconnect': [{ what: 'while Codex reconnects, its line', at: 'reconnecting', has: ['Reconnecting 1/5'] },
-    { what: 'once the reply goes on, the line is gone', at: 'after', has: ['Done.'], hasNot: ['Reconnecting'] }],
-  'live-usage-limit': [{ what: 'the usage limit live', at: 'error', has: ['usage limit'] }],
-  'live-unauthorized': [{ what: 'a 401 Codex reconnects after leaves no line once the reply came', at: 'error', has: ['Done.'], hasNot: ['Reconnecting'] }],
-  'live-context-window': [{ what: 'a full context window live, in Codex\'s words', at: 'error', has: ['Codex ran out of room in the model\'s context window.'] }],
-  'live-server-error': [{ what: 'a turn that went on after the server failed again and again has its reply and no line of reconnects', at: 'error', has: ['Done.'], hasNot: ['Reconnecting'] }],
-  'live-bad-request': [{ what: 'a provider\'s JSON answer is shown by its sentence', at: 'error', has: ['Invalid value for \'reasoning.effort\'.'], hasNot: ['"error":', 'invalid_request_error'] }],
+  'live-reconnect': [{ what: 'while Codex reconnects, a line says so', at: 'reconnecting', has: ['Reconnecting 1/5'] },
+    { what: 'once the reply continues, the line is gone', at: 'after', has: ['Done.'], hasNot: ['Reconnecting'] }],
+  'live-usage-limit': [{ what: 'the usage limit while the turn runs', at: 'error', has: ['usage limit'] }],
+  'live-unauthorized': [{ what: 'a 401 that Codex reconnects after leaves no line once the reply has come', at: 'error', has: ['Done.'], hasNot: ['Reconnecting'] }],
+  'live-context-window': [{ what: 'a full context window while the turn runs, in Codex\'s words', at: 'error', has: ['Codex ran out of room in the model\'s context window.'] }],
+  'live-server-error': [{ what: 'a turn that went on after the server failed again and again has its reply and no reconnect line', at: 'error', has: ['Done.'], hasNot: ['Reconnecting'] }],
+  'live-bad-request': [{ what: 'a provider\'s JSON error shows only its message', at: 'error', has: ['Invalid value for \'reasoning.effort\'.'], hasNot: ['"error":', 'invalid_request_error'] }],
   'review': [{ what: 'a review is one line across the log, with its result', has: ['Code review: current changes', 'No issues found in the change to the backoff cap.'] }],
   'review-legacy': [{ what: 'in an older rollout too', has: ['Code review: current changes'] }],
   'model-change': [{ what: 'each turn names its model in its reply\'s line', has: ['codex/gpt-5.5', 'codex/gpt-5.4'] }],

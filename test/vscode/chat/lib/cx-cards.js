@@ -4,30 +4,35 @@
 
 'use strict';
 /*
- * The cards and dialogs of a Codex conversation's page, as Codex's own page has them, on the stand-in app-server
+ * The cards and dialogs of a Codex conversation's page that follow Codex's own page, on the stand-in app-server
  * (test/fake-codex/cl-cards.js with lib/cx-timeline-rows.js's answers):
- *   a question      Codex's question that it answers itself if nobody does, with no time given, says so with no
- *                   countdown; Enter in the empty message box answers it with its first answer; asked while the
+ *   a question      Codex's question, which Codex answers itself if nobody does, says so with no countdown when Codex
+ *                   gives no time; Enter in the empty message box answers it with its first answer; asked while the
  *                   keyboard is in no field, it takes the focus on its first answer, and Enter there answers with it
- *   Review hooks    its dialog takes the focus inside it, so that Esc closes it
+ *   Review hooks    its dialog takes the focus inside it and keeps it there, Tab and Shift+Tab going round its
+ *                   controls; Esc closes it with the focus outside it and gives the message box the focus back
  *   Full access     Shift+Tab in the message box, moving the approval mode on to Full access, asks in the page's own
  *                   dialog, as the approval menu's Full access does, not in VS Code's; Shift+Tab and Tab there go round
- *                   Learn more, Cancel and Confirm, the focus never leaving it and the mode not moving under it; Esc,
- *                   with the focus on none of its controls, leaves the mode as it was and gives the message box the
- *                   focus back
+ *                   Learn more, Cancel and Confirm, the focus staying in the dialog and the mode unchanged; Esc with
+ *                   the focus outside it leaves the mode as it was and gives the message box the focus back
  *   /status         a card over the message box, not a dialog over the page; Context the last call's whole count
  *   the menu        with the approval mode menu open, a command left running in a background terminal, every other
- *                   dialog laid out in the page either shows with words or is content the page skips, which a screen
+ *                   dialog laid out in the page either shows words or sits in content the page skips, which a screen
  *                   reader does not reach: the agent map's, in the closed background pill; the menu then sets the mode
  *                   back to Ask for approval, which Shift+Tab moved on, for the steps after this one
  *   a subagent's    command request asks "Do you want <subagent> to run this command?", with no tag after it
  *   a file's row    the file's name stays whole before a long folder
  *   the plan card   its box to say what to do instead names Codex and is cut with an ellipsis in a narrow page
+ *   the other       dialogs of the page, as Codex's dialogs take the keys: a reply's Auto-review stats, Chat memories
+ *   dialogs         and the refusal of an Undo keep the focus among their controls, Tab and Shift+Tab going round them,
+ *                   and Esc closes each with the focus outside it; Share feedback, which is not modal, goes round
+ *                   its controls while the focus is in it and leaves Esc to the message box once the focus is there
  */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const cx = require('./cx-timeline-rows');
+const { ownTabsClosed } = require('./own-tabs');
 const FA = require('./cx-cx101menu');
 
 const REPO = path.join(__dirname, '..', '..', '..', '..');
@@ -41,7 +46,7 @@ const EDITOR = '#workbench\\.parts\\.editor';
 const QUESTION = 'Which environment should I deploy to?';
 const NO_WORDS = 'No, and tell Codex what to do differently';
 const CHOICES = [{ id: 'accept', label: 'Allow once' }, { id: 'decline', label: 'Deny' }, { id: 'cancel', label: 'Deny and stop the turn' }];
-/* A file deep enough under the folder that the row of its change cannot show its whole path. */
+/* A file so deep under the folder that the row for its change cannot show the whole path. */
 const DEEP = ['home', 'runner', 'work', '_temp', 'items-work', 'items', 'cards-check', 'tower', 'file', 'ws', 'notes', 'kept', 'beside',
   'the', 'project', 'for', 'the', 'release', 'that', 'goes', 'out', 'next', 'week', 'with', 'its', 'retry', 'delays', 'and', 'their', 'reasons'].join('/');
 const FILE = `/${DEEP}/outside-notes.txt`;
@@ -60,7 +65,8 @@ function readAsk() {
     type: a && a.type ? a.type : '', label: a && a.tagName === 'INPUT' ? labelOf(a) : '' },
   replies: ((document.getElementById('log').innerText || '').match(/You picked [A-Za-z ,]+\./g) || []) };
 }
-/* Picks `label` on the question's card and sends it, from the page's script: what a step does to go on once Enter did not. */
+/* Picks `label` on the question's card and sends it from the page's script, so that a step can go on when Enter did not
+   answer. */
 function answerByHand(label) {
   const card = document.querySelector('#dock .question.cc-ask.docked');
   if (!card) return false;
@@ -103,7 +109,7 @@ function readDialogs() {
       .map((d) => { const r = d.getBoundingClientRect(); return { cls: String(d.className), id: d.id, label: d.getAttribute('aria-label') || '', box: [r.left, r.top, r.width, r.height].map(Math.round),
         words: (d.innerText || '').trim().length, seen: typeof d.checkVisibility === 'function' ? d.checkVisibility({ opacityProperty: true, visibilityProperty: true }) : null }; }) };
 }
-/* In the page: the open request's question and whether its tag of the subagent shows. */
+/* In the page: the open request's question and whether it shows the tag that names the subagent. */
 function readRequest() {
   const card = [...document.querySelectorAll('.permission:not(.settled)')].find((c) => !c.hidden && c.getBoundingClientRect().height > 0);
   if (!card) return null;
@@ -112,26 +118,109 @@ function readRequest() {
   return { title: title ? (title.innerText || '').replace(/\s+/g, ' ').trim() : '', label: (card.querySelector('.perm-label') || {}).textContent || '',
     tag: !!tag && !tag.hidden && tag.getClientRects().length > 0 };
 }
-/* In the page: the log's row of the file's change, its name and folder, each with whether it is cut. */
+/* In the page: the row of the file's change in the log, with its name and folder and whether each is cut. */
 function readFileRow() {
   const row = [...document.querySelectorAll('#log .tool')].find((r) => r.querySelector('.tool-dir:not([hidden])'));
   if (!row) return null;
   const part = (n) => (n ? { text: n.textContent.trim(), cut: n.scrollWidth > n.clientWidth + 1, width: Math.round(n.getBoundingClientRect().width) } : null);
   return { name: part(row.querySelector('.tool-summary')), dir: part(row.querySelector('.tool-dir')), width: Math.round(row.getBoundingClientRect().width) };
 }
-/* In the page: Implement this plan?'s box to say what to do instead. */
+/* In the page: the box of Implement this plan? where the user says what to do instead. */
 function readPlanBox() {
   const ask = document.getElementById('implementAsk');
   const w = document.querySelector('.cx-impl-words');
   if (!ask || ask.hidden || !w) return null;
   const cs = getComputedStyle(w);
-  /* How wide the box's words are in its own font, against the room inside it. */
+  /* The width of the box's words in the box's own font, and the width inside the box. */
   const ink = document.createElement('canvas').getContext('2d');
   ink.font = cs.font;
   const words = ink.measureText(w.placeholder).width;
   const room = w.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
   return { page: innerWidth, placeholder: w.placeholder, overflow: cs.textOverflow, wrap: cs.whiteSpace, width: Math.round(w.getBoundingClientRect().width),
     right: Math.round(w.getBoundingClientRect().right), card: Math.round(ask.getBoundingClientRect().right), words: Math.round(words), room: Math.round(room) };
+}
+
+const focusOnBox = () => document.activeElement === document.getElementById('input');
+/* Posts `m` to the page as its host would. */
+const hear = (chat, m) => chat.evaluate((x) => window.postMessage(x, '*'), m);
+
+/*
+ * The other dialogs of a Codex page `chat`, Auto-review stats opened from its button and the others by the host's
+ * message that opens them, with the keys Codex's dialogs take: a reply's Auto-review stats, Chat memories and an
+ * Undo's refusal keep the focus among their controls (Tab and Shift+Tab four times each) and close on Esc with the
+ * focus outside them. Share feedback is not modal: Tab moves round its controls while the focus is inside it, Esc
+ * pressed there closes it, and once the focus is back in the message box Esc is the box's. `post` draws a made-up
+ * conversation, `at` and `now` its times.
+ */
+async function otherDialogs(t, chat, post, at, now) {
+  const { page, check, until } = t;
+  const keys = async (sel) => ({ on: await FA.boxKeys({ page, until }, chat, sel, 'Tab', 4), back: await FA.boxKeys({ page, until }, chat, sel, 'Shift+Tab', 4) });
+  const opened = (sel) => until(() => chat.evaluate((s) => { const d = [...document.querySelectorAll(s)].find((x) => x.getClientRects().length > 0); return d ? true : null; }, sel), 8000);
+  const gone = (sel) => until(() => chat.evaluate((s) => ([...document.querySelectorAll(s)].some((x) => x.getClientRects().length > 0) ? null : true), sel), 3000);
+  const blurEsc = async () => {
+    await chat.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });
+    await page.keyboard.press('Escape');
+  };
+
+  /* A turn in which auto-review rejected a command: its reply's Auto-review stats button opens the box. */
+  const turn = [{ type: 'userMessage', text: 'Check the build.', at: at(1) }, { type: 'turnStart', turnId: 'rv1', at: at(1) },
+    { type: 'text', delta: 'The build passes.', at: at(2) }, { type: 'turnEnd', turnId: 'rv1', reason: 'endTurn', at: at(3) }];
+  await post(cx.viewOf(turn, now));
+  await until(() => chat.evaluate(() => (document.querySelector('#log .reply-acts') ? true : null)), 8000);
+  await hear(chat, { type: 'cxChromeTurnExtras', turns: [{ turnId: 'rv1', autoReview: { acceptedCount: 1, rejectedCount: 1,
+    commands: [{ command: 'rm -rf build', decision: 'rejected', durationMs: 1200, rationale: 'It deletes the build folder.' }] } }] });
+  const TURN = '.cx-turn-box[role="dialog"]';
+  const reviewBtn = await until(() => chat.evaluate(() => { const b = document.querySelector('#log .cx-review-btn'); return b && b.getClientRects().length ? true : null; }), 8000);
+  if (check(!!reviewBtn, 'a reply whose turn\'s auto-review rejected a command has its Auto-review stats button')) {
+    await chat.click('#log .cx-review-btn', { timeout: 5000 }).catch(() => {});
+    if (check(!!(await opened(TURN)), 'the button opens Auto-review stats over the page')) {
+      const k = await keys(TURN);
+      check(FA.wentRound(k.on) && FA.wentRound(k.back), 'in it Tab and Shift+Tab keep the focus on its controls, as in Codex\'s dialog', k);
+      await blurEsc();
+      const shut = await gone(TURN);
+      const back = await chat.evaluate(() => { const a = document.activeElement; return !!a && a.classList.contains('cx-review-btn'); });
+      check(!!shut && back, 'Esc closes it with the focus outside it and gives the focus back to the button', { shut, back });
+    }
+  }
+
+  /* Chat memories, as /memories opens it. */
+  const MEM = '.cx-mem[role="dialog"]';
+  await hear(chat, { type: 'codexMemoriesOpen', use: true, generate: false, started: false });
+  if (check(!!(await opened(MEM)), 'Chat memories opens over the page')) {
+    const k = await keys(MEM);
+    check(FA.wentRound(k.on) && FA.wentRound(k.back), 'in it Tab and Shift+Tab go round its two switches and Done without leaving the dialog, as in Codex\'s dialog', k);
+    await blurEsc();
+    const shut = await gone(MEM);
+    check(!!shut && await chat.evaluate(focusOnBox), 'Esc closes it with the focus outside it, and the message box has the focus', { shut });
+  }
+
+  /* An Undo Codex refused, as its host says it. */
+  const UNDO = '.cx-undo-dialog[role="dialog"]';
+  await hear(chat, { type: 'codexUndoOn', on: true });
+  await hear(chat, { type: 'codexUndoDone', turnId: 'rv1', action: 'undo', ok: false, title: 'No changes reverted', detail: 'There were issues reverting some files',
+    lists: [{ heading: 'Skipped (1)', paths: [{ label: 'a.txt', path: '/w/a.txt' }] }] });
+  if (check(!!(await opened(UNDO)), 'an Undo Codex refused shows its dialog')) {
+    const k = await keys(UNDO);
+    check(FA.wentRound(k.on) && FA.wentRound(k.back), 'in it Tab and Shift+Tab go round ×, the file and Close without leaving the dialog, as in Codex\'s dialog', k);
+    await blurEsc();
+    check(!!(await gone(UNDO)), 'Esc closes it with the focus outside it');
+  }
+
+  /* Share feedback, opened by /feedback. Like Codex's, it is not modal. */
+  const FB = '.cx-fb[role="dialog"][aria-modal="false"]';
+  await hear(chat, { type: 'codexFeedbackOpen', kinds: [{ id: 'bug', label: 'Bug' }, { id: 'other', label: 'Other' }] });
+  if (check(!!(await opened(FB)), 'Share feedback opens over the page')) {
+    const k = await keys(FB);
+    check(FA.wentRound(k.on) && FA.wentRound(k.back), 'with the focus in it Tab and Shift+Tab go round its controls, as in Codex\'s dialog', k);
+    await chat.evaluate(() => document.getElementById('input').focus());
+    await page.keyboard.press('Escape');
+    const stays = await chat.evaluate((s) => ({ open: !!document.querySelector(s), box: document.activeElement === document.getElementById('input') }), FB);
+    check(stays.open && stays.box, 'the page under it stays usable: Esc pressed in the message box leaves it open and does not move the focus, as Codex\'s does', stays);
+    await chat.evaluate(() => { const d = document.querySelector('.cx-fb-details'); if (d) d.focus(); });
+    await page.keyboard.press('Escape');
+    const shut = await gone(FB);
+    check(!!shut && await chat.evaluate(focusOnBox), 'Esc pressed inside it closes it and gives the message box the focus', { shut });
+  }
 }
 
 /* t: { page, call, check, shot, until, sleep, frameWith } */
@@ -154,8 +243,8 @@ async function run(t) {
     const one = await until(async () => { const r = await ask(); return r.card && r.card.options.length >= 2 ? r : null; }, 30000) || await ask();
     if (check(!!one.card && one.card.text.includes(QUESTION), `Codex's question "${QUESTION}" waits over the message box with its answers`, one)) {
       check(/answers this itself/.test(one.card.self) && !/\d+\s*s\b/.test(one.card.self),
-        'Codex gave no time for its own answer: the card says Codex answers it itself, with no countdown', one.card.self);
-      check(one.focus.box, 'the message box the message was sent from keeps the focus', one.focus);
+        'Codex gave no time for its own answer, so the card says Codex will answer it, with no countdown', one.card.self);
+      check(one.focus.box, 'the message box keeps the focus after the message is sent', one.focus);
       await cx.pointerAway(chat);
       await shot('cx-cards-ask', { features: ['codex-question-first-answer'], part: EDITOR,
         expect: `A Codex conversation with the message "cl-ask". Right above the message box the question card "${QUESTION}" with its answers Staging and Production, each with a grey description, a box to write your own, Submit answer, and a line saying Codex answers this itself if you do not, with no number of seconds. The keyboard's caret is in the empty message box.` });
@@ -191,9 +280,14 @@ async function run(t) {
       check(hk.open && hk.focusIn && !hk.disabled, 'its dialog opens with the focus inside it, on something that can take it', hk);
       await shot('cx-cards-hooks', { features: ['codex-hooks-dialog-focus'], part: EDITOR,
         expect: 'Over the dimmed Codex conversation a dialog "Review hooks" listing one hook, "1 - Check commands", with a New badge and a box to tick, the box with the keyboard\'s focus ring; at its foot "You can change this later in settings", Not now, Allow all and a dimmed Allow selected.' });
+      const HK = '.cx-hk[role="dialog"]';
+      const on = await FA.boxKeys({ page, until }, chat, HK, 'Tab', 4);
+      const back = await FA.boxKeys({ page, until }, chat, HK, 'Shift+Tab', 4);
+      check(FA.wentRound(on) && FA.wentRound(back), 'in it Tab and Shift+Tab go round its controls without leaving the dialog, as in Codex\'s dialog', { on, back });
+      await chat.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });
       await page.keyboard.press('Escape');
       const shut = await until(() => chat.evaluate(readHooks).then((r) => (!r.open ? r : null)), 3000) || await chat.evaluate(readHooks);
-      check(!shut.open && shut.box, 'Esc closes it, and the message box has the focus', shut);
+      check(!shut.open && shut.box, 'Esc closes it with the focus outside it, and the message box has the focus', shut);
       if (shut.open) await chat.evaluate(() => { const b = [...document.querySelectorAll('.cx-hk button')].find((x) => x.textContent === 'Not now'); if (b) b.click(); });
     }
 
@@ -211,7 +305,7 @@ async function run(t) {
       }, 1500, 100);
       if (!asked) await until(async () => ((await chat.evaluate(readMode)).mode !== was.mode ? true : null), 3000);
     }
-    if (check(!!asked, 'Shift+Tab in the message box moves the approval mode on until Full access, which asks first', asked)) {
+    if (check(!!asked, 'Shift+Tab in the message box moves the approval mode on until it reaches Full access, which asks before it switches', asked)) {
       check(!!asked.page && !asked.vs && /Full Access/i.test(asked.page), 'it asks in the page\'s own dialog, as the approval menu\'s Full access does, not in VS Code\'s', asked);
       if (asked.page) {
         await shot('cx-cards-full-access', { features: ['codex-full-access-shift-tab'], part: EDITOR,
@@ -220,12 +314,12 @@ async function run(t) {
         const onward = await FA.faKeys({ page, until }, chat, 'Tab', 4);
         const held = await chat.evaluate(readMode);
         check(FA.wentRound(round) && FA.wentRound(onward) && !!held.dialog && held.mode === asked.mode,
-          'in it Shift+Tab and Tab go round Learn more, Cancel and Confirm, the focus never leaving it, and the mode does not move under it', { round, onward, mode: held.mode, asked: asked.mode });
-        /* Esc with the focus on none of its controls, as after a click on its words. */
+          'in it Shift+Tab and Tab go round Learn more, Cancel and Confirm without leaving the dialog, and the mode stays as it was', { round, onward, mode: held.mode, asked: asked.mode });
+        /* Esc with the focus outside it, as after a click on its words. */
         await chat.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });
         await page.keyboard.press('Escape');
         const back = await until(() => chat.evaluate(readMode).then((r) => (!r.dialog ? r : null)), 3000) || await chat.evaluate(readMode);
-        check(!back.dialog && back.box && !/Full access/i.test(back.mode), 'Esc, with the focus on none of its controls, cancels it: the mode is not Full access and the message box has the focus again', back);
+        check(!back.dialog && back.box && !/Full access/i.test(back.mode), 'with the focus outside it, Esc cancels it: the mode is not Full access and the message box has the focus again', back);
       } else if (asked.vs) await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^Cancel$/ }).first().click({ timeout: 5000 }).catch(() => {});
     }
 
@@ -240,7 +334,7 @@ async function run(t) {
     if (check(!!st, '"/status" and Enter show Codex\'s status', st)) {
       check(st.inDock && !st.overPage && st.modal !== 'true', 'it is a card over the message box, as Codex\'s /status, not a dialog over the page', st);
       const context = (st.rows.find((r) => /^Context/.test(r[0])) || [])[1] || '';
-      check(/\(150 used \/ 400K\)/.test(context), 'its Context counts the last call\'s whole 150 tokens, what went in and came out, as Codex\'s /status does', st.rows);
+      check(/\(150 used \/ 400K\)/.test(context), 'its Context counts all 150 tokens of the last call, input and output, as Codex\'s /status does', st.rows);
       check(st.box, 'the message box keeps the focus while it shows', st);
       await cx.pointerAway(chat);
       await shot('cx-cards-status', { features: ['codex-status-card'], part: EDITOR,
@@ -250,7 +344,7 @@ async function run(t) {
       check(!!gone && gone.box, 'Esc closes it and the message box has the focus', gone);
     }
 
-    /* ── the approval mode menu open, a command left running: no other dialog a reader reaches; the mode set back ── */
+    /* ── the dialogs a screen reader can reach while the approval mode menu is open ── */
     await chat.fill('#input', LEAVE);
     await chat.press('#input', 'Enter');
     const left = await until(() => chat.evaluate(readDialogs).then((r) => (r.pill ? r : null)), 15000) || await chat.evaluate(readDialogs);
@@ -261,7 +355,7 @@ async function run(t) {
       const seen = await chat.evaluate(readDialogs);
       console.log(`    dialogs laid out with the approval menu open: ${JSON.stringify(seen)}`);
       check(seen.dialogs.every((d) => d.seen === false || d.words > 0),
-        'with the approval mode menu open every other dialog laid out in the page shows with words, or is content the page skips, kept from a screen reader', seen);
+        'with the approval mode menu open, every other dialog laid out in the page either shows words or sits in content the page skips, which a screen reader does not reach', seen);
       await chat.evaluate(() => { const b = [...document.querySelectorAll('.cx-pop.cx-modes .cx-pop-item')].find((x) => /^Ask for approval/.test((x.querySelector('.cx-pop-name') || x).textContent.trim())); if (b) b.click(); });
     }
     const reset = await until(() => chat.evaluate(readMode).then((r) => (/Ask for approval/.test(r.mode) ? r : null)), 5000) || await chat.evaluate(readMode);
@@ -285,7 +379,7 @@ async function run(t) {
       'a subagent\'s command request asks "Do you want Test runner to run this command?", as Codex words it, with no "#from subagent" tag after it', sub);
     await cx.pointerAway(c2);
     await shot('cx-cards-subagent', { features: ['codex-subagent-ask-words'], part: EDITOR,
-      expect: 'Right above the message box the request "Do you want Test runner to run this command?" in bold, with no "#" or "from subagent" after it, "$ npm test" under it and the numbered answers Allow once, Deny and Deny and stop the turn.' });
+      expect: 'At the foot of the page, right above Work locally, the message box hidden while it waits, the request "Do you want Test runner to run this command?" in bold, with no "#" or "from subagent" after it, "$ npm test" under it and the numbered answers Allow once, Deny and Deny and stop the turn.' });
 
     await post(cx.viewOf([...start,
       { type: 'toolCall', id: 'cc-edit-1', name: 'apply_patch', input: { patchText: `*** Begin Patch\n*** Add File: ${FILE}\n+Notes kept beside the project.\n*** End Patch`, path: FILE }, at: at(2) },
@@ -294,10 +388,12 @@ async function run(t) {
     ], now));
     const row = await until(() => c2.evaluate(readFileRow), 8000) || await c2.evaluate(readFileRow);
     check(!!row && !!row.name && row.name.text === 'outside-notes.txt' && !row.name.cut && !!row.dir && row.dir.cut,
-      'the row of the change names the file whole, "outside-notes.txt", and only its long folder is cut', row);
+      'the row of the change shows the file name "outside-notes.txt" whole, and only its long folder is cut', row);
     await cx.pointerAway(c2);
     await shot('cx-cards-file-row', { features: ['codex-file-row-name'], part: EDITOR,
-      expect: 'In the log a row "Edit outside-notes.txt" with the file\'s name whole, then its long folder in grey cut with an ellipsis at the row\'s end; right above the message box the request "Make this edit to outside-notes.txt?".' });
+      expect: 'In the log a row "Edit outside-notes.txt" with the file\'s name whole, then its long folder in grey cut with an ellipsis at the row\'s end; at the foot of the page, over Work locally, the request "Make this edit to outside-notes.txt?", the message box not shown while it waits.' });
+
+    await otherDialogs(t, c2, post, at, now);
 
     const toggle = await until(() => c2.evaluate(() => { const b = document.getElementById('planToggle'); return b && !b.hidden ? true : null; }), 15000);
     if (check(!!toggle, 'the Codex page offers plan mode')) {
@@ -311,7 +407,7 @@ async function run(t) {
       await post(cx.viewOf([...working, { type: 'turnEnd', turnId: 'pl1', reason: 'endTurn', at: at(5) }], now));
       const box = await until(() => c2.evaluate(readPlanBox), 10000);
       if (check(!!box, 'Implement this plan? asks about the plan over the message box', box)) {
-        check(box.placeholder === NO_WORDS, `its box to say what to do instead says "${NO_WORDS}", naming Codex as Codex's plan card does`, box);
+        check(box.placeholder === NO_WORDS, `its box to say what to do instead says "${NO_WORDS}", the words of Codex's plan card`, box);
         const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
         /* As narrow as the side bar Codex's plan card was seen in: there the words do not fit the box in any system's font. */
         const NARROW = 300;
@@ -324,15 +420,15 @@ async function run(t) {
           share = Math.min(0.85, Math.max(0.08, share + (NARROW - (got ? got.page : 0)) / area));
         }
         check(!!got && got.page <= 340 && got.words > got.room && got.overflow === 'ellipsis' && got.wrap === 'nowrap' && got.right <= got.card,
-          'in a narrow page, where its words are wider than the box, the box keeps inside the card and its words are cut with an ellipsis rather than at its edge', got);
+          'in a narrow page, where the words are wider than the box, the box stays inside the card and the words end in an ellipsis instead of being cut at its edge', got);
         await cx.pointerAway(c2);
         await shot('cx-cards-plan-narrow', { features: ['codex-plan-card-ellipsis'], part: EDITOR,
           expect: 'A narrow Codex conversation, about 300 pixels wide, at the left of the editor area. Right above the message box the card "Implement this plan?" with "1 Yes, implement this plan" highlighted and under it "2" and a box whose grey words "No, and tell Codex what to do differently" are cut with an ellipsis "…" at the box\'s right end, inside the card.' });
         await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
       }
     }
-    await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
-    await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+    await cx.closeTab(call, second.uri);
+    await cx.closeTab(call, opened.uri);
   } finally {
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await cx.dropStandIn(call);
@@ -340,4 +436,5 @@ async function run(t) {
   }
 }
 
-module.exports = { run };
+/* Its two tabs are closed however the step ends, by the ids they are named by (lib/own-tabs.js). */
+module.exports = { run: ownTabsClosed(run) };

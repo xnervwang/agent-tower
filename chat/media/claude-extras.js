@@ -1672,6 +1672,17 @@
    * openTasks() the map of the session's background work (/tasks), openModels(page) the model menu, at its efforts with
    * page 'effort' (/model, /effort), and openContext() the box of what fills the context window (/context).
    */
+  /* The messages /rewind lists and Edit prompt and retry takes the last of ({ id, text, at, wakeup, origin, sender,
+     sending, hidden }, chat.js), as the Claude Code panel picks them: those typed into the conversation that have words,
+     a supervisor's passed on and those Agent Tower passes on among them, whose records the panel takes for typed ones;
+     not a scheduled prompt, what another conversation or a subagent sent (its report and what a task's end gave back
+     among them), a message not sent yet or one taken back. */
+  const NOT_TYPED = new Set(['peer', 'subagent-message', 'subagent-report', 'task-notification']);
+  function typedMessages(list) {
+    return (Array.isArray(list) ? list : []).filter((m) => m && m.wakeup !== true && !NOT_TYPED.has(m.origin) && m.sender !== 'subagent'
+      && m.sending !== true && m.hidden !== true && String(m.text || '').trim());
+  }
+
   function create(deps) {
     const { el, icon, api } = deps;
     const post = (m) => { try { api.postMessage(m); } catch (_) { /* the page is going */ } };
@@ -2071,7 +2082,7 @@
     }
     /* The message sent last, back in the message box to edit, as the panel's Edit prompt and retry does. */
     function editLastPrompt() {
-      const list = typeof deps.userMessages === 'function' ? deps.userMessages() : [];
+      const list = typedMessages(typeof deps.userMessages === 'function' ? deps.userMessages() : []);
       const last = list.length ? list[list.length - 1] : null;
       if (!last || !deps.input) return;
       deps.input.value = String(last.text || '');
@@ -2499,10 +2510,11 @@
 
     /* ---------- Rewind to before… ---------- */
 
-    /* /rewind's list, as the Claude Code panel's new look has it: your messages, the latest first, each on up to two
-       lines with how long ago it was sent; picking one goes back to before it as its Rewind to here does. */
+    /* /rewind's list, as the Claude Code panel's new look has it: your messages (typedMessages()), the latest first,
+       each on up to two lines with how long ago it was sent; picking one goes back to before it as its Rewind to here
+       does. */
     function drawRewind() {
-      const list = typeof deps.userMessages === 'function' ? deps.userMessages() : [];
+      const list = typedMessages(typeof deps.userMessages === 'function' ? deps.userMessages() : []);
       if (!list.length) { dialog.content.replaceChildren(el('p', 'cl-dialog-message', 'No messages to rewind to yet')); return; }
       const ul = el('div', 'cl-rewind-list');
       ul.setAttribute('role', 'listbox');
@@ -5243,7 +5255,7 @@
   }
 
   return { bypassSwitchChoices, BYPASS_SWITCH_TEXT, cacheWindow, idleText, agoText, tokensText, cacheTip, cacheHint, cacheTimeLeft, resumeNote, changesButton, CHANGES_NOTE, blockedReason, blockOf,
-    autoOffer, AUTO_TEXT, AUTO_DOCS, statusSections, statusPieces, sandboxView, insideScroll, skillRows, SKILL_ORDER, pluginTabs, failureBox, failureWords, uninstallAsk, savedDataAsk,
+    typedMessages, autoOffer, AUTO_TEXT, AUTO_DOCS, statusSections, statusPieces, sandboxView, insideScroll, skillRows, SKILL_ORDER, pluginTabs, failureBox, failureWords, uninstallAsk, savedDataAsk,
     loadFailedBox, boxCaution, boxButtons, versionText, marketSource, BUILTIN_GROUPS, removeMarketBox, permissionView, RULE_DESTINATIONS, memoryView, memoryAgo,
     heldView, alwaysLine, heldLeaves, mcpFields, mcpContent, linkParts, mcpActions, mcpAddOf, commandWords, MCP_TRANSPORTS, MCP_SCOPES, MCP_DOCS,
     mcpGroups, mcpFacts, mcpErrorLine, mcpServerActions, mcpSignsIn, mcpUnused, mcpState, mcpShownName, mcpScopeLabel, MCP_MARKS, MCP_POLL_MS, MCP_PENDING_READS,

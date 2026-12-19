@@ -845,6 +845,34 @@ function makeRun(c, command, apply, { print = () => {}, stopAt = '', exit = (cod
 }
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/*
+ * Counts the conversations whose files a step copies into a plan folder, for what the notice says came over
+ * (index.js movedText): one whose plan (<id>.json, at the top or in closed/) comes over counts under the agent's kind
+ * (`claude`, `codex`, `chat`), as a conversation whose work plan came over; one with no plan among them but its title
+ * record (<id>.title.json) counts under `names`; any other under `sides`, which the notice leaves out. The old
+ * extensions write a title record for every conversation they list, plan or none, so on a machine where few
+ * conversations had a plan most of what comes over is those records, which are not work plans. The kinds change only
+ * what is said: what is copied, and whether a gather has anything to do (run.js), are as before. `files` is
+ * [[id, rel]], each file copied, or due, with the conversation it belongs to.
+ */
+function countConversations(run, agent, files) {
+  const byId = new Map();
+  for (const [id, rel] of files) {
+    const k = String(id).toLowerCase();
+    if (!byId.has(k)) byId.set(k, []);
+    byId.get(k).push(String(rel).split('/').pop().toLowerCase());
+  }
+  let plans = 0, names = 0, sides = 0;
+  for (const [k, kept] of byId) {
+    if (kept.includes(`${k}.json`)) plans++;
+    else if (kept.includes(`${k}.title.json`)) names++;
+    else sides++;
+  }
+  run.count(agent, plans);
+  run.count('names', names);
+  run.count('sides', sides);
+}
 /* plural() as the owner of what follows it: 1 conversation's, 2 conversations'. */
 const possessive = (n, one, many = `${one}s`) => `${plural(n, one, many)}${n === 1 ? '\'s' : '\''}`;
 const listOf = (items) => (items.length ? items.join(', ') : 'none');
@@ -1110,13 +1138,30 @@ function sameBytes(a, b) {
   try { return fs.readFileSync(a).equals(fs.readFileSync(b)); } catch (_) { return false; }
 }
 
+/* An OpenCode conversation's id, as the chat pages name its files (chat/src/workplan SESSION_ID). */
+const CHAT_SESSION = /^ses_[0-9A-Za-z]{8,64}$/;
+
+/*
+ * What a chat page writes into its plan folder for itself rather than for a conversation, and so is not carried over:
+ * config.json, the hook settings each extension writes there when it starts, from its own settings and naming its own
+ * storage folder (hook-settings.js writeHookSettings); client-time-zone.json, the time zone its page last reported; and
+ * windows/<pid>.json, what each of its windows shows, rewritten every minute and removed with the window
+ * (window-entries.js). OpenCode Agent Plus writes the first and the last as soon as it starts, before it has any
+ * conversation, so in a home folder that held nothing of it they are all there is: they are neither counted nor copied,
+ * and a gather that finds nothing else has nothing to do (no backup, no notice that something came over). Agent
+ * Tower's chat page writes its own of each; one copied over it would also drop Agent Tower's folder from the markers
+ * the hooks go by until it writes the file again.
+ */
+const CHAT_OWN_FILES = new Set(['config.json', 'client-time-zone.json']);
+const CHAT_OWN_DIRS = new Set(['windows']);
+const chatOwn = (rel, isDir) => (isDir ? CHAT_OWN_DIRS.has(rel) : CHAT_OWN_FILES.has(rel));
+
 /* The conversation a file of a chat page's plan folder belongs to: its name up to the first dot, at the top or in
-   closed/; null for a file in another folder. */
+   closed/, when that is an OpenCode conversation's id; null for any other file. */
 function groupOf(rel) {
   const p = rel.split('/');
-  if (p.length === 1) return p[0].split('.')[0];
-  if (p.length === 2 && p[0] === 'closed') return p[1].split('.')[0];
-  return null;
+  const id = p.length === 1 ? p[0].split('.')[0] : p.length === 2 && p[0] === 'closed' ? p[1].split('.')[0] : null;
+  return id !== null && CHAT_SESSION.test(id) ? id : null;
 }
 
 /* The conversations' groups of files in a plan folder: Map of id -> { dir, files, time }. */
@@ -1165,8 +1210,9 @@ function fillGroup(run, target, g) {
  * The plans of the chat page's OpenCode conversations, merged as plugin-plans.js merges Codex's: a conversation's
  * files move as one group, from the source with a plan of it that wrote one of them last, unless the target's group
  * is as new; a target group that holds no plan is filled file by file (fillGroup). The other folders (retitle/,
- * stewards-told/) are merged file by file. Returns { copied: [id], expect: [id], plans: [id], loose }, `plans` the
- * conversations of `expect` whose plan the target must have.
+ * stewards-told/) are merged file by file. Returns { copied: [id], expect: [id], plans: [id], loose, copiedFiles }, `plans`
+ * the conversations of `expect` whose plan the target must have, `copiedFiles` [[id, rel]] the files of the source group
+ * of each conversation of `copied`, for countConversations().
  */
 function mergeChatPlans(run, target, sources) {
   const best = new Map();
@@ -1190,8 +1236,9 @@ function mergeChatPlans(run, target, sources) {
       run.written.add(dst);
     }
   }
-  const loose = mergeFiles(run, target, sources, (rel, d) => (d ? rel === 'closed' : groupOf(rel) !== null));
-  return { copied, expect: [...best.keys()], plans: [...best].filter(([k, g]) => holdsPlan(k, g.files)).map(([k]) => k), loose };
+  const loose = mergeFiles(run, target, sources, (rel, d) => chatOwn(rel, d) || (d ? rel === 'closed' : groupOf(rel) !== null));
+  return { copied, expect: [...best.keys()], plans: [...best].filter(([k, g]) => holdsPlan(k, g.files)).map(([k]) => k), loose,
+    copiedFiles: copied.flatMap((k) => best.get(k).files.map((rel) => [k, rel])) };
 }
 
 /* Rewrites the absolute paths in every JSON file under `dirs`, keeping each file's times. Returns the files changed. */
@@ -1297,7 +1344,7 @@ function gatherClaude(run) {
       }
     }
     run.say(`    ${plural(due.length, 'plan file')} to copy${due.length ? `: ${relList(due)}` : ''}`);
-    run.count('claude', new Set(due.map((rel) => rel.split('/').pop().slice(0, 36).toLowerCase())).size);
+    countConversations(run, 'claude', due.map((rel) => [rel.split('/').pop().slice(0, 36), rel]));
     const extras = mergeFiles(run, target, [own], (rel, d) => NOT_CARRIED.has(rel.split('/')[0]) || (d ? rel === 'closed' : isClaudeSession(rel)));
     if (extras.copied.length) run.say(`    and from ${own}: ${relList(extras.copied)}`);
     run.expects.push({ kind: 'files', what: `Claude Code plans in ${x.dir}`, target, items: [...chosen.keys(), ...extras.expect], config: x.dir });
@@ -1353,7 +1400,7 @@ function gatherCodex(run) {
       } catch (e) { run.problem(`merging the Codex plans into ${target}: ${msgOf(e)}`); }
     }
     run.say(`    ${plural(due.length, 'conversation')} to copy${due.length ? `: ${relList(due)}` : ''}`);
-    run.count('codex', due.length);
+    countConversations(run, 'codex', due.flatMap((id) => { const g = best.get(String(id).toLowerCase()); return g ? g.files.map((rel) => [id, rel]) : [[id, '']]; }));
     const extras = mergeFiles(run, target, [own], (rel, d) => NOT_CARRIED.has(rel.split('/')[0])
       || (d ? rel === codexPlans.CLOSED_DIR : !rel.includes('/') && codexPlans.SIDE_FILE.test(rel)));
     if (extras.copied.length) run.say(`    and from ${own}: ${relList(extras.copied)}`);
@@ -1481,7 +1528,7 @@ function gatherChat(run, finishing) {
   const planSources = [path.join(c.apChat, 'plans'), useOap ? path.join(c.oap, 'plans') : ''];
   const plans = mergeChatPlans(run, path.join(c.towerChat, 'plans'), planSources);
   run.say(`    ${possessive(plans.copied.length, 'conversation')} plans to copy into plans/${useOap ? ` (with ${path.join(c.oap, 'plans')})` : ''}${plans.loose.copied.length ? `, and ${plural(plans.loose.copied.length, 'other file')}` : ''}`);
-  run.count('chat', plans.copied.length);
+  countConversations(run, 'chat', plans.copiedFiles);
   run.count('files', plans.loose.copied.length);
   run.expects.push({ kind: 'files', what: 'the chat page\'s folder', target: c.towerChat, items: rest.expect });
   run.expects.push({ kind: 'groups', what: 'the chat page\'s plans', target: path.join(c.towerChat, 'plans'), items: plans.expect.filter((k) => !plans.plans.includes(k)) });

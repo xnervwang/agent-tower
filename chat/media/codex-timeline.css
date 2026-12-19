@@ -1199,8 +1199,8 @@ body.cx-tl #implementAsk:not([hidden]) {
   min-width: 1em;
   opacity: 0.7;
 }
-/* The box to say what to do instead takes what room its row has left, its words cut with an ellipsis where that is
-   too narrow for them, as Codex's are, rather than cut off at its edge. */
+/* The text box for telling Codex what to do instead fills the rest of its row, its text cut with an ellipsis where the
+   row is too narrow. */
 .cx-impl-no {
   min-width: 0;
 }
@@ -1614,8 +1614,8 @@ body.cx-tl #log .tool.cc-shell > .tool-head > .tool-summary {
   overflow-wrap: normal;
   text-overflow: ellipsis;
 }
-/* A file's row keeps the file's name whole before its folder, as Codex's row names the file: where the row is too
-   narrow for both, the folder gives up its room first, down to nothing, and only then is the name cut. */
+/* A file's row shows the file name whole before its folder: where the row is too narrow for both,
+   the folder shrinks first, down to nothing, and only then is the name cut. */
 body.cx-tl #log .tool-head > .tool-dir:not([hidden]) {
   flex-shrink: 100000;
 }
@@ -1826,7 +1826,7 @@ body.cx-tl #log .changes-card .changes-head {
 }
 /* On a card too narrow for its title and both buttons on one line, as in a narrow side bar, the head goes onto two lines
    as on Codex's page: the icon and the title with its counts on the first, Undo and View changes at the right of the
-   second, so that the title keeps its words and the buttons stay inside the card. */
+   second. */
 body.cx-tl #log .changes-card .changes-box {
   container: cx-changes / inline-size;
 }
@@ -2140,18 +2140,16 @@ body.cx-tl #log .forked-from .forked-link:hover {
   border-radius: 6px;
   background: color-mix(in srgb, var(--vscode-errorForeground) 10%, transparent);
 }
-/* A thinking row says how long the model thought in its words (Thought for 12s), and an answered request's time is
-   when it was asked and when it was answered: the seconds after your message that a row's time line gives would sit
-   beside them as a second length of time, so these give the time alone (chat.js stampIn). */
+/* A thinking row already says how long the model thought (Thought for 12s), and an answered request's time is when
+   it was asked and when it was answered: the seconds after your message that a row's time line adds would read as a
+   second duration, so these rows show the time alone (chat.js stampIn). */
 body[data-agent="Codex"] details.reasoning > summary > .elapsed,
 body[data-agent="Codex"] .cx-ranged .meta > .time + .elapsed {
   display: none;
 }
-/* In a narrow log a thinking row leaves out the model after its time, with the "·" before it, as the time line under
-   the reply leaves out the model there (chat.css, a narrow log's time line under a reply): the row keeps to one line,
-   its time and its words with their arrow, rather than wrapping after a "·" that ends its first line. The time keeps
-   the 8px from the words that the model keeps where it shows; the time's own room is none here, where the hidden delay
-   follows it (chat.css, details.reasoning .time:has(+ .elapsed)). */
+/* In a narrow log a thinking row leaves out the model after its time, and the "·" before it, as the time line under a
+   reply does (chat.css): the row shows the time, then the words with their arrow, and no "·" is left to end a line.
+   The time's own margin is 0 here because the hidden delay follows it (chat.css, details.reasoning .time:has(+ .elapsed)). */
 @container (max-width: 600px) {
   body[data-agent="Codex"] details.reasoning:not(.aside) > summary > .call-figures {
     display: none;

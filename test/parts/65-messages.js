@@ -108,7 +108,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([again.counted, again.retryAt], [false, T + 1000 + W], 'the message after it waits until the second message is ten minutes old');
     eq(messages.limitNotices(home), [{ id: 'claude-code:b codex:a', a: 'codex:a', b: 'claude-code:b', at: T + 30000, n: 30, until: T + W, from: 'codex:a',
       titles: { 'codex:a': 'Alpha', 'claude-code:b': 'Beta' } }],
-    'the first refusal leaves a record (the pair, the time, the count, when it can send again, the sender and both titles); later refusals within ten minutes leave none');
+    'the first refusal leaves a record (the pair, the time, the count, when it can send again, the sender and both titles); later refusals within ten minutes of it leave none');
     {
       const two = tmp('pairs-two');
       await messages.writeMax(two, 2);
@@ -201,7 +201,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       + 'agentTower.messages.maxPerTenMinutes setting allows (now 2). They can message each other again in about 10 minutes', [2, 2, clockAt + messages.WINDOW_MS], 2],
     'with the setting at 2, the third message in ten minutes is refused, giving the count, the setting and when the two can message each other again, and is not typed');
   eq(messages.limitNotices(b.home).map((x) => [x.from, x.titles]), [['codex:ses-a', { 'codex:ses-a': 'Sender', 'opencode-plus:ses_B1': "Receiver 'B'" }]],
-    'the refusal leaves the record its supervisors are notified from, with the titles the window has');
+    'the refusal leaves the record the supervisors of either conversation are notified from, with the titles the window has');
   clockAt += messages.WINDOW_MS;
   const r4 = await send('ses-a', 'opencode-plus:ses_B1', 'Ten minutes later.');
   eq([r4 && r4.outcome, r4 && r4.count], ['submitted', 1], 'ten minutes later the two can message each other again, without the user writing in either');

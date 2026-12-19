@@ -41,8 +41,8 @@ const ALIASES = [
   { id: 'claude/sonnet', name: 'Sonnet' },
   { id: 'claude/haiku', name: 'Haiku' },
 ];
-/* The page's modelLabel for a model the list has no row of, as chat.js names one. */
-const unlisted = (id) => { const m = /claude-(opus|sonnet|haiku|fable)-(\d+)(?:-(\d{1,2}))?(?![\d.])/i.exec(id); return m ? `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? `.${m[3]}` : ''}` : ''; };
+/* The names chat.js gives unsetName: a model the list has no row of by its id, else "Model", as the panel's button. */
+const unlisted = (id) => MN.fromId(id, SP.UNKNOWN);
 const names = { pill: MN.pillName, listed: (m) => m.name, unlisted };
 
 test('before the conversation runs a model, the button names the one its pick names, as it will once it runs', () => {
@@ -63,9 +63,10 @@ test('a Default the list cannot resolve to a model is not named: "Model", as the
   assert.deepEqual(SP.unsetName([{ id: 'claude/default', name: 'Default', resolvedModel: 'claude-stand-in-1' }], 'claude/default', names), { name: 'Default', unknown: false },
     'a Default the program resolved to a model of no known family keeps its row\'s name, as the button names it once it runs');
   assert.equal(SP.unsetName(ALIASES, '', names), null, 'without a pick the page keeps its own words');
-  assert.deepEqual(SP.unsetName(ALIASES, 'claude/global.anthropic.claude-opus-5-5[1m]', names), { name: 'Opus 5.5', unknown: false },
+  assert.deepEqual(SP.unsetName(ALIASES, 'claude/global.anthropic.claude-opus-5-5[1m]', names), { name: 'Opus 5.5 (1M)', unknown: false },
     'a model the settings name that the list has no row of by its id, as the button names it once it runs');
-  assert.equal(SP.unsetName(ALIASES, 'claude/made-up-model', names), null, 'one whose id names no Claude model is left to the page');
+  assert.deepEqual(SP.unsetName(ALIASES, 'claude/made-up-model', names), { name: 'Model', unknown: false }, 'one whose id names no Claude model, as the panel\'s button names it');
+  assert.equal(SP.unsetName(ALIASES, 'claude/made-up-model', { ...names, unlisted: () => '' }), null, 'one the page gives no name is left to the page');
 });
 
 test('the mode button\'s word while the mode is pending sits in a disabled option at the head of the select, selected', () => {
@@ -101,10 +102,11 @@ test('the page loads the files in place, and chat.js wires them in', () => {
   assert.ok(at('claude-start-pills.js') > -1 && at('claude-start-pills.js') < at('chat.js'), 'the script before chat.js, which reads it');
   assert.ok(pageFiles.SCRIPTS.some((s) => s[1] === 'claude-start-pills.js'));
   assert.match(PAGE, /const SP = AGENT === 'Claude Code' && window\.ClaudeStartPills \? window\.ClaudeStartPills : null;/, 'a Claude Code page only');
-  assert.match(PAGE, /SP\.unsetName\(models\.list, models\.selection \|\| 'claude\/default', \{ pill: MN\.pillName, listed: listedName, unlisted: P\.modelLabel \}\)/,
+  assert.match(PAGE, /SP\.unsetName\(models\.list, models\.selection \|\| 'claude\/default', \{ pill: MN\.pillName, listed: \(m\) => m\.name, unlisted: \(id\) => MN\.fromId\(id, SP\.UNKNOWN\) \}\)/,
     'the model button names the pick, Default while the page has none, before a model runs');
   assert.match(PAGE, /const effort = loading \|\| \(unset && unset\.unknown\) \? null : effortNow\(\);/, 'no effort after an unknown model');
-  assert.match(PAGE, /if \(unset && unset\.unknown\) modelSel\.firstChild\.dataset\.modelUnknown = '';/, 'the unknown model marked for the sheet');
+  assert.match(PAGE, /const unknown = !loading && \(\(unset && unset\.unknown\) \|\| \(!!pill && !pill\.name\)\);/, 'an unknown model, also on an empty list');
+  assert.match(PAGE, /if \(unknown\) modelSel\.firstChild\.dataset\.modelUnknown = '';/, 'the unknown model marked for the sheet');
   assert.match(PAGE, /if \(id === 'mode' && SP && o\.pending === true\) \{ SP\.placeholder\(sel, document\);/, 'a pending mode shows the placeholder');
   assert.match(PAGE, /modePick\.toggleAttribute\('data-pending', pending\);/, 'the mode button marked while pending');
   assert.match(PAGE, /const drawn = pending \? 'default' : value;/, 'with Manual\'s icon, as the panel keeps it');

@@ -19,7 +19,7 @@
  *   long(at, n)   n turns of work, each a message, a reply with a list and code, and three calls with tens of lines of
  *                 output: some thousands of lines in the log
  *   writeRecent(home, cwd, now)  the conversations a new conversation's page lists as its latest (RECENT): each a
- *                 message and an answer in words of its own, all later than every other conversation of the folder both
+ *                 message in words of its own and an answer, all later than every other conversation of the folder both
  *                 by the time its file was last written and by the time of its newest record (Claude Code's panel lists
  *                 by the first, Agent Tower's page by the second); the newest is two seconds before `now` and each next
  *                 one a minute earlier, when the folder leaves room for that
@@ -265,7 +265,7 @@ function newerThanRecent(home, cwd, recent, now = Date.now()) {
    of its times (those of the last hour read), the newest two seconds before `now` and the others RECENT_APART apart, or
    closer together when the latest other conversation leaves less room before the newest (never less than RECENT_LEAST
    apart), and later than `after` too, a time by which conversations the folder has no transcript of may have been
-   active. Resolves to { ids, at, apart, latest, later }: their ids and times, how far apart they are, the latest time
+   active. Returns { ids, at, apart, latest, later }: their ids and times, how far apart they are, the latest time
    of any other conversation, and the ids of any other conversations later than the oldest of them, which there are only
    when the folder leaves no room. */
 function writeRecent(home, cwd, now = Date.now(), after = 0) {

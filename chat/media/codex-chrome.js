@@ -39,8 +39,8 @@
  *                  that model/list marks hidden, which the host sends ('cxChromeModel'), named by its name with its
  *                  own efforts in the row and no row of the list, as Codex's composer adds it to the list it names
  *                  models from (pillKnown, hiddenOption); a model Codex
- *                  does not have named by its own name, as config.toml or the conversation's record gives it, cut
- *                  short with an ellipsis where it is long and named whole on the hover (pillName), after Codex's
+ *                  does not have named by its id, cut short with an ellipsis where it is long and named whole on
+ *                  the hover (pillName), after Codex's
  *                  Custom, with the effort Codex runs the conversation with, which the host sends ('cxChromeEffort'),
  *                  after it ("openai.gpt-oss-120b-1:0 Light") and in the row; and the pill while the models load or,
  *                  after Codex's own asks again (modelRetries), could not be listed (modelPillState), with the bolt
@@ -94,7 +94,7 @@
   }
   /* The model pill's two words: the model, then the effort's name ('' without one). */
   const modelWords = (id, known, effort) => ({ model: modelShort(id, known), effort: effort ? effortName(effort) : '' });
-  /* The model as the conversation's model pill names it: a listed one as Codex's composer does (modelShort), and one
+  /* How the conversation's model pill names a model: a listed one as Codex's composer does (modelShort), and one
      Codex does not list by its own name, as config.toml or the conversation's record gives it, where Codex's composer
      says Custom: a model of another provider's (a Bedrock one, a gateway's) is then named, not one Custom among them. */
   const pillName = (id, known) => (known ? modelShort(id, known) : String(id || '').replace(/^codex\//, ''));
@@ -552,10 +552,10 @@
     return true;
   }
 
-  /* The message box's placeholder, as Codex's composer has it, while a turn works too, its box taking a follow-up then:
-     a conversation under way asks for a follow-up, or an agent tagged while its background agents show over the
-     message box (`agents`); a new one asks for anything, in the words of Codex's home page where that page stands in
-     the sidebar (`home`). */
+  /* The message box's placeholder, as Codex's composer has it, also while a turn works, when the box takes a
+     follow-up: a conversation under way asks for a follow-up, and also for an agent to tag while its background agents
+     show over the message box (`agents`); a new one asks for anything, in the words of Codex's home page where that
+     page stands in the sidebar (`home`). */
   function placeholderOf({ plan = false, goal = false, started = false, agents = false, home = false } = {}) {
     if (goal) return 'Describe your goal, define measurable outcomes for best results';
     if (plan) return 'Describe your task to generate a plan...';
@@ -576,14 +576,21 @@
     return typeof active.closest !== 'function' || !active.closest(TYPED_FIELD);
   }
   /* Whether an approval that has just come in takes the focus on its first answer, Allow once, so that Enter allows
-     it, as Codex's own page has its approval take it: from the message box too, whatever it holds, the words typed
-     there staying in it for after the approval, as Codex's page keeps them in its box; from what takes no typed text,
-     such as the page itself, the log or a button, or with nothing focused; not from another field the user may be
-     typing in (an input, a text box or an editable part, such as the Find in session bar's). `active` is the focused
-     element, `box` the message box. */
+     it, as on Codex's own page: from the message box too, whatever is typed there, which stays in the box for after
+     the approval; not from another field the user may be typing in, such as the Find in session bar's. */
   function approvalTakesFocus(active, box) {
     if (!active || active === box) return true;
     return typeof active.closest !== 'function' || !active.closest(TYPED_FIELD);
+  }
+  /* The bar's mark that an approval takes the message box's place (chat.js coverBox), as Codex's own page takes its box
+     away while an approval waits and puts it back as the approval is answered: codex-chrome.css hides the box and its
+     row of buttons meanwhile, with their contents and the caret kept. */
+  const APPROVAL_COVERS = 'data-cx-approval';
+  /* Whether approval `entry`, the one the page's keys answer (chat.js openPermission: the oldest still waiting, not
+     answered here, its card shown), takes the message box's place: while its card is open; folded to its title, it
+     leaves the box. Questions and the suggestion of Approve for me do not count as approvals here. */
+  function approvalCovers(entry) {
+    return !!entry && !!entry.el && !(entry.el.classList && entry.el.classList.contains('folded'));
   }
   /* The rule that ends the log's scrollbar over the bottom bar, `h` px tall, as Codex's page ends its scrollbar over its
      message box: the log runs down behind the bar (chat.css #log), so its track keeps clear of the bar's height. */
@@ -695,15 +702,15 @@
   }
   /*
    * Lays out the row under a message box wider than 400px, as Codex's composer footer keeps its controls on one line
-   * and gives up their words as it narrows. A row that does not fit on one line first gives up the words of Codex's
-   * own buttons (wordsOff), and only where it still does not fit with them all given up moves the information, Focus
-   * view and sound buttons, the context ring and the agent map's pill to a line of their own under it (codex-chrome.css
-   * data-cx-line), so that the buttons do not take another line, and the message box grow, as the page narrows or as
-   * the pill comes and goes. `fits(line, off)` lays the row out, with that second line when `line` is true and the
+   * by dropping their labels as it narrows. A row that does not fit first drops the labels of Codex's own buttons
+   * (wordsOff). Only if it still does not fit with all of them dropped do the information, Focus view and sound
+   * buttons, the context ring and the agent map's pill move to a line of their own under it (codex-chrome.css
+   * data-cx-line), so that the buttons do not wrap onto another line and grow the message box as the page narrows or
+   * as the pill comes and goes. `fits(line, off)` lays the row out, with that second line when `line` is true and the
    * labels in `off` hidden, and says whether the row fits.
    */
   function rowLayout(fits, shown = () => true) {
-    /* wordsOff asks first for the row as it is, which `whole` keeps. */
+    /* wordsOff first tries the row as it is. */
     let whole = null;
     const off = wordsOff((o) => { const ok = fits(false, o); if (whole === null) whole = ok; return ok; }, shown);
     if (whole) return { line: false, off: [] };
@@ -788,11 +795,15 @@
   const goalTipGap = (buttonTop, barTop) => (Number.isFinite(buttonTop) && Number.isFinite(barTop) ? Math.max(0, buttonTop - barTop) : 0) + GOAL_TIP_GAP;
   /* Esc on a running turn, as Codex's composer takes it: with nothing else for it to close, the first press arms the
      stop button for STOP_ARM_MS, which then shows "Esc" in place of its mark, and a second press within them stops the
-     turn; a held key does not stop it. 'arm', 'stop' (the page stops it, as chat.js's escapeAction does), 'hold' for a
-     repeat while armed, or '' when the key is not this one's to take. */
+     turn; a held key does not stop it. While an approval the page has answered waits for the host to say it is over
+     (`settling`), Esc does nothing, as on Codex's own page, whose keyboard is still on the answered card then. 'arm',
+     'stop' (the page stops it, as chat.js's escapeAction does), 'hold' for a repeat while armed and while settling, or
+     '' when the key is not this one's to take. */
   const STOP_ARM_MS = 2000;
-  function escapeStep({ key, repeat = false, composing = false, mods = false, running = false, stops = true, open = false, armed = false } = {}) {
-    if (key !== 'Escape' || composing || mods || !running || stops === false || open) return '';
+  function escapeStep({ key, repeat = false, composing = false, mods = false, running = false, stops = true, open = false, armed = false, settling = false } = {}) {
+    if (key !== 'Escape' || composing || mods || open) return '';
+    if (settling) return 'hold';
+    if (!running || stops === false) return '';
     if (!armed) return 'arm';
     return repeat ? 'hold' : 'stop';
   }
@@ -826,9 +837,7 @@
     mcp: 'MCP', plan: 'Plan mode', status: 'Status', new: 'New chat', review: 'Code review', reasoning: 'Reasoning', persistent: 'Persistent mode',
     approve: 'Approve', memories: 'Memories', fast: 'Fast', ultrafast: 'Ultrafast' });
   const slashTitle = (it) => (it && typeof it.name === 'string' && Object.prototype.hasOwnProperty.call(SLASH_TITLES, it.name) ? SLASH_TITLES[it.name] : '');
-  /* The icons of the slash menu's rows of Codex's own commands, which the page has none of its own for (its own
-     commands have the host's), as Codex's composer leads every row with one: Compact a ring, Init a file. Any other
-     such row is led by a blank as wide (chat.js), so that every row's name starts at the same place. */
+  /* Icons for the slash menu rows of Codex's own commands: a ring for Compact, a file for Init. */
   const SLASH_ICONS = Object.freeze({ compact: 'circle-large-outline', init: 'file' });
   const slashIcon = (it) => (it && !it.page && typeof it.name === 'string' && Object.prototype.hasOwnProperty.call(SLASH_ICONS, it.name) ? SLASH_ICONS[it.name] : '');
   /* Codex's id of a speed's row, which its slash menu scores the words on with the row's title: service-tier:<tier>,
@@ -867,8 +876,7 @@
   /* Whether Work locally shows: not over a conversation that has not started in a folder outside any git repository,
      as Codex's draws no such button there. */
   const whereShown = ({ started = false, git = true } = {}) => started || git;
-  /* Where the conversation's folder is as the page's HTML says it (body data-cx-where, src/host/codex-chrome.js whereOf):
-     { git } and, where the host could tell, { started }; null where the HTML says nothing. */
+  /* Where the conversation's folder is, from the page's HTML (body data-cx-where, src/host/codex-chrome.js whereOf). */
   function whereBoot(body) {
     let v = null;
     try { v = JSON.parse((body && body.dataset && body.dataset.cxWhere) || 'null'); } catch (_) { v = null; }
@@ -1801,17 +1809,32 @@
 
   /* ---------- the page ---------- */
 
+  /* What in `box` takes the keyboard's focus, in the order Tab goes through it: its buttons, links, fields and anything
+     else given a tab stop, but for what is disabled, out of the tab order or not drawn. */
+  const FOCUSABLE = 'button, a[href], [tabindex], input, select, textarea';
+  function focusables(box) {
+    if (!box || typeof box.querySelectorAll !== 'function') return [];
+    return [...box.querySelectorAll(FOCUSABLE)].filter((n) => !n.disabled && !(n.tabIndex < 0) && (typeof n.getClientRects !== 'function' || n.getClientRects().length > 0));
+  }
+  /* The modal dialogs: Esc goes to them before it can stop a turn (escapeTaken). */
+  const held = new Set();
+
   /*
    * The keys of a dialog over a Codex page while it is open, as Codex's dialogs take them: the focus stays among its
    * controls, Tab from the last going on to the first and Shift+Tab from the first back to the last, and Esc dismisses
-   * it wherever the focus is; a focus that comes to rest outside it some other way is brought back to the control
-   * that had it last. holdDialog(doc, box, { controls, dismiss }): `controls()` gives the dialog's controls in their
-   * order, `dismiss()` is run for Esc. Returns the function that lets the keys and the focus go, to run as it closes.
+   * it wherever the focus is; focus moved outside it some other way goes back to the control that had it last.
+   * holdDialog(doc, box, { controls, dismiss, modal }): `controls()` gives the dialog's controls in their order (by
+   * default what in `box` takes the focus, focusables), `dismiss()` is run for Esc. With `modal` false, as Codex's
+   * Share feedback dialog, which leaves the page under it usable, Tab, Shift+Tab and Esc are the dialog's only while
+   * the focus is in it, and the focus may leave it. Returns the function that lets the keys and the focus go, to run as
+   * it closes.
    */
-  function holdDialog(doc, box, { controls, dismiss }) {
+  function holdDialog(doc, box, { controls, dismiss, modal = true } = {}) {
+    if (!doc || typeof doc.addEventListener !== 'function') return () => {};
     let last = null;
-    const usable = () => (typeof controls === 'function' ? controls() : []).filter((c) => c && !c.disabled && !c.hidden && c.isConnected !== false);
+    const usable = () => (typeof controls === 'function' ? controls() : focusables(box)).filter((c) => c && !c.disabled && !c.hidden && c.isConnected !== false);
     const onKey = (e) => {
+      if (!modal && !(doc.activeElement && box.contains(doc.activeElement))) return;
       if (e.key === 'Escape' && !e.isComposing) {
         e.preventDefault();
         e.stopPropagation();
@@ -1834,13 +1857,18 @@
       if (back) back.focus();
     };
     doc.addEventListener('keydown', onKey, true);
-    doc.addEventListener('focusin', onIn, true);
+    if (modal) {
+      doc.addEventListener('focusin', onIn, true);
+      held.add(box);
+    }
     return () => {
+      held.delete(box);
       if (typeof doc.removeEventListener !== 'function') return;
       doc.removeEventListener('keydown', onKey, true);
       doc.removeEventListener('focusin', onIn, true);
     };
   }
+  const dialogHeld = () => held.size > 0;
 
   function create(deps) {
     const { api, el, icon } = deps;
@@ -2118,8 +2146,8 @@
     }
 
     /* The log's scrollbar ends over the bottom bar (trackFootRule), given the bar's height each time chat.js lays the bar
-       out (floatH): the rule is in a sheet of the page's own, so that a change of the height draws the log's scrollbar
-       again and nothing in the log, as a custom property on the log, inherited by every row, would. */
+       out (floatH): a change of the height redraws only the log's scrollbar; a custom property set on the log would be
+       inherited by every row and redraw them all. */
     let trackSheet = null;
     let trackH = -1;
     function trackFoot(h) {
@@ -2155,9 +2183,9 @@
     const titleBtn = el('button', 'cx-head-title');
     titleBtn.type = 'button';
     titleBtn.setAttribute('aria-haspopup', 'dialog');
-    /* The conversation's title goes in a box of its own in the button, which ends it with an ellipsis where it is cut,
-       as Codex's header cuts it: the button lays out a row (a sub-agent's dot and name), and words put straight in it
-       would be cut mid-letter with none (codex-chrome.css .cx-head-words). */
+    /* The conversation's title goes in a box of its own inside the button, so that a title too long to fit ends with an
+       ellipsis, as in Codex's header: the button lays out a row (a sub-agent's dot and name), and words put straight in
+       it would be cut mid-letter, with no ellipsis. */
     const titleWordsEl = el('span', 'cx-head-words');
     const acts = el('div', 'cx-head-acts');
     /* Each button with its hover and its name for a screen reader (HEAD_WORDS); no hover while its menu is open, as on
@@ -2400,9 +2428,8 @@
     });
     where.append(whereBtn);
     if (deps.form && deps.form.parentNode) deps.form.parentNode.insertBefore(where, deps.form);
-    /* Where the conversation's folder is, from the page's HTML (whereBoot) and, once the page has loaded, from the
-       host's 'cxChromeWhere' { git, branch, started }: whether the folder is in a git repository, the branch checked
-       out there, and whether the conversation has started (null where the host does not say). */
+    /* `whereNow`: whether the folder is in a git repository, the branch checked out there, and whether the conversation
+       has started (null where the host does not say). */
     const boot = whereBoot(document.body);
     let whereNow = { git: boot ? boot.git : true, branch: '', started: boot && 'started' in boot ? boot.started : null };
     const started = () => (typeof deps.items === 'function' ? deps.items() : []).some((it) => it && it.kind === 'user');
@@ -2418,10 +2445,9 @@
       if (!shown && !known && !where.hidden) return;
       where.hidden = !shown;
     }
-    /* With where the folder is in the page's HTML (whereBoot), the page draws from its first frame what it will keep: a
-       new conversation's page has no header of Codex's own (paintTitle) and, outside git, no Work locally row; an
-       opened one keeps the row. Neither waits for the host's word or the page's first state, which can come after the
-       page's first frames. */
+    /* A new conversation's page has no header of Codex's own (paintTitle) and, outside git, no Work locally row; an
+       opened one keeps the row. Neither the header nor the row waits for the host's word or the page's first state,
+       either of which can come after the first frames. */
     if (boot) {
       if (boot.started === false) paintTitle();
       paintWhere();
@@ -2734,8 +2760,16 @@
         }
       };
       let queued = false;
+      /* While an approval takes the message box's place (APPROVAL_COVERS) the row is out of the page, of no width. It
+         is not laid out meanwhile: that would mark it for no room at all, and those marks, a line too many, would
+         show for a frame when the box returns. Its marks are still right if it returns at the same width; a change it
+         missed meanwhile is laid out on its return, before that frame is drawn. */
+      const outOfPage = () => row.getClientRects().length === 0;
+      let missed = false;
       const fitWords = () => {
         queued = false;
+        if (outOfPage()) { missed = true; return; }
+        missed = false;
         mark([]);
         markLine(false);
         if (getComputedStyle(row, '::before').content !== 'none') return;
@@ -2780,7 +2814,13 @@
         (window.requestAnimationFrame || ((f) => setTimeout(f, 16)))(fitWords);
       };
       let width = -1;
-      if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (row.clientWidth !== width) { width = row.clientWidth; later(); } }).observe(row);
+      if (typeof ResizeObserver === 'function') {
+        new ResizeObserver(() => {
+          if (outOfPage() || (row.clientWidth === width && !missed)) return;
+          width = row.clientWidth;
+          if (missed) fitWords(); else later();
+        }).observe(row);
+      }
       /* On a resize the row is laid out for its new width at once. The resize event comes before the frame is laid out,
          while the observer above hears of the new width only after a frame has been laid out with the old width's
          marks, and that frame would be drawn with a part squeezed or a line too many. */
@@ -2839,8 +2879,6 @@
       const name = btn.querySelector('.model-name');
       const eff = btn.querySelector('.model-effort');
       if (name) name.textContent = w.model;
-      /* A model Codex does not list is named by its own name, cut short where it is long (codex-chrome.css), and the
-         hover names it whole (modelTip). */
       pillOwn = shown ? '' : w.model;
       if (name && pillOwn && name.dataset.cxOwn === undefined) name.dataset.cxOwn = '';
       if (name && !pillOwn && name.dataset.cxOwn !== undefined) delete name.dataset.cxOwn;
@@ -2874,8 +2912,6 @@
        the first time its popup opens, the model and effort were then no pair of the set (null until then). */
     let defaults = { set: [], model: '', effort: '', names: {} };
     let picked = null;
-    /* The effort the pill names, as last painted; and the name of the model it names, as painted, where Codex does not
-       list it ('' for a listed one), which its hover gives whole. */
     let pillEffort = '';
     let pillOwn = '';
     const modelNow = () => { const m = $('model'); return m ? m.dataset.current || '' : ''; };
@@ -3243,7 +3279,6 @@
      * The Full access dialog, in the Share feedback dialog's box (codex-composer.css) over the dimmed page; a Cyber
      * model's has its own title and a red line. The host's 'cxChromeFullAccess' opens it. Confirm answers yes
      * ('fullAccessAnswer'); Cancel, Esc and a click beside it answer no, and the focus goes back to the approval mode.
-     * While it is open Tab and Shift+Tab go round Learn more, Cancel and Confirm (holdDialog).
      */
     let fullAccess = null;
     function askFullAccess(m) {
@@ -3252,7 +3287,6 @@
       if (fullAccess) fullAccess.close(false);
       if (!W || !id) { if (id) api.postMessage({ type: 'fullAccessAnswer', id, ok: false }); return; }
       const cyber = m.cyber === true;
-      /* Asked from the message box (Shift+Tab there, chat.js stepMode), the box has the focus again once it is answered. */
       const from = document.activeElement;
       const fromBox = !!from && from.id === 'input';
       closePop(false);
@@ -3310,7 +3344,7 @@
       ok.addEventListener('click', () => handle.close(true));
       cover.addEventListener('mousedown', (e) => { if (e.target === cover) handle.close(false); });
       document.body.append(cover);
-      /* As in Codex, Learn more has the focus when the dialog opens, and the focus stays in the dialog until it closes. */
+      /* As in Codex, the dialog opens with the focus on Learn more and holds it until it closes. */
       learn.focus();
       release = holdDialog(document, d, { controls: () => [learn, cancel, ok], dismiss: () => handle.close(false) });
     }
@@ -3346,11 +3380,18 @@
         box.append(title, body, row);
         cover.append(box);
         document.body.append(cover);
-        turnBox = { cover, box, title, body, close, back: null };
-        const shut = () => { cover.hidden = true; const b = turnBox.back; turnBox.back = null; if (b && b.isConnected) b.focus({ preventScroll: true }); };
+        turnBox = { cover, box, title, body, close, back: null, release: null };
+        const shut = () => {
+          if (turnBox.release) turnBox.release();
+          turnBox.release = null;
+          cover.hidden = true;
+          const b = turnBox.back;
+          turnBox.back = null;
+          if (b && b.isConnected) b.focus({ preventScroll: true });
+        };
+        turnBox.shut = shut;
         close.addEventListener('click', shut);
         cover.addEventListener('mousedown', (e) => { if (e.target === cover) shut(); });
-        window.addEventListener('keydown', (e) => { if (!cover.hidden && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); shut(); } }, true);
       }
       const words = kind === 'autoReview' ? 'Auto-review stats' : 'Memories cited';
       turnBox.title.textContent = words;
@@ -3383,6 +3424,8 @@
       turnBox.back = back || null;
       turnBox.cover.hidden = false;
       turnBox.close.focus();
+      if (turnBox.release) turnBox.release();
+      turnBox.release = holdDialog(document, turnBox.box, { dismiss: turnBox.shut });
     }
     /* Before the … of each reply whose turn's auto-review rejected any, its own Auto-review stats button, as on Codex's
        page; the reply is found by its item's id (chat.js marks each reply with it), its turn by the item. */
@@ -3449,20 +3492,28 @@
 
     /* ---- Esc on a running turn (escapeStep) ---- */
     /* Registered after the popups' own listeners, which take Esc first while one is open. chat.js stops the turn on the
-       press this lets through; with agentTower.chat.escapeStops off it does not, and nothing is armed. A request waiting
-       for an answer leaves Esc to chat.js too, as Codex's approval surface keeps Esc from stopping the turn. */
+       press this lets through; with agentTower.chat.escapeStops off it does not, and nothing is armed. Whether a turn
+       runs is chat.js's (deps.busy), not whether the stop button shows: while words or files are in the box it does
+       not, as on Codex's own page, whose Esc still stops the turn then, the first press arming it with nothing shown. A request waiting
+       for an answer leaves Esc to chat.js too, as Codex's approval surface keeps Esc from stopping the turn. An approval
+       this page has answered (deps.answered) waits for no answer, though the host has not said yet that it is over:
+       an Esc pressed then, right after the one that declined it, does nothing (escapeStep's `settling`), and once the
+       host has said so it arms the stop as on any running turn, as on Codex's own page; it no longer goes on to
+       chat.js, which finds no request open and would stop the turn. */
     const stopBtn = $('stop');
     let stopArmed = 0;
     let escStops = true;
     window.addEventListener('message', (ev) => { const m = ev && ev.data; if (m && m.type === 'composer') escStops = m.escapeStops !== false; });
     const disarm = () => { clearTimeout(stopArmed); stopArmed = 0; if (stopBtn) stopBtn.classList.remove('cx-stop-armed'); };
+    const answered = (it) => it.kind === 'permission' && typeof deps.answered === 'function' && deps.answered(it) === true;
+    const settling = () => (typeof deps.items === 'function' ? deps.items() || [] : []).some((it) => it && !it.decision && answered(it));
     const escapeTaken = () => {
-      if (pop) return true;
+      if (pop || dialogHeld()) return true;
       for (const id of ['menu', 'modelMenu', 'infoBox', 'subMenu', 'ctxBox', 'outline', 'implementAsk']) { const n = $(id); if (n && !n.hidden) return true; }
       const bg = $('background');
       if (bg && bg.open) return true;
       const items = typeof deps.items === 'function' ? deps.items() || [] : [];
-      if (items.some((it) => it && (it.kind === 'permission' || it.kind === 'question') && !it.decision)) return true;
+      if (items.some((it) => it && (it.kind === 'permission' || it.kind === 'question') && !it.decision && !answered(it))) return true;
       const a = document.activeElement;
       return !!(a && a !== document.body && a !== $('input') && typeof a.closest === 'function' && a.closest('[role="dialog"], [role="menu"], [role="listbox"], [role="alertdialog"]'));
     };
@@ -3470,7 +3521,8 @@
       document.addEventListener('keydown', (e) => {
         if (e.defaultPrevented) return;
         const step = escapeStep({ key: e.key, repeat: e.repeat, composing: e.isComposing, mods: e.ctrlKey || e.metaKey || e.altKey,
-          running: !stopBtn.hidden && !stopBtn.disabled, stops: escStops, open: e.key === 'Escape' && escapeTaken(), armed: !!stopArmed });
+          running: typeof deps.busy === 'function' && deps.busy() === true, stops: escStops, open: e.key === 'Escape' && escapeTaken(), armed: !!stopArmed,
+          settling: e.key === 'Escape' && settling() });
         if (step === 'stop') { disarm(); return; }
         if (!step) return;
         e.preventDefault();
@@ -3505,11 +3557,11 @@
   return { ...HEADER_PARTS, PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, EXPERIMENT_PREFIX, pickerPlace, pickerStep, TYPE_MS, pickerMatch, pickerHead, pickerHeadPlain, USAGE_WORDS, USAGE_MS, usageNote, pickerShell, CHEVRON_MARK, CHECK_MARK, CHECK_IMAGE,
     POWER_WORDS, SAID_NAMES, saidName, powerSaid, LIST_SAID, MODEL_STATE_WORDS, RETRY_MARK, MODEL_RETRY_MS, modelRetries, modelPillState, SPEED_WORDS, BOLT_MARK, BOLT_FILLED, ULTRA_MARK, FAST_PILL_MARK, tierMark, speedKind, speedShape, speedControl, speedMenuLeft, PULL, DRAG_SLOP, WHEEL_NOTCH, WHEEL_GAP_MS, KEEP_WORDS, stopAt, wheelTurn, pickerDrag,
     EFFORT_NAMES, effortName, shortName, modelShort, modelWords, pillName, pillWords, pillKnown, hiddenOf, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, hiddenOption, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
-    placeholderOf, askTakesFocus, approvalTakesFocus, TYPED_FIELD, trackFootRule, agentsShown, approvalRows, approvalWord, modeButtonMark, TICK_MARK, REASONING_TICK, LOCAL_MARK, BRAIN_MARK, FULL_ACCESS_LEARN, FULL_ACCESS_MARKS, fullAccessWords, WORDS_GIVE_WAY, wordsOff, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
+    placeholderOf, askTakesFocus, approvalTakesFocus, APPROVAL_COVERS, approvalCovers, TYPED_FIELD, trackFootRule, agentsShown, approvalRows, approvalWord, modeButtonMark, TICK_MARK, REASONING_TICK, LOCAL_MARK, BRAIN_MARK, FULL_ACCESS_LEARN, FULL_ACCESS_MARKS, fullAccessWords, WORDS_GIVE_WAY, wordsOff, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
     IDE_MARK, PLAN_MARK, GOAL_MARK, swapMark, SLASH_HOVER,
     MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, GOAL_TIP_GAP, goalTipGap, STOP_ARM_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle, SLASH_ICONS, slashIcon, slashIdOf,
     recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, whereBoot, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,
     rowLayout,
     ROW_KEEP, ringShareWords, heardAgents,
-    FOCUS_KEYS, keyboardFocus, holdDialog, create };
+    FOCUS_KEYS, keyboardFocus, holdDialog, focusables, dialogHeld, create };
 }));

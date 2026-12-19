@@ -27,7 +27,8 @@
  *                        optional, as relay.js takes them
  *   arrivedAt(key)       optional: when the latest message a supervisor sent reached that conversation, or 0
  *                        (typed.js createLastTyped)
- *   limits()             optional: the pairs of conversations refused a message at their limit, as notices.js takes them
+ *   limits()             optional: the refusal records of conversation pairs at their message limit
+ *                        (src/messages.js limitNotices()), as notices.js takes them
  *   pid, now(), log(line)
  *
  * The panel's actions (tick, setSwitch, selectAll, clear, leadFromHere, untickClosed) are those the user takes in the

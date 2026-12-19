@@ -8,8 +8,8 @@
  * resolve, is reopened under a resource that has its conversation's title before its page is made: a tab of the same
  * conversation opens in the same group and place, pinned or a preview and sticky as it was, in front of its group, the
  * focus where it was, and the old one closes. Each tab is looked at the first time it is resolved; one whose resource
- * carries the title already, whose title is not known or that has no tab is left to get its page, and so is one the new
- * tab did not open for.
+ * carries the title already, whose title is not known or whose resource has no tab is left to get its page, and so is
+ * one the new tab did not open for.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -136,6 +136,6 @@ test('a restored tab takes the title the window knows, or the title in the recor
   assert.equal(titleFor('Port the parser', 'Older name'), 'Port the parser');
   assert.equal(titleFor('New conversation', 'Port the parser'), 'Port the parser', 'a list read before the conversation\'s own title says New conversation');
   assert.equal(titleFor('', 'Port the parser'), 'Port the parser');
-  assert.equal(titleFor('', 'New conversation'), '', 'when the record also says New conversation, there is no title');
+  assert.equal(titleFor('', 'New conversation'), '', 'when the window knows no title and the record says New conversation, there is none');
   assert.equal(titleFor('', ''), '');
 });

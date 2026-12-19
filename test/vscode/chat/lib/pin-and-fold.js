@@ -25,8 +25,8 @@
  *                session: each time the message is opened, without scrolling inside its fold, and the words show in the
  *                log, on a Claude Code or OpenCode page clear of the pin; Show less folds it again from its first line,
  *                for good as the log scrolls. VS Code's find box, which a page shows only where its own find is off,
- *                scrolls the log to a match past the fold but neither the fold nor the box: the message stays folded,
- *                its fold not scrolled inside
+ *                scrolls the log to a match past the fold but neither the fold nor the message's box: the message
+ *                stays folded, its fold not scrolled inside
  *   PF4 corners  (all three) with a message pinned, in Dark Modern and Default High Contrast, the log and its rows dyed
  *                magenta: no magenta shows in the strip between the log's top and the pin or past the pin's round
  *                corners inside its box, so no row scrolling under it shows there; none either beside the pin, from

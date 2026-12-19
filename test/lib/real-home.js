@@ -62,12 +62,16 @@ function isolate(env = process.env) {
    machine (src/agent-host/dirs.js), which the user's own host goes on writing while a suite runs, as a runner adds to its
    output. The hosts a test starts keep theirs in its own home folder, which isolate() moves HOME to. */
 const RUNNING = 'run';
+/* Also left out: the folders of ~/.agent-tower/engines, where each engine keeps its state (src/engines/data-dir.js):
+   the user's own host and windows go on writing them while a suite runs, as Claude's titles, background launches and
+   reply figures. The engines the tests start keep theirs under the test's home folder. */
+const ENGINES = 'engines';
 /* Also left out: hooks/pythons, where an installed work plan plugin's hooks record the Python they found
    (shared/plugin/hooks/plan_common.py PYTHONS); the user's own conversations write there while a suite runs. */
 const FOUND_PYTHONS = (rel, name) => name === 'pythons' && /(^|\/)hooks$/.test(rel);
 
 /* What the real home folder (`home`, the account's unless given) holds that Agent Tower or its tests write: every file
-   under ~/.agent-tower but for RUNNING with its size and time, and the work plan plugins' entries in Claude Code's
+   under ~/.agent-tower but for RUNNING and ENGINES with its size and time, and the work plan plugins' entries in Claude Code's
    settings and record of installed plugins. */
 function snapshot(home = realHome()) {
   if (!home) return null;
@@ -77,7 +81,7 @@ function snapshot(home = realHome()) {
     try { names = fs.readdirSync(dir, { withFileTypes: true }); } catch (_) { return; }
     for (const d of names) {
       const r = rel ? `${rel}/${d.name}` : d.name;
-      if (d.isDirectory() && ((!rel && d.name === RUNNING) || FOUND_PYTHONS(rel, d.name))) continue;
+      if (d.isDirectory() && ((!rel && (d.name === RUNNING || d.name === ENGINES)) || FOUND_PYTHONS(rel, d.name))) continue;
       if (d.isDirectory()) walk(path.join(dir, d.name), r);
       else { try { const s = fs.statSync(path.join(dir, d.name)); files[r] = `${s.size}:${s.mtimeMs}`; } catch (_) { /* gone */ } }
     }

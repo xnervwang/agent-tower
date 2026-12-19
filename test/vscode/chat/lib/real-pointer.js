@@ -4,18 +4,17 @@
 
 'use strict';
 /*
- * The window's own pointer, moved by the X server as a person's mouse moves it, for the Linux window steps of
- * test/vscode/chat/run.js that need what the page hears from a real pointer. Playwright's moves are handed to the frame
+ * The window's own pointer, moved by the X server like a real mouse, for the Linux window steps of
+ * test/vscode/chat/run.js that need the events a real pointer gives the page. Playwright's moves are handed to the frame
  * under the point alone, so a chat page, a frame of its own, is never told that the pointer has left it
- * (lib/pointer-away.js); a move of the X server's pointer reaches VS Code as a person's does, and the frame it leaves
- * hears it go. python3 moves it with Xlib's XWarpPointer (libX11, which VS Code's Electron needs), on the display that
- * xvfb-run gave the window.
+ * (lib/pointer-away.js), while the frame the X server's pointer leaves is told that it left. python3 moves that pointer
+ * with Xlib's XWarpPointer (libX11, which VS Code's Electron needs), on the display that xvfb-run gave the window.
  *
- *   realPointer(page, call, until)   for workbench page `page`, whose extension host `call` runs code in, resolves with
+ *   realPointer(page, call, until)   for workbench page `page` (`call` runs code in its extension host), resolves with
  *                                    { moveTo(x, y) }, which puts the pointer on CSS pixel (x, y) of the page and
- *                                    resolves once it is there, or with { why } where it cannot: not Linux, no
- *                                    display, python3 or Xlib missing, or the window not seeing the pointer where it
- *                                    was put.
+ *                                    resolves once the pointer is there. Where the pointer cannot be moved it
+ *                                    resolves with { why }: not Linux, no display, python3 or Xlib missing, no status
+ *                                    bar to find the window by, or the window not seeing the pointer where it was put.
  */
 const { spawnSync } = require('child_process');
 
@@ -36,7 +35,7 @@ const WARP = [
   'x.XCloseDisplay(d)',
 ].join('\n');
 
-/* In the workbench page: the last pointer move it saw, [clientX, clientY], kept from now on. */
+/* In the workbench page: from now on, keeps the last pointer move it sees as [clientX, clientY]. */
 function watchMoves() {
   if (!window.__realPointerWatch) {
     window.__realPointerWatch = true;

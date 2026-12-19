@@ -23,6 +23,11 @@
  *              opens; then searches with Grep and waits for gate `substeps-2`; then runs SUBSTEPS.last, a command with
  *              no description, and waits for gate `substeps-3`; then it hands back SUBSTEPS.report and the turn ends
  *              with SUBSTEPS.closing. Each of its calls is done but the running one while the gate after it is shut.
+ *   bgbutton   the model runs BGBUTTON.command, a long command, and starts a subagent (BGBUTTON.agent), both in the
+ *              foreground, in one answer; the subagent says BGBUTTON.first and is a task of the program's at once, as
+ *              the program reports a subagent run in the foreground; the command becomes one once gate `bgbutton-0`
+ *              opens, as the program reports a command after it has run for a few seconds; once gate `bgbutton-1`
+ *              opens both end, and the turn ends with BGBUTTON.closing
  * Each gate is a file in the folder T7_BG_GATES names (t7-bg-kit.js gate()).
  */
 const path = require('path');
@@ -71,7 +76,19 @@ const SUBSTEPS = Object.freeze({
   gates: Object.freeze(['substeps-0', 'substeps-1', 'substeps-2', 'substeps-3']),
 });
 
-/* Whether an interrupt request came since the stoppable turn began, and the function that lets it go on. */
+/* The words, calls and gates of the bgbutton turn. */
+const BGBUTTON = Object.freeze({
+  opening: 'I will run the integration tests and ask a helper to look over the docs meanwhile.',
+  command: Object.freeze({ command: 'npm run test:integration -- --runInBand', description: 'Run the integration tests' }),
+  agent: Object.freeze({ description: 'Look over the docs', prompt: 'Look over the docs and report what is out of date.', subagent_type: 'general-purpose' }),
+  first: 'Reading the docs first.',
+  output: '96 passing (3m 12s)',
+  report: 'The docs are up to date.',
+  closing: 'The integration tests pass and the docs are up to date.',
+  gates: Object.freeze(['bgbutton-0', 'bgbutton-1']),
+});
+
+/* stopNow: whether an interrupt request came since the stoppable turn began; wake: what lets that turn go on. */
 let stopNow = false;
 let wake = null;
 function interrupted() {
@@ -81,7 +98,7 @@ function interrupted() {
   if (w) w();
 }
 
-/* One answer of the model, its text streamed a few words at a time. */
+/* One message of the model, sent a few words at a time. */
 async function slowAnswer(ctx, text) {
   const msgId = ctx.id('msg');
   const stream = (event) => ctx.out({ type: 'stream_event', event, parent_tool_use_id: null, api_message_id: msgId, ...ctx.base() });
@@ -171,10 +188,30 @@ async function play(ctx, words) {
       totalDurationMs: 4000, totalTokens: 3000, totalToolUseCount: 6 });
     ctx.answer([{ type: 'text', text: S.closing }], 'end_turn');
     ctx.end(S.closing);
+  } else if (what === 'bgbutton') {
+    const B = BGBUTTON;
+    const bash = ctx.id('toolu');
+    const agent = ctx.id('toolu');
+    const bashTask = ctx.id('task');
+    const agentTask = ctx.id('task');
+    ctx.answer([{ type: 'text', text: B.opening }, { type: 'tool_use', id: bash, name: 'Bash', input: B.command }, { type: 'tool_use', id: agent, name: 'Agent', input: B.agent }], 'tool_use');
+    kit.sys(ctx, 'task_started', { task_id: agentTask, tool_use_id: agent, task_type: 'local_agent', is_backgrounded: false, description: B.agent.description });
+    ctx.answer([{ type: 'text', text: B.first }], 'tool_use', agent);
+    await kit.gate(B.gates[0]);
+    kit.sys(ctx, 'task_started', { task_id: bashTask, tool_use_id: bash, task_type: 'local_bash', is_backgrounded: false, description: B.command.description });
+    await kit.gate(B.gates[1]);
+    kit.sys(ctx, 'task_updated', { task_id: bashTask, patch: { status: 'completed', end_time: Date.now() } });
+    ctx.result(bash, B.output, { stdout: B.output, stderr: '', interrupted: false, isImage: false });
+    ctx.answer([{ type: 'text', text: B.report }], 'end_turn', agent);
+    kit.sys(ctx, 'task_updated', { task_id: agentTask, patch: { status: 'completed', end_time: Date.now() } });
+    ctx.result(agent, [{ type: 'text', text: B.report }], { status: 'completed', prompt: B.agent.prompt, agentId: agentTask, content: [{ type: 'text', text: B.report }],
+      totalDurationMs: 4000, totalTokens: 3000, totalToolUseCount: 0 });
+    ctx.answer([{ type: 'text', text: B.closing }], 'end_turn');
+    ctx.end(B.closing);
   } else {
     for (const p of PARAGRAPHS) await slowAnswer(ctx, p);
     ctx.end(PARAGRAPHS[PARAGRAPHS.length - 1]);
   }
 }
 
-module.exports = { play, interrupted, SUMMARY, TODOS, TODOS_NEXT, PARAGRAPHS, STOPPABLE, STOPPED, INTERRUPT, SUBSTEPS };
+module.exports = { play, interrupted, SUMMARY, TODOS, TODOS_NEXT, PARAGRAPHS, STOPPABLE, STOPPED, INTERRUPT, SUBSTEPS, BGBUTTON };

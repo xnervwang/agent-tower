@@ -75,6 +75,12 @@ const WATCH_MS = 5000;
 const COMMANDS = Object.freeze({ install: 'agentTower.chat.installClaudeWorkPlanPlugin', stop: 'agentTower.chat.stopLoadingClaudeWorkPlanPlugin' });
 const STOP_ASK = 'Stop Claude Code loading the work plan plugin? This edits Claude Code\'s own settings, and saves the skill descriptions it loads in every conversation. Your plans are left as they are.';
 const STOP_YES = 'Stop loading it';
+/* What the window says once it has disabled copies of the work plan plugin that no installed extension keeps (`dropped`,
+   their plugin refs), and the notice's button: VS Code shows a notification with a button whole, and one with none as
+   a single line cut at its width, and this one is longer than a line. There is nothing to choose, so the button is OK. */
+const strayText = (dropped) => `Agent Tower disabled ${dropped.join(' and ')} in Claude Code, since no installed extension keeps `
+  + `${dropped.length === 1 ? 'that work plan plugin' : 'those work plan plugins'} up to date. Claude Code conversations started from now on load Agent Tower's instead.`;
+const STRAY_OK = 'OK';
 
 /*
  * deps:
@@ -124,7 +130,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
   }
   /* What a notice has said in this window, so that each is said once. */
   const told = new Set();
-  const tellOnce = (key, text) => { if (told.has(key)) return; told.add(key); noticeTime.info(vscode, text); };
+  const tellOnce = (key, text, ...buttons) => { if (told.has(key)) return; told.add(key); noticeTime.info(vscode, text, ...buttons); };
 
   function runs(id) {
     const key = KEYS[id];
@@ -183,7 +189,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
       const strays = await plan.dropStrays({ claude: program(), env, config, installed: isInstalled });
       if (strays.dropped.length) {
         log(`Claude Code work plan: ${strays.dropped.join(' and ')}, which no installed extension keeps, disabled in Claude Code`);
-        tellOnce(`strays:${strays.dropped.join(',')}`, `Claude Code was loading ${strays.dropped.join(' and ')}, a work plan plugin no installed extension keeps up to date. It is disabled, and Agent Tower's work plan plugin is loaded instead in the Claude Code conversations started from now on.`);
+        tellOnce(`strays:${strays.dropped.join(',')}`, strayText(strays.dropped), STRAY_OK);
       }
       for (const l of strays.left) log(`Claude Code work plan: disabling ${l.ref} failed: ${l.said}`);
       const reg = await plan.register({ claude: program(), env, config, home, python });
@@ -314,4 +320,4 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
   };
 }
 
-module.exports = { createClaudeWorkPlan, KEYS, OWN_SWITCHES, EVERY_MS, SOON_MS, WATCH_MS, COMMANDS };
+module.exports = { createClaudeWorkPlan, KEYS, OWN_SWITCHES, EVERY_MS, SOON_MS, WATCH_MS, COMMANDS, strayText, STRAY_OK };

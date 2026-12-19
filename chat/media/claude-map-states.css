@@ -14,10 +14,10 @@ body:not([data-agent="Codex"]) .msg [data-command-name] {
   font: 600 calc(var(--vscode-chat-font-size, 13px) * .9) / 1 var(--vscode-editor-font-family, monospace);
 }
 
-/* What runs in the map is marked in the tab marks' green, and the conversation's own row ringed in it while only work
-   it started runs (claude-map-states.js meDot), 12px across as the 7px dot is drawn at 12/7 of its size, the ring 3px
-   wide, as on the Claude Code panel's new look. The ring is a shadow, not a border: a border's width is cut to whole
-   pixels before the dot is scaled, which would leave it 1px. */
+/* What runs in the map is marked in the tab marks' green, and the conversation's own row ringed in it once its turn
+   has ended and only work it started runs (claude-map-states.js meDot), 12px across as the 7px dot is drawn at 12/7 of
+   its size, the ring 3px wide, as on the Claude Code panel's new look. The ring is a shadow, not a border: a border's
+   width is cut to whole pixels before the dot is scaled, which would leave it 1px. */
 body[data-agent="Claude Code"]:not(.vscode-high-contrast) .map-dialog,
 body.vscode-high-contrast[data-agent="Claude Code"] .map-dialog,
 body.vscode-high-contrast-light[data-agent="Claude Code"] .map-dialog {
@@ -40,6 +40,13 @@ body:not([data-agent="Codex"]) .map-top > .map-dot.dot-background {
   box-shadow: inset 0 0 0 calc(3px / 1.71429) #22c55e;
   opacity: 1;
   scale: 1.71429;
+}
+
+/* A wait for you, on the pill and on any dot of the map (the conversation's own row, a subagent's, a count in the
+   conversation's details), in the tab marks' fixed red, the same in every theme, as on a Codex page. */
+body[data-agent="Claude Code"] #background[data-dot="waiting"] > summary::before,
+body[data-agent="Claude Code"] .map-dot.dot-waiting {
+  background: #ef4444;
 }
 
 /* The pill's dot once nothing runs and only work that ended is left, as the Claude Code panel's new look draws its idle

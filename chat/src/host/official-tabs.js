@@ -22,7 +22,7 @@
  * Code's processes to end, is finished at the next start. A tab whose conversation has no record, such as a Claude Code
  * tab no message was sent in, has nothing to open here: a new conversation of its agent opens in its group instead
  * (`hasRecord`, `openNew`). A Codex tab of a new chat names no conversation, and its resource stays the same once a
- * message starts one in it, so it is not one of these: it stays where it is, as any tab no conversation is found for.
+ * message starts one in it, so it is not one of these and stays where it is.
  *
  * A Claude Code panel tab names no conversation, so the conversations are those of the processes Claude Code's panel
  * started in this extension host (entrypoint claude-vscode, a descendant of this process), matched to the tabs by
@@ -36,10 +36,9 @@ const ASKED = 'officialTabs.offered';
 const OLD_SEEN = 'officialTabs.oldExtensionsSeen';
 /* Workspace state: a build that keeps OLD_SEEN has started in this workspace (BUILD_MARK). */
 const MARK = 'officialTabs.keptBy';
-/* Workspace state: the conversations a move has closed the tabs of and not opened here yet, [{ session, viewColumn,
-   engine, label }]. A window reloaded in the seconds a move waits for Claude Code's processes to end, as one is when the
-   user follows the notice to reload after uninstalling an extension, would otherwise leave them open nowhere: the next
-   start opens them (resume()). */
+/* Workspace state: the conversations whose tabs a move has closed but which it has not opened here yet, [{ session,
+   viewColumn, engine, label }]. When a reload cuts a move short while it waits for Claude Code's processes to end, as
+   the reload VS Code's notice asks for after uninstalling an extension can, the next start opens them (resume()). */
 const PENDING = 'officialTabs.pending';
 const BUILD_MARK = 2;
 const noticeTime = require('../shared/notice-time');
@@ -56,9 +55,9 @@ const FOUND_WAIT_MS = 45000;
 const COMMAND_WAIT_MS = 5000;
 /* What the command says with no Claude Code or Codex conversation tab in the window. */
 const NONE = 'There is nothing to move: no conversation is open in Claude Code\'s panel or Codex\'s page in this window.';
-/* The button of that notice and of the one naming the tabs left where they were (missedText). A notification with a
-   button is shown whole, where VS Code draws one with none as a single line cut at its width, and both say more than
-   one line holds. */
+/* The button of that notice and of the notice that lists the tabs left where they were (missedText). A notification
+   with a button is shown whole, where VS Code draws one with none as a single line cut at its width, and both say more
+   than one line holds. */
 const OK = 'OK';
 
 /* The conversation a Codex editor's resource names: the last part of openai-codex://route/<kind>/<id>, else ''. */
@@ -123,7 +122,7 @@ function pendingOf(state) {
   return (Array.isArray(v) ? v : []).filter((p) => p && typeof p.session === 'string' && p.session)
     .map((p) => ({ session: p.session, viewColumn: Number(p.viewColumn) || 0, engine: p.engine === 'codex' ? 'codex' : 'claude', label: String(p.label || '') }));
 }
-/* PENDING with the entries of `add` put in and the conversations of `drop` taken out. */
+/* Writes PENDING with the entries of `add` added and the conversations of `drop` removed. */
 async function setPending(state, { add = [], drop = [] }) {
   if (!state || typeof state.update !== 'function') return;
   const out = pendingOf(state).filter((p) => !drop.includes(p.session) && !add.some((a) => a.session === p.session)).concat(add);
@@ -133,11 +132,11 @@ async function setPending(state, { add = [], drop = [] }) {
 /*
  * Closes the official tabs `tabs` (officialTabs() entries with their `session`; one with no `tab` has none left to
  * close), waits for the Claude Code processes of their conversations in `procs` ([{ sessionId, pid }]) to end, ending
- * those still running after GONE_WAIT_MS, then opens each conversation in Agent Tower's chat page in its tab's group.
- * A conversation `hasRecord(engine, id)` says has no record, as one no message was sent in, is not opened: with
- * `openNew(engine, viewColumn)` a new conversation of its agent opens in that group in its place. The conversations
- * are written to PENDING in `state` before their tabs close, and each comes out of it once it has been opened or has
- * failed to, so that a reload in between leaves them to the next start. Resolves { moved, missed }, missed by label.
+ * those still running after GONE_WAIT_MS, then opens each conversation in Agent Tower's chat page in its tab's group. A
+ * conversation that has no record by `hasRecord(engine, id)`, such as one no message was sent in, is not opened;
+ * instead `openNew(engine, viewColumn)` opens a new conversation of its agent in that group. The conversations are
+ * written to PENDING in `state` before their tabs close, and each comes out of it once it has been opened or has failed
+ * to, so that a reload in between leaves them to the next start. Resolves { moved, missed }, missed by label.
  */
 async function moveTabs(tabs, procs, { vscode, alive, end = () => {}, chatTabs, open, wait = (ms) => new Promise((r) => setTimeout(r, ms)), log = () => {}, state = null,
   hasRecord = () => true, openNew = null }) {
@@ -271,11 +270,10 @@ async function moveOne(id, deps) {
  *   oldBefore()             whether this machine's switchover record has a gather made while they were installed
  *   force                   ask even when asked before, and say so when there is nothing to move (the command)
  * Resolves to { resumed, asked, moved, missed }, with none: true when the window had no such tab; `resumed` is how many
- * conversations of a move a reload cut short it opened first (resume()).
+ * conversations it first opened from a move that a reload cut short (resume()).
  */
 async function offer({ vscode, state, log = () => {}, panelProcesses, alive, end = () => {}, titleOf, titled = () => [], chatTabs, open, oldInstalled = () => false,
   oldBefore = () => false, force = false, wait = (ms) => new Promise((r) => setTimeout(r, ms)), foundWaitMs, hasRecord = () => true, openNew = null, ready = async () => {} }) {
-  /* A move a reload cut short is finished first. */
   let resumed = 0;
   try { resumed = (await resume({ vscode, state, log, panelProcesses, alive, end, titleOf, titled, chatTabs, open, wait, hasRecord, openNew, ready })).resumed; } catch (e) {
     log(`official tabs: the move a reload cut short was not finished: ${(e && e.message) || e}`);
@@ -325,7 +323,7 @@ async function offer({ vscode, state, log = () => {}, panelProcesses, alive, end
     return { resumed, asked: false, moved: 0, missed: unmatched };
   }
   const busy = tabs.filter((t) => t.busy).length;
-  /* The ones with no message yet, which get a new conversation each (moveTabs()). */
+  /* How many of the tabs have no record; each gets a new conversation (moveTabs()). */
   const fresh = openNew ? tabs.filter((t) => !hasRecord(t.engine, t.session)).length : 0;
   const claude = tabs.filter((t) => t.engine === 'claude').length;
   const where = [claude ? `${plural(claude, 'tab')} in Claude Code's panel` : '', tabs.length - claude ? `${plural(tabs.length - claude, 'tab')} in Codex's page` : '']

@@ -13,6 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const CX = require('../../media/codex-composer.js');
 const X = require('../../src/host/codex-composer');
+const VM = require('../../src/ui/view-model.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
@@ -114,6 +115,48 @@ test('the suggestion of Approve for me has its two buttons, without the sentence
   assert.deepEqual([nudgeCard(dock), form.hidden], [null, false], 'and the card is gone, the message box back, as Codex\'s card is');
 });
 
+test('a suggestion that comes after one was answered shows its own card, as on Codex\'s panel', () => {
+  const { part, posted, dock, form } = makePart();
+  part.createOther({}, NUDGE);
+  byText(nudgeCard(dock), 'Approve for me').click();
+  assert.equal(nudgeCard(dock), null, 'the first card is gone once answered');
+  part.createOther({}, { ...NUDGE, id: 'o2', at: 2 });
+  const card = nudgeCard(dock);
+  assert.deepEqual([!!card && byText(card, 'Want fewer approval prompts?') != null, form.hidden], [true, true], 'the next suggestion takes the message box\'s place again');
+  byText(card, 'Keep manual approvals').click();
+  assert.deepEqual([posted.filter((m) => m.type === 'codexNudgeOff').length, nudgeCard(dock), form.hidden], [1, null, false], 'Keep manual approvals on the new card answers it');
+});
+
+test('a suggestion the engine withdraws loses its card and the message box comes back, with no answer sent to the host', () => {
+  const { part, posted, dock, form } = makePart();
+  const entry = {};
+  part.createOther(entry, NUDGE);
+  assert.deepEqual([!!nudgeCard(dock), form.hidden], [true, true]);
+  /* Its row again with its id, marked withdrawn: as the conversation goes on in another app-server, or once Keep manual
+     approvals was chosen in another page. */
+  part.fillOther(entry, { ...NUDGE, withdrawn: true });
+  assert.deepEqual([nudgeCard(dock), form.hidden], [null, false], 'the card is gone and the message box is back, as on Codex\'s panel');
+  assert.deepEqual(posted.filter((m) => /^codexNudge/.test(m.type)), [], 'no answer is sent for it');
+});
+
+test('a page redrawn from the log shows no card for a suggestion that was answered or withdrawn', () => {
+  /* The page's model, as the host keeps it for each page that loads: the suggestion's row, then that row again marked
+     withdrawn once it was answered. */
+  const row = { type: 'other', kind: 'autoReviewNudge', id: 'autoReviewNudge:c1:5', title: NUDGE.title, text: NUDGE.text, status: 'done', at: 5 };
+  let state = VM.initialState();
+  state = VM.reduce(state, row, 5);
+  const shown = state.items.find((it) => it.otherKind === 'autoReviewNudge');
+  const first = makePart();
+  first.part.createOther({}, shown);
+  assert.notEqual(nudgeCard(first.dock), null, 'a page drawn before the suggestion is answered shows its card');
+  state = VM.reduce(state, { ...row, withdrawn: true, at: 6 }, 6);
+  const items = state.items.filter((it) => it.otherKind === 'autoReviewNudge');
+  assert.deepEqual(items.map((it) => [it.id, it.withdrawn]), [[shown.id, true]], 'the row stays one item, marked withdrawn');
+  const again = makePart();
+  again.part.createOther({}, items[0]);
+  assert.deepEqual([nudgeCard(again.dock), again.form.hidden], [null, false]);
+});
+
 test("the rail is measured again as the suggestion's card comes and goes, as for a request in the message box's place (rail-over.js)", () => {
   const asked = [];
   const RailOver = { create: () => ({ request: (e) => asked.push({ el: e.el, there: !!e.el.parent }) }) };
@@ -123,7 +166,7 @@ test("the rail is measured again as the suggestion's card comes and goes, as for
   assert.ok(card);
   assert.deepEqual(asked, [{ el: card, there: true }], 'once as the card takes the message box\'s place');
   byText(card, 'Approve for me').click();
-  assert.deepEqual(asked.slice(1), [{ el: card, there: false }], 'and once more as it goes, the same card, now out of the dock');
+  assert.deepEqual(asked.slice(1), [{ el: card, there: false }], 'and again as it goes, out of the dock');
 });
 
 test('Keep manual approvals is kept by the host, and the suggestion is not shown again', () => {

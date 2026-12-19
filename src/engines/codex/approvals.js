@@ -29,8 +29,9 @@
  *
  * bufferingOf() is the row of Codex holding a reply back for a safety check (model/safetyBuffering/updated).
  *
- * createNudge() counts the approvals the user gives by hand in one conversation in Ask for approval mode; on the third,
- * as Codex's panel does, it suggests Approve for me, once per conversation.
+ * createNudge() counts the approvals the user gives by hand in one conversation while it is in Codex's default mode.
+ * As Codex's panel does, it suggests Approve for me on the third, and again on the third after each answer to the
+ * suggestion, until the user chooses Keep manual approvals.
  *
  * A turn Codex stops for a safety reason (an `error` notification whose codexErrorInfo is cyberPolicy,
  * misalignmentPolicyViolation or tooManyDenials, or whose message is Codex's refusal for biology, which Codex's panel
@@ -318,23 +319,32 @@ const NUDGE_TEXT = 'Codex can automatically approve eligible actions while it wo
 const NUDGE_TEXT_CHATGPT = 'Codex can automatically approve eligible actions while it works. Approve for me is in the approval mode menu.';
 
 /*
- * The suggestion of Approve for me in one conversation: note(decision, mode) counts an allowing answer given while the
- * conversation is in Ask for approval mode and returns the row to show on the third, once; null otherwise.
- * `withoutCredits()` says, when the row is made, whether the conversation is signed in with ChatGPT on the openai
- * provider.
+ * The suggestion of Approve for me in one conversation: note(decision, counts) counts an allowing answer when `counts`
+ * is true (the conversation is in Codex's default mode, conversation.js nudgeCounts) and returns the row to show on the
+ * third; null otherwise. dismiss(keep) takes the standing suggestion away, answered or withdrawn, and starts the count
+ * again from 0; with `keep` (Keep manual approvals) no answer counts any more. `withoutCredits()` says, when the row is
+ * made, whether the conversation is signed in with ChatGPT on the openai provider.
  */
 function createNudge({ withoutCredits = () => false } = {}) {
   let count = 0;
-  let shown = false;
+  let stands = false;
+  let kept = false;
   return {
-    note(decision, mode) {
-      if (shown || mode !== 'ask' || (decision !== 'allowOnce' && decision !== 'allowSession')) return null;
+    note(decision, counts) {
+      if (stands || kept || counts !== true || (decision !== 'allowOnce' && decision !== 'allowSession')) return null;
       count++;
       if (count < NUDGE_AFTER) return null;
-      shown = true;
+      stands = true;
       let plain = false;
       try { plain = !!withoutCredits(); } catch (_) { plain = false; }
       return { kind: 'autoReviewNudge', title: NUDGE_TITLE, text: plain ? NUDGE_TEXT_CHATGPT : NUDGE_TEXT };
+    },
+    dismiss(keep) {
+      if (keep === true) kept = true;
+      if (!stands) return false;
+      stands = false;
+      count = 0;
+      return true;
     },
   };
 }

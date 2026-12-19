@@ -115,10 +115,12 @@ test("Open in editor's icon is the panel's ArrowOutSquare and the turn error's C
 
 test('ThirdPartyNotices.txt names each icon taken from the panel', () => {
   const notices = fs.readFileSync(path.join(ROOT, '..', 'ThirdPartyNotices.txt'), 'utf8');
-  const at = notices.indexOf('\nClaude Code composer icons and tab badges\n');
+  const at = notices.indexOf('\nClaude Code composer icons\n');
   assert.ok(at >= 0);
   const part = notices.slice(at);
-  for (const name of ['SlashShortcutCommand', 'ArrowUp', 'Hand', 'Code', 'File', 'Folder', 'ArrowOutSquare', 'Copy', 'claude-logo-pending.svg', 'claude-logo-done.svg', 'version 2.1.347']) {
+  for (const name of ['SlashShortcutCommand', 'ArrowUp', 'Hand', 'Code', 'File', 'Folder', 'ArrowOutSquare', 'Copy', 'version 2.1.347']) {
     assert.ok(part.includes(name), name);
   }
+  /* The tabs carry none of the panel's badges, so nothing of them is packed or named. */
+  assert.doesNotMatch(notices, /claude-logo-pending|claude-logo-done|claude-pending\.svg|claude-done\.svg|tab badges|running badge/);
 });

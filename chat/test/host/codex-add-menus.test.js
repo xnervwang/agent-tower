@@ -52,7 +52,7 @@ test('package.json offers Add to Conversation where the Claude Code panel offers
 
 test('the Codex key follows the chat page the editor\'s commands add to: as one comes to the front and as one closes', () => {
   assert.match(HOST, /const CONTEXT_CODEX_ADDS = `\$\{brand\.prefix\}\.codexChatLast`;/);
-  assert.match(HOST, /function noteAddTarget\(\) \{\n\s+const c = frontChat\(\);\n\s+const on = !!\(c && c\.conversation && c\.conversation\.engine === 'codex'\);/);
+  assert.match(HOST, /function noteAddTarget\(\) \{\n\s+const c = usedChat\(\);\n\s+const on = !!\(c && c\.conversation && c\.conversation\.engine === 'codex'\);/);
   assert.match(HOST, /const noteFront = \(\) => \{ if \(panel\.active\) \{ frontId = entry\.id; otherChatLast\(false\); noteAddTarget\(\); \} \};/);
   assert.match(HOST, /chats\.delete\(chat\); noteAddTarget\(\);/);
 });

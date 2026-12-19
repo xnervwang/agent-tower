@@ -124,7 +124,8 @@ test('the menu lists them under Account after Account and usage, in the panel\'s
     const items = C.slashItems(agent, page, q, how);
     const at = items.findIndex((c) => c.label === label);
     assert.ok(at >= 0, `/${q} finds ${label}`);
-    assert.deepEqual(C.slashEnter({ items, index: -1, query: q, moved: false }), { pick: at }, `/${q} and Enter runs it here`);
+    const picked = C.slashEnter({ items, index: -1, query: q, moved: false });
+    assert.deepEqual([items[picked.pick].page, items[picked.pick].name], [true, q], `/${q} and Enter runs it here`);
   }
   const words = C.slashItems(agent, page, 'sign', how);
   assert.ok(words.some((c) => c.label === 'Sign out') && words.some((c) => c.label === 'Switch account'), 'found by their words');

@@ -1,0 +1,261 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A release of Agent Tower whose conversation host has work going when a later build, of the same version or a later
+ * one, is installed over it, for test/vscode/chat/run.js (step host-mix) on the fake backend, the stand-in claude program and the stand-in
+ * Codex app-server. A window of its own, with agentTower.chat.runInBackground on, has the released package
+ * (oldPackage()): in its host a Claude Code conversation runs a command that does not end yet, another waits for a
+ * permission, a third is idle, an OpenCode conversation waits for a permission, and an OpenCode and a Codex one are idle.
+ *
+ * The package under test is installed over it with --force, in the same extensions and user data folders, and the
+ * window is only reloaded. Every chat tab then has its page with its history, its files the installed package's own (the
+ * size the page's resource timing gives and what the webview's cache holds for each address) at addresses that carry
+ * this install's stamp (src/page-mark.js); the older host goes on with the conversations' work while the new build is
+ * claimed, and the idle Claude Code, Codex and OpenCode conversations each answer a message there. The released package
+ * put back the same way leaves every page as whole, and the package under test installed once more, the same version
+ * again, has each page load its files at addresses other than the first install's, with the new install's stamp.
+ *
+ * The released package is AGENT_TOWER_OLD_VSIX when that names a file, else Agent Tower OLD_VERSION from Open VSX (the
+ * release whose host does this when a later build comes), downloaded into the run's folder.
+ */
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const common = require('./t3-replies-common');
+const { hostProcesses } = require('./agent-host');
+
+const ROOT = path.join(__dirname, '..', '..', '..', '..');
+const OLD_VERSION = '1.1.0';
+const FAKE_CODEX = path.join(ROOT, 'test', 'fake-codex-app-server.js');
+const ASKS = 'Hello there, please fix the failing test';
+const EDITOR = '#workbench\\.parts\\.editor';
+const ALLOW = '#log .permission:not(.settled) button[data-decision="allowOnce"]';
+
+/* The released package: AGENT_TOWER_OLD_VSIX, or OLD_VERSION from Open VSX, downloaded into `dir` once. */
+async function oldPackage(dir) {
+  const given = process.env.AGENT_TOWER_OLD_VSIX;
+  if (given && fs.existsSync(given)) return given;
+  const version = process.env.AGENT_TOWER_OLD_VERSION || OLD_VERSION;
+  const file = path.join(dir, `agent-tower-${version}.vsix`);
+  if (fs.existsSync(file)) return file;
+  fs.mkdirSync(dir, { recursive: true });
+  const url = `https://open-vsx.org/api/xnervwang/agent-tower/${version}/file/xnervwang.agent-tower-${version}.vsix`;
+  const r = await fetch(url, { redirect: 'follow' });
+  if (!r.ok) throw new Error(`downloading ${url}: HTTP ${r.status}`);
+  fs.writeFileSync(`${file}.part`, Buffer.from(await r.arrayBuffer()));
+  fs.renameSync(`${file}.part`, file);
+  return file;
+}
+
+/* The build of the host copy a host process runs from (src/agent-host/install.js names the copy after it). */
+const buildOfProc = (proc) => { const m = /[\\/]host[\\/][^\\/\s"]+-([0-9a-f]{12})[\\/]+src[\\/]+agent-host[\\/]+main\.js/.exec(proc ? proc.args : ''); return m ? m[1] : ''; };
+
+/* In a chat page: its state, and each script and style sheet it loaded: its address, the body size its resource timing
+   gives, and what the webview's caches hold for that address (the SHA-256 of the body). */
+async function loaded() {
+  const urls = [...document.querySelectorAll('script[src]')].map((s) => s.src).concat([...document.querySelectorAll('link[rel="stylesheet"][href]')].map((l) => l.href));
+  const hex = async (b) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map((x) => x.toString(16).padStart(2, '0')).join('');
+  let names = [];
+  try { names = await caches.keys(); } catch (_) { names = []; }
+  const files = [];
+  for (const u of urls) {
+    const t = performance.getEntriesByName(u)[0];
+    const x = { u, decoded: t ? t.decodedBodySize : -1, cached: [] };
+    for (const n of names) {
+      try { const r = await (await caches.open(n)).match(u); if (r) x.cached.push(await hex(await r.arrayBuffer())); } catch (_) { /* not readable */ }
+    }
+    files.push(x);
+  }
+  const log = document.getElementById('log');
+  return { status: document.body.dataset.status || '', agent: document.body.dataset.agent || '', input: !!document.getElementById('input'),
+    rows: log ? log.children.length : -1, text: (document.body.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 400), files };
+}
+
+/* The addresses of each page after the two installs of the package under test, into <out>/host-mix-addresses.json. */
+function report(out, data) {
+  try { fs.writeFileSync(path.join(out, 'host-mix-addresses.json'), JSON.stringify(data, null, 2)); } catch (_) { /* not kept */ }
+}
+
+/* t: { check, shot, until, sleep, frameWith, second, root, folder, home, vsix, code, env, out } */
+async function run(t) {
+  const { check, shot, until, sleep } = t;
+  const { dirs } = require(path.join(ROOT, 'src', 'agent-host', 'dirs.js'));
+  const { askHost } = require(path.join(ROOT, 'src', 'agent-host', 'remote.js'));
+  const { readClaim } = require(path.join(ROOT, 'src', 'agent-host', 'handoff.js'));
+  const { buildOrder } = require(path.join(ROOT, 'src', 'build-order.js'));
+  const base = path.join(t.home, '.agent-tower');
+  const d = dirs(base);
+  /* No host of an earlier step on this home, nor a claim of its build. */
+  await askHost('stop', { d }).catch(() => null);
+  await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
+  for (const f of [path.join(d.run, 'build.json'), d.stopped]) { try { fs.rmSync(f, { force: true }); } catch (_) { /* none */ } }
+
+  let older = '';
+  try { older = await oldPackage(path.join(t.root, 'old-package')); } catch (e) { check(false, `host-mix: the released package ${OLD_VERSION} is at hand`, e.message); return; }
+  const exts = path.join(t.root, 'exts-hm');
+  const user = path.join(t.root, 'user-hm');
+  const codexLog = path.join(t.root, 'host-mix-codex.jsonl');
+  const w = await t.second({ 'agentTower.chat.runInBackground': true,
+    'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [FAKE_CODEX], env: { FAKE_CODEX_LOG: codexLog } }] }, 'hm', { vsix: older });
+  /* The folder of the Agent Tower VS Code has installed now: the one its extensions.json names. When the released
+     package is of another version than the package under test, both folders are there until VS Code clears the one it
+     lists in .obsolete; without extensions.json, the newest folder that list leaves. */
+  const installed = () => {
+    try {
+      const list = JSON.parse(fs.readFileSync(path.join(exts, 'extensions.json'), 'utf8'));
+      const e = (Array.isArray(list) ? list : []).find((x) => x && x.identifier && String(x.identifier.id).toLowerCase() === 'xnervwang.agent-tower');
+      const rel = e && (e.relativeLocation || (e.location && path.basename(e.location.path || e.location.fsPath || '')));
+      if (rel && fs.existsSync(path.join(exts, rel))) return path.join(exts, rel);
+    } catch (_) { /* no list yet: by the folders */ }
+    let gone = {};
+    try { gone = JSON.parse(fs.readFileSync(path.join(exts, '.obsolete'), 'utf8')) || {}; } catch (_) { gone = {}; }
+    return fs.readdirSync(exts).filter((n) => /^xnervwang\.agent-tower-/.test(n) && !gone[n]).map((n) => path.join(exts, n))
+      .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0] || '';
+  };
+  const install = (pkg) => t.code(['--install-extension', pkg, `--extensions-dir=${exts}`, `--user-data-dir=${user}`, '--force'], t.env);
+  const reloaded = async () => { await w.reload(); return until(() => w.ext('return !!(api && api.test);').catch(() => false), 60000); };
+  const tabs = () => w.call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
+    .map((x) => x.input.uri.path.split("/")[1]);`).catch(() => []);
+  /* The tab of `id` in front, and its page once its message box is there. */
+  const front = async (id, ms = 30000) => {
+    await w.call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg);
+      if (t) await vscode.commands.executeCommand("vscode.openWith", t.input.uri, "agentTower.chat.chat", { viewColumn: t.group.viewColumn, preview: false }); return !!t;`, id).catch(() => {});
+    return t.frameWith(w.page, '#input', ms, id);
+  };
+  /* Types `words` into the page of `id` once its box takes them, and sends them. */
+  const say = async (id, words) => {
+    for (let n = 0; n < 2; n++) {
+      const f = await front(id);
+      const ready = f ? await until(() => f.evaluate(() => { const i = document.getElementById('input'); return !!i && !i.disabled && !i.readOnly || null; }).catch(() => null), 20000) : null;
+      if (!ready) continue;
+      try { await f.fill('#input', words, { timeout: 10000 }); await f.press('#input', 'Enter'); return f; } catch (_) { await sleep(1000); }
+    }
+    return null;
+  };
+  /* Whether the page of `id` is idle with `text` in it `times` times or more. */
+  const answered = (id, text, times = 1, ms = 60000) => until(async () => {
+    const f = await t.frameWith(w.page, '#input', 2000, id);
+    const n = f ? await f.evaluate((x) => (document.body.dataset.status === 'idle' ? (document.body.innerText.split(x).length - 1) : -1), text).catch(() => -1) : -1;
+    return n >= times ? n : null;
+  }, ms);
+  const fileOf = (dir, u) => {
+    let p = '';
+    try { p = decodeURIComponent(new URL(u).pathname); } catch (_) { p = ''; }
+    const at = p.indexOf('/xnervwang.agent-tower-');
+    const rel = at >= 0 ? p.slice(p.indexOf('/', at + 1) + 1) : '';
+    try { const b = fs.readFileSync(path.join(dir, ...rel.split('/'))); return { size: b.length, h: crypto.createHash('sha256').update(b).digest('hex') }; } catch (_) { return null; }
+  };
+  /* Every tab's page after a swap: it opens with its history, loads the installed package's own files and, when
+     `marked`, asks for them at addresses with this install's stamp. */
+  const pagesWhole = async (label, ids, marked) => {
+    const dir = installed();
+    const urls = {};
+    const stamp = String(buildOrder(dir).installed || '');
+    const open = (await tabs()) || [];
+    check(ids.every((id) => open.includes(id)), `host-mix: ${label}, every conversation's tab is there`, { ids, open });
+    for (const id of ids) {
+      const f = await front(id);
+      const s = f ? await f.evaluate(loaded).catch((e) => ({ error: String(e) })) : null;
+      const files = s && Array.isArray(s.files) ? s.files : [];
+      for (const x of files) {
+        x.disk = fileOf(dir, x.u);
+        x.own = !!x.disk && (x.decoded <= 0 || x.decoded === x.disk.size) && x.cached.every((h) => h === x.disk.h);
+        x.marked = decodeURIComponent(x.u).includes(`b=${stamp}`);
+      }
+      urls[id] = files.map((x) => x.u);
+      check(!!f && !!s && s.input && s.rows > 0, `host-mix: ${label}, the page of ${id} is there with its history, not blank`, s && { rows: s.rows, status: s.status, text: s.text, error: s.error });
+      check(files.length > 0 && files.every((x) => x.own), `host-mix: ${label}, each script and style sheet the page of ${id} loaded is the installed package's own`,
+        files.filter((x) => !x.own).map((x) => ({ u: x.u, decoded: x.decoded, disk: x.disk && x.disk.size })));
+      if (marked) check(!!stamp && files.length > 0 && files.every((x) => x.marked), `host-mix: ${label}, the page of ${id} asks for them at addresses with this install's stamp`, { stamp, urls: files.map((x) => x.u) });
+    }
+    return { stamp, urls };
+  };
+  const opened = [];
+  try {
+    // M1. In the released package's host: a command running, a permission waiting, idle conversations of each agent.
+    check(await w.ext('return api.test.usesHost();') === true, 'host-mix: the window of the released package runs its conversations in the conversation host');
+    const tOf = { page: w.page, call: w.call, check, until, folder: t.folder, root: t.root };
+    const hold = path.join(t.root, 'host-mix-release');
+    const busy = await common.open(tOf, 'hm');
+    if (busy) { opened.push(busy); await busy.send(`[turn:host-mix] hold ${hold}`); }
+    check(!!busy && !!(await until(() => busy.f.evaluate(() => /Running a long command/.test(document.getElementById('log').textContent) || null), 30000)),
+      'host-mix: in the released host a Claude Code conversation runs a command that does not end yet');
+    const ask = await common.open(tOf, 'hm');
+    if (ask) { opened.push(ask); await ask.send('[turn:host-mix] ask'); }
+    check(!!ask && !!(await until(() => ask.f.$(ALLOW), 30000)), 'host-mix: another waits for a permission');
+    const idle = await common.open(tOf, 'hm');
+    if (idle) { opened.push(idle); await idle.send('Say the single word idlebefore'); }
+    check(!!idle && !!(await idle.ended('idlebefore')), 'host-mix: a third answers and is idle');
+    const fresh = async (command) => {
+      const known = (await tabs()) || [];
+      await w.call(`await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return vscode.commands.executeCommand(${JSON.stringify(command)});`).catch(() => {});
+      return until(async () => ((await tabs()) || []).find((x) => !known.includes(x)) || null, 20000) || '';
+    };
+    const ocWait = await fresh('agentTower.chat.newConversation');
+    const fw = ocWait ? await say(ocWait, ASKS) : null;
+    check(!!fw && !!(await until(() => fw.$(ALLOW), 30000)), 'host-mix: an OpenCode conversation waits for a permission');
+    const oc = await fresh('agentTower.chat.newConversation');
+    check(!!oc && !!(await say(oc, 'Say: before the swap')) && !!(await answered(oc, 'before the swap', 2)), 'host-mix: another OpenCode conversation answers and is idle');
+    const cxStart = await fresh('agentTower.chat.newCodexConversation');
+    const fc = cxStart ? await say(cxStart, 'Hello from the host-mix step') : null;
+    /* The conversation the first message starts takes over the page it was typed on, which then names it. */
+    const cx = fc ? await until(async () => { const id = await fc.evaluate(() => document.body.dataset.conversation || '').catch(() => ''); return id && id !== cxStart ? id : null; }, 30000) || cxStart : '';
+    check(!!cx && !!(await answered(cx, 'Running it.')), 'host-mix: a Codex conversation answers and is idle');
+    const ids = [busy && busy.id, ask && ask.id, idle && idle.id, ocWait, oc, cx].filter(Boolean);
+    const first = hostProcesses(base);
+    const oldBuild = buildOfProc(first[0]);
+    check(first.length === 1 && !!oldBuild, 'host-mix: one host runs, from the released package\'s copy', first);
+
+    // M2. The package under test over it, the window reloaded only.
+    const r1 = install(t.vsix);
+    check(r1.status === 0, 'host-mix: the package under test installs over the released one, in the same folders', r1.out);
+    await reloaded();
+    const firstInstall = await pagesWhole('the package under test installed over the released one and the window reloaded', ids, true);
+    const claim = readClaim(d);
+    const still = hostProcesses(base);
+    check(!!claim && !!claim.build && claim.build !== oldBuild && still.length === 1 && buildOfProc(still[0]) === oldBuild,
+      'host-mix: the new build is claimed while the released host goes on with the conversations\' work', { claim, still });
+    const fb = await front(busy.id);
+    const fa = await front(ask.id);
+    check(!!fb && !!(await fb.evaluate(() => document.body.dataset.status === 'working').catch(() => false)) && !!fa && !!(await fa.$(ALLOW)),
+      'host-mix: the command still runs and the permission still waits, on their pages');
+    check(!!(await say(idle.id, 'Say the single word idleswapped')) && !!(await answered(idle.id, 'idleswapped', 2)), 'host-mix: the idle Claude Code conversation answers a message through the released host');
+    check(!!(await say(cx, 'Hello again after the swap')) && !!(await answered(cx, 'Running it.', 2)), 'host-mix: so does the Codex one');
+    check(!!(await say(oc, 'Say: after the swap')) && !!(await answered(oc, 'after the swap', 2)), 'host-mix: and the OpenCode one');
+    await front(idle.id);
+    await w.page.mouse.move(2, 450);
+    await shot('hm1-after-swap', { on: w.page, part: EDITOR, features: ['host upgrade swap'],
+      expect: 'A Claude Code chat tab in front, among the tabs of six conversations: its page has "Say the single word idlebefore" with the reply "idlebefore", then "Say the single word idleswapped" with the reply "idleswapped"; its message box at the foot is empty and idle. No blank page, no error notice.' });
+
+    // M3. The released package put back over it, the window reloaded only; then the package under test once more.
+    const r2 = install(older);
+    check(r2.status === 0, 'host-mix: the released package installs back over it', r2.out);
+    await reloaded();
+    await pagesWhole('the released package put back and the window reloaded', ids, false);
+    const r3 = install(t.vsix);
+    check(r3.status === 0, 'host-mix: and the package under test once more, the same version again', r3.out);
+    await reloaded();
+    const again = await pagesWhole('the package under test installed again and the window reloaded', ids, true);
+    /* The same files of the same version, installed twice: each page asks for them at other addresses the second time. */
+    const moved = ids.map((id) => ({ id, first: firstInstall.urls[id] || [], again: again.urls[id] || [] }));
+    check(!!firstInstall.stamp && !!again.stamp && firstInstall.stamp !== again.stamp && moved.every((m) => m.first.length > 0 && m.first.length === m.again.length && m.first.every((u, i) => u !== m.again[i])),
+      'host-mix: installed twice, the same version\'s pages load their files at addresses that differ between the two installs, each with its own install\'s stamp',
+      { stamps: [firstInstall.stamp, again.stamp], pages: moved.slice(0, 2) });
+    report(t.out, { firstInstall, again });
+  } finally {
+    /* The command the stand-in holds ends, so that its program has nothing going when the host stops. */
+    try { fs.writeFileSync(path.join(t.root, 'host-mix-release'), 'go'); } catch (_) { /* gone */ }
+    if (w && w.page) await w.page.screenshot({ path: path.join(t.out, 'host-mix-last.png') }).catch(() => {});
+    try { fs.copyFileSync(path.join(d.run, 'host.log'), path.join(t.out, 'host-mix-host.log')); } catch (_) { /* none */ }
+    for (const c of opened) await c.close().catch(() => {});
+    await w.close().catch(() => {});
+    await askHost('stop', { d }).catch(() => null);
+    await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
+    for (const f of [path.join(d.run, 'build.json'), d.stopped]) { try { fs.rmSync(f, { force: true }); } catch (_) { /* none */ } }
+  }
+}
+
+module.exports = { run, oldPackage, OLD_VERSION };

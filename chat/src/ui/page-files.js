@@ -82,7 +82,7 @@ const STYLES = Object.freeze([
      ink, after chat.css, whose rules for the box's text and height it replaces. */
   ['media', 'claude-failed-out.css'],
   /* Show less under a command's whole output on any agent's page, after chat.css, claude-out-fold.css and
-     claude-out-tail.css, whose rules for the box's button it sets again for that button. */
+     claude-out-tail.css, whose rules for the box's button it overrides. */
   ['media', 'claude-out-less.css'],
   /* How a call ended and the arrow that folds its change, after claude-row-look.css, whose pill it keeps and whose
      arrows of such a row it replaces. */
@@ -95,7 +95,7 @@ const STYLES = Object.freeze([
   ['media', 'claude-review-offer.css'],
   ['media', 'signin-page.css'],
   ['media', 'claude-signin.css'],
-  /* Codex's sign-in page over a new Codex conversation's page in a tab (media/codex-signin.js). */
+  /* Codex's sign-in page, over the page of a new conversation in a tab (media/codex-signin.js). */
   ['media', 'codex-signin.css'],
   ['media', 'send-blocked.css'],
   ['media', 'resume-failed.css'],
@@ -257,6 +257,9 @@ const STYLES = Object.freeze([
   /* The model menu's and the mode menu's inks, lines and frame on a Claude Code or OpenCode page, after chat.css,
      claude-look.css and claude-menu-hover.css, whose rules for them it replaces. */
   ['media', 'claude-menu-inks.css'],
+  /* A Claude Code page's More models row and its locked models, after claude-look.css and claude-menu-inks.css, whose
+     rules for the rows it adds to, and claude-panel-icons.css, whose chevron it draws. */
+  ['media', 'claude-model-more.css'],
   /* The command menu's rows' corners, its sections and its foot on a Claude Code or OpenCode page, after chat.css, whose
      rules for them it replaces, and claude-command-rows.css, whose --inset and --row-end it uses. */
   ['media', 'claude-command-sections.css'],
@@ -343,8 +346,8 @@ const STYLES = Object.freeze([
   /* Your message's box, its fold, its code, its button and its pinned copy on a Claude Code or OpenCode page, after
      chat.css and claude-row-look.css, whose rules for them it replaces there. */
   ['media', 'claude-own-message.css'],
-  /* The lists and fenced code of a message you typed (chat.js userWords), after claude-own-message.css, whose fill and
-     ink of the message they use. */
+  /* The lists and fenced code of a message you typed (chat.js userWords), after claude-own-message.css, whose message
+     fill and ink they use. */
   ['media', 'claude-user-marks.css'],
   /* A Claude Code or OpenCode reply's words, headings, lists, code, links and tables in the Claude Code panel's new
      look, after chat.css, whose rules for them it replaces, and claude-look.css, whose inks it uses. */
@@ -558,8 +561,13 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-code-kinds.js'],
   ['media', 'claude-card-diff.js'],
   ['media', 'claude-model-name.js'],
+  /* How a Claude Code page's model menu orders, folds and locks its rows, which chat.js reads as window.ClaudeModelMore. */
+  ['media', 'claude-model-more.js'],
   /* What the model and mode buttons say before the program has said, which chat.js reads as window.ClaudeStartPills. */
   ['media', 'claude-start-pills.js'],
+  /* Which mode a Claude Code page keeps as Shift+Tab goes round faster than the program answers (window.ClaudeModePicks),
+     before chat.js. */
+  ['media', 'claude-mode-picks.js'],
   ['media', 'claude-row-sides.js'],
   ['media', 'claude-whole-file.js'],
   ['media', 'claude-write-open.js'],
@@ -632,7 +640,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-out-tail.js'],
   /* What a failed command printed, line by line, which chat.js draws its box with. */
   ['media', 'claude-failed-out.js'],
-  /* Show less under a command's whole output on any agent's page, which chat.js folds the box again with. */
+  /* Show less under a command's whole output on any agent's page; chat.js folds the box again with it. */
   ['media', 'claude-out-less.js'],
   /* Whether a shell call's command takes one row of its box, which chat.js marks the box's command with. */
   ['media', 'claude-shell-box.js'],

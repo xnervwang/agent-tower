@@ -122,7 +122,7 @@ async function run(t) {
     check(asked(log).includes('account/read') && hostProcesses(base).length === 1 && !stopped.marked(d),
       'cx-standbysign: Codex was asked for its account in the conversation host, which the sidebar started as making a conversation would', { asked: asked(log), hosts: hostProcesses(base), marked: stopped.marked(d) });
     await shot('cxsbs1-host-signin', { on: w.page, features: ['codex-host-sidebar-signin'], part,
-      expect: 'A window whose chat sidebar\'s whole view is Codex\'s sign-in page: "Codex" as a wordmark at the top, the bold question "How do you want to sign in?", a card filled with the green of a Codex page, "Sign in with ChatGPT", and under it a framed list of two cards, "Use API Key" and "Use device code". No message box and no conversation page in the view.' });
+      expect: 'A window whose chat sidebar shows only Codex\'s sign-in page: "Codex" as a wordmark at the top, the bold question "How do you want to sign in?", a card in the Codex page\'s green, "Sign in with ChatGPT", and under it a framed list of two cards, "Use API Key" and "Use device code". No message box and no conversation page in the view.' });
   } finally {
     if (w) await w.close().catch(() => {});
     await askHost('stop', { d }).catch(() => null);

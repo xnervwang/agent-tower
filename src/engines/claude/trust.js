@@ -16,21 +16,34 @@
  * does not record trust of the home folder, nor does trustFolder(), but a record of it that is there counts, as
  * workspace-trust counts it.
  *
+ * On Windows the program compares the key with the folder it was started in as it was started there (2.1.353): its
+ * links and junctions resolved, the rest spelled as given, the drive letter's case and each name's included, with
+ * forward slashes; a record of C:/w/p is not found from c:\w\p, nor from C:\W\P, nor from the 8.3 name of a folder of
+ * it. The folder's real path (fs.realpathSync.native) has an upper-case drive letter and each name as it is on disk,
+ * and VS Code gives a folder with a lower-case drive letter, which is where Claude Code's panel, and the engine
+ * (index.js folderFor), start their programs. So on Windows a folder is keyed in each of the ways a program is started
+ * in it (keysOf()): its real path and the folder as it was given (startedKey()), each with either case of the drive
+ * letter. It counts as trusted when any of them is recorded, and trustFolder() records the ones missing; a program
+ * started in the folder has them recorded first (startOf()), so that a folder trusted under one of them is trusted for
+ * the program too. Elsewhere the key is the real path alone.
+ *
  * Claude Code's panel asks with a modal warning (DIALOG below, its words) and, on Trust folder, passes
  * workspaceTrust { accepted, directory } to the next session's initialize, which has the program write that key. Here
  * the key is written directly when the page asks (trustFolder()), so that it holds before the conversation's program
  * next starts: the file is read right before it is written, only that project's hasTrustDialogAccepted is set, and the
  * new file replaces the old one in one step; a file that changed while it was being written is read and written again.
- * The engine never writes it on its own. Claude Code reads the file again before each of its own writes, so a running
- * program keeps the key.
+ * The engine does not write it on its own, other than to record the other keys of a folder that one of its keys says
+ * is trusted, on Windows. Claude Code reads the file again before each of its own writes, so a running program keeps
+ * the key.
  *
  * create({ env, channels }) gives the engine's calls: folderTrust(cwd, channel?) and trustFolder(cwd, channel?), each
- * resolving to a Trust: { directory, root, key, trusted, home, file, dialog, accepted }, and for trustFolder `written`
- * too. `root` is '' outside a repository; `home` is true for the home folder, which trustFolder() does not write
- * (`written` false, `reason` 'home'); `dialog` holds the box's words for the folder. A home folder without a record
- * that a page trusted stays trusted while the engine runs, as Claude Code's panel keeps the answer for its window:
- * `trusted` and `accepted` are true for it then. `accepted` is false for every other answer, a recorded home folder's
- * included.
+ * resolving to a Trust: { directory, root, key, keys, trusted, home, file, dialog, accepted }, and for trustFolder
+ * `written` too. `root` is '' outside a repository; `key` is the real path's key and `keys` every key the folder is
+ * read and written under (`key` alone but on Windows); `home` is true for the home folder, which trustFolder() does
+ * not write (`written` false, `reason` 'home'); `dialog` holds the box's words for the folder. A home folder without
+ * a record that a page trusted stays trusted while the engine runs, as Claude Code's panel keeps the answer for its
+ * window: `trusted` and `accepted` are true for it then. `accepted` is false for every other answer, a recorded home
+ * folder's included.
  *
  * A conversation's program reads the folder's settings only once the folder is trusted (startOf()): the program itself
  * reads them whether or not it is, so in a folder that is not, it is started with the user's settings alone
@@ -39,9 +52,9 @@
  * servers, CLAUDE.md, commands or skills. A page asks with the box before it starts a conversation in such a folder;
  * what starts one without the page (another conversation's message, a rewind's dry run) starts it this way. The home
  * folder a page trusted is trusted for this session only, which initialize says (workspaceTrust), as that panel says
- * it. A program that runs with the user's settings alone when its folder is trusted is stopped, once its turn has
- * ended, so that the next message starts it with the folder's: Claude Code's panel has no such program, as it starts
- * no session in a folder that is not trusted.
+ * it, naming the folder as the program spells it. A program that runs with the user's settings alone when its folder
+ * is trusted is stopped, once its turn has ended, so that the next message starts it with the folder's: Claude Code's
+ * panel has no such program, as it starts no session in a folder that is not trusted.
  */
 const fs = require('fs');
 const os = require('os');
@@ -75,9 +88,26 @@ function configFile(env = process.env) {
   return path.join((env && env.HOME) || os.homedir(), '.claude.json');
 }
 
-const real = (p) => { try { return fs.realpathSync.native(p); } catch (_) { return path.resolve(p); } };
+/*
+ * The file system the folders are read on: the real path (native), the path with its links resolved and the rest as
+ * given (started), a file's status and text. A check gives another system's in their place, with `P` its path module.
+ */
+const HOST_FS = Object.freeze({
+  native: (p) => fs.realpathSync.native(p),
+  started: (p) => fs.realpathSync(p),
+  stat: (p) => fs.statSync(p),
+  read: (p) => fs.readFileSync(p, 'utf8'),
+});
+const pathOf = (platform) => (platform === process.platform ? path : platform === 'win32' ? path.win32 : path.posix);
+const realOf = (p, fsx = HOST_FS, P = path) => { try { return fsx.native(p); } catch (_) { return P.resolve(p); } };
 /* A project key as Claude Code writes one: forward slashes on Windows. */
 const keyOf = (p, platform = process.platform) => (platform === 'win32' ? p.replace(/\\/g, '/') : p);
+/* `p` with the other case of its drive letter, '' for a path without one. */
+const otherDrive = (p) => (/^[A-Za-z]:/.test(p) ? (p[0] === p[0].toUpperCase() ? p[0].toLowerCase() : p[0].toUpperCase()) + p.slice(1) : '');
+/* `p` with the drive letter of `like`, as it is cased there. */
+const withDriveOf = (p, like) => (/^[A-Za-z]:/.test(p) && /^[A-Za-z]:/.test(like) && p[0].toLowerCase() === like[0].toLowerCase() ? like[0] + p.slice(1) : p);
+/* A Windows path compared but for its separators and its drive letter's case. */
+const driveFolded = (p) => String(p).replace(/\//g, '\\').replace(/^[a-z](?=:)/, (c) => c.toUpperCase());
 
 /*
  * The repository root Claude Code takes folder `dir` (a real path) to be in, or '' (2.1.346, as its workspace-trust
@@ -86,34 +116,77 @@ const keyOf = (p, platform = process.platform) => (platform === 'win32' ? p.repl
  * names the entry of it in a repository's git folder, an entry with a commondir file and whose gitdir file names that
  * .git back, puts the root at that repository: the folder its git folder is in, or the git folder itself when it is
  * not named .git (a bare repository). Any other .git file leaves the root where it is. Git itself sees no repository at
- * an empty .git folder or a broken .git file, but the key Claude Code reads is the one that counts here.
+ * an empty .git folder or a broken .git file, but the key Claude Code reads is the one that counts here. `o` gives the
+ * file system and its path module (HOST_FS, path) for a check.
  */
-function repositoryRoot(dir) {
+function repositoryRoot(dir, o = {}) {
+  const P = o.P || path;
+  const fsx = o.fsx || HOST_FS;
+  const found = gitFolderUp(dir, fsx, P);
+  return found ? linkedRoot(found, fsx, P) : '';
+}
+
+/* The first folder at or above `dir` with a .git, or ''. */
+function gitFolderUp(dir, fsx, P) {
   for (let d = dir, hops = 0; hops < 256; hops++) {
-    try { fs.statSync(path.join(d, '.git')); return linkedRoot(d); } catch (_) { /* not here */ }
-    const up = path.dirname(d);
+    try { fsx.stat(P.join(d, '.git')); return d; } catch (_) { /* not here */ }
+    const up = P.dirname(d);
     if (up === d) return '';
     d = up;
   }
   return '';
 }
 
-/* Folder `d`'s root when its .git is a linked work tree's, else `d` (see repositoryRoot()). */
-function linkedRoot(d) {
-  const dotGit = path.join(d, '.git');
+/* The entry of folder `d`'s .git in a repository's git folder, when that .git is a linked work tree's file: { dotGit,
+   entry, back, common }, the paths its gitdir: line, the entry's gitdir and its commondir name; null otherwise. */
+function workTreeEntry(d, fsx, P) {
+  const dotGit = P.join(d, '.git');
   let first = '';
-  try { if (!fs.statSync(dotGit).isFile()) return d; first = fs.readFileSync(dotGit, 'utf8').split(/\r?\n/)[0]; } catch (_) { return d; }
+  try { if (!fsx.stat(dotGit).isFile()) return null; first = fsx.read(dotGit).split(/\r?\n/)[0]; } catch (_) { return null; }
   const m = /^gitdir:\s*(.+?)\s*$/.exec(first);
-  if (!m) return d;
-  const entry = path.resolve(d, m[1]);
+  if (!m) return null;
+  const entry = P.resolve(d, m[1]);
   let back = '', common = '';
   try {
-    back = fs.readFileSync(path.join(entry, 'gitdir'), 'utf8').trim();
-    common = fs.readFileSync(path.join(entry, 'commondir'), 'utf8').trim();
-  } catch (_) { return d; }
-  if (!back || !common || real(path.resolve(entry, back)) !== real(dotGit)) return d;
-  const git = real(path.resolve(entry, common));
-  return path.basename(git) === '.git' ? path.dirname(git) : git;
+    back = fsx.read(P.join(entry, 'gitdir')).trim();
+    common = fsx.read(P.join(entry, 'commondir')).trim();
+  } catch (_) { return null; }
+  if (!back || !common) return null;
+  return { dotGit, entry, back: P.resolve(entry, back), common: P.resolve(entry, common) };
+}
+const repositoryOf = (git, P) => (P.basename(git) === '.git' ? P.dirname(git) : git);
+
+/* Folder `d`'s root when its .git is a linked work tree's, else `d` (see repositoryRoot()). */
+function linkedRoot(d, fsx = HOST_FS, P = path) {
+  const w = workTreeEntry(d, fsx, P);
+  if (!w || realOf(w.back, fsx, P) !== realOf(w.dotGit, fsx, P)) return d;
+  return repositoryOf(realOf(w.common, fsx, P), P);
+}
+
+/*
+ * The key the Windows program reads trust under when it is started in folder `cwd` as given (2.1.353, as its
+ * workspace-trust reports and finds it): the folder with its links and junctions resolved and the rest as given, then
+ * the root up from there as repositoryRoot() finds it. A linked work tree's root is the repository its git records
+ * name, with the drive letter as the start has it; one whose records name its .git otherwise than the start spells it,
+ * but for the drive letter's case and the separators, is a repository of its own.
+ */
+function startedKey(cwd, fsx = HOST_FS, P = path.win32) {
+  let dir;
+  try { dir = fsx.started(cwd); } catch (_) { dir = P.resolve(cwd); }
+  const found = gitFolderUp(dir, fsx, P);
+  let root = found;
+  if (found) {
+    const w = workTreeEntry(found, fsx, P);
+    if (w && driveFolded(w.back) === driveFolded(w.dotGit)) root = withDriveOf(repositoryOf(w.common, P), found);
+  }
+  return keyOf(root || dir, 'win32');
+}
+
+/* The keys folder `cwd`, whose real path's key is `key`, is read and written under on `platform` (see above). */
+function keysOf(cwd, key, platform, fsx = HOST_FS, P = pathOf(platform)) {
+  if (platform !== 'win32') return [key];
+  const started = startedKey(String(cwd || '.'), fsx, P);
+  return [...new Set([key, otherDrive(key), started, otherDrive(started)].filter(Boolean))];
 }
 
 /* The config file's contents: { text, data }, data {} when there is no file; null when it cannot be read as JSON. */
@@ -132,39 +205,52 @@ function dialogOf({ directory, root, home }) {
   return { title: DIALOG.title, detail: [where, DIALOG.reads, DIALOG.declined, ...(home ? [DIALOG.home] : [])].join('\n\n'), trust: DIALOG.trust, dontTrust: DIALOG.dontTrust };
 }
 
-/* Whether Claude Code trusts folder `cwd` for environment `env`: a Trust (see above). */
-function folderTrust(cwd, { env = process.env, platform = process.platform } = {}) {
-  const directory = real(String(cwd || '.'));
-  const root = repositoryRoot(directory);
+const recordedIn = (c, key) => {
+  const p = c && c.data.projects && typeof c.data.projects === 'object' ? c.data.projects[key] : null;
+  return !!p && typeof p === 'object' && p[KEY] === true;
+};
+
+/* Whether Claude Code trusts folder `cwd` for environment `env`: a Trust (see above), with `missing`, the keys of
+   `keys` not recorded trusted. `fsx` is the file system the folder is read on (HOST_FS). */
+function folderTrust(cwd, { env = process.env, platform = process.platform, fsx = HOST_FS } = {}) {
+  const P = pathOf(platform);
+  const directory = realOf(String(cwd || '.'), fsx, P);
+  const root = repositoryRoot(directory, { fsx, P });
   const key = keyOf(root || directory, platform);
-  const homeDir = real((env && env.HOME) || os.homedir());
+  const keys = keysOf(cwd, key, platform, fsx, P);
+  const homeDir = realOf((env && env.HOME) || os.homedir(), fsx, P);
   const home = directory === homeDir || (root || directory) === homeDir;
   const file = configFile(env);
   const c = readConfig(file);
-  const p = c && c.data.projects && typeof c.data.projects === 'object' ? c.data.projects[key] : null;
-  return { directory, root, key, trusted: !!p && typeof p === 'object' && p[KEY] === true, home, file, dialog: dialogOf({ directory, root, home }) };
+  const missing = keys.filter((k) => !recordedIn(c, k));
+  return { directory, root, key, keys, missing, trusted: missing.length < keys.length, home, file, dialog: dialogOf({ directory, root, home }) };
 }
 
-/* Marks folder `cwd` trusted as Claude Code records it; the Trust after it, with `written`. */
-function trustFolder(cwd, { env = process.env, platform = process.platform } = {}) {
-  const t = folderTrust(cwd, { env, platform });
+/* Marks folder `cwd` trusted as Claude Code records it, under each of its keys not recorded yet; the Trust after it,
+   with `written`. */
+function trustFolder(cwd, { env = process.env, platform = process.platform, fsx = HOST_FS } = {}) {
+  const t = folderTrust(cwd, { env, platform, fsx });
   if (t.home) return { ...t, written: false, reason: 'home' };
-  if (t.trusted) return { ...t, written: false };
+  if (!t.missing.length) return { ...t, written: false };
   for (let attempt = 1; attempt <= TRIES; attempt++) {
     const c = readConfig(t.file);
     if (!c) throw Object.assign(new Error(`${t.file} could not be read as JSON, so the folder was not marked trusted.`), { code: 'unreadable' });
     const data = c.data;
     const projects = data.projects && typeof data.projects === 'object' && !Array.isArray(data.projects) ? data.projects : {};
-    const was = projects[t.key] && typeof projects[t.key] === 'object' ? projects[t.key] : {};
-    const next = { ...data, projects: { ...projects, [t.key]: { ...was, [KEY]: true } } };
+    const marked = { ...projects };
+    for (const k of t.keys) {
+      const was = projects[k] && typeof projects[k] === 'object' ? projects[k] : {};
+      if (was[KEY] !== true) marked[k] = { ...was, [KEY]: true };
+    }
+    const next = { ...data, projects: marked };
     let mode = 0o600;
     try { mode = fs.statSync(t.file).mode & 0o777; } catch (_) { fs.mkdirSync(path.dirname(t.file), { recursive: true }); }
     /* Read again just before the new file goes in: a program that wrote meanwhile is read and written over again. */
     const now = readConfig(t.file);
     if (!now || now.text !== c.text) continue;
     writeAtomic(t.file, `${JSON.stringify(next, null, 2)}\n`, mode);
-    const after = folderTrust(cwd, { env, platform });
-    if (after.trusted) return { ...after, written: true };
+    const after = folderTrust(cwd, { env, platform, fsx });
+    if (!after.missing.length) return { ...after, written: true };
   }
   throw Object.assign(new Error(`${t.file} kept changing, so the folder was not marked trusted.`), { code: 'busy' });
 }
@@ -173,11 +259,13 @@ function trustFolder(cwd, { env = process.env, platform = process.platform } = {
  * The engine's calls, for the folder a conversation works in on channel `channel` (the default one when not given),
  * which each conversation has too (callNames), and startOf(conv): how conversation `conv` starts its program now,
  * { sources, env, workspaceTrust? }, the setting sources to pass, the variables to add, and the initialize field for a
- * home folder a page trusted. `log(line)` hears the programs stopped once their folder is trusted.
+ * home folder a page trusted. `log(line)` hears the programs stopped once their folder is trusted, and the keys
+ * recorded before a program starts. `platform` and `fsx` are a check's (folderTrust()).
  */
 const SETTLE_MS = 5000;
 
-function create({ env = process.env, channels = () => [], log = () => {}, settleMs = SETTLE_MS } = {}) {
+function create({ env = process.env, channels = () => [], log = () => {}, settleMs = SETTLE_MS, platform = process.platform, fsx = HOST_FS } = {}) {
+  const P = pathOf(platform);
   const envOf = (channel) => {
     let ch = {};
     try { ch = pick(channels(), String(channel || '')) || {}; } catch (_) { ch = {}; }
@@ -186,7 +274,16 @@ function create({ env = process.env, channels = () => [], log = () => {}, settle
   /* The keys of the home folders a page trusted while the engine runs, which Claude Code does not record. */
   const accepted = new Set();
   const treated = (t) => (!t.trusted && accepted.has(t.key) ? { ...t, trusted: true, accepted: true } : { ...t, accepted: false });
-  const now = (cwd, channel) => treated(folderTrust(cwd, { env: envOf(channel) }));
+  const now = (cwd, channel) => treated(folderTrust(cwd, { env: envOf(channel), platform, fsx }));
+  /* A folder recorded trusted under some of its keys has the others recorded before conversation `c`'s program starts,
+     as that program reads one of them (Windows; elsewhere a folder has one key). */
+  const complete = (c, t) => {
+    if (!t || !t.trusted || t.home || !Array.isArray(t.missing) || !t.missing.length) return;
+    try {
+      trustFolder(c.cwd, { env: envOf(c.channel()), platform, fsx });
+      log(`${c.id}: its folder is recorded trusted as ${t.keys.filter((k) => !t.missing.includes(k)).join(', ')}, so it is recorded as ${t.missing.join(', ')} too, where a program may be started`);
+    } catch (e) { log(`${c.id}: the other paths of its trusted folder were not recorded: ${(e && e.message) || e}`); }
+  };
   /* The conversations whose program was last started with the user's settings alone. */
   const without = new Set();
   /* How many pieces of work each of those last said it leaves running (its `pending` events): background subagents and
@@ -233,7 +330,7 @@ function create({ env = process.env, channels = () => [], log = () => {}, settle
     engine: {
       folderTrust: async (cwd, channel) => now(cwd, channel),
       trustFolder: async (cwd, channel) => {
-        const t = trustFolder(cwd, { env: envOf(channel) });
+        const t = trustFolder(cwd, { env: envOf(channel), platform, fsx });
         if (t.home) accepted.add(t.key);
         try { startAgain(); } catch (_) { /* the next start reads the folder's settings all the same */ }
         return treated(t);
@@ -245,11 +342,20 @@ function create({ env = process.env, channels = () => [], log = () => {}, settle
       const trusted = !!t && t.trusted;
       if (trusted) without.delete(c); else { without.add(c); watch(c); }
       if (!trusted) return { sources: SOURCES.untrusted, env: { [IGNORE_VAR]: 'on' } };
-      /* Only the home folder is accepted without a record: the directory initialize names is the home folder. */
-      const home = () => real((envOf(c.channel()).HOME) || os.homedir());
+      complete(c, t);
+      /* Only the home folder is accepted without a record: the directory initialize names is the home folder, on
+         Windows as the program spells the folder it is started in (startedKey()), as Claude Code's panel names the
+         folder its program reports. */
+      const home = () => {
+        const h = realOf((envOf(c.channel()).HOME) || os.homedir(), fsx, P);
+        if (platform !== 'win32') return h;
+        let s;
+        try { s = fsx.started(String(c.cwd || '.')); } catch (_) { s = P.resolve(String(c.cwd || '.')); }
+        return driveFolded(s).toLowerCase() === driveFolded(h).toLowerCase() ? s : withDriveOf(h, s);
+      };
       return { sources: SOURCES.trusted, env: {}, ...(t.accepted ? { workspaceTrust: { accepted: true, directory: home() } } : {}) };
     },
   };
 }
 
-module.exports = { create, folderTrust, trustFolder, configFile, repositoryRoot, dialogOf, DIALOG, KEY, SOURCES, IGNORE_VAR };
+module.exports = { create, folderTrust, trustFolder, configFile, repositoryRoot, startedKey, keysOf, dialogOf, DIALOG, KEY, SOURCES, IGNORE_VAR };

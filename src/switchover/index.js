@@ -122,7 +122,10 @@ function runGather(arg, { spawn = cp.spawn, waitMs = GATHER_WAIT_MS, script = pa
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/* What a gather's `counts` (gather.js run.count) says came over, for the notice: '' when nothing did. */
+/* What a gather's `counts` (gather.js run.count) says came over, for the notice: '' when nothing did. The work plans
+   are those of the conversations whose plan came over; `names` counts those of which only the name the old extensions
+   recorded came over (their title records), and `sides` the conversations of which neither did, which go unnamed
+   (gather.js countConversations). */
 function movedText(counts = {}) {
   const n = (k) => (Number.isFinite(counts[k]) && counts[k] > 0 ? counts[k] : 0);
   const kinds = [['claude', 'Claude Code'], ['codex', 'Codex'], ['chat', 'OpenCode']].filter(([k]) => n(k));
@@ -132,6 +135,7 @@ function movedText(counts = {}) {
     const each = kinds.map(([k, name]) => `${n(k)} ${name}`);
     parts.push(`the work plans of ${nameList(each)} conversations`);
   }
+  if (n('names')) parts.push(`the names of ${plural(n('names'), 'conversation')}`);
   if (n('supervisors')) parts.push(`${plural(n('supervisors'), 'record')} of the supervisors`);
   if (n('choices')) parts.push(`the model and effort of ${plural(n('choices'), 'conversation')}`);
   if (n('downloads')) parts.push(`${plural(n('downloads'), 'download')} of OpenCode`);
@@ -153,7 +157,7 @@ const LOCAL_KEYS = 'Agent Tower runs on the remote machine in this window, so it
 /* The buttons of the notices that say what came over and what changed in the key bindings. A notification with a button
    is shown whole, where VS Code draws one with none as a single line cut at its width, and these say more than one
    line holds. KEYS_OPEN opens the user's keybindings.json (workbench.action.openGlobalKeybindingsFile), the file both
-   key binding notices are about; a remote window's is the one on the computer it is shown on. */
+   key binding notices are about; for a remote window, the file on the computer the window is shown on. */
 const OK = 'OK';
 const KEYS_OPEN = 'Open Keyboard Shortcuts (JSON)';
 const KEYS_COMMAND = 'workbench.action.openGlobalKeybindingsFile';
@@ -354,8 +358,8 @@ function create({ vscode, context, memento, olds, say = () => {}, run = runGathe
 
   /*
    * With none of the old extensions here to ask about, what came over (`last`, the newest gather that copied anything)
-   * and where the backup is are said in a notice of their own, once on this machine (the record's `told`), as the
-   * question says them when there is one, with an OK button so that it is shown whole. The notice is not waited for.
+   * and where the backup is are said in a notice of their own with an OK button (OK above), once on this machine (the
+   * record's `told`), as the question says them when there is one. The notice is not waited for.
    */
   function tellMoved(last) {
     let first = false;

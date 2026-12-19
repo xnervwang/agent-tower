@@ -7,8 +7,8 @@
  * The conversation lib/cx-row-fold.js opens in Codex's own page and in Agent Tower's, written by
  * test/corpus/codex-work-items.js: one turn with one row of each kind that opens (a command whose output is longer than
  * its box, a command that failed, a command too long for two lines, a file change, an MCP call, and two images the
- * model looked at), with a short line of commentary between each so that no two of them are drawn as one group.
- * cx-compare, which pictures every case of every module, pictures this one too.
+ * model looked at), with a short line of commentary before each kind so that no two kinds are drawn as one group.
+ * cx-compare, which pictures the cases of every module but work-items, pictures this one too.
  */
 const fs = require('fs');
 const path = require('path');
@@ -20,13 +20,13 @@ const CASE = 'row-fold';
 const USER = 'Fold and unfold each kind of row.';
 const SEQ = 'seq 1 120';
 const LINT = 'npm run lint';
-/* A command too long for two lines of its card at any width the window gives the page. */
+/* A command too long to fit in two lines of its card at any page width. */
 const LONG = `node scripts/report.js ${Array.from({ length: 12 }, (_, i) => `--input data/2026-11-${String(i + 1).padStart(2, '0')}/orders.csv`).join(' ')} --output out/report.html --group-by region,channel,product`;
 const SEQ_OUT = `${Array.from({ length: 120 }, (_, i) => String(i + 1)).join('\n')}\n`;
 const DIFF = '@@ -11,3 +11,5 @@\n // line 11 of the parser\n-function parse(input) { return input.split(","); }\n+function parse(input) {\n+  return input.match(/("[^"]*"|[^,]+)/g) || [];\n+}\n // line 13 of the parser\n';
 const PICTURES = ['fold-red.png', 'fold-blue.png'];
 
-/* A small picture of one colour, as a PNG file. */
+/* A small PNG of one colour. */
 function png(w, h, rgb) {
   const zlib = require('zlib');
   const crc = (buf) => { let c = ~0; for (const b of buf) { c ^= b; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); } return ~c >>> 0; };

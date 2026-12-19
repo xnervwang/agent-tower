@@ -23,9 +23,9 @@
  *                          ("Goal", "Plan"), its icon an × under the pointer, a click turning it off; Backspace at the
  *                          start of the box turns plan mode off
  *   the model button       "5.5 High", the model and effort the new conversation runs, named as a conversation's pill
- *                          names them: a model Codex does not have by its own name, as config.toml gives it, where
- *                          Codex's home page says Custom, cut short with an ellipsis where it is long, the effort after
- *                          it, and named whole on the hover (modelParts); its popup is Codex's effort box:
+ *                          names them. A model Codex does not have shows the name config.toml gives it (Codex's home
+ *                          page says Custom), cut short with an ellipsis when long, then the effort, and the hover
+ *                          names it whole (modelParts); its popup is Codex's effort box:
  *                          the effort's name, the model under it (which opens the list of models Codex lists, a model
  *                          picked there taking its effort as Codex's composer gives it, codex-chrome.js pickEffort),
  *                          Reset to default while the choice is explicit, and a stop per effort Codex's model controls
@@ -263,10 +263,10 @@
   const ROW_AGAIN = 16;
   /* The room between the information and chime buttons, as between Codex's controls (the page's CSS). */
   const TOOLS_GAP = 5;
-  /* The model button's words, as a conversation's pill has them (codex-chrome.js pillWords): { model, effort, own }, "5.5"
-     and "High"; a model Codex does not list named by Codex's catalog where it has it, as a hidden model config.toml
-     names (info.hidden, codex-chrome.js pillKnown), and one Codex does not have by its own name, as config.toml gives
-     it, which is then `own` too, for the button to cut short and its hover to name whole. */
+  /* The model button's words, from codex-chrome.js pillWords: { model, effort, own }, "5.5" and "High". A model Codex
+     does not list but has in its catalog, as a hidden model config.toml names (info.hidden,
+     codex-chrome.js pillKnown), takes its catalog name; one Codex does not have at all takes its id from config.toml,
+     and `own` holds that id too. */
   function modelParts(info, model, effort) {
     const known = ((info && info.models) || []).find((x) => x && x.id === model) || chromeOf().pillKnown(model, null, info && info.hidden) || null;
     const w = chromeOf().pillWords(model, known, effort);
@@ -380,9 +380,9 @@
       return ICONS[`effort-${k}`] ? `effort-${k}` : 'gauge';
     };
     const sizeTo = (btn, words) => { const f = fitOf(btn); if (!f) return; f.hidden = btn.hidden; const z = f.querySelector('.home-fit-size'); if (z && (z.textContent !== words || z.children.length)) z.textContent = words; };
-    /* The model's words (modelParts) as a conversation's pill has them: its name, cut short past 200px where it is a name
-       of its own (codex-chrome.css, data-cx-own), then the effort, which stays in sight; the hidden copy that keeps the
-       room for them in the row made the same way, so that the row keeps the room the button takes. */
+    /* The model button's contents from modelParts: its name, cut short past 200px where it is the model's own id
+       (codex-chrome.css, data-cx-own), then the effort, which stays in sight. The hidden copy that reserves the
+       button's room in the row is built the same way. */
     const modelNames = (w) => {
       const name = node('span', 'home-model-name', w.model);
       if (w.own) name.dataset.cxOwn = '';
@@ -744,8 +744,7 @@
       ok.addEventListener('click', () => handle.close(true));
       cover.addEventListener('mousedown', (e) => { if (e.target === cover) handle.close(false); });
       document.body.append(cover);
-      /* The first of its controls has the focus, as in Codex's: Learn more; and the focus stays in the dialog, Tab and
-         Shift+Tab going round its three controls, until it closes (codex-chrome.js holdDialog). */
+      /* As in Codex, Learn more has the focus when the dialog opens. */
       learn.focus();
       release = chromeOf().holdDialog(document, d, { controls: () => [learn, cancel, ok], dismiss: () => handle.close(false) });
     }
@@ -1267,8 +1266,6 @@
       const info = modelInfo();
       const set = info ? CH.defaultSet((info.models || []).map((m) => ({ id: m.id, efforts: m.efforts }))) : [];
       const [words, key] = modelHover(CH.sliderOf({ set, model: H.model, effort: H.effort, picked: H.picked || H.explicit === true }).kind !== 'default');
-      /* A model Codex does not have named whole in the line over them, as a conversation's pill's hover (codex-chrome.js
-         modelTip). */
       const own = H.model ? modelParts(info, H.model, H.effort).own : '';
       return [...(own ? [own] : []), [words, { kbd: key, variant: 'tooltip' }]];
     }, { center: true, gap: TIP_GAP_MENU });

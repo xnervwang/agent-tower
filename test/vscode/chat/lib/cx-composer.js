@@ -8,7 +8,8 @@
  * Codex program: Codex is test/fake-codex-app-server.js, given to the window as a channel of its own
  * (agentTower.chat.codex.channels) with the account, Show Status and approval answers of test/fake-codex/ and an empty
  * list of conversations (handle() below), so that a new Codex conversation's page is a Codex page with Codex's composer.
- * Each step sets the channel, opens its pages, closes them and takes the channel away again.
+ * Each step sets the channel, opens its pages, closes them by the ids they are named by and takes the channel away
+ * again.
  *
  *   cx-composer-menu   a new conversation's "/" menu, floating over the conversation as on every agent's page, the
  *                      bottom bar as high as before (lib/menu-float.js): Extension settings under Settings, found
@@ -28,9 +29,9 @@
  *                      each and with no toast, a picture's chip beside them in line; the button back to the end of a
  *                      long log, round and over the middle of the box, marked with a dot that stands out once rows come
  *                      in below.
- *   cx-composer-turn   a turn that asks to run three commands: Enter in the empty box answers the first request with its
- *                      first answer; a click on the second's card leaves the focus in the box, where Enter answers that
- *                      one; a click the third; then
+ *   cx-composer-turn   a turn, in Codex's default mode, that asks to run three commands: Enter in the empty box answers
+ *                      the first request with its first answer; a click on the second's card leaves the focus on its
+ *                      Allow once, where Enter answers it; a click on its first button answers the third; then
  *                      Codex's suggestion of Approve for me in the message box's place with the draft kept under it, and
  *                      Keep manual approvals putting the box back; the Status card with the conversation's id; "/re"
  *                      listing /rename in the Claude Code panel's words, which Enter takes to name the thread in Codex;
@@ -46,6 +47,7 @@ const vm = require(path.join(REPO, 'chat', 'src', 'ui', 'view-model.js'));
 const { readFloat, checkFloat } = require('./menu-float');
 const ICONS = require('./cx-icons');
 const SP = require('./screen-px');
+const { ownTabsClosed, closeChatTabs } = require('./own-tabs');
 
 /* A computed colour's red, green, blue and alpha, whether it is written rgb() or color(srgb ...); null for none. */
 function channels(c) {
@@ -90,15 +92,20 @@ function letAsk(n) {
 function requests() {
   try { return fs.readFileSync(standDir().log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { return []; }
 }
-/* Codex for the window is the stand-in, from now until leave(). */
-async function standIn(t) {
+/* Codex for the window is the stand-in, from now until leave(): its conversations in Codex's Read only mode, or in the
+   mode `mode` names (FAKE_CODEX_MODE), such as auto, Codex's default. In auto, Codex's panel counts approvals toward
+   its suggestion of Approve for me. */
+async function standIn(t, { mode = '' } = {}) {
   const s = standDir();
-  const channel = { name: CHANNEL, program: process.execPath, args: [FAKE], env: { FAKE_CODEX_LOG: s.log, CODEX_HOME: s.home, FAKE_CODEX_EXTRA: EXTRA.join(path.delimiter), APPROVALS_GO: s.go } };
+  const channel = { name: CHANNEL, program: process.execPath, args: [FAKE], env: { FAKE_CODEX_LOG: s.log, CODEX_HOME: s.home, FAKE_CODEX_EXTRA: EXTRA.join(path.delimiter), APPROVALS_GO: s.go,
+    ...(mode ? { FAKE_CODEX_MODE: mode } : {}) } };
   await t.call('await vscode.workspace.getConfiguration("agentTower.chat").update("codex.channels", arg, vscode.ConfigurationTarget.Global); return true;', [channel]);
 }
-/* Closes the `tabs` chat tabs in front and gives the window its own Codex back. */
-async function leave(t, tabs) {
-  for (let i = 0; i < tabs; i++) await t.call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+/* Closes the tab of the new conversation `id`, by the id it is named by, and of the conversation its page `frame` now
+   shows, which its first message started in its place; then gives the window its own Codex back. */
+async function leave(t, id, frame) {
+  const now = frame ? await frame.evaluate(() => document.body.dataset.conversation || '').catch(() => '') : '';
+  await closeChatTabs(t.call, [id, now]);
   await t.call('await vscode.workspace.getConfiguration("agentTower.chat").update("codex.channels", undefined, vscode.ConfigurationTarget.Global); return true;').catch(() => {});
 }
 /* A new Codex conversation's tab: its id and its page's frame (null when it did not open). */
@@ -204,6 +211,7 @@ function readCards() {
     return { text: text(c).slice(0, 240), open: live.length > 0, first: live.length ? `${live[0].dataset.decision}|${text(live[0])}` : '' };
   }), users: document.querySelectorAll('#log .msg.user').length, input: document.getElementById('input').value,
   focus: !a || a === document.body ? 'body' : a.classList.contains('permission') ? 'card' : a.id || a.tagName,
+  focusText: a && a.tagName === 'BUTTON' ? text(a) : '', boxShown: document.getElementById('input').getClientRects().length > 0,
   reply: (/The commands were [^.]*\./.exec(document.getElementById('log').textContent) || [''])[0] };
 }
 /* Marks a part of the waiting card for command `cmd` that is no control, for a click on its words. */
@@ -295,11 +303,11 @@ function filler(n) {
 async function menu(t) {
   const { page, check, shot, until, sleep } = t;
   await standIn(t);
-  const { chat } = await openCodex(t);
-  if (!check(!!chat, 'a new Codex conversation opens a Codex page, Codex being the stand-in app-server')) { await leave(t, 1); return; }
+  const { id, chat } = await openCodex(t);
+  if (!check(!!chat, 'a new Codex conversation opens a Codex page, Codex being the stand-in app-server')) { await leave(t, id, chat); return; }
 
-  /* Read with the menu shut once the page has given the log its room under the bottom bar for the bar as it is now
-     (chat.js floatH: the bar's offsetHeight as the log's padding), which it does a moment after the bar changes. */
+  /* Read with the menu shut once the log's room under the bottom bar matches the bar's current height (chat.js floatH:
+     the bar's offsetHeight as the log's padding), which the page sets a moment after the bar changes. */
   await until(() => chat.evaluate(() => {
     const log = document.getElementById('log'), bar = document.getElementById('bottom');
     return log && bar && log.style.paddingBottom === `${bar.offsetHeight}px` ? true : null;
@@ -337,16 +345,16 @@ async function menu(t) {
     'the words beside a row\'s name start after it, level with it, and are cut only with an ellipsis', named.filter((r) => r.desc).slice(0, 12));
   check(column.length > 1 && column.every((x) => SP.near(x, column[0], px, 1)),
     'the names of the rows led by an icon start at one left edge', column);
-  /* Codex's own section as Codex's own command list draws it: every row led by an icon, Compact and Init too, so that
-     every name starts at one left edge; and the list as wide as the message box. */
+  /* The menu's Codex section, as Codex's own command list draws it: every row led by an icon, Compact and Init too, and
+     the list as wide as the message box. */
   const own = named.filter((r) => r.section === 'Codex');
   const ownLeft = own.map((r) => r.name.left);
   check(own.length > 2 && own.every((r) => r.led) && own.filter((r) => /^(Compact|Init)$/.test(r.text)).every((r) => r.icon)
     && own.some((r) => /^Compact$/.test(r.text)) && ownLeft.every((x) => SP.near(x, ownLeft[0], px, 1)),
-  'in the "/" menu\'s Codex section every row is led by an icon, Compact and Init by icons of their own, and every name starts at one left edge',
+  'in the "/" menu\'s Codex section every row starts with an icon, Compact and Init with icons of their own, so that every name starts at the same left edge',
     own.map((r) => ({ text: r.text, led: r.led, icon: r.icon, left: r.name.left })));
   check(!!words.menu && SP.near(words.menu.left, words.box.left, px, 1) && SP.near(words.menu.right, words.box.right, px, 1),
-    `on a page ${words.page} pixels wide the "/" menu is as wide as the message box, its left and right edges on the box's`, { menu: words.menu, box: words.box });
+    `on a page ${words.page} pixels wide the "/" menu is as wide as the message box, with its left and right edges at the box's edges`, { menu: words.menu, box: words.box });
   await shot('cx-composer-slash', { features: ['codex slash extension settings', 'codex-slash-sizes'], part: EDITOR,
     expect: 'A new Codex conversation, its "/" menu open over the message box, which holds "/". The menu has sections with their names over them: Settings among them with an "Extension settings" row, and a "Codex" section. The section names are small grey words in a slightly heavier weight, a little larger than the grey words at the right of the rows. The menu scrolls, with a scroll bar at its right, so its last row in view may be cut by its lower edge; no row is drawn twice and no words overlap.' });
   const ext = await slash(t, chat, 'ext');
@@ -383,7 +391,7 @@ async function menu(t) {
   await page.keyboard.press('Enter');
   const d = await until(() => chat.evaluate(readStatus), 10000);
   check(!!d && d.inDock && !d.overPage && d.modal === null && d.role === 'region' && d.title === 'Status' && d.close === 'Close' && d.box && d.inputFocus,
-    'Enter takes the lit row: Codex\'s Status card over the message box, in the dock and not over the page, titled Status with Close, the message box keeping the focus', d);
+    'Enter takes the lit row: Codex\'s Status card, titled Status and with a Close button, sits in the dock over the message box, not over the page, and the message box keeps the focus', d);
   check(!!d && d.input === '' && d.users === users, 'the words typed go and nothing is sent', d);
   check(!!d && !d.rows.some((r) => r[0] === 'Session/Chat:') && d.rows.some((r) => r[0] === 'Rate limit:' && r[1] === 'Unavailable'),
     'before the first message the card names no conversation, as Codex\'s /status, and says the rate limit is unavailable', d);
@@ -394,17 +402,17 @@ async function menu(t) {
   check(!!esc && esc.focus === 'input', 'Esc closes it and the message box has the focus', esc);
   await slash(t, chat, 'status');
   await page.keyboard.press('Enter');
-  if (check(!!(await until(() => chat.evaluate(readStatus), 10000)), '"/status" and Enter open it again before its Close')) {
+  if (check(!!(await until(() => chat.evaluate(readStatus), 10000)), '"/status" and Enter open the card again before its Close button is used')) {
     await chat.click('#codexStatus .cx-status-close');
     const gone = await until(() => chat.evaluate(statusGone), 5000);
-    check(!!gone, 'a click on its Close closes it');
-    check(!!gone && gone.focus === 'input', 'after a click on its Close the message box has the focus', gone);
+    check(!!gone, 'its Close button closes it');
+    check(!!gone && gone.focus === 'input', 'after its Close button is clicked, the message box has the focus', gone);
   }
   await reasoningIcons(t, chat);
   await modelRing(t, chat);
   await sleep(200);
   await chat.fill('#input', '').catch(() => {});
-  await leave(t, 1);
+  await leave(t, id, chat);
 }
 
 /* The model button under the message box, given the keyboard's focus: its focus ring shows, drawn inside the pill
@@ -429,7 +437,7 @@ async function modelRing(t, chat) {
     const width = parseFloat(c.outlineWidth) || 0, offset = parseFloat(c.outlineOffset) || 0;
     const b = m.getBoundingClientRect(), p = pill ? pill.getBoundingClientRect() : b;
     const clip = pill ? getComputedStyle(pill).overflow !== 'visible' : false;
-    /* The ring's outer edge, as far outside the button as the offset and the width take it. */
+    /* The ring's outer edge: its offset plus its width outside the button. */
     const out = offset + width;
     return { style: c.outlineStyle, width, offset, two, color: c.outlineColor, clip,
       inside: b.left - out >= p.left - 0.5 && b.right + out <= p.right + 0.5 && b.top - out >= p.top - 0.5 && b.bottom + out <= p.bottom + 0.5 };
@@ -494,8 +502,8 @@ async function reasoningIcons(t, chat) {
 async function pageStep(t) {
   const { page, call, check, shot, until, sleep } = t;
   await standIn(t);
-  const { chat } = await openCodex(t);
-  if (!check(!!chat, 'a second new Codex conversation opens a Codex page')) { await leave(t, 1); return; }
+  const { id, chat } = await openCodex(t);
+  if (!check(!!chat, 'a second new Codex conversation opens a Codex page')) { await leave(t, id, chat); return; }
 
   /* The parts of the empty message box that it shares with the Claude Code panel. */
   const px = await SP.screenPx(chat);
@@ -745,12 +753,12 @@ async function pageStep(t) {
   /* Any left are closed by their ×, so that they are not in the next picture. */
   await chat.evaluate(() => { for (const x of document.querySelectorAll('.cx-toasts .cx-toast-x')) x.click(); });
 
-  /* Files dropped from the system go as a file picked with "+" goes (chat.js addFiles, codex-messages.js fileTile): a
-     PDF, which "+" takes by its path, is taken with no toast, as the same square as the picked file, the two names on
-     one line, and a picture's chip beside them has its name on that line too. The picked file dropped again, twice,
-     goes in once, as Codex's panel keeps a file picked twice once, and a file picked after a copy of it was dropped
-     takes the copy's place. The extension compares the bytes ('sameFile'): the page counts its answers, and each look
-     is taken once they have all come. "+" > Files and folders hands the extension the paths it picked
+  /* Files dropped from the system are added as a file picked with "+" is (chat.js addFiles, codex-messages.js
+     fileTile): a PDF, which "+" takes by its path, is added without a toast and shown as the same square as the picked
+     file, with both names, and the name of a picture's chip beside them, on one line. Dropping the picked file twice more adds
+     nothing, as Codex's panel lists a file picked twice only once, and a file picked after a copy of it was dropped
+     takes the copy's place. The extension compares the bytes ('sameFile'), and the page waits for all of its replies
+     before each look. "+" > Files and folders hands the extension the paths it picked
      ('dropFiles', codex-chrome.js cxChromePicked), as the page does here. */
   const dropDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cx-composer-drop-'));
   const NOTE_WORDS = 'Export notes\nRows are joined with commas.\n';
@@ -762,7 +770,7 @@ async function pageStep(t) {
   const b64 = (b) => Buffer.from(b).toString('base64');
   /* A card's title is the path as VS Code gives it, which on Windows has its drive letter in lower case. */
   const samePath = (a, b) => (process.platform === 'win32' ? String(a).toLowerCase() === String(b).toLowerCase() : a === b);
-  /* A PDF's start, its second line the bytes a PDF puts there to say it is binary, so it does not read as text. */
+  /* The start of a PDF: its second line holds the bytes that mark a PDF as binary, so the file does not read as text. */
   const PDF = b64([37, 80, 68, 70, 45, 49, 46, 55, 10, 37, 226, 227, 207, 211, 10]);
   const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==';
   await chat.evaluate(() => {
@@ -805,14 +813,14 @@ async function pageStep(t) {
   const said = await refusals();
   check(took && !!picked && !!row && row.tiles.map((x) => x.name).join(', ') === 'notes.txt, notes.pdf' && samePath(row.tiles[0].title, notesPath) && !said.length
     && !row.chips.length && !row.others.length,
-  'a PDF dropped on a Codex page goes as a file picked with "+" does, with no toast, and the picked file dropped again twice goes in once', { took, picked, row: row || await readRow(), said });
+  'a PDF dropped on a Codex page is added as a file picked with "+" is, with no toast, and dropping the picked file twice more adds nothing', { took, picked, row: row || await readRow(), said });
   check(!!row && row.tiles.length === 2 && SP.near(row.tiles[0].w, row.tiles[1].w, px, 1) && SP.near(row.tiles[0].h, row.tiles[1].h, px, 1)
     && SP.near(row.tiles[0].bottom, row.tiles[1].bottom, px, 1) && SP.near(row.tiles[0].nameMid, row.tiles[1].nameMid, px, 1),
   'the dropped file is the same square as the picked one, bottoms in line and the two names on one line', row);
   await drop([{ name: 'chart.png', type: 'image/png', b64: PNG }]);
   const withPicture = await until(() => readRow().then((r) => (r.chips.length === 1 ? r : null)), 10000);
   check(!!withPicture && withPicture.tiles.length === 2 && withPicture.chips[0].name === 'chart.png' && SP.near(withPicture.chips[0].nameMid, withPicture.tiles[0].nameMid, px, 1),
-    'a picture dropped beside them is its chip, its name on the line of the squares\' names', withPicture || await readRow());
+    'a picture dropped beside them shows as a chip with its name on the same line as the squares\' names', withPicture || await readRow());
   await shot('cx-composer-dropped-files', { features: ['codex-dropped-files'], settle: 100,
     expect: 'Over the Codex page\'s message box, one row: two squares of the same size, notes.txt and notes.pdf, each with a file\'s glyph and its name in a bar along its foot, and a small chip chart.png with its thumbnail, its name level with the squares\' names. No toast at the top of the page, and notes.txt only once.' });
   await clearRow();
@@ -833,7 +841,7 @@ async function pageStep(t) {
   const more = longView(now, 15);
   await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), first);
   const long = await until(() => chat.evaluate(readToBottom).then((b) => (b.overflow ? b : null)), 8000);
-  if (!check(!!long, 'a long Codex conversation drawn in the page scrolls', await chat.evaluate(readToBottom))) { await leave(t, 1); return; }
+  if (!check(!!long, 'a long Codex conversation drawn in the page scrolls', await chat.evaluate(readToBottom))) { await leave(t, id, chat); return; }
   await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = 0; });
   const away = await until(() => chat.evaluate(readToBottom).then((b) => (b.shown ? b : null)), 5000);
   check(!!away && SP.near(away.width, away.height, px, 1) && away.round && typeof away.boxMid === 'number' && SP.near(away.mid, away.boxMid, px, 1)
@@ -850,47 +858,51 @@ async function pageStep(t) {
   await chat.click('#toBottom');
   const back = await until(() => chat.evaluate(readToBottom).then((b) => (!b.shown && b.atEnd ? b : null)), 5000);
   check(!!back && !back.news, 'a click on it goes to the end of the log, and the button goes with its dot', back || await chat.evaluate(readToBottom));
-  await leave(t, 1);
+  await leave(t, id, chat);
 }
 
 async function turn(t) {
   const { page, ext, check, shot, until, sleep, frameWith } = t;
-  await standIn(t);
-  /* Keep manual approvals, chosen below, is kept for every Codex conversation of this VS Code; the step puts it back as
-     it found it, so that a later step (cx-frame) still sees Codex's suggestion of Approve for me. */
+  await standIn(t, { mode: 'auto' });
+  /* Choosing Keep manual approvals below is remembered for every Codex conversation in this VS Code; the step sets it
+     back as it found it, so that a later step (cx-frame) still sees Codex's suggestion of Approve for me. */
   const keptManual = typeof ext === 'function' ? await ext('return api.test.keepManualApprovals();').catch(() => null) : null;
-  const { chat: start } = await openCodex(t);
-  if (!check(!!start, 'a third new Codex conversation opens a Codex page')) { await leave(t, 1); return; }
+  const { id: startId, chat: start } = await openCodex(t);
+  if (!check(!!start, 'a third new Codex conversation opens a Codex page')) { await leave(t, startId, start); return; }
   /* "three" makes the stand-in ask to run echo 1, echo 2 and echo 3 one after the other and say what it was answered. */
   await start.fill('#input', 'three');
   await start.press('#input', 'Enter');
   const chat = await frameWith(page, 'body[data-agent="Codex"] #log .permission', 30000);
-  if (!check(!!chat, 'the message starts a turn whose first request shows in the page', requests().map((r) => r.method).slice(-20))) { await leave(t, 1); return; }
+  if (!check(!!chat, 'the message starts a turn whose first request shows in the page', requests().map((r) => r.method).slice(-20))) { await leave(t, startId, start); return; }
   const cards = () => chat.evaluate(readCards);
   const open = (r, n) => r.cards.some((c) => c.open && c.text.includes(`echo ${n}`));
   const waitFor = (n) => until(() => cards().then((r) => (open(r, n) && ![1, 2, 3].filter((x) => x !== n).some((x) => open(r, x)) ? r : null)), 15000);
 
   const one = await waitFor(1);
-  if (!check(!!one, 'the request to run echo 1 waits with its answers', await cards())) { await leave(t, 1); return; }
-  /* Enter in the empty box answers it with its first answer. */
-  await chat.focus('#input');
+  if (!check(!!one, 'the request to run echo 1 waits with its answers', await cards())) { await leave(t, startId, chat); return; }
+  /* The request takes the message box's place as on Codex's own page, the box and its row of buttons out of the page
+     while it waits, with the keyboard on its first answer: Enter answers it with that answer. */
+  const onOne = await until(() => cards().then((r) => (r.focusText === 'Allow once' && !r.boxShown ? r : null)), 5000) || await cards();
+  check(onOne.focusText === 'Allow once' && !onOne.boxShown, 'the request takes the message box\'s place, the box leaves the page, and the keyboard is on its Allow once', onOne);
   await page.keyboard.press('Enter');
   const two = await waitFor(2);
-  check(!!two && two.users === one.users && two.input === '', 'Enter in the empty message box answers the waiting request with its first answer, and sends nothing', two || await cards());
+  check(!!two && two.users === one.users && two.input === '', 'Enter on it picks the waiting request\'s first answer and sends nothing', two || await cards());
   await shot('cx-composer-enter-card', { features: ['codex enter answers'], part: EDITOR,
-    expect: 'A Codex conversation with the message "three". Above the message box one request card, "Allow this command?" for "$ echo 2", with its numbered answers Allow once (highlighted), Deny and Deny and stop the turn. There is no card for "echo 1" any more, and the message box is empty.' });
-  /* A click on the second card's words leaves the focus in the message box, as a click on the official panels' card does;
-     Enter in the empty box answers it. */
-  await chat.focus('#input');
+    expect: 'A Codex conversation with the message "three". At the foot of the page, over Work locally, one request card, "Allow this command?" for "$ echo 2", with its numbered answers Allow once (highlighted, with the keyboard\'s focus), Deny and Deny and stop the turn. There is no card for "echo 1" any more, and the message box and its row of buttons are not shown while the request waits.' });
+  /* A click on the second card's words leaves the keyboard on its Allow once, where the request put it, as a click on
+     the official panels' card leaves the focus where it was. */
+  const onTwo = await until(() => cards().then((r) => (r.focusText === 'Allow once' ? r : null)), 5000) || await cards();
   const marked = await chat.evaluate(markCardWords, 'echo 2');
   if (marked) await chat.click('[data-cx-words]');
   const focused = await cards();
-  check(marked && focused.focus === 'input', 'a click on the words of a request\'s card leaves the focus in the message box', focused);
+  check(marked && onTwo.focusText === 'Allow once' && focused.focusText === 'Allow once' && !focused.boxShown,
+    'a click on the words of a request\'s card leaves the keyboard on its Allow once, where the request put it', focused);
   await page.keyboard.press('Enter');
   const three = await waitFor(3);
-  check(!!three && three.users === one.users && three.input === '', 'Enter in the empty box then answers that request with its first answer, and sends nothing', three || await cards());
-  /* A draft in the box, then the third answered by its button. */
-  await chat.fill('#input', DRAFT);
+  check(!!three && three.users === one.users && three.input === '', 'Enter then picks that request\'s first answer and sends nothing', three || await cards());
+  /* While the third waits, the page's script puts a draft in the box, which is out of the page, as words typed before
+     the request came stay there. */
+  await chat.evaluate((d) => { const i = document.getElementById('input'); i.value = d; i.dispatchEvent(new Event('input', { bubbles: true })); }, DRAFT);
   const pressed = await chat.evaluate(pressFirst, 'echo 3');
   check(pressed, 'the third request is answered by its first button');
   const nudge = await until(() => chat.evaluate(readNudge).then((n) => (n.card ? n : null)), 15000);
@@ -908,13 +920,12 @@ async function turn(t) {
   check(!!kept && kept.draft === DRAFT && kept.focus === 'input', 'Keep manual approvals puts the message box back with its draft and the focus in it', kept || await chat.evaluate(readNudge));
   if (typeof keptManual === 'boolean') {
     const left = await ext('return api.test.keepManualApprovals(arg);', keptManual).catch((e) => ({ error: e.message }));
-    check(left === keptManual, 'Keep manual approvals is put back as the step found it, for the steps after this one', { found: keptManual, left });
+    check(left === keptManual, 'Keep manual approvals is set back to what the step found', { found: keptManual, left });
   }
   await shot('cx-composer-nudge-kept', { features: ['codex approval suggestion'], part: EDITOR,
     expect: `The message box is back at the foot of the page holding "${DRAFT}", with the focus in it; the suggestion's card is gone. The log above ends with Codex's reply "The commands were accept, accept, accept."` });
 
 
-  /* The Status card of a conversation that has begun names it. */
   await slash(t, chat, 'status');
   await page.keyboard.press('Enter');
   const d = await until(() => chat.evaluate(readStatus), 10000);
@@ -959,7 +970,7 @@ async function turn(t) {
     expect: `A Codex conversation of one turn: your "List the files.", a row of the command "ls" and the reply "One file.". The model button under the message box names the model and after it the effort "${inks.effortText || 'Medium'}" in a quieter grey than the model's name, the same grey as the name at the start of the command's row.` });
   await sleep(300);
   await chat.fill('#input', '').catch(() => {});
-  await leave(t, 1);
+  await leave(t, startId, chat);
 }
 
 /* For the stand-in app-server, which loads this file with the others of FAKE_CODEX_EXTRA: the window's list of Codex
@@ -971,4 +982,5 @@ function handle(method, params, fake) {
   return true;
 }
 
-module.exports = { menu, page: pageStep, turn, handle, readMenu, readStatus, readToasts, readToBottom, readCards, readNudge, readEffortInk, longView, standIn, openCodex, leave, requests, letAsk };
+/* Each step's tab is closed however it ends, by the id it is named by (lib/own-tabs.js). */
+module.exports = { menu: ownTabsClosed(menu), page: ownTabsClosed(pageStep), turn: ownTabsClosed(turn), handle, readMenu, readStatus, readToasts, readToBottom, readCards, readNudge, readEffortInk, longView, standIn, openCodex, leave, requests, letAsk };

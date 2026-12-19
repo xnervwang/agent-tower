@@ -227,12 +227,12 @@ test("in the sidebar a Codex page still draws Codex's own header", () => withPag
 
 /* The sidebar's header cuts a long title with an ellipsis, as the header in a tab does and the official Codex panel's:
    the title button lays out a row, and words put straight in it would be cut mid-letter with none. */
-test("in the sidebar Codex's header puts the title in a box of its own that ends it with an ellipsis where it is cut", () => withPage({ head: false }, (p) => {
+test("in the sidebar Codex's header puts the title in a box of its own, which cuts it with an ellipsis", () => withPage({ head: false }, (p) => {
   p.state.head = { status: 'idle', title: 'Ask me which config to change.' };
   p.chrome.paint();
   const title = p.doc.body.querySelector('.cx-head-title');
   assert.ok(title);
-  assert.deepEqual(title.children.map((c) => (c.nodeType === 1 ? c.className : '#text')), ['cx-head-words'], 'the words in their box, nothing straight in the button');
+  assert.deepEqual(title.children.map((c) => (c.nodeType === 1 ? c.className : '#text')), ['cx-head-words'], 'the words are in their box, with no text directly in the button');
   assert.equal(title.textContent, 'Ask me which config to change.');
   p.state.head = { status: 'idle', title: 'Current card grid code store pause handle.' };
   p.chrome.paint();

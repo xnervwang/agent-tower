@@ -22,11 +22,19 @@
  * conversation that failed to open otherwise shows the row
  * Codex's own page shows then, over no history, with Retry (src/host/resume-failed.js). One whose failure deps.failAction
  * has something to do about gets a button for it under the text.
+ *
+ * From the moment a tab is resolved until its chat page is made, it shows the block a chat page opens with
+ * (src/ui/opening-splash.js): the agent's logo, its name with the conversation's title, and Opening…; the chat page has
+ * the same block first, until it has drawn the conversation. Once the opening has taken SLOW_OPEN_MS, a line under it
+ * says what the opening waits for (deps.openingStage), and the log says so too. VS Code shows a custom editor's page
+ * only once its resolveCustomEditor has resolved, so VS Code is given resolveShown(), which resolves as soon as the tab
+ * has the block, the conversation opening on; settled(id) tells when that opening is over.
  */
 const crypto = require('crypto');
 const vscode = require('vscode');
 const { sessionOfUri, nameOfUri, tabTitle } = require('./agenttower-source');
 const resumeFailed = require('./resume-failed');
+const openingSplash = require('../ui/opening-splash');
 
 /* The name a tab gets before its conversation has a title; a Codex conversation's is Codex's own tab's. */
 const NO_TITLE = 'New conversation';
@@ -38,6 +46,13 @@ const BUSY_PAGE = 'This conversation is open in another VS Code window, which ma
   + 'Choose "Take over here" in the notification to continue it.';
 const TAKING_BACK_PAGE = 'Reopening this conversation from before the window reloaded…';
 const OPENING = 'Opening this conversation here…';
+/* How long a tab waits for its conversation to open before the block it shows meanwhile says what the opening waits
+   for, and how often the log then tells how long it has waited and what for (slowOpen()); and how often meanwhile the
+   block is drawn again for what it says that changed (what the opening waits for, the conversation's agent or title,
+   once the window learns them). */
+const SLOW_OPEN_MS = 3000;
+const SLOW_LOG_MS = 30000;
+const SPLASH_TICK_MS = 1000;
 const AGENTS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
 const page = (text) => `<!DOCTYPE html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';"></head>
@@ -56,10 +71,11 @@ button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-off
 <script nonce="${nonce}">const vscode = acquireVsCodeApi();
 document.getElementById('failAction').addEventListener('click', () => vscode.postMessage({ type: 'failAction' }));</script></body></html>`;
 
-/* The saved state VS Code restored a tab's page with (acquireVsCodeApi().getState()), read by a page of a few lines put
-   in the tab, or null when it does not say within STATE_MS. */
+/* The saved state VS Code restored a tab's page with (acquireVsCodeApi().getState()), read by a stub page put in the
+   tab, or null when it does not say within STATE_MS. The stub page shows the block the tab shows while it opens, for
+   `look` (src/ui/opening-splash.js markup()). */
 const STATE_MS = 1000;
-function savedStateOf(panel) {
+function savedStateOf(panel, look = null) {
   return new Promise((resolve) => {
     let done = false;
     let sub = null, timer = null;
@@ -75,8 +91,10 @@ function savedStateOf(panel) {
       timer = setTimeout(() => finish(null), STATE_MS);
       const nonce = crypto.randomBytes(16).toString('base64');
       panel.webview.options = { ...(panel.webview.options || {}), enableScripts: true };
-      panel.webview.html = `<!DOCTYPE html><html><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}';"></head><body>
+      const place = look && look.place === 'sidebar' ? 'sidebar' : 'tab';
+      panel.webview.html = `<!DOCTYPE html><html lang="en" data-place="${place}"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}';">
+<style nonce="${nonce}">${openingSplash.style()}</style></head><body>${openingSplash.markup(look || {})}
 <script nonce="${nonce}">const api = acquireVsCodeApi(); api.postMessage({ type: 'restoredState', state: api.getState() || null });</script></body></html>`;
     } catch (_) { finish(null); }
   });
@@ -160,11 +178,18 @@ const whereOf = (message) => { const m = ELSEWHERE.exec(String(message || '').tr
  *                            optional: keeps a message the history page sent that the background process did not take,
  *                            as it let go of the conversation first, to be sent once the conversation opens here
  *   engineOf(sessionId)      optional: the conversation's engine id, for an error that does not name it
+ *   openingStage(sessionId)  optional: what opening the conversation waits for now, in words for the log and the line
+ *                            under the block a tab shows meanwhile (the conversation host's answer, its history, the
+ *                            model list), or ''
+ *   openingLook(sessionId)   optional: { engine, title } for that block before the conversation is open: its agent as
+ *                            far as the window knows it ('' when it does not), and its title without marks ('' for a
+ *                            new one); engineOf(), and the title the window last knew or the tab's resource carries,
+ *                            otherwise
  *   renameRestored(uri, keep, readState)
- *                            optional: whether the tab of `uri` is one VS Code restored that is put under a resource
+ *                            optional: whether the tab of `uri` is a restored tab that is moved under a resource
  *                            carrying its title before it has a page (src/host/restored-front.js): its page is not made
  *                            here then, unless keep() is called; readState() resolves with the saved state VS Code
- *                            restored the tab with, read by a page of a few lines, or null
+ *                            restored the tab with, read by a stub page, or null
  *   blank(entry)             optional: whether the open conversation `entry` has nothing to show yet, as a new
  *                            conversation's: its page may give its tab to a conversation picked in its Recent sessions
  *                            (handOver)
@@ -228,8 +253,9 @@ class ChatEditorProvider {
     this.failed = new Map();
     /* The tab resource -> how many tabs of it this extension host resolved and still has (src/host/orphan-tabs.js). */
     this.live = new Map();
-    /* Session id -> the tabs still opening it (open()). */
+    /* Session id -> the tabs still opening it (open()), and the openings themselves. */
     this.opening = new Map();
+    this.pending = new Map();
     /* The panel -> { id, tab, release } of the conversation its page shows (attach()). */
     this.shown = new Map();
   }
@@ -254,6 +280,25 @@ class ChatEditorProvider {
 
   openCustomDocument(uri) { return { uri, dispose() {} }; }
 
+  /* resolveCustomEditor() for VS Code, which shows the tab's page only once this resolves: it resolves once the tab has
+     its first page (the opening block), the conversation opening on in the background. The opening has begun by then,
+     for settled(). */
+  resolveShown(document, panel) {
+    let going;
+    try { going = this.resolveCustomEditor(document, panel); } catch (e) { going = Promise.reject(e); }
+    Promise.resolve(going).catch((e) => this.log(`opening the tab of ${sessionOfUri(document && document.uri) || 'a conversation'} failed: ${(e && e.stack) || e}`));
+    return undefined;
+  }
+
+  /* Resolves once each opening of `id` that a tab of this window has begun is over, opened or not; settledFor() for the
+     conversation of a tab's document. */
+  settled(id) {
+    const all = this.pending.get(id);
+    return all && all.size ? Promise.allSettled([...all]).then(() => undefined) : Promise.resolve();
+  }
+
+  settledFor(document) { return this.settled(sessionOfUri(document && document.uri)); }
+
   async resolveCustomEditor(document, panel) {
     const id = sessionOfUri(document.uri);
     /* view: a history page from heldPage; released: its onReleased subscription; trying: an attempt to open it
@@ -269,6 +314,9 @@ class ChatEditorProvider {
       this.settle(id, tab);
     });
     if (!id) { panel.webview.html = page('This tab has no valid conversation id.'); return; }
+    /* The tab shows the opening block from now until its chat page is made; not where a page is there to be taken over
+       as it is (the sidebar's, src/ui/chat-panel.js adoptsPage). */
+    if (!panel.adoptsPage) this.splash(id, tab);
     /* The title goes on the tab before the conversation opens, and stays there when the conversation cannot open
        (another window has it, or opening failed). */
     const keep = async () => {
@@ -278,11 +326,12 @@ class ChatEditorProvider {
       if (known && panel.title !== known) panel.title = known;
       await this.open(id, tab);
     };
-    /* A restored tab whose resource does not carry its title gives way to one that does, which makes the page. */
+    /* A restored tab whose resource does not carry its title gives way to a tab whose resource does, and that tab makes
+       the page. */
     let renamed = false;
     try {
       renamed = !!(this.deps.renameRestored && this.deps.renameRestored(document.uri,
-        () => { keep().catch((e) => this.log(`opening ${id} where it was restored failed: ${(e && e.stack) || e}`)); }, () => savedStateOf(panel)));
+        () => { keep().catch((e) => this.log(`opening ${id} where it was restored failed: ${(e && e.stack) || e}`)); }, () => savedStateOf(panel, this.lookOf(id, tab))));
     } catch (_) { renamed = false; }
     if (renamed) return;
     await keep();
@@ -293,18 +342,84 @@ class ChatEditorProvider {
     let tabs = this.opening.get(id);
     if (!tabs) this.opening.set(id, (tabs = new Set()));
     tabs.add(tab);
+    const going = this.openIn(id, tab);
+    let all = this.pending.get(id);
+    if (!all) this.pending.set(id, (all = new Set()));
+    all.add(going);
     try {
-      await this.openIn(id, tab);
+      await going;
     } finally {
       tabs.delete(tab);
       if (!tabs.size && this.opening.get(id) === tabs) this.opening.delete(id);
+      all.delete(going);
+      if (!all.size && this.pending.get(id) === all) this.pending.delete(id);
     }
+  }
+
+  /* While `id` opens in `tab`: after SLOW_OPEN_MS the tab shows the opening block with a line saying what the opening
+     waits for (deps.openingStage), in place of what it shows, unless it shows a page already (a history page, a page
+     to be taken over), and the log names the conversation and what the opening waits for, again every SLOW_LOG_MS.
+     Every SPLASH_TICK_MS meanwhile a tab that shows the block gets it again where what it says changed. done() ends it,
+     and logs how long it took once it was slow. */
+  slowOpen(id, tab) {
+    const started = Date.now();
+    let slow = false;
+    const stageNow = () => { try { return this.deps.openingStage ? String(this.deps.openingStage(id) || '') : ''; } catch (_) { return ''; } };
+    const stage = () => { const s = stageNow(); return s ? `, waiting for ${s}` : ''; };
+    const pageless = () => !tab.gone && !tab.view && !tab.adopt && !tab.panel.adoptsPage;
+    const first = setTimeout(() => {
+      if (tab.gone) return;
+      slow = true;
+      if (pageless()) this.splash(id, tab, openingSplash.whyOf(stageNow()), true);
+      this.log(`opening ${id} in its tab: nothing yet after ${SLOW_OPEN_MS / 1000} s${stage()}`);
+    }, SLOW_OPEN_MS);
+    const again = setInterval(() => { if (!tab.gone) this.log(`opening ${id} in its tab has waited ${Math.round((Date.now() - started) / 1000)} s${stage()}`); }, SLOW_LOG_MS);
+    const tick = setInterval(() => { if (pageless() && this.showsSplash(tab)) this.splash(id, tab, slow ? openingSplash.whyOf(stageNow()) : ''); }, SPLASH_TICK_MS);
+    for (const x of [first, again, tick]) if (x && typeof x.unref === 'function') x.unref();
+    return {
+      done: () => {
+        clearTimeout(first);
+        clearInterval(again);
+        clearInterval(tick);
+        if (slow) this.log(`opening ${id} in its tab took ${Date.now() - started} ms`);
+      },
+    };
+  }
+
+  /* What the opening block of `tab` says for `id` now: { engine, title, place, conversation } (src/ui/opening-splash.js). */
+  lookOf(id, tab) {
+    let look = null;
+    try { look = this.deps.openingLook ? this.deps.openingLook(id) : null; } catch (_) { look = null; }
+    let engine = look && typeof look.engine === 'string' ? look.engine : '';
+    if (!engine) { try { engine = this.deps.engineOf ? String(this.deps.engineOf(id) || '') : ''; } catch (_) { engine = ''; } }
+    const title = String((look && look.title) || this.known(id) || tab.uriTitle || '');
+    return { engine, title, place: tab.panel.inSidebar ? 'sidebar' : 'tab', conversation: id };
+  }
+
+  /* Puts the opening block's page in `tab`, with the line `why` under the block: only where it says something the tab
+     does not show yet, unless `force`, which puts it in place of any page. */
+  splash(id, tab, why = '', force = false) {
+    if (tab.gone) return;
+    const look = { ...this.lookOf(id, tab), why: String(why || '') };
+    const key = JSON.stringify(look);
+    if (!force && tab.splashKey === key && this.showsSplash(tab)) return;
+    const html = openingSplash.page(look);
+    try { tab.panel.webview.html = html; } catch (_) { return; }
+    tab.splashKey = key;
+    tab.splashHtml = html;
+  }
+
+  /* Whether `tab` shows the page splash() put in it last. */
+  showsSplash(tab) {
+    try { return !!tab.splashHtml && tab.panel.webview.html === tab.splashHtml; } catch (_) { return false; }
   }
 
   async openIn(id, tab) {
     const { manager } = this.deps;
     const { panel } = tab;
-    let r = await this.take(id);
+    const waiting = this.slowOpen(id, tab);
+    let r;
+    try { r = await this.take(id); } finally { waiting.done(); }
     if (!tab.gone && !r.ok && r.pid && this.deps.busy) {
       let own = false;
       try { own = !!(this.deps.ownWindow && this.deps.ownWindow(id)); } catch (_) { own = false; }
@@ -334,10 +449,10 @@ class ChatEditorProvider {
 
   attach(id, tab, entry) {
     const { manager } = this.deps;
-    /* A Codex page that waits for its first message, which may give its tab to the conversation that message starts
-       (handOver()), a page of a conversation with nothing to show yet, which may give its tab to one picked in its
-       Recent sessions, and the page of the one that takes a tab over, have a panel of their own (relayPanel), which
-       lets go of the page without closing the tab. */
+    /* Three kinds of page have a panel of their own (relayPanel), which lets go of the page without closing the tab: a
+       Codex page that waits for its first message, which may give its tab to the conversation that message starts
+       (handOver()); a page of a conversation with nothing to show yet, which may give its tab to one picked in its
+       Recent sessions; and the page of the conversation that takes a tab over. */
     let blank = false;
     try { blank = !tab.panel.inSidebar && typeof this.deps.blank === 'function' && this.deps.blank(entry) === true; } catch (_) { blank = false; }
     const relayed = !tab.panel.inSidebar && (!!tab.adopt || waitsHere(entry) || blank);
@@ -599,7 +714,7 @@ class ChatEditorProvider {
     if (tab.trying) { tab.again = true; return tab.trying; }
     try {
       if (tab.view) tab.view.banner({ text: OPENING, retry: true, busy: true });
-      else tab.panel.webview.html = page(OPENING);
+      else this.splash(id, tab, '', true);
     } catch (_) { /* the attempt still runs */ }
     tab.trying = this.open(id, tab).catch((e) => this.log(`opening ${id} again failed: ${(e && e.stack) || e}`)).then(() => {
       tab.trying = null;

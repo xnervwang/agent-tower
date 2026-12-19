@@ -27,6 +27,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const chatFonts = require('../ui/chat-fonts');
+const { pageUri } = require('../../../src/page-mark');
 
 const VIEW_TYPE = 'agentTower.chat.planPreview';
 const DEFAULT_TITLE = 'Claude’s Plan';
@@ -171,8 +172,8 @@ class PlanPreview {
 
   html(webview) {
     const { vscode } = this;
-    const media = (name) => webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'media', name));
-    const fileIn = (dir, name) => (dir && dir.fsPath && fs.existsSync(path.join(dir.fsPath, name)) ? webview.asWebviewUri(vscode.Uri.joinPath(dir, name)) : null);
+    const media = (name) => pageUri(webview, vscode.Uri.joinPath(this.extensionUri, 'media', name));
+    const fileIn = (dir, name) => (dir && dir.fsPath && fs.existsSync(path.join(dir.fsPath, name)) ? pageUri(webview, vscode.Uri.joinPath(dir, name)) : null);
     const md = fileIn(this.dirs.mdDir, 'markdown-it.umd.min.js');
     const hl = fileIn(this.dirs.hlDir, 'highlight.min.js');
     const icons = fileIn(this.dirs.iconDir, 'codicon.css');

@@ -183,5 +183,5 @@ test('every chat page loads it and makes it, after the parts whose cards and req
   assert.ok(scripts.indexOf('dock-yield.js') > scripts.indexOf('rail-over.js') && scripts.indexOf('dock-yield.js') < scripts.indexOf('chat.js'),
     'its script after rail-over.js, whose requests it counts, and before chat.js');
   const chatJs = read('media', 'chat.js');
-  assert.match(chatJs, /\n {2}if \(window\.DockYield\) window\.DockYield\.create\(\{ doc: document, dock, log: \$\('log'\) \}\);\n/, 'chat.js makes it on every page, whatever the agent');
+  assert.match(chatJs, /\n {2}const DY = window\.DockYield \|\| null;\n {2}if \(DY\) DY\.create\(\{ doc: document, dock, log: \$\('log'\), changed: /, 'chat.js makes it on every page, whatever the agent');
 });

@@ -106,7 +106,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     'each window of the main limit has the share left and when it resets, with the context left and the subagents; another limit not named for the model is left out, and nothing is near its end');
     eq([{ inputTokens: 5200, outputTokens: 160, totalTokens: 5360 }, { inputTokens: 5200, totalTokens: 900000 }].map((last) => account.statusOf({ state, usage: { last, window: 400000 } }).context),
       [{ used: 5360, window: 400000, percentLeft: 99 }, { used: 400000, window: 400000, percentLeft: 0 }],
-      'the context in use is the last call\'s whole count, what went in and came out, as Codex\'s /status counts it, and no more than the window');
+      'the context in use is the last call\'s total, input and output, as Codex\'s /status counts it, capped at the window');
     eq(['GPT.Spark', 'gpt spark', 'gpt-x', ''].map((model) => account.statusOf({ state, model }).limits.map((l) => `${l.label} ${l.section}`)),
       [['5 hour limit ', 'Weekly limit ', '2 days usage limit gpt-spark limit:'], ['5 hour limit ', 'Weekly limit ', '2 days usage limit gpt-spark limit:'],
         ['5 hour limit ', 'Weekly limit ', ], ['5 hour limit ', 'Weekly limit ']],

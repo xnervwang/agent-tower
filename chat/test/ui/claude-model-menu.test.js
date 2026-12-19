@@ -6,8 +6,10 @@
 /*
  * A Claude Code page's model menu, as the Claude Code panel's new look draws it: the word Model over the list, no box
  * to filter it, no group names, and the model in use checked in the list. While no model was picked here the
- * conversation runs the one Claude Code's settings name, which its list may not have, and the menu checks Default, as
- * the panel does (composer.js claudeCurrent, chat.js renderModelMenu). An OpenCode page keeps its filter and groups.
+ * conversation runs the one Claude Code's settings name, and the menu checks Default, as the panel does, until the
+ * program runs a model no row of its list names, when it checks none (composer.js claudeCurrent,
+ * claude-model-name.js unlisted, chat.js menuCurrent and renderModelMenu). An OpenCode page keeps its filter and
+ * groups.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -31,7 +33,8 @@ test('the model a Claude Code menu checks: the listed one the conversation runs,
 test('a Claude Code or Codex page draws no filter box; a Claude Code one no In use group and no group names; an OpenCode page keeps them', () => {
   assert.match(PAGE, /if \(AGENT === 'Claude Code' \|\| AGENT === 'Codex'\) \{ modelFilter\.hidden = true; modelMenu\.tabIndex = -1; \}/, 'no filter box');
   assert.match(MENU, /const current = menuCurrent\(\);/);
-  assert.match(PAGE, /const menuCurrent = \(\) => \{\n\s*const given = modelSel\.dataset\.current \|\| '';\n\s*return \(AGENT === 'Claude Code' \? C\.claudeCurrent\(models\.list, given, models\.selection\) : C\.listedCurrent\(models\.list, given\)\) \|\| given;\n\s*\};/);
+  assert.match(PAGE, /const menuCurrent = \(\) => \{\n\s*const given = modelSel\.dataset\.current \|\| '';\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*if \(MN && MN\.unlisted\(models\.list, given\)\) return given;\n\s*return \(AGENT === 'Claude Code' \? C\.claudeCurrent\(models\.list, given, models\.selection\) : C\.listedCurrent\(models\.list, given\)\) \|\| given;\n\s*\};/,
+    'a model no row names checks none: its id, which no row has');
   assert.match(MENU, /if \(AGENT !== 'Claude Code' && current && !query && !models\.list\.some\(\(x\) => x\.id === current\)\) \{\n\s*out\.push\(section\('In use'/, 'In use on another agent\'s page only');
   assert.match(MENU, /if \(AGENT !== 'Claude Code'\) g\.append\(el\('div', 'model-group-label', label\)\);\n\s*g\.append\(\.\.\.families\);/, 'group names on another agent\'s page only');
 });

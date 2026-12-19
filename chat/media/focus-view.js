@@ -14,7 +14,7 @@
  * background), then how many failed, were blocked by auto mode, were declined or were stopped. A turn with text between
  * its calls has one such row for each run. A click shows the run's calls under it, and a Collapse row after them folds
  * them again. While a call that can move to the background runs, a Run in background button stays under the row, as the
- * panel keeps one there, and says beside it why a move did not happen.
+ * panel keeps one there, with why a move did not happen over it.
  *
  * The working line's right end says which call runs and since when (clockWords), and the Focus button says what is on
  * screen and what a click does (buttonLabel).
@@ -48,7 +48,7 @@
   /* The kinds whose calls go on in the background after their call ends: a command and an agent, which the row says
      were started while every one of them still runs there. */
   const GOES_ON = new Set(['command', 'agent']);
-  /* Why Run in background did not move the calls, as the panel says it beside the button, by the engine's answer
+  /* Why Run in background did not move the calls, as the panel says it over the button, by the engine's answer
      (src/engines/contract.js runInBackground); only after 'failed' is the button there again. */
   const NOT_MOVED = Object.freeze({
     notFound: 'Couldn\u2019t move this to the background. It may have just finished or already be running in the background.',
@@ -350,7 +350,7 @@
    * { before, last, ids }, `ids` the run's own calls. paint(key) redraws a run's row from its calls as they are now,
    * for a call that changed, and paintAll() every row, for what the turn in progress does that changed. answer(toolId,
    * outcome) takes the host's answer to a Run in background of the row's (the engine's 'moved', 'notFound', 'disabled'
-   * or 'failed'), which the row then says beside its button until its calls change. clear() takes them all out.
+   * or 'failed'), which the row then says over its button until its calls change. clear() takes them all out.
    * `refused()`, whether the session has turned moving to the background off (an answer 'disabled' to any call), keeps
    * the Run in background row away while the row has no answer of its own, as the Claude Code panel keeps its row away;
    * paintAll() once it changes. A Run in background button that goes while it holds the keyboard's focus hands it to
@@ -412,7 +412,7 @@
     /* Whether a click on Run in background still waits for an answer for one of the calls it asked to move. */
     const waiting = (r) => asked(r).some((x) => !r.bgAnswers.has(x));
     /* The Run in background row as the panel draws its own: once every call asked about is answered and none moved,
-       the first reason beside the button, which stays only after 'failed'; no row once one moved, nor while the
+       the first reason over the button, which stays only after 'failed'; no row once one moved, nor while the
        session refuses to move calls and the row has no reason to give; the button marked as busy, and not pressed
        again, until the answers come. */
     function paintBg(r, can = movable(r)) {

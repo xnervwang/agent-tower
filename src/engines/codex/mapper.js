@@ -12,7 +12,7 @@ const { plainOutput } = require('./live-output');
  * change is `apply_patch` with the change as patch text, update_plan's plan is `todowrite`, an MCP call is
  * `<server>_<tool>` with `mcp` naming the two apart and their titles (src/engines/codex/items.js mcpOf). Agent messages
  * and reasoning arrive as deltas, each of the model's messages a reply of its own (`replyId`, its item's id), so that
- * two messages in a row are drawn as two.
+ * two messages in a row are drawn apart.
  */
 
 const TEXT_MAX = 200000;
@@ -62,9 +62,9 @@ function errorCode(info) {
   return '';
 }
 
-/* What a provider said, from an error message that is the body of its answer, as Codex passes on a status it does not
-   know: the `error.message` (or `message`) of a JSON body, after any words before it, as Codex's page shows it; any
-   other message as it is. */
+/* The provider's own message in an error that carries its answer's body, as Codex passes on a status it does not
+   know: any words before the JSON body, then the body's `error.message` (or `message`), which is how Codex's page
+   shows it; any other message unchanged. */
 function saidOf(message) {
   const m = /^([\s\S]*?)(\{[\s\S]*\})\s*$/.exec(message);
   if (!m) return message;
@@ -121,8 +121,8 @@ const KIND_WORD = { add: 'Add', delete: 'Delete', update: 'Update' };
 /* What Codex writes after a moved file's hunks ("Moved to: <its new path>"), which is not a line of the patch. */
 const MOVED_NOTE = /\n+Moved to: [^\n]*\n?$/;
 
-/* The patch text of a fileChange item's `changes`, as Codex's apply_patch writes it. Codex gives an added file's diff
-   and a deleted file's diff as the file's text, without hunks: its lines are the lines added and the lines removed. */
+/* The patch text of a fileChange item's `changes`, as Codex's apply_patch writes it. Codex gives an added or deleted
+   file's diff as the file's text, without hunks: each of its lines is added or removed. */
 function patchTextOf(changes) {
   const out = ['*** Begin Patch'];
   for (const c of Array.isArray(changes) ? changes : []) {
@@ -284,7 +284,7 @@ function imageOf(c) {
  * paste named by its start, or null for a text that does not begin with one of the headings, which is then the user's
  * words as they are. It reads the head Codex's own page and Codex Plus wrote as well: the words under the last
  * "## My request for Codex:", and before the files a "# Context from my IDE setup:" section (the active file, its
- * selection, the open tabs), which Codex's page leaves out of the message it draws, and so does this.
+ * selection, the open tabs), which Codex's page leaves out of the message it draws; this function leaves it out too.
  */
 /* The message Codex's page sends as the first turn of a conversation started with a goal: "/goal <objective>". */
 const GOAL_TURN = /^\/goal\s+(\S[\s\S]*)$/i;
@@ -321,7 +321,6 @@ function filesHead(files, pastes = [], words = ' ') {
   return `${head}\n${REQUEST_HEAD}\n`;
 }
 const IDE_HEAD = '# Context from my IDE setup:';
-/* The line that puts the user's words after a head: Agent Tower's, or the one Codex's own page and Codex Plus wrote. */
 const REQUEST_LINE = /^## My request(?: for Codex)?:[ \t]*$/gm;
 const escaped = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function mentionsOf(text) {
@@ -364,7 +363,7 @@ function requestOf(text) {
 /* The words of a message without the line that names who sent it, as a Claude Code conversation takes its title from
    them: a message another conversation sent (src/message-line.js), one a supervisor passed on for the user
    (src/supervisor-line.js), or a hand-off Agent Tower passed on to a supervisor (src/supervisors/relay.js handoffText),
-   whose words are what that conversation wrote, as the chat page draws it. Any other message as it is. */
+   whose words are that conversation's own, as the chat page draws them. Any other message comes back unchanged. */
 const { messageFrom } = require('../../message-line');
 const supervisorLine = require('../../supervisor-line');
 const HANDOFF_WROTE = /^\s*Handoff from (?:"[^"\n]*"|a conversation you (?:manage|lead)) \([^)\s]+\), passed on by [^\n]*?What it wrote:\r?\n/;
@@ -376,7 +375,7 @@ function wordsOf(text) {
   return peer ? peer.body : supervisorLine.bodyOf(t);
 }
 /* A file a message named, as the card the chat page draws for it: a selection named with its lines, a long paste as a
-   paste named by its start, as Codex's page draws it on the message, and a document the message was sent with
+   paste named by its start (as on Codex's page), and a document the message was sent with
    (documents.js) as a 'document' by the name the line gives it, which its file's name may differ from (documents.js
    fileNameOf), with none of the file. A document's line is read again whole for its path, the name before it being
    any text: "## a: b.txt: <path>" is the document "a: b.txt". */
@@ -426,7 +425,7 @@ function webSearchInputOf(item) {
   return { query, ...(queries.length > 1 ? { queries } : {}) };
 }
 
-/* Whether a web search item says what it looks for: its query, a page it opens or the queries it runs. */
+/* Whether a web search item names its search: a query, a page to open or a list of queries. */
 function searchNamed(item) {
   const i = webSearchInputOf(item);
   return !!(i.query || i.url || i.pattern || (i.queries && i.queries.length));
@@ -579,7 +578,7 @@ function toolResultOf(item) {
     case 'fileChange': {
       const failed = item.status === 'failed' || item.status === 'declined';
       const paths = (item.changes || []).map((c) => c && c.path).filter(Boolean);
-      /* Codex gives a failed change no words of why: the result says it failed, not the paths as a change written. */
+      /* Codex gives no reason for a failed change: the result says it failed, rather than listing paths as written. */
       return { id: call.id, content: item.status === 'declined' ? 'The change was declined.' : item.status === 'failed' ? `The change could not be written:\n${paths.join('\n')}` : paths.join('\n'), isError: failed };
     }
     case 'mcpToolCall': {
@@ -602,7 +601,7 @@ function toolResultOf(item) {
       return { id: call.id, content: clip(contentText(item.contentItems)), isError: item.success === false };
     case 'webSearch':
       return { id: call.id, content: clip(Array.isArray(item.results) ? item.results.map((r) => (typeof r === 'string' ? r : JSON.stringify(r))).join('\n') : ''), isError: false };
-    /* The sub-agents it acted on are drawn by their own rows and reports; their conversations' ids say nothing to read. */
+    /* The sub-agents it acted on get their own rows and reports; their conversations' ids tell a reader nothing. */
     case 'collabAgentToolCall':
       return { id: call.id, content: '', isError: item.status === 'failed' };
     default:
@@ -780,7 +779,7 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
         /* An item type nothing here knows is still a row, naming it. */
         if (!toolCallOf(item)) { for (const ev of tracker.item(item, phase, at)) emit(ev); return; }
         /* Codex starts a web search before the model has said what to search for: its started item has no query, its
-           completed one has it. The call is drawn once it says what it searched for, so that its row names that. */
+           completed one has it. */
         if (item.type === 'webSearch' && phase !== 'completed' && !searchNamed(item)) return;
         startTool(item, at);
         for (const ev of subagentEventsOf(item)) subagent(ev, at);
@@ -905,13 +904,13 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
  * model, as Codex's panel keeps a question it answered; one with none is left without, which that panel shows as "No
  * answer provided". Each is followed by its questionSettled at the time Codex gave the model those answers, when the
  * rollout has them, as a question answered live ends then. The commands and file changes an older Codex recorded only
- * as the model's calls (older-calls.js) come as the commands and file changes thread/read gives are drawn, each where
- * it ran among the turn's messages: before the message that came after it, and after the reasoning that came before it
- * when the turn's reasoning between each two messages is the rollout's, as thread/read gives it in order. Such a file
+ * as the model's calls (older-calls.js) are drawn the same way as those thread/read gives, each at the point of the
+ * turn where it ran: just before the next message, and after the reasoning that preceded it when the turn's reasoning
+ * between each two messages is the rollout's, as thread/read gives it in order. Such a file
  * change gives its turn no turn/diff/updated row: that row's diff opens each file at the lines the change touched and
- * its Undo puts back the changes Codex keeps of the turn, and an older Codex's patch gives neither the lines' numbers
- * nor a change Codex keeps. Each of the model's messages is a reply of its own (`replyId`, its item's id), as each was
- * a message of its own, so that two in a row are drawn apart.
+ * its Undo reverts the turn's changes that Codex keeps, and an older Codex's patch gives neither the line numbers nor
+ * a change Codex keeps. Each of the model's messages is a reply of its own (`replyId`, its item's id), so that two in a
+ * row are drawn apart.
  */
 function historyEvents(thread) {
   const out = [];
@@ -996,11 +995,11 @@ function historyEvents(thread) {
 
   /* A plan update as the live mapper gives turn/plan/updated; the model's questions as the live conversation asks them
      (src/engines/codex/conversation.js, item/tool/requestUserInput), settled, each answered with what Codex gave the
-     model (several answers as Codex's panel writes them, joined with commas): an answer that is none of a question's
-     options is the user's own words, in the question's box for them, as the live form sent it (conversation.js gives
-     Codex the box's words when no option is picked). Questions Codex was given an empty answer to, as when they were
-     let go unanswered, were not blocking (Codex sends them so), and settle as dismissed: the page says Codex went on
-     without the answer. One Codex was given nothing for (its turn stopped first) stays as it was. */
+     model (several answers as Codex's panel writes them, joined with commas): an answer that matches none of a
+     question's options is the user's own text, for the question's text box, as the live form sent it. Questions Codex
+     was given an empty answer to, for example ones the user left unanswered, were not blocking (that is how Codex sends
+     them); they settle as dismissed: the page says Codex went on without the answer. A question Codex got no answer
+     for at all, because its turn stopped first, stays as it was. */
   const planEvents = (turnId, p) => {
     if (p.questions) {
       const { questions, schema, message, own } = native.userInputFormOf(p.questions);
@@ -1079,8 +1078,7 @@ function historyEvents(thread) {
       nestedDone = true;
       for (const item of nestedItems) if (item && item.type !== 'userMessage') replay(item);
     };
-    /* The older calls: each before the message after it, and after the reasoning before it where the turn's reasoning
-       between each two messages is the rollout's. */
+    /* The older calls go where they ran, as historyEvents' header describes. */
     const shape = (list) => list.reduce((seg, i) => { if (i && i.type === 'agentMessage') seg.push(0); else if (i && i.type === 'reasoning') seg[seg.length - 1]++; return seg; }, [0]).join(',');
     const exact = pending.length > 0 && shape(own) === (olderOwn.segments || [0]).join(',');
     let said = 0;
@@ -1133,8 +1131,8 @@ function originOf(t) {
 /*
  * A thread of thread/list as a row of the session list. `lastUserAt` is when its last turn started, which Codex keeps as
  * recencyAt; when the user last wrote and when the last reply landed take a request of their own
- * (src/engines/codex/session-list.js fills `lastUserAt` and `lastReplyAt` for the rows it reads them for, and gives a
- * row it is to read them for and has not yet `detail: false` with no `lastUserAt`). `branch` is
+ * (src/engines/codex/session-list.js fills `lastUserAt` and `lastReplyAt` on the rows whose times it reads, and gives a
+ * row whose times it will read but has not yet `detail: false` and no `lastUserAt`). `branch` is
  * the one Codex recorded when the conversation started. A thread whose status is 'notLoaded' (Codex keeps it on disk only)
  * is idle, as is every status but active.
  */

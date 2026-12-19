@@ -23,11 +23,12 @@
  * as wide as the editor area the pill counts the turn's command with its own ("1 terminal · goal paused",
  * "2 terminals"). The box changes height only as the user types or attaches something, or as the page's width changes;
  * nothing else the turn shows is to make it taller or shorter. The theme, the layout and the channel setting go back as
- * they were, and the tab closes.
+ * they were, and the tab closes by the id it is named by (lib/own-tabs.js).
  */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { ownTabsClosed, chatTabs, closeNew } = require('./own-tabs');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -70,9 +71,8 @@ const HOSTS = Object.freeze([['goal paused', '1 terminal · goal paused'], ['1 t
  *   plan <n>            the plan, with step n in progress
  *   usage <tokens>      the thread's tokens in use, of a 400000-token window
  *   end                 the turn ends
- * The lines in the file when the turn starts are an earlier turn's. Each such turn, once it has counted them, adds its
- * id as a line to the file of the same name with ".started" after it, so that the step writes the lines for the turn
- * after that.
+ * The lines in the file when the turn starts are an earlier turn's. Each such turn, once it has counted them, appends
+ * its id as a line to `<file>.started`, so that the step writes the lines for the turn after that.
  */
 /* The commands kept running after their turn (keep), by item id: { threadId, turnId, item }. */
 const kept = new Map();
@@ -345,6 +345,8 @@ async function run(t) {
   const setTheme = (name) => call('await vscode.workspace.getConfiguration("workbench").update("colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   const themeWas = await call('const i = vscode.workspace.getConfiguration("workbench").inspect("colorTheme"); return i ? i.globalValue : undefined;').catch(() => undefined);
   let chat = null, k = 0;
+  /* The window's chat tabs as the step began: the one it opens is closed by its id, whatever a step before left open. */
+  const had = await chatTabs(call);
   await setting(QUIET, false).catch(() => {});
   try {
     await setting('agentTower.chat.codex.channels', [{ name: CHANNEL, program: process.execPath, args: [FAKE],
@@ -354,9 +356,8 @@ async function run(t) {
     await sleep(1000);
     chat = await frame();
     if (!check(!!chat, 'a Codex page opens through the stand-in channel')) return;
-    /* How many turns the stand-in has started, each once it has counted the lines already in the file, which are an
-       earlier turn's (handle() above): the lines for a turn are written after that, however soon the page shows the
-       turn running, which it does as soon as the message is given back, before Codex starts the turn. */
+    /* How many turns the stand-in has started (handle() above). The page is no guide: it shows the turn running as
+       soon as the message is given back, before Codex starts the turn. */
     const begun = () => { try { return fs.readFileSync(`${ctl}.started`, 'utf8').split('\n').filter(Boolean).length; } catch (_) { return 0; } };
     /* A first turn, ended at once: the first message of a new conversation starts its thread and loads the page again. */
     const sendWait = async (words) => {
@@ -591,10 +592,10 @@ async function run(t) {
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     if (chat) await chat.evaluate(stopReading).catch(() => {});
     if (chat) await chat.evaluate(edgeOff).catch(() => {});
-    await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
+    await closeNew(call, had);
     await setting('agentTower.chat.codex.channels', undefined).catch(() => {});
     await setting(QUIET, undefined).catch(() => {});
   }
 }
 
-module.exports = { run, handle, summary, WIDTHS, THEMES };
+module.exports = { run: ownTabsClosed(run), handle, summary, WIDTHS, THEMES };

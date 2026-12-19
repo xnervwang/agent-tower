@@ -126,14 +126,16 @@ function page({ head = { status: 'idle', contextWindow: 10000, contextUsed: 1000
   const icon = (name) => el('i', `codicon codicon-${name}`);
   const sent = [];
   const later = [];
-  const state = { head, items };
+  /* `answered`: the requests the page has answered, the host not having said yet that they are over (chat.js);
+     `busy`: whether a turn runs (chat.js running()). */
+  const state = { head, items, answered: [], busy: false };
   const saved = { document: global.document, window: global.window, setTimeout: global.setTimeout, clearTimeout: global.clearTimeout };
   global.document = doc;
   global.window = win;
   global.setTimeout = (fn, ms) => { later.push([fn, ms]); return later.length; };
   global.clearTimeout = (id) => { if (later[id - 1]) later[id - 1][0] = () => {}; };
   const chrome = CH.create({ api: { postMessage: (m) => sent.push(m) }, el, icon, form, showNote: () => {}, head: () => state.head, caps: () => ({}),
-    items: () => state.items, effort: () => 'medium', hostCommands: () => [], closeCtxBox: () => {}, markdown: () => '', addImageFile: () => {}, repaintModel: () => {} });
+    items: () => state.items, answered: (it) => state.answered.includes(it), busy: () => state.busy, effort: () => 'medium', hostCommands: () => [], closeCtxBox: () => {}, markdown: () => '', addImageFile: () => {}, repaintModel: () => {} });
   const restore = () => Object.assign(global, saved);
   const hear = (data) => { for (const fn of win.listeners.message || []) fn({ data }); if (chrome.handles(data.type)) chrome.onMessage(data); };
   const tips = () => doc.body.children.filter((c) => c.nodeType === 1 && c.classList.contains('cx-tip'));
@@ -146,7 +148,9 @@ function page({ head = { status: 'idle', contextWindow: 10000, contextUsed: 1000
     for (const fn of doc.listeners.keydown || []) { fn(ev); if (ev.stopped) break; }
     return ev;
   };
-  return { doc, win, chrome, sent, later, state, mode, model, stop, menu, input, form, hear, tips, hover, key, restore, el };
+  /* A turn running or not, the stop button shown as chat.js shows it then: while it runs with the box empty. */
+  const run = (on, { typed = false } = {}) => { state.busy = on; stop.hidden = !on || typed; };
+  return { doc, win, chrome, sent, later, state, mode, model, stop, menu, input, form, hear, tips, hover, key, run, restore, el };
 }
 const withPage = (opts, fn) => { const p = page(opts); try { return fn(p); } finally { p.restore(); } };
 
@@ -225,11 +229,16 @@ test('escapeStep: the first Esc on a running turn arms the stop, a second stops 
   for (const off of [{ running: false }, { open: true }, { stops: false }, { composing: true }, { mods: true }, { key: 'Enter' }]) {
     assert.equal(CH.escapeStep({ ...run, ...off }), '', JSON.stringify(off));
   }
+  /* While an approval the page answered waits for the host to say it is over, Esc is taken and does nothing. */
+  assert.equal(CH.escapeStep({ ...run, settling: true }), 'hold');
+  assert.equal(CH.escapeStep({ ...run, settling: true, armed: true }), 'hold', 'it does not stop an armed turn either');
+  assert.equal(CH.escapeStep({ ...run, settling: true, open: true }), '', 'a list or box open over the page takes Esc first');
+  assert.equal(CH.escapeStep({ ...run, settling: true, key: 'Enter' }), '');
 });
 
 test('on the page Esc arms the stop button for two seconds, shown as "Esc", and lets the second press through', () => withPage({}, (p) => {
   assert.equal(p.key('Escape').defaultPrevented, false, 'nothing to stop while no turn runs');
-  p.stop.hidden = false;
+  p.run(true);
   const first = p.key('Escape');
   assert.equal(first.defaultPrevented, true);
   assert.equal(first.stopped, true, 'chat.js does not stop the turn on it');
@@ -251,9 +260,53 @@ test('on the page Esc arms the stop button for two seconds, shown as "Esc", and 
   assert.match(rule('body.cx-chrome #stop.cx-stop-armed::after'), /content: "Esc";\n\s*font-size: 12px;/);
 }));
 
+test('Esc on a running turn still arms the stop and lets the second press through while words in the box hide the stop button, as on Codex\'s own page', () => withPage({}, (p) => {
+  p.run(true, { typed: true });
+  const first = p.key('Escape');
+  assert.equal(first.stopped, true, 'the first press is taken, chat.js not stopping the turn on it');
+  assert.ok(p.stop.classList.contains('cx-stop-armed'), 'armed, though the stop button does not show');
+  assert.equal(p.key('Escape').stopped, false, 'chat.js stops the turn on the second');
+  p.run(false);
+  const idle = p.key('Escape');
+  assert.equal(idle.defaultPrevented || idle.stopped, false, 'nothing to arm once no turn runs');
+  assert.match(read('media', 'chat.js'), /window\.CodexChrome\.create\(\{[^\n]*\n[^\n]*, busy: \(\) => running\(\),/, 'chat.js tells the chrome whether a turn runs');
+}));
+
+test('Esc pressed right after an approval is answered on the page does nothing, then arms the stop once the host says it is over, as on Codex\'s own page', () => withPage({}, (p) => {
+  p.run(true);
+  const asked = { kind: 'permission', turn: 1 };
+  p.state.items = [asked];
+  assert.equal(p.key('Escape').stopped, false, 'while it waits, Esc is the request\'s, left to chat.js');
+  assert.equal(p.stop.classList.contains('cx-stop-armed'), false);
+  p.state.answered = [asked];
+  for (const n of [1, 2, 3]) {
+    const next = p.key('Escape');
+    assert.equal(next.stopped, true, `answered here, the host not having said yet that it is over, Esc ${n} does not go on to chat.js, which would stop the turn`);
+    assert.equal(next.defaultPrevented, true);
+    assert.equal(p.stop.classList.contains('cx-stop-armed'), false, `and Esc ${n} arms nothing`);
+  }
+  p.state.items = [{ ...asked, decision: 'deny' }];
+  p.state.answered = [];
+  assert.equal(p.key('Escape').stopped, true, 'once the host has said it is over, Esc arms the stop button, as on any running turn');
+  assert.ok(p.stop.classList.contains('cx-stop-armed'));
+  assert.equal(p.key('Escape').stopped, false, 'and a second press within two seconds stops the turn');
+  /* A question answered here is not an approval: Esc stays the question's, as before. */
+  const question = { kind: 'question', turn: 1 };
+  p.state.items = [question];
+  p.state.answered = [question];
+  assert.equal(p.key('Escape').stopped, false, 'a question answered here still leaves Esc to chat.js');
+  assert.equal(p.stop.classList.contains('cx-stop-armed'), false);
+}));
+
+test('chat.js tells a Codex page\'s chrome which requests it has answered, by the card it marked sent', () => {
+  const page = read('media', 'chat.js');
+  assert.match(page, /window\.CodexChrome\.create\(\{[^\n]*\n\s*items: \(\) => ordered\.map\(\(e\) => e\.item\), answered: \(it\) => !!it && !!\(nodes\.get\(it\.id\) \|\| \{\}\)\.sent,/);
+  assert.match(page, /function answer\(entry, decision, opts\) \{\n\s*if \(entry\.approvalCard\) \{ answerApproval\(entry, decision\); return; \}\n\s*entry\.sent = true;/, 'answer() marks the card sent before it tells the host');
+});
+
 test('Esc arms nothing while something else is for it to close, a request waits, or escapeStops is off', () => {
   withPage({}, (p) => {
-    p.stop.hidden = false;
+    p.run(true);
     p.menu.hidden = false;
     assert.equal(p.key('Escape').stopped, false, 'the slash or @ list');
     assert.equal(p.stop.classList.contains('cx-stop-armed'), false);
@@ -264,7 +317,7 @@ test('Esc arms nothing while something else is for it to close, a request waits,
     assert.equal(p.key('Escape').stopped, true, 'an answered one does not count');
   });
   withPage({}, (p) => {
-    p.stop.hidden = false;
+    p.run(true);
     p.hear({ type: 'composer', escapeStops: false });
     assert.equal(p.key('Escape').stopped, false, 'agentTower.chat.escapeStops off');
     const dialog = p.el('div', '');

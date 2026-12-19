@@ -62,6 +62,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     process.env.AGENT_TOWER_HOST_HOME = base;
     writeState(dirs(base).instances, 'live', { pid: process.pid, startedAt: 100, conversations });
     const b = boot(root, tmp, { config, ...more });
+    /* The conversations are in this window's folder, so that a link opens them here (src/views.js homeOf). */
+    b.vscode.workspace.workspaceFolders = [{ uri: b.vscode.Uri.file('/w'), name: 'w', index: 0 }];
     return { b, close() { b.close(); if (was === undefined) delete process.env.AGENT_TOWER_HOST_HOME; else process.env.AGENT_TOWER_HOST_HOME = was; } };
   };
 

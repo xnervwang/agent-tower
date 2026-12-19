@@ -13,14 +13,19 @@
  * "You can change this later in settings", whose settings opens Codex Settings at its Hooks, then Not now, Allow all
  * and Allow selected. Allowing trusts the hooks (the host asks Codex), and the dialog closes once that is done; a
  * failure is said in it ("Could not allow hooks", or that another layer of the configuration overrides these settings).
+ * While it is open, Tab and Shift+Tab move the focus round its controls only, and Esc closes it wherever the focus is,
+ * as Codex's dialog does.
  *
  * The page loads it as window.CodexHooks before codex-composer.js, which makes it (create(deps), deps as its own).
  */
 (function (root, factory) {
-  const api = factory();
-  if (typeof module === 'object' && module.exports) module.exports = api;
+  const node = typeof module === 'object' && module.exports;
+  const api = factory(node ? () => require('./codex-chrome.js') : () => root.CodexChrome);
+  if (node) module.exports = api;
   else root.CodexHooks = api;
-}(typeof self !== 'undefined' ? self : this, () => {
+}(typeof self !== 'undefined' ? self : this, (chromeOf) => {
+  /* codex-chrome.js holdDialog, which the page loads after this file. Returns the function to run as it closes. */
+  const holdDialog = (...a) => { const CH = chromeOf(); return CH && typeof CH.holdDialog === 'function' ? CH.holdDialog(...a) : () => {}; };
   const WORDS = Object.freeze({ label: 'Review hooks', title: 'Review hooks', added: 'New', changed: 'Modified', details: 'Details', allow: 'Allow selected',
     allowAll: 'Allow all', notNow: 'Not now', later: 'You can change this later in ', settings: 'settings', error: 'Could not allow hooks',
     overridden: 'Another config layer overrides these hook settings and must be changed before approval can take effect', project: 'This project',
@@ -100,8 +105,10 @@
       foot.append(later, notNow, all, allow);
       box.append(el('h2', 'cx-hk-title', WORDS.title), rows, error, foot);
       cover.append(box);
+      let release = null;
       const close = () => {
         if (!dialog) return;
+        if (release) release();
         cover.remove();
         dialog = null;
         paintButton();
@@ -174,7 +181,6 @@
       notNow.addEventListener('click', () => { if (!busy) close(); });
       settings.addEventListener('click', () => { if (busy) return; close(); api.postMessage({ type: 'codexHooksSettings' }); });
       cover.addEventListener('mousedown', (e) => { if (e && e.target === cover && !busy) close(); });
-      box.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !busy) { if (e.preventDefault) e.preventDefault(); if (e.stopPropagation) e.stopPropagation(); close(); } });
       dialog = {
         cover, box, close,
         done(m) {
@@ -187,10 +193,9 @@
       paint();
       const d = doc();
       if (d && d.body) d.body.append(cover);
-      /* The focus goes into the dialog, on its first hook's box, so that Esc and the keys reach it: Allow selected, the
-         dialog's main button, cannot take it while no hook is picked. */
       const first = [allow, ...[...rows.children].map((r) => r.tick)].find((b) => b && !b.disabled && typeof b.focus === 'function');
       (first || box).focus();
+      if (d) release = holdDialog(d, box, { dismiss: () => { if (!busy) close(); } });
     }
 
     return {

@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * A Codex conversation an older Codex wrote, replayed with its file changes: that Codex recorded a change only as the
+ * A conversation an older Codex wrote, replayed with its file changes. That version recorded a change only as the
  * model's call of apply_patch (a custom tool call, a function call, or a command of the shell tool that hands
  * apply_patch a patch) and its output, which thread/read leaves out, so they are read from the rollout
- * (src/engines/codex/older-calls.js) and drawn where they ran as the file changes thread/read gives are: each file with
+ * (src/engines/codex/older-calls.js) and drawn where they ran, like the file changes thread/read gives: each file with
  * its lines added and removed, and whether Codex applied it. A change thread/read gives is drawn once, a turn a newer
  * Codex wrote has its changes from thread/read alone, and a fork has those of the turns it took over from its source.
  */
@@ -77,14 +77,14 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       ['call_f', T0 + 9000, '/w/missing.js'], ['call_r', T0 + 9200, '/w/secret.txt'], ['call_n', T0 + 9400, '/w/z.js']],
     'each is a call of apply_patch at the time the model made it, naming its first file in the folder it ran in: the custom tool\'s, the function\'s and the one a shell command handed a patch after changing to a folder');
     eq(calls[0].input.patchText, ['*** Begin Patch', '*** Update File: /w/src/parser.js', '@@ function parse(input) {', "-  return input.split(',');", '+  return input.match(/("[^"]*"|[^,]+)/g) || [];',
-      ' }', '@@', ' // end', '+module.exports = { parse };', '*** End Patch'].join('\n'), 'an updated file\'s patch keeps its hunks as they are in the patch');
+      ' }', '@@', ' // end', '+module.exports = { parse };', '*** End Patch'].join('\n'), 'an updated file\'s patch keeps its hunks as they are in the model\'s patch');
     eq(calls[2].input.patchText, '*** Begin Patch\n*** Delete File: /w/docs/old.txt\n*** Update File: /w/docs/a.txt\n*** Move to: /w/docs/b.txt\n@@\n-alpha\n+beta\n*** End Patch',
       'a deleted file and a moved one, in the folder the command changed to');
     const results = evs.filter((e) => e.type === 'toolResult' && calls.some((c) => c.id === e.id));
     eq(results.map((r) => [r.id, r.content, r.isError, r.at]), [['call_u', '/w/src/parser.js', false, T0 + 3100], ['call_a', '/w/notes.md', false, T0 + 6100],
       ['call_d', '/w/docs/old.txt\n/w/docs/a.txt', false, T0 + 7100], ['call_f', 'The change could not be written:\n/w/missing.js', true, T0 + 9100],
       ['call_r', 'The change was declined.', true, T0 + 9300], ['call_n', '/w/z.js', false, 0]],
-    'each result is applied, failed or declined by what that version of the tool reported (an exit code, the files it updated, a verification failure, a rejection), and a call with no output is still in progress, as in thread/read');
+    'each result is applied, failed or declined by what its version of the tool reported (an exit code, the files it updated, a verification failure, a rejection), and a call with no output is still in progress, as in thread/read');
     eq(evs.filter((e) => e.type === 'other' && e.kind === 'turn/diff/updated').length, 0,
       'the turn has no change card for them: its diff opens files at their lines and its Undo puts back the changes Codex keeps, of which an older Codex\'s patch has neither');
 
@@ -151,7 +151,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
   });
 
   await section('a fork', async () => {
-    /* The fork's first turn is its source's: its change is in the source's rollout. */
+    /* The fork took its first turn over from the source, so that turn's change is in the source's rollout. */
     const source = rollout();
     const fork = write([[0, 'session_meta', { id: 'fk', cwd: '/w', forked_from_id: 'th' }], ...turnHead('t2', 'And the docs.'), ...say(1000, 'Docs too.')], 'fk');
     const evs = mapper.historyEvents({ id: 'fk', path: fork, sourcePath: source, cwd: '/w', turns: [threadOf(source).turns[0],

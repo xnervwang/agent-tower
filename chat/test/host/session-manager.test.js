@@ -219,6 +219,17 @@ test('a changed model list is not activity of the conversation', async () => {
   assert.deepStrictEqual(changes, []);
 });
 
+test('a conversation\'s own rows count as activity, but a row the engine withdraws does not', async () => {
+  const { manager, made } = setup({ infos: { [A]: { id: A, cwd: '/w', status: 'idle', lastActiveAt: 1234 } } });
+  await manager.open(A);
+  const row = { type: 'other', kind: 'autoReviewNudge', id: 'autoReviewNudge:a:2000', title: 'Want fewer approval prompts?', status: 'done' };
+  made[0].fire({ ...row, at: 2000 });
+  assert.strictEqual(manager.snapshot(A).lastActiveAt, 2000);
+  /* Choosing Keep manual approvals in another conversation's page withdraws this one's suggestion. */
+  made[0].fire({ ...row, withdrawn: true, at: 9000 });
+  assert.strictEqual(manager.snapshot(A).lastActiveAt, 2000, 'withdrawing the row keeps its time, so the conversation does not move up the lists');
+});
+
 test("opening an old conversation is not activity: what its record brings leaves its time, its words and any event of a turn do not", async () => {
   const { manager, made } = setup({ infos: { [A]: { id: A, cwd: '/w', status: 'idle', lastActiveAt: 1234 } } });
   await manager.open(A);

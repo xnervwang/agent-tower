@@ -48,7 +48,8 @@
  * (lib/messages.js), and in a conversation that runs in the conversation host the supervisor's own message is drawn as
  * its supervisor's (lib/host-supervisor.js). A chat tab VS Code brings back behind another, after a reload and after VS Code quits and opens
  * again, comes to the front from its session list row (lib/restored-reveal.js). Two windows of their own show a tab of
- * each agent's conversation, working, waiting for the user and stopped, in a light and a dark theme: Claude Code's and
+ * each agent's conversation, working, waiting for the user and stopped, in a light and a dark theme, and in the first
+ * of them Claude Code's tab in each of its states, an unread reply as an envelope after its title: Claude Code's and
  * Codex's with their official logos packed with Agent Tower, the same icons in a window with stand-ins of their
  * official extensions installed as in one without (lib/tab-icons.js). Another window of its own, with stand-ins for
  * the claude and codex programs, shows the agents' official logos packed with Agent Tower everywhere else they are
@@ -324,9 +325,9 @@ function writeSettings(user, extra) {
     'workbench.colorTheme': 'Default Dark Modern', 'chat.disableAIFeatures': true, 'git.enabled': false,
     'window.dialogStyle': 'custom', 'workbench.editor.wrapTabs': true, 'agentTower.webviewRequestLimit': 'leave',
     'workbench.secondarySideBar.defaultVisibility': 'hidden',
-    /* No npm run by VS Code's own TypeScript support: once a step opens a .js or .ts file, its type acquisition runs npm
-       to fetch typings from the npm registry, a connection the network guard of test/vscode/lib/codex-net-guard.js
-       sees on Windows, where the whole window has the guard's proxy. */
+    /* Keep VS Code's own TypeScript support from running npm: once a step opens a .js or .ts file, its type acquisition
+       fetches typings from the npm registry, and on Windows, where the whole window goes through the proxy of
+       test/vscode/lib/codex-net-guard.js, the guard sees that connection. */
     'typescript.disableAutomaticTypeAcquisition': true,
     /* Draws context menus in the page on macOS too, as on Linux and Windows, so that a tab's menu can be read and
        clicked. */
@@ -447,6 +448,8 @@ async function main() {
      this run's folder. */
   const env = cleanEnv(p.home, {
     AGENT_TOWER_CHAT_HOME: p.agentHome, AGENT_TOWER_CHAT_TEST_CONTROL: '1', CODEX_HOME: p.codexHome, ...xdgEnv, ...(FONTS ? { FONTCONFIG_FILE: path.resolve(FONTS) } : {}),
+    /* While this file is there the window holds each conversation's opening (lib/opening-splash.js); no step leaves it. */
+    AGENT_TOWER_CHAT_TEST_HOLD_OPEN: path.join(root, 'hold-open'),
     ...(real ? { AGENT_TOWER_CHAT_PLAN_LOG: planLog } : {}),
     ...(real ? {} : { AGENT_TOWER_CHAT_TEST_BACKEND: path.join(ROOT, 'chat', 'test', 'vscode', 'fake-backend.js') }),
     /* What OpenCode 2 offers (modes, efforts, commands, attachments, rewinding), for the steps the fake run shares with
@@ -559,9 +562,13 @@ async function main() {
     return false;
   };
 
-  /* On Windows the whole window has the guard's proxy, so a connection may be another program's it started. */
-  const netWhere = WIN && (guarded.skipped.length || guarded.path) ? ' (on Windows the window as a whole has the guard\'s proxy: a program other than codex it started may be the one)' : '';
-  const stopNetWatch = codexNetGuard.watch(netGuard, (e) => check(false, `codex-net-guard: ${codexNetGuard.describe(e)}${e.kind === 'refused' ? '' : netWhere}`, e));
+  /* On Windows the whole window has the guard's proxy, so a connection may be another program's it started: the guard
+     names the program when it can, and one that is not a codex (kind 'other') is a note, not a failure. */
+  const netWhere = WIN && (guarded.skipped.length || guarded.path) ? ' (on Windows the window as a whole has the guard\'s proxy, and the program that made it could not be read)' : '';
+  const stopNetWatch = codexNetGuard.watch(netGuard, (e) => {
+    if (e.kind === 'other') { console.log(`  note  codex-net-guard: ${codexNetGuard.describe(e)}`); return; }
+    check(false, `codex-net-guard: ${codexNetGuard.describe(e)}${e.kind === 'refused' || (e.program && e.program.length) ? '' : netWhere}`, e);
+  });
   /* Once the windows are closed: what the guard recorded last, its record in <out>/codex-net-guard.json, and a note. */
   let netDone = false;
   const finishNetGuard = () => {
@@ -572,7 +579,8 @@ async function main() {
     const netEvents = netGuard.events();
     fs.writeFileSync(path.join(OUT, 'codex-net-guard.json'), JSON.stringify({ path: guarded.path, wrapped: guarded.wrapped, skipped: guarded.skipped, events: netEvents }, null, 2));
     console.log(`  note  codex-net-guard: ${guarded.wrapped.length} of Codex's extension's codex and ${guarded.path ? 'the' : 'no'} codex on PATH ran through the guard; `
-      + `${netEvents.filter((e) => e.kind !== 'local' && e.kind !== 'window').length} refused, ${netEvents.filter((e) => e.kind === 'local').length} to this machine`
+      + `${netEvents.filter((e) => e.kind !== 'local' && e.kind !== 'window' && e.kind !== 'other').length} refused, ${netEvents.filter((e) => e.kind === 'local').length} to this machine`
+      + `${netEvents.some((e) => e.kind === 'other') ? `, ${netEvents.filter((e) => e.kind === 'other').length} of other programs the window started refused and not counted` : ''}`
       + `${netEvents.some((e) => e.kind === 'window') ? `, ${netEvents.filter((e) => e.kind === 'window').length} of VS Code's own passed on` : ''} (<out>/codex-net-guard.json)`);
   };
   const compared = comparing ? await compare.prepare({ codexHome: p.codexHome, folder: p.folder }) : null;
@@ -582,12 +590,14 @@ async function main() {
   /* Another window on the same home, for a step that needs two (lib/agent-host.js): extensions, user data and control
      folders of its own, named after `name`, Agent Tower installed in it as in the first, `settings` added to its user
      settings. With `ownBuild` its Agent Tower is then made a build of its own (lib/own-build.js): installed from the same
-     package it would be the same build as the first window's. Its ext() is the first window's for it; close() it when done. */
-  const second = async (settings = {}, name = '2', { ownBuild = false } = {}) => {
+     package it would be the same build as the first window's. `vsix` installs another package in its place (lib/host-mix.js,
+     a released one). Its ext() is the first window's for it; close() it when done. */
+  const second = async (settings = {}, name = '2', { ownBuild = false, vsix: other = '' } = {}) => {
     const q = { exts: path.join(root, `exts-${name}`), user: path.join(root, `user-${name}`), folder: p.folder, control: path.join(root, `ctl-${name}`) };
     for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
-    const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], env);
-    if (r.status !== 0) throw new Error(`installing ${vsix} for window ${name} failed: ${r.out}`);
+    const pkg = other || vsix;
+    const r = code(['--install-extension', pkg, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], env);
+    if (r.status !== 0) throw new Error(`installing ${pkg} for window ${name} failed: ${r.out}`);
     if (ownBuild) require('./lib/own-build').ownBuild(q.exts, `window ${name}'s own build`);
     writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', ...settings });
     const two = await open({ exe, profile: q, env, playwright, log: path.join(OUT, `vscode-${name}.log`) });
@@ -3923,6 +3933,18 @@ async function main() {
     if (!real && step('diff-answers')) await require('./lib/diff-answers').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('old-links')) await withStandIns(() => require('./lib/old-links').run({ page, call, check, shot, until, sleep, frameWith, home: p.agentHome, closeChat }));
     if (!real && step('agent-host')) await require('./lib/agent-host').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatUris, front, second });
+    /* The block a chat tab shows while its conversation opens, of each agent, in a tab and the sidebar, and after a reload
+       (lib/opening-splash.js). */
+    if (!real && step('opening-splash')) await require('./lib/opening-splash').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root, hold: path.join(root, 'hold-open') });
+    /* A release's host with work going when the package under test is installed over it (lib/host-mix.js). */
+    if (!real && step('host-mix')) await require('./lib/host-mix').run({ check, shot, until, sleep, frameWith, second, root, folder: p.folder, home: p.home, vsix, code, env, out: OUT });
+    /* An older release's host with work going when the package under test is installed over it, the window reloaded
+       only: no turn is cut off, and the host hands over to the new build (lib/host-handover.js). */
+    if (!real && step('host-handover')) await require('./lib/host-handover').run({ check, shot, until, sleep, frameWith, second, root, folder: p.folder, home: p.home, vsix, code, env, out: OUT });
+    if (!real && step('host-handover-mix')) await require('./lib/host-handover').run({ check, shot, until, sleep, frameWith, second, root, folder: p.folder, home: p.home, vsix, code, env, out: OUT }, { mix: true });
+    /* A message queued behind a Codex turn that ends just as the host may hand over to a newer build: answered once, on
+       the host of either build (lib/host-handover-queued.js). */
+    if (!real && step('host-handover-queued')) await require('./lib/host-handover-queued').run({ check, shot, until, sleep, frameWith, second, root, home: p.home, vsix, code, env, out: OUT });
     if (!real && step('host-behind')) await require('./lib/host-behind').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatUris, front });
     if (!real && step('host-alive')) await require('./lib/host-alive').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatHome: p.agentHome, chatUris });
     if (!real && step('host-supervisor')) await require('./lib/host-supervisor').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, front, folder: p.folder, home: p.agentHome, standIns: withStandIns });
@@ -4009,6 +4031,32 @@ async function main() {
       await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
       try { await logos.run({ check, shot, until, sleep, window: { ...two, ext: ext2 }, folder: p.folder }); } finally {
         try { fs.cpSync(path.join(q.user, 'logs'), path.join(OUT, 'vscode-logs-logos'), { recursive: true }); } catch (e) { console.log(`  note  the logos window's logs were not copied: ${e.message}`); }
+      }
+    }
+    if (!real && step('new-entries')) {
+      /* A window of its own for lib/new-entries.js, as agent-logos's, on a folder of its own, with the stand-ins as the
+         agents' channels. agentTower.chat.engine is auto and agentTower.chat.model an OpenCode model, which picks no
+         agent: before anything is picked on the New bar, the bar and every way of starting a conversation use Claude
+         Code, the first agent found. */
+      const logos = require('./lib/agent-logos');
+      const entries = require('./lib/new-entries');
+      const homes = cleanEnv(path.join(root, 'home-entries'), {});
+      const qEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, 'agent-home-entries'), CODEX_HOME: path.join(root, 'codex-home-entries'),
+        ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
+      for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME']) if (qEnv[k]) fs.mkdirSync(qEnv[k], { recursive: true });
+      const own = entries.prepare(path.join(root, 'folder-entries'));
+      const q = { exts: path.join(root, 'exts-entries'), user: path.join(root, 'user-entries'), folder: own.folder, control: path.join(root, 'ctl-entries') };
+      for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+      const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
+      if (r.status !== 0) throw new Error(`installing ${vsix} for the new entries' window failed: ${r.out}`);
+      writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'auto', 'agentTower.chat.runInBackground': false,
+        'http.proxy': 'http://127.0.0.1:9', 'http.proxySupport': 'override', 'http.noProxy': ['127.0.0.1', 'localhost'], ...logos.settings(root) });
+      const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, 'vscode-entries.log') });
+      const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
+      await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+      try { await entries.run({ check, shot, until, sleep, window: { ...two, ext: ext2 }, folder: own.folder, file: own.file }); } finally {
+        try { fs.cpSync(path.join(q.user, 'logs'), path.join(OUT, 'vscode-logs-entries'), { recursive: true }); } catch (e) { console.log(`  note  the new entries' window's logs were not copied: ${e.message}`); }
+        try { await two.close(); } catch (_) { /* gone */ }
       }
     }
     if (!real && step('restored-reveal')) {
@@ -4277,6 +4325,43 @@ async function main() {
       };
       await require('./lib/host-autostop-reload').run({ check, shot, until, sleep, frameWith, open: ownWindow, home: homeR, folder: p.folder, env: qEnv, log: standInLog,
         termLog: path.join(root, 'autostop-reload-terminal.jsonl'), out: OUT });
+    }
+    if (!real && step('temp-close')) {
+      /* A window of its own for lib/temp-close.js: its conversations in the conversation host, a home, a chat home and
+         a Codex home of its own, Claude Code on the stand-in claude program and Codex on the stand-in app-server,
+         OpenCode on the fake backend with no demo turns. */
+      const q = { exts: path.join(root, 'exts-tempclose'), user: path.join(root, 'user-tempclose'), folder: p.folder, control: path.join(root, 'ctl-tempclose') };
+      const homeT = path.join(root, 'home-tempclose');
+      const homes = cleanEnv(homeT, {});
+      const qEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, 'agent-home-tempclose'), CODEX_HOME: path.join(root, 'codex-home-tempclose'), AGENT_TOWER_CHAT_FAKE_PLAIN: '1',
+        ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
+      for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME']) if (qEnv[k]) fs.mkdirSync(qEnv[k], { recursive: true });
+      const standInLog = path.join(root, 'tempclose-stand-in.jsonl');
+      const codexLog = path.join(root, 'tempclose-codex.jsonl');
+      const extras = [path.join(ROOT, 'test', 'fake-codex', 'cxtemprename.js'), path.join(ROOT, 'test', 'fake-codex', 'tempclose.js')].join(path.delimiter);
+      let installed = false, last = null;
+      const ownWindow = async () => {
+        if (!installed) {
+          for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+          const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
+          if (r.status !== 0) throw new Error(`installing ${vsix} for the temp-close window failed: ${r.out}`);
+          writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': true,
+            'agentTower.chat.claude.channels': [{ name: 'Stand-in', program: process.execPath, args: [path.join(__dirname, 'helper', 'claude-stand-in.js')], env: { CLAUDE_STAND_IN_LOG: standInLog, CLAUDE_STAND_IN_TRANSCRIPT: '1', CLAUDE_STAND_IN_PROFILE: 'tempclose' } }],
+            'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [path.join(ROOT, 'test', 'fake-codex-app-server.js')], env: { FAKE_CODEX_LOG: codexLog, FAKE_CODEX_EXTRA: extras } }] });
+          installed = true;
+        }
+        const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-tempclose-${Date.now()}.log`) });
+        const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
+        await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+        last = { ...two, ext: ext2 };
+        return last;
+      };
+      try {
+        await require('./lib/temp-close').run({ check, shot: (name, o) => shot(name, Object.assign({ on: last && last.page }, o)), until, sleep, open: ownWindow, standInLog });
+      } finally {
+        try { fs.cpSync(path.join(q.user, 'logs'), path.join(OUT, 'vscode-logs-tempclose'), { recursive: true }); } catch (e) { console.log(`  note  the temp-close window's logs were not copied: ${e.message}`); }
+        for (const f of [standInLog, codexLog]) { try { fs.copyFileSync(f, path.join(OUT, path.basename(f))); } catch (_) { /* none written */ } }
+      }
     }
     /* The lines of Claude Code's request card for a file: their code in the theme's colours and what a changed line changed
        marked, in a dark and a light theme and not applied, on the stand-in claude program (lib/claude-card-diff.js). */
@@ -4587,6 +4672,9 @@ async function main() {
     /* The effort slider while the program has not said the level it applies, and a model whose entry leaves
        supportsEffort out, on the stand-in claude program (lib/claude-effort-auto.js). */
     if (!real && step('claude-effort-auto')) await require('./lib/claude-effort-auto').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The model menu of a list with an alias, rows marked overflow and models the account cannot use: the order, More
+       models and the locked rows, on the stand-in claude program (lib/claude-model-more.js). */
+    if (!real && step('claude-model-more')) await require('./lib/claude-model-more').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* Where the keys pressed in the menu of places of a Claude Code request go, as from the Claude Code panel's menu: on to
        VS Code, answering nothing, but for those that move in it (lib/claude-place-menu-keys.js). */
     if (!real && step('claude-place-menu-keys')) await require('./lib/claude-place-menu-keys').run({ page, call, check, shot, until, folder: p.folder, root });
@@ -5050,7 +5138,7 @@ async function main() {
     if (!real && step('claude-reply-room')) await require('./lib/claude-reply-room').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The row under each block of a reply on a Claude Code and an OpenCode page: no time line moves sideways while
        three blocks stream in and as the turn ends, every line starts at its words' edge, each block's Copy and Bookmark
-       at its row's right end show under the pointer, are reached at their centres and bookmark the block in the
+       at its row's right end show under the pointer and are reached at their centres, and Bookmark puts the block in the
        Bookmarks panel, whose entry brings the log back to it (lib/reply-row-marks.js). */
     if (!real && step('reply-row-marks')) await require('./lib/reply-row-marks').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The folder line of a Claude Code Write's card for a file whose name is not plain: the whole path with the name at
@@ -5342,6 +5430,13 @@ async function main() {
        click does, placed and drawn as the panel's new look draws its own, and the ring's hover in a dark and a high
        contrast theme, on the stand-in claude program (lib/claude-ring-empty.js). */
     if (!real && step('claude-ring-empty')) await require('./lib/claude-ring-empty').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The box over the context ring kept off a request waiting for its answer, on a Claude Code, a Codex and an OpenCode
+       page, and closed at once as the keyboard's focus moves on (lib/ring-box-asks.js). */
+    if (!real && step('ring-box-asks')) await require('./lib/ring-box-asks').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
+    /* Select All in the message box kept from VS Code, so that no select all of its own comes back and takes in the next
+       key typed, as an @ typed at once into the box just emptied, on a Claude Code, a Codex and an OpenCode page
+       (lib/box-select-all.js). */
+    if (!real && step('box-select-all')) await require('./lib/box-select-all').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
     /* A Claude Code reply's markdown as the Claude Code panel's new look draws it: its inks, headings, bold, the room
        between its blocks, its lists, code in a line, links and code blocks with their copy button, in Dark Modern, Light
        Modern and Default High Contrast, on the stand-in claude program (lib/claude-reply-prose.js). */
@@ -5468,6 +5563,10 @@ async function main() {
        reading New Session and Ctrl+Esc from the sidebar's message box to the file editor, on the stand-in claude
        program (lib/claude-y6-misc.js). */
     if (!real && step('claude-y6-misc')) await require('./lib/claude-y6-misc').run({ page, call, ext, check, shot, until, folder: p.folder, root });
+    /* The stop button leaving the keyboard in the message box on a Claude Code, an OpenCode and a Codex page, and Cmd+Esc
+       on an OpenCode and a Codex conversation with a chat tab and the chat sidebar both open going back to the page
+       that took the keyboard last (lib/page-focus-keys.js). */
+    if (!real && step('page-focus-keys')) await require('./lib/page-focus-keys').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* What a failed command printed, line by line on a Claude Code page about 742 pixels wide, as the new look draws
        it: its errors in the panel's error ink, a PowerShell record's message among them, the lines of a long output
        held to six, four, two or eight rows, Show more under them and every line whole after it, in a dark, a light
@@ -5524,6 +5623,9 @@ async function main() {
        subagent failed, Declined alone on the declined call's row, while the conversation runs and once its tab is
        opened again from the transcript, on the stand-in claude program (lib/claude-agent-declined.js). */
     if (!real && step('claude-agent-declined')) await require('./lib/claude-agent-declined').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A reply its program records in the transcript after the turn ended is the conversation's own, not another
+       process's turn: the program goes on (lib/claude-late-record.js). */
+    if (!real && step('claude-late-record')) await require('./lib/claude-late-record').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* How a Claude Code page ends the row of a call the user's answer did not end and what its box says, as the panel
        words them by what the program says of the call (Stopped, Killed · exit 137, Tests failed, No matches found, Not
        run, Blocked with the refuser's sentence), while the conversation runs and once its tab is opened again from the
@@ -5543,14 +5645,14 @@ async function main() {
        566; at the right end of the model's line at 346 and 393; and on a line of its own under the buttons at 262.
        Then the goal is cleared, once its button's fill under the pointer has been read, so that a later step starts
        without a goal (lib/cx-goalpill.js). */
-    if (!real && step('cx-goalpill')) await require('./lib/cx-goalpill').run({ page, call, check, shot, until, sleep, frameWith });
+    if (!real && step('cx-goalpill')) await require('./lib/cx-goalpill').run({ page, call, ext, check, shot, until, sleep, frameWith });
     /* A Codex sub-agent that asks to run a command once its parent's turn is over: answered, the background agents panel
        lists it again and the parent shows no turn at work; after Stop all the panel goes and the parent still runs
        nothing (lib/cx-bgstop.js). */
     if (!real && step('cx-bgstop')) await require('./lib/cx-bgstop').run({ page, call, check, shot, until, sleep, frameWith });
     /* What a Codex conversation's page has around its log and message box, matching Codex's own page: the message box's
-       placeholder in a new conversation's tab, during a turn and in a new one in the side bar; an approval that comes in
-       taking the focus on Allow once, where Enter allows it, but not from the Find in session bar; the log's scrollbar
+       placeholder in a new conversation's tab, during a turn and in a new chat in the side bar; an approval that comes in
+       taking the focus on Allow once, but not from the Find in session bar, where Enter allows it; the log's scrollbar
        ending over the bottom bar; and a long title in the side bar's header cut with an ellipsis (lib/cx-frame.js). */
     if (!real && step('cx-frame')) await require('./lib/cx-frame').run({ page, call, ext, check, shot, until, sleep, frameWith });
     /* The cards and dialogs of a Codex conversation's page, matching Codex's own page: a question with no countdown
@@ -5679,7 +5781,7 @@ async function main() {
     if (!real && step('claude-panel-icons')) await require('./lib/claude-panel-icons').run({ page, call, check, shot, until, folder: p.folder, root });
     /* More icons a Claude Code page takes from the Claude Code panel's own drawings: the slash on the commands button,
        the send arrows, the mode icons, the @ list's file and folder icons, Open in editor, a turn error's Copy and the
-       tab's done badge. On the stand-in claude program (lib/claude-official-glyphs.js). */
+       tab's envelope once it is marked unread. On the stand-in claude program (lib/claude-official-glyphs.js). */
     if (!real && step('claude-official-glyphs')) await require('./lib/claude-official-glyphs').run({ page, call, check, shot, until, folder: p.folder, root, proc: w.proc });
     /* The tooltips the page draws for anything with a title, styled as in the Claude Code panel's new look: on the
        buttons under the message box, Copy code, a Monitor's name, a request card's fold button and place, the effort
@@ -5727,8 +5829,9 @@ async function main() {
        its tab closed while the host keeps it and opened again with no message sent, from its id and with Reopen Closed
        Conversation: its last activity stays that of its last reply, on the stand-in app-server (lib/cx-hostreopen.js). A
        home, a chat home and a Codex home of its own, as for cx-standbysign, so that its host is its own. The same in a
-       window that runs its conversations itself (cx-hostreopen-off). */
-    const hostReopen = async (hrStep, inHost, hr) => {
+       window that runs its conversations itself (cx-hostreopen-off). hostReopen() gives the step what it runs with. */
+    const hostReopen = (hrStep, inHost) => {
+      const hr = require('./lib/cx-hostreopen');
       const q = { exts: path.join(root, `exts-${hrStep}`), user: path.join(root, `user-${hrStep}`), folder: p.folder, control: path.join(root, `ctl-${hrStep}`) };
       const homeH = path.join(root, `home-${hrStep}`);
       const homes = cleanEnv(homeH, {});
@@ -5746,10 +5849,10 @@ async function main() {
         await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
         return { ...two, ext: ext2 };
       };
-      await hr.run({ check, shot, until, sleep, frameWith, open: ownWindow, home: homeH, inHost });
+      return { check, shot, until, sleep, frameWith, open: ownWindow, home: homeH, inHost };
     };
-    if (!real && step('cx-hostreopen')) await hostReopen('cx-hostreopen', true, require('./lib/cx-hostreopen'));
-    if (!real && step('cx-hostreopen-off')) await hostReopen('cx-hostreopen-off', false, require('./lib/cx-hostreopen'));
+    if (!real && step('cx-hostreopen')) await require('./lib/cx-hostreopen').run(hostReopen('cx-hostreopen', true));
+    if (!real && step('cx-hostreopen-off')) await require('./lib/cx-hostreopen').run(hostReopen('cx-hostreopen-off', false));
     /* A Codex conversation Codex took in from a transcript and has not opened since: its time under a new Codex page's
        Recent sessions, on its session list row and in that row's hover is when its last turn ended (lib/cx-rowtime.js). */
     if (!real && step('cx-rowtime')) await require('./lib/cx-rowtime').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
@@ -5761,6 +5864,11 @@ async function main() {
     /* A Codex conversation another window of this VS Code has open: its row here, and where there is no /proc/locks the
        Codex engine's place for it from that window's host record (lib/cx-elsewhere-window.js). */
     if (!real && step('cx-elsewhere-window')) await require('./lib/cx-elsewhere-window').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, openWindow: w.openWindow, folder: p.folder, root });
+    /* A conversation of another project, opened from this window, opens in the window of its project, or asks where with
+       no such window; with the conversation host off and on (lib/window-route.js). */
+    const routeArgs = { page, call, check, shot, until, sleep, openWindow: w.openWindow, reload: w.reload, browser: w.browser, folder: p.folder, root, exe, user: p.user };
+    if (!real && step('window-route')) await require('./lib/window-route').run({ ...routeArgs, host: false });
+    if (!real && step('window-route-host')) await require('./lib/window-route').run({ ...routeArgs, host: true });
     /* The box over a Claude Code page's log once the program quits with exit code 1 having written words to its error
        output: an ordinary error, its output open, as the Claude Code panel tells of it (lib/claude-exit-stderr.js). */
     if (!real && step('claude-exit-stderr')) await require('./lib/claude-exit-stderr').run({ page, call, check, shot, until, folder: p.folder, root });
@@ -5814,12 +5922,24 @@ async function main() {
        event, drawn again from the transcript in a dark and a light theme, on the stand-in claude program
        (lib/claude-wake-line.js). */
     if (!real && step('claude-wake-line')) await require('./lib/claude-wake-line').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
+    /* The list of your messages on a Claude Code page, which holds only the messages typed while the conversation runs
+       and once it is drawn again from its transcript, and the line of a scheduled prompt fired without its words, on
+       the stand-in claude program (lib/claude-own-outline.js). */
+    if (!real && step('claude-own-outline')) await require('./lib/claude-own-outline').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
+    /* A Claude Code page's scheduled prompts: boxes headed by what fired them, their words read back from the transcript
+       while the conversation runs, a long one folded under Show more, one with no words a line, /rewind's list without
+       them, and the same drawn again from the transcript, on the stand-in claude program (lib/claude-fired-box.js). */
+    if (!real && step('claude-fired-box')) await require('./lib/claude-fired-box').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
     /* Agent Tower's notices to a supervisor on a Claude Code, a Codex and an OpenCode page, drawn as another
        conversation's message is, with Agent Tower's mark and one line of what happened (lib/tower-notice-look.js). */
     /* The colours of other conversations' senders' marks, in turn from a fixed palette, kept after reloads, in a dark and
        a light theme, on the stand-in claude program (lib/claude-peer-colors.js). */
     if (!real && step('claude-peer-colors')) await require('./lib/claude-peer-colors').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
     if (!real && step('tower-notice-look')) await require('./lib/tower-notice-look').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Agent Tower's notice, a hand-off passed on, the hand-off a supervisor got and another conversation's message,
+       opened on a Claude Code, a Codex and an OpenCode page: each folded line opens in place to one block with the
+       message as it came and a chevron at its corner that folds it back (lib/notice-fold.js). */
+    if (!real && step('notice-fold')) await require('./lib/notice-fold').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* Account and usage asks the program for its figures as it opens, and Context usage names the model of its account,
        on the stand-in claude program (lib/claude-usage-fresh.js). */
     if (!real && step('claude-usage-fresh')) await require('./lib/claude-usage-fresh').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
@@ -6065,9 +6185,9 @@ async function main() {
     /* A Claude Code, a Codex and an OpenCode page hold still sideways while a turn runs, streams its reply, shows a status
        line and ends: the log's and the message box's edges stay put and the page never scrolls, on the stand-ins and the
        fake backend (lib/claude-page-steady.js). */
-    if (!real && step('claude-page-steady')) await require('./lib/claude-page-steady').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
-    if (!real && step('cx-page-steady')) await require('./lib/claude-page-steady').runCodex({ page, call, check, shot, until, sleep, frameWith });
-    if (!real && step('opencode-page-steady')) await require('./lib/claude-page-steady').runOpenCode({ page, call, check, shot, until, sleep });
+    if (!real && step('claude-page-steady')) await require('./lib/claude-page-steady').run({ page, call, check, shot, until, sleep, folder: p.folder, root, out: OUT });
+    if (!real && step('cx-page-steady')) await require('./lib/claude-page-steady').runCodex({ page, call, check, shot, until, sleep, frameWith, out: OUT });
+    if (!real && step('opencode-page-steady')) await require('./lib/claude-page-steady').runOpenCode({ page, call, check, shot, until, sleep, out: OUT });
     /* As a turn that leaves a command running ends, the agent map's pill keeps its words on every frame, on each agent's
        page in a dark and a light theme (lib/turn-end-pill.js). */
     if (!real && step('turn-end-pill')) await require('./lib/turn-end-pill').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
@@ -6075,8 +6195,9 @@ async function main() {
        into it, on each agent's page in a dark and a light theme (lib/narrow-row-frames.js). */
     if (!real && step('narrow-row-frames')) await require('./lib/narrow-row-frames').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* Each conversation of test/vscode/chat/compare/ pictured in Codex's own page and in Agent Tower's, side by side in
-       <out>/compare (lib/cx-compare.js). */
-    if (!real && step('cx-compare')) await compare.run({ page, call, check, shot, until, sleep, out: OUT, prepared: compared });
+       <out>/compare (lib/cx-compare.js): cx-compare those as written, cx-compare-work-items the work items. */
+    if (!real && step('cx-compare')) await compare.run({ page, call, check, shot, until, sleep, out: OUT, prepared: compared }, 'cx-compare');
+    if (!real && step('cx-compare-work-items')) await compare.run({ page, call, check, shot, until, sleep, out: OUT, prepared: compared }, 'cx-compare-work-items');
     /* Whether the parts of Codex's own page jump where Agent Tower's Codex page's do, read the same way on the same
        conversations and the same turn of a stand-in model (lib/cx-jumps-compare.js). After cx-compare: its live cases
        send turns into the long conversation, which cx-compare pictures as it was written. */
@@ -6086,7 +6207,7 @@ async function main() {
     if (!real && step('cx-row-fold')) await rowFold.run({ page, call, check, shot, until, sleep, frameWith, out: OUT, prepared: compared, user: p.user });
     /* Where the keyboard goes when an approval comes in while the user types in the box, and what Enter does then, on
        Codex's own page and on Agent Tower's (lib/cx-approval-typed.js). */
-    if (!real && step('cx-approval-typed')) await approvalTyped.run({ page, call, check, shot, until, sleep, out: OUT, prepared: compared });
+    if (!real && step('cx-approval-typed')) await approvalTyped.run({ page, call, ext, check, shot, until, sleep, out: OUT, prepared: compared, user: p.user });
     /* Each state of a Claude Code conversation pictured in Claude Code's own panel and in Agent Tower's page, joined side
        by side in <out>/cc-compare (lib/cc-compare.js): cc-compare every state once, the others the grid of one place. */
     const ccT = { page, call, check, shot, out: OUT, prepared: ccPrepared, stepsBefore: () => stepsStarted - 1 };
@@ -6097,6 +6218,9 @@ async function main() {
     /* The same two pages, with a click, a key or a turn done on both, to show what a picture of a state alone cannot
        (lib/cc-probe.js). */
     if (!real && step('cc-probe')) await require('./lib/cc-probe').run({ ...ccT, reload: w.reload, openWindow: w.openWindow });
+    /* Cmd+Esc to the editor and back with Claude Code's own panel open beside Agent Tower's pages: each press back goes
+       to the chat page it came from (lib/claude-esc-official.js). */
+    if (!real && step('claude-esc-official')) await require('./lib/claude-esc-official').run({ ...ccT, user: p.user });
 
     /*
      * The steps on a conversation corpus (--corpus, test/vscode/lib/corpus.js), each in a VS Code of its own with Agent
@@ -6185,9 +6309,9 @@ async function main() {
     try {
       if (!real && step('corpus-cx-list')) cxList = await require('./lib/corpus-cx-list').run(corpusT);
     } finally { if (cxList) await cxList.close().catch(() => {}); }
-    /* The log of a conversation an older Codex wrote on Agent Tower's Codex page, read with OpenAI's codex program: its
-       replies apart, the commands and file changes between them, your message's first line and its fenced code
-       (lib/corpus-cx-log.js). */
+    /* The log of a conversation written by an older Codex, on Agent Tower's Codex page, read with OpenAI's codex
+       program: its replies apart, the commands and file changes between them, your message's first line and its fenced
+       code (lib/corpus-cx-log.js). */
     if (!real && step('corpus-cx-log')) await require('./lib/corpus-cx-log').run(corpusT);
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));

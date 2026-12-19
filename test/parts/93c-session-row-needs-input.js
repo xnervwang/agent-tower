@@ -60,7 +60,7 @@ module.exports = async ({ eq, root }) => {
     paint.fillRow(x, { key: 'k', s: 'codex', id: 'a', title: 'Fix the parser', time: '3m', dot: '', badges: [], ...fields }, 'ungrouped');
     return x.getAttribute('aria-label');
   };
-  eq([named({ dot: 'red', needs: true, here: true, stripe: 'here' }), named({ dot: 'redRing', needs: true, runs: true, unread: true })],
+  eq([named({ dot: 'red', needs: true, here: true, stripe: 'here' }), named({ dot: 'green', needs: true, runs: true, unread: true })],
     ['Needs input, Fix the parser, 3m', 'Needs input, Fix the parser, 3m'], 'Needs input comes before running and unread');
   eq([named({ dot: 'green', runs: true, here: true, stripe: 'here' }),
     named({ dot: 'greenRing', runs: true, elsewhere: true, stripe: 'elsewhere', away: 'window' }),

@@ -263,6 +263,30 @@ async function stalePart(h) {
   }
 }
 
+/* A temporary conversation that was let go of (its tab closed) while its program still runs a background command is
+   deleted at once rather than refused: deleting it stops the program with what it runs. */
+async function letGoDeletePart(h) {
+  const { eq, wait } = h;
+  const s = setup(h, 'letgo-delete');
+  const until = async (fn, ms = 8000) => { const end = Date.now() + ms; while (Date.now() < end && !fn()) await wait(20); return fn(); };
+  try {
+    const c = await s.engine.createSession(h.tmp('relaunch-busy-letgo-cwd'), {});
+    const evs = [];
+    c.on((ev) => { evs.push(ev); if (ev.type === 'foreground') c.runInBackground(ev.toolId); });
+    await c.send('fgkeep');
+    const bg = await until(() => evs.find((e) => e.type === 'background' && e.status === 'running'));
+    await until(() => c.status === 'idle');
+    c.dispose();
+    const ranBefore = c.running();
+    const at = Date.now();
+    const temp = await s.engine.deleteTemporary(c.id);
+    eq([!!bg, ranBefore, temp && temp.outcome, temp && temp.reason, c.running(), Date.now() - at < 6000], [true, true, 'done', '', false, true],
+      'once let go of, it is deleted at once: its program, still running the background command, is stopped rather than the delete refused');
+  } finally {
+    await s.engine.dispose();
+  }
+}
+
 module.exports = async (h) => {
   await heldPart(h);
   await foregroundPart(h);
@@ -270,5 +294,6 @@ module.exports = async (h) => {
   await samePart(h);
   await ownTurnPart(h);
   await refusalsPart(h);
+  await letGoDeletePart(h);
   await stalePart(h);
 };

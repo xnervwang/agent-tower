@@ -6,11 +6,11 @@
 /*
  * Where the keyboard goes when Codex's suggestion of Approve for me appears on a Codex conversation's page
  * (media/codex-composer.js, after the third approval by hand): onto Approve for me, so that Enter chooses it, from the
- * message box the card takes the place of and hides, as Codex's card takes it from its box, and from what takes no
- * typed text, such as the log, a button or nothing focused; not from another field the user may be typing in, such as
- * the Find in session bar's, a rename's or an editable part, where the Enter that ends what they type would put the
- * conversation in Approve for me. Those are the fields an approval that comes in leaves the focus in
- * (media/codex-chrome.js askTakesFocus), which the card asks.
+ * message box, which the card hides and takes the place of, as Codex's card does, and from what takes no typed text,
+ * such as the log, a button or nothing focused; not from another field the user may be typing in, such as the Find in
+ * session bar's field, a rename field or an editable part, where the Enter that ends what they type would put the
+ * conversation in Approve for me. For those fields the card follows the rule an approval that comes in follows
+ * (media/codex-chrome.js askTakesFocus).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -56,7 +56,7 @@ function fakeEl(tag = 'div') {
     click() { if (!this.disabled) for (const fn of this.listeners.click || []) fn({ target: this, preventDefault() {}, stopPropagation() {} }); },
     focus() { doc.activeElement = this; },
     closest(sel) {
-      assert.equal(sel, CH.TYPED_FIELD, 'asked with the fields that take typed text');
+      assert.equal(sel, CH.TYPED_FIELD, 'the card looks for the fields that take typed text');
       for (let n = this; n; n = n.parent) if (n.tagName === 'INPUT' || n.tagName === 'TEXTAREA' || n.editable) return n;
       return null;
     },
@@ -73,8 +73,8 @@ const settle = () => new Promise((r) => setTimeout(r, 5));
 const NUDGE = { id: 'autoReviewNudge:c1', kind: 'other', otherKind: 'autoReviewNudge', at: 1000, title: 'Want fewer approval prompts?',
   text: 'Codex can automatically approve eligible actions while it works. This may use more credits. Approve for me is in the approval mode menu.' };
 
-/* A Codex page as chat.js makes the part, with its body, the log, the Find in session bar with its field, the message
-   box in its form in the dock, and `at`, what has the focus when the suggestion appears: 'find', 'rename' (a field
+/* A Codex page as chat.js makes the part: its body, the log, the Find in session bar and its field, the message box
+   in its form in the dock; and `at`, what has the focus when the suggestion appears: 'find', 'rename' (a field
    in the header), 'editable' (inside an editable part), 'box', 'log', 'button' or 'nothing'. */
 function suggestWith(at, { draft = '' } = {}) {
   const body = el('body');
@@ -120,7 +120,7 @@ test('Codex\'s suggestion of Approve for me leaves the keyboard in the Find in s
       assert.equal(p.form.hidden, true, `${at}: in the message box's place`);
       const was = doc.activeElement;
       await settle();
-      assert.equal(doc.activeElement, was, `${at}: the focus stays in the field the user types in, where Enter would choose Approve for me`);
+      assert.equal(doc.activeElement, was, `${at}: the focus stays in the field the user types in, so that Enter there does not choose Approve for me`);
       assert.notEqual(doc.activeElement, p.approve, at);
     } finally { p.restore(); }
   }
@@ -137,19 +137,19 @@ test('Codex\'s suggestion of Approve for me takes the focus from the message box
   }
 });
 
-test('the suggestion asks where the focus is when its card takes it, the same fields an approval leaves it in', async () => {
-  /* The user goes to the Find in session bar between the card's drawing and its taking the focus: it stays there. */
+test('when its card takes the focus, the suggestion checks where the focus is, by the rule an approval follows', async () => {
+  /* The user goes to the Find in session bar after the card is drawn and before it takes the focus: it stays there. */
   const p = suggestWith('log');
   try {
     p.findField.focus();
     await settle();
     assert.equal(doc.activeElement, p.findField);
   } finally { p.restore(); }
-  /* The Find bar's field is one an approval that comes in leaves the focus in too; the message box is not, but the card
-     takes its place where a request does not. */
+  /* An approval that comes in leaves the focus in the Find bar's field and in the message box alike; the card still
+     takes it from the box, as it takes the box's place where a request does not. */
   assert.equal(CH.askTakesFocus(p.findField, p.input), false);
   assert.equal(CH.askTakesFocus(p.input, p.input), false);
-  /* The page has codex-chrome.js, which the card looks up when it appears, loaded after codex-composer.js. */
+  /* The page loads codex-chrome.js after codex-composer.js; the card looks it up only when it appears. */
   const names = SCRIPTS.map((s) => s[s.length - 1]);
   assert.ok(names.indexOf('codex-composer.js') >= 0 && names.indexOf('codex-chrome.js') > names.indexOf('codex-composer.js'));
 });

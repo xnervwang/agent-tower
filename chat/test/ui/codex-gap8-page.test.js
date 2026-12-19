@@ -7,7 +7,8 @@
  * What a Codex page draws as Codex's own draws it, on a conversation's page and on the sidebar's home page:
  *   Share feedback   one dialog built and styled once for both pages, at Codex's sizes: 20px inside, the title at
  *                    16px, round 31px chips, the details at 12px, a 14px logs box, the line 16px from each side, and
- *                    Submit 28px high with room for its spinner
+ *                    Submit 28px high with room for its spinner; not modal, as Codex's: its keys work only while the
+ *                    focus is in it
  *   the effort       a stop that is neither Ultra nor Persistent: a white 28px knob on a 24px track with 4px ticks,
  *                    no focus ring of its own, the effort's name at 14px in the chart blue's tint and the model under
  *                    it at 11px in the text colour at 65%
@@ -27,8 +28,18 @@ const COMPOSER_CSS = read('media', 'codex-composer.css');
 const rule = (css, sel) => { const i = css.indexOf(`${sel} {`); assert.ok(i >= 0, `no rule ${sel}`); return css.slice(i, css.indexOf('}', i)); };
 const homeHtml = () => require('../../src/host/chat-sidebar').emptyPage('n0nce', { csp: 'x', head: '', tail: '' });
 
-/* A page of elements enough for the dialog: children, classes, attributes, listeners and the fields it sets. */
+/* A page of elements enough for the dialog: children, classes, attributes, listeners, the fields it sets, the focus and
+   the document's own listeners. */
 function fakeDocument() {
+  const doc = { activeElement: null, listeners: {} };
+  doc.addEventListener = (type, fn) => { (doc.listeners[type] = doc.listeners[type] || []).push(fn); };
+  doc.removeEventListener = (type, fn) => { doc.listeners[type] = (doc.listeners[type] || []).filter((f) => f !== fn); };
+  /* A key pressed where the focus is, sent to the document's keydown listeners. */
+  doc.press = (key, more = {}) => {
+    const ev = { key, target: doc.activeElement, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() {}, ...more };
+    for (const fn of [...(doc.listeners.keydown || [])]) fn(ev);
+    return ev;
+  };
   const make = (tag) => {
     const e = {
       tagName: tag.toUpperCase(), children: [], parent: null, attrs: {}, dataset: {}, listeners: {}, className: '', value: '', checked: false, disabled: false,
@@ -45,7 +56,9 @@ function fakeDocument() {
       getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; },
       addEventListener(type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn); },
       fire(type, ev = {}) { const e2 = { target: this, preventDefault() {}, stopPropagation() {}, ...ev }; for (const fn of this.listeners[type] || []) fn(e2); },
-      focus() { this.focused = true; },
+      focus() { this.focused = true; doc.activeElement = this; },
+      contains(n) { for (let x = n; x; x = x.parent) if (x === this) return true; return false; },
+      querySelectorAll() { return elements(this).slice(1).filter((x) => ['BUTTON', 'A', 'INPUT', 'TEXTAREA', 'SELECT'].includes(x.tagName) || 'tabindex' in x.attrs); },
     };
     e.classList = {
       contains: (c) => e.className.split(/\s+/).includes(c),
@@ -53,19 +66,21 @@ function fakeDocument() {
     };
     return e;
   };
-  return { createElement: make };
+  doc.createElement = make;
+  return doc;
 }
 const elements = (root) => [root, ...root.children.filter((c) => c && typeof c === 'object').flatMap(elements)];
 const byClass = (root, cls) => elements(root).filter((e) => e.classList.contains(cls));
 
 function openDialog(kinds = [{ id: 'bug', label: 'Bug' }, { id: 'other', label: 'Other' }]) {
   const was = global.document;
-  global.document = fakeDocument();
+  const doc = fakeDocument();
+  global.document = doc;
   const sent = [];
   const seen = { learn: 0, closed: 0 };
   try {
     const d = COMPOSER.feedbackDialog({ kinds, send: (o) => sent.push(o), learn: () => { seen.learn++; }, closed: () => { seen.closed++; } });
-    return { d, sent, seen };
+    return { d, sent, seen, doc };
   } finally { global.document = was; }
 }
 
@@ -94,7 +109,7 @@ test('the Share feedback dialog is built once for both pages, in Codex\'s order,
 });
 
 test('Submit sends once a kind is picked and details are given, and the dialog closes only once its answer went', () => {
-  const { d, sent, seen } = openDialog();
+  const { d, sent, seen, doc } = openDialog();
   const box = d.cover.children[0];
   const [bug] = byClass(box, 'cx-fb-kind');
   const text = byClass(box, 'cx-fb-details')[0];
@@ -112,7 +127,8 @@ test('Submit sends once a kind is picked and details are given, and the dialog c
   assert.deepEqual(sent, [{ classification: 'bug', reason: 'It broke.', includeLogs: true }]);
   assert.equal(submit.disabled, true, 'busy while the host asks');
   submit.fire('click');
-  box.fire('keydown', { key: 'Escape' });
+  text.focus();
+  doc.press('Escape');
   assert.deepEqual([sent.length, seen.closed], [1, 0], 'neither sent twice nor closed while busy');
   d.done({ cancelled: true });
   assert.deepEqual([seen.closed, byClass(box, 'cx-fb-error')[0].textContent, submit.disabled], [0, '', false], 'a no to the host\'s question leaves it as it was');
@@ -129,10 +145,10 @@ test('Submit sends once a kind is picked and details are given, and the dialog c
 
 test('× and Escape close it; a click beside it does not, as Codex\'s is not modal', () => {
   for (const how of ['x', 'escape']) {
-    const { d, seen } = openDialog();
+    const { d, seen, doc } = openDialog();
     const box = d.cover.children[0];
     if (how === 'x') byClass(box, 'cx-fb-x')[0].fire('click');
-    else box.fire('keydown', { key: 'Escape' });
+    else { d.focus(); doc.press('Escape'); }
     assert.equal(seen.closed, 1, how);
     d.close();
     assert.equal(seen.closed, 1, `${how}: once`);
@@ -141,6 +157,34 @@ test('× and Escape close it; a click beside it does not, as Codex\'s is not mod
   d.cover.fire('mousedown', { target: d.cover });
   d.cover.fire('click', { target: d.cover });
   assert.equal(seen.closed, 0, 'a click beside it leaves it open');
+});
+
+test('with the focus in it Tab and Shift+Tab go round its controls and Esc closes it; with the focus out of it, as Codex\'s, those keys are the page\'s', () => {
+  const { d, seen, doc } = openDialog();
+  const box = d.cover.children[0];
+  const [x] = byClass(box, 'cx-fb-x');
+  const [bug, other] = byClass(box, 'cx-fb-kind');
+  const [text] = byClass(box, 'cx-fb-details');
+  const tick = byClass(box, 'cx-fb-logs')[0].children[0];
+  const [more] = byClass(box, 'cx-fb-learn');
+  const names = new Map([[x, '×'], [bug, 'Bug'], [other, 'Other'], [text, 'details'], [tick, 'logs'], [more, 'Learn more']]);
+  const went = (shiftKey) => { const ev = doc.press('Tab', { shiftKey }); return [names.get(doc.activeElement) || 'outside', ev.defaultPrevented]; };
+  d.focus();
+  assert.equal(doc.activeElement, text, 'the details have the focus as it opens, as on Codex\'s');
+  assert.deepEqual([went(false), went(false), went(false), went(false)], [['logs', true], ['Learn more', true], ['×', true], ['Bug', true]],
+    'Tab goes on round its controls, from its last (Submit waits for a kind and details) back to ×');
+  assert.deepEqual([went(true), went(true), went(true)], [['×', true], ['Learn more', true], ['logs', true]], 'and Shift+Tab back round them, from × to its last');
+  /* The page under it is usable: the focus goes out to the message box. */
+  const input = doc.createElement('textarea');
+  input.focus();
+  assert.equal(doc.press('Tab').defaultPrevented, false, 'with the focus out of it Tab is the page\'s');
+  assert.equal(doc.press('Escape').defaultPrevented, false, 'and so is Esc');
+  assert.equal(seen.closed, 0, 'which leaves it open');
+  more.focus();
+  doc.press('Escape');
+  assert.equal(seen.closed, 1, 'Esc with the focus in it closes it');
+  input.focus();
+  assert.equal(doc.press('Tab').defaultPrevented, false, 'once it is closed Tab is the page\'s');
 });
 
 test('Cmd+Enter in the details submits, as in Codex\'s', () => {

@@ -5,7 +5,8 @@
 'use strict';
 /*
  * The chat sidebar's empty view as a new conversation's page (src/host/chat-sidebar.js `standby`), as the Claude Code
- * panel's sidebar has it: the view waits on an empty page while the conversation is made, shows its page with the
+ * panel's sidebar has it: the view shows the opening block of the agent New Conversation starts while the conversation
+ * is made (src/ui/opening-splash.js), shows its page with the
  * program waiting for the user and no Close button, keeps it for the next empty view and reload while it has had no
  * message, makes it the conversation shown with its first message, follows a change of the agent New Conversation
  * starts, and draws its home page when no conversation comes; and, through extension.js with the window tests' fake
@@ -47,6 +48,7 @@ function make({ memo = memento(), choice = { key: 'claude' }, hold = null } = {}
   const editor = { resolveCustomEditor: async (doc, panel) => { opened.push({ uri: doc.uri, panel }); } };
   const standby = {
     key: () => choice.key,
+    engine: () => (choice.key ? 'claude' : ''),
     start: async (kept) => {
       starts.push(kept);
       if (hold) await hold;
@@ -64,14 +66,15 @@ function make({ memo = memento(), choice = { key: 'claude' }, hold = null } = {}
 }
 const shows = () => control.state.context[sidebarMod.SHOWS];
 
-test('the empty view waits on an empty page, then shows a new conversation\'s page whose program waits, with no Close', async () => {
+test('the empty view shows the opening block of the agent New Conversation starts, then a new conversation\'s page whose program waits, with no Close', async () => {
   let release = null;
   const hold = new Promise((r) => { release = r; });
   const { s, view, opened, starts, memo, build } = make({ hold });
   build();
   await settle();
   assert.strictEqual(view.webview.html.includes(sidebarMod.EMPTY), false, 'no home page while the conversation is made');
-  assert.match(view.webview.html, /<body><\/body>/, 'an empty page meanwhile');
+  assert.match(view.webview.html, /<html lang="en" data-place="sidebar">[\s\S]*<div id="atSplash" role="status" aria-live="polite" data-engine="claude">/, "Claude Code's opening block meanwhile, on the side bar's background");
+  assert.match(view.webview.html, /<div class="at-splash-name">Claude Code<\/div><div class="at-splash-state">Opening…<\/div>/, 'a new conversation: the agent alone');
   assert.strictEqual(s.current(), '');
   release();
   await until(() => opened.length);
