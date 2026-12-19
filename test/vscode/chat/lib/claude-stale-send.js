@@ -103,7 +103,6 @@ async function run(t) {
     const status = (st) => fs.writeFileSync(rec, JSON.stringify({ ...JSON.parse(fs.readFileSync(rec, 'utf8')), status: st, statusUpdatedAt: Date.now() }));
     return { status, gone: () => { try { fs.unlinkSync(rec); } catch (_) { /* gone */ } try { c.kill(); } catch (_) { /* gone */ } } };
   };
-  /* Another process opens the conversation for a moment and adds a turn. */
   const otherTurn = async (n) => {
     const o = await opened();
     await sleep(4000);
