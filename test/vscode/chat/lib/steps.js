@@ -43,6 +43,7 @@ const NEEDS = {
   'narrow-composer': [],
   retry: [],
   'opencode-error-bookmark': [],
+  'opencode-store': [],
   'gap-host': [],
   'model-groups': [],
   prefill: [],
