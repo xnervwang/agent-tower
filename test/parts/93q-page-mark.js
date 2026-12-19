@@ -7,8 +7,9 @@
  * The addresses webview pages load Agent Tower's own files from (src/page-mark.js): each carries the install stamp VS
  * Code wrote into the manifest as ?b=<stamp>, after any query the address had, so that a package of the same version
  * installed over another is asked for at addresses no page of the earlier one used; an extension VS Code did not install
- * keeps its addresses as they were. Every page that loads files of the extension's builds their addresses this way: no
- * source file but page-mark.js calls asWebviewUri.
+ * keeps its addresses as they were. Installed again, the same file of the same version is asked for at another address.
+ * Every page that loads files of the extension's builds their addresses this way: no source file but page-mark.js calls
+ * asWebviewUri.
  */
 const fs = require('fs');
 const path = require('path');
@@ -29,6 +30,12 @@ module.exports = async ({ eq, tmp, root }) => {
     ['https://file.vscode-resource.vscode-cdn.net/ext/chat/media/chat.js?b=1797637134642', 'https://file.vscode-resource.vscode-cdn.net/ext/a.css?x=1&b=1797637134642',
       'https://file.vscode-resource.vscode-cdn.net/ext/chat/media/chat.js'],
     'a file\'s address gets ?b=<mark>, after a query it had, and stays as it was with no mark');
+  /* The same file of the same version installed twice: two stamps, two addresses; one install, one address. */
+  const again = tmp('page-mark-again');
+  fs.writeFileSync(path.join(again, 'package.json'), JSON.stringify({ version: '1.1.0', __metadata: { installedTimestamp: 1797638887502 } }));
+  const at = (dir) => String(pageUri(webview, file, markOf(dir)));
+  eq([at(stamped) !== at(again), at(stamped) === at(stamped), at(again).endsWith('?b=1797638887502')], [true, true, true],
+    'the same file of the same version is asked for at another address after it is installed again, and at the same one while it is not');
   eq([pageUri({ asWebviewUri: () => 'vscode-resource:/ext/x.js' }, file, '7'), pageUri({ asWebviewUri: () => 'vscode-resource:/ext/x.js?y=2' }, file, '7')],
     ['vscode-resource:/ext/x.js?b=7', 'vscode-resource:/ext/x.js?y=2&b=7'], 'a webview that answers with a string gets the mark the same way');
 

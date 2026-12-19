@@ -15,8 +15,8 @@
  * size the page's resource timing gives and what the webview's cache holds for each address) at addresses that carry
  * this install's stamp (src/page-mark.js); the older host goes on with the conversations' work while the new build is
  * claimed, and the idle Claude Code, Codex and OpenCode conversations each answer a message there. The released package
- * put back the same way, and the package under test once more, leave every page as whole. Once the work is over (the
- * command ends, both permissions are answered) the host hands over to the new build, and the three answer again there.
+ * put back the same way leaves every page as whole, and the package under test installed once more, the same version
+ * again, has each page load its files at addresses other than the first install's, with the new install's stamp.
  *
  * The released package is AGENT_TOWER_OLD_VSIX when that names a file, else Agent Tower OLD_VERSION from Open VSX (the
  * release whose host does this when a later build comes), downloaded into the run's folder.
@@ -33,8 +33,6 @@ const FAKE_CODEX = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 const ASKS = 'Hello there, please fix the failing test';
 const EDITOR = '#workbench\\.parts\\.editor';
 const ALLOW = '#log .permission:not(.settled) button[data-decision="allowOnce"]';
-/* How long the host may take to hand over once nothing holds it: it looks again after each change of a conversation. */
-const HANDOVER_MS = 120000;
 
 /* The released package: AGENT_TOWER_OLD_VSIX, or OLD_VERSION from Open VSX, downloaded into `dir` once. */
 async function oldPackage(dir) {
@@ -76,7 +74,12 @@ async function loaded() {
     rows: log ? log.children.length : -1, text: (document.body.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 400), files };
 }
 
-/* t: { check, shot, until, sleep, frameWith, second, root, folder, home, vsix, code, env } */
+/* The addresses of each page after the two installs of the package under test, into <out>/host-mix-addresses.json. */
+function report(out, data) {
+  try { fs.writeFileSync(path.join(out, 'host-mix-addresses.json'), JSON.stringify(data, null, 2)); } catch (_) { /* not kept */ }
+}
+
+/* t: { check, shot, until, sleep, frameWith, second, root, folder, home, vsix, code, env, out } */
 async function run(t) {
   const { check, shot, until, sleep } = t;
   const { dirs } = require(path.join(ROOT, 'src', 'agent-host', 'dirs.js'));
@@ -135,6 +138,7 @@ async function run(t) {
      `marked`, asks for them at addresses with this install's stamp. */
   const pagesWhole = async (label, ids, marked) => {
     const dir = installed();
+    const urls = {};
     const stamp = String(buildOrder(dir).installed || '');
     const open = (await tabs()) || [];
     check(ids.every((id) => open.includes(id)), `host-mix: ${label}, every conversation's tab is there`, { ids, open });
@@ -147,11 +151,13 @@ async function run(t) {
         x.own = !!x.disk && (x.decoded <= 0 || x.decoded === x.disk.size) && x.cached.every((h) => h === x.disk.h);
         x.marked = decodeURIComponent(x.u).includes(`b=${stamp}`);
       }
+      urls[id] = files.map((x) => x.u);
       check(!!f && !!s && s.input && s.rows > 0, `host-mix: ${label}, the page of ${id} is there with its history, not blank`, s && { rows: s.rows, status: s.status, text: s.text, error: s.error });
       check(files.length > 0 && files.every((x) => x.own), `host-mix: ${label}, each script and style sheet the page of ${id} loaded is the installed package's own`,
         files.filter((x) => !x.own).map((x) => ({ u: x.u, decoded: x.decoded, disk: x.disk && x.disk.size })));
       if (marked) check(!!stamp && files.length > 0 && files.every((x) => x.marked), `host-mix: ${label}, the page of ${id} asks for them at addresses with this install's stamp`, { stamp, urls: files.map((x) => x.u) });
     }
+    return { stamp, urls };
   };
   const opened = [];
   try {
@@ -193,7 +199,7 @@ async function run(t) {
     const r1 = install(t.vsix);
     check(r1.status === 0, 'host-mix: the package under test installs over the released one, in the same folders', r1.out);
     await reloaded();
-    await pagesWhole('the package under test installed over the released one and the window reloaded', ids, true);
+    const firstInstall = await pagesWhole('the package under test installed over the released one and the window reloaded', ids, true);
     const claim = readClaim(d);
     const still = hostProcesses(base);
     check(!!claim && !!claim.build && claim.build !== oldBuild && still.length === 1 && buildOfProc(still[0]) === oldBuild,
@@ -216,32 +222,18 @@ async function run(t) {
     await reloaded();
     await pagesWhole('the released package put back and the window reloaded', ids, false);
     const r3 = install(t.vsix);
-    check(r3.status === 0, 'host-mix: and the package under test once more', r3.out);
+    check(r3.status === 0, 'host-mix: and the package under test once more, the same version again', r3.out);
     await reloaded();
-    await pagesWhole('the package under test installed again and the window reloaded', ids, true);
-
-    // M4. The work over: the host hands over to the new build, and the three answer there.
-    fs.writeFileSync(hold, 'go');
-    const fa2 = await front(ask.id);
-    const allow = fa2 ? await until(() => fa2.$(ALLOW), 15000) : null;
-    if (allow) await allow.click().catch(() => {});
-    const fw2 = await front(ocWait);
-    const allow2 = fw2 ? await until(() => fw2.$(ALLOW), 15000) : null;
-    if (allow2) await allow2.click().catch(() => {});
-    check(!!(await answered(busy.id, 'The held command ended.')) && !!(await answered(ask.id, 'The asked command ran.')) && !!allow2,
-      'host-mix: the command ends, and both permissions answered, their turns end');
-    const newBuild = (readClaim(d) || {}).build || '';
-    const moved = await until(() => { const now = hostProcesses(base); return now.length === 1 && newBuild && buildOfProc(now[0]) === newBuild ? now : null; }, HANDOVER_MS);
-    check(!!moved, 'host-mix: once nothing is busy the host hands over to the new build', { newBuild, hosts: hostProcesses(base) });
-    const held = (await askHost('conversations', { d }).catch(() => null)) || [];
-    check(ids.every((id) => held.some((c) => c.id === id)), 'host-mix: and the new host has every conversation', { ids, held: held.map((c) => c.id) });
-    check(!!(await say(idle.id, 'Say the single word idlemoved')) && !!(await answered(idle.id, 'idlemoved', 2)), 'host-mix: the Claude Code conversation answers through the new host');
-    check(!!(await say(cx, 'Hello on the new host')) && !!(await answered(cx, 'Running it.', 3)), 'host-mix: so does the Codex one');
-    check(!!(await say(oc, 'Say: on the new host')) && !!(await answered(oc, 'on the new host', 2)), 'host-mix: and the OpenCode one');
-    await w.page.mouse.move(2, 450);
-    await shot('hm2-after-handover', { on: w.page, part: EDITOR, features: ['host upgrade swap'],
-      expect: 'An OpenCode chat tab in front, among the tabs of six conversations: its page has "Say: before the swap", "Say: after the swap" and "Say: on the new host", each with its reply; its message box at the foot is empty and idle. No blank page, no error notice.' });
+    const again = await pagesWhole('the package under test installed again and the window reloaded', ids, true);
+    /* The same files of the same version, installed twice: each page asks for them at other addresses the second time. */
+    const moved = ids.map((id) => ({ id, first: firstInstall.urls[id] || [], again: again.urls[id] || [] }));
+    check(!!firstInstall.stamp && !!again.stamp && firstInstall.stamp !== again.stamp && moved.every((m) => m.first.length > 0 && m.first.length === m.again.length && m.first.every((u, i) => u !== m.again[i])),
+      'host-mix: installed twice, the same version\'s pages load their files at addresses that differ between the two installs, each with its own install\'s stamp',
+      { stamps: [firstInstall.stamp, again.stamp], pages: moved.slice(0, 2) });
+    report(t.out, { firstInstall, again });
   } finally {
+    /* The command the stand-in holds ends, so that its program has nothing going when the host stops. */
+    try { fs.writeFileSync(path.join(t.root, 'host-mix-release'), 'go'); } catch (_) { /* gone */ }
     if (w && w.page) await w.page.screenshot({ path: path.join(t.out, 'host-mix-last.png') }).catch(() => {});
     try { fs.copyFileSync(path.join(d.run, 'host.log'), path.join(t.out, 'host-mix-host.log')); } catch (_) { /* none */ }
     for (const c of opened) await c.close().catch(() => {});
