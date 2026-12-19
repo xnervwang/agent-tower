@@ -6,28 +6,27 @@
 /*
  * Messages sent to a Claude Code conversation whose program no longer knows its whole transcript, for
  * test/vscode/chat/run.js (step claude-stale-send) on the stand-in claude program (helper/claude-stand-in.js, with its
- * transcript) in the conversation host. The program's turn schedules a recurring prompt of its session
- * (helper/stand-in-turns/claude-stale-loop.js), so its pending list is never empty; then another process adds a turn
- * to the transcript (records appended to it, by a helper process this step starts that has the conversation open, as a
- * session record says, and lets it go). The engine has to let that program go and take the next message up in a new
- * one (src/engines/claude/conversation.js catchUp(), relaunchNow()):
+ * transcript) in the conversation host. The program's turn schedules a session-only recurring prompt
+ * (helper/stand-in-turns/claude-stale-loop.js), so its pending list is never empty. Then another process adds a turn
+ * to the transcript: this step starts a helper process, writes a session record saying it has the conversation open,
+ * appends the turn's records and ends the helper. The engine then has to let the old program go and answer the next
+ * message with a new one (src/engines/claude/conversation.js catchUp(), relaunchNow()):
  *
  *   CS1  the stand-in's channel, the folder trusted, the conversation host on;
  *   CS2  a turn schedules the prompt and starts a command in the background;
- *   CS3  another process adds a turn, which the page shows;
+ *   CS3  another process's turn appears on the page;
  *   CS4  the next message is answered by a new program, though the old one has a prompt scheduled and a command running
- *        in the background, and a line names that command as stopped with the old program;
- *   CS5  with the program at work of its own as another process adds a turn (a message another conversation sent it,
- *        which it said it started on), a message waits for that work's turn: its row says Queued, a line over it says
- *        what it waits for, and Switch now stops the old program and has a new one answer;
- *   CS6  with the conversation open in another process (Claude Code's panel, as its session record says) that adds a
- *        turn and keeps it open, a message waits, and the line says why and what to do; the row and the line are
- *        still there after the tab is closed and opened again and after the window reloads, and once that process
- *        lets the conversation go its turn shows and the message is answered, once;
- *   CS7  while saving the edited files hangs (an edited file whose file system never finishes writing it,
- *        lib/send-keep.js HANG), a message still reaches the program.
+ *        in the background, and a line says that command was stopped along with the old program;
+ *   CS5  the program has started a turn of its own (for a message another conversation sent it) when another process
+ *        adds a turn; a message sent then waits for that turn: its row says Queued, a line above it says what it waits
+ *        for, and Switch now stops the old program and has a new one answer;
+ *   CS6  another process (Claude Code's panel, by its session record) adds a turn and keeps the conversation open; a
+ *        message waits, with a line saying why and what to do. The row and the line survive closing and reopening the
+ *        tab and reloading the window, and once that process lets the conversation go, its turn shows and the
+ *        message is answered exactly once;
+ *   CS7  while saving the edited files hangs (lib/send-keep.js HANG), a message still reaches the program.
  *
- * The settings go back as they were and the window reloads with the host off. Ids and words are made up.
+ * The settings are restored and the window reloads with the host off. Ids and words are made up.
  */
 const fs = require('fs');
 const os = require('os');
@@ -42,7 +41,6 @@ const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const EDITOR = '#workbench\\.parts\\.editor';
 const IDLE = 'setInterval(() => {}, 1e9);';
 
-/* In the page: its status, the text of its log, the rows of its queued messages and the line over them. */
 function readPage() {
   const log = document.getElementById('log');
   const wait = document.querySelector('.send-wait');
@@ -81,7 +79,7 @@ async function run(t) {
   const find = async (ms = 30000) => { f = id ? await frameWith(page, '#input', ms, id) : null; return f; };
   const say = async (words) => { await f.fill('#input', words); await f.press('#input', 'Enter'); };
   const answered = (word, ms = 30000) => until(async () => { const s = await state(); return s && s.status === 'idle' && s.log.includes(word) && !s.queued.some((q) => q.includes(word)) ? s : null; }, ms, 300);
-  /* Another process's turn appended to the transcript, after its last record, in the order Claude Code writes one. */
+  /* Another process's turn appended to the transcript, in the order Claude Code writes one. */
   const appendOther = (user, reply) => {
     const file = transcriptOf(id, cwd, { CLAUDE_CONFIG_DIR: path.join(home, '.claude') });
     const rows = fs.readFileSync(file, 'utf8').trim().split('\n').map((l) => { try { return JSON.parse(l); } catch (_) { return null; } }).filter((r) => r && r.uuid);
@@ -92,7 +90,8 @@ async function run(t) {
       usage: { input_tokens: 1, output_tokens: 1 } } });
     add({ type: 'system', subtype: 'turn_duration', durationMs: 1000 });
   };
-  /* A process with the conversation open, as Claude Code's panel's process is (its session record), until gone(). */
+  /* Starts a process that holds the conversation open, with a session record like the one Claude Code's process
+     writes, until gone() is called. */
   const opened = async () => {
     const c = cp.spawn(process.execPath, ['-e', IDLE], { stdio: 'ignore' });
     kids.push(c);
@@ -101,11 +100,9 @@ async function run(t) {
     const rec = path.join(sessionsDir, `${c.pid}.json`);
     fs.writeFileSync(rec, JSON.stringify({ pid: c.pid, sessionId: id, cwd, startedAt: Date.now(), kind: 'interactive', entrypoint: 'claude-vscode', procStart: startOf(c.pid),
       pidDomain: pidDomain(), version: '2.1.351', status: 'idle' }));
-    /* The record written again with another status, as Claude Code's process rewrites it, which the engine notices. */
     const status = (st) => fs.writeFileSync(rec, JSON.stringify({ ...JSON.parse(fs.readFileSync(rec, 'utf8')), status: st, statusUpdatedAt: Date.now() }));
     return { status, gone: () => { try { fs.unlinkSync(rec); } catch (_) { /* gone */ } try { c.kill(); } catch (_) { /* gone */ } } };
   };
-  /* Another process takes the conversation up for a moment and adds a turn: the engine sees the process come and go. */
   const otherTurn = async (n) => {
     const o = await opened();
     await sleep(4000);
@@ -129,7 +126,7 @@ async function run(t) {
     if (!check(!!id && !!await find(), 'claude-stale-send: a Claude Code conversation opens in a tab', { id })) return;
     await say('[turn:claude-stale-loop] schedule the check bg=yes');
     const looped = await until(async () => { const s = await state(); const l = await scheduled(id); return s && s.status === 'idle' && s.log.includes(LOOP.closing) && l && l.includes(LOOP.id) ? l : null; }, 30000, 300);
-    if (!check(!!looped, 'claude-stale-send: the turn ends with a recurring prompt of its session scheduled', { scheduled: await scheduled(id), page: await state() })) return;
+    if (!check(!!looped, 'claude-stale-send: the turn ends with a session-only recurring prompt scheduled', { scheduled: await scheduled(id), page: await state() })) return;
     const first = programs(id);
 
     // CS3.
@@ -139,22 +136,22 @@ async function run(t) {
     await say('Say the single word staleone');
     const one = await answered('staleone');
     const after = programs(id);
-    if (!check(!!one && after.length > first.length, 'claude-stale-send: the next message is answered, by a new program, though the old one has a prompt of its session scheduled',
+    if (!check(!!one && after.length > first.length, 'claude-stale-send: a new program answers the next message, though the old one has a session-only prompt scheduled',
       { page: await state(), programs: after, first })) {
       /* How the waiting message looks once its tab opens again. */
       await closeTab(id);
       await sleep(1500);
       await openTab(id);
       await find();
-      check(false, 'claude-stale-send: (after the tab opened again) the message that waits is still on the page', await state());
+      check(false, 'claude-stale-send: (after the tab opened again) the waiting message is still on the page', await state());
       return;
     }
     const stopped = `Stopped with the old one: ${LOOP.command} (command)`;
     check(!!await until(async () => { const s = await state(); return s && s.log.includes(stopped) ? s : null; }, 10000, 300),
-      'claude-stale-send: a line says a new process took the conversation up and names the command that ran in the old one\'s background', { want: stopped, page: await state() });
+      'claude-stale-send: a line says a new process took over the conversation and names the background command that ran in the old one', { want: stopped, page: await state() });
 
-    // CS5. Another conversation's message reaches the new program, which says it started on it (work of its own)
-    //      before another process adds a turn; then that work's turn shows, and a message sent waits for it.
+    // CS5. The new program starts a turn of its own for another conversation's message before another process adds a
+    //      turn.
     const opening = path.join(marks, 'open'), turn = path.join(marks, 'turn'), release = path.join(marks, 'release');
     await say(`[turn:claude-stale-loop] open=${opening} turn=${turn} release=${release}`);
     check(!!await until(async () => { const s = await state(); return s && s.status === 'idle' && (s.log.match(new RegExp(LOOP.closing, 'g')) || []).length >= 2 ? s : null; }, 30000, 300),
@@ -167,7 +164,7 @@ async function run(t) {
     check(!!await until(async () => { const s = await state(); return s && s.log.includes(LOOP.fired) ? s : null; }, 15000, 200), 'claude-stale-send: the program\'s turn of its own shows, for the other conversation\'s message', await state());
     await say('Say the single word staletwo');
     const waits = await until(async () => { const s = await state(); return s && s.queued.some((q) => q.includes('staletwo')) && /turn/i.test(s.wait) && s.switchNow ? s : null; }, 15000, 300);
-    check(!!waits, 'claude-stale-send: the message waits, Queued, under a line that says it waits for the turn the program runs, with Switch now', await state());
+    check(!!waits, 'claude-stale-send: the message is Queued under a line saying it waits for the program\'s current turn, with a Switch now button', await state());
     await shot('cl1-stale-wait', { features: ['claude-stale-send'], part: EDITOR,
       expect: 'A Claude Code chat tab. At the end of the log a message "Say the single word staletwo" in a dashed box with Queued; over it a line saying Claude Code takes it in a new process once the turn it runs ends, with a Switch now button.' });
     await f.click('.send-wait .send-wait-switch').catch(() => {});
@@ -175,7 +172,7 @@ async function run(t) {
     check(!!two && programs(id).length > before5.length, 'claude-stale-send: Switch now stops the old program and a new one answers the message', { page: await state(), programs: programs(id) });
     fs.writeFileSync(release, '1');
 
-    // CS6. Claude Code's panel takes the conversation up and adds a turn, and keeps it open.
+    // CS6. Claude Code's panel adds a turn and keeps the conversation open.
     const panel = await opened();
     await sleep(4000);
     appendOther('From the panel: three.', 'Answered there: three.');
@@ -185,34 +182,34 @@ async function run(t) {
     await sleep(4000);
     await say('Say the single word stalethree');
     const held = async () => { const s = await state(); return s && s.queued.some((q) => q.includes('stalethree')) && /Claude Code.s panel/.test(s.wait) && /close it there/i.test(s.wait) ? s : null; };
-    check(!!await until(held, 15000, 300), 'claude-stale-send: with the conversation open in Claude Code\'s panel the message waits, under a line that says so and to close it there', await state());
+    check(!!await until(held, 15000, 300), 'claude-stale-send: with the conversation open in Claude Code\'s panel, the message waits under a line naming the panel and asking to close the conversation there', await state());
     await shot('cl1-stale-elsewhere', { features: ['claude-stale-send'], part: EDITOR,
       expect: 'A Claude Code chat tab. At the end of the log a message "Say the single word stalethree" in a dashed box with Queued; over it a line saying the conversation is open in Claude Code\'s panel and the message goes once it is closed there.' });
     await closeTab(id);
     await sleep(1500);
     await openTab(id);
     await find();
-    check(!!await until(held, 15000, 300), 'claude-stale-send: after its tab is closed and opened again the message still waits, with the line', await state());
+    check(!!await until(held, 15000, 300), 'claude-stale-send: after its tab is closed and reopened, the waiting message and its line are still there', await state());
     await reloaded();
     await find(60000);
-    check(!!await until(held, 30000, 300), 'claude-stale-send: after the window reloads the message still waits, with the line', await state());
+    check(!!await until(held, 30000, 300), 'claude-stale-send: the same after the window reloads', await state());
     panel.gone();
     const three = await answered('stalethree', 40000);
     const told = lines().filter((l) => typeof l.received === 'string' && l.received.includes('stalethree')).length;
     check(!!three && told === 1 && three.log.indexOf('Answered there: three.') >= 0 && three.log.indexOf('Answered there: three.') < three.log.lastIndexOf('stalethree'),
-      'claude-stale-send: once that process lets the conversation go its turn shows, and the message is answered after it, sent once', { page: await state(), received: told });
+      'claude-stale-send: once that process lets the conversation go, its turn shows and the message is answered after it', { page: await state(), received: told });
 
     // CS7.
     hung = true;
-    check(await call(HANG, 'forever').catch(() => null) === true, 'claude-stale-send: a file is edited whose save hangs');
+    check(await call(HANG, 'forever').catch(() => null) === true, 'claude-stale-send: an edited file\'s save is made to hang');
     await openTab(id);
     await find();
     const at = Date.now();
     await say('Say the single word stalefour');
     const got = await until(() => (lines().some((l) => typeof l.received === 'string' && l.received.includes('stalefour')) ? true : null), 25000, 250);
-    check(!!got, 'claude-stale-send: while saving the edited files hangs, the message still reaches the program', { ms: Date.now() - at, page: await state() });
+    check(!!got, 'claude-stale-send: with that save hanging, the message still reaches the program', { ms: Date.now() - at, page: await state() });
   } finally {
-    /* The saves that wait finish, before the window reloads: a reload waits for them. */
+    /* Let the hung saves finish before the window reloads, since a reload waits for them. */
     if (hung) await call(HANG, 'release').catch(() => {});
     for (const c of kids) { try { c.kill(); } catch (_) { /* gone */ } }
     for (const n of (() => { try { return fs.readdirSync(sessionsDir); } catch (_) { return []; } })()) {

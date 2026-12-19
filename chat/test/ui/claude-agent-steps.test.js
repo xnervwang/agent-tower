@@ -209,7 +209,7 @@ test('a subagent\'s step names its call as the panel names the row of that call'
   for (const [tool, named] of cases) assert.equal(name(tool), named, tool || 'no name');
   assert.equal(TN.stepName('mcp__importer__import_details'), 'mcp__importer__import_details', 'an MCP tool by its own name where nothing names its server');
   assert.match(PAGE, /render: \(target, text\) => renderMarkdown\(target, text\), name: \(tool, step\) => \(TN \? TN\.stepName\(tool, O\.mcpHead, step\) : tool\),\n\s*head: CALLHEAD \? \(step\) => CALLHEAD\.head\(step, callHeadOf\) : null,/,
-    'the page names each step so where it has no head of the panel\'s for it (claude-row-heads.test.js)');
+    'the page names each step this way when the panel has no head for it (claude-row-heads.test.js)');
 });
 
 test('a worktree call\'s row: name, words, other fields and result, without the program\'s note that it moved the session', () => {

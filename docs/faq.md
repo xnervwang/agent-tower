@@ -14,7 +14,7 @@ Yes, if `agentTower.chat.runInBackground` is on, as it is by default. The **Conv
 
 ### A conversation is missing from the Conversations sidebar. Where is it?
 
-The **Conversations** sidebar leaves out temporary conversations. By default it also leaves out background runs, sub-agents and empty conversations. Check the filter menu (the funnel button below the **New** bar), the search box and the agent filter. Expand **Archived sessions**, which starts collapsed. The sidebar also shows only [the conversations that started in this window's folders](conversations.md#what-the-list-shows), so the one you want may be in another workspace.
+The **Conversations** sidebar leaves out temporary conversations; a closed one has a line above the list while it counts down to its deletion (see [Temporary conversations](temporary-conversations.md)). By default it also leaves out background runs, sub-agents and empty conversations. Check the filter menu (the funnel button below the **New** bar), the search box and the agent filter. Expand **Archived sessions**, which starts collapsed. The sidebar also shows only [the conversations that started in this window's folders](conversations.md#what-the-list-shows), so the one you want may be in another workspace.
 
 ### Why did I get no notification?
 
@@ -22,7 +22,7 @@ Only the focused window shows notifications, and it skips conversations you can 
 
 ### Why do the status bar and the sidebar's badge show different numbers?
 
-The sidebar's badge and its **Needs you** chip count only the conversations of this window's project. To see the count across all projects on this machine, check the [status bar](notifications.md#the-status-bar-count).
+The sidebar's badge and the **Needs input** count in its filter menu count only the conversations of this window's project. To see the count across all projects on this machine, check the [status bar](notifications.md#the-status-bar-count).
 
 ### Where is a conversation's plan file?
 

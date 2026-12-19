@@ -6,10 +6,10 @@
 /*
  * What a new conversation's model, effort and first message depend on, for the stand-in app-server
  * (test/fake-codex-app-server.js, FAKE_CODEX_EXTRA), for test/parts/96zp-cxmodelfix-engine.js and the window step
- * cx-modelstart. The methods answer from the JSON of FAKE_CXMF_STATE, { config, account, requirements, models,
- * readiness }:
+ * cx-modelstart. The methods take their answers from the JSON in FAKE_CXMF_STATE, { config, account, requirements,
+ * models, readiness }:
  *
- *   model/list                 `models`, else MODELS, where gpt-astra is the default model, with default effort low
+ *   model/list                 `models`, else MODELS, whose default is gpt-astra at effort low
  *   config/read                { config }: `config`, config.toml's keys as Codex gives them (model, model_provider,
  *                              model_reasoning_effort)
  *   account/read               `account` 'chatgpt' (a ChatGPT sign-in), 'apikey' or none; an OpenAI
@@ -23,11 +23,11 @@
  *                              reports a thread it starts
  *   config/batchWrite          sets each edit's dotted key path in `config` (a null value takes the key out), so that
  *                              the next config/read gives it
- *   turn/start                 answered by the stand-in itself; for a model model/list does not have, it first sends
- *                              the warning notification Codex sends that the model has no metadata in its catalog
+ *   turn/start                 answered by the stand-in itself; for a model missing from model/list, it first sends
+ *                              Codex's warning that the model has no metadata in its catalog
  *
- * While the file FAKE_CXMF_HOLD names lists a method (one a line, or comma-separated), the answers to that method are
- * kept back, and go out in order as soon as the file stops listing it, as test/vscode/chat/helper/cx-model-relay.js
+ * While the file named by FAKE_CXMF_HOLD lists a method (one a line, or comma-separated), the answers to that method
+ * are kept back, and go out in order as soon as the file stops listing it, as test/vscode/chat/helper/cx-model-relay.js
  * keeps them back in front of a real codex.
  */
 const fs = require('fs');

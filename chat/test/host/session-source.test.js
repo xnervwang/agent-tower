@@ -239,9 +239,9 @@ test('a conversation this window had open is listed from what it knew until Open
   const { source } = setup({ records, here, withIds: true, hosted: async () => host, clock });
   const ids = async () => (await source.listSessions({ folders: ['/w/p'] })).sessions.map((x) => x.sessionId).sort();
   const first = (await source.listSessions({ folders: ['/w/p'] })).sessions;
-  assert.deepEqual(first.map((x) => x.sessionId).sort(), ['ses_far', 'ses_new', 'ses_old'], 'open here and not in the records yet, it is listed, also one of another project');
+  assert.deepEqual(first.map((x) => x.sessionId).sort(), ['ses_far', 'ses_new', 'ses_old'], 'open here and not in the records yet, it is listed, and so is one of another project');
   assert.deepEqual(first.map((x) => [x.sessionId, x.project || '']).sort(), [['ses_far', 'other'], ['ses_new', ''], ['ses_old', '']],
-    'the one of another project carries the name of its project');
+    'ses_far carries its project name');
   delete here.ses_new;
   delete here.ses_far;
   source.touched('ses_new');

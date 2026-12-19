@@ -221,7 +221,7 @@ async function run(t) {
     await f.locator('#menu .menu-item', { hasText: 'Clear session' }).first().click({ timeout: 5000 });
     const fresh = await until(async () => { const x = ((await k.tabs()) || []).find((y) => y.active && !known.includes(y.id)); return x ? x : null; }, 20000);
     if (fresh) ids.push(fresh.id);
-    /* The old tab closes once the new one's is open (src/host/claude-clear.js), so it is waited for. */
+    /* The old tab closes only after the new one is open (src/host/claude-clear.js), so the step waits for that. */
     const left = (fresh && await until(async () => { const x = (await k.tabs()) || []; return x.some((y) => y.id === b.id) ? null : x; }, 10000)) || (await k.tabs()) || [];
     check(!!fresh && !!groupBefore && fresh.column === groupBefore.column && !left.some((x) => x.id === b.id),
       'Clear session with the conversation idle opens a new conversation\'s tab in the same group and closes the old one\'s, asking nothing', { fresh, before: groupBefore, tabs: left });

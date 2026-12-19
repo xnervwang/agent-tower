@@ -4,15 +4,15 @@
 
 'use strict';
 /*
- * Two things a Claude Code conversation tells the program about a request, as Claude Code's own panel tells it
+ * Two things a Claude Code conversation tells the program about a request, in the form Claude Code's own panel uses
  * (src/engines/claude/conversation.js):
- *  - A refusal with the user's words is the program's sentence for a refusal with a reason, which ends in ": ", then a
- *    space and the words, so that two spaces stand after its colon; the same for the main conversation's request, a
+ *  - A refusal with the user's words is the sentence the program uses for a refusal with a reason, which ends in ": ",
+ *    then a space and the words, leaving two spaces after its colon; the same for the main conversation's request, a
  *    subagent's and a plan's. The words are read back from the call's result in that form and in the earlier one, with
  *    a single space (mapper.js resultOutcome, question-answer.js declinedBy).
- *  - Stop while a request waits sends the program an interrupt and no answer to the request: the program withdraws
- *    the requests the interrupt makes needless (control_cancel_request) and each settles as it is withdrawn; one it
- *    does not withdraw, such as a background subagent's, keeps waiting for the user after the turn ends.
+ *  - When the user presses Stop while a request waits, the program gets an interrupt and no answer to the request: it
+ *    withdraws the requests the interrupt makes needless (control_cancel_request) and each settles as it is withdrawn;
+ *    one it does not withdraw, such as a background subagent's, keeps waiting for the user after the turn ends.
  * The program is a stand-in in this process, with made-up ids.
  */
 const path = require('path');
@@ -24,7 +24,7 @@ const AGENT = 'a9b8c7d6e5f40312';
 const REFUSED = 'The user doesn\'t want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file).';
 const LEAD = `${REFUSED} The user provided the following reason for the rejection:`;
 
-/* A spawn that starts a stand-in program in this process; `script(api)` runs once per start: api.next(pred) resolves
+/* A spawn() for the stand-in program; `script(api)` runs once per start: api.next(pred) resolves
    with the next message from the conversation that `pred` accepts, api.out(msg) writes a line to the conversation. A
    control request the script does not take is answered with success. */
 function scripted(script) {
@@ -81,11 +81,12 @@ module.exports = async ({ eq, tmp, root }) => {
     cwd, spawn: fake.spawn, program: async () => '/fake/claude', elsewhere: () => null, permissionMode: 'default' });
 
   /*
-   * One turn whose only call, `tool`, asks, from the main conversation or with `sub` a subagent's (agent_id);
-   * `act(c, ev)` acts on the request once it shows. Should the conversation interrupt instead of answering, the program
-   * answers the interrupt, withdraws the request when `withdraws` (control_cancel_request), waits a moment for an answer
-   * that should not come, and ends the turn stopped. What the program was told for the request (null for nothing), whether
-   * it was asked to interrupt, the settled events, and the conversation's status once the turn ended.
+   * One turn whose only call, `tool`, asks for permission, made by the main conversation or, with `sub`, by a subagent
+   * (agent_id); `act(c, ev)` handles the request once it appears. Should the conversation interrupt instead of
+   * answering, the program answers the interrupt, withdraws the request (control_cancel_request) if `withdraws` is set,
+   * waits a moment for an answer that should not come, and ends the turn stopped. Returns what the program was told for
+   * the request (null for nothing), whether it was asked to interrupt, the settled events, and the conversation's
+   * status once the turn ended.
    */
   const turn = async (tool, act, { sub = false, withdraws = true } = {}) => {
     let told = null, interrupted = false;
@@ -123,7 +124,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const words = (opts) => (c, ev) => c.respondPermission(ev.requestId, 'deny', opts);
   const stop = (c) => setImmediate(() => c.abort());
 
-  /* A refusal with the user's words: ": " and a space of its own before the words, as the panel joins them. */
+  /* A refusal with the user's words: the panel joins ": " and the words with one more space. */
   {
     eq(C.DECLINED_BECAUSE.endsWith('rejection: '), true, 'the program\'s sentence for a refusal with a reason ends in a colon and a space');
     const main = await turn('Bash', words({ message: 'use a dry run first' }));
@@ -131,25 +132,25 @@ module.exports = async ({ eq, tmp, root }) => {
     const sub = await turn('Bash', words({ message: 'use a dry run first' }), { sub: true });
     eq([sub.told && sub.told.message, sub.told && sub.told.interrupt], [`${LEAD}  use a dry run first`, false], 'a subagent\'s: the same');
     const plan = await turn('ExitPlanMode', words({ message: 'fewer steps' }));
-    eq(plan.told && plan.told.message, `${LEAD}  fewer steps`, 'a plan kept with words: the same');
+    eq(plan.told && plan.told.message, `${LEAD}  fewer steps`, 'the same for a plan kept with the user\'s words');
   }
-  /* The words are read back in that form and in the one with a single space. */
+  /* The words are read back with two spaces after the colon and with one. */
   {
     const entry = { non_execution_kind: 'user-rejected' };
     for (const space of [' ', '  ']) {
       const said = `${LEAD}${space}use a dry run first`;
       eq(M.resultOutcome(said, { isError: true, tool: 'Bash', entry }), { outcome: 'declined', reason: 'use a dry run first' }, `the engine reads the words after ${space.length} space(s)`);
-      eq(QA.declinedBy(said), true, `a question's refusal with words after ${space.length} space(s) reads as declined`);
+      eq(QA.declinedBy(said), true, `a question refused with words after ${space.length} space(s) is declined`);
     }
   }
 
-  /* Stop while the request waits: an interrupt, and no answer; the request settles once the program withdraws it. */
+  /* Stop while the request waits: an interrupt and no answer. */
   {
     const r = await turn('Bash', stop);
     eq(r.interrupted, true, 'Stop asks the program to interrupt');
     eq(r.told, null, 'and sends no answer to the request, as Claude Code\'s panel sends none');
     eq(r.settled, ['permissionSettled'], 'the request settles once the program withdraws it');
-    eq(r.status, 'idle', 'and the conversation waits on nothing once the turn ended');
+    eq(r.status, 'idle', 'and once the turn has ended the conversation is idle');
     const q = await turn('AskUserQuestion', stop);
     eq([q.interrupted, q.told, q.settled], [true, null, ['questionSettled']], 'a question waiting: no answer either, settled as it is withdrawn');
     const s = await turn('Bash', stop, { sub: true });

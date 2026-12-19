@@ -153,8 +153,8 @@ function noteHeard(id, turns) {
 }
 
 /*
- * Where a conversation's folder is, for the Work locally row of its page: { git } whether the folder is in a git
- * repository, and { started }, whether the conversation has started. The page cannot tell that before its first state.
+ * What the Work locally row of a conversation's page needs: { git }, whether the conversation's folder is in a git
+ * repository, and { started }, whether Codex has a thread for it yet. The page cannot know either before its first state.
  * The page's HTML carries it (src/ui/chat-panel.js), so that the row is right from the page's first frame, and
  * 'cxChromeWhere' says it again with the branch once the page has loaded.
  */
@@ -174,9 +174,8 @@ function whereOf(conversation) {
  * { onMessage(msg), ready(), dispose() }: onMessage is true for a message of this part's, ready() is called once the
  * page has loaded.
  */
-/* The warning toasts given to a page of this window, keyed by conversation and the warning's words. Codex's page shows
-   its warning that a model has no metadata only the first time that warning arrives for each model of a conversation in
-   view. */
+/* The warning toasts given to a page of this window, keyed by conversation and the warning's words, which name the
+   model. Codex's page shows its warning that a model has no metadata once for each model of a conversation in view. */
 const warningsShown = new Set();
 
 function createCodexChrome({ conversation, engine, post, vscode, log = () => {}, memo = null, tiers = () => null, git = null } = {}) {

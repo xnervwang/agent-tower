@@ -209,11 +209,19 @@ async function arrival(t, agent, take) {
      are this step's own, apart from any row the extension posts to the page. */
   let st = vm.reduce(vm.initialState(), { type: 'ui.agent', engine });
   const sent = new Map();
+  /* The id each turn's call is posted with, by the turn's number: a Claude Code page heads a command with no
+     description by what it does, not by the command, and fills the call's IN box only once it is opened, so the call
+     is known on the page by its row's id. */
+  const callOf = new Map();
   const apply = (events) => {
     st = vm.reduceAll(events, st, Date.now());
     const view = vm.toView(st);
     const items = view.items.filter((it) => sent.get(it.id) !== JSON.stringify(it));
     for (const it of items) sent.set(it.id, JSON.stringify(it));
+    for (const it of items) {
+      const m = it.kind === 'tool' ? /echo after(\d+)/.exec(JSON.stringify([it.summary, it.input])) : null;
+      if (m) callOf.set(Number(m[1]), `pbo-${it.id}`);
+    }
     return { type: 'update', now: Date.now(), items: items.map((it) => ({ ...it, id: `pbo-${it.id}` })), head: view.head };
   };
   const post = (messages) => chat.evaluate((list) => { for (const data of list) window.dispatchEvent(new MessageEvent('message', { data })); }, messages);
@@ -229,7 +237,8 @@ async function arrival(t, agent, take) {
         dot: getComputedStyle(n, '::before').backgroundColor, line: getComputedStyle(n, '::after').display,
         indent: box ? Math.round(box.getBoundingClientRect().left - r.left) : null, height: Math.round(r.height),
         callSteps: c ? c.dataset.steps || '' : null, callDot: c ? getComputedStyle(c, '::before').backgroundColor : null,
-        gap: c ? Math.round(c.getBoundingClientRect().top - r.bottom) : null, call: c ? c.textContent.replace(/\s+/g, ' ').trim().slice(0, 60) : '' });
+        gap: c ? Math.round(c.getBoundingClientRect().top - r.bottom) : null, callId: c ? c.dataset.id || '' : '',
+        call: c ? c.textContent.replace(/\s+/g, ' ').trim().slice(0, 60) : '' });
     }
     return out;
   });
@@ -256,12 +265,12 @@ async function arrival(t, agent, take) {
       }
     }
     /* On either page, a reply's text stays a reply when its call arrives, and its card stays the same box. */
-    const got = await until(async () => { const c = await cards(); const last = c[c.length - 1]; return c.length > before && last.callSteps !== null && /echo after/.test(last.call) ? last : null; }, 10000, 100);
+    const got = await until(async () => { const c = await cards(); const last = c[c.length - 1]; return c.length > before && last.callSteps !== null && !!last.callId && last.callId === callOf.get(i + 1) ? last : null; }, 10000, 100);
     check(!!got && !got.step && !got.steps && got.line !== 'block' && got.indent < 15,
       `${agent}, ${order.name}: the card is still a box at the column's edge after its call arrives, not on the call's line`, got || (await cards()).slice(before));
   }
   const all = await cards();
-  const same = (c) => JSON.stringify({ ...c, call: undefined });
+  const same = (c) => JSON.stringify({ ...c, call: undefined, callId: undefined });
   check(all.length === ORDERS.length && all.every((c) => same(c) === same(all[0])), `${agent}: the three cards are drawn the same, whichever came first`, all);
   if (await chat.evaluate(signInShown).catch(() => false)) await putSignInAway(chat);
   check(!await chat.evaluate(signInShown).catch(() => true), `${agent}: nothing covers the conversation for its picture`);

@@ -6,8 +6,8 @@
 /* A profile of the stand-in claude program (../claude-stand-in.js) for test/vscode/chat/lib/claude-model-pill.js: the program
    lists MODELS, each taking the three usual efforts, Medium applied, so that the model button names a model and an
    effort after it. */
-/* The model the stand-in runs and reports, which Default resolves to, so that the menu checks Default as for the real
-   program. */
+/* The model the stand-in runs and reports. Default resolves to it, so the menu checks Default as it does with the
+   real program. */
 const OWN = 'claude-stand-in-1';
 const LEVELS = Object.freeze(['low', 'medium', 'high']);
 const MODELS = Object.freeze([['default', 'Default', 'Use the default model (currently Stand-in 1)'], ['stand-in-2', 'Stand-in 2', 'Stand-in model number 2']]);

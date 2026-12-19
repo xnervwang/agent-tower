@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * What the command that trusts the work plan hooks in Codex says when no hook waits for trust
- * (chat/src/host/codex-work-plan.js trustFlow): that every hook is trusted only where Codex lists some of the plugin's;
- * with Codex's plugins feature off, that Codex loads no plugin; with none of the plugin's hooks listed, that there is
- * nothing to trust until Codex loads the plugin. And how the engine reads features.plugins in config.toml
- * (src/engines/codex/plugin.js readConfig).
+ * The command that trusts the work plan hooks in Codex, when no hook is waiting for trust
+ * (chat/src/host/codex-work-plan.js trustFlow): it says every hook is trusted when Codex lists some of the plugin's
+ * hooks, that Codex loads no plugin when Codex's plugins feature is off, and that there is nothing to trust until Codex
+ * loads the plugin when none of its hooks are listed. The engine's reading of features.plugins in config.toml
+ * (src/engines/codex/plugin.js readConfig) is checked too.
  */
 const path = require('path');
 
@@ -20,7 +20,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const server = (config) => ({ request: async (m) => (m === 'config/read' ? { config } : {}) });
   eq([(await plugin.readConfig(server({ features: { plugins: false } }))).pluginsOff, (await plugin.readConfig(server({ features: { plugins: true } }))).pluginsOff,
     (await plugin.readConfig(server({}))).pluginsOff], [true, false, false],
-  'the engine reads Codex\'s plugins feature as off only where config.toml sets features.plugins to false');
+  'the engine takes Codex\'s plugins feature as off only when config.toml sets features.plugins = false');
 
   const cases = [
     ['with Codex\'s plugins feature off', { pluginsOff: true }, { total: 0, review: [] }, H.PLUGINS_OFF],

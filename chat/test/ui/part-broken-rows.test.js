@@ -67,6 +67,14 @@ function page() {
   const fill = (entry, item) => {
     entry.item = item;
     if (item.text === 'BOOM') throw new TypeError(`cannot draw ${item.id}`);
+    /* A row that throws in the webview, where the page's script is loaded at an address with the install's mark as its
+       query (src/page-mark.js): its stack names that address. */
+    if (item.text === 'STAMPED' || item.text === 'BARE') {
+      const err = new TypeError(`cannot draw ${item.id}`);
+      const file = item.text === 'STAMPED' ? 'vscode-webview://4f1c/chat/media/page.js?b%3D1797667371679' : 'vscode-webview://4f1c/chat/media/page.js';
+      err.stack = `TypeError: cannot draw ${item.id}\n    at fill (${file}:5510:12)\n    at upsert (${file}:11080:7)`;
+      throw err;
+    }
     entry.el.textContent = item.text;
   };
   const names = ['nodes', 'ordered', 'userEntries', 'turnLast', 'toRender', 'plainOpen', 'thinking', 'resetting', 'entriesDrawn', 'create', 'fill', 'log',
@@ -125,6 +133,13 @@ test('the error goes to the extension\'s log, once for a row that keeps throwing
   /* Another row that throws is told of too. */
   p.upsert(item('t9', 2, 'BOOM', 'tool'));
   assert.deepEqual(p.posted.filter((m) => m.type === 'partBroke').map((m) => [m.kind, m.what]), [['text', 'TypeError: cannot draw r2'], ['tool', 'TypeError: cannot draw t9']]);
+});
+
+test('the place told is the script\'s file, line and column, without the install\'s mark the page\'s address carries', () => {
+  const p = page();
+  p.upsert(item('s1', 2, 'STAMPED'));
+  p.upsert(item('s2', 2, 'BARE'));
+  assert.deepEqual(p.posted.filter((m) => m.type === 'partBroke').map((m) => m.at), ['page.js:5510:12', 'page.js:5510:12']);
 });
 
 test('a broken row that changes and still throws keeps its card in its own place', () => {

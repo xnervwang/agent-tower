@@ -159,7 +159,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       const r = await engine.deleteTemporary(parent);
       const after = requests().slice(before).map((x) => [x.method, (x.params || {}).threadId]).filter(([m]) => m === 'thread/backgroundTerminals/clean' || m === 'thread/delete');
       eq([r.outcome, after[0], after.filter(([m]) => m === 'thread/delete').map(([, t]) => t)], ['done', ['thread/backgroundTerminals/clean', kid], [kid, parent]],
-        'one whose sub-agent still runs has that sub-agent stopped first, as Codex\'s panel stops one, and is then deleted with it');
+        'a sub-agent that still runs is stopped first, as Codex\'s panel does, and deleted with its parent');
     } finally { await engine.dispose(); }
   }
 

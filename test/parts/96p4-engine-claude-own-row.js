@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * What a page's model list needs from the Claude Code engine to go on with the row of a conversation's choice once the
- * program's list has it no more (chat/src/host/claude-own-model-row.js): the program run the choice is held on
- * (conversation.js pickHeldBy), '' while no program runs or the choice is still the settings' alone, another key for
- * another run, a field the conversation host passes on (remoteFields); and the account each model was listed for
+ * What a page's model list needs from the Claude Code engine to keep the row of a conversation's chosen model once the
+ * program's list no longer has it (chat/src/host/claude-own-model-row.js): the program run the choice is held on
+ * (conversation.js pickHeldBy), which is '' while no program runs or the choice comes only from the settings, changes
+ * with each run, and is passed on by the conversation host (remoteFields); and the account each model was listed for
  * (index.js listModels listedFor), from the program's initialize answer. Against the stand-in program of
- * 96b-engine-claude.js, in folders of the check's own.
+ * 96b-engine-claude.js, in folders made for this check.
  */
 const fs = require('fs');
 const path = require('path');
@@ -40,25 +40,25 @@ module.exports = async ({ eq, tmp, wait, root }) => {
   const engine = createEngine({ env, dataDir, channels: () => [chan], log: () => {} });
   try {
     const c = await engine.createSession(cwd, {});
-    eq([c.remoteFields.includes('pickHeldBy'), c.pickHeldBy()], [true, ''], 'before a program runs the choice is held on none; a field the conversation host passes on');
-    eq((await engine.listModels()).some((m) => 'listedFor' in m), false, 'the aliases the engine lists before any program did are listed for no account');
+    eq([c.remoteFields.includes('pickHeldBy'), c.pickHeldBy()], [true, ''], 'before a program runs, the choice is held by none, and the conversation host passes the field on');
+    eq((await engine.listModels()).some((m) => 'listedFor' in m), false, 'before any program has run, the aliases the engine lists name no account');
     await withTimeout(c.start(), 20000, 'the start');
     eq([c.running(), c.pickHeldBy()], [true, ''], 'a program runs, but the choice is still the settings\' alone: not held');
     await withTimeout(c.send('hi'), 20000, 'the first message');
     const first = c.pickHeldBy();
-    eq(first, `${c.pid()}:1`, 'once the program has begun a turn the choice is held on that run of it');
+    eq(first, `${c.pid()}:1`, 'once the program has begun a turn, the choice is held by that run');
     eq([...new Set((await engine.listModels()).map((m) => m.listedFor))], [JSON.stringify({ apiProvider: 'firstParty' })],
-      'each model the engine lists names the account its program listed it for');
+      'each listed model names the account it was listed for');
     await withTimeout(c.setModel('claude/claude-fake-2'), 20000, 'the pick');
     eq(c.pickHeldBy(), first, 'a pick on the same run keeps it');
     process.kill(c.pid());
     await until(() => !c.running(), 20000, 'the program\'s end');
-    eq(c.pickHeldBy(), '', 'the program gone: held on none');
+    eq(c.pickHeldBy(), '', 'once the program has exited, the choice is held by none');
     await withTimeout(c.send('again'), 20000, 'the next message');
-    eq([c.pickHeldBy() !== first, c.pickHeldBy().endsWith(':2')], [true, true], 'the next program is another run');
+    eq([c.pickHeldBy() !== first, c.pickHeldBy().endsWith(':2')], [true, true], 'the next program gets a new run key');
     c.dispose();
     const picked = await engine.createSession(cwd, { model: 'claude/claude-fake-2' });
-    await withTimeout(picked.start(), 20000, 'the start of a conversation started on a model');
+    await withTimeout(picked.start(), 20000, 'the start of a conversation with a model of its own');
     eq(picked.pickHeldBy(), `${picked.pid()}:1`, 'a conversation started on a model of its own holds it from its program\'s start');
     picked.dispose();
     await wait(0);

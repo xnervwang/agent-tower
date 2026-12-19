@@ -24,6 +24,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const SP = require('./screen-px');
 const { TURN } = require('../helper/claude-stand-in');
 const NAMED = require('../helper/stand-in-turns/claude-agent-step-names');
 const ALIASED = require('../helper/stand-in-turns/claude-tool-aliases');
@@ -126,14 +127,16 @@ async function run(t) {
     // CB4. Under the Agent row, with nothing opened, the subagent's words on a row of their own, a grey dot on the log's
     // line in front of them and their start where the call's name starts.
     const step = sub && sub.steps.length === 1 ? sub.steps[0] : null;
+    /* The dot's 7px, to a screen pixel in a window zoomed out, where it reads a little under 7px (screen-px.js); exact otherwise. */
+    const px = await SP.screenPx(f);
     check(!!step && step.cls.includes('step-text') && step.text === TURN.agent.reply && !sub.open,
       `under the Agent row, without opening it, the subagent's words "${TURN.agent.reply}" on a row of their own`, sub);
-    check(!!step && Math.abs(step.left - sub.nameLeft) <= 2 && step.dot.width === '7px' && step.dot.radius === '50%',
-      'that row starts where the call\'s name starts, with a dot on the log\'s line in front of it', sub && { steps: sub.steps, nameLeft: sub.nameLeft });
+    check(!!step && Math.abs(step.left - sub.nameLeft) <= 2 && SP.near(parseFloat(step.dot.width), 7, px, 0) && step.dot.radius === '50%',
+      'that row starts where the call\'s name starts, with a dot on the log\'s line in front of it', sub && { steps: sub.steps, nameLeft: sub.nameLeft, px });
     await shot('cb1-claude-tool-rows', { features: ['claude tool rows'], part: '#workbench\\.parts\\.editor',
       expect: `A Claude Code chat tab: the message "${ASK}", the reply "${TURN.opening}", then three call rows, each with a green dot on the line down the left side and its time over it: "Bash" with "${TURN.bash.description}", open on its command "${TURN.bash.command}" and its output "${TURN.bash.output}" under it; "Read" with "${TURN.read.file}" in the colour of links; "Agent" with "${TURN.agent.description}" on one line, how long the subagent took or "Finished" and a small scroll icon at its right, its start and end times under it and no box under it, and below it, after a gap, a grey dot on the same line down the left side with the subagent's words "${TURN.agent.reply}" in the text's colour, the line running from the Agent row's dot to that grey dot; and at the end the reply "${TURN.closing}". No red card saying "Something went wrong" anywhere.` });
 
-    // CB5. A subagent's calls under its Agent row are headed as Claude Code's panel heads their rows: PowerShell by its
+    // CB5. A subagent's calls under its Agent row get the headings Claude Code's panel gives them: PowerShell by its
     // own name and its description, TodoWrite "Update todos", an MCP tool by its server and then its words.
     const before = seen.rows.length;
     await f.fill('#input', `[turn:claude-agent-step-names] ${NAMES_ASK}`);
@@ -143,7 +146,7 @@ async function run(t) {
     const stepCalls = subs.length === 1 ? subs[0].steps.filter((s) => s.cls.includes('step-call')) : null;
     const calls = stepCalls ? stepCalls.map((s) => s.name) : null;
     check(!!calls && calls.length === NAMED.STEPS.length && calls.every((n, i) => n === NAMED.STEPS[i]) && stepCalls.every((s, i) => s.text.includes(NAMED.WORDS[i])),
-      `under the second Agent row the subagent's calls are ${NAMED.STEPS.map((n, i) => `"${n}${NAMED.WORDS[i] ? ` ${NAMED.WORDS[i]}` : ''}"`).join(', ')}, as the panel heads their rows`,
+      `under the second Agent row the subagent's calls are ${NAMED.STEPS.map((n, i) => `"${n}${NAMED.WORDS[i] ? ` ${NAMED.WORDS[i]}` : ''}"`).join(', ')}, as in the panel`,
       { calls: stepCalls, rows: named ? named.rows.slice(before) : null });
 
     // CB6. A Task call (Agent's older name) is named Agent; a ToolSearch has no row, in the log or under the Agent row;

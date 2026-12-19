@@ -45,7 +45,7 @@ async function play(ctx) {
     ctx.out({ type: 'user', message, parent_tool_use_id: null, ...ctx.base(), tool_use_result: account, ...(meta !== undefined ? { tool_result_meta: meta } : {}) });
   };
   const unsaid = (id) => give(id, DECLINED, true, REJECTED, []);
-  /* The program's entry saying the user declined it, with the decision that refused it. */
+  /* The program's tool_result_meta entry for a call the user declined, with its permission_decision. */
   const said = (id) => give(id, DECLINED, true, REJECTED, [{ id, non_execution_kind: 'user-rejected', permission_decision: { decision: 'reject', source: 'user_reject' } }]);
 
   unsaid(call('Edit', ROWS.edit, ROWS.opening));

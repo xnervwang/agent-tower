@@ -110,8 +110,8 @@ function createTemporary({ sourceId, log, confirmMs = CONFIRM_MS, setTimeout: la
       pending.set(id, t);
       if (fresh) fire();
     },
-    /* A conversation this window started as temporary of its own accord rather than for Agent Tower's create (one of its
-       New Conversation entries while the session list's hourglass is on): marked at once, and registered with Agent
+    /* Registers a conversation that this window, not Agent Tower's create, started as temporary (from one of its New
+       Conversation entries while the session list's hourglass is on): it is marked at once and registered with Agent
        Tower now rather than CONFIRM_MS later. */
     register(id) {
       if (typeof id !== 'string' || !id) return Promise.resolve();
