@@ -153,5 +153,5 @@ test('the other loading words of those dialogs, and of the Slash commands dialog
   assert.match(extras, /out\.push\(working\(el\('p', 'cl-dialog-message', 'Trying again…'\)\)\)/, 'MCP servers\' Trying again…');
   assert.match(extras, /out\.push\(working\(el\('p', 'cl-help', 'Loading…'\)\)\)/, 'a memory file\'s Loading…');
   assert.match(extras, /avail\.append\(working\(el\('p', 'cl-help', 'Loading available plugins…'\)\)\)/, 'Loading available plugins…');
-  assert.match(slash, /if \(d\.loading\) out\.push\(working\(el\('p', 'cl-help', LOADING\)\)\);/, 'the Slash commands dialog\'s Loading skills…');
+  assert.match(slash, /else if \(!d\.foot\) \{ d\.foot = working\(el\('p', 'cl-help', LOADING\)\);/, 'the Slash commands dialog\'s Loading skills…');
 });

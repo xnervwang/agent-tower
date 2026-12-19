@@ -262,6 +262,7 @@ const NEEDS = {
   'claude-place-tip': [],
   'claude-card-above': [],
   'claude-sandbox-scroll': [],
+  'claude-busy-rings': [],
   'claude-other-box': [],
   'claude-command-end': [],
   'claude-ask-arrows': [],

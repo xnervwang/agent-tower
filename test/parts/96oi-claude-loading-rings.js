@@ -68,7 +68,7 @@ module.exports = async ({ eq, root }) => {
     eq([new RegExp(`@media \\(prefers-reduced-motion: reduce\\) \\{\\s*${esc(SEL)}::before \\{\\s*animation: none;`).test(look),
       new RegExp(`@media \\(forced-colors: active\\) \\{\\s*${esc(SEL)}::before \\{\\s*border-top-color: Canvas !important;`).test(look)],
     [true, true], 'dialogs: still where motion is reduced, its opening the page\'s ground with forced colours');
-    const others = [...look.matchAll(/^([^\n{}@]*\[data-working\][^\n{}]*)\{/gm)].map((m) => m[1].trim()).filter((s) => !s.startsWith('body[data-agent="Claude Code"]') && !s.startsWith('body.vscode-light[data-agent="Claude Code"]') && !s.startsWith('body.vscode-high-contrast-light[data-agent="Claude Code"]'));
+    const others = [...look.matchAll(/^([^\n{}@]*\[data-working\][^\n{}]*)\{/gm)].map((m) => m[1].trim()).filter((s) => !/^body(\.[a-z-]+)*\[data-agent="Claude Code"\]/.test(s));
     eq(others, [], 'dialogs: every rule of the ring is a Claude Code page\'s, so that a Codex or OpenCode page draws its words as before');
   }
 

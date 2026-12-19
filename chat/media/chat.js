@@ -13386,7 +13386,7 @@
     } else if (stopping.has(e.key)) {
       b.disabled = true;
       b.title = 'Stopping…';
-      if (b.dataset.busy) b.textContent = b.dataset.busy;
+      if (b.dataset.busy) { b.textContent = b.dataset.busy; b.setAttribute('data-working', ''); }
     } else if (AGENT !== 'Codex') b.title = e.stop !== 'engine' ? STOP_TIP : e.kind === 'session' ? 'Runs claude stop on it.' : e.kind === 'worker'
       ? P.workerStopTip(caps.hostOs) : e.kind === 'detached' ? STOP_TIP : ENGINE_STOP_TIP;
     /* A Codex page's Stop has no hover text. */
@@ -13498,7 +13498,7 @@
     }
     const stop = stopButton(e, 'Stop');
     stop.dataset.busy = 'Stopping…';
-    if (stopping.has(e.key)) stop.textContent = 'Stopping…';
+    if (stopping.has(e.key)) { stop.textContent = 'Stopping…'; stop.setAttribute('data-working', ''); }
     acts.append(stop);
     out.push(acts);
     if (stopFailed.has(e.key)) {
@@ -14468,6 +14468,8 @@
       for (const f of bgList.querySelectorAll('.map-task-fail')) f.remove();
       stop.disabled = true;
       stop.title = 'Stopping…';
+      /* Stopping… is marked as working: a Claude Code page writes it after the turning ring of its dialogs. */
+      if (stop.dataset.busy) stop.setAttribute('data-working', '');
       if (stop.dataset.busy) stop.textContent = stop.dataset.busy;
       api.postMessage({ type: 'stopWork', key });
       return;

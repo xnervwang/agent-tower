@@ -1472,6 +1472,132 @@ body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] [data-w
     border-top-color: Canvas !important;
   }
 }
+/* While a dialog of a Claude Code page works on a change, as the panel's new look draws it there: the button that
+   works, off until it is done, is no fainter for being off, its words in the text colour after the ring (a red button's
+   in its error label, the agent map's Stop in a quiet button's words), a dialog's button on the fill of one that cannot
+   be pressed (dashed with no fill in a high contrast theme); Context usage's Compacting… is not faded either. */
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] button[data-working]:disabled {
+  opacity: 1;
+  color: var(--cc-primary);
+  cursor: default;
+}
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] button.cl-action[data-working]:disabled {
+  border-color: transparent;
+  background: var(--cc-disabled-fill);
+}
+body.vscode-high-contrast[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] button.cl-action[data-working]:disabled {
+  border-style: dashed;
+  border-color: var(--vscode-contrastBorder);
+  background: transparent;
+}
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] button.removes[data-working]:disabled {
+  color: var(--ef-error-label);
+}
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] .map-stop[data-working]:disabled {
+  color: var(--at-quiet-button-text);
+}
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] .cu-compact[aria-disabled="true"][data-working] {
+  opacity: 1;
+  color: var(--cc-primary);
+}
+/* Permission rules' Add rule and Remove rule keep the width of their words at rest (data-at-rest) while they say
+   Adding… or Removing… after the ring: those words are there unseen and unread, and the words while it works, centred
+   on them, take no room of their own. While one works the row's buttons cannot be pressed and are drawn so, dashed,
+   the one that works in the text colour (Removing… in the error label). */
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] .cl-rule-buttons [data-at-rest] {
+  display: grid;
+  justify-items: center;
+}
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] .cl-rule-buttons [data-at-rest]::after {
+  content: attr(data-at-rest) / "";
+  visibility: hidden;
+  height: 0;
+}
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] [data-at-rest] > [data-working] {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 0;
+  white-space: nowrap;
+}
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] .cl-rule-panel > .cl-rule-buttons[data-busy] > button {
+  border-style: dashed;
+  border-color: var(--at-hairline-strong);
+  background: var(--cc-disabled-fill);
+  color: var(--cc-disabled-text);
+  pointer-events: none;
+}
+body.vscode-high-contrast[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] .cl-rule-panel > .cl-rule-buttons[data-busy] > button {
+  border-color: var(--vscode-contrastBorder);
+  background: transparent;
+}
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] .cl-rule-panel > .cl-rule-buttons[data-busy] > button:first-child {
+  color: var(--cc-primary);
+}
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] .cl-rule-panel:has(> .cl-rule-confirm) > .cl-rule-buttons[data-busy] > button:first-child {
+  color: var(--ef-error-label);
+}
+/* A switch's label while the switch is saved has the ring at the end of its row, by the switch; an option being picked
+   has it in the middle of the place of its check mark, and is not faded with the options it waits on; Exclude keeps
+   4px at its sides while it works, 5px after the ring. */
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] :is(.cl-switch-label, .cl-memory-label)[data-working] {
+  display: flex;
+  align-items: center;
+}
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] .cl-switch-row > .cl-switch-label[data-working] {
+  flex: 1;
+}
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] :is(.cl-switch-row > .cl-switch-label, .cl-memory-row .cl-memory-label)[data-working]::before {
+  order: 1;
+  margin-inline: auto 1px;
+}
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] .cl-option-mark[data-working] {
+  display: grid;
+  place-items: center;
+}
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] .cl-option-mark[data-working]::before {
+  margin: 0;
+}
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] .cl-option:disabled:has(> .cl-option-mark[data-working]) {
+  opacity: 1;
+}
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] .cl-add-row > button[data-working] {
+  padding-inline: 4px;
+}
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] .cl-add-row > button[data-working]::before {
+  margin-inline-end: 5px;
+}
+/* A dialog that loads, as the panel's new look has it: kept at least the height it last had with nothing loading in it
+   (--cl-settled-height, kept by claude-extras.js settleDialogs), within the view, so that it does not shrink to its
+   loading words; one not settled yet (data-settled) that shows loading words is seen 0.2s after it opens, so that one
+   whose data comes sooner never shows them; a dialog's loading foot (data-foot, Loading skills…) comes in 0.2s late
+   and does not hold the dialog back. */
+@property --cl-while-opening {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+@property --cl-settled-height {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes cl-opening { 0%, to { --cl-while-opening: 0; } }
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) .cl-cover > [aria-modal="true"]:not([data-settled]),
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) .cl-cover > [aria-modal="true"] [data-foot][data-working] {
+  animation-name: cl-opening;
+  animation-delay: .2s;
+  animation-fill-mode: backwards;
+}
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) .cl-cover > [aria-modal="true"]:has(:not(button, span)[data-working], .cl-usage-loading) {
+  min-height: min(var(--cl-settled-height), 100vh - var(--cl-top, 16px) - 8px);
+}
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) .cl-cover > [aria-modal="true"] [data-foot][data-working] {
+  opacity: var(--cl-while-opening);
+}
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) .cl-cover > [aria-modal="true"]:has(:not(button, span, [data-foot])[data-working]) {
+  opacity: var(--cl-while-opening);
+}
 /* Status's facts 6px apart, as the panel's. */
 body:not([data-agent="Codex"]) .cl-cover .cl-status-box .cl-rows {
   row-gap: 6px;

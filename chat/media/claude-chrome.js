@@ -273,7 +273,10 @@
       const flip = () => { if (!inert) setting(!on); };
       toggle.addEventListener('click', flip);
       toggle.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
-      sw.append(el('span', 'cl-switch-label', WORDS.enabledByDefault), toggle);
+      /* While the setting is saved, its label has the ring at the end of its row, as the panel's new look marks it. */
+      const label = el('span', 'cl-switch-label', WORDS.enabledByDefault);
+      if (dialog.busy === 'setting') label.setAttribute('data-working', '');
+      sw.append(label, toggle);
       set.append(sw);
       if (dialog.settingError) { const e = el('div', 'cl-dialog-message warn', dialog.settingError); e.setAttribute('role', 'alert'); set.append(e); }
       if (dialog.notice) { const n = el('div', 'cl-help', dialog.notice); n.setAttribute('role', 'status'); set.append(n); }
@@ -300,7 +303,8 @@
             words.append(el('span', 'cl-option-label', b.name), el('span', 'cl-option-desc', `${b.osPlatform || 'unknown OS'}${dialog.selecting === b.deviceId ? ' · switching…' : ''}`));
             const mark = el('span', 'cl-option-mark');
             if (b.current) mark.append(icon('check'));
-            else if (dialog.selecting === b.deviceId) mark.append(icon('loading'));
+            /* The browser being picked has the ring in the place of its check mark, as the panel's new look marks it. */
+            else if (dialog.selecting === b.deviceId) mark.setAttribute('data-working', '');
             o.append(words, mark);
             group.append(o);
           }

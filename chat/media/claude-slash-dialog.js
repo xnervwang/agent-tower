@@ -246,9 +246,15 @@
           out.push(list);
         }
       }
-      if (d.loading) out.push(working(el('p', 'cl-help', LOADING)));
+      /* Loading skills… is the dialog's foot (data-foot), which comes in 0.2s after it first shows, as the panel's new
+         look has it: the same line stays while the list over it is drawn again, so that it does not come in again. */
+      if (!d.loading) d.foot = null;
+      else if (!d.foot) { d.foot = working(el('p', 'cl-help', LOADING)); d.foot.setAttribute('data-foot', ''); }
       const top = d.content.scrollTop;
-      d.content.replaceChildren(...out);
+      if (d.foot && d.foot.parentNode === d.content) {
+        for (const n of [...d.content.childNodes]) if (n !== d.foot) n.remove();
+        for (const n of out) d.content.insertBefore(n, d.foot);
+      } else d.content.replaceChildren(...out, ...(d.foot ? [d.foot] : []));
       d.content.scrollTop = top;
       placeMenu();
     }
@@ -285,6 +291,7 @@
       const busy = d.saving === v.key;
       const b = button('cl-skill-state', null, () => { if (d && !d.saving) { d.menu = d.menu === v.key ? '' : v.key; paint(); } });
       b.append(document.createTextNode(busy ? 'Saving…' : v.label));
+      if (busy) working(b);
       if (!busy) b.append(icon('chevron-down'));
       b.title = v.title;
       b.setAttribute('aria-label', `${name}: ${v.label}`);
