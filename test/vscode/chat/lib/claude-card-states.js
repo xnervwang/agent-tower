@@ -350,8 +350,24 @@ async function run(t) {
       return opts.reduce((a, o) => (!a || c.measureText(o.text).width > c.measureText(a.text).width ? o : a), null).value;
     }, MODE).catch(() => '');
     if (widest) await f.selectOption(MODE, widest).catch(() => {});
-    const roomNow = await until(() => f.evaluate(([sel, v]) => { const s = document.querySelector(sel); return s && s.value === v ? s.parentElement.style.getPropertyValue('--pick-room') || '0px' : null; }, [MODE, widest]).catch(() => null), 5000, 100);
-    check(!!widest && roomNow === '0px', 'the mode with the longest name is picked, and its picker reserves no extra space', { widest, room: roomNow });
+    /* Waits until the picker shows that mode and reserves no space, to within a screen pixel in a zoomed-out window,
+       where the select's width and the measured words differ by a fraction of one. Until then it can still hold the
+       space reserved for the mode shown before. The select's width and its words' measured width go with a failure. */
+    const roomOf = () => f.evaluate(([sel, v]) => {
+      const s = document.querySelector(sel);
+      if (!s || s.value !== v) return null;
+      const c = document.createElement('canvas').getContext('2d');
+      const cs = getComputedStyle(s);
+      c.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const o = s.options[s.selectedIndex];
+      const tools = document.getElementById('tools');
+      return { room: s.parentElement.style.getPropertyValue('--pick-room') || '0px', width: s.getBoundingClientRect().width, scrollWidth: s.scrollWidth,
+        clientWidth: s.clientWidth, words: o ? c.measureText(o.textContent).width : null, maxWidth: cs.maxWidth, font: c.font,
+        lowered: (tools && tools.dataset.lowered) || '' };
+    }, [MODE, widest]).catch(() => null);
+    let roomLast = null;
+    const roomNow = await until(async () => { const x = await roomOf(); if (x) roomLast = x; return x && SP.near(parseFloat(x.room), 0, PX, 0) ? x : null; }, 5000, 100);
+    check(!!widest && !!roomNow, 'the mode with the longest name is picked, and its picker reserves no extra space', { widest, ...(roomNow || roomLast || {}) });
     const again = await k.send(f, log, `${TURN} once more`);
     check(again, 'the turn is sent again from the empty box', sentIn(log));
     const foldBtn = () => f.locator('.permission:not(.settled) button.perm-fold').first();

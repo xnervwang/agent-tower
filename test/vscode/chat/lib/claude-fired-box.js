@@ -18,6 +18,7 @@
  * transcript, still without Fork or rewind. The settings and the theme are restored.
  */
 const common = require('./t3-replies-common');
+const SP = require('./screen-px');
 const { LINES } = require('../helper/stand-in-turns/claude-fired-words');
 
 const THEMES = [['dark', 'Default Dark Modern'], ['light', 'Default Light Modern'], ['high-contrast', 'Default High Contrast']];
@@ -106,6 +107,8 @@ async function steps(t, reloaded) {
   const { call, check, shot, until, sleep } = t;
   const c = await common.open(t, 'fired-box', { CLAUDE_STAND_IN_TRANSCRIPT: '1' });
   if (!c) return null;
+  /* A 1px border is one screen pixel in a zoomed-out window (screen-px.js). */
+  const px = await SP.screenPx(c.f);
   const read = () => c.f.evaluate(readFired).catch(() => null);
   const when = (ok, ms = 20000) => until(async () => { const r = await read(); return r && ok(r) ? r : null; }, ms, 200);
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
@@ -129,7 +132,7 @@ async function steps(t, reloaded) {
       await theme(name);
       const r = await when((x) => x.theme === tag && x.boxes.length >= 2, 30000);
       const b = r ? shortOf(r) : null;
-      check(!!b && b.fill === b.page && (tag === 'high-contrast' || b.fill !== b.typed) && b.edges.every((w) => Math.abs(w - 1) < 0.01) && !b.bar,
+      check(!!b && b.fill === b.page && (tag === 'high-contrast' || b.fill !== b.typed) && b.edges.every((w) => SP.isEdge(w, 1, px)) && !b.bar,
         `${tag}: a scheduled prompt's box has the page's background, a 1px border all round and no bar down its left side`, b);
       if (tag === 'dark') {
         await shot('claude-fired-box-01-running-dark', { features: ['claude-fired-box'], part: common.EDITOR,
@@ -151,8 +154,11 @@ async function steps(t, reloaded) {
     const idle = await when((x) => x.typedMenu === true, 15000);
     check(!!idle && idle.boxes.length >= 2 && idle.boxes.every((b) => !b.menu) && idle.marks.every((m) => !m.menu),
       'no scheduled prompt, box or line, has a Fork or rewind button, and the typed message has one', idle || (await read()));
+    /* Null when the row is not there; the checks above have already reported that. */
     const hoverOn = async (sel, has) => {
-      await c.f.locator(sel).filter({ hasText: has }).first().hover();
+      const row = c.f.locator(sel).filter({ hasText: has }).first();
+      if (!(await row.count())) return null;
+      await row.hover();
       return until(async () => { const x = await c.f.evaluate(menuUnder, { sel, has }).catch(() => null); return x && x.hover ? x : null; }, 5000, 100);
     };
     const typedHover = await hoverOn('#log .msg.user:not(.fired):not(.line-msg)', 'Note it.');
