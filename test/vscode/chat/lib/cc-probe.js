@@ -257,6 +257,37 @@ function activityLine() {
   return official ? tidy(official.innerText) : '';
 }
 
+/* What the right end of each Agent call's row says, as each page writes it: [{ text, tip }], '' for a row that says
+   nothing there. */
+function agentEnds() {
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
+  const tower = [...document.querySelectorAll('#log .tool.agent-row > .tool-head')];
+  if (tower.length) {
+    return tower.map((h) => { const end = h.querySelector(':scope > .agent-end'); return shown(end) ? { text: tidy(end.textContent), tip: end.title || '' } : { text: '', tip: '' }; });
+  }
+  return [...document.querySelectorAll('[data-agent-end]')].map((e) => ({ text: tidy(e.textContent), tip: e.title || '' }));
+}
+
+/* What the agent map's list row of subagent `name` says of its step, as each page writes it: { text, tip, path }, `path`
+   the part drawn in a bdi; null where the row is not found. */
+function listStepOf(name) {
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const shown = (e) => !!e && e.getClientRects().length > 0;
+  const card = [...document.querySelectorAll('.map-card.bg-subagent')].find((c) => shown(c) && tidy(c.textContent).includes(name));
+  if (card) {
+    const step = card.querySelector('.map-step');
+    const first = card.querySelector('.map-meta .map-part');
+    const bdi = step && step.querySelector('bdi');
+    return { text: step ? tidy(step.textContent) : first ? tidy(first.textContent) : '', tip: step ? step.title : '', path: bdi ? tidy(bdi.textContent) : '' };
+  }
+  const row = [...document.querySelectorAll('[role="dialog"] button, [role="dialog"] [role="button"]')].find((b) => shown(b) && tidy(b.innerText).includes(name));
+  if (!row) return null;
+  const step = row.querySelector('[data-step]');
+  const bdi = step && step.querySelector('bdi');
+  return { text: step ? tidy(step.textContent) : '', tip: step ? step.getAttribute('title') || '' : '', path: bdi ? tidy(bdi.textContent) : '' };
+}
+
 /* Each Run in background control the page shows, in the page's order: the box of its words, where they sit in the
    line that holds the control (that line's left and right edges) and what is drawn before that line, and how the
    words are drawn (size, colour, opacity, weight, underline) and the control's frame (border, background, radius). */
@@ -959,6 +990,8 @@ const PROBES = {
     await P.scrollTo('Starting the helper.');
     await P.snap('heads-agent', { window: true });
   } },
+  /* At each gate also what the right end of the Agent call's row says (agentEnds) and what the subagent's row on the
+     agent map's list says of its step (listStepOf), with a picture of the list. */
   substeps: { place: 'mid', items: ['C1.28'], run: async (P) => {
     const S = TURNS.SUBSTEPS;
     if (!(await P.open('empty'))) return;
@@ -971,9 +1004,12 @@ const PROBES = {
         await sleep(1500);
         await P.settle(2500);
         P.note('row heads', { n, heads: await P.frame.evaluate(rowHeads).catch((e) => [e.message]) });
+        P.note('agent end', { n, ends: await P.frame.evaluate(agentEnds).catch((e) => e.message) });
         await P.snap(`steps-${n}`);
         await P.click(MAP);
         await sleep(1500);
+        P.note('list step', { n, step: await P.frame.evaluate(listStepOf, S.agent.description).catch((e) => e.message) });
+        await P.snap(`list-${n}`, { window: true });
         const hit = await P.frame.evaluate(markMapRow, S.agent.description).catch((e) => ({ error: e.message }));
         if (hit && !hit.error) { await P.frame.click('[data-ccp-hit]', { timeout: 5000 }).catch((e) => P.note('click failed', { error: e.message })); await sleep(1500); }
         P.note('activity', { n, hit, line: await P.frame.evaluate(activityLine).catch((e) => e.message) });

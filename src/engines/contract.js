@@ -988,8 +988,10 @@
  *                    (src/engines/claude/call-end.js agentStopped()).
  *                    Claude Code's also give `tokens`, the tokens it used so far, `transcript`, the absolute
  *                    path of its own transcript, `model`, the model it runs on, `backgrounded` (live only), whether its
- *                    task runs in the background once the program has said so, `replayed` (replayed only) on a
- *                    nested `event` read back from its own transcript,
+ *                    task runs in the background once the program has said so, `progress` (live only), what the
+ *                    program's progress messages said of it ({ step, tool, summary, toolUses },
+ *                    src/engines/claude/subagent-data.js), `replayed` (replayed only) on a nested `event` read back
+ *                    from its own transcript,
  *                    `startedAt`, when its call was made, and `at`, when the message the event comes from was written,
  *                    live and replayed.
  *   question         a form the agent asks the user to fill in, answered with respondQuestion(); `questionSettled`
@@ -1138,7 +1140,8 @@
  *     trigger?: 'manual' | 'auto', preTokens?: number, postTokens?: number, at?: number } |
  *   { type: 'context', window: number, autoCompactAt: number, model?: string, modelId: string } |
  *   { type: 'subagent', childId: string, title: string, status?: 'running' | 'done' | 'stopped' | 'failed' | 'interrupted' | 'unavailable', sent?: true, toolId?: string, error?: string, event?: AgentEvent, noLine?: true,
- *     tokens?: number, transcript?: string, model?: string, backgrounded?: boolean, startedAt?: number, at?: number } |
+ *     tokens?: number, transcript?: string, model?: string, backgrounded?: boolean, startedAt?: number, at?: number,
+ *     progress?: { step?: string, tool?: string, summary?: string, toolUses?: number } } |
  *   { type: 'background', id: string, kind: string, title: string, status: 'running' | 'done', pid?: number, at: number,
  *     subagent?: { childId: string, title: string }, outcome?: 'completed' | 'failed' | 'stopped' | 'done' | 'died' | 'ended', finished?: boolean } |
  *   { type: 'runningInTurn', count: number, at: number } |

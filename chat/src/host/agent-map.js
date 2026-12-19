@@ -43,7 +43,9 @@
  *              and `parked` true while it has handed back its report and a command of its own still runs, when the
  *              snapshot says so (its `parked`); either has `transcript`, the file of its own transcript, when the engine
  *              names it, `model`, the model it runs on, when the engine names that, and `backgrounded`, whether its
- *              task runs in the background, once the engine says
+ *              task runs in the background, once the engine says; a running one also has `progress`, what the engine's
+ *              progress messages said of it ({ step, tool, summary, toolUses }, src/engines/claude/subagent-data.js),
+ *              once they said something
  *   background a task other than a shell command (a Monitor, a workflow) also has `taskKind`, the engine's kind for it;
  *              one whose `command` is its description has `commandLine`, the command it runs, when the engine gives it;
  *              `outputFile`, the file its output goes to, when the snapshot names it (its `output`), which the page's
@@ -136,6 +138,16 @@ const subModelOf = (b) => { const m = str(b.model, 200); return m ? { model: m }
 /* A subagent's `backgrounded`, kept only once the engine has said where its task runs (session-manager.js
    placeOf()). */
 const subPlaceOf = (b) => (typeof b.backgrounded === 'boolean' ? { backgrounded: b.backgrounded } : {});
+/* A running subagent's `progress`, what the engine's progress messages said (Claude Code's: { step, tool, summary,
+   toolUses }), which its card, its call's row and its details word (media/claude-subagent-progress.js). */
+const subProgressOf = (b) => {
+  const p = b.progress && typeof b.progress === 'object' ? b.progress : null;
+  if (!p) return {};
+  const out = {};
+  for (const k of ['step', 'tool', 'summary']) if (str(p[k], 2000)) out[k] = str(p[k], 2000);
+  if (num(p.toolUses)) out.toolUses = num(p.toolUses);
+  return Object.keys(out).length ? { progress: out } : {};
+};
 const newestLast = (a, b) => (a.endMs || a.startMs) - (b.endMs || b.startMs);
 const money = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
 
@@ -207,7 +219,8 @@ function mapOf(snapshot, found, { signals = false, engine = false, goal = null, 
      Claude Code conversation's (src/host/session-manager.js keepsEveryEnd()), its `summary` '' without a report. */
   const subagents = Array.isArray(listed) ? objects(listed).filter((x) => str(x.id, MAX_NAME)).map((x) => codexSubOf(x, stops)).sort(order)
     : [...own.filter((b) => b.kind === 'subagent').map((b) => ({ ...entryOf('subagent', { id: b.id, title: b.title, startMs: b.since }, stops),
-      ...(num(b.tokens) ? { tokens: num(b.tokens) } : {}), ...transcriptOf(b), ...subModelOf(b), ...subPlaceOf(b), ...(b.parked === true ? { parked: true } : {}) })).sort(order),
+      ...(num(b.tokens) ? { tokens: num(b.tokens) } : {}), ...transcriptOf(b), ...subModelOf(b), ...subPlaceOf(b), ...(b.parked === true ? { parked: true } : {}),
+      ...subProgressOf(b) })).sort(order),
       ...ended.filter((b) => b.kind === 'subagent').map((b) => ({ ...entryOf('subagent', { id: b.id, title: b.title, startMs: b.since }, { signals: false, engine: false }),
         ended: true, status: ['done', 'failed', 'stopped'].includes(b.status) ? b.status : 'done', summary: str(b.summary, MAX_REPORT).trim(), endMs: num(b.endedAt),
         ...(num(b.tokens) ? { tokens: num(b.tokens) } : {}), ...transcriptOf(b), ...subModelOf(b), ...subPlaceOf(b) })).sort(newestLast)];

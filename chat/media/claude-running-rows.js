@@ -13,7 +13,10 @@
  *   a subagent's call     one line: Agent, or for a subagent of a kind not in DEFAULT_KINDS the kind followed by
  *                         "agent" ("Explore agent", kindName(), a dot then before the title), and the task's title,
  *                         which is the row's button, with an arrow after it; at the line's right what the subagent is
- *                         at (agentEnd(): its last call while it works, Waiting while it waits on work of its own,
+ *                         at (agentEnd(): while it works, the step the program's progress gives on a Claude Code
+ *                         page, a verb then a file's name ("Reading a.js") or the whole step, and nothing there
+ *                         while the call has no result yet (a subagent in the foreground), else its last call,
+ *                         Waiting while it waits on work of its own,
  *                         Needs input while one of its requests waits, how long it took once it finished, a pill for
  *                         one that failed or was stopped, nothing where the call's own row says how it ended: Declined,
  *                         Interrupted or Stopped), then the icon that opens its details on the agent map when the map
@@ -96,17 +99,26 @@
     return m < 60 ? `${m}m ${s % 60}s` : `${Math.floor(m / 60)}h ${m % 60}m`;
   }
 
-  /* The words at the right of the call row that started subagent `child`: { words, pill, failed, tip }, `pill` for
-     words the panel draws as a pill there, `tip` the hover text for its current activity; null for none. `waits` is
-     whether a request of the subagent's waits for an answer, `parked` whether it handed back and waits on work of its
-     own, `said` the word the row itself shows for how the call ended (Declined, Interrupted, Stopped); with one, the
-     subagent gets no words of its own, as the Claude Code panel writes no Failed beside a declined Agent call. */
-  function agentEnd(child, waits, parked, said = '') {
+  /* The words at the right of the call row that started subagent `child`: { words, pill, failed, tip, verb }, `pill`
+     for words the panel draws as a pill there, `tip` the hover text for its current activity, `verb` a verb drawn
+     before the words; null for none. `waits` is whether a request of the subagent's waits for an answer, `parked`
+     whether it handed back and waits on work of its own, `said` the word the row itself shows for how the call ended
+     (Declined, Interrupted, Stopped); with one, the subagent gets no words of its own, as the Claude Code panel writes
+     no Failed beside a declined Agent call. `step`, where given ({ verb, words, tip }, a Claude Code page's
+     claude-subagent-progress.js rowEnd), is what it is at while it works, from the program's progress, and with its
+     words '' the row says nothing there (an end of words ''), as the panel's does; without it, its latest call
+     (activity()), or Working. `held`, the call having no result yet (a subagent in the foreground), leaves the row
+     saying nothing while the subagent runs, as the panel's row says nothing at its right until the call has a result. */
+  function agentEnd(child, waits, parked, said = '', step = null, held = false) {
     if (!child || typeof child !== 'object' || said) return null;
     const status = child.status;
     if (status === 'running') {
+      if (held) return { words: '', pill: false, failed: false, tip: '' };
       if (waits) return { words: 'Needs input', pill: true, failed: false, tip: '' };
       if (parked) return { words: 'Waiting', pill: false, failed: false, tip: '' };
+      if (step && typeof step === 'object') {
+        return { words: String(step.words || ''), verb: step.words ? String(step.verb || '') : '', pill: false, failed: false, tip: step.words ? String(step.tip || '') : '' };
+      }
       const now = activity(child);
       return now ? { words: now, pill: false, failed: false, tip: now } : { words: 'Working', pill: true, failed: false, tip: '' };
     }
@@ -169,9 +181,10 @@
     if (p) return p;
     const doc = entry.head.ownerDocument;
     const span = (cls) => { const s = doc.createElement('span'); s.className = cls; return s; };
-    p = { end: span('agent-end'), words: span('agent-end-words'), link: doc.createElement('a'), times: doc.createElement('div'), caret: span('agent-caret'), show: null };
+    p = { end: span('agent-end'), verb: span('agent-end-verb'), words: span('agent-end-words'), link: doc.createElement('a'), times: doc.createElement('div'), caret: span('agent-caret'), show: null };
     p.end.setAttribute('aria-hidden', 'true');
-    p.end.append(p.words);
+    p.verb.hidden = true;
+    p.end.append(p.verb, p.words);
     p.link.className = 'agent-report';
     p.link.setAttribute('href', '#');
     p.link.title = 'Open transcript';
@@ -192,11 +205,12 @@
    * Draws call row `entry` of `item` as a subagent's call when the call started a subagent (`item.child`): `waits`
    * whether one of the subagent's requests waits for an answer, `parked` whether it waits on work of its own, `times`
    * its start and end times as the row writes them, `show` what its icon does, null where the agent map does not list
-   * it, `said` the word the row shows for how the call ended (agentEnd()), and `ended` whether the call ended so even
+   * it, `said` the word the row shows for how the call ended (agentEnd()), `ended` whether the call ended so even
    * where that word is none (a result that is only the program's line for a stop): the row then shows nothing of what
-   * the subagent was at. The title takes over the row's button from its head, along with whether the row is open.
+   * the subagent was at; `step` what it is at while it works and `held` whether the call has no result yet
+   * (agentEnd()). The title takes over the row's button from its head, along with whether the row is open.
    */
-  function paintAgent(entry, item, { waits = false, parked = false, times = '', show = null, said = '', ended = false } = {}) {
+  function paintAgent(entry, item, { waits = false, parked = false, times = '', show = null, said = '', ended = false, step = null, held = false } = {}) {
     if (!entry || !entry.el || !entry.head || !entry.summary) return false;
     const on = !!item && !!item.child && SUBAGENT_CALL.test(String(item.name || ''));
     const had = parts.get(entry);
@@ -213,10 +227,14 @@
     const p = partsOf(entry);
     const child = item.child;
     entry.el.classList.toggle(RUNS, child.status === 'running' || (item.state === 'running' && !child.status));
-    const end = ended && !said ? null : agentEnd(child, waits, parked, said);
+    const end = ended && !said ? null : agentEnd(child, waits, parked, said, step, held);
     const words = end ? end.words : '';
+    const verb = end && end.verb ? end.verb : '';
     if (p.words.textContent !== words) p.words.textContent = words;
-    p.end.hidden = !words;
+    if (p.verb.textContent !== verb) p.verb.textContent = verb;
+    p.verb.hidden = !verb;
+    /* An end with no words keeps its place, empty, so that the icon stays at the row's right end. */
+    p.end.hidden = !end;
     /* Not the class `pill`: chat.css styles .pill as a box of its own, which would turn the row's right end into a
        grey box as wide as a pill can be, with the words at its left. */
     p.end.classList.toggle('outcome-pill', !!end && end.pill);

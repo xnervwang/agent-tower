@@ -147,7 +147,7 @@ test('a Claude Code background command\'s card says how long it has run, ticking
   assert.match(PAGE, /const ran = AGENT === 'Claude Code' && e\.kind === 'command' && e\.startMs > 0;\n\s*const meta = ran \? tickedMeta\(\(\) => \[\.\.\.lead, C\.spanText\(Math\.max\(0, hostNow\(\) - e\.startMs\)\)\]\) : timedMeta\(lead, e\.startMs\);/,
     "other agents' commands keep the time they started");
   assert.match(PAGE, /const MAP_TICK_MS = 1000;/);
-  assert.match(PAGE, /const meta = e\.ended \? tickedMeta\(\(\) => C\.endedSubagentMeta\(e\)\) : tickedMeta\(\(\) => C\.runningSubagentMeta\(e, subStep\(e\), hostNow\(\), subWaiting\(e\)\)\);/);
+  assert.match(PAGE, /const meta = e\.ended \? tickedMeta\(\(\) => C\.endedSubagentMeta\(e\)\) : tickedMeta\(\(\) => \{\n\s*const parts = C\.runningSubagentMeta\(e, subStep\(e\), hostNow\(\), subWaiting\(e\)\);/);
 });
 
 test("the pill's hover says what runs", () => {

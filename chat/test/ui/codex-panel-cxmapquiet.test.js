@@ -61,12 +61,12 @@ function mapPage(agent) {
   /* mapEnvelope() draws an SVG, which the made-up elements stand in for. */
   const document = { createElementNS: (ns, tag) => mk(tag) };
   const make = new Function('el', 'icon', 'hoverOn', 'bgList', 'C', 'MX', 'KIT', 'hostNow', 'AGENT', 'cutTo', 'CMD_SHOWN', 'UNSEEN_NOTE',
-    'SUB_REPORT_NOTE', 'agentMap', 'rowOf', 'subWaiting', 'subStep', 'subDot', 'MS', 'fillMeta', 'timedMeta', 'ML', 'document', 'SVG_NS',
+    'SUB_REPORT_NOTE', 'agentMap', 'rowOf', 'subWaiting', 'subStep', 'subDot', 'MS', 'fillMeta', 'timedMeta', 'ML', 'document', 'SVG_NS', 'SPROG',
     `${parts.join('\n')}\nreturn { subItem, tickMap, mapCard, tickedMeta };`);
   const page = make(el, icon, (node, text) => { node.dataset.tip = text || ''; }, bgList, C, MX, KIT, () => clock.now, agent,
     (t, n) => (t.length > n ? `${t.slice(0, n - 1)}…` : t), 120, 'Has a reply you have not read.', 'Click to read its report.', null, () => '',
     () => false, () => '', () => 'working', null, () => {}, () => el('span', 'map-meta'),
-    agent !== 'Codex' ? require('../../media/claude-map-look.js') : null, document, 'http://www.w3.org/2000/svg');
+    agent !== 'Codex' ? require('../../media/claude-map-look.js') : null, document, 'http://www.w3.org/2000/svg', null);
   return { ...page, bgList, at: (ms) => { clock.now = ms; } };
 }
 const nbsp = (t) => String(t || '').replace(/\u00a0/g, ' ');

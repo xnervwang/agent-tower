@@ -3725,6 +3725,10 @@
      names its rows give tools, the conversation's folder and the heads of the calls of MCP tools, notebooks and
      reads. */
   const CALLHEAD = AGENT === 'Claude Code' && TN && window.ClaudeCallHead ? window.ClaudeCallHead : null;
+  /* The words a running subagent's progress gives (claude-subagent-progress.js): its row on the agent map's list, the
+     right of its call's row and its details' line where they name no call, as the Claude Code panel takes them from the
+     program's progress messages. */
+  const SPROG = AGENT === 'Claude Code' && TN && window.ClaudeSubagentProgress ? window.ClaudeSubagentProgress : null;
   const callHeadOf = CALLHEAD ? {
     name: (tool, step) => TN.stepName(tool, null, step),
     relative: (p) => inFolder(p),
@@ -12948,7 +12952,13 @@
       /* As the Claude Code panel writes them: a running one says its latest step, how long it has run and its tokens; an
          ended one how it ended, how long it ran and its tokens. */
       const waiting = !e.ended && subWaiting(e);
-      const meta = e.ended ? tickedMeta(() => C.endedSubagentMeta(e)) : tickedMeta(() => C.runningSubagentMeta(e, subStep(e), hostNow(), subWaiting(e)));
+      /* On a Claude Code page its step is drawn with its path apart (subStepNode). */
+      const meta = e.ended ? tickedMeta(() => C.endedSubagentMeta(e)) : tickedMeta(() => {
+        const parts = C.runningSubagentMeta(e, subStep(e), hostNow(), subWaiting(e));
+        const node = SPROG && !subWaiting(e) ? subStepNode(e) : null;
+        if (node) parts[0] = node;
+        return parts;
+      });
       const c = mapCard('subagent', waiting ? 'waiting' : subDot(e), title, meta, e.ended && e.summary ? SUB_REPORT_NOTE : 'Click for its details.');
       if (MS && MS.finished(e)) c.querySelector('.map-dot').classList.add('dot-done');
       /* While its step shows in place of Working, the word is still there for a screen reader, as on the panel's card. */
@@ -12998,12 +13008,19 @@
       parked: !!sub && sub.parked === true,
       times: child && child.since ? `${stamp(child.since)}${child.ended ? `→${clock(child.ended)}` : ''}` : '',
       show: sub ? () => { bgEl.open = true; showDetail(sub.key); } : null,
+      /* What it is at while it works, from the program's progress as the agent map has it (SPROG.rowEnd), as the
+         panel's row says it: nothing before any came, and nothing while the call has no result yet, a subagent in the
+         foreground, whose row the panel words only once the call has one. */
+      step: SPROG ? SPROG.rowEnd(sub ? sub.progress : null, String((sub && sub.title) || (child && child.title) || ''), TN) : null,
+      held: !!SPROG && !!item && item.state === 'running',
     });
     /* What the subagent does, under the row, unless it runs in the background, as the agent map or its call says; each
-       of its calls headed as the panel heads that call's row (CALLHEAD.head), else named as it names it (TN.stepName). */
+       of its calls headed as the panel heads that call's row (CALLHEAD.head) and drawn whole, with the fields of a tool
+       Claude Code does not have in its box (CALLHEAD.unknownCall), else named as it names it (TN.stepName). */
     if (CAS) CAS.paint(entry, item, { doc: document, background: (!!sub && sub.backgrounded === true) || P.inputField(item && item.input, 'run_in_background') === true,
       render: (target, text) => renderMarkdown(target, text), name: (tool, step) => (TN ? TN.stepName(tool, O.mcpHead, step) : tool),
-      head: CALLHEAD ? (step) => CALLHEAD.head(step, callHeadOf) : null });
+      head: CALLHEAD ? (step) => CALLHEAD.head(step, callHeadOf) : null,
+      unknown: CALLHEAD ? (step) => CALLHEAD.unknownCall(step.name, step.head || {}, callHeadOf) : null });
   }
   /* Draws again the row of the call that started the subagent a request (`item`) is from, once the request's row is
      drawn: that call's line says whether the subagent waits on a request (childWaits()), and an update draws the call's
@@ -13030,14 +13047,35 @@
     const child = item ? (item.kind === 'subagent' ? item : item.child) : null;
     return { row: entry ? row : '', item, child: child && typeof child === 'object' ? child : null };
   }
-  /* A running subagent's latest step, from its own steps in the log: "Bash · Sleep for 12 seconds", or its last line of
-     text; '' before it has one. */
+  /* A running subagent's latest step. On a Claude Code page, as the panel's list row writes it, from the program's
+     progress messages (SPROG.listStep): "Reading src/a.js", "Bash · Run the tests"; none where it is a listed
+     subagent's description. Elsewhere from its own steps in the log: "Bash · Sleep for 12 seconds", or its last line
+     of text. '' before it has one. */
   function subStep(e) {
+    if (SPROG) { const s = listedStep(e); return s ? s.text : ''; }
     const { child } = subRow(e);
     const steps = child && Array.isArray(child.entries) ? child.entries : [];
     const last = steps[steps.length - 1];
     if (last && last.kind === 'tool') return [String(last.name || 'tool'), String(last.summary || '')].filter(Boolean).join(' · ');
     return child && child.last ? String(child.last) : '';
+  }
+  /* A Claude Code page's list row step of subagent `e` (SPROG.listStep), the descriptions it is not to repeat those of
+     the subagents the map lists; null for none. */
+  const listedStep = (e) => SPROG.listStep(e.progress, listOf(agentMap && agentMap.subagents).map((x) => String((x && x.title) || '')), TN);
+  /* That step as the list row draws it: its verb, then its path in a bdi, its whole text as the hover, as the panel's
+     row draws "Reading src/a.js"; null for none. */
+  function subStepNode(e) {
+    const s = SPROG ? listedStep(e) : null;
+    if (!s) return null;
+    const node = el('span', 'map-step');
+    node.title = s.text;
+    node.append(el('span', 'map-step-verb', s.verb));
+    if (s.path) {
+      const where = el('span', 'map-step-path');
+      where.append(el('bdi', '', s.path));
+      node.append(where);
+    }
+    return node;
   }
   /* Writes call head `h` (CALLHEAD.head) into `words`, as a subagent's details write a call: its name, then a file's
      name as a link that opens it (the map's click on .map-tool-file), what follows the name and, unless `folder` is
@@ -13059,9 +13097,10 @@
    * The line of a running subagent's details that says what it is at, or null for none. On a Claude Code page, as the
    * panel's details say it: while a request of its own waits, that it waits for the user's permission to run the
    * request's tool and how to answer, or that the request is queued behind another; else "Now" and the head of its call
-   * that has no result yet, or "Last" and the head of its last call (CALLHEAD.activityOf), a file's without its folder,
-   * which the panel's rows draw apart from the head; else, before it made any call, its last line of text. Elsewhere
-   * "Now" and its last step's words (view-model childStep `last`).
+   * that has no result yet, or "Last" and the head of its last call (CALLHEAD.activityOf, none while the program's
+   * progress has counted more calls than have come), a file's without its folder, which the panel's rows draw apart
+   * from the head; else the latest of its recent tools from that progress (SPROG.recent), or nothing. Elsewhere "Now"
+   * and its last step's words (view-model childStep `last`).
    */
   function subActivity(e, child) {
     const line = (cls, ...parts) => { const d = el('div', `map-sub-now${cls ? ` ${cls}` : ''}`); d.append(...parts); return d; };
@@ -13073,11 +13112,12 @@
       return line('map-sub-waits', `Waiting for your permission${tool ? ` to run ${tool}` : ''}. ${own !== asks[0] ? 'Its request is queued.' : 'Close the agent map to answer.'}`);
     }
     const steps = child && Array.isArray(child.entries) ? child.entries : [];
-    const at = CALLHEAD.activityOf(steps);
+    const at = CALLHEAD.activityOf(steps, { toolUses: e.progress && e.progress.toolUses, dropped: child && child.dropped });
     const h = at ? CALLHEAD.head(at.step, callHeadOf) : null;
     if (h) return line('map-sub-call', el('span', 'map-sub-label', at.label), callHeadInto(el('span', 'map-sub-step'), h, false));
-    if (steps.some((s) => s && s.kind === 'tool')) return null;
-    return child && child.last ? line('', el('span', 'map-sub-step', child.last)) : null;
+    /* With no call to name, the latest of its recent tools from the program's progress, as the panel's activityText. */
+    const recent = SPROG ? SPROG.recent(e.progress, TN) : '';
+    return recent ? line('', el('span', 'map-sub-step', recent)) : null;
   }
   /* The kinds of subagent the Claude Code panel's details leave unnamed. */
   const SUB_DEFAULT_KINDS = Object.freeze(['general-purpose', 'worker']);
@@ -13131,11 +13171,12 @@
           const end = ML.callEnd(t, !e.ended);
           li.dataset.end = end;
           const words = el('span', 'map-tool-words');
-          /* On a Claude Code page a call is named as the panel's details name it (CALLHEAD.head): a file's name as a link
-             that opens it, what follows the name, and its folder in grey; or the call's words. */
+          /* On a Claude Code page a call is named as the panel's details name it, by the head of its row alone
+             (CALLHEAD.head): a file's name as a link that opens it and what follows the name, without its folder, which
+             the panel's rows draw apart from the head; or the call's words. */
           const h = CALLHEAD ? CALLHEAD.head(t, callHeadOf) : null;
           if (h) {
-            li.append(el('span', 'map-tool-dot'), callHeadInto(words, h));
+            li.append(el('span', 'map-tool-dot'), callHeadInto(words, h, false));
             if (end && end !== 'Done') li.append(el('b', 'map-tool-end', end));
             list.append(li);
             continue;
