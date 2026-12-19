@@ -224,7 +224,7 @@
     'output-style': { id: 'output-style', label: 'Output styles', description: 'Change response formatting style', note: 'Response format', section: 'Customize', place: 6 },
     permissions: { id: 'permission-rules', label: 'Permissions', description: 'View and edit permission rules', section: 'Customize', place: 7 },
     sandbox: { id: 'sandbox', label: 'Sandbox', description: 'View and change how commands are sandboxed', note: 'Limits for commands', section: 'Customize', place: 8, searchId: 'sandbox-settings' },
-    /* Listed once the host offers a 'terminal' command of the page's, which opens the agent's program in a terminal: on
+    /* Listed once the host offers the page a 'terminal' command, which opens the agent's program in a terminal: on
        an OpenCode or a Codex page in that agent's words (AGENT_WORDS). */
     terminal: { id: 'slash_command_terminal', label: 'Open Claude in Terminal', description: 'Open a new Claude instance in the Terminal', section: 'Customize', place: 9 },
     /* Named in the menu as the panel's new look names it, and found by the name the panel registers it by. */
@@ -267,7 +267,7 @@
       terminal: Object.freeze({ label: 'Open new Codex session in Terminal', description: 'Open a new Codex session in the Terminal, not this chat' }) }),
   });
 
-  /* The page's commands of a Codex conversation that do what an action of Claude Code's panel does, by the page
+  /* The commands on a Codex conversation's page that match an action of Claude Code's panel, keyed by the page
      command's name: a new conversation and the folder's others (the host runs both for every agent's page), the export
      and the help, the folder's instructions file, this extension's settings, the conversation's status and Codex
      opened anew in a terminal. Every other command is Codex's own. */
@@ -891,9 +891,9 @@
     return list.length <= 3 ? list.join(', ') : `${list.slice(0, 3).join(', ')} and ${list.length - 3} more`;
   }
   /* The note for files the page did not attach, '' for none. `empty` and `unsupported` are said as Claude Code's panel
-     says them, its list of the files that work keeping only those this agent takes (`takes`: { images, pdf, text,
-     anyFile, files }, where `files` means the agent reads files named with an @ and `anyFile` that it takes files of
-     any type).
+     says them, with its list of the file kinds that work cut down to those this agent takes (`takes`: { images, pdf,
+     text, anyFile, files }, where `files` means the agent reads files named with an @ and `anyFile` that it takes files
+     of any type).
      The documents over the limits above are in `tooMany`, `tooLarge` and `overTotal`, and `more` holds the page's own
      sentences for images over its limits, each said once. */
   function attachRefusal({ empty = [], unsupported = [], tooMany = [], tooLarge = [], overTotal = [], more = [] } = {}, takes = {}) {
@@ -990,9 +990,9 @@
     return n > limit ? `That paste is ${Math.ceil((n - limit) / 1000)} KB over the limit of ${Math.floor(limit / 1000)} KB for this message · nothing was added, paste less or @-mention a file` : '';
   }
 
-  /* The rows of "+" on a page other than Codex's, as on Claude Code's panel: Attach file for files from the computer, an
-     image as an image, a PDF or a text file as one (where the agent takes them) and any other file left out as a dropped
-     one is, and
+  /* The rows of "+" on a page other than Codex's, as on Claude Code's panel: Attach file for files from the computer,
+     which attaches an image, a PDF or a text file as what it is (where the agent takes that kind) and leaves out any
+     other file as a dropped one is left out, and
      Mention file, which starts an @ in the box, where the agent reads files; then Browse the web, which puts @browser in
      the box, where the conversation offers Claude in Chrome (`browser`, media/claude-chrome.js); then Sketch's row
      (`sketch`, media/sketch.js addRow), where the page offers Sketch now, false elsewhere, as on the sidebar's home page. */
@@ -1601,7 +1601,7 @@
    * variants of one model across geographies share a row, named without its geography.
    */
   /* `ordered`: the groups and the models in each keep the order the agent lists them in; otherwise both go by name.
-     `apart`: each model is a row of its own under its own name, including one for another geography. Claude Code's
+     `apart`: each model gets a separate row under its name, including one for another geography. Claude Code's
      model menu lists its models both ways. */
   function modelFamilies(models, groupOf, { ordered = false, apart = false } = {}) {
     const groups = new Map();

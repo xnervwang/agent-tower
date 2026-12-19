@@ -847,14 +847,13 @@ function makeRun(c, command, apply, { print = () => {}, stopAt = '', exit = (cod
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /*
- * Counts the conversations whose files a step copies into a plan folder, for the notice's count of what came over
- * (index.js movedText): one whose plan (<id>.json, at the top or in closed/) comes over counts under the agent's kind
- * (`claude`, `codex`, `chat`); one with no plan among them but its title record (<id>.title.json) counts under `names`;
- * any other under `sides`, which the notice leaves out. The old extensions write a title record for every conversation
- * they list, plan or none, so on a machine where few conversations had a plan most of what comes over is those records,
- * which are not work plans. The counts only shape the notice: what is copied, and whether a gather has anything to do
- * (run.js), do not depend on them. `files` is [[id, rel]], each file copied, or due, with the conversation it belongs
- * to.
+ * Counts the conversations whose files a step copies into a plan folder (index.js movedText): one whose plan
+ * (<id>.json, at the top or in closed/) comes over counts under the agent's kind (`claude`, `codex`, `chat`); one with
+ * no plan among them but its title record (<id>.title.json) counts under `names`; any other under `sides`, which the
+ * notice leaves out. The old extensions write a title record for every conversation they list, plan or none, so on a
+ * machine where few conversations had a plan most of what comes over is those records, which are not work plans. The
+ * counts only shape the notice: what is copied, and whether a gather has anything to do (run.js), do not depend on
+ * them. `files` is [[id, rel]], each file copied, or due, with the conversation it belongs to.
  */
 function countConversations(run, agent, files) {
   const byId = new Map();

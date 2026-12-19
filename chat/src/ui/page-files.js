@@ -338,7 +338,7 @@ const STYLES = Object.freeze([
   /* A call auto mode refused: its dot, Blocked and "Auto mode:" (chat.js fill). After chat.css and
      claude-call-heads.css, because for these calls it replaces their rules for a failed call's dot and output. */
   ['media', 'claude-call-says.css'],
-  /* The look of the sentence claude-refusal-words.js writes in the box of a refused call. */
+  /* The style of the sentence claude-refusal-words.js writes into a refused call's box. */
   ['media', 'claude-refusal-words.css'],
   /* The line a git command's warnings about line endings fold into over its output, after chat.css and
      claude-call-marks.css, whose .out-more and .out-open it takes. */
@@ -787,7 +787,7 @@ const SKETCH = Object.freeze({
 });
 /* The addresses media/sketch.js loads the editor from, in their order, one string with a space between them, for its
    tag's data-sketch: the library (left out while it is not installed), then the style sheet and the scripts, or the
-   package's bundle of them. uri() and has() are as tags() takes them. */
+   package's bundle of them. uri() and has() take the same form as in tags(). */
 function sketchFiles({ uri, has = () => true, withBundle = false }) {
   const [lib, file] = SKETCH.library;
   const library = has(lib, file) ? [uri(lib, file)] : [];

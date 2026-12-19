@@ -85,7 +85,7 @@ const CLOSED_KEEP = 50;
 /* { where, agent }: the half of the New bar used last, 'tab' or 'sidebar', and the agent picked last in its menu, a
    source id, in any window. */
 const LAST_NEW_KEY = 'agentTower.sessions.lastNew';
-/* The agent the New bar starts with when none is picked in its menu and the chat pages' settings name none it can start
+/* The agent the New bar starts with when its menu has no pick and the chat pages' settings name no agent it can start
    (host.newDefault): the first of these that is registered and can start conversations, then any other source that can,
    in the registry's order. The ids are the agents' source ids. Every list of the agents in a window uses this order too
    (byAgent), any other source after them in the registry's order. */
@@ -271,7 +271,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   const dueListeners = new Set();
   const dueSig = new Map();
   let look = { here: new Set(), front: '', where: new Map(), screen: new Set() };
-  /* The look that closings were last compared with (noteClosed): the last refresh's, or the one a tab change made since
+  /* The look noteClosed last compared closings against: the last refresh's, or the one a tab change made since
      (noteTabs). */
   let tabLook = look;
   /* sourceId -> the session id of that source last in front in this window, for its Account & usage part. */
@@ -919,7 +919,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     fire();
   }
   /* For a conversation the user starts outside the New bar: true when the hourglass is on and source `sourceId` starts
-     temporary conversations, which turns the hourglass off; otherwise false, leaving the hourglass as it is. */
+     temporary conversations, which turns the hourglass off; otherwise false. */
   function takeTemporaryNext(sourceId) {
     if (!tempNext.on || closed || (host.trusted && !host.trusted())) return false;
     const e = entryOf(String(sourceId || ''));
@@ -1003,7 +1003,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return { ok: true, reason: '' };
   }
   const pairOf = (key) => { try { const p = JSON.parse(key); return Array.isArray(p) && p.length === 2 ? [String(p[0]), String(p[1])] : null; } catch (_) { return null; } };
-  /* The titles of the temporary conversations this window deleted, for a notice's button pressed after the deletion. */
+  /* The titles of the temporary conversations this window deleted, for a notice's button pressed later. */
   const goneTitles = new Map();
   /* The title a notice gives conversation `key`. */
   const tempTitle = (key, got) => withoutMarks((rows.get(key) || {}).title || '') || (got && got.temp.title) || goneTitles.get(key) || (pairOf(key) || ['', key])[1];
@@ -1399,7 +1399,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
   /* The agent the New bar shows, which every new conversation that does not name one starts with, of `srcs` as the
      model lists them: in this order, the one picked in the bar's menu, the one the chat pages' settings give and the
-     first of NEW_ORDER, taking only one that can start conversations while any can. */
+     first of NEW_ORDER, skipping those that cannot start conversations, if any can. */
   function newSourceOf(srcs) {
     const can = srcs.filter((x) => (x.create || []).length);
     for (const want of [pickedNew(), defaultNew()]) {
@@ -1723,7 +1723,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     ];
   }
 
-  /* The hover's words for a row's dot. A red dot is a dialog or a question in the plan, and dotWords() says which; a
+  /* The tooltip for a row's dot. A red dot is a dialog or a question in the plan, and dotWords() says which; a
      question asked while the agent still runs is said as such, on the green dot of a running turn and on the red dot of
      a question asked during background work. */
   const DOT_WORDS = { red: 'Asked you a question and stopped', green: 'A turn is running', greenRing: 'Background work is running', '': '' };

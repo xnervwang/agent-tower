@@ -27,7 +27,7 @@
 }(typeof self !== 'undefined' ? self : this, () => {
   /* ---------- the text ---------- */
 
-  /* What a request's and a question's row says of the answer, as the page words it (chat.js DECISION_WORDS). */
+  /* The words for each answer to a request or a question, as the page shows them (chat.js DECISION_WORDS). */
   const DECISIONS = Object.freeze({
     allowOnce: 'Allowed once',
     allowSession: 'Allowed in this project',
@@ -36,7 +36,6 @@
     answered: 'Answered',
     dismissed: 'Dismissed',
   });
-  /* The words for a call that ended without a result. */
   const ENDS = Object.freeze({ declined: 'Declined', interrupted: 'Interrupted', aborted: 'Stopped' });
   const RULE = '---';
 
@@ -84,7 +83,7 @@
   }
 
   /* A call as OpenCode writes a tool part: "**Tool: name**", its input, then what it gave or the error it ended in. A
-     call that ended without either says how it ended; one still running says so. */
+     call that ended without either gets how it ended, and one still running a line saying so. */
   function callPart(it) {
     const parts = [`**Tool: ${oneLine(it.name || 'tool')}**`];
     const input = inputBlock(it.input);
@@ -126,9 +125,9 @@
    * message under "## User" or "## Assistant" with a rule after it. A message of the agent's is one reply (its
    * `replyId`); what the page drew between replies (a request, an error) goes with the reply before it. Your messages
    * carry their attachments; the agent's carry its thinking ("_Thinking:_"), its words and its calls ("**Tool: name**"
-   * with "**Input:**" and "**Output:**" or "**Error:**"), and the page's requests, questions, errors and other lines.
-   * What the page does not draw (`hidden`, a `quiet` text) is left out. `words` names the answers of requests and
-   * questions (DECISIONS by default). '' for a conversation with nothing in it.
+   * with "**Input:**" and "**Output:**" or "**Error:**"), and the other rows the page drew. What the page does not draw
+   * (`hidden`, a `quiet` text) is left out. `words` names the answers of requests and questions (DECISIONS by default).
+   * '' for a conversation with nothing in it.
    */
   function exportMarkdown(items, { title = '', words = DECISIONS } = {}) {
     const sections = [];

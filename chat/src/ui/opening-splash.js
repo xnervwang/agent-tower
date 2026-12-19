@@ -6,8 +6,8 @@
 /*
  * What a chat page shows while it opens: the agent's official logo, the drawing beside its conversations
  * (src/host/logo.js logoFiles), a line with the agent's name and the conversation's title, and Opening… under it, on
- * the editor's background in a tab and the side bar's in the sidebar, in the theme's own colours. The logo breathes
- * slowly, its opacity going up and down, and stays still where motion is reduced.
+ * the editor's background in a tab or the side bar's background in the sidebar, in the theme's own colours. The logo
+ * breathes slowly, its opacity going up and down, and stays still where motion is reduced.
  *
  * It is plain HTML and CSS, the logo's SVG written into the HTML, so that it is there from the page's first frame,
  * before any of the page's files has loaded. A tab or the sidebar shows the block as a page by itself (page()) from the
@@ -34,7 +34,7 @@ const LATE_MS = 3000;
    (media/chat.js). */
 const PAGE_FILES = "Loading the page's files";
 const PAGE_DRAWING = 'Drawing the conversation';
-/* The line of a tab whose conversation takes a while to open: the stage it is waiting at (chat/index.js
+/* The line under a tab that is slow to open: the stage it is waiting at (chat/index.js
    openingStages), or, when that is not known, that it is slow. */
 const SLOW = 'Taking longer than usual';
 const whyOf = (stage) => { const s = String(stage || '').trim(); return s ? `Waiting for ${s}` : SLOW; };

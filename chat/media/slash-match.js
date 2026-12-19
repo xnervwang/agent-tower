@@ -13,7 +13,7 @@
  *                  in its new look; the pages of Claude Code's and OpenCode's conversations use it (composer.js), and
  *                  matchIn to mark the words typed in the rows of their / and @ lists. claudeMenuRegrouped does the
  *                  same from the panel's registered sections and lists the result in the sections of its new look,
- *                  as the panel does with words typed; a Claude Code conversation's page uses it
+ *                  as the panel does for typed words; a Claude Code conversation's page uses it
  *
  * No DOM, so the tests can require it. The pages load it as window.SlashMatch.
  */

@@ -27,7 +27,7 @@ const CHANGES_LIST_SCHEME = 'agenttowerchat-oc-changes-list';
 const TITLE_MAX = 24;
 /* The most text one multi-file diff holds; the files past it are named as not compared. */
 const DIFF_BUDGET = 32 * 1024 * 1024;
-/* How many opened sets of changes keep their texts; an older tab says it is out of date. */
+/* The texts of this many opened sets of changes are kept; an older tab says it is out of date. */
 const KEEP_SETS = 4;
 /* How many conversations keep their last figures. */
 const KEPT = 200;
@@ -75,7 +75,7 @@ function skippedLine(skipped) {
   const why = !rest.length ? SKIPPED[first.why] || '' : '';
   return `Couldn’t compare ${path.basename(first.file)}${more}${why}.`;
 }
-/* Why a reading of `r` (sessionChanges()'s answer) found no file, as a sentence. */
+/* The sentence that says why reading `r` (sessionChanges()'s answer) found no file. */
 function emptyNote(r) {
   if (r && r.snapshots === false) {
     return r.repository
@@ -200,7 +200,7 @@ function createOpenCodeChanges({ vscode, conversation, id: given = '', post, tit
   };
 }
 
-/* For checks: forgets the figures read and the open sets. */
+/* Test hook: forgets the figures read and the open sets. */
 function resetForTests() {
   lastRead.clear();
   docs.clear();

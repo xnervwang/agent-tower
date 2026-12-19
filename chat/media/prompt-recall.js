@@ -14,7 +14,7 @@
  *                                the slash commands `known(name)` does not take, then `own`
  *   create({ post, later })      the list the host gives: list() (null until it has come), ask(then) posts
  *                                'promptHistory' { seq } and runs `then` once the list has come, or once ASK_MS have
- *                                gone by without it (the list is then empty until it comes), and take(m) takes a
+ *                                gone by without it (with an empty list until it arrives), and take(m) takes a
  *                                'promptHistory' message: true when `m` is one
  *
  * No DOM of its own, so the tests can require it. The pages load it as window.PromptRecall.

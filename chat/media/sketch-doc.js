@@ -21,7 +21,7 @@
  *           A shape's outline, drawn and never filled, in `bounds`; the triangle, the diamond, the star and the heart
  *           fill the box the pointer was dragged over.
  *   text    { id, kind: 'text', text, bounds: { x, y, width, height }, style: { color, size } }
- *           Words in a box `width` wide that they wrap in (media/sketch-text.js lays them out), `size` the font's.
+ *           Words wrapped in a box `width` wide (media/sketch-text.js lays them out); `size` is the font size.
  *
  * It also holds how the pen's pressure is read and, for a mouse or a finger, made up from the speed, as Codex's sketch
  * engine does both: a pen's own pressure where it reports one, else a line that thins as it moves faster.
@@ -35,7 +35,6 @@
      in a width outside it that an object already has. */
   const PEN = Object.freeze({ min: 2, max: 48, width: 12 });
   const ERASER = Object.freeze({ min: 4, max: 96, width: 32 });
-  /* A pen line's starting pressure and its lowest. */
   const START_PRESSURE = 0.58;
   const LEAST_PRESSURE = 0.08;
   /* A point closer than this to the one before it (in CSS pixels at the editor's scale) is not a new point. */
@@ -45,7 +44,7 @@
   const BOXED = Object.freeze(['rectangle', 'ellipse', 'triangle', 'diamond', 'star', 'heart']);
   const isShape = (kind) => SHAPES.includes(kind);
   const isBoxed = (kind) => BOXED.includes(kind);
-  /* A shape smaller than this on the screen when it is let go is not drawn: a click with a shape draws nothing. */
+  /* A shape smaller than this on the screen when it is let go is not drawn. */
   const LEAST_SHAPE = 2;
 
   const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
@@ -110,7 +109,7 @@
 
   /* ---------- points ---------- */
 
-  /* `p` held inside `box` ({ x, y, width, height }); as it is with no box. */
+  /* `p` clamped to `box` ({ x, y, width, height }); unchanged when there is no box. */
   function inside(p, box) {
     if (!box) return p;
     return { ...p, x: clamp(p.x, box.x, box.x + box.width), y: clamp(p.y, box.y, box.y + box.height) };
@@ -248,7 +247,7 @@
     return { x, y, width: Math.max(a.x + a.width, b.x + b.width) - x, height: Math.max(a.y + a.height, b.y + b.height) - y };
   }
   const meets = (a, b) => !!a && !!b && a.x <= b.x + b.width && b.x <= a.x + a.width && a.y <= b.y + b.height && b.y <= a.y + a.height;
-  /* What the whole document covers, null when it draws nothing. */
+  /* The union of every object's bounds; null for an empty drawing. */
   function documentBounds(doc) {
     let box = null;
     for (const o of (doc && doc.objects) || []) box = union(box, bounds(o));
@@ -272,7 +271,7 @@
 
   /* ---------- shapes ---------- */
 
-  /* A box with its width and height made positive, the corner it is measured from moved to match. */
+  /* A box whose negative width or height is made positive, its corner moved to match. */
   const norm = (b) => ({ x: Math.min(b.x, b.x + b.width), y: Math.min(b.y, b.y + b.height), width: Math.abs(b.width), height: Math.abs(b.height) });
   const grow = (b, r) => { const n = norm(b), k = Number.isFinite(r) ? Math.max(r, 0) : 0; return { x: n.x - k, y: n.y - k, width: n.width + 2 * k, height: n.height + 2 * k }; };
   /* A box made `w` smaller in each direction, half on each side, but not below zero: where a line `w` wide can be drawn
@@ -337,9 +336,10 @@
   /* How far from `t` there is to go in direction `dir` before leaving [lo, hi]. */
   const room = (t, dir, lo, hi) => Math.max(dir >= 0 ? hi - t : t - lo, 0);
   /*
-   * Where a shape dragged from `a` to `b` ends with Shift held, as Codex's Sketch keeps it: a shape in a box is a square
-   * (so a circle for the ellipse) as large as the longer way dragged, a line or an arrow is turned to the nearest of the
-   * eight directions every 45 degrees and keeps its length; both stop at the edge of `within` where it is given.
+   * Where a shape dragged from `a` to `b` ends with Shift held, as Codex's Sketch keeps it: a shape in a box is a
+   * square (so a circle for the ellipse) as large as the longer side of the drag, a line or an arrow is turned to the
+   * nearest of the eight directions every 45 degrees and keeps its length; both stop at the edge of `within` where it
+   * is given.
    */
   function constrain(a, b, kind, within) {
     const dx = b.x - a.x, dy = b.y - a.y, box = within ? norm(within) : null;
@@ -468,9 +468,9 @@
     return Math.sqrt(sq((lo + hi) / 2));
   }
   /*
-   * Whether `p` is on object `o` within `tol`, as Codex's Sketch picks an object: a pen line, a line or an outline within
-   * half its width, an arrow's line or inside its head, an ink inside it or at its edge, words inside their box (the
-   * editor looks at where their letters are too, sketch-text.js onWords).
+   * Whether `p` is on object `o` within `tol`, as Codex's Sketch picks an object: within half the width of a pen line,
+   * a line or an outline; on an arrow's line or inside its head; inside an ink or at its edge; inside a text's box (the
+   * editor looks at where its letters are too, sketch-text.js onWords).
    */
   function hits(o, p, tol = 0) {
     const t = Math.max(Number.isFinite(tol) ? tol : 0, 0), b = bounds(o);
@@ -526,7 +526,6 @@
     for (const h of handles(o, spacing)) { const d = dist(h.point, p); if (d <= near && (best == null || d < near)) { best = h.handle; near = d; } }
     return best;
   }
-  /* Where handle `h` of `o` is. */
   const handlePoint = (o, h) => { const got = handles(o).find((x) => x.handle === h); return got ? got.point : null; };
   /* Which handle `h` has become once a resize has turned the box over (a box of negative width or height). */
   function turned(h, box) {
@@ -546,9 +545,9 @@
     if (o.kind === 'ink') return { ...o, bounds: b, polygons: o.polygons.map((poly) => poly.map((ring) => ring.map(([x, y]) => [x + d.x, y + d.y]))) };
     return { ...o, bounds: b };
   }
-  /* Move `d` of `o` made as much smaller as keeps it inside `surface`, as Codex's Sketch keeps an object it moves: an
-     object larger than the canvas along an axis keeps covering the canvas along it; one already partly off the canvas
-     is not pulled back. */
+  /* Move `d` of `o`, cut down as far as needed to keep `o` inside `surface`, as Codex's Sketch keeps an object it
+     moves: an object larger than the canvas along an axis keeps covering the canvas along it; one already partly off
+     the canvas is not pulled back. */
   function keptIn(o, d, surface) {
     const r = surface ? bounds(o) : null;
     if (!r) return d;

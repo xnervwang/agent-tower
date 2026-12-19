@@ -5,7 +5,7 @@
 'use strict';
 /*
  * An OpenCode conversation's changes as one button in its page's header, drawn like a Claude Code page's own
- * (claude-extras.js; the look is claude-page-head.css's and claude-extras.css's), which opens them in a multi-file diff
+ * (claude-extras.js, styled by claude-page-head.css and claude-extras.css), which opens them in a multi-file diff
  * (src/host/opencode-changes.js). OpenCode counts a conversation's changes in a server started for that alone, so they
  * are read only when the user opens them: the button shows the figures of the last reading, and before any, the Changes
  * mark alone. A turn that ended after that reading leaves the figures in a paler ink, as they may be out of date, until

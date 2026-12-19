@@ -48,7 +48,8 @@ const SERVER_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 /* The first OpenCode 2 that reads a CLAUDE.md in place of a missing AGENTS.md. */
 const CLAUDE_MD_FROM = Object.freeze({ major: 2, minor: 3, patch: 1 });
 
-/* Whether `version` ({ major, minor, patch }, or a major alone) is `from` or later; a build numbered 0.0.0 is. */
+/* Whether `version` ({ major, minor, patch }, or a major alone) is `from` or later; a build numbered 0.0.0 counts as
+   later. */
 function atLeast(version, from) {
   const v = typeof version === 'number' ? { major: version, minor: 0, patch: 0 } : version || {};
   const a = [v.major, v.minor, v.patch].map((n) => Number(n) || 0);
@@ -215,7 +216,7 @@ function skillRows(list, { projectDir = '', configDir = '', home = os.homedir(),
  * { global: row, folders: [row], claude: whether CLAUDE.md stands in, projectOff }, a row being
  * { file, exists, standsIn } where `standsIn` marks a CLAUDE.md read in place of a missing AGENTS.md. `global.file`
  * is the global AGENTS.md when it is there or nothing stands in for it. folders[0] is `cwd`'s own (its AGENTS.md when
- * neither file is there); the others are only those that are there, nearest first. `version` is OpenCode's
+ * neither file is there); the others are only the folders that have one, nearest first. `version` is OpenCode's
  * ({ major, minor, patch }).
  */
 function instructionFiles({ cwd, configDir, home = os.homedir(), env = process.env, exists = fs.existsSync, platform = process.platform, version = CLAUDE_MD_FROM }) {

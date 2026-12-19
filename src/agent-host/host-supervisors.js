@@ -18,10 +18,10 @@
  *   close              a busy conversation only when confirmed; the tab that shows it is closed, and the conversation goes
  *                      on in the host, its turn and background work too, until the host lets go of it as of any
  *                      conversation no window shows (host.js review)
- *   resume             the host opens it, unless it has it open already with no window showing it, and hands it the
- *                      message, with no tab. With --tab or --show a window whose first folder is its folder opens its
- *                      tab (behind the one in front, or in front), and with --show it is handed the message once the
- *                      chat page attached, so that the page holds it while Claude Code does not trust the folder.
+ *   resume             the host opens it (if it does not already hold it open with no window showing it) and hands it
+ *                      the message, with no tab. With --tab or --show a window whose first folder is its folder opens
+ *                      its tab (behind the one in front, or in front), and with --show it is handed the message once
+ *                      the chat page attached, so that the page holds it while Claude Code does not trust the folder.
  *                      Refused only while a window shows it, naming that window
  *   open               a new conversation of the supervisor's agent in `folder`, started in the host and given its first
  *                      message the same way, only while a window has `folder` as its first folder
@@ -158,7 +158,7 @@ function createHostSupervisors(api, deps) {
   }
 
   /* A supervisor's message, or a notice, to a conversation the host runs: handed to it here, whether or not a window
-     shows it. One no window shows opens no tab: the user sees the message, drawn as its supervisor's, once they open
+     shows it. If no window shows it, no tab opens: the user sees the message, drawn as its supervisor's, once they open
      the conversation. */
   async function deliver(k, text) {
     if (!ours(k)) return no('its agent does not run in the conversation host');

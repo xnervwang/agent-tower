@@ -523,8 +523,8 @@ function create(deps) {
     if (action === 'draft' && !ROW.test(row)) return { outcome: 'refused', reason: 'the row is not a row number such as 3 or 2.1' };
     if (req.temp === true && action !== 'open') return { outcome: 'refused', reason: 'only a new conversation opened with --open can be temporary' };
     if ((req.show === true || req.tab === true) && action !== 'open' && action !== 'resume') return { outcome: 'refused', reason: 'only --open and --resume take --tab and --show' };
-    /* What a supervisor opens or resumes gets no tab unless it asks for one (openOf): a tab is there for the user to
-       look at the conversation, which goes on without one. */
+    /* No tab unless one is asked for (openOf): a tab is there for the user to look at the conversation, which goes on
+       without one. */
     const open = openOf(req);
     const confirmed = action === 'close' && req.confirmed === true;
 
@@ -575,8 +575,8 @@ function create(deps) {
       const signed = text && ['send', 'resume', 'open', 'hand-over'].includes(action) ? table.withFrom(asker, title, body) : text;
       if (signed && ['send', 'resume', 'open', 'hand-over'].includes(action)) typed.noteTyped(deps.dir, signed, now());
       begin();
-      /* A message to a conversation whose agent goes on in the conversation host with no window showing it goes to
-         the host as the user's message, signed as any other, and no tab opens for it, since the user closed its tab. */
+      /* A message to a conversation the host runs with no window showing it goes to the host as the user's message,
+         signed as any other, and no tab opens for it, since the user closed its tab. */
       if (action === 'send') r = await deps.deliver(to, signed);
       else if (action === 'rename') {
         const got = await deps.rename(to, text, said.why || !(req.asked === true || Number(req.saidAt) > 0) ? { by: 'supervisor', steward: asker } : { by: 'user', steward: '' });

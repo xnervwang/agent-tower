@@ -29,9 +29,9 @@
  * release) would hand over as soon as a turn ends in a conversation whose engine cannot leave its programs (Codex's),
  * while its program is starting the turn for a message queued behind it, and that message would be lost. Such a host
  * lists that conversation as stopped in that moment too, and once asked it keeps the request and leaves at the next
- * such moment on its own: it is asked only once every such conversation it lists has stayed stopped for a while, and
- * none of them has a message this window sent that no turn has answered yet (yieldWhenStopped). A request the host
- * turns away because it is stopping is sent again to the next host.
+ * such moment on its own: it is asked only after every such conversation it lists has stayed stopped for a while, and
+ * while none of them has a message this window sent that no turn has answered yet (yieldWhenStopped). A request the
+ * host turns away because it is stopping is sent again to the next host.
  *
  * Extra calls: usesHost (true), onDidReset(fn), conversations() and stop() of the host this window uses.
  *
@@ -307,7 +307,7 @@ function connectHost(options = {}) {
       const wait = () => { notice('Agent Tower: background conversations move to this version once that stops nothing they are doing.'); again(); };
       if (!Array.isArray(list) || list.some((c) => c && c.keeps !== true && c.state !== 'stopped')) { stoppedSince = 0; wait(); return; }
       const cut = new Set(list.filter((c) => c && c.keeps !== true).map((c) => String(c.key || '')));
-      /* Read again as the request goes, so that a message sent since the list came is counted. */
+      /* Read again when the request is sent, so that a message sent after the list arrived is counted. */
       const sending = () => [...sendingPages.keys()].some((p) => cut.has(p.key));
       if (!stoppedSince) stoppedSince = Date.now();
       const settle = options.oldYieldSettleMs >= 0 ? options.oldYieldSettleMs : 2000;
@@ -476,7 +476,7 @@ function connectHost(options = {}) {
         if (attached && !p.attaching) answerAgain();
       }
     }
-    /* Gives the host answer `method` with `params` to request `requestId`. The request stays open here until a host has
+    /* Answers request `requestId` with `method` and `params`. The request stays open here until a host has
        taken the answer: one that no host took (AWAY) waits in `answers` for the next attach. */
     function giveAnswer(requestId, method, params) {
       answers.set(requestId, { method, params, sending: true });
@@ -561,7 +561,7 @@ function connectHost(options = {}) {
       },
       closedByHost() { p.gone = true; p.attached = false; },
       /* The host closed the conversation as it stopped, which ended its program, but it had stopped listening to the
-         conversation by then: the pending list that end gives (endedPending()), which the host no longer passes on, is
+         conversation by then: the host no longer passes on the pending list that end gives (endedPending()), so it is
          given here in its place, from the last one heard, so that its page shows which prompts are not delivered now
          and drops the wake-up that went with the process. A Claude Code conversation's: the others' engines keep their
          scheduled prompts outside the program. */
@@ -641,9 +641,10 @@ function connectHost(options = {}) {
       },
       /* A message the connection lost on its way is sent again once, with the same operation id. One the host said it
          took (`taken`) goes again marked `again`: the next host answers it with the end of its turn when it took the
-         conversation on (its journal keeps the id), and as over when it opened the conversation anew, which stopped
-         the turn; it never sends it again. When no host answers that, it settles as sent with no end, as its turn goes
-         on in its program. One a host answered notOpen goes again once the conversation is open there (reopen()). */
+         conversation on (its journal keeps the id), and as over when it opened the conversation anew, which stopped the
+         turn; it never sends it again. When no host answers that, it settles as sent with no end, as its turn goes on
+         in its program. A message the host answered with notOpen is sent again once the conversation is open there
+         (reopen()). */
       async send(text, extra, how) {
         /* The operation id the page gave the message, else a new one. `kept`: a closing tab or window kept the
            message and now sends it again. */
@@ -693,8 +694,7 @@ function connectHost(options = {}) {
             return done(r && r.taken === true ? undefined : null);
           } catch (e) {
             const code = e && e.code;
-            /* A step that timed out is tried once more on a new connection; after a second timeout the message goes
-               back to its page. */
+            /* A step that timed out is retried (REACH_MS); after a second timeout the message goes back to its page. */
             if (code === 'timeout' && !late) {
               late = true;
               log(`sending ${op} to ${p.id}: ${e.message}; connecting again and sending it once more`);

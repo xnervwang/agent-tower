@@ -7,14 +7,14 @@
  * Tells an OpenCode conversation, with a turn of its own, that a command it left running detached is no longer
  * running: one started with `nohup … &` or `setsid …` that left OpenCode's process tree and still carried the
  * conversation's OPENCODE_SESSION_ID (detached.js). OpenCode wakes a conversation when a command it moved to the
- * background ends, but not for these. Only on Linux, the one system where detached.js lists them.
+ * background ends, but not for these. Only on Linux, where detached.js can list them.
  *
  * It reads no /proc of its own. saw(id, list) takes each list of the conversation's detached commands that the window
  * already reads for its agent map (chat/index.js detachedOf(), read when a turn starts or ends, when the map opens, and
- * every detached.js RECHECK_MS while the conversation has any), and a command an earlier list had is gone once a later
- * one lacks it and /proc/<pid>/stat says so too: no such process, a zombie, or a process that started at another time,
- * which the system gave the same pid to. A list that missed a command for another reason (a reading that failed) finds
- * it still there and is no news.
+ * every detached.js RECHECK_MS while the conversation has any), and a command from an earlier list counts as gone once
+ * a later one lacks it and /proc/<pid>/stat says so too: no such process, a zombie, or a process that started at
+ * another time, which the system gave the same pid to. A list that missed a command for another reason (a reading that
+ * failed) finds it still there and is no news.
  *
  * Only a command that ends while a chat page of this window shows the conversation is reported: the first list after
  * its gate opens (idle-turns.js) only says what runs, so that opening a conversation never starts a turn, and what ends
@@ -25,10 +25,10 @@
  * the Claude Code and Codex engines leave those out the same way (src/engines/claude/left-running.js namedBy,
  * src/engines/codex/detached-owner.js).
  *
- * Ends that come close together are told in one notice: it waits until BATCH_QUIET_MS have passed since the latest, or
- * BATCH_MAX_MS since the first, and then for the conversation's gate, idle and settled. The notice begins with
- * tower-turns.js NOTICE_HEAD and ends with Agent Tower's end line (chat/src/notices.js withEnd); the mapper marks it
- * synthetic, and the chat page draws it folded as Agent Tower's. A command this extension did not start has no exit
+ * Commands that end close together are reported in one notice: it waits until BATCH_QUIET_MS have passed since the
+ * latest, or BATCH_MAX_MS since the first, and then for the conversation's gate, idle and settled. The notice begins
+ * with tower-turns.js NOTICE_HEAD and ends with Agent Tower's end line (chat/src/notices.js withEnd); the mapper marks
+ * it synthetic, and the chat page draws it folded as Agent Tower's. A command this extension did not start has no exit
  * code it can know. No notice is sent or kept while enabled() is false: the token mode, or
  * agentTower.chat.opencode.detachedEndNotices in Custom. A notice still waiting when the page closes is dropped.
  */

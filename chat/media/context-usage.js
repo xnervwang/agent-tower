@@ -382,7 +382,7 @@
         else cur.box.focus();
       };
       if (v.message) {
-        /* Loading context usage… is marked as working: a Claude Code page writes it after a turning ring, as the
+        /* Loading context usage… is marked as working: a Claude Code page writes it after a spinner, as the
            panel's new look does (media/claude-look.css); an OpenCode page writes it as before. */
         const m = el('p', 'cu-message', v.message);
         if (v.message === LOADING_WORDS) m.setAttribute('data-working', '');

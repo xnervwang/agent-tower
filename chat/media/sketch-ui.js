@@ -29,8 +29,9 @@
  *
  * On the canvas with the select tool, as in Codex's: the arrow keys move the object picked a pixel, ten with Shift, a
  * run of them one step; Delete and Backspace take it away; Enter opens picked words to type in; Esc lets it go. Copy
- * and Paste, which VS Code gives the page as its own copy and paste, copy the object picked (and a text's words as plain
- * text) and paste a copy of it 12 pixels off, picked; a paste of anything else than what the box copied is left alone.
+ * and Paste, which VS Code gives the page as its own copy and paste, copy the object picked (and a text's words as
+ * plain text) and paste a copy of it 12 pixels away and pick it; the box leaves alone a paste of anything it did not
+ * copy.
  *
  * Closing a box that holds a drawing, or while a line is being drawn, first asks "Discard changes?" (Keep editing,
  * Discard changes); × , Esc and a click outside the box close it. Esc first stops a line being drawn; on the canvas it
@@ -77,14 +78,13 @@
     ['#f59e0b', 'yellow'], ['#16a34a', 'green'], ['#0d9488', 'teal'], ['#06b6d4', 'cyan'], ['#2563eb', 'blue'], ['#4f46e5', 'indigo'],
     ['#9333ea', 'purple'], ['#db2777', 'pink']].map(Object.freeze));
   const DARK = Object.freeze([Object.freeze(['#ffffff', 'white']), ...LIGHT.slice(1)]);
-  /* The custom colour until one is picked. */
   const CUSTOM_FIRST = '#a855f7';
   const NARROW = '(max-width: 639px)';
   /* The square box is the smaller of the view's width and height less its margins, at most this. */
   const MAX_SIDE = 720;
   /* The width slider shows its wedge this long as the box opens, as Codex's does, so it is seen. */
   const SLIDER_HINT_MS = 600;
-  /* The canvas's colour, which the picture attached is on too. */
+  /* The canvas's colour, also the background of the picture attached. */
   const groundOf = (dark) => (dark ? '#212121' : '#ffffff');
   /* A dark theme: VS Code's dark and high contrast themes; a high contrast light one is light. */
   const isDark = (body) => !!body && !!body.classList && (body.classList.contains('vscode-dark')
@@ -95,9 +95,9 @@
   const SQUARE_TOOLS = Object.freeze(['select', 'pen', 'text', 'shapes', 'eraser']);
   const SHEET_TOOLS = Object.freeze(['pen', 'shapes', 'eraser']);
   const toolsOf = (sheet) => (sheet ? SHEET_TOOLS : SQUARE_TOOLS).filter((t) => (t === 'shapes' ? D.SHAPES.every((k) => Ed.TOOLS.includes(k)) : Ed.TOOLS.includes(t)));
-  /* What the width slider sets for snapshot `s` of the editor: its range, its value, its name, which of the three, and
-     whether it is off over an ink picked (`locked`). With an object picked it is the object's width or its words' size,
-     with words typed their size. */
+  /* What the width slider sets for snapshot `s` of the editor: its range, value and name, which of the three sizes it
+     is (line width, text size or eraser size), and whether it is off over a picked ink (`locked`). With an object
+     picked it is the object's width or its words' size, with words typed their size. */
   function sliderOf(s) {
     const o = s.activeTool === 'eraser' ? null : s.selection || null;
     const kind = s.activeTool === 'eraser' ? 'eraser' : s.activeTool === 'text' || s.textEdit || (o && o.kind === 'text') ? 'text' : 'stroke';
@@ -189,7 +189,7 @@
     const sheet = media(NARROW);
     const still = media('(prefers-reduced-motion: reduce)');
     const family = (() => { try { return win.getComputedStyle(page.body).fontFamily || 'sans-serif'; } catch (_) { return 'sans-serif'; } })();
-    /* A sketch attached before (`again`, the `sketch` it was attached with) opens as it was left: its drawing, its
+    /* A sketch attached before (`again`, as it was attached) opens as it was left: its drawing, its
        history, its tool and its style, on a canvas of the size it was drawn on. */
     const sketch = again && again.editor ? again : null;
     const words = sketch ? sketch.words : T.layouter({ page, family });
@@ -424,7 +424,7 @@
       held = { id, min: keep ? Math.min(held.min, sl.min) : sl.min, max: keep ? Math.max(held.max, sl.max) : sl.max };
       return { ...sl, min: held.min, max: held.max };
     };
-    /* One drag of the slider, which changes the object picked as one step. */
+    /* The undo group of the slider drag under way. */
     let sliderGo = null;
     const setValue = (v) => {
       const s = editor.getSnapshot();
@@ -437,8 +437,8 @@
       else if (s.selection) editor.setPickedSize(w, { group: sliderGo });
       else if (sl.kind === 'text') editor.setTextSize(w); else editor.setWidth(w);
     };
-    /* The field words were being typed in when the slider was pressed, which has the focus again once it is let go, as
-       Codex's slider gives it back. */
+    /* The text field in use when the slider was pressed; it has the focus again once the slider is let go, as Codex's
+       slider gives it back. */
     let typing = null;
     slider.addEventListener('pointerdown', (e) => {
       if (sliderOff() || e.button !== 0) { e.preventDefault(); return; }
@@ -655,9 +655,9 @@
 
     /* ---- copy and paste: the object picked, as Codex's copies it ---- */
     /* VS Code gives the page its Copy, Cut and Paste by running the page's own commands, which go where the page's
-       selection is (the caret left in the message box behind the box, or the body) rather than to the canvas that has
-       the focus: while the focus is in the box, and not in a field typed in, the box takes them wherever they would go, and a
-       paste or a cut that would act on a field behind it does nothing there. */
+       selection is (the caret still in the message box underneath, or the body) rather than to the canvas that has the
+       focus: while the focus is in the box, and not in a field typed in, the box takes them wherever they would go, and
+       a paste or a cut that would act on a field behind it does nothing there. */
     const ours = () => box.contains(page.activeElement) && !typesIn(page.activeElement);
     const behind = (e) => !!e.target && !box.contains(e.target);
     let clip = null;
@@ -670,7 +670,7 @@
         e.clipboardData.setData(CLIP, serialized);
         if (s.selection.kind === 'text') e.clipboardData.setData('text/plain', s.selection.text);
         e.preventDefault();
-      } catch (_) { /* the clipboard takes nothing now */ }
+      } catch (_) { /* the clipboard cannot be written now */ }
     };
     const onCut = (e) => { if (ours() && behind(e)) e.preventDefault(); };
     const onPaste = (e) => {
@@ -732,7 +732,7 @@
       if (editor.getSnapshot().textEdit) { editor.commitText(); view.canvas.focus({ preventScroll: true }); }
       if (editor.isEmpty()) { paint(); return; }
       const drawing = editor.getSnapshot().document;
-      /* A sketch attached before and not changed since closes as it is, its picture left, as Codex's does. */
+      /* An attached sketch reopened and left unchanged closes with its picture kept, as Codex's does. */
       if (kept.saved && D.same(drawing, kept.saved)) { editor.replaceDocument(drawing); finish(); return; }
       saving = true;
       paint();

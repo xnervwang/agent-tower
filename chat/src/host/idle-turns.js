@@ -7,7 +7,7 @@
  * The turns Agent Tower starts on its own in an OpenCode conversation shown on a chat page of this window: the message
  * of a wake-up the model set (wakeups.js) and the notice that a command the conversation left detached is no longer
  * running (detached-ends.js). Each goes through the conversation's gate, so that neither cuts into a turn, lands right
- * on the heels of one, goes to a conversation no page shows any more, or goes to another conversation.
+ * on the heels of one, or goes to a conversation no page shows any more or to another conversation.
  *
  * open(conv) makes the gate of conversation `conv` when the first page of it opens (or returns the one it already has)
  * and returns { gate, release }; release() once that page has closed, and the gate closes with the last one. Each part
@@ -28,7 +28,7 @@
  * drops the fns that wait: what was to be sent then is the part's to keep or forget.
  *
  * send(text, { notice }) starts the turn with the conversation's sendNotice() when `notice` is set and it has one, else
- * its send(), only while the gate is ready; a Promise of the turn's turnEnd, or of null when nothing went.
+ * its send(), only while the gate is ready; a Promise of the turn's turnEnd, or of null when nothing was sent.
  */
 
 const SETTLE_MS = 10e3;

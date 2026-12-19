@@ -131,7 +131,7 @@ function make(ext) {
   const script = SCRIPT_HEAD + scripts.map((rel) => scriptPart(rel, read(rel))).join('');
   const style = STYLE_HEAD + styles.map((rel) => stylePart(rel, read(rel), bundleDir)).join('');
   try { new vm.Script(script, { filename: 'page.js' }); } catch (e) { throw new Error(`the page bundle's script does not compile: ${e.message}`); }
-  /* The Sketch editor's files are the extension's own, so each is there. */
+  /* The Sketch editor's files are all the extension's own, so every one is in the package. */
   const own = (entries) => entries.map((e) => pageFiles.inExtension(e[0], e[1]));
   const sketch = { scripts: own(pageFiles.SKETCH.scripts), styles: own(pageFiles.SKETCH.styles) };
   sketch.script = SKETCH_SCRIPT_HEAD + sketch.scripts.map((rel) => scriptPart(rel, read(rel))).join('');
