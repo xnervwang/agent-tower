@@ -5,9 +5,7 @@
 'use strict';
 /*
  * On a Claude Code page, the agent map's details show each call of a subagent with the head the Claude Code panel
- * gives the call's row (media/claude-call-head.js): a file's name, what follows it and its folder relative to the
- * conversation's folder; a search's pattern in quotes with the folder searched; the tool's own words for the others,
- * and the name alone for a tool Claude Code does not have. The calls and their expected names are those of a made-up
+ * gives the call's row (media/claude-call-head.js). The calls and their expected names are those of a made-up
  * subagent laid side by side with the panel's transcript of it.
  */
 const test = require('node:test');
@@ -84,11 +82,11 @@ test('a call on a file links its whole path, and calls without a file or on a no
   assert.equal(line(H.head(step('Grep', { pattern: 'x', path: CWD, glob: '*.js', type: 'js' }), D)), 'Grep "x" (glob: *.js, type: js)', 'the conversation\'s own folder is not named');
   assert.equal(line(H.head(step('Grep', { pattern: 'x', path: '/var/log' }), D)), 'Grep "x" (in /var/log)');
   assert.equal(line(H.head(step('SubagentHandback', { report: 'done' }, { summary: 'done' }), D)), 'Send report');
-  assert.equal(line(H.head(step('Task', { description: 'Look around', prompt: 'p' }, { summary: 'Look around' }), D)), 'Agent Look around', 'Task, the older name of Agent, is a tool Claude Code has');
+  assert.equal(line(H.head(step('Task', { description: 'Look around', prompt: 'p' }, { summary: 'Look around' }), D)), 'Agent Look around');
   assert.equal(H.head({ kind: 'text', text: 'x' }, D), null);
 });
 
-test("a command without a description is named in the panel's words for it, or not at all", () => {
+test("a command without a description gets the panel's summary of it, or no words at all", () => {
   const W = [
     ['ls -la src', 'List src'], ['ls', 'List files'], ['ls -l', 'List files'], ['cat a.txt', 'Read a.txt'], ['head -n 20 a.txt', 'Read a.txt'],
     ['tail -5 log/app.log', 'Read log/app.log'], ['wc -l a.txt', 'Read a.txt'], ['sed -n 1,20p a.txt', 'Read a.txt'],

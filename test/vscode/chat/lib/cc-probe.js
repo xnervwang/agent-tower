@@ -60,10 +60,9 @@
  *                 pressed; a folded row picked and the menu opened again
  *   ownrow        a model picked from the first list, then a second list arrives without it             C3.02
  *                 (stand-in-profiles/cc-probe-own-row.js): on Claude Code's panel its host reads its
- *                 config again (claudeCode.environmentVariables naming the CLAUDE_CONFIG_DIR in use),
- *                 or, when the host sends no second list, the probe sends the page one itself; on Agent
- *                 Tower's page another conversation's program lists it; the menu noted with each list,
- *                 then after another model is picked
+ *                 config again (claudeCode.environmentVariables naming the CLAUDE_CONFIG_DIR in use);
+ *                 on Agent Tower's page another conversation's program lists it; the menu noted with
+ *                 each list, then after another model is picked
  *   menus         the slash menu and the @ file list, each opened and closed with Escape             C3.05 C6.02
  *   slashfind     the slash menu for each of SLASH_WORDS typed after the slash                       C3.05
  *   slashpick     /feedback, then /bug, typed and Enter pressed                                       C3.05
@@ -246,7 +245,6 @@ function rowHeads() {
   return out;
 }
 
-/* The activity line of the subagent's details on the agent map, what it is doing now, or ''. */
 function activityLine() {
   const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
   const shown = (e) => !!e && e.getClientRects().length > 0;
@@ -268,7 +266,7 @@ function agentEnds() {
   return [...document.querySelectorAll('[data-agent-end]')].map((e) => ({ text: tidy(e.textContent), tip: e.title || '' }));
 }
 
-/* What the agent map's list row of subagent `name` says of its step: { text, tip, path }, `path` the part drawn in a
+/* The step shown on subagent `name`'s row in the agent map's list: { text, tip, path }, `path` the part drawn in a
    bdi; null where the row is not found. */
 function listStepOf(name) {
   const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
@@ -602,9 +600,7 @@ const menuRows = (P) => P.frame.evaluate(() => {
     tips: [...document.querySelectorAll('[popover]')].filter(open).map((e) => String(e.textContent || '').trim()).filter(Boolean),
   };
 }).catch((e) => ({ error: e.message }));
-/* The model menu for probe moremodels, read as menuRows() reads it plus each row's disabled mark, screen-reader name,
-   More models state and icons (a lock is drawn on '2 2 16 16', a check on '0 0 16 16'), whether a listbox is open,
-   and the model button's words. */
+/* For probe moremodels. Of the icons' view boxes, a lock is drawn on '2 2 16 16' and a check on '0 0 16 16'. */
 const menuState = (P) => P.frame.evaluate(() => {
   const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
   const holder = document.activeElement;

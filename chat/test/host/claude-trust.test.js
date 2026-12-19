@@ -125,8 +125,7 @@ test('a folder in a repository is read and marked under the repository\'s root',
   fs.mkdirSync(sub, { recursive: true });
   assert.equal(await t.heard('ses_u', { type: 'toolResult', id: 'toolu_2', content: FAILED(sub) }, dir), true);
   assert.equal(shown.length, 2);
-  assert.deepEqual([read().projects[real(repo)], read().projects[real(sub)]], [{ hasTrustDialogAccepted: true }, undefined],
-    'a folder of a repository is written under the repository\'s root, as Claude Code reads it');
+  assert.deepEqual([read().projects[real(repo)], read().projects[real(sub)]], [{ hasTrustDialogAccepted: true }, undefined]);
   const other = path.join(repo, 'src');
   assert.equal(await t.heard('ses_u', { type: 'toolResult', id: 'toolu_3', content: FAILED(other) }, dir), true);
   assert.equal(shown.length, 2, 'another folder of that repository is trusted now, and not asked about');

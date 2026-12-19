@@ -7,7 +7,7 @@
  * On a Claude Code page a scheduled prompt that fired looks as it does in Claude Code's panel: a box headed by a
  * clock and what fired it ("Scheduled task started", "Loop woke up"), the prompt's words under the head, folded
  * under Show more when long, and no badge. Its words, read back from the transcript once the prompt has fired, take
- * the place of the prompt's empty message. The Codex and OpenCode pages fold a wake-up's prompt to a line.
+ * the place of the prompt's empty message.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -66,7 +66,7 @@ test('its words fold 60px below its head, as the panel folds a scheduled prompt,
   assert.match(PAGE, /const FIRED_WORDS = 60;\n\s*function firedRoom\(entry\) \{\n\s*if \(AGENT !== 'Claude Code' \|\| !entry\.el\.classList\.contains\('fired'\)\) return 0;/,
     'only a Claude Code page\'s scheduled prompt');
   assert.match(PAGE, /return entry\.meta\.getBoundingClientRect\(\)\.height \+ \(parseFloat\(cs\.marginTop\) \|\| 0\) \+ \(parseFloat\(cs\.marginBottom\) \|\| 0\);/, 'its head, with its margins');
-  assert.match(PAGE, /const max = folded \? `\$\{head \? Math\.round\(head \+ FIRED_WORDS\) : foldAt \* line\}px` : '';/, 'folded, the head and the first 60px of the words show');
+  assert.match(PAGE, /const max = folded \? `\$\{head \? Math\.round\(head \+ FIRED_WORDS\) : foldAt \* line\}px` : '';/);
 });
 
 const claude = (engine, events) => VM.reduceAll([{ type: 'ui.agent', engine }, ...events], null, 1000);
@@ -104,8 +104,7 @@ test('/rewind lists the typed messages that have words, and Edit prompt and retr
     { id: 'm', text: 'Taken back.', at: 13, hidden: true },
     { id: 'n', text: '/review now', at: 14 },
   ];
-  assert.deepEqual(X.typedMessages(list).map((m) => m.id), ['a', 'b', 'c', 'd', 'n'],
-    'a supervisor\'s message and what Agent Tower passes on stay, as typed records; scheduled prompts, messages from other conversations, subagents and tasks, and empty, unsent or taken-back messages are left out');
+  assert.deepEqual(X.typedMessages(list).map((m) => m.id), ['a', 'b', 'c', 'd', 'n']);
   assert.deepEqual(X.typedMessages(null), []);
   assert.match(EXTRAS, /function drawRewind\(\) \{\n\s*const list = typedMessages\(typeof deps\.userMessages === 'function' \? deps\.userMessages\(\) : \[\]\);/);
   assert.match(EXTRAS, /function editLastPrompt\(\) \{\n\s*const list = typedMessages\(typeof deps\.userMessages === 'function' \? deps\.userMessages\(\) : \[\]\);/);
