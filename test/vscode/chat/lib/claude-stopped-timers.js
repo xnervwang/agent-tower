@@ -58,7 +58,7 @@ async function run(t) {
   let id = '';
   try {
     // ST1. The stand-in's channel, the folder trusted for Claude Code, and the conversation host on.
-    await setting('agentTower.chat.claude.channels', [{ name: 'Stand-in', program: process.execPath, args: [STAND_IN], env: { CLAUDE_STAND_IN_LOG: standInLog, CLAUDE_STAND_IN_TRANSCRIPT: '1' } }]);
+    await setting('agentTower.chat.claude.channels', [{ name: 'Stand-in', program: process.execPath, args: [STAND_IN], env: { CLAUDE_STAND_IN_LOG: standInLog, CLAUDE_STAND_IN_TRANSCRIPT: '1', CLAUDE_STAND_IN_CHAIN: '1' } }]);
     await call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
       return require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg).trusted;`, folder);
     await setting('agentTower.chat.runInBackground', true);

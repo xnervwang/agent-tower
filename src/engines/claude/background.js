@@ -542,6 +542,7 @@ const LEAF_START = Buffer.from('{"type":"last-prompt"');
 const SIDE_KEY = Buffer.from(',"isSidechain":');
 const SIDE_TRUE = Buffer.from('"isSidechain":true');
 const PARENT_KEY = Buffer.from('"parentUuid":');
+const LOGICAL_KEY = Buffer.from('"logicalParentUuid":"');
 const UUID_KEY = Buffer.from('"uuid":"');
 const CRON_CALL = Buffer.from('"name":"Cron');
 const CARRY_AT = Buffer.from(',"attachment":{"type":"session_cron_carry"');
@@ -590,8 +591,9 @@ async function eachLine(file, take) {
   } finally { await fh.close(); }
 }
 
-/* The parent of the record on `line` ('' for none) and whether it is a subagent's, or null for a line that is no
-   record of the conversation's messages. Claude Code writes parentUuid first and isSidechain after it. */
+/* The parent of the record on `line` ('' for none), the record a compaction's boundary follows (`logical`, its
+   logicalParentUuid, '' for none), and whether it is a subagent's; null for a line that is no record of the
+   conversation's messages. Claude Code writes parentUuid first and isSidechain after it. */
 function linkOf(line) {
   let parent;
   let side;
@@ -610,7 +612,14 @@ function linkOf(line) {
     parent = head[from] === 0x22 ? head.toString('latin1', from + 1, Math.max(from + 1, head.indexOf(0x22, from + 1))) : '';
     side = head.indexOf(SIDE_TRUE) >= 0;
   }
-  return { parent, side };
+  let logical = '';
+  if (!parent) {
+    const head = line.subarray(0, HEAD_BYTES);
+    const i = head.indexOf(LOGICAL_KEY);
+    const to = i < 0 ? -1 : head.indexOf(0x22, i + LOGICAL_KEY.length);
+    if (to > 0) logical = head.toString('latin1', i + LOGICAL_KEY.length, to);
+  }
+  return { parent, logical, side };
 }
 
 /* The record's own uuid: its last "uuid" key, which Claude Code writes after the message. */
@@ -630,8 +639,9 @@ function uuidOf(line) {
  * not durable adds that job, and a CronDelete call cancels one; a result that is an error, or a CronCreate result with
  * no account, does nothing. The record it resumes at is `at` when the program was started there
  * (--resume-session-at, a rewind's) and the transcript has it; else the one the last last-prompt record names
- * (leafUuid) when no record follows that one; else the last record of the transcript that no record follows. A
- * subagent's records (isSidechain) are not on the branch.
+ * (leafUuid) when no record follows that one, a compaction's boundary following the record it compacted after
+ * (logicalParentUuid); else the last record of the transcript that no record follows. A subagent's records
+ * (isSidechain) are not on the branch.
  * [{ id, cron, prompt, recurring, durable: false, until, createdAt, maxAgeMs }]: `until` the time a CronCreate's result
  * named (0 for a carried prompt), `createdAt` when it was scheduled (its result's record's time, or the carry's), and
  * `maxAgeMs` as the result or the carry gave it, undefined when it gave none; which are still due is resumed()'s.
@@ -654,6 +664,8 @@ async function sessionJobsOf(file, { at = '' } = {}) {
 /* What sessionJobsIn() keeps of a transcript's lines: take(line) for each, first to last, then end(at) for the list. */
 function jobsReader() {
   const parents = new Map();
+  /* The records a compaction's boundary follows, which the program does not resume at either. */
+  const compacted = new Set();
   const calls = new Map();
   const events = [];
   let leaf = '';
@@ -671,6 +683,7 @@ function jobsReader() {
     const id = uuidOf(line);
     if (!id) return;
     parents.set(id, link.parent);
+    if (link.logical) compacted.add(link.logical);
     const carry = line.subarray(0, HEAD_BYTES).indexOf(CARRY_AT) >= 0;
     if (!carry && line.indexOf(CRON_CALL) < 0 && !(calls.size && line.indexOf(RESULT_KEY) >= 0)) return;
     let r;
@@ -704,13 +717,13 @@ function jobsReader() {
   const end = (at) => {
     /* The record the program resumes at, and the branch back from it. */
     let from = at && parents.has(at) ? at : '';
-    if (!from && leaf && parents.has(leaf)) {
+    if (!from && leaf && parents.has(leaf) && !compacted.has(leaf)) {
       from = leaf;
       for (const p of parents.values()) if (p === from) { from = ''; break; }
     }
     if (!from) {
       const ids = [...parents.keys()];
-      const followed = new Set();
+      const followed = new Set(compacted);
       for (let i = ids.length - 1; i >= 0 && !from; i--) {
         if (!followed.has(ids[i])) from = ids[i];
         else if (parents.get(ids[i])) followed.add(parents.get(ids[i]));

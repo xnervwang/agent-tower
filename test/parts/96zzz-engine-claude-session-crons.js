@@ -196,6 +196,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     a.say('Compacted.');
     a.close();
     eq(ids(B.sessionJobsIn(a.file)), [], 'a compaction with nothing carried over: the prompt scheduled before it is not taken up');
+    const n = transcript();
+    n.ask('Start.');
+    n.cron('c1000006');
+    n.leaf(n.say('Scheduled.'));
+    n.compact();
+    n.close();
+    eq(ids(B.sessionJobsIn(n.file)), [], 'the last last-prompt record naming the record a compaction came after: the program goes on after the compaction, without the prompt');
     const b = transcript();
     b.ask('Start.');
     b.cron('c1000002');
