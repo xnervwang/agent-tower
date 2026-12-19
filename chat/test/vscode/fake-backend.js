@@ -30,8 +30,8 @@
  * host lets go of it, as a Claude Code program does until it exits (runningElsewhere() in a window says so).
  * A message a supervisor sent for the user, or one another conversation sent through Agent Tower, names its sender on
  * its first line. It is answered by the prompt or the "Demo: <name>" on its last line, or else with a short reply of
- * its own, never with the script's next turn. A supervisor's notice or hand-off gets a
- * short reply too.
+ * its own, never with the script's next turn. A supervisor's notice or hand-off, and a notice Agent Tower sends the
+ * conversation itself, gets a short reply too.
  * With AGENT_TOWER_CHAT_FAKE_PLAIN=1, for a window test with several agents, a new session has no demo turns.
  * AGENT_TOWER_CHAT_FAKE_REWIND, with DEMO, plays an engine whose rewind offers more than OpenCode's (src/engines/contract.js
  * rewindModes): a comma-separated list of 'both', 'conversation' and 'code', and 'forks' among them for one that goes on
@@ -433,8 +433,10 @@ const supervising = (t, kind, input, good) => {
       { type: 'toolResult', id: call, content: said, isError: !good.test(said) }, ...streamText(good.test(said) ? 'Done.' : 'It was not done.', 12)]),
   ];
 };
-/* How a supervisor's notice or hand-off begins (src/notices.js). */
-const NOTICE = /^\s*(?:Supervisor notice from |Steward notice from |Handoff from )/;
+/* How a supervisor's notice or hand-off begins (src/notices.js), or a notice Agent Tower sends the conversation itself
+   (src/opencode/tower-turns.js). */
+const NOTICE = /^\s*(?:Supervisor notice from |Steward notice from |Handoff from |Agent Tower notice, not a message from the user:)/;
+const { isTowerNotice } = require(path.join(__dirname, '..', '..', 'src', 'opencode', 'tower-turns.js'));
 
 /*
  * The prompts a window test sends, with the turn a model would answer each with. `t` gives a session's id
@@ -898,6 +900,9 @@ function createOpenCode(opts = {}) {
       }
       return body !== null ? streamText('Noted; on it.', 12) : null;
     };
+    /* A notice of Agent Tower's is synthetic, as the real backend's mapper marks it (src/opencode/mapper.js). */
+    const emitAll = c.emit;
+    c.emit = (ev) => emitAll.call(c, ev && ev.type === 'userMessage' && ev.synthetic !== true && isTowerNotice(ev.text) ? { ...ev, synthetic: true } : ev);
     Object.assign(c, {
       id: saved.id, cwd: saved.cwd, title: saved.title, status: 'idle', waitingTool: '', lastUserAt: saved.lastUserAt, lastReplyAt: saved.lastReplyAt,
       respondPermission: (rid, d) => c.respond(rid, d),

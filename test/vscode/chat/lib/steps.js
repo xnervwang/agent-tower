@@ -545,6 +545,8 @@ const NEEDS = {
   'cx-mapquiet': [],
   'cx-configopen': [],
   'opencode-map-me-dot': [],
+  'opencode-wakeup': [],
+  'opencode-detached-ends': [],
   'opencode-steady': [],
   'opencode-items': [],
   'opencode-gaps': [],

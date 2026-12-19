@@ -122,8 +122,32 @@ Agent Tower restarts OpenCode when you change `agentTower.chat.opencode.path`, `
 | `agentTower.chat.bedrock.region` | empty | The AWS Region OpenCode uses for Amazon Bedrock, as `AWS_REGION` |
 | `agentTower.chat.todoList` | `true` | Turns on OpenCode 2's todo list tool; the model's todo list then shows in the conversation. A change restarts OpenCode once no conversation is running a turn or background work |
 | `agentTower.chat.tellOpenCodeYourTimeZone` | `true` | Tells OpenCode's model your time zone when it differs from that of the machine OpenCode runs on. Applies only in the Custom [token mode](token-costs.md) |
+| `agentTower.chat.opencode.wakeUps` | `true` | Sends the prompt of a [wake-up](#wake-ups) the model set when it is due. Applies only in the Custom [token mode](token-costs.md) |
+| `agentTower.chat.opencode.detachedEndNotices` | `true` | On Linux, tells a conversation when a command it left running detached [is no longer running](#when-a-detached-command-ends). Applies only in the Custom [token mode](token-costs.md) |
 
 Set `agentTower.chat.openCodeModels` and `agentTower.chat.todoList` in your user settings. While conversations run in the background, one OpenCode process serves every VS Code window on the machine, and it reads these two settings when it starts. A workspace can't have values of its own.
+
+## Wake-ups
+
+In an OpenCode conversation, the model can use the work plan's `set_wakeup` tool to set a prompt and a repeat interval of 1 to 1440 minutes. If the model omits the interval, it defaults to 5 minutes. Setting a wake-up again replaces it. The model can remove it with `clear_wakeup`.
+
+Each time the prompt is due, Agent Tower sends it as a message marked `Scheduled wake-up` once the conversation is idle and a VS Code window shows it in a chat tab or the chat sidebar. Agent Tower waits 10 seconds after a turn ends before sending a wake-up, including one that fell due during the turn.
+
+While no window shows the conversation, Agent Tower sends no wake-ups. When a window shows it again, Agent Tower sends one message for all missed intervals. If you stop a turn, the wake-up pauses until another turn starts in that conversation. A wake-up expires seven days after the model sets it.
+
+The conversation's [Agent map](chat.md#agent-map) shows when the wake-up is next due. Click **Remove** to cancel it. Agent Tower stores the wake-up beside the conversation's work plan as `<session>.wakeup`, where `<session>` is the conversation's ID. Deleting the conversation also deletes its wake-up.
+
+Both tools come with the work plan plugin, which requires OpenCode 2. Agent Tower offers them in the **All features** [token mode](token-costs.md#choose-a-token-mode), or in **Custom** with `agentTower.chat.opencode.wakeUps` on.
+
+## When a detached command ends
+
+On Linux, an OpenCode conversation can leave a command running with `nohup` or `setsid`. When Agent Tower finds that the command has ended, it sends the conversation a notice in a separate turn. The notice names the command and gives the time Agent Tower found it was no longer running. Agent Tower cannot read the detached command's exit code, so the model checks the command's output for the result.
+
+Agent Tower checks for detached commands that have ended when a turn starts or ends, when you open the Agent map, and every 30 seconds while the conversation has any detached commands. Commands that end within 15 seconds of each other share one notice. Agent Tower waits up to a minute after the first command ends to group the notices. It sends the notice once the conversation is idle.
+
+A command qualifies for a notice only if one of the conversation's own shell commands named the program. A helper program that a tool starts on its own gets no notice. Agent Tower reports only commands that end while a VS Code window shows the conversation. Opening the conversation does not start a turn.
+
+Notices are available in the **All features** [token mode](token-costs.md#choose-a-token-mode), or in **Custom** with `agentTower.chat.opencode.detachedEndNotices` on. Agent Tower cannot list detached commands on macOS or Windows, so it sends no notices there and the setting has no effect.
 
 ## Commands
 

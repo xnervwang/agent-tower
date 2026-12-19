@@ -34,20 +34,22 @@ function make({ trusted = true, find, config = {}, build, download } = {}) {
 
 test('the token mode decides the switches; in Custom our own settings do', () => {
   /* The time-zone note is the token mode's timeZone feature: on in Essential and All. The page draws reply images, so
-     that note's switch is always on. */
+     that note's switch is always on. Wake-ups, which have the plugin offer set_wakeup, are on in All alone. */
   const cases = [
-    [{}, { enabled: true, brief: true, tellTimeZone: true }],
-    [{ 'agentTower.tokenMode': 'all' }, { enabled: true, brief: true, tellTimeZone: true }],
-    [{ 'agentTower.tokenMode': 'essential' }, { enabled: true, brief: false, tellTimeZone: true }],
-    [{ 'agentTower.tokenMode': 'interface' }, { enabled: false, brief: false, tellTimeZone: false }],
-    [{ 'agentTower.tokenMode': 'interface', [KEYS.workPlan]: true, [KEYS.timeZone]: true }, { enabled: false, brief: false, tellTimeZone: false }],
-    [{ 'agentTower.tokenMode': 'custom' }, { enabled: true, brief: true, tellTimeZone: true }],
-    [{ 'agentTower.tokenMode': 'custom', [KEYS.conversationBrief]: false }, { enabled: true, brief: false, tellTimeZone: true }],
-    [{ 'agentTower.tokenMode': 'custom', [KEYS.workPlan]: false }, { enabled: false, brief: true, tellTimeZone: true }],
-    [{ 'agentTower.tokenMode': 'custom', [KEYS.timeZone]: false }, { enabled: true, brief: true, tellTimeZone: false }],
-    [{ 'agentTower.tokenMode': 'no-such-mode' }, { enabled: true, brief: true, tellTimeZone: true }],
+    [{}, { enabled: true, brief: true, tellTimeZone: true, wakeUps: true }],
+    [{ 'agentTower.tokenMode': 'all' }, { enabled: true, brief: true, tellTimeZone: true, wakeUps: true }],
+    [{ 'agentTower.tokenMode': 'essential' }, { enabled: true, brief: false, tellTimeZone: true, wakeUps: false }],
+    [{ 'agentTower.tokenMode': 'interface' }, { enabled: false, brief: false, tellTimeZone: false, wakeUps: false }],
+    [{ 'agentTower.tokenMode': 'interface', [KEYS.workPlan]: true, [KEYS.timeZone]: true, [KEYS.wakeUps]: true }, { enabled: false, brief: false, tellTimeZone: false, wakeUps: false }],
+    [{ 'agentTower.tokenMode': 'custom' }, { enabled: true, brief: true, tellTimeZone: true, wakeUps: true }],
+    [{ 'agentTower.tokenMode': 'custom', [KEYS.conversationBrief]: false }, { enabled: true, brief: false, tellTimeZone: true, wakeUps: true }],
+    [{ 'agentTower.tokenMode': 'custom', [KEYS.workPlan]: false }, { enabled: false, brief: true, tellTimeZone: true, wakeUps: true }],
+    [{ 'agentTower.tokenMode': 'custom', [KEYS.timeZone]: false }, { enabled: true, brief: true, tellTimeZone: false, wakeUps: true }],
+    [{ 'agentTower.tokenMode': 'custom', [KEYS.wakeUps]: false }, { enabled: true, brief: true, tellTimeZone: true, wakeUps: false }],
+    [{ 'agentTower.tokenMode': 'no-such-mode' }, { enabled: true, brief: true, tellTimeZone: true, wakeUps: true }],
   ];
   assert.equal(KEYS.timeZone, 'agentTower.chat.tellOpenCodeYourTimeZone');
+  assert.equal(KEYS.wakeUps, 'agentTower.chat.opencode.wakeUps');
   for (const [config, want] of cases) {
     const { plan } = make({ config });
     const unloaded = config['agentTower.tokenMode'] === 'interface';
@@ -74,7 +76,7 @@ test('start copies the plugin and scripts, writes config.json with this storage 
     assert.deepEqual(fs.readFileSync(path.join(dir, 'vendor', 'skillfind', n)), fs.readFileSync(path.join(vendored, n)), `skillfind's ${n} beside the scripts`);
   }
   assert.ok(fs.existsSync(path.join(home, 'opencode-plugin', 'skills', 'skill-search', 'SKILL.md')), 'and the skill-search skill beside the others');
-  assert.deepEqual(read(), { enabled: true, brief: true, tellTimeZone: true, replyImages: true, skillSearch: 'auto', unloaded: false, ...OFFER, extensionMarkers: [storage] });
+  assert.deepEqual(read(), { enabled: true, brief: true, tellTimeZone: true, wakeUps: true, replyImages: true, skillSearch: 'auto', unloaded: false, ...OFFER, extensionMarkers: [storage] });
   assert.ok(fs.existsSync(storage), 'the marker folder exists');
   assert.equal(fs.readFileSync(path.join(dir, 'hooks', 'pythons', require('../../src/claude-workplan/pythons').machineName()), 'utf8'),
     'C:/Py/python.exe\npy\n-3\n', "this machine's Python record names the Python found");
@@ -90,8 +92,12 @@ test('a change of token mode rewrites config.json at once', async () => {
   control.setConfig('agentTower.tokenMode', 'interface');
   assert.deepEqual({ enabled: read().enabled, brief: read().brief, unloaded: read().unloaded }, { enabled: false, brief: false, unloaded: true });
   control.setConfig('agentTower.tokenMode', 'essential');
-  assert.deepEqual({ enabled: read().enabled, brief: read().brief, unloaded: read().unloaded }, { enabled: true, brief: false, unloaded: false });
+  assert.deepEqual({ enabled: read().enabled, brief: read().brief, unloaded: read().unloaded, wakeUps: read().wakeUps }, { enabled: true, brief: false, unloaded: false, wakeUps: false });
   control.setConfig('agentTower.tokenMode', 'custom');
+  control.setConfig(KEYS.wakeUps, false);
+  assert.equal(read().wakeUps, false, 'agentTower.chat.opencode.wakeUps is written at once in Custom');
+  control.setConfig(KEYS.wakeUps, true);
+  assert.equal(read().wakeUps, true);
   control.setConfig(KEYS.conversationBrief, false);
   assert.equal(read().brief, false);
   control.setConfig(KEYS.conversationBrief, true);
