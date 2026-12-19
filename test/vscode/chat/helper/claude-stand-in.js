@@ -59,6 +59,10 @@
  * A declined call's result, alone in its user message, goes with the program's word for why the call did not run
  * (withDenialKind), as the program sends it and writes it in the transcript, unless the turn gives its own.
  *
+ * Each call a subagent makes (a turn's answer with its `parent`) comes after the task_progress message the program
+ * sends as the call begins: its words as the program writes them (activityWords), its tool and the count of the
+ * subagent's calls so far, under the task a turn's task_started named, else one named after the Agent call.
+ *
  * Required as a module it starts nothing and gives TURN and VERSION, which its checks read.
  */
 const fs = require('fs');
@@ -118,6 +122,23 @@ function shortReply(text) {
   return word ? word[1] : null;
 }
 
+/* The words the program's task_progress message gives a subagent's call as the call begins (2.1.352): "Reading" and
+   the file, relative to the folder it runs in where it is inside it; "Running" and a command's description, else the
+   command; "Searching for" and a search's pattern; "Finding" and a glob's; '' for any other call, whose message then
+   names the subagent's task instead. */
+function activityWords(name, input, cwd) {
+  const i = input && typeof input === 'object' ? input : {};
+  const at = (p) => {
+    const r = path.relative(cwd, String(p));
+    return r && !r.startsWith('..') && !path.isAbsolute(r) ? r : String(p);
+  };
+  if (name === 'Read' && typeof i.file_path === 'string' && i.file_path) return `Reading ${at(i.file_path)}`;
+  if ((name === 'Bash' || name === 'PowerShell') && (i.description || i.command)) return `Running ${String(i.description || i.command)}`;
+  if (name === 'Grep' && typeof i.pattern === 'string' && i.pattern) return `Searching for ${i.pattern}`;
+  if (name === 'Glob' && typeof i.pattern === 'string' && i.pattern) return `Finding ${i.pattern}`;
+  return '';
+}
+
 /* Where Claude Code keeps the transcript of conversation `sessionId` started in `cwd`. */
 function transcriptOf(sessionId, cwd, env = process.env) {
   const root = env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
@@ -163,8 +184,28 @@ function main() {
   const allowsBypass = args.includes('--allow-dangerously-skip-permissions') || args.includes('--dangerously-skip-permissions');
   let seq = 0;
   const id = (prefix) => `${prefix}_stand_in_${++seq}`;
-  const out = (m) => process.stdout.write(`${JSON.stringify(withDenialKind(m))}\n`);
+  /* The subagents' tasks by the id of the call that started each, { taskId, description, uses }: the task a turn's
+     task_started names, else one named after the Agent call, its description the call's; `uses` its calls so far. */
+  const tasks = new Map();
+  const agentCalls = new Map();
+  const out = (m) => {
+    if (m && m.type === 'system' && m.subtype === 'task_started' && m.task_type === 'local_agent' && m.tool_use_id) {
+      const had = tasks.get(m.tool_use_id);
+      tasks.set(m.tool_use_id, { taskId: String(m.task_id || ''), description: String(m.description || ''), uses: had ? had.uses : 0 });
+    }
+    process.stdout.write(`${JSON.stringify(withDenialKind(m))}\n`);
+  };
   const base = () => ({ session_id: sessionId, uuid: `00000000-0000-4000-8000-${String(++seq).padStart(12, '0')}` });
+  /* The program's task_progress message for call `b` of the subagent that call `parent` started, sent before the call
+     as the program sends it: its words (activityWords, else the task's description), its tool, and the calls so far; no
+     tokens are counted. */
+  const progress = (parent, b) => {
+    let t = tasks.get(parent);
+    if (!t) { t = { taskId: `task_${parent}`, description: agentCalls.get(parent) || '', uses: 0 }; tasks.set(parent, t); }
+    t.uses += 1;
+    out({ type: 'system', subtype: 'task_progress', task_id: t.taskId, tool_use_id: parent, description: activityWords(b.name, b.input, process.cwd()) || t.description,
+      usage: { total_tokens: 0, tool_uses: t.uses, duration_ms: 0 }, last_tool_name: b.name, ...base() });
+  };
   const textOf = (m) => (m.message && Array.isArray(m.message.content) ? m.message.content : [])
     .filter((b) => b && b.type === 'text').map((b) => b.text).join('');
   const usage = { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 100, cache_creation_input_tokens: 20 };
@@ -193,13 +234,22 @@ function main() {
   /* One answer of the model, `blocks` its text and tool_use blocks in order, each streamed and then sent whole, as the
      program sends them, and kept in the transcript a record each, the message's id on each and its stop reason on the
      last, as the program writes them; `stop` its stop reason. A subagent's (`parent`, the id of the call that started
-     it) is sent whole only. */
+     it) is sent whole only, each of its calls after the task_progress message the program sends as the call begins. */
   const answer = (blocks, stop, parent = null) => {
     const msgId = id('msg');
     const stream = (event) => out({ type: 'stream_event', event, parent_tool_use_id: parent, api_message_id: msgId, ...base() });
     const model = modelNow();
     const whole = (block) => out({ type: 'assistant', message: { model, id: msgId, type: 'message', role: 'assistant', content: [block] }, parent_tool_use_id: parent, ...base() });
-    if (parent) { for (const b of blocks) whole(b); return; }
+    for (const b of blocks) {
+      if (b && b.type === 'tool_use' && (b.name === 'Agent' || b.name === 'Task') && b.input) agentCalls.set(b.id, String(b.input.description || ''));
+    }
+    if (parent) {
+      for (const b of blocks) {
+        if (b && b.type === 'tool_use') progress(parent, b);
+        whole(b);
+      }
+      return;
+    }
     stream({ type: 'message_start', message: { model, id: msgId, type: 'message', role: 'assistant', content: [], usage } });
     blocks.forEach((b, index) => {
       if (b.type === 'text') {

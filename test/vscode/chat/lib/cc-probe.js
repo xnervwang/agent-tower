@@ -84,8 +84,9 @@
  *   heads         the heads of the rows of the subagent state's conversation, its subagent's row      C1.28
  *                 opened, read in order (rowHeads())
  *   substeps      a subagent run in the foreground (the turn substeps of the probes' stand-in): at    C1.28
- *                 each of its four gates the heads of its steps under its Agent call's row, and the
- *                 line of its details on each page's agent map that says what it is at
+ *                 each of its four gates the heads of its steps under its Agent call's row, what the
+ *                 right end of that row says, what its row on the agent map's list says of its step,
+ *                 and the line of its details on each page's agent map that says what it is at
  * The new conversation's page with its latest conversations (C7.09) is cc-compare's empty state.
  *
  * Controls are found by their title or name, or by short words alone (findControl()): a container's whole text, or a
@@ -230,6 +231,37 @@ function activityLine() {
   if (tower) return [...tower.children].map((c) => tidy(c.textContent)).join(' ') || tidy(tower.textContent);
   const official = [...document.querySelectorAll('[class*="activity_"]')].find(shown);
   return official ? tidy(official.innerText) : '';
+}
+
+/* What the right end of each Agent call's row says, as each page writes it: [{ text, tip }], '' for a row that says
+   nothing there. */
+function agentEnds() {
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
+  const tower = [...document.querySelectorAll('#log .tool.agent-row > .tool-head')];
+  if (tower.length) {
+    return tower.map((h) => { const end = h.querySelector(':scope > .agent-end'); return shown(end) ? { text: tidy(end.textContent), tip: end.title || '' } : { text: '', tip: '' }; });
+  }
+  return [...document.querySelectorAll('[data-agent-end]')].map((e) => ({ text: tidy(e.textContent), tip: e.title || '' }));
+}
+
+/* What the agent map's list row of subagent `name` says of its step, as each page writes it: { text, tip, path }, `path`
+   the part drawn in a bdi; null where the row is not found. */
+function listStepOf(name) {
+  const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const shown = (e) => !!e && e.getClientRects().length > 0;
+  const card = [...document.querySelectorAll('.map-card.bg-subagent')].find((c) => shown(c) && tidy(c.textContent).includes(name));
+  if (card) {
+    const step = card.querySelector('.map-step');
+    const first = card.querySelector('.map-meta .map-part');
+    const bdi = step && step.querySelector('bdi');
+    return { text: step ? tidy(step.textContent) : first ? tidy(first.textContent) : '', tip: step ? step.title : '', path: bdi ? tidy(bdi.textContent) : '' };
+  }
+  const row = [...document.querySelectorAll('[role="dialog"] button, [role="dialog"] [role="button"]')].find((b) => shown(b) && tidy(b.innerText).includes(name));
+  if (!row) return null;
+  const step = row.querySelector('[data-step]');
+  const bdi = step && step.querySelector('bdi');
+  return { text: step ? tidy(step.textContent) : '', tip: step ? step.getAttribute('title') || '' : '', path: bdi ? tidy(bdi.textContent) : '' };
 }
 
 /* Whether the agent map is open on the page: Claude Code's dialog or Agent Tower's map list. */
@@ -791,9 +823,12 @@ const PROBES = {
         await sleep(1500);
         await P.settle(2500);
         P.note('row heads', { n, heads: await P.frame.evaluate(rowHeads).catch((e) => [e.message]) });
+        P.note('agent end', { n, ends: await P.frame.evaluate(agentEnds).catch((e) => e.message) });
         await P.snap(`steps-${n}`);
         await P.click(MAP);
         await sleep(1500);
+        P.note('list step', { n, step: await P.frame.evaluate(listStepOf, S.agent.description).catch((e) => e.message) });
+        await P.snap(`list-${n}`, { window: true });
         const hit = await P.frame.evaluate(markMapRow, S.agent.description).catch((e) => ({ error: e.message }));
         if (hit && !hit.error) { await P.frame.click('[data-ccp-hit]', { timeout: 5000 }).catch((e) => P.note('click failed', { error: e.message })); await sleep(1500); }
         P.note('activity', { n, hit, line: await P.frame.evaluate(activityLine).catch((e) => e.message) });
