@@ -1268,8 +1268,18 @@ const PROBES = {
   } },
   fired: { place: 'mid', items: [], before: async (t, prep) => { writeFired(prep); }, run: async (P) => {
     if (!(await P.open('fired'))) return;
+    /* Agent Tower's boxes of the scheduled prompts, as they fold: { folded, max, words, head, more, less } each. */
+    const folds = () => P.frame.evaluate(() => [...document.querySelectorAll('#log .msg.user.fired')].map((r) => {
+      const clip = r.querySelector('.fold-clip');
+      const meta = r.querySelector('.meta');
+      const shown = (n) => !!n && !n.hidden && n.getClientRects().length > 0;
+      return { folded: !!clip && clip.classList.contains('folded'), max: clip ? clip.style.maxHeight : '', words: clip ? clip.scrollHeight : 0,
+        head: meta ? Math.round(meta.getBoundingClientRect().height) : 0, more: shown(r.querySelector('.fold-more')), less: shown(r.querySelector('.fold-less')) };
+    })).catch((e) => ({ error: e.message }));
+    P.note('fired boxes as opened', { boxes: await folds() });
     await P.scrollTo(FIRED_WORDS.long.slice(0, 30));
     await sleep(800);
+    P.note('fired boxes in view', { boxes: await folds() });
     await P.snap('boxes');
     await P.box();
     await P.type('/rewind', 20);
