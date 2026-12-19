@@ -1747,11 +1747,11 @@ function createConversation(opts) {
           proto.request('set_permission_mode', { mode: want }).catch(() => { if (mode === want) { mode = current; emit({ type: 'options', options: conv.options() }); } });
         }
         if (current) initMode = current;
-        /* A list that differs from the one the pages have (listModels(), until then the aliases alone) is theirs to list
-           again: modelsChanged. */
+        /* A list that differs from the one the pages have (listModels(), until then the aliases alone), or whose models
+           the account cannot use (unavailable_models) differ, is theirs to list again: modelsChanged. */
         if (Array.isArray(info.models) && typeof opts.onModels === 'function') {
           let fresh = false;
-          try { fresh = opts.onModels(info.models) === true; } catch (_) { /* the start does not depend on it */ }
+          try { fresh = opts.onModels(info.models, Array.isArray(info.unavailable_models) ? info.unavailable_models : []) === true; } catch (_) { /* the start does not depend on it */ }
           if (fresh) emit({ type: 'modelsChanged' });
         }
         /* The default model's entry does not know a model the settings choose; the applied one does. Ultracode chosen
@@ -2170,15 +2170,21 @@ function createConversation(opts) {
      or started with, else the one its settings name, else the program's Default; as `claude/<model>`. Unlike
      getModel(), Default stays Default when the model it resolves to has a row of its own in the list. Before a program
      has said, the settings are read once (a folder Claude Code does not trust has its own unread). */
-  conv.modelSelection = () => {
-    if (model) return `${PROVIDER}/${model}`;
+  const namedBySettings = () => {
     if (settingsNamed === null) {
       let projectOk = true;
       try { projectOk = typeof opts.projectTrusted !== 'function' || opts.projectTrusted() !== false; } catch (_) { projectOk = true; }
       settingsNamed = settingsModel(projectOk ? cwd : '', sessions.homeOf(here()));
     }
-    return `${PROVIDER}/${settingsNamed || 'default'}`;
+    return settingsNamed;
   };
+  conv.modelSelection = () => {
+    if (model) return `${PROVIDER}/${model}`;
+    return `${PROVIDER}/${namedBySettings() || 'default'}`;
+  };
+  /* The model the settings name, else Default, as `claude/<model>`: the row Claude Code's panel keeps out of its model
+     menu's More models fold, with the one it checks, whatever was chosen here. */
+  conv.savedModel = () => `${PROVIDER}/${namedBySettings() || 'default'}`;
 
   conv.options = () => {
     const models = info && Array.isArray(info.models) ? info.models : [];

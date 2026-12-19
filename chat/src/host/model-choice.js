@@ -149,7 +149,8 @@ function withModelChoice(inner, deps) {
      its changes, the commands that left it and stopping one, and removing its wake-up, and its sub-agents; Codex's queue and its buttons,
      Edit message, setting, pausing, resuming and clearing the goal, a sub-agent's parent and why it takes no
      messages, whether Codex keeps a thread of it, Persistent mode, stopping every command it left running, the actions automatic review denied and
-     approving one for a retry, the effort Codex runs it with, and the models of its channel; Claude Code's choice of model for its list, session changes, prompt cache, Status,
+     approving one for a retry, the effort Codex runs it with, and the models of its channel; Claude Code's choice of model for its list, the model its
+     settings name and the models the account cannot use, session changes, prompt cache, Status,
      MCP status, Sandbox, Skills, Hooks, Permission rules and Memory dialogs with their edits, its MCP servers read on
      their own, the Marketplaces tab's adding and removing, restarting its program, auto mode's offer and cards, the
      messages from other sessions it holds, turning an MCP server on, off or connecting it again, the switch back to
@@ -248,6 +249,7 @@ function withModelChoice(inner, deps) {
     'resumeTurn',
     'retrySafetyBuffered',
     'sandboxInfo',
+    'savedModel',
     'selectChromeBrowser',
     'sendBlocked',
     'sendNow',
@@ -280,6 +282,7 @@ function withModelChoice(inner, deps) {
     'submitFeedback',
     'takeBack',
     'trustFolder',
+    'unavailableModels',
     'unqueue',
     'usePersistent',
     'wakeup',

@@ -14476,6 +14476,10 @@
   let models = { list: [], free: false, error: '', selection: '' };
   const modelOpen = new Set();
   let modelIndex = 0;
+  /* A Claude Code page's More models row (moreRows): the ids of the rows that fold into it, worked out as the menu
+     opens with the program's list (null until then), and whether it is open. */
+  let modelFold = null;
+  let modelFoldOpen = false;
   /* A Claude Code or Codex page's list has no box to filter it, as the Claude Code panel's has not: the menu takes the
      keys. */
   if (AGENT === 'Claude Code' || AGENT === 'Codex') { modelFilter.hidden = true; modelMenu.tabIndex = -1; }
@@ -14529,6 +14533,9 @@
   /* A Claude Code page's pill names its Default, picked or run with no model picked, and a model named by its family
      alone by the model the program resolves it to, as the Claude Code panel's pill does (media/claude-model-name.js). */
   const MN = AGENT === 'Claude Code' && window.ClaudeModelName ? window.ClaudeModelName : null;
+  /* And orders its model menu's rows, folds the ones the program marks into More models and locks the ones the account
+     cannot use, as the panel's menu (media/claude-model-more.js). */
+  const MM = MN && window.ClaudeModelMore ? window.ClaudeModelMore : null;
   /* The model last picked from the model list on the page, until the conversation names it or a turn begins
      (applyHead). */
   let modelPicked = '';
@@ -14759,8 +14766,10 @@
   function applyModels(m) {
     const list = Array.isArray(m.models) ? m.models : [];
     const free = C.onlyFreeModels(list);
-    /* `selection`: the model a Claude Code conversation's list checks while it is Default (menuCurrent). */
-    models = { list, free, error: m.error ? String(m.error) : '', selection: typeof m.selection === 'string' ? m.selection : '' };
+    /* `selection`: the model a Claude Code conversation's list checks while it is Default (menuCurrent); `saved`, the
+       one its settings name, which its menu keeps out of the More models fold (moreRows). */
+    models = { list, free, error: m.error ? String(m.error) : '', selection: typeof m.selection === 'string' ? m.selection : '',
+      saved: typeof m.saved === 'string' ? m.saved : '' };
     const named = (head && head.model && head.model.id) || m.current || '';
     if (!keepsModelName(named)) modelSel.dataset.current = named;
     modelSel.dataset.free = free ? 'true' : 'false';
@@ -14802,12 +14811,17 @@
     svg.append(p);
     return svg;
   }
+  /* The lock of a model the account cannot use, where the check of the model in use goes, as the Claude Code panel's
+     menu draws it (media/claude-model-more.js lockIcon). */
+  const drawnLock = () => MM.lockIcon(document);
 
   /* A Claude Code page's row of model `v`, named and described as the Claude Code panel's model menu has it
      (claude-model-name.js menuRow, menuWords): the head of its line, where the line does not start with the model's
      name, in the menu's ink (claude-look.css); a list price the program gives struck out before the price; a Bedrock
      profile's row by the profile's id, with its model in full for its tooltip, which the keys show too when they light
-     the row (claude-page-tip.js). */
+     the row (claude-page-tip.js). A model the program lists as one the account cannot use is locked: marked disabled,
+     with a lock where a check goes unless it is the one in use, the keys and the pointer lighting it and a pick taking
+     nothing (activateModelRow), as the panel's. */
   function claudeModelRow(v, current) {
     const m = models.list.find((x) => x.id === v.id) || { id: v.id, name: v.name };
     const shown = MN.menuRow(m);
@@ -14826,6 +14840,14 @@
       row.title = shown.address;
       row.setAttribute('aria-description', shown.address);
       row.dataset.tipOnKeys = '';
+    }
+    if (m.unavailable === true) {
+      row.classList.add('model-locked');
+      row.setAttribute('aria-disabled', 'true');
+      if (v.id !== current) {
+        if (shown.description) row.append(el('span', 'cl-grow'));
+        row.append(drawnLock());
+      }
     }
     return row;
   }
@@ -14886,8 +14908,10 @@
       return;
     }
     const groupOf = (x) => (models.free ? "OpenCode's free models" : x.group || x.vendor || 'Other');
-    /* Claude Code's models in the order its program lists them, each a row of its own, as its own model menu has them. */
-    const groups = C.filterModelFamilies(C.modelFamilies(models.list, groupOf, { ordered: AGENT === 'Claude Code', apart: AGENT === 'Claude Code' }), query);
+    /* Claude Code's models in the order its own model menu lists them (moreRows), each a row of its own: those the
+       program folds go after the More models row. */
+    const listed = MM ? moreRows() : { before: models.list, more: false, after: [] };
+    const groups = C.filterModelFamilies(C.modelFamilies(listed.before, groupOf, { ordered: AGENT === 'Claude Code', apart: AGENT === 'Claude Code' }), query);
     const out = [];
     if (models.error) out.push(el('div', 'menu-empty', `Couldn't list models: ${models.error}`));
     /* A Claude Code page's list is one, with no name over it, as the Claude Code panel's; one model it does not list is
@@ -14903,6 +14927,12 @@
       out.push(section('In use', [familyEl({ key: current, name: current, variants: [{ id: current, name: current, geo: '', label: '' }] }, current, '')]));
     }
     for (const g of groups) out.push(section(g.label, g.families.map((f) => familyEl(f, current, query))));
+    if (listed.more) {
+      const after = C.modelFamilies(listed.after, groupOf, { ordered: true, apart: true }).flatMap((g) => g.families.map((f) => familyEl(f, current, '')));
+      const last = out[out.length - 1];
+      if (last && last.classList.contains('model-group')) last.append(moreRowEl(), ...after);
+      else out.push(section('', [moreRowEl(), ...after]));
+    }
     if (query && !groups.length) out.push(el('div', 'menu-empty', 'No model matches'));
     modelList.replaceChildren(...titled(out));
     renderEffort();
@@ -14910,9 +14940,66 @@
     markModel();
   }
 
+  /* A Claude Code page's rows as the panel's model menu lists them (claude-model-more.js): the models the program
+     offers, aliases last, then those the account cannot use; the ones the program marks overflow fold into More models,
+     worked out as the menu opens with the program's list, keeping the row checked then and the one the settings name
+     (models.saved). { before, more, after }: the rows over the More models row, whether it is there, and the rows
+     after it while it is open. */
+  function moreRows() {
+    const rows = MM.menuOrder(models.list);
+    if (!modelFold && !modelMenu.hidden && models.list.length) {
+      const saved = models.saved || 'claude/default';
+      modelFold = MM.foldOf(rows, [menuCurrent(), C.listedCurrent(models.list, saved) || saved]);
+    }
+    return MM.shownOf(rows, modelFold, modelFoldOpen);
+  }
+  /* The More models row, a row of the list named with its state for a screen reader, with the chevron the panel's has
+     (claude-model-more.css). */
+  function moreRowEl() {
+    const row = el('div', 'menu-item model-more', MM.MORE_NAME);
+    row.setAttribute('role', 'option');
+    row.setAttribute('aria-label', MM.moreLabel(modelFoldOpen));
+    row.dataset.moreModels = modelFoldOpen ? 'open' : 'shut';
+    return row;
+  }
+  /* Opens or folds the More models row, which stays lit, as the panel's does: open, the list keeps the height it had,
+     at least OPEN_LEAST, and scrolls the row near its top with the row over it in sight; the new state is said to a
+     screen reader unless the reader says the lit row's new name itself (claude-model-more.js tellsReader). */
+  function toggleMore() {
+    const opening = !modelFoldOpen;
+    if (opening) {
+      const h = modelList.getBoundingClientRect().height;
+      modelList.style.boxSizing = 'border-box';
+      modelList.style.maxHeight = `max(${h}px, ${MM.OPEN_LEAST})`;
+    } else {
+      modelList.style.maxHeight = '';
+      modelList.style.boxSizing = '';
+    }
+    modelFoldOpen = opening;
+    renderModelMenu();
+    const rows = modelRows();
+    const at = rows.findIndex((r) => r.classList.contains('model-more'));
+    if (at >= 0) { modelIndex = at; markModel(); }
+    const more = rows[at];
+    if (opening && more) {
+      const above = more.previousElementSibling;
+      modelList.scrollTop += MM.openScroll({ listHeight: modelList.clientHeight, above: above ? above.clientHeight : 0,
+        moreTop: more.getBoundingClientRect().top, listTop: modelList.getBoundingClientRect().top });
+    }
+    const a = document.activeElement;
+    if (MM.tellsReader(navigator.platform, !!a && typeof a.matches === 'function' && a.matches('[aria-activedescendant]'))) sayToReader(MM.moreLabel(opening));
+  }
+  /* The fold worked out again the next time the menu opens, shut. */
+  function foldAgain() {
+    modelFold = null;
+    modelFoldOpen = false;
+    modelList.style.maxHeight = '';
+    modelList.style.boxSizing = '';
+  }
+
   /* On a Claude Code or OpenCode page the keys go on from the models to the Effort row and the switches, as the panel's
      go on to its Effort and Ultracode rows. */
-  const ROWS = MF ? '.model-action, .model-row, .model-variant, .model-effort-label, .model-switch' : '.model-action, .model-row, .model-variant';
+  const ROWS = MF ? '.model-action, .model-row, .model-more, .model-variant, .model-effort-label, .model-switch' : '.model-action, .model-row, .model-more, .model-variant';
   const modelRows = () => [...modelMenu.querySelectorAll(ROWS)].filter((r) => !r.closest('[hidden]'));
   /* The holder of the keys names the lit row `rows[modelIndex]` while the menu is open, whether the keys or the pointer
      lit it, as the panel's model button names its lit row (media/model-menu-focus.js mark). */
@@ -14959,6 +15046,7 @@
     modelFilter.value = '';
     const current = menuCurrent();
     if (current) modelOpen.add(C.modelVariant(current).base);
+    if (MM) foldAgain();
     modelMenu.hidden = false;
     placeModels();
     modelSel.setAttribute('aria-expanded', 'true');
@@ -14974,6 +15062,7 @@
   function closeModels(refocus) {
     if (modelMenu.hidden) return;
     modelMenu.hidden = true;
+    if (MM) foldAgain();
     if (CH) CH.modelsClosed();
     modelSel.setAttribute('aria-expanded', 'false');
     if (MF) markModel();
@@ -14990,6 +15079,10 @@
 
   function activateModelRow(row) {
     if (!row) return;
+    /* The More models row opens or folds, the menu staying open; a model the account cannot use takes no pick, as the
+       panel's locked rows (claudeModelRow). */
+    if (row.classList.contains('model-more')) { toggleMore(); return; }
+    if (row.classList.contains('model-locked')) return;
     /* The Effort row takes the next level and a switch's row its other value, the menu staying open, as the panel's. */
     if (row.classList.contains('model-effort-label')) {
       const now = effortShown();

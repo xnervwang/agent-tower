@@ -54,6 +54,10 @@
  *   arnmodels     the model menu of a list with Bedrock profiles (stand-in-profiles/                C3.02
  *                 cc-probe-arn-models.js), its rows' words, tooltips and descriptions noted; then
  *                 Down, with the tip it shows
+ *   moremodels    the model menu of a list with an alias, rows marked overflow and models the        C3.02
+ *                 account cannot use (stand-in-profiles/cc-probe-more-models.js): its rows noted
+ *                 (menuState()); More models opened; a locked row clicked, then lit and Enter
+ *                 pressed; a folded row picked and the menu opened again
  *   menus         the slash menu and the @ file list, each opened and closed with Escape             C3.05 C6.02
  *   slashfind     the slash menu for each of SLASH_WORDS typed after the slash                       C3.05
  *   slashpick     /feedback, then /bug, typed and Enter pressed                                       C3.05
@@ -443,6 +447,23 @@ const menuRows = (P) => P.frame.evaluate(() => {
         described: r.getAttribute('aria-description') || '', lit: !!lit && r.id === lit, checked: r.getAttribute('aria-selected') === 'true' || r.classList.contains('current') };
     }),
     tips: [...document.querySelectorAll('[popover]')].filter(open).map((e) => String(e.textContent || '').trim()).filter(Boolean),
+  };
+}).catch((e) => ({ error: e.message }));
+/* The model menu's rows for probe moremodels: each option's words, whether it is marked disabled, its name for a screen
+   reader, the state of a More models row, whether it is checked or lit, and the view boxes of the icons in it (a lock
+   is drawn on '2 2 16 16', a check on '0 0 16 16'); whether a listbox is open, and the model button's words. */
+const menuState = (P) => P.frame.evaluate(() => {
+  const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  const holder = document.activeElement;
+  const lit = holder ? holder.getAttribute('aria-activedescendant') : null;
+  const button = document.querySelector('[role="combobox"][title^="Switch model"], #model');
+  return {
+    open: [...document.querySelectorAll('[role="listbox"]')].some(vis),
+    button: button ? String(button.innerText || '').replace(/\s+/g, ' ').trim() : '',
+    rows: [...document.querySelectorAll('[role="option"]')].filter(vis).map((r) => ({ words: String(r.innerText || '').replace(/\s*\n\s*/g, ' | ').trim().slice(0, 120),
+      disabled: r.getAttribute('aria-disabled') === 'true', label: r.getAttribute('aria-label') || '', more: r.getAttribute('data-more-models') || r.dataset.moreModels || '',
+      checked: r.getAttribute('aria-selected') === 'true' || r.classList.contains('current'), lit: !!lit && r.id === lit,
+      icons: [...r.querySelectorAll('svg')].filter(vis).map((g) => g.getAttribute('viewBox') || '') })),
   };
 }).catch((e) => ({ error: e.message }));
 const boxText = (P) => P.frame.evaluate(() => { const e = document.querySelector('#input') || [...document.querySelectorAll('[contenteditable]:not([contenteditable="false"])')].pop(); return e ? (e.value !== undefined ? e.value : e.innerText) : null; }).catch((e) => e.message);
@@ -841,6 +862,35 @@ const PROBES = {
     await sleep(1200);
     P.note('rows with one lit by Down', await menuRows(P));
     await P.snap('lit', { window: true });
+    await P.key('Escape');
+  } },
+  moremodels: { place: 'mid', items: ['C3.02'], profile: 'cc-probe-more-models', run: async (P) => {
+    if (!(await P.open('empty'))) return;
+    await P.send('First turn. Reply with the single word One.');
+    await P.waitText('One', 15000);
+    await P.settle(3000);
+    const ctl = { sel: '[role="combobox"][title^="Switch model"]' };
+    const openMenu = async () => { const b = await P.waitControl(ctl); P.note('model control', { b }); if (b) await P.frame.click('[data-ccp-hit]', { timeout: 5000 }).catch(() => {}); await sleep(1000); };
+    await openMenu();
+    P.note('menu', await menuState(P));
+    await P.snap('menu', { window: true });
+    P.note('click More models', { hit: await P.click({ re: '^More models', kinds: '[role="option"]' }) });
+    await sleep(1000);
+    P.note('more open', await menuState(P));
+    await P.snap('more', { window: true });
+    P.note('click a locked row', { hit: await P.click({ re: '^Fable 5\\.2', kinds: '[role="option"]' }) });
+    await sleep(800);
+    P.note('after the click', await menuState(P));
+    await P.snap('locked-click', { window: true });
+    await P.key('Enter');
+    await sleep(800);
+    P.note('after Enter on it', await menuState(P));
+    P.note('pick a folded row', { hit: await P.click({ re: '^Sonnet 4\\.6', kinds: '[role="option"]' }) });
+    await sleep(1500);
+    P.note('after the pick', await menuState(P));
+    await openMenu();
+    P.note('opened again', await menuState(P));
+    await P.snap('picked-open', { window: true });
     await P.key('Escape');
   } },
   menus: { place: 'mid', items: ['C3.05', 'C6.02'], run: async (P) => {

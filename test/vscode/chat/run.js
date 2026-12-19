@@ -4592,6 +4592,9 @@ async function main() {
     /* The effort slider while the program has not said the level it applies, and a model whose entry leaves
        supportsEffort out, on the stand-in claude program (lib/claude-effort-auto.js). */
     if (!real && step('claude-effort-auto')) await require('./lib/claude-effort-auto').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The model menu of a list with an alias, rows marked overflow and models the account cannot use: the order, More
+       models and the locked rows, on the stand-in claude program (lib/claude-model-more.js). */
+    if (!real && step('claude-model-more')) await require('./lib/claude-model-more').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* Where the keys pressed in the menu of places of a Claude Code request go, as from the Claude Code panel's menu: on to
        VS Code, answering nothing, but for those that move in it (lib/claude-place-menu-keys.js). */
     if (!real && step('claude-place-menu-keys')) await require('./lib/claude-place-menu-keys').run({ page, call, check, shot, until, folder: p.folder, root });
