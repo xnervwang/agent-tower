@@ -209,7 +209,7 @@ async function run(t) {
     const got = await until(() => (lines().some((l) => typeof l.received === 'string' && l.received.includes('stalefour')) ? true : null), 25000, 250);
     check(!!got, 'claude-stale-send: while saving the edited files hangs, the message still reaches the program', { ms: Date.now() - at, page: await state() });
     await call(`if (globalThis.__staleSave) globalThis.__staleSave.dispose(); globalThis.__staleSave = null;
-      const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === arg); if (d && d.isDirty) { await vscode.window.showTextDocument(d); await vscode.commands.executeCommand("workbench.action.files.revert"); }
+      const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === vscode.Uri.file(arg).fsPath); if (d && d.isDirty) { await vscode.window.showTextDocument(d); await vscode.commands.executeCommand("workbench.action.files.revert"); }
       await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;`, readme).catch(() => {});
   } finally {
     for (const c of kids) { try { c.kill(); } catch (_) { /* gone */ } }
