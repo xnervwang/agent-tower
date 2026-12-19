@@ -684,7 +684,8 @@ function homeShown(folder, { home = os.homedir(), platform = process.platform, r
  *                    history() follows such a process (left-turn.js)
  *   leftPollMs       for checks: how often a process an earlier window left is looked at, else left-turn.js POLL_MS
  *   onChange()       hears a change of status
- *   onModels(models) gets the models from the program's answer to initialize; true when that changes the list the
+ *   onModels(models, locked, account)   gets the models from the program's answer to initialize, those it lists as
+ *                    ones the account cannot use and the account it answers for; true when that changes the list the
  *                    engine gives (listModels()), which the conversation then says with a modelsChanged event
  *   onApplied(a)     optional: hears { model, effort } the first time the program says what it applies
  *   onModelCommand(name, typed)   optional: hears the model a `/model` message the user sent left the conversation on,
@@ -791,6 +792,10 @@ function createConversation(opts) {
   /* The control channel of the program that refused to switch to Bypass permissions, while that program runs. */
   let bypassRefusedBy = null;
   let proc = null, proto = null, starting = null, info = null, commands = [];
+  /* How many programs the conversation has started or taken on, the one running now the last: its pickHeldBy(). */
+  let runs = 0;
+  /* Whether a program has begun a turn of the conversation since it was opened (its init message). */
+  let turnBegun = false;
   /* Whether the process running now is let go for another window that takes the conversation over (handOver()). */
   let handedOver = false;
   /* How long the transcript was when the running program started: what it holds up to there, the program read as it
@@ -1585,6 +1590,7 @@ function createConversation(opts) {
         if (refused) ranOnNow(refused.effective_model);
         if (msg.type === 'system' && msg.subtype === 'init') {
           filed = true;
+          turnBegun = true;
           /* The session is the program's from now on: a conversation that followed the first channel keeps the one its
              program started on. */
           if (!channel && ranChannel) keep(ranChannel);
@@ -1729,6 +1735,7 @@ function createConversation(opts) {
     let child;
     try { child = startLink(l, { cwd, spawn }); } catch (e) { throw Object.assign(new Error(`Claude Code could not be started: ${e.message}`), { code: 'spawn' }); }
     proc = child;
+    runs++;
     toldProcess();
     { const f = ownTranscript(); procKnows = f ? sizeOf(f) : -1; }
     /* Recorded once the process has its pid, which a runner's child gets only after it started. */
@@ -1766,7 +1773,7 @@ function createConversation(opts) {
            the account cannot use (unavailable_models) differ, is theirs to list again: modelsChanged. */
         if (Array.isArray(info.models) && typeof opts.onModels === 'function') {
           let fresh = false;
-          try { fresh = opts.onModels(info.models, Array.isArray(info.unavailable_models) ? info.unavailable_models : []) === true; } catch (_) { /* the start does not depend on it */ }
+          try { fresh = opts.onModels(info.models, Array.isArray(info.unavailable_models) ? info.unavailable_models : [], info.account) === true; } catch (_) { /* the start does not depend on it */ }
           if (fresh) emit({ type: 'modelsChanged' });
         }
         /* The default model's entry does not know a model the settings choose; the applied one does. Ultracode chosen
@@ -2198,6 +2205,12 @@ function createConversation(opts) {
   /* The model the settings name, else Default, as `claude/<model>`: the row Claude Code's panel keeps out of its model
      menu's More models fold, with the one it checks, whatever was chosen here. */
   conv.savedModel = () => `${PROVIDER}/${namedBySettings() || 'default'}`;
+  /* The program the conversation's choice of model (modelSelection()) is held on, as a key of that run of it: while a
+     program runs and the choice is the conversation's own, a model chosen here, kept for it or started with, or the
+     settings' once a program has begun a turn on it, as Claude Code's panel holds a pick that is no longer provisional;
+     '' while no program runs or the choice is still the settings' alone. Another run gives another key, so a page's
+     model list keeps the row of the choice no longer than the program it was made on runs (chat-panel.js postModels). */
+  conv.pickHeldBy = () => (proc && (model || turnBegun) ? `${proc.pid || 0}:${runs}` : '');
 
   conv.options = () => {
     const models = info && Array.isArray(info.models) ? info.models : [];
@@ -3164,6 +3177,7 @@ function createConversation(opts) {
     const link = adoptLink(child);
     const cut = Math.max(0, Number(kept && kept.cut) || 0);
     proc = link;
+    runs++;
     toldProcess();
     filed = true;
     muted = true;

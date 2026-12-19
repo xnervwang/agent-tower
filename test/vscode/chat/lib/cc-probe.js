@@ -58,6 +58,12 @@
  *                 account cannot use (stand-in-profiles/cc-probe-more-models.js): its rows noted
  *                 (menuState()); More models opened; a locked row clicked, then lit and Enter
  *                 pressed; a folded row picked and the menu opened again
+ *   ownrow        a model picked from a list that has it, then a second list without it (stand-in-        C3.02
+ *                 profiles/cc-probe-own-row.js): on Claude Code's panel its host reads its config again
+ *                 (claudeCode.environmentVariables naming the CLAUDE_CONFIG_DIR in use), or, when no
+ *                 second list comes, the page is given one in a host message of its own; on Agent
+ *                 Tower's page another conversation's program lists it; the menu noted with each
+ *                 list, then after another model is picked
  *   menus         the slash menu and the @ file list, each opened and closed with Escape             C3.05 C6.02
  *   slashfind     the slash menu for each of SLASH_WORDS typed after the slash                       C3.05
  *   slashpick     /feedback, then /bug, typed and Enter pressed                                       C3.05
@@ -556,6 +562,51 @@ const menuState = (P) => P.frame.evaluate(() => {
       icons: [...r.querySelectorAll('svg')].filter(vis).map((g) => g.getAttribute('viewBox') || '') })),
   };
 }).catch((e) => ({ error: e.message }));
+/* The second list on each page for probe ownrow, the file that has the stand-ins started from now on list it set first.
+   Claude Code's panel reads its config again as its host does after CLAUDE_CONFIG_DIR changes in
+   claudeCode.environmentVariables (its config probe, a stand-in started for it): it is set to the folder in use, so
+   nothing else changes, and put back once that page is done, before Agent Tower's, whose channels start with it too. The messages its host sends the page from then on are kept; when no second list comes in 30 s,
+   the page is given one in an update_state of its own, the state of the host's last and the config of the host's last
+   with the second list in it (or, with none seen, the second list alone). On Agent Tower's page another conversation is
+   opened, whose program lists the second list, which every page of the agent then lists; it is closed again. */
+const OWN_ROW = require('../helper/stand-in-profiles/cc-probe-own-row');
+let ownRowEnvWas;
+async function secondList(P) {
+  fs.writeFileSync(OWN_ROW.SECOND_MARK(P.prep.logs[P.side]), 'the programs started from now on list the second list\n');
+  if (P.side === 'official') {
+    const dir = await P.t.call('return process.env.CLAUDE_CONFIG_DIR || require("path").join(require("os").homedir(), ".claude");').catch((e) => String(e));
+    await setting(P.t, 'claudeCode.environmentVariables', [{ name: 'CLAUDE_CONFIG_DIR', value: dir }]);
+    const has = () => P.frame.evaluate(() => (window.__ccpHost || []).some((m) => m.request.config && JSON.stringify(m.request.config.models || []).includes('claude-opus-4-1'))).catch(() => false);
+    for (let i = 0; i < 60; i++) { if (await has()) return { how: 'its host read its config again', dir }; await sleep(500); }
+    const given = await P.frame.evaluate((rows) => {
+      const seen = window.__ccpHost || [];
+      const last = seen[seen.length - 1];
+      if (!last) return { given: false, why: 'no update_state seen' };
+      const base = [...seen].reverse().map((m) => m.request.config).find(Boolean);
+      const config = { commands: [], output_style: 'default', available_output_styles: [], ...(base || {}), models: rows.models, unavailable_models: rows.locked };
+      const request = { ...last.request, config, configPending: false, configRepeated: false };
+      window.dispatchEvent(new MessageEvent('message', { origin: window.origin, data: { type: 'from-extension', message: { ...last, requestId: 'ccp-own-row', request } } }));
+      return { given: true, config: base ? 'the host\'s last, its models the second list' : 'the second list alone' };
+    }, { models: OWN_ROW.SECOND.map(OWN_ROW.offered), locked: OWN_ROW.LOCKED.map(OWN_ROW.offered) }).catch((e) => ({ given: false, why: e.message }));
+    return { how: 'no second list from its host in 30 s: the page given one', dir, ...given };
+  }
+  const tabs = () => P.t.call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat").map((x) => ({ id: x.input.uri.path.split("/")[1], active: x.isActive }));').catch(() => []);
+  const known = ((await tabs()) || []).map((x) => x.id);
+  await P.t.call('await vscode.commands.executeCommand("agentTower.chat.newClaudeConversation"); return true;').catch(() => {});
+  let other = '';
+  for (let i = 0; i < 60 && !other; i++) { const x = ((await tabs()) || []).find((y) => y.active && !known.includes(y.id)); if (x) other = x.id; else await sleep(500); }
+  let listed = false;
+  for (let i = 0; i < 60 && other && !listed; i++) {
+    for (const f of P.t.page.frames()) {
+      try { if (await f.evaluate((id) => document.body.dataset.conversation === id && !!document.querySelector('#modelMenu .model-row[data-model-id="claude/claude-opus-4-1"]'), other)) listed = true; } catch (_) { /* not a page */ }
+    }
+    if (!listed) await sleep(500);
+  }
+  if (other) await P.t.call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)); return true;', other).catch(() => {});
+  await sleep(1500);
+  const back = await P.refind('One');
+  return { how: 'another conversation\'s program listed it', other, listed, refound: !!back };
+}
 const boxText = (P) => P.frame.evaluate(() => { const e = document.querySelector('#input') || [...document.querySelectorAll('[contenteditable]:not([contenteditable="false"])')].pop(); return e ? (e.value !== undefined ? e.value : e.innerText) : null; }).catch((e) => e.message);
 
 /*
@@ -1106,6 +1157,45 @@ const PROBES = {
     await P.snap('picked-open', { window: true });
     await P.key('Escape');
   } },
+  ownrow: { place: 'mid', items: ['C3.02'], profile: 'cc-probe-own-row',
+    before: async (t) => { ownRowEnvWas = await t.call('return vscode.workspace.getConfiguration().inspect("claudeCode.environmentVariables").globalValue;').catch(() => undefined); },
+    after: async (t) => { await setting(t, 'claudeCode.environmentVariables', ownRowEnvWas === undefined ? null : ownRowEnvWas).catch(() => {}); },
+    run: async (P) => {
+      if (!(await P.open('empty'))) return;
+      /* What the host sends the page from now on (secondList()). */
+      await P.frame.evaluate(() => {
+        window.__ccpHost = [];
+        window.addEventListener('message', (e) => { const m = e.data && e.data.type === 'from-extension' ? e.data.message : null; if (m && m.request && m.request.type === 'update_state') window.__ccpHost.push(m); });
+      }).catch(() => {});
+      await P.send('First turn. Reply with the single word One.');
+      await P.waitText('One', 15000);
+      await P.settle(3000);
+      const ctl = { sel: '[role="combobox"][title^="Switch model"]' };
+      const openMenu = async () => { const b = await P.waitControl(ctl); P.note('model control', { b }); if (b) await P.frame.click('[data-ccp-hit]', { timeout: 5000 }).catch(() => {}); await sleep(1000); };
+      const shut = async () => { if ((await menuState(P)).open) await P.key('Escape'); await sleep(400); };
+      await openMenu();
+      P.note('first list', await menuState(P));
+      await P.snap('first', { window: true });
+      P.note('pick Sonnet 4.6', { hit: await P.click({ re: '^Sonnet 4\\.6', kinds: '[role="option"]' }) });
+      await sleep(1500);
+      await shut();
+      P.note('after the pick', await menuState(P));
+      P.note('the second list', await secondList(P));
+      await sleep(1000);
+      await openMenu();
+      P.note('with the second list', await menuState(P));
+      await P.snap('kept', { window: true });
+      P.note('pick Opus 5.5', { hit: await P.click({ re: '^Opus 5\\.5', kinds: '[role="option"]' }) });
+      await sleep(1500);
+      await shut();
+      await openMenu();
+      P.note('after another pick', await menuState(P));
+      await P.snap('another', { window: true });
+      await P.key('Escape');
+      /* Agent Tower's channels start with claudeCode.environmentVariables too (chat/src/host/official-env.js): put back
+         before its page is opened. */
+      if (P.side === 'official') { await setting(P.t, 'claudeCode.environmentVariables', ownRowEnvWas === undefined ? null : ownRowEnvWas).catch(() => {}); await sleep(2000); }
+    } },
   menus: { place: 'mid', items: ['C3.05', 'C6.02'], run: async (P) => {
     if (!(await P.open('empty'))) return;
     await P.box();

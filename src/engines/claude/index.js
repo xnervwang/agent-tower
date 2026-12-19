@@ -378,10 +378,16 @@ function createEngine(ctx = {}) {
     return lockedKept.get(channelName) || [];
   };
   const offeredOf = (list) => (Array.isArray(list) ? list.filter((m) => m && m.unavailable !== true) : []);
+  /* The account each channel's program last listed its models for, as JSON of its initialize answer's account ('' for
+     none), by the channel's name: listModels() gives it with each model (listedFor), so that a page's model list keeps
+     the row of a conversation's choice only while the list is that same account's, as Claude Code's panel keeps it
+     (chat/src/host/claude-own-model-row.js). Known for the lists this engine has had since it started. */
+  const listAccounts = new Map();
   /* Keeps the models a channel's program listed, and after them those it listed as ones the account cannot use
-     (`locked`, its unavailable_models), marked `unavailable`; true when that changes the list listModels() gives or
-     the models the model menu draws locked. */
-  const keepModels = (channelName, models, locked = []) => {
+     (`locked`, its unavailable_models), marked `unavailable`, and the account it listed them for; true when that
+     changes the list listModels() gives or the models the model menu draws locked. */
+  const keepModels = (channelName, models, locked = [], account) => {
+    listAccounts.set(channelName, account === undefined ? '' : JSON.stringify(account));
     if (!modelsFile) return false;
     try {
       const all = readModels();
@@ -513,7 +519,7 @@ function createEngine(ctx = {}) {
       mcpServers: () => editor.serversFor(c),
       rewound: () => { const k = o.sessionId ? choices.get(o.sessionId) : null; return k && k.rewindAt && k.rewindBefore ? { at: k.rewindAt, before: k.rewindBefore } : null; },
       keepRewound: (r) => choices.set(c.id, { rewindAt: r ? r.at : '', rewindBefore: r ? r.before : '' }),
-      program: ownProgram, ownPids, processes, onChange: () => changed({ sessionId: c.id }), onModels: (models, locked) => keepModels(c.channel(), models, locked),
+      program: ownProgram, ownPids, processes, onChange: () => changed({ sessionId: c.id }), onModels: (models, locked, listedFor) => keepModels(c.channel(), models, locked, listedFor),
       /* Its row's `live` follows whether its program runs; ctx.idleStopMs and ctx.relaunchSettleMs, for checks, shorten
          the idle stop and the wait after background work before a relaunch. */
       onProcess: () => changed({ sessionId: c.id }), idleStopMs: ctx.idleStopMs, relaunchSettleMs: ctx.relaunchSettleMs,
@@ -604,9 +610,10 @@ function createEngine(ctx = {}) {
       const rows = info ? (Array.isArray(info.unavailable_models) ? info.unavailable_models : []) : lockedOf(c.channel());
       return rows.filter((m) => m && typeof m.value === 'string').map((m) => modelInfo(m, true));
     };
-    /* The model its list checks (conversation.js modelSelection), the one its settings name (savedModel) and the models
-       the account cannot use, read with its other fields by a window it is shown in. */
-    c.remoteFields = [...new Set([...(Array.isArray(c.remoteFields) ? c.remoteFields : []), 'modelSelection', 'savedModel', 'unavailableModels'])];
+    /* The model its list checks (conversation.js modelSelection), the one its settings name (savedModel), the models
+       the account cannot use and the program its choice is held on (pickHeldBy), read with its other fields by a window
+       it is shown in. */
+    c.remoteFields = [...new Set([...(Array.isArray(c.remoteFields) ? c.remoteFields : []), 'modelSelection', 'savedModel', 'unavailableModels', 'pickHeldBy'])];
     /* A chat tab lets the conversation go with dispose(), which also drops the engine's own listeners; a tab that opens
        it again gets the same object back from conversationOf(), with them attached again. */
     const dispose = c.dispose;
@@ -1594,7 +1601,9 @@ function createEngine(ctx = {}) {
          (unavailableModels). */
       const offered = offeredOf(kept[ch.name]);
       const list = offered.length ? offered : null;
-      return (list || ALIASES).map((m) => modelInfo(m, !!list));
+      /* Each with the account its program listed it for, where this engine has had the list (listAccounts). */
+      const listedFor = list && listAccounts.has(ch.name) ? { listedFor: listAccounts.get(ch.name) } : {};
+      return (list || ALIASES).map((m) => ({ ...modelInfo(m, !!list), ...listedFor }));
     },
     defaultModel: async () => null,
     accountInfo: (sessionId) => account.accountInfo(sessionId),

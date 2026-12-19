@@ -225,6 +225,7 @@ function withModelChoice(inner, deps) {
     'pauseSuggestions',
     'pendingItems',
     'permissionRulesInfo',
+    'pickHeldBy',
     'policy',
     'programVersion',
     'promptCache',

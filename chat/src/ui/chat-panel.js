@@ -336,6 +336,7 @@ const HIDDEN_FLUSH_MS = 1000;
 const ownId = require('../host/source-id');
 const codexPolicy = require('../host/codex-policy');
 const { createModePicks } = require('../host/claude-mode-picks');
+const ownModelRow = require('../host/claude-own-model-row');
 const sendBlocked = require('../host/send-blocked');
 const { imageBytes, CODEX_MAX_BYTES } = require('../host/reply-images');
 const { messageOf } = require('../host/rewind');
@@ -2922,8 +2923,24 @@ ${files.scripts}
       try { locked = typeof this.conversation.unavailableModels === 'function' ? this.conversation.unavailableModels() : []; } catch (_) { locked = []; }
       try { saved = typeof this.conversation.savedModel === 'function' ? String(this.conversation.savedModel() || '') : ''; } catch (_) { saved = ''; }
     }
-    const lockedRows = (Array.isArray(locked) ? locked : []).filter((m) => m && typeof m.id === 'string' && !shown.some((x) => x && x.id === m.id))
+    let lockedRows = (Array.isArray(locked) ? locked : []).filter((m) => m && typeof m.id === 'string' && !shown.some((x) => x && x.id === m.id))
       .map((m) => ({ ...m, unavailable: true }));
+    /* The row of the conversation's choice, which the list goes on with once the program's list has it no more, after
+       the models on offer or, where it was locked, after the locked ones, as Claude Code's panel keeps it
+       (host/claude-own-model-row.js): remembered while the choice is held on a running program (pickHeldBy), for the
+       account the list is for (src/engines/claude/index.js listedFor). */
+    this.ownRowShown = null;
+    if ((this.conversation.engine || '') === 'claude') {
+      let heldBy = '';
+      try { heldBy = typeof this.conversation.pickHeldBy === 'function' ? String(this.conversation.pickHeldBy() || '') : ''; } catch (_) { heldBy = ''; }
+      const offered = shown.filter((m) => m && typeof m.id === 'string' && m.id.startsWith('claude/'));
+      const from = offered.find((m) => typeof m.listedFor === 'string');
+      const own = ownModelRow.keep(this.claudeOwnRow || null, { offered, locked: lockedRows, selection, heldBy, account: from ? from.listedFor : '' });
+      this.claudeOwnRow = own.kept;
+      if (own.add && own.add.locked) lockedRows = [...lockedRows, { ...own.add.row, unavailable: true }];
+      else if (own.add) shown = [...shown, own.add.row];
+      if (own.add) this.ownRowShown = own.add.locked ? { ...own.add.row, unavailable: true } : own.add.row;
+    }
     this.post({ type: 'models', models: [...shown, ...lockedRows].map(modelForPage), current, ...(selection ? { selection } : {}), ...(saved ? { saved } : {}), error: this.modelsError });
     this.pickResolves(selection);
   }
@@ -2935,7 +2952,8 @@ ${files.scripts}
     if ((this.conversation.engine || '') !== 'claude' || !Array.isArray(this.models)) return;
     const value = String(selection || 'default').replace(/^claude\//, '');
     const bare = value.replace(/\[1m\]$/i, '');
-    const rows = this.models.filter((m) => m && typeof m.id === 'string' && m.id.startsWith('claude/'));
+    /* With the row of the choice the list goes on with (postModels). */
+    const rows = [...this.models, ...(this.ownRowShown ? [this.ownRowShown] : [])].filter((m) => m && typeof m.id === 'string' && m.id.startsWith('claude/'));
     const own = (m) => m.id.slice('claude/'.length);
     const row = rows.find((m) => own(m) === value) || rows.find((m) => own(m) === bare)
       || rows.find((m) => m.resolvedModel === value || m.resolvedModel === bare);
@@ -3544,8 +3562,14 @@ ${files.scripts}
         this.openDiff(String(msg.requestId || '')).catch((err) => this.showError(err));
         break;
       case 'setModel': {
-        const model = (this.models || []).find((m) => m.id === msg.id);
+        /* A row the list goes on with for the conversation's choice is picked as any other (postModels); not a locked
+           one, which takes no pick. */
+        const kept = this.ownRowShown && this.ownRowShown.id === msg.id && this.ownRowShown.unavailable !== true ? this.ownRowShown : null;
+        const model = (this.models || []).find((m) => m.id === msg.id) || kept;
         if (!model) break;
+        /* A pick that fails leaves the choice as it was, and with it the row remembered for it, as Claude Code's panel
+           puts its own model row back (postModels). */
+        const ownBefore = this.claudeOwnRow || null;
         this.settingModel = (this.settingModel || 0) + 1;
         this.pickingModel = model.id;
         const settled = () => { this.settingModel--; if (!this.settingModel) this.pickingModel = ''; };
@@ -3560,6 +3584,7 @@ ${files.scripts}
           (err) => {
             settled();
             this.showError(err);
+            this.claudeOwnRow = ownBefore;
             this.postModels();
             /* The program went on with another model than the one asked for (followModel). */
             this.followModel();
