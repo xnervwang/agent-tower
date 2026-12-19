@@ -121,7 +121,7 @@ const WINDOW = Object.freeze([
   'agentTower.chat.promptSuggestions',
   'agentTower.chat.enableNewConversationShortcut',
   'agentTower.chat.reopenClosedSessionShortcut',
-  'agentTower.chat.codex.commentCodeLens',
+  'agentTower.chat.commentCodeLens',
 ]);
 const SCOPES = Object.freeze(Object.fromEntries([...APPLICATION.map((k) => [k, 'application']), ...MACHINE.map((k) => [k, 'machine']),
   ...WINDOW.map((k) => [k, 'window'])]));

@@ -38,7 +38,7 @@ test('the program\'s built-in commands named with "__" are left out, a command o
 });
 
 test('Up in an empty box puts a Claude Code page\'s caret at the end of the message brought back, and its box at the bottom; other pages keep theirs', () => {
-  assert.match(PAGE, /const end = e\.key === 'ArrowUp' && AGENT !== 'Claude Code' \? 0 : step\.text\.length;\n\s+input\.setSelectionRange\(end, end\);\n\s+input\.dispatchEvent\(new Event\('input'\)\);\n\s+if \(AGENT === 'Claude Code'\) input\.scrollTop = input\.scrollHeight;/);
+  assert.match(PAGE, /const end = dir < 0 && AGENT !== 'Claude Code' \? 0 : step\.text\.length;\n\s+input\.setSelectionRange\(end, end\);\n\s+input\.dispatchEvent\(new Event\('input'\)\);\n\s+if \(AGENT === 'Claude Code'\) input\.scrollTop = input\.scrollHeight;/);
 });
 
 test('Ctrl+N in the sidebar holds while the view is on the screen, its page took the focus last and neither an editor nor the panel has the focus', () => {

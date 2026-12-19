@@ -373,5 +373,5 @@ async function takeWorkspaceValues({ vscode, conf, workspaceState, all, props, l
   return done;
 }
 
-module.exports = { takePlusSettings, fits, codexDeleteDays, workspaceSettingsFile, TAKEN, OLD_ONLY, CODEX_TAKEN, OPENCODE_TAKEN, AGENTPLUS_TAKEN, PREFIXES,
+module.exports = { takePlusSettings, fits, codexDeleteDays, workspaceSettingsFile, backUp, TAKEN, OLD_ONLY, CODEX_TAKEN, OPENCODE_TAKEN, AGENTPLUS_TAKEN, PREFIXES,
   CODEX_PREFIXES, CODEX_PREFIX, OPENCODE_PREFIX, OPENCODE_ID, OPENCODE_MODEL, AGENTPLUS_PREFIX, KEPT, KEPT_HERE };

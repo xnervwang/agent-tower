@@ -253,7 +253,7 @@
       },
       {
         "command": "agentTower.chat.implementTodo",
-        "title": "Implement with Codex",
+        "title": "Implement TODO Comment",
         "category": "Agent Tower"
       },
       {
@@ -2177,7 +2177,7 @@
         "agentTower.chat.infoButton": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "The information button in the message box's toolbar, which shows the conversation's session id, process id, the directory it started in, where its transcripts are kept, their size, and the token mode; in an OpenCode conversation, also the version of OpenCode running it. An OpenCode conversation's box also has Copy all, which copies every row at once. Turning this setting off hides the information button on chat pages and on Codex's home page. When new conversations start with Codex, the chat sidebar shows Codex's home page whenever no conversation is open in the sidebar. On that home page, the information button and the note button stay together inside the message box and move to their own line below the toolbar row if they do not fit. Changes take effect at once."
+          "markdownDescription": "The information button in the message box's toolbar, which shows the conversation's session id, process id, the directory it started in, where its transcripts are kept and their size; in an OpenCode conversation, also the version of OpenCode running it. An OpenCode conversation's box also has Copy all, which copies every row at once. Turning this setting off hides the information button on chat pages and on Codex's home page. When new conversations start with Codex, the chat sidebar shows Codex's home page whenever no conversation is open in the sidebar. On that home page, the information button and the note button stay together inside the message box and move to their own line below the toolbar row if they do not fit. Changes take effect at once."
         },
         "agentTower.chat.contextMeter": {
           "type": "boolean",
@@ -2310,10 +2310,22 @@
           "default": true,
           "markdownDescription": "Ctrl+Shift+T (Cmd+Shift+T on macOS) reopens the conversation closed last, of any agent, while the last thing closed in the window was a conversation. Off, the key is VS Code's Reopen Closed Editor everywhere."
         },
-        "agentTower.chat.codex.commentCodeLens": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "Show **Implement with Codex** above each TODO comment in a file, while Codex's program is found: it starts a Codex conversation in the chat sidebar that implements the comment and removes it."
+        "agentTower.chat.commentCodeLens": {
+          "type": "string",
+          "enum": [
+            "off",
+            "claude",
+            "codex",
+            "opencode"
+          ],
+          "enumDescriptions": [
+            "No link above TODO comments, and no file is read for them.",
+            "Implement with Claude Code, while Agent Tower finds Claude Code's program.",
+            "Implement with Codex, while Agent Tower finds Codex's program.",
+            "Implement with OpenCode, while Agent Tower finds OpenCode's program."
+          ],
+          "default": "codex",
+          "markdownDescription": "Choose which agent's **Implement with ...** link appears above each TODO comment; selecting the link starts a conversation with that agent in **Agent Tower Chat** in the sidebar. The default is `codex`; use `off` to hide the link and stop Agent Tower from reading files to look for TODO comments."
         },
         "agentTower.chat.pinPrompt": {
           "type": "boolean",

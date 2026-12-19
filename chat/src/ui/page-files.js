@@ -536,6 +536,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-slash-dialog.js'],
   ['media', 'claude-chrome.js'],
   ['media', 'claude-export.js'],
+  /* An OpenCode page's Export session, after claude-signs.js, whose marks its dialog draws (window.SessionExport). */
+  ['media', 'session-export.js'],
   ['media', 'claude-review-offer.js'],
   ['media', 'signin-page.js'],
   ['media', 'claude-signin.js'],
@@ -554,6 +556,8 @@ const SCRIPTS = Object.freeze([
   /* How long ago each row of an empty page's Recent sessions was, kept current; chat.js reads it as
      window.RecentAges. */
   ['media', 'recent-ages.js'],
+  /* Which rows an OpenCode page's Recent models shows, which chat.js reads as window.RecentModels. */
+  ['media', 'recent-models.js'],
   ['media', 'subagent-unread.js'],
   ['media', 'resume-failed.js'],
   ['media', 'early-send.js'],
@@ -568,6 +572,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'focus-view.js'],
   /* The one-line summary that a message not in the user's own words folds to (window.LineMsg), before chat.js. */
   ['media', 'line-msg.js'],
+  /* What Up goes through on a Claude Code or OpenCode page after the conversation's own messages, which chat.js reads as
+     window.PromptRecall. */
+  ['media', 'prompt-recall.js'],
   ['media', 'slash-match.js'],
   ['media', 'claude-request-card.js'],
   ['media', 'claude-name-breaks.js'],

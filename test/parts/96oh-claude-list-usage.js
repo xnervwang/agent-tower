@@ -35,7 +35,8 @@
  *   opening   on the chat page, while get_usage is awaited, the dialog shows the account the engine already knows and
  *             Loading usage data… after a turning ring, as Claude Code 2.1.352's chat panel draws its Account section
  *             from the sign-in it holds: the host's 'claudeDialog' answer with state 'loading' before its program
- *             answers (chat/src/host/claude-extras.js), which Learn Claude Code's gate leaves to the answer itself
+ *             answers (chat/src/host/claude-extras.js), which Learn Claude Code's gate goes by too, as the panel shows
+ *             its checklist once it knows the sign-in (test/parts/96oi-claude-loading-rings.js)
  * The windows are shaped like those of Claude Code 2.1.352's rate_limit_event and get_usage, with made-up times and
  * amounts.
  */
@@ -595,7 +596,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       say({ type: 'claudeDialog', kind: 'usage', seq: L.GATE_SEQ, state: 'ready', data: { onboarding: true } });
       const answered = g.now();
       say({ type: 'claudeDialog', kind: 'usage', seq: L.GATE_SEQ, state: 'loading', data: { onboarding: false } });
-      eq([waiting, answered, g.now()], [false, true, true], 'opening: Learn Claude Code shows by the host\'s answer, not by the account it gives while the answer is awaited');
+      eq([waiting, answered, g.now()], [true, true, false], 'opening: Learn Claude Code shows by the account the host gives while the answer is awaited, then by the answer, the later deciding');
     }
     {
       const e = held();
@@ -607,7 +608,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       const waiting = g.now();
       e.release();
       await tick();
-      eq([waiting, g.now()], [false, true], 'opening: through the host, the checklist waits for the program\'s answer as before, and shows once it came');
+      eq([waiting, g.now()], [true, true], 'opening: through the host, the checklist shows before the program\'s answer and stays once it came');
       x.dispose();
     }
   }

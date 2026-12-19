@@ -18,9 +18,10 @@
  * program sends analytics; not with Amazon Bedrock, Google Vertex AI, Microsoft Foundry, an API key or a token. The
  * engine says which (src/engines/claude/account.js onboardingOf) in the `onboarding` of the Account and usage dialog's
  * data, which gate() asks the page's host for (chat/src/host/claude-extras.js 'claudeDialog' { kind: 'usage' }) and
- * asks again when the program's options or the sign-in card change. Until it answers, the checklist is not shown, as
- * the panel shows it only once it knows how the program signs in; what the host gives the dialog to show while it
- * waits for the program (state 'loading') does not count.
+ * asks again when the program's options or the sign-in card change. The panel shows it as soon as it knows how the
+ * program signs in, without waiting for get_usage; so the gate goes by what the host gives while it asks the program
+ * again (state 'loading'), which says the sign-in the engine already holds, and then by the answer, the later of the two
+ * deciding. Until the host has said either, the checklist is not shown.
  */
 (function (root, factory) {
   const api = factory();
@@ -83,9 +84,9 @@
     listen((m) => {
       if (!m || typeof m !== 'object') return;
       if (m.type === 'claudeDialog' && m.kind === 'usage' && Number(m.seq) === GATE_SEQ) {
-        /* What the host gives while it asks the program again (state 'loading') is for the dialog to show meanwhile;
-           the gate goes by the answer. */
-        if (m.state === 'loading') return;
+        /* What the host gives while it asks the program again (state 'loading') and its answer are worked out from the
+           same sign-in, so that the second changes nothing unless the sign-in changed in between; a checklist drawn
+           is not drawn again for the same answer. */
         const now = offeredBy(m.data);
         if (now === offered) return;
         offered = now;

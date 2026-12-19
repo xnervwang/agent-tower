@@ -26,6 +26,9 @@ const TIMERS = Object.freeze({
   durable: Object.freeze({ id: 'st-durable', prompt: 'Look at the nightly report', durable: true }),
   extra: Object.freeze({ id: 'st-extra', prompt: 'Read the release notes', durable: false }),
   later: Object.freeze({ id: 'st-later', prompt: 'Ask about the deploy', durable: false }),
+  /* The prompt the stand-in's answer to initialize lists, which no turn schedules (claude-stand-in.js
+     CLAUDE_STAND_IN_CRON_LIST). */
+  listed: Object.freeze({ id: 'st-listed', prompt: 'Water the plants', durable: false }),
   more: 'One more reminder is scheduled.',
   swapped: 'The release notes reminder is gone; the deploy one is scheduled.',
 });

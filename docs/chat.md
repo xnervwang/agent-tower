@@ -33,6 +33,14 @@ When you set `agentTower.chat.model`, new conversations with that model's agent 
 
 ![The New bar at the top of the Conversations sidebar](../images/shots/new-conversation.png)
 
+Set `agentTower.chat.commentCodeLens` to `claude`, `codex` (the default), or `opencode` to show **Implement with Claude Code**, **Implement with Codex**, or **Implement with OpenCode**, respectively. The link appears only in a trusted workspace and only while Agent Tower finds the selected agent's program on your machine.
+
+The link appears above each TODO comment in a file on disk, regardless of the file's language or length. A `//`, `#`, or `--` line comment or a `/* */` block comment qualifies if its text starts with `TODO`, including `TODO:` and `TODO-`, in any letter case. Text inside quoted strings does not count. With `off`, no link appears and Agent Tower does not read files to look for TODO comments.
+
+Select the link to start a new conversation with that agent in **Agent Tower Chat** in the sidebar. The agent works in the workspace folder that contains the file. The first message names the file and the comment's line. It asks the agent to implement the code the comment describes, replace the comment with the implementation, and remove the comment when done.
+
+This is the same request the Codex extension sends from its own **Implement with Codex** link. If no workspace folder contains the file, no conversation starts. Agent Tower's output channel reports that it found no project root for the file.
+
 ## Open a conversation
 
 Run **Open Conversation** to list conversations from all three agents in the window's first folder (the top folder in the **Explorer**) and its subfolders, most recently active first. If you have no folder open, the list includes all conversations. Pick one to open it in a chat tab.
@@ -126,7 +134,7 @@ When **New Conversation** starts OpenCode, **Chats** shows the three most recent
 
 ### Typing a message
 
-Type a message in the message box and press Enter to send it; if `agentTower.chat.useCtrlEnterToSend` is on, press Ctrl+Enter (Cmd+Enter on macOS) to send it and Enter to start a new line. Press Up or Down in an empty message box to recall messages you sent in this conversation. If you edit one and send it, it appears as a new message. Press Shift+Tab in the message box to move to the next permission mode in Claude Code or OpenCode, or to the next approval mode in Codex.
+Type a message in the message box and press Enter to send it; if `agentTower.chat.useCtrlEnterToSend` is on, press Ctrl+Enter (Cmd+Enter on macOS) to send it and Enter to start a new line. Press Up or Down in an empty message box to recall messages you sent in this conversation. If you edit one and send it, it appears as a new message. In a Claude Code or OpenCode conversation, Up then goes on to the messages you sent in other conversations of the same kind, the latest first, as each program's terminal UI does, and a new conversation starts with those: for Claude Code, the ones sent in the same folder; for OpenCode, the ones sent in any folder and the prompts you typed in OpenCode's own terminal UI. Press Shift+Tab in the message box to move to the next permission mode in Claude Code or OpenCode, or to the next approval mode in Codex.
 
 You can always start a new line with Shift+Enter or Alt+Enter (Option+Enter on macOS). In Claude Code and OpenCode conversations, Ctrl+J starts a new line when `agentTower.chat.ctrlJInsertsNewline` is on.
 
@@ -146,7 +154,7 @@ Use these commands from the message box:
 | `/extension-settings` | Opens Agent Tower's settings |
 | `/docs` | Opens this handbook |
 | `/copy`, `/copy 2` | Copies the latest reply, or the one before it |
-| `/export <file name>` | In OpenCode and Codex, saves the conversation as Markdown, asking before it replaces a file; without a name, offers **Copy to clipboard** and **Save to file**. In Claude Code, opens the conversation as text in a new editor, as Claude Code's own panel does |
+| `/export <file name>` | In Codex, saves the conversation as Markdown, asking before it replaces a file; without a name, offers **Copy to clipboard** and **Save to file**. In OpenCode, saves it as Markdown in the conversation's folder, asking before it replaces a file; without a name, opens **Export session**, which is also under **Session** in the `/` menu: **Copy to clipboard**, or **Save to file**, which asks where. The Markdown is written as OpenCode's own export writes a session, with each tool call's input and output or error, and with the attachments, permission requests and errors that the page shows. In Claude Code, opens the conversation as text in a new editor, as Claude Code's own panel does |
 | `/focus`, `/focus on`, `/focus off` | In Claude Code and OpenCode, switches [Focus view](#tool-calls-and-thinking) in this conversation, or sets it, even when `agentTower.chat.focusViewButton` hides its button |
 
 Type `@` to list files and folders. Select a folder or drop it on the page to insert `@<folder>/`. The list omits files that Git ignores while `agentTower.chat.respectGitIgnore` is on.
@@ -504,7 +512,7 @@ These settings apply to the chat pages of all three agents; for settings specifi
 | `agentTower.chat.viewFilter` | `true` | Shows the subagent filter in the message box's toolbar; off shows every row |
 | `agentTower.chat.conversationNavigation` | `true` | Shows the rail on the right edge that moves between your messages, and its list of them. Without it, `,` and `.` do not move between messages either |
 | `agentTower.chat.userMessageEdge` | `true` | Marks your own messages with a bar down their leading edge and a light fill in the page's colour: orange on a Claude Code page, green on a Codex page, blue on an OpenCode page |
-| `agentTower.chat.infoButton` | `true` | Shows the information button in the message box's toolbar, with the session ID, the process ID, the folder, where the transcript is and the [token mode](token-costs.md#choose-a-token-mode). In an OpenCode conversation it also shows the version of OpenCode running it, and **Copy all** copies every row at once |
+| `agentTower.chat.infoButton` | `true` | Shows the information button in the message box's toolbar, with the session ID, the process ID, the folder, and where the transcript is. In an OpenCode conversation it also shows the version of OpenCode running it, and **Copy all** copies every row at once |
 | `agentTower.chat.lowContextOutline` | `true` | Outlines the context meter once little of the context window is left |
 | `agentTower.chat.contextMeter` | `true` | Shows the context meter in the message box's toolbar, with its details on hover |
 | `agentTower.chat.detachedCommands` | `true` | Lists the commands a conversation left running detached in its Agent map and counts them on the background pill |
@@ -517,6 +525,7 @@ These settings apply to the chat pages of all three agents; for settings specifi
 | `agentTower.chat.reopenDroppedTabs` | `true` | Reopens the chat tabs VS Code did not restore when the window opened again, as [Open a conversation](#open-a-conversation) describes |
 | `agentTower.chat.enableNewConversationShortcut` | `false` | Makes Ctrl+N (Cmd+N on macOS) in a chat tab or the Agent Tower Chat view start a conversation with the agent shown there, except in a Codex conversation. Off, the key is VS Code's New File there too |
 | `agentTower.chat.reopenClosedSessionShortcut` | `true` | Makes Ctrl+Shift+T (Cmd+Shift+T on macOS) reopen the conversation you closed last, if nothing else was closed after it. Off, the key is VS Code's Reopen Closed Editor |
+| `agentTower.chat.commentCodeLens` | `codex` | Which agent's **Implement with ...** link appears above TODO comments (`claude`, `codex` or `opencode`), or `off` for none: [Start a conversation](#start-a-conversation). It replaces `agentTower.chat.codex.commentCodeLens`, whose value Agent Tower copies once, in your user settings and the workspace's: on becomes `codex`, off becomes `off` |
 | `agentTower.chat.planBar` | `true` | Shows the [plan bar](plan-bar.md) above the message box |
 | `agentTower.chat.conversationLinks` | `true` | Turns another conversation's title or session ID in a reply into a link that opens it |
 | `agentTower.chat.replyImages` | `true` | Draws the images a reply gives by an absolute path, a `file://` address or a `data:` URL: [Images in replies](#images-in-replies) |
