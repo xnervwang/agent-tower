@@ -121,6 +121,6 @@ test('ThirdPartyNotices.txt names each icon taken from the panel', () => {
   for (const name of ['SlashShortcutCommand', 'ArrowUp', 'Hand', 'Code', 'File', 'Folder', 'ArrowOutSquare', 'Copy', 'version 2.1.347']) {
     assert.ok(part.includes(name), name);
   }
-  /* The tabs carry none of the panel's badges, so nothing of them is packed or named. */
+  /* The tabs carry none of the panel's badges, so the notices name none of them. */
   assert.doesNotMatch(notices, /claude-logo-pending|claude-logo-done|claude-pending\.svg|claude-done\.svg|tab badges|running badge/);
 });

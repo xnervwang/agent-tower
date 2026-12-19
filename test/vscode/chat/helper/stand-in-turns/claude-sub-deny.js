@@ -6,16 +6,16 @@
 /*
  * A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-sub-deny]`, for the window test of a
  * subagent's requests the user turns down on a Claude Code page (lib/claude-sub-deny.js): the model starts a subagent
- * in the foreground, which reads RUN.read, then asks to run RUN.bash and, after that, to make RUN.edit, each request
- * naming the subagent (agent_id), as Claude Code's subagents ask. Each answer goes to CLAUDE_STAND_IN_LOG, when set, as
+ * in the foreground, which reads RUN.read and then asks to run RUN.bash and to make RUN.edit, each request naming the
+ * subagent (agent_id) as Claude Code's subagents do. When CLAUDE_STAND_IN_LOG is set, each answer is appended to it as
  * a line { pid, answered }.
  *
- * A denial that asks to interrupt stops the whole turn as the program stops it: the call's result in the program's
- * words for a call the user turned down, the Agent call's result the line for a stop, that line again as a message,
- * and a result whose terminal reason is aborted_tools. A denial that does not goes on as the program goes on: the
- * subagent reads the denial's words in place of the call's result, as user-rejected and refused (tool_result_meta),
- * says it will try another way (RUN.after), and once both requests are turned down hands back its report
- * (RUN.report); the turn then ends with RUN.closing. An allow is taken as a done call. The ids and words are made up.
+ * A denial that asks to interrupt stops the whole turn the way the program does: the call's result is DECLINE, the
+ * Agent call's result is INTERRUPT, INTERRUPT follows again as a message, and the turn's result has the terminal reason
+ * aborted_tools. Any other denial lets the turn continue: the subagent gets the denial's words as the call's result,
+ * marked user-rejected and refused (tool_result_meta), says it will try another way (RUN.after), and once both
+ * requests are turned down hands back its report (RUN.report); the turn then ends with RUN.closing. An allow is
+ * treated as a call that ran. The ids and words are made up.
  */
 const fs = require('fs');
 const path = require('path');
@@ -31,7 +31,6 @@ const RUN = Object.freeze({
   report: 'Left the build folder and the setting as they were.',
   closing: 'The helper left the build folder and the setting as they were.',
 });
-/* The program's words for a call the user turned down, and the line it adds once the user's answer stopped the turn. */
 const DECLINE = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.";
 const INTERRUPT = '[Request interrupted by user for tool use]';
 
@@ -39,7 +38,7 @@ async function play(ctx) {
   const agent = ctx.id('toolu');
   const agentId = `a${ctx.id('agent').replace(/\W/g, '').slice(-15)}`;
   const sub = (blocks, stop) => ctx.answer(blocks, stop, agent);
-  /* The result of the subagent's call `toolId`, as the program sends it, with `extra` beside it. */
+  /* Sends the result of the subagent's call `toolId`, with `extra` merged into the message. */
   const subResult = (toolId, content, isError, extra = {}) => {
     const message = { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content, is_error: isError }] };
     ctx.out({ type: 'user', message, parent_tool_use_id: agent, ...ctx.base(), ...extra });

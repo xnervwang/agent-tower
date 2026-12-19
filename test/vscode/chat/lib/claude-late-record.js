@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * A Claude Code conversation whose program adds the record of its reply to the transcript only after the turn ended,
- * as Claude Code writes its transcript in batches, for test/vscode/chat/run.js (step claude-late-record) on the stand-in
- * claude program (helper/stand-in-turns/claude-late-record.js, with its transcript). The late record is the
+ * A Claude Code conversation whose program adds its reply's record to the transcript only after the turn has ended,
+ * since Claude Code writes its transcript in batches. It is step claude-late-record of test/vscode/chat/run.js, on the
+ * stand-in claude program (helper/stand-in-turns/claude-late-record.js, with its transcript). The late record is the
  * conversation's own: it is not taken for a turn another process added (src/engines/claude/conversation.js catchUp()),
  * so the program is not stopped for it, the next message is answered by the same program, and the reply shows once.
  * The channel setting and the tab are put back as they were.

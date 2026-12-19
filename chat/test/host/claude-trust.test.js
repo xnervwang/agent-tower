@@ -4,12 +4,11 @@
 
 'use strict';
 /*
- * Tests for src/host/claude-trust.js: a Claude Code command that stopped because Claude Code had not trusted the folder
- * offers the trust; trusting it writes Claude Code's config as Claude Code reads it, under the key of the folder's
- * repository root, a record of a folder above that not counting, in the config of the environment the conversation's
- * program runs in; and the conversation is told, after its turn when one runs. The host reads and writes these as the
- * engine does (src/engines/claude/trust.js); `platform` is linux here on any system, where a folder has one key (on
- * Windows the engine writes more, claude-trust-windows.test.js).
+ * Tests for src/host/claude-trust.js: a Claude Code command that stopped because Claude Code had not trusted the
+ * folder offers the trust. Trusting it marks the folder in the config file the conversation's program reads, under
+ * the root of the folder's repository, and a trusted folder above that root does not count. The host reads and
+ * writes the trust as the engine does (src/engines/claude/trust.js); `platform` is linux here on any system, where a
+ * folder has one key (on Windows the engine writes more, see claude-trust-windows.test.js).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -114,11 +113,11 @@ test('a conversation that says and marks its folder\'s trust is asked and marks 
   assert.equal(shown.length, 1);
 });
 
-test('a folder above a trusted one is not trusted, as Claude Code does not count it; a folder of a repository is read and marked under its root', async () => {
+test('a folder in a repository is read and marked under the repository\'s root', async () => {
   const { t, home, dir, conf, shown, read } = setup();
   fs.writeFileSync(conf, JSON.stringify({ projects: { [real(path.join(home, 'work'))]: { hasTrustDialogAccepted: true } } }));
   assert.equal(await t.heard('ses_u', { type: 'toolResult', id: 'toolu_1', content: FAILED(dir) }, dir), true);
-  assert.equal(shown.length, 1, 'the folder is asked about though the folder above it is trusted');
+  assert.equal(shown.length, 1, 'the trust notice is shown');
   assert.deepEqual(Object.keys(read().projects).sort(), [real(path.join(home, 'work')), keyOf(dir)].sort(), 'and the folder itself is written');
   const repo = path.join(home, 'repo');
   const sub = path.join(repo, 'src', 'deep');
@@ -126,14 +125,13 @@ test('a folder above a trusted one is not trusted, as Claude Code does not count
   fs.mkdirSync(sub, { recursive: true });
   assert.equal(await t.heard('ses_u', { type: 'toolResult', id: 'toolu_2', content: FAILED(sub) }, dir), true);
   assert.equal(shown.length, 2);
-  assert.deepEqual([read().projects[real(repo)], read().projects[real(sub)]], [{ hasTrustDialogAccepted: true }, undefined],
-    'a folder of a repository is written under the repository\'s root, as Claude Code reads it');
+  assert.deepEqual([read().projects[real(repo)], read().projects[real(sub)]], [{ hasTrustDialogAccepted: true }, undefined]);
   const other = path.join(repo, 'src');
   assert.equal(await t.heard('ses_u', { type: 'toolResult', id: 'toolu_3', content: FAILED(other) }, dir), true);
-  assert.equal(shown.length, 2, 'another folder of that repository is trusted now, and not asked about');
+  assert.equal(shown.length, 2, 'another folder in that repository now counts as trusted and is not asked about');
 });
 
-test('a linked work tree is marked under the repository its git records name', async () => {
+test('a linked work tree is marked under the main repository its .git file points to', async () => {
   const { t, home, dir, read } = setup();
   const main = path.join(home, 'main');
   const tree = path.join(home, 'tree');
@@ -147,7 +145,7 @@ test('a linked work tree is marked under the repository its git records name', a
   assert.deepEqual([read().projects[real(main)], read().projects[real(tree)]], [{ hasTrustDialogAccepted: true }, undefined]);
 });
 
-test('another folder is read and marked in the Claude Code config of the environment the conversation\'s program runs in', async () => {
+test('the trust of a conversation on another channel is read and written in that channel\'s Claude Code config', async () => {
   const other = fs.mkdtempSync(path.join(os.tmpdir(), 'at-trust-channel-'));
   const asked = [];
   const env = (conv) => { asked.push(conv ? conv.name : null); return conv && conv.name === 'other' ? { CLAUDE_CONFIG_DIR: other } : {}; };
@@ -163,7 +161,7 @@ test('another folder is read and marked in the Claude Code config of the environ
   assert.equal(fs.readFileSync(conf, 'utf8'), before, 'and not in the window\'s');
   assert.equal(asked.every((n) => n === 'other'), true, 'the environment asked for is the conversation\'s');
   assert.equal(await t.heard('ses_e', { type: 'toolResult', id: 'toolu_2', content: FAILED(elsewhere) }, dir, conv), true);
-  assert.equal(shown.length, 1, 'trusted there, it is not asked about again');
+  assert.equal(shown.length, 1, 'once trusted there, the folder is not asked about again');
 });
 
 test('the environment of a conversation\'s program: the window\'s, with its channel\'s variables on top', () => {
@@ -171,14 +169,14 @@ test('the environment of a conversation\'s program: the window\'s, with its chan
     { name: 'Work', program: '', args: [], env: { CLAUDE_CONFIG_DIR: '/cfg/work', AWS_PROFILE: 'p2' } }];
   const base = { HOME: '/h', AWS_PROFILE: 'p0', PATH: '/bin' };
   const on = (value) => ({ options: () => [{ id: 'model', value: 'x' }, ...(value === undefined ? [] : [{ id: 'channel', value }])] });
-  assert.deepEqual(conversationEnv(on('Work'), channels, base), { HOME: '/h', AWS_PROFILE: 'p2', PATH: '/bin', CLAUDE_CONFIG_DIR: '/cfg/work' }, 'the channel its option names');
+  assert.deepEqual(conversationEnv(on('Work'), channels, base), { HOME: '/h', AWS_PROFILE: 'p2', PATH: '/bin', CLAUDE_CONFIG_DIR: '/cfg/work' });
   assert.deepEqual(conversationEnv(on(undefined), channels, base), { HOME: '/h', AWS_PROFILE: 'p1', PATH: '/bin' }, 'without the option, the default channel');
-  assert.deepEqual(conversationEnv(on('Gone'), channels, base), { HOME: '/h', AWS_PROFILE: 'p1', PATH: '/bin' }, 'a channel no longer there, the default one');
+  assert.deepEqual(conversationEnv(on('Gone'), channels, base), { HOME: '/h', AWS_PROFILE: 'p1', PATH: '/bin' }, 'a channel that no longer exists falls back to the default');
   assert.deepEqual(conversationEnv(null, channels, base), { HOME: '/h', AWS_PROFILE: 'p1', PATH: '/bin' }, 'no conversation, the default channel');
   assert.deepEqual(conversationEnv({ options: () => { throw new Error('gone'); } }, () => { throw new Error('unreadable'); }, base), base, 'nothing readable, the window\'s');
 });
 
-test('the window gives the host trust the environment of the conversation\'s channel', () => {
+test('index.js gives createClaudeTrust the environment of the conversation\'s channel', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
   const at = src.indexOf('createClaudeTrust({');
   assert.notEqual(at, -1);
@@ -186,5 +184,5 @@ test('the window gives the host trust the environment of the conversation\'s cha
   assert.match(call, /\benv: \(conv\) => conversationEnv\(conv, (\w+)\.channels, process\.env\)/);
   const name = /conversationEnv\(conv, (\w+)\.channels/.exec(call)[1];
   assert.match(src, new RegExp(`const ${name} = overOfficialEnv\\(vscode, createChannels\\(\\{ vscode, section: brand\\.prefix, engine: \\{ id: 'claude'`),
-    "the window's Claude Code channels, over the variables of Claude Code's own extension, as the engine's");
+);
 });

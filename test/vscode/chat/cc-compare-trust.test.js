@@ -4,11 +4,10 @@
 
 'use strict';
 /*
- * How the cc-compare and cc-probe steps (lib/cc-compare.js, lib/cc-probe.js) know that Claude Code's panel will not ask
- * about the folder Agent Tower marked trusted: they ask Claude Code's own program, started in the folder as VS Code
- * gives it, where its panel starts it (panelTrust()), and write no trust record of their own, so that a record Agent
- * Tower writes in a form the program does not read fails the steps. panelTrust() is run here outside a window, on a
- * stand-in vscode and a stand-in program that prints a trust report.
+ * The cc-compare and cc-probe steps check that Claude Code's panel will not ask about the folder Agent Tower marked
+ * trusted. The steps write no trust record themselves, so a record Agent Tower writes in a form the program does not
+ * read fails them. panelTrust() is run here outside a window, with stand-ins for vscode and for Claude Code's
+ * program.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -20,19 +19,18 @@ const cc = require('./lib/cc-compare');
 const LIB = path.join(__dirname, 'lib');
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
 
-/* t.call() as the window runs it: the code in an async function of `vscode` and `arg`. */
 const callerWith = (vscode) => ({ call: (code, arg) => new AsyncFunction('vscode', 'arg', 'require', code)(vscode, arg, require) });
 
-test('the steps ask Claude Code\'s program, and write no trust record of their own', () => {
+test('both steps call panelTrust() and do not touch Claude Code\'s trust records', () => {
   for (const name of ['cc-compare.js', 'cc-probe.js']) {
     const text = fs.readFileSync(path.join(LIB, name), 'utf8');
-    assert.match(text, /panelTrust\(t, prep\.folder\)/, `${name} asks the program`);
+    assert.match(text, /panelTrust\(t, prep\.folder\)/, name);
     assert.doesNotMatch(text, /configFile\(/, `${name} does not open Claude Code's config`);
-    assert.doesNotMatch(text, /hasTrustDialogAccepted|\[T\.KEY\]/, `${name} writes no trust record`);
+    assert.doesNotMatch(text, /hasTrustDialogAccepted|\[T\.KEY\]/, name);
   }
 });
 
-test('panelTrust() reads the program\'s report, started in the window\'s folder as VS Code gives it', { skip: process.platform === 'win32' }, async () => {
+test('panelTrust() starts the program in the window\'s folder and reads its trust report', { skip: process.platform === 'win32' }, async () => {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cc-trust-')));
   const ext = path.join(dir, 'ext');
   const bin = path.join(ext, 'resources', 'native-binary', 'claude');

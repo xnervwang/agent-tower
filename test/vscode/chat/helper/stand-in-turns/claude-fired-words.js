@@ -7,7 +7,7 @@
  * A turn of the stand-in claude program (../claude-stand-in.js), `[turn:claude-fired-words]`, used by the window test of
  * a Claude Code page's scheduled prompts (lib/claude-fired-box.js). It answers LINES.done; then, while the conversation
  * runs, three schedules set before the program started fire one after another, each as a command_lifecycle message
- * with a wakeup_source and no prompt, as the program sends them, and each is answered with one line. The first's record
+ * with a wakeup_source and no prompt, as the program sends them. Each is answered with one line. The first's record
  * (a long prompt) goes into the transcript just after the program says it fired, under the command's id; the second's
  * (a short one, of a ScheduleWakeup) just before, under an id of its own; the third has none.
  *

@@ -1428,7 +1428,7 @@ const LABEL_MAX = 80;
  * `detail` holds the tmux pane, the terminal program, the device, the pid with how long the process has run (its
  * record's startedAt, against `now()`), and the folder; the entry also has that `startedAt`, so that the list says how
  * long it has run as of when its hover is drawn (src/process-lines.js detailNow). The folder is shortened under the home
- * folder; on Windows whatever the case of its letters, as a program VS Code starts has a lower-case drive letter.
+ * folder, on Windows regardless of letter case, since a program VS Code starts there has a lower-case drive letter.
  */
 function placeOf(p, { drivenElsewhere = () => false, background = () => false, tty = ttyOf, home = os.homedir(), terminal = terminalOf, root = '', now = Date.now,
   hostPids = [], descends = descendsFrom, platform = process.platform } = {}) {
