@@ -6,7 +6,8 @@
 /*
  * Tests for src/host/claude-trust.js: a Claude Code command that stopped because Claude Code had not trusted the folder
  * offers the trust; trusting it writes Claude Code's config as Claude Code does, and the conversation is told, after its
- * turn when one runs.
+ * turn when one runs. These are the keys written off Windows (`platform` linux here on any system); on Windows the host
+ * keys a folder as the engine does (claude-trust-windows.test.js).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -29,7 +30,7 @@ function setup({ answer = TRUST, config = { numStartups: 3, projects: { '/elsewh
   const waits = [];
   const vscode = { window: { showWarningMessage: async (text, ...buttons) => { shown.push({ text, buttons }); return typeof answer === 'function' ? answer(text) : answer; } } };
   const t = createClaudeTrust({ vscode, env: () => ({}), home, send: (id, text) => sent.push([id, text]), idle: () => idle,
-    onIdle: (id, fn) => { waits.push(fn); return { dispose() {} }; } });
+    onIdle: (id, fn) => { waits.push(fn); return { dispose() {} }; }, platform: 'linux' });
   const read = () => JSON.parse(fs.readFileSync(conf, 'utf8'));
   return { t, home, dir, conf, shown, sent, waits, read };
 }
