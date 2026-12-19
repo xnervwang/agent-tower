@@ -646,8 +646,9 @@ function start(context, log, opts = {}) {
     offerStatus,
     /* For Agent Tower's own chat pages: the ask for a token mode over their message box, which the first message one of
        their pages sends puts up in place of the first-install notice (src/token-choice.js pageAsk). now() is
-       { title, detail, busy } or null; raise() puts it up while a first install's mode is owed; answer(pick), pick one
-       of 'choose', 'more' and 'later', resolves to what it did and never rejects; onDidChange(fn) returns { dispose }. */
+       { title, detail, busy } or null; raise() puts it up while a first install has not had its mode asked for yet;
+       answer(pick), pick one of 'choose', 'more' and 'later', resolves to what it did and never rejects; onDidChange(fn)
+       returns { dispose }. */
     tokenAsk: Object.freeze({
       now: () => { try { return choice ? choice.pageAsk() : null; } catch (_) { return null; } },
       raise: () => { try { return !!choice && choice.raiseAsk() === true; } catch (e) { say(`token mode ask: ${(e && e.message) || e}`); return false; } },

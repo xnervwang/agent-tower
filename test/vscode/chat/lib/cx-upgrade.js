@@ -14,6 +14,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { ownTabsClosed, chatTabs, closeNew } = require('./own-tabs');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -21,10 +22,6 @@ const PARTS = ['account', 'settings'].map((n) => path.join(ROOT, 'test', 'fake-c
 const EDITOR = '#workbench\\.parts\\.editor';
 const URL_WANTED = 'https://chatgpt.com/?source=unknown#pricing';
 const ROW = 'Upgrade for higher limits';
-/* The editor's webview tabs, each one's label and whether it is the active one. */
-const TABS = 'return vscode.window.tabGroups.all.flatMap((g) => g.tabs.map((t) => ({ label: t.label, active: t.isActive && g.isActive, web: !!(t.input && t.input.viewType) })));';
-/* Closes the webview tabs after the first `keep` of them. */
-const CLOSE_AFTER = 'const web = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input && t.input.viewType); await vscode.window.tabGroups.close(web.slice(arg[0])); return true;';
 
 const account = (planType) => ({ account: { type: 'chatgpt', email: 'pat@example.com', planType }, requiresOpenaiAuth: true });
 
@@ -63,12 +60,14 @@ async function run(t) {
   const log = path.join(dir, 'fake-codex.jsonl');
   const settingsFile = path.join(dir, 'settings.json');
   fs.writeFileSync(settingsFile, JSON.stringify({ config: {} }));
-  let kept = null;
+  /* The window's chat tabs as the step began: those it opens are closed by the ids they are named by, whatever a step
+     before left open. */
+  let had = null;
   try {
     await setting('agentTower.chat.codex.channels', [{ name: 'ChatGPT stand-in', program: process.execPath, args: [FAKE],
       env: { FAKE_CODEX_EXTRA: PARTS, FAKE_CODEX_LOG: log, FAKE_CODEX_SETTINGS_FILE: settingsFile, FAKE_CODEX_ACCOUNT_STATE: JSON.stringify({ account: account('free') }) } }]);
     await sleep(500);
-    kept = (await call(TABS).catch(() => [])).filter((x) => x.web).length;
+    had = await chatTabs(call);
     await clear();
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("agentTower.chat.newCodexConversation"); return true;').catch(() => {});
     const chat = await until(async () => {
@@ -108,7 +107,7 @@ async function run(t) {
       `a click asks VS Code to open ${URL_WANTED}, which is cancelled at VS Code's question`, { dialog, cancelled, notices: await notices(page) });
 
     /* The same account on the Plus plan: the first page closed, a new one on a channel whose stand-in says Plus. */
-    await call(CLOSE_AFTER, [kept]).catch(() => {});
+    await closeNew(call, had);
     await setting('agentTower.chat.codex.channels', [{ name: 'ChatGPT Plus stand-in', program: process.execPath, args: [FAKE],
       env: { FAKE_CODEX_EXTRA: PARTS, FAKE_CODEX_LOG: log, FAKE_CODEX_SETTINGS_FILE: settingsFile, FAKE_CODEX_ACCOUNT_STATE: JSON.stringify({ account: account('plus') }) } }]);
     await sleep(500);
@@ -132,9 +131,9 @@ async function run(t) {
       'on the Plus plan the Settings menu has no Upgrade for higher limits', plus);
     await page.keyboard.press('Escape');
   } finally {
-    if (typeof kept === 'number') await call(CLOSE_AFTER, [kept]).catch(() => {});
+    if (had) await closeNew(call, had);
     await setting('agentTower.chat.codex.channels', undefined).catch(() => {});
   }
 }
 
-module.exports = { run };
+module.exports = { run: ownTabsClosed(run) };

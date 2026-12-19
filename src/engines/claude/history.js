@@ -117,11 +117,12 @@
 const fs = require('fs');
 const path = require('path');
 const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, syntheticOrigin, syntheticMessage, queuedUserOf, resultOutcome, planOf, localCommandOf,
-  promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, besideWordsOf, failedCall, errorOf, forClaudeOf, inBlocksOf, transcriptResultMeta, failureOf, agentEndNotice } = require('./mapper');
+  promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, besideWordsOf, failedCall, errorOf, forClaudeOf, forClaudePartsOf, inBlocksOf, transcriptResultMeta, failureOf, agentEndNotice,
+  rowEndOf } = require('./mapper');
 const { patchOf, uncountedWrite } = require('./edit-patch');
 const { readLinesOf } = require('./read-lines');
 const { searchCountOf } = require('./search-count');
-const { webSearchOf, replayedAccount } = require('./web-search-hits');
+const { webSearchOf, replayedAccount, trustedVersion } = require('./web-search-hits');
 const { problemsFound, problemsOfContext } = require('./ide-tools');
 const { decorate, fieldsOf, tokensOf, modelOf, subagentFile } = require('./subagent-data');
 const { imageAttachmentsOf, documentAttachmentsOf, withoutNamedFiles, addedFilesOf, pastesRestored } = require('./attachments');
@@ -130,6 +131,15 @@ const { ASK_TOOL, settledQuestion } = require('./question-answer');
 const { withEnding, TASK_OUTCOMES, TASK_TOOLS, MAX_LABEL } = require('./background');
 const { callReport, handedReport } = require('./subagent-report');
 const { agentStopped } = require('./call-end');
+
+/* A transcript record's account of its call (toolUseResult) where the Claude Code panel trusts what it says of how the
+   call ran: written by a program from web-search-hits.js TRUSTED_FROM on, for a result no plugin rewrote, and not
+   saying it may have been rewritten; null otherwise. */
+function trustedAccount(r) {
+  const rec = r && typeof r === 'object' ? r : {};
+  const a = rec.toolUseResult && typeof rec.toolUseResult === 'object' ? rec.toolUseResult : null;
+  return a && !rec.toolResultRewritten && trustedVersion(rec.version) && a.mayBeRewritten !== true ? a : null;
+}
 
 const INTERRUPTED = '[Request interrupted by user';
 const CHUNK = 4 << 20;
@@ -1173,13 +1183,21 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         /* A result that came as blocks of text, as while it ran (mapper.js inBlocksOf). */
         Object.assign(ev, inBlocksOf(tools.get(id) || '', b.content));
         const single = content.filter((x) => x && x.type === 'tool_result').length === 1;
-        const how = resultOutcome(ev.content, { isError: ev.isError, meta: single ? r.toolUseResult : null, tool: tools.get(id) || '', entry: single ? transcriptResultMeta(r) : null });
+        /* What the transcript keeps of the program's tool_result_meta (mapper.js transcriptResultMeta). */
+        const entry = single ? transcriptResultMeta(r) : null;
+        const how = resultOutcome(ev.content, { isError: ev.isError, meta: single ? r.toolUseResult : null, tool: tools.get(id) || '', entry });
         if (how) Object.assign(ev, how);
+        /* What its row says at its end beyond the user's answer, as while it ran (mapper.js rowEndOf), the call's account
+           taken only where the panel trusts the transcript's (trustedAccount). */
+        Object.assign(ev, rowEndOf({ tool: tools.get(id) || '', text: ev.content, isError: ev.isError, entry, account: single ? trustedAccount(r) : null, decided: !!how }));
         /* A failed call whose words are for the model, as while it ran (mapper.js forClaudeOf), from what the transcript keeps of
            the program's tool_result_meta. */
-        const entry = single ? transcriptResultMeta(r) : null;
         const notes = forClaudeOf(entry, { tool: tools.get(id) || '', isError: ev.isError });
         if (notes) Object.assign(ev, notes);
+        /* What a failed shell call's result holds for the model alone, which its row leaves out, as while it ran
+           (mapper.js forClaudePartsOf), from the transcript's toolResultForClaude. */
+        const forModel = forClaudePartsOf(entry, { tool: tools.get(id) || '', isError: ev.isError });
+        if (forModel) ev.forClaudeParts = forModel;
         /* Why a file tool turned the call down, as while it ran (mapper.js failureOf). */
         const why = failureOf(single ? transcriptResultMeta(r) : null, ev.isError);
         if (why) Object.assign(ev, why);

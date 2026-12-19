@@ -161,13 +161,12 @@
  * words of the card (see answerFromDiff), and a Claude Code request's Accept Proposed Changes and Reject Proposed
  * Changes instead, as Claude Code's own diff; its right side's path is listed under the context key
  * agentTower.chat.openDiffs while the request is open, and a Claude Code request's under agentTower.chat.proposedDiffs
- * too. That of a
- * Claude Code request to edit or write a file is reviewed one change at a time (diff-review.js, change-bars.js,
- * decideChange), its right side then listed under agentTower.chat.reviewDiffs too. For an
- * agent that takes them (caps.denyMessage), the card's Deny carries the words typed in its box: respond(requestId,
- * 'deny', { message }) is called with them, and without the third argument for a denial with none. An OpenCode
- * request is denied without them, its answer having no room for them, and the words then go as the user's next
- * message, which OpenCode holds behind the turn the denial ends (DENY_NEXT_MESSAGE_ENGINES).
+ * too. The diff of a Claude Code request to edit or write a file is reviewed one change at a time (diff-review.js,
+ * change-bars.js, decideChange), its right side then listed under agentTower.chat.reviewDiffs too. For an agent that
+ * takes them (caps.denyMessage), the card's Deny carries the words typed in its box: respond(requestId, 'deny',
+ * { message }) is called with them, and without the third argument for a denial with none. An OpenCode request is
+ * denied without them, its answer having no room for them, and the words then go as the user's next message, which
+ * OpenCode holds behind the turn the denial ends (DENY_NEXT_MESSAGE_ENGINES).
  *
  * The page's inline script, allowed by its nonce, reports any of the page's scripts or style sheets that did not arrive
  * ('scriptNotDelivered' { file, waited }); the panel then builds the page again, twice at most (src/ui/page-rebuild.js),
@@ -781,9 +780,9 @@ function commandOfInput(input) {
   return v && typeof v.command === 'string' ? v.command : '';
 }
 
-/* The prompt call `item` shows alone in its box on a page of `engine`, the whole of it from the call's input: a Claude
-   Code Agent's (Task in older versions), as media/claude-agent-prompt.js promptOf finds it, or the prompt the view
-   keeps of another page's subagent call (view-model.js SUBAGENT_CALLS); '' for any other call. */
+/* The prompt that call `item` shows alone in its box on a page of `engine`, whole, from the call's input: a Claude Code
+   Agent's (Task in older versions), as media/claude-agent-prompt.js promptOf finds it, or the prompt the view keeps of
+   another page's subagent call (view-model.js SUBAGENT_CALLS); '' for any other call. */
 function promptOfCall(item, engine) {
   const claude = engine === 'claude';
   if (!item || (claude ? !/^(Agent|Task)$/.test(String(item.name || '')) : typeof item.prompt !== 'string')) return '';
@@ -1195,15 +1194,17 @@ class ChatPanel {
     let focusOn = false;
     /* This conversation's own Focus view (view.focus(id), src/host/view-record.js). */
     try { focusOn = !!this.view && typeof this.view.focus === 'function' && this.view.focus(this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '') === true; } catch (_) { focusOn = false; }
-    /* A Codex page that opens on a conversation's messages holds back the whole page until they are drawn and the message
-       box's row with them ('rows'), Codex's mark in its middle meanwhile, as Codex's page opens one: its first frame is
-       then the page as it stays, not its header without the title, an empty log and an empty message box. */
+    /* A Codex page that opens on a conversation's messages holds back the whole page, with Codex's mark in its middle,
+       until they are drawn and the message box's row with them ('rows'), as Codex's own page opens a conversation: its
+       first frame is then the page as it stays, not its header without the title, an empty log and an empty message
+       box. */
     const wholePage = engine === 'codex' && heldWelcome;
     const opening = ['tools', ...(this.worktreeMaybe && this.worktreeOf ? ['worktree'] : []), ...(this.readOnly ? ['held'] : []),
       ...(!heldWelcome && this.recent ? ['recent'] : []), ...(focusOn ? ['view'] : []), ...(wholePage ? ['rows'] : [])].join(' ');
-    /* The message box's words while it is empty and idle, as the page writes them once it runs (media/chat.js
-       placeholder): on a Codex page Codex's composer's, a follow-up's on a page that opens on messages and else a new
-       conversation's, Codex's home page's in the sidebar (media/codex-chrome.js placeholderOf). */
+    /* The message box's placeholder while it is empty and idle, as the page writes it once it runs (media/chat.js
+       placeholder). On a Codex page it is the one Codex's composer shows: a follow-up's on a page that opens on
+       messages, else a new conversation's, which in the sidebar is Codex's home page's (media/codex-chrome.js
+       placeholderOf). */
     const idleWords = engine === 'claude' ? 'Ask Claude'
       : engine === 'codex' ? codexPlaceholder({ started: heldWelcome, home: sideBar }) : `Ask ${agent}`;
     /* Each svg carries its own size and fill: drawn before chat.css applies, one without them fills the page's
@@ -1214,9 +1215,9 @@ class ChatPanel {
     /* The page is drawn before its style sheets apply, VS Code's own padding still round it, and laid out again once
        they do, its header, log and message box all moving: it stays hidden until the last of them
        (media/page-shown.css) shows it. */
-    /* A Codex page is given where the conversation's folder is (src/host/codex-chrome.js whereOf) in its HTML, so that
-       its Work locally row and its header in the sidebar are as they will stay from its first frame
-       (media/codex-chrome.js): the host's word after the page has loaded can come after the page's first frames. */
+    /* A Codex page gets the conversation's folder (src/host/codex-chrome.js whereOf) in its HTML, so that its Work
+       locally row and its header in the sidebar are as they will stay from its first frame (media/codex-chrome.js): the
+       host's message after the page has loaded can arrive after the page's first frames. */
     const cxWhere = engine === 'codex' && this.conversation ? codexWhereOf(this.conversation) : null;
     return `<!DOCTYPE html>
 <html lang="en" data-place="${place}"${engine === 'codex' ? ` data-vscode-context='{"agentTowerCodexNewChatMenu":true}'` : ''}>
@@ -2234,7 +2235,7 @@ ${files.scripts}
         if (!refs.length && !draft) return;
       }
     }
-    /* `pastes`, the words of Pasted text cards to put in the box again, as a restored tab's draft held them. */
+    /* `pastes`: the text of the Pasted text cards a restored tab's draft held, to put in the box as cards again. */
     const pastes = Array.isArray(payload.pastes) ? payload.pastes.filter((t) => typeof t === 'string' && t).slice(0, 20) : [];
     const msg = { type: 'compose', refs, draft, ...(pastes.length ? { pastes } : {}) };
     if (this.ready) this.post(msg); else this.waiting.push(msg);
@@ -2434,7 +2435,8 @@ ${files.scripts}
         /* Other names a command answers to in the / list (/checkpoint and /undo for /rewind). */
         const aliases = Array.isArray(c.aliases) ? c.aliases.filter((a) => typeof a === 'string' && /^[\w:.-]{1,64}$/.test(a)).slice(0, 8) : [];
         return { name: c.name, description: String(c.description || ''), icon: typeof c.icon === 'string' ? c.icon : '', ...(c.args === true ? { args: true } : {}), ...(c.over === true ? { over: true } : {}),
-          ...(aliases.length ? { aliases } : {}), ...(c.unlisted === true ? { unlisted: true } : {}), ...(c.filterOnly === true ? { filterOnly: true } : {}) };
+          ...(aliases.length ? { aliases } : {}), ...(c.unlisted === true ? { unlisted: true } : {}), ...(c.filterOnly === true ? { filterOnly: true } : {}),
+          ...(c.slashOnly === true ? { slashOnly: true } : {}) };
       });
     /* The agent's program's version, for the foot of the command menu (contract.js programVersion). */
     const version = String(this.read('programVersion', '') || '').trim();
@@ -3145,9 +3147,9 @@ ${files.scripts}
         codexTimeline.openPlan(this.vscode, msg.text).catch((err) => this.showError(err));
         break;
       /* A call's IN or OUT box, clicked where it shows only part of it: the whole text in an editor (src/host/open-content.js),
-         titled as the Claude Code panel's new look titles it, "Bash input", "Bash output", "Web fetch output" (partTitle),
-         in a tab labelled with the title alone, " (2)" after it while a tab of that label stays open (`named`). Every
-         page names it so. */
+         under the title the Claude Code panel's new look gives it, "Bash input", "Bash output", "Web fetch output"
+         (partTitle), in a tab labelled with the title alone, " (2)" after it while a tab of that label stays open
+         (`named`). Every page names it so. */
       case 'openToolPart': {
         const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'tool');
         const engine = this.state.engine;
@@ -3798,11 +3800,11 @@ ${files.scripts}
       const target = id || (first ? first.id : '');
       if (target) await c.steerQueued(target);
     } else if (action === 'delete') {
-      /* Delete, as on Codex's own page: the message goes and the message box is left as it is. */
+      /* Delete, as on Codex's own page: removes the message and leaves the message box as it is. */
       await c.unqueue(id);
     } else if (action === 'edit') {
-      /* Edit message, as on Codex's own page: the message comes out of the queue and its words and images go into the
-         message box, after what the box holds, so that it is sent again only when you send it. */
+      /* Edit message, as on Codex's own page: the message comes out of the queue, and its words and images go into the
+         message box after what the box holds; it is not sent until you send it again. */
       const got = await c.unqueue(id);
       if (!got) return;
       if (typeof got.text === 'string' && got.text) this.post({ type: 'compose', refs: [], draft: got.text });

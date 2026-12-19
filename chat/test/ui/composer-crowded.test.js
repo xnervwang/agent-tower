@@ -39,7 +39,7 @@ test("both sets of the narrow box's rules take a marked box as well as one 400px
 
 test('composer-fit.js marks a wide box whose row does not fit even squeezed, read with the mark off, and never a Codex page', () => {
   assert.match(SCRIPT, /const squeezes = document\.body\.dataset\.agent !== 'Codex';/);
-  assert.match(SCRIPT, /function fit\(\) \{\n\s*queued = false;\n\s*stageAt\(0, \[\]\);\n\s*if \(composer\.dataset\.fit !== undefined\) delete composer\.dataset\.fit;\n(\s*\/\*[^\n]*\*\/\n)?\s*if \(narrow\(\)\) \{ held = null; set\(\[\]\); linesAt = \{ width: composer\.clientWidth, parts: partsKey\(\) \}; set\(F\.lower\(look\)\); return; \}\n\s*set\(\[\]\);\n\s*if \(!squeezes\) return;/,
+  assert.match(SCRIPT, /function fit\(\) \{\n\s*queued = false;\n\s*fittedAt = composer\.clientWidth;\n\s*stageAt\(0, \[\]\);\n\s*if \(composer\.dataset\.fit !== undefined\) delete composer\.dataset\.fit;\n(\s*\/\*[^\n]*\*\/\n)?\s*if \(narrow\(\)\) \{ held = null; set\(\[\]\); linesAt = \{ width: composer\.clientWidth, parts: partsKey\(\) \}; set\(F\.lower\(look\)\); return; \}\n\s*set\(\[\]\);\n\s*if \(!squeezes\) return;/,
     'the mark taken off first, so the row is read on one line; a box narrow by its width needs none');
   assert.match(SCRIPT, /if \(got\.stage === 2\) \{\n\s*composer\.dataset\.fit = 'lines';\n\s*set\(F\.lower\(look\)\);/);
   /* The row fits by its parts' real right edge: a send button 0.14px past the box's edge is past it, at a device pixel

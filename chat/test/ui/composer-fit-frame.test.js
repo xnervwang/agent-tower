@@ -11,8 +11,9 @@
  * new width, as the page resizes with its tab or the side bar, is fitted in the resize event's frame: the event
  * requests an animation frame callback, which runs before that frame is laid out, while the box's ResizeObserver
  * reports the width only after the frame was laid out with the old one; the observer then fits nothing more for that
- * width. A new width the observer reports with no resize still gets its fitting on the next frame. The window step
- * narrow-row-frames reads the row on every frame on each agent's page.
+ * width. A width the observer reports that the row was not fitted at, as when the resize event comes a frame late, is
+ * fitted at once in the observer, before the frame is drawn. The window steps narrow-row-frames and cx-jumps read the
+ * row on every frame.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -98,9 +99,36 @@ test('a new width is fitted in the resize event\'s frame, and the box\'s observe
   p.resize();
   assert.equal(p.frames.length, 0, 'a resize that keeps the box\'s width asks for none either');
   p.composer.clientWidth = 300;
+  p.composer.dataset.fit = 'probe';
   p.sized();
-  assert.equal(p.frames.length, 1, 'a width the observer reports first is fitted on the next frame');
-  p.run();
+  assert.equal(p.composer.dataset.fit, undefined, 'a width the observer reports first is fitted at once, before its frame is drawn');
+  assert.equal(p.frames.length, 0, 'and not again on the next frame');
+});
+
+test('a width the box is laid out at with no fitting for it is fitted at once in the box\'s observer, before the frame is drawn', () => {
+  /* A page dragged in a side bar now and then has a new width laid out with no fitting for it on that frame, as when its
+     resize event comes a frame late: the box's observer is then the first to hear of it, after the frame was laid out
+     with the old width's steps. */
+  for (const agent of ['Claude Code', 'Codex', 'OpenCode']) {
+    const p = page(agent);
+    p.composer.clientWidth = 266;
+    p.composer.dataset.fit = 'probe';
+    p.sized();
+    assert.equal(p.composer.dataset.fit, undefined, `${agent}: fitted in the observer's callback`);
+    assert.equal(p.frames.length, 0, `${agent}: not on the next frame`);
+    p.composer.dataset.fit = 'probe';
+    p.resize();
+    assert.equal(p.frames.length, 0, `${agent}: a resize event that then comes for that width asks for no fitting of it`);
+    assert.equal(p.composer.dataset.fit, 'probe', `${agent}: and fits nothing more`);
+    p.composer.clientWidth = 228;
+    p.resize();
+    assert.equal(p.frames.length, 1, `${agent}: a width its resize event gives in time is fitted on that frame`);
+    p.run();
+    p.composer.dataset.fit = 'probe';
+    p.sized();
+    assert.equal(p.frames.length, 0, `${agent}: and the observer then fits nothing more for it`);
+    assert.equal(p.composer.dataset.fit, 'probe', `${agent}: not even at once`);
+  }
 });
 
 test('the … button\'s open menu stays open as the row is fitted again while it lists a button, and closes once it lists none', () => {

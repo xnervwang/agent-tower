@@ -82,7 +82,7 @@ const STYLES = Object.freeze([
      ink, after chat.css, whose rules for the box's text and height it replaces. */
   ['media', 'claude-failed-out.css'],
   /* Show less under a command's whole output on any agent's page, after chat.css, claude-out-fold.css and
-     claude-out-tail.css, whose rules for the box's button it sets again for that button. */
+     claude-out-tail.css, whose rules for the box's button it overrides. */
   ['media', 'claude-out-less.css'],
   /* How a call ended and the arrow that folds its change, after claude-row-look.css, whose pill it keeps and whose
      arrows of such a row it replaces. */
@@ -95,7 +95,7 @@ const STYLES = Object.freeze([
   ['media', 'claude-review-offer.css'],
   ['media', 'signin-page.css'],
   ['media', 'claude-signin.css'],
-  /* Codex's sign-in page over a new Codex conversation's page in a tab (media/codex-signin.js). */
+  /* Codex's sign-in page, over the page of a new conversation in a tab (media/codex-signin.js). */
   ['media', 'codex-signin.css'],
   ['media', 'send-blocked.css'],
   ['media', 'resume-failed.css'],
@@ -329,6 +329,8 @@ const STYLES = Object.freeze([
   /* A call auto mode refused: its dot, Blocked and "Auto mode:" (chat.js fill). After chat.css and
      claude-call-heads.css, because for these calls it replaces their rules for a failed call's dot and output. */
   ['media', 'claude-call-says.css'],
+  /* That sentence's look in the call's box (claude-refusal-words.js). */
+  ['media', 'claude-refusal-words.css'],
   /* The line a git command's warnings about line endings fold into over its output, after chat.css and
      claude-call-marks.css, whose .out-more and .out-open it takes. */
   ['media', 'claude-out-hints.css'],
@@ -491,6 +493,9 @@ const SCRIPTS = Object.freeze([
   /* The words a Claude Code page's rows end in where the panel words them by what the program says of the call (Not
      applied, Failed, a command's exit code), before chat.js, which reads it as window.ClaudeEndWords. */
   ['media', 'claude-end-words.js'],
+  /* The sentence a Claude Code page writes in the box of a call the settings, a hook, a mode or auto mode turned down,
+     before chat.js, which reads it as window.ClaudeRefusalWords. */
+  ['media', 'claude-refusal-words.js'],
   ['media', 'claude-shell-failure.js'],
   ['media', 'claude-tool-notes.js'],
   ['media', 'tool-file-row.js'],
@@ -630,7 +635,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-out-tail.js'],
   /* What a failed command printed, line by line, which chat.js draws its box with. */
   ['media', 'claude-failed-out.js'],
-  /* Show less under a command's whole output on any agent's page, which chat.js folds the box again with. */
+  /* Show less under a command's whole output on any agent's page; chat.js folds the box again with it. */
   ['media', 'claude-out-less.js'],
   /* Whether a shell call's command takes one row of its box, which chat.js marks the box's command with. */
   ['media', 'claude-shell-box.js'],

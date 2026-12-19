@@ -36,9 +36,9 @@
  *              waiting for a later pass; the fourth notice is the last. A row's schedule ends once something wakes the
  *              conversation, the row stops waiting outside, or it is no longer the same row (number and title)
  *   limit      it and another conversation sent each other as many messages in ten minutes as Agent Tower allows, and
- *              the next one was refused (src/messages.js limitNotices, the first refusal of the pair in that time): the
- *              lead of either, each refusal record once, while it is less than LIMIT_FRESH_MS old; a supervisor that
- *              leads both is told once
+ *              the next one was refused, the pair's first refusal in that time (src/messages.js limitNotices): the
+ *              lead of either conversation is told of each refusal record once, while the record is less than
+ *              LIMIT_FRESH_MS old; a supervisor that leads both is told once
  *
  * A change of state counts once it has held for STABLE_MS, since a queued or relayed message starts the next turn right
  * away. A turn that starts and ends between two passes is never seen working: a newer `endedAt` than the last pass had,
@@ -68,7 +68,7 @@
  *   actsFor(key)       whether this place sends supervisor `key`'s notices
  *   started(key)       { s, at }: the supervisor whose message reached the conversation last and when, or ''
  *   send(key, text)    -> Promise<boolean>: the notice reached the supervisor
- *   limits()           optional: the refusal records of the pairs of conversations at their limit of messages, as
+ *   limits()           optional: the refusal records of conversation pairs at their message limit, as
  *                      src/messages.js limitNotices gives them, [{ id, a, b, at, n, until, from, titles }], the keys
  *                      as src/messages.js names conversations
  *   now(), log(line)
@@ -110,7 +110,7 @@ const UNWATCHED_IDLE_MS = 30 * 60000;
 const UNWATCHED_AGAIN_MS = Object.freeze([60, 120, 240].map((m) => m * 60000));
 const MAX_WAIT_ROWS = 5;
 const MAX_WAIT_NOTE = 300;
-/* How long after a pair's refusal its leads are still told of it: the ten minutes its refusal record is kept. */
+/* How long the leads are still told of a pair's refusal: the ten minutes its refusal record is kept. */
 const LIMIT_FRESH_MS = 10 * 60000;
 const STATE_WORDS = { working: 'working', background: 'its turn ended; background work runs', waiting: 'waiting for the user', stopped: 'idle' };
 
@@ -346,8 +346,8 @@ function create(deps) {
       const mine = toldOf(s);
       const waited = waitedOn(plan(s), t[s].manages, t[s].names || {});
       const out = [];
-      /* Pairs at their limit of messages, each refusal record once, to the lead of either; the record is marked told
-         once the notice is sent. */
+      /* The lead of either conversation of a pair at its message limit is told of each refusal record once; the record
+         is marked told once the notice is sent. */
       for (const [id, v] of Object.entries(mine.limits)) if (!(at - Number(v) < LIMIT_FRESH_MS)) { delete mine.limits[id]; saveTold(s); }
       for (const l of limits) {
         const raw = [l.a, l.b], ids = raw.map((k) => keys.managedId(k));

@@ -1384,7 +1384,9 @@
        another field then (nudgeTakesFocus). Approve for me puts the conversation in that mode; Keep manual approvals
        tells the host, which keeps it for every conversation, and the suggestion is not shown again; either one puts the
        message box back. Its row in the log takes no room. The card is the latest suggestion's, and none shows once that
-       one is chosen or while the conversation is in Approve for me mode. */
+       one is chosen, once the engine takes it back (its row marked `withdrawn`: answered here or in another page, or
+       withdrawn as the conversation goes on in another app-server), which a page drawn again from the log reads too,
+       or while the conversation is in Approve for me mode. */
     let nudgeOff = false;
     let mode = '';
     const nudges = new Set();
@@ -1480,12 +1482,15 @@
     function paintNudgeCard() {
       let latest = null;
       for (const e of nudges) if (!e.buffering && !letGo(e)) latest = e;
-      const show = latest && !latest.cxChoice && !nudgeOff && mode !== 'auto-review' ? latest : null;
+      const show = latest && !latest.cxChoice && !(latest.item && latest.item.withdrawn === true) && !nudgeOff && mode !== 'auto-review' ? latest : null;
       const was = nudgeShown;
+      /* A card taken away while it has the focus gives it to the message box it gave its place back to. */
+      const held = !!was && was !== show && typeof document !== 'undefined' && typeof was.card.contains === 'function' && was.card.contains(document.activeElement);
       if (was && was !== show) was.card.remove();
       if (show && show !== was) deps.dock.insertBefore(show.card, deps.form);
       nudgeShown = show;
       paintForm();
+      if (held) deps.input.focus();
       /* The rail measured again once the card comes or goes: with no room for it over the card, the bottom bar leaves
          its column, as for a request in the box's place. */
       if (railOver && show !== was) for (const e of [was, show]) if (e) railOver.request(e.rail || (e.rail = { el: e.card }));

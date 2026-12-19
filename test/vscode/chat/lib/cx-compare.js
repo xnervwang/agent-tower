@@ -8,9 +8,10 @@
  * official extension openai.chatgpt, installed into the run's profile at OFFICIAL) and in Agent Tower's Codex page,
  * each in an editor tab of the same width, with a picture of each at the start and at each place a case names.
  *
- * The step cx-compare runs only when AGENT_TOWER_CHAT_UI_STEPS names it: run.js then installs OFFICIAL beside Agent
- * Tower and calls prepare() before the window starts, which writes the run's CODEX_HOME. A run of every step leaves it
- * out, saying so, since it needs the official extension from the marketplace.
+ * The cases are shared between two steps (PARTS), cx-compare and cx-compare-work-items, each run(t, step) for its own.
+ * Either runs only when AGENT_TOWER_CHAT_UI_STEPS names it: run.js then installs OFFICIAL beside Agent Tower and calls
+ * prepare() before the window starts, which writes the run's CODEX_HOME with the cases of both. A run of every step
+ * leaves them out, saying so, since they need the official extension from the marketplace.
  *
  * A case is a made-up conversation, written by a module of test/vscode/chat/compare/ (every .js file there; each
  * exports cases({ cwd, now }) returning a list of cases):
@@ -49,6 +50,10 @@ const { until } = require('./window');
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const CASES = path.join(ROOT, 'test', 'vscode', 'chat', 'compare');
 const STEP = 'cx-compare';
+/* The two steps the cases are shared between, each the modules of compare/ whose cases it pictures, so that a run on a
+   slower machine can give each its own window: cx-compare the conversations as written (jumps, row-fold, user-side),
+   cx-compare-work-items the work items, most of them with a turn run on the model stand-in. */
+const PARTS = Object.freeze({ [STEP]: (mod) => mod !== 'work-items', 'cx-compare-work-items': (mod) => mod === 'work-items' });
 /* The official Codex extension the comparisons run against; AGENT_TOWER_CHAT_CODEX_OFFICIAL names another (an
    id@version, or a .vsix). */
 const OFFICIAL = 'openai.chatgpt@26.1215.22330';
@@ -59,8 +64,8 @@ const PROVIDER = 'compare';
 const OPEN_MS = 90000;
 
 const official = () => (process.env.AGENT_TOWER_CHAT_CODEX_OFFICIAL || '').trim() || OFFICIAL;
-/* Whether this run takes the step: only when the steps were picked and it is one of them. */
-const wanted = (picked) => !!picked && picked.has(STEP);
+/* Whether this run takes either step: only when the steps were picked and one of them is. */
+const wanted = (picked) => !!picked && Object.keys(PARTS).some((p) => picked.has(p));
 
 /* Every UUID in a rollout's text: the conversation's, its turns' and its items'. Agent Tower's copy has each of them
    changed by towerId(), so that the two copies share no id. */
@@ -551,12 +556,91 @@ function blank(img, box) {
   return true;
 }
 
-/* The pixels of the part `box` of decoded picture `img`, as one Buffer. */
-function areaOf(img, box) {
+/* The pixels of the part `box` of decoded picture `img`, as one Buffer, with each of the boxes `holes` in it left out
+   (its pixels zero). */
+function areaOf(img, box, holes = []) {
   const x0 = Math.max(0, Math.floor(box.x)), y0 = Math.max(0, Math.floor(box.y)), x1 = Math.min(img.width, Math.floor(box.x + box.width)), y1 = Math.min(img.height, Math.floor(box.y + box.height));
   const rows = [];
   for (let y = y0; y < y1; y++) rows.push(img.data.subarray((y * img.width + x0) * 4, (y * img.width + x1) * 4));
-  return Buffer.concat(rows);
+  const out = Buffer.concat(rows);
+  const w = Math.max(0, x1 - x0);
+  for (const h of holes) {
+    const hx0 = Math.max(x0, Math.floor(h.x)), hy0 = Math.max(y0, Math.floor(h.y));
+    const hx1 = Math.min(x1, Math.ceil(h.x + h.width)), hy1 = Math.min(y1, Math.ceil(h.y + h.height));
+    for (let y = hy0; y < hy1 && hx1 > hx0; y++) out.fill(0, ((y - y0) * w + hx0 - x0) * 4, ((y - y0) * w + hx1 - x0) * 4);
+  }
+  return out;
+}
+
+/* The smallest box round the pixels that differ within `box` between decoded pictures `a` and `b`, those in the boxes
+   `holes` left out, or null. */
+function differ(a, b, box, holes = []) {
+  const x0 = Math.max(0, Math.floor(box.x)), y0 = Math.max(0, Math.floor(box.y));
+  const x1 = Math.min(a.width, b.width, Math.floor(box.x + box.width)), y1 = Math.min(a.height, b.height, Math.floor(box.y + box.height));
+  let l = Infinity, t = Infinity, r = -1, d = -1;
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
+      const i = (y * a.width + x) * 4, j = (y * b.width + x) * 4;
+      if (a.data[i] === b.data[j] && a.data[i + 1] === b.data[j + 1] && a.data[i + 2] === b.data[j + 2]) continue;
+      if (holes.some((h) => x >= h.x && x < h.x + h.width && y >= h.y && y < h.y + h.height)) continue;
+      l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); d = y;
+    }
+  }
+  return r < 0 ? null : { x: l, y: t, width: r - l + 1, height: d - t + 1 };
+}
+
+/*
+ * In a page: the boxes in the page ({ x, y, width, height, what }) of what runs an animation with no end, as a spinner
+ * turns, a running call's dot pulses or a shimmer runs over a running turn's words. An animation of an element's
+ * ::before or ::after placed absolutely in it at a size in pixels is the box of that alone, the element's box
+ * otherwise. An animation that ends (a row fading in, a fold opening) is not one of them: the picture waits for it.
+ */
+const MOVING = () => {
+  const out = [];
+  const done = [];
+  for (const a of typeof document.getAnimations === 'function' ? document.getAnimations() : []) {
+    const e = a.effect && a.effect.target;
+    const pseudo = (a.effect && a.effect.pseudoElement) || '';
+    const timing = a.effect && typeof a.effect.getComputedTiming === 'function' ? a.effect.getComputedTiming() : null;
+    if (a.playState !== 'running' || !timing || timing.endTime !== Infinity) continue;
+    if (!e || typeof e.getBoundingClientRect !== 'function' || !e.getClientRects().length) continue;
+    if (done.some(([x, p]) => x === e && p === pseudo)) continue;
+    done.push([e, pseudo]);
+    const r = e.getBoundingClientRect();
+    let box = { x: r.left, y: r.top, width: r.width, height: r.height };
+    if (pseudo) {
+      const cs = getComputedStyle(e, pseudo);
+      const [l, t, w, h] = [cs.left, cs.top, cs.width, cs.height].map((v) => (/^-?[\d.]+px$/.test(v) ? parseFloat(v) : NaN));
+      if (cs.position === 'absolute' && getComputedStyle(e).position !== 'static' && [l, t, w, h].every(Number.isFinite)) {
+        box = { x: r.left + e.clientLeft + l, y: r.top + e.clientTop + t, width: w, height: h };
+      }
+    }
+    const cls = String((e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className) || '').trim();
+    out.push({ ...box, what: `${a.animationName || 'animation'}${pseudo} on ${e.tagName.toLowerCase()}${cls ? `.${cls.split(/\s+/).slice(0, 3).join('.')}` : ''}` });
+  }
+  return out;
+};
+
+/* The boxes in the window, 2 pixels wider all round, of what keeps moving in `frame` (MOVING), each with what it is:
+   [{ x, y, width, height, what }]. A page in a webview is placed in the window by its frame's element. */
+async function movingIn(frame) {
+  const found = frame ? await frame.evaluate(MOVING).catch(() => []) : [];
+  if (!found.length) return [];
+  const at = await frame.frameElement().then((h) => h.boundingBox()).catch(() => null);
+  const dx = at ? at.x : 0, dy = at ? at.y : 0;
+  return found.map((b) => ({ x: dx + b.x - 2, y: dy + b.y - 2, width: b.width + 4, height: b.height + 4, what: b.what }));
+}
+const boxWords = (b) => `${Math.round(b.x)},${Math.round(b.y)} ${Math.round(b.width)}x${Math.round(b.height)}`;
+/* The boxes `holes` of one and the same thing (`what`) joined into one, the smallest box round them all. */
+function joined(holes) {
+  const by = new Map();
+  for (const h of holes) {
+    const was = by.get(h.what);
+    if (!was) { by.set(h.what, { ...h }); continue; }
+    const x = Math.min(was.x, h.x), y = Math.min(was.y, h.y);
+    Object.assign(was, { x, y, width: Math.max(was.x + was.width, h.x + h.width) - x, height: Math.max(was.y + was.height, h.y + h.height) - y });
+  }
+  return [...by.values()];
 }
 
 /* A picture of the editor area to `file` (of the whole window when the part cannot be cut out), the whole window
@@ -570,20 +654,26 @@ async function picture(t, file, frame) {
   const full = file.replace(/\.png$/, '-window.png');
   /* VS Code can paint a webview's page some time after the page has it: the editor area is one colour, or still shows
      what the tab showed before. The picture is taken again until two in a row show the editor area the same and not
-     one colour, for up to 20 s. */
+     one colour, for up to 20 s. What keeps moving in `frame` as long as it is on screen (movingIn; Codex's page turns a
+     spinner in its header while any of its conversations has a turn running, one waiting for an approval too) is left
+     out of that comparison, those boxes and nothing else, so that a page otherwise at rest is pictured at once. */
   const box = await page.$(EDITOR).then((h) => h && h.boundingBox()).catch(() => null);
-  let last = null, buf = null;
+  let last = null, buf = null, left = [], moved = null;
   const steady = await until(async () => {
     buf = await page.screenshot();
     if (!box) return true;
     const img = pixels.decode(buf);
-    const now = blank(img, box) ? null : areaOf(img, box);
-    const same = !!now && !!last && now.equals(last);
+    const now = blank(img, box) ? null : { img, holes: await movingIn(frame) };
+    const holes = now && last ? [...now.holes, ...last.holes] : [];
+    const same = !!now && !!last && areaOf(now.img, box, holes).equals(areaOf(last.img, box, holes));
+    if (now && last && !same) moved = differ(now.img, last.img, box, holes);
+    if (same) left = holes;
     last = now;
     return same;
   }, 20000, 400);
   fs.writeFileSync(full, buf || await page.screenshot());
-  if (!steady) console.log(`  note  cx-compare: ${path.basename(file)}: the editor area did not hold still, or stayed one colour`);
+  if (!steady) console.log(`  note  cx-compare: ${path.basename(file)}: the editor area did not hold still${moved ? ` (the last two pictures differ within ${boxWords(moved)})` : ''}, or stayed one colour`);
+  else if (left.length) console.log(`  note  cx-compare: ${path.basename(file)}: held still but for what keeps moving: ${joined(left).map((h) => `${h.what} at ${boxWords(h)}`).join('; ')}`);
   const el = await page.$(EDITOR);
   const cut = el ? await shotPlace.cutPart(page, el, file, { full }) : { image: null };
   if (!cut.image) fs.copyFileSync(full, file);
@@ -865,30 +955,37 @@ async function recentMarks(t) {
   await close(t);
 }
 
-async function run(t) {
+/* `part` the step (PARTS) whose cases it pictures. */
+async function run(t, part = STEP) {
   const { check, shot, out, prepared } = t;
   if (!prepared) {
-    console.log(`  note  cx-compare is taken only when AGENT_TOWER_CHAT_UI_STEPS names it, since it installs ${official()} from the marketplace`);
+    console.log(`  note  ${part} is taken only when AGENT_TOWER_CHAT_UI_STEPS names it, since it installs ${official()} from the marketplace`);
     return;
   }
   const installed = await t.call('const e = vscode.extensions.getExtension("openai.chatgpt"); return e ? e.packageJSON.version : "";').catch(() => '');
   if (!check(!!installed, `Codex's own extension is installed beside Agent Tower for the comparisons (${official()})`, installed)) return;
-  console.log(`  note  cx-compare: Codex's own extension ${installed}`);
+  console.log(`  note  ${part}: Codex's own extension ${installed}`);
   const index = { official: installed, cases: [] };
-  for (const c of prepared.cases) {
+  /* index.json lists the cases of both steps: what the other step wrote there stays. */
+  const indexFile = path.join(out, 'compare', 'index.json');
+  let others = [];
+  try { others = JSON.parse(fs.readFileSync(indexFile, 'utf8')).cases.filter((g) => !PARTS[part](String(g.case).split('/')[0])); } catch (_) { /* none yet */ }
+  for (const c of prepared.cases.filter((x) => PARTS[part](x.module))) {
     const dir = path.join(out, 'compare', c.module, c.name);
     const got = await pair(t, c, dir);
     index.cases.push(got);
     for (const m of got.missing) console.log(`  note  cx-compare ${c.key}: ${m}`);
     console.log(`  note  cx-compare ${c.key}: ${dir}`);
-    fs.writeFileSync(path.join(out, 'compare', 'index.json'), JSON.stringify({ ...index, model: prepared.model.seen }, null, 2));
+    fs.mkdirSync(path.dirname(indexFile), { recursive: true });
+    fs.writeFileSync(indexFile, JSON.stringify({ ...index, cases: [...others, ...index.cases], model: prepared.model.seen }, null, 2));
   }
   const both = index.cases.filter((g) => g.official.start && g.tower.start).length;
-  check(both === index.cases.length, `each case shows in both Codex's own page and Agent Tower's (${both} of ${index.cases.length})`,
+  check(both === index.cases.length, `${part}: each case shows in both Codex's own page and Agent Tower's (${both} of ${index.cases.length})`,
     index.cases.filter((g) => g.missing.length).map((g) => ({ case: g.case, missing: g.missing })));
+  const last = 'The editor area after the last comparison closed its tabs: no editor open, the window otherwise as the step found it.';
+  if (part !== STEP) { await shot('cx-compare-work-items-last', { features: ['codex compare'], part: EDITOR, expect: last }); return; }
   await recentMarks(t);
-  await shot('cx-compare-last', { features: ['codex compare'], part: EDITOR,
-    expect: 'The editor area after the last comparison closed its tabs: no editor open, the window otherwise as the step found it.' });
+  await shot('cx-compare-last', { features: ['codex compare'], part: EDITOR, expect: last });
 }
 
-module.exports = { run, prepare, wanted, official, towerId, casesOf, startModel, writeConfig, joinTables, openOfficial, openTower, scrollToText, picture, close, settled, dismissDialogs, STEP, OFFICIAL };
+module.exports = { run, prepare, wanted, official, towerId, casesOf, startModel, writeConfig, joinTables, openOfficial, openTower, scrollToText, picture, close, settled, dismissDialogs, areaOf, differ, MOVING, STEP, PARTS, OFFICIAL };

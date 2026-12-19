@@ -231,8 +231,8 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       '/feedback, and /bug on a row of its own, are offered while the program accepts reports, and they take the words typed after them');
       eq([host({ conv: { ...conv, feedback: () => ({ ...field, offered: false }) } }).x.runs('feedback'), host({ conv: { ...conv, feedback: () => null } }).x.runs('bug'),
         host({ conv: { ...conv, feedback: () => ({ ...field, offered: false, turnedOff: true, productDisabled: true }) } }).x.runs('feedback'),
-        host({ conv: { feedback: () => field } }).x.runs('feedback')], [true, true, false, false],
-        'offered while the program refuses reports and before it says, as the panel lists Report a problem; not once a turn said the organization refuses feedback, or without the call');
+        host({ conv: { feedback: () => field } }).x.runs('feedback')], [true, true, true, false],
+        'offered while the program refuses reports, before it says and once a turn said the organization refuses feedback, as the panel keeps /feedback and /bug; not without the call');
       eq(h.x.run('bug', '  the diff stays empty '), true, '/bug runs here');
       eq(h.of('claudeOpenDialog'), [{ kind: 'feedback', report: 'the diff stays empty', feedback: field }], 'it opens the page\'s feedback box with the words typed after it, and the box\'s words');
       h.x.onMessage({ type: 'claudeDialog', kind: 'feedback', seq: 4 });

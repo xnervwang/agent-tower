@@ -98,7 +98,8 @@ test('a failed Bash call says its exit code where its first line names it, else 
   assert.equal(CEW.leadCode('Bash', LINT), null, 'a code on its last line is not read');
   assert.equal(CEW.leadCode('Bash', 'Error: Exit code 1\nmore'), null, 'nor one after other words');
   assert.equal(CEW.leadCode('Bash', 'Exit code 0\nx'), null);
-  assert.equal(CEW.leadCode('PowerShell', 'Exit code 2\nx'), null, 'only a Bash call\'s');
+  assert.equal(CEW.leadCode('PowerShell', 'Exit code 2\nx'), 2, 'a PowerShell call\'s too');
+  assert.equal(CEW.leadCode('Read', 'Exit code 2\nx'), null, 'only a command\'s');
   assert.equal(P.exitCode('Bash', LINT), 1, 'which the page reads as before on other pages');
   const failed = (result, over = {}) => CEW.shellFailed({ kind: 'tool', name: 'Bash', state: 'error', result, ...over }, CEW.leadCode('Bash', result), EFAIL.ownError);
   assert.equal(failed(LINT), 'Failed');
@@ -108,7 +109,10 @@ test('a failed Bash call says its exit code where its first line names it, else 
   assert.equal(failed('Error: x', { autoBlock: 'risky' }), '', 'nor one auto mode refused');
   assert.equal(failed('Error: x', { refusedBy: 'hook' }), '', 'nor one a hook refused');
   assert.equal(failed('Error: x', { name: 'Read' }), '', 'only a Bash call\'s');
-  const code = (agent, result) => pageValue('const shown = code != null', agent, { code: P.exitCode('Bash', result), given: null, item: { name: 'Bash', result }, CEW: pageValue('const CEW = AGENT', agent) });
+  const code = (agent, result) => {
+    const C = pageValue('const CEW = AGENT', agent);
+    return pageValue('const shown = killedByStop', agent, { code: P.exitCode('Bash', result), given: null, killedByStop: false, lead: C ? C.leadCode('Bash', result) : null, CEW: C });
+  };
   assert.deepEqual(['Claude Code', 'OpenCode', 'Codex'].map((a) => code(a, LINT)), [null, 1, 1], 'on a Claude Code page only');
   assert.deepEqual(['Claude Code', 'OpenCode'].map((a) => code(a, 'Exit code 3\nx')), [3, 3]);
   assert.match(PAGE, /entry\.exitKept = code != null && shown == null;/);

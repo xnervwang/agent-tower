@@ -531,16 +531,26 @@
 
   /*
    * What a folded aside says on its one line, as Codex Plus folded a hook's feedback and a notice: a notice as its
-   * sender ("Agent Tower notice: ", "Supervisor notice from Agent Tower: ", "Codex Plus notice: " for one Codex Plus
-   * left in the conversation) and its lines, a hook's feedback its lines alone, each line without a list's mark, the
-   * empty ones left out, the sessions' keys in brackets taken out, joined by " · ". Every notice is folded the same
-   * way, so that two kinds of them do not look different on one page. null for an aside folded otherwise.
+   * sender ("Agent Tower notice: ", "Codex Plus notice: " for one Codex Plus left in the conversation) and its lines, a
+   * hook's feedback its lines alone, each line without a list's mark, the empty ones left out, the sessions' keys in
+   * brackets taken out, joined by " · ". Every notice of these is folded the same way, so that two kinds of them do not
+   * look different on one page. null for an aside folded otherwise, and for Agent Tower's notice to a supervisor
+   * (towerNotice), which every agent's page draws as another conversation's message is drawn.
    */
   const NOTICE_LABEL = 'Agent Tower notice';
   const NOTICE_LABELS = /^(?:Agent Tower notice|Codex Plus notice|(?:Supervisor|Steward) notice from .+)$/;
   const SESSION_KEY = /\s\((?:codex:|opencode(?:-plus)?:|claude:)?(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)\)/g;
+  /* Whether chat.js draws `item` as Agent Tower's notice to a supervisor (its fillAside, by ChatPage.TOWER_NOTICE): a
+     line of the program's with that label. The tests require chat.js; the page loads it after this file, so it is read
+     when an aside is drawn. */
+  function towerNotice(item) {
+    const P = typeof module === 'object' && module.exports ? require('./chat.js')
+      : typeof self !== 'undefined' && self.ChatPage ? self.ChatPage : null;
+    return !!item && item.system === true && !!P && P.TOWER_NOTICE instanceof RegExp && P.TOWER_NOTICE.test(String(item.label || ''));
+  }
   function asideFold(item) {
     const label = String((item && item.label) || '');
+    if (towerNotice(item)) return null;
     const notice = NOTICE_LABELS.test(label);
     if (label !== 'Hook feedback' && !notice) return null;
     const kept = String((item && item.text) || '').replace(SESSION_KEY, '').split(/\r?\n/).map((l) => l.trim().replace(/^[-*]\s+/, '')).filter(Boolean);
@@ -2186,13 +2196,14 @@
     /* Codex's page shows one request at a time, in the message box's place: a question of Codex's own (chat.js's ccAsk
        card) first, then an approval, then an MCP server's form (or the settings suggestion), the latest of each in the
        current turn, since the view model ends a turn's requests when the next turn starts. One this page has answered
-       stays until the view model records the answer. The requests not shown are kept out of the page until their turn:
-       an approval is hidden while its call's row stays in the log; a question is hidden while its Question row stays in
-       the log; a form keeps its line in the log (cx-form-queued). chat.js leaves a form's card in the log, so this page
-       moves the one shown into the dock itself, under Work locally and right over the box, which codex-timeline.css
-       hides except for its line of buttons. The form's place in the log is kept (cxSlot) for its line, and the card
-       goes back there once it no longer waits (undockSettings). Cards this page docks get the same docked mark as
-       chat.js's own, so that redrawing the log takes them out of the dock. */
+       stays until the view model records the answer, but for an approval chat.js puts away as it is answered (one whose
+       call has a row of its own), whose place the next one takes at once. The requests not shown are kept out of the
+       page until their turn: an approval is hidden while its call's row stays in the log; a question is hidden while
+       its Question row stays in the log; a form keeps its line in the log (cx-form-queued). chat.js leaves a form's
+       card in the log, so this page moves the one shown into the dock itself, under Work locally and right over the
+       box, which codex-timeline.css hides except for its line of buttons. The form's place in the log is kept (cxSlot)
+       for its line, and the card goes back there once it no longer waits (undockSettings). Cards this page docks get
+       the same docked mark as chat.js's own, so that redrawing the log takes them out of the dock. */
     const dockables = new Set();
     /* Approvals and Codex's own questions that are waiting (paintRequest), kept for settleForms. */
     const asking = new Set();

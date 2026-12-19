@@ -75,13 +75,13 @@
  * to its least width again before each next one, as the panel counts its chip at its least width at fit stage 1; else
  * the narrow box's lines (#composer data-fit="lines", to which chat.css's rules for the narrow box answer too), with
  * the steps above. Each is read from stage 0, with no mark, each time. The parts fit where none of them but the
- * squeezed pill is cut short and the last ends inside the row, to the fraction of a pixel. A box wider than the width at
- * which the row last took those lines, with the same parts, keeps them until it is LINES_SLACK pixels wider than that,
- * as the narrow box's lines are kept until the box is that much wider than 400 pixels: dragged to and fro over the width
- * where the row fits on one line, it changes its lines once each way rather than back and forth (stays()). A file's pill, unlike a
- * selection's, fits only with its name whole: a row that would cut it short to stay squeezed onto one line goes on to
- * the next squeeze, and to the narrow box's lines, where the pill has a line of its own (chat.css). A Codex page keeps
- * Codex's footer and is never marked (codex-chrome.css).
+ * squeezed pill is cut short and the last ends inside the row, to the fraction of a pixel. A box wider than the width
+ * at which the row last took those lines, with the same parts, keeps them until it is LINES_SLACK pixels wider than
+ * that, as the narrow box's lines are kept until the box is that much wider than 400 pixels: dragged to and fro over
+ * the width where the row fits on one line, it changes its lines once each way rather than back and forth (stays()). A
+ * file's pill, unlike a selection's, fits only with its name whole: a row that would cut it short to stay squeezed onto
+ * one line goes on to the next squeeze, and to the narrow box's lines, where the pill has a line of its own (chat.css).
+ * A Codex page keeps Codex's footer and is never marked (codex-chrome.css).
  *
  * The logic that needs no DOM is exported for the tests (require) and is window.ComposerFit in the page.
  */
@@ -101,12 +101,12 @@
    * the one picked is taken already. `m`: { off, modeCut, modeShown, font, warm, readings, room, roomNoWord, wordCut }:
    * `off` while the send button is not on the buttons' line; `modeCut` and `modeShown` the pixels of the mode's words
    * cut and still shown, `font` the mode's font size; `warm` while the cache's watch shows its minutes; `readings` the
-   * room the ring and the watch take on the buttons' line; `room` what the model's line has left, the pill's width
-   * over 7em counted as room, and `roomNoWord` that with the pill's last word left out; `wordCut` while the pill's
-   * words are cut short, or while it has a line of its own and would fit after the model's name without its last word
-   * (a Claude Code or OpenCode page); on a Claude Code page, `agents` the room the agent map's pill takes on the
-   * buttons' line (0 once it went up), `em8` 8em of its words' size, `rest` while it still says words after its
-   * count, and `restWidth` the room those words take; `icons` how many of this extension's own buttons are still on the buttons' line, and
+   * room the ring and the watch take on the buttons' line; `room` what the model's line has left, the pill's width over
+   * 7em counted as room, and `roomNoWord` that with the pill's last word left out; `wordCut` while the pill's words are
+   * cut short, or while it has a line of its own and would fit after the model's name without its last word (a Claude
+   * Code or OpenCode page); on a Claude Code page, `agents` the room the agent map's pill takes on the buttons' line (0
+   * once it went up), `em8` 8em of its words' size, `rest` while it still says words after its count, and `restWidth`
+   * the room those words take; `icons` how many of this extension's own buttons are still on the buttons' line, and
    * `whole` where the mode keeps its words whole (a Claude Code or OpenCode page): there its words cut at all take
    * those buttons up and then the / button, where elsewhere only the mode cut by more than it shows takes the / button.
    * `spare` the room left on the line a part going up ends, the topmost over the buttons', the selection pill's, the
@@ -216,14 +216,14 @@
     return rank(a) > rank(b);
   }
 
-  /* How much wider than the width at which the row last needed the narrow box's lines a box with the same parts has to
-     be before it leaves them. */
+  /* How long a box with the same parts keeps the narrow box's lines as it widens: until it is this many pixels wider
+     than the width at which the row last needed them. */
   const LINES_SLACK = 16;
   /*
-   * Whether a box `width` wide, whose row's parts are `parts` (rowKey without the width) and which fits on one line,
-   * keeps the narrow box's lines: `last` is { width, parts }, the width at which the row last needed them with the parts
-   * it had then, or null once it has left them. Only a box wider than that, by less than LINES_SLACK, keeps them; one no
-   * wider, which fits on one line all the same, takes it.
+   * Whether a box `width` wide that fits on one line keeps the narrow box's lines. `parts` are its row's parts (rowKey
+   * without the width); `last` is { width, parts }, the width at which the row last needed the lines and its parts then,
+   * or null once it has left them. Only a box wider than that by less than LINES_SLACK keeps them; one no wider, which
+   * fits on one line all the same, takes it.
    */
   function stays(last, width, parts) {
     return !!last && last.parts === parts && width > last.width && width < last.width + LINES_SLACK;
@@ -251,7 +251,7 @@
   const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
   /* A Claude Code or OpenCode page keeps the mode's words whole (next()), its own buttons going up first. */
   const whole = document.body.dataset.agent !== 'Codex';
-  /* This extension's own buttons on the buttons' line, the panel's footer having none of them, in the row's order. */
+  /* This extension's own buttons on the buttons' line, in the row's order; the panel's footer has none of them. */
   const OWN = Object.freeze(['historyBtn', 'infoBtn', 'focusBtn', 'sound']);
   const own = () => OWN.map((id) => document.getElementById(id)).filter((e) => e && e.parentElement === tools);
   const mark = (e, name, on) => { if (on) { if (!e.hasAttribute(name)) e.setAttribute(name, ''); } else if (e.hasAttribute(name)) e.removeAttribute(name); };
@@ -512,7 +512,7 @@
       spare = edge - last;
     }
     /* On a Claude Code or OpenCode page, a selection's pill that has a line of its own (chat.css keeps its words whole
-       there) and would sit after the model's name without its last word, its margins and the gap before it counted. */
+       there) and would sit after the model's name without its last word, counting its margins and the gap before it. */
     let wordUp = false;
     if (whole && shown(model) && shown(pill) && shown(word)) {
       const mb = model.getBoundingClientRect(), pb = pill.getBoundingClientRect();
@@ -608,11 +608,14 @@
   /* The width at which the row last needed the narrow box's lines, in the narrow box or as a wider box's fit, with its
      parts then (F.stays). */
   let linesAt = null;
+  /* The box's width the row was last fitted at. */
+  let fittedAt = -1;
   function fit() {
     queued = false;
+    fittedAt = composer.clientWidth;
     stageAt(0, []);
     if (composer.dataset.fit !== undefined) delete composer.dataset.fit;
-    /* The parts read with no step taken, as a wider box reads them. */
+    /* Reads the parts with no step taken, as for a wider box. */
     if (narrow()) { held = null; set([]); linesAt = { width: composer.clientWidth, parts: partsKey() }; set(F.lower(look)); return; }
     set([]);
     if (!squeezes) return;
@@ -630,9 +633,17 @@
       set(F.lower(look));
     }
   }
+  /* On a Codex page the box is out of the page while an approval takes its place (codex-chrome.css): of no width, its
+     row is not fitted meanwhile, which would leave it fitted for no room at all and drawn so for a frame as the box
+     comes back. It keeps its steps, right again as it comes back at the same width; a change it missed meanwhile
+     (`missed`) is fitted as it comes back, before that frame is drawn. */
+  const outOfPage = () => !!document.body && document.body.dataset.agent === 'Codex' && composer.getClientRects().length === 0;
+  let missed = false;
   /* Fits the row starting with the pill off the model's line, then, on a Codex page in the narrow box, raises the pill
      where that line has room for it. */
   function fitRow() {
+    if (outOfPage()) { queued = false; missed = true; return; }
+    missed = false;
     const box = !!map && narrow();
     if (map) mapUp(false);
     if (box) { mapOff(false); turnOff(false); }
@@ -643,8 +654,8 @@
   /* Each of the row's parts as it comes: a style can make one wider or narrower while the box keeps its width and the
      row's DOM stays as it was, as a theme or the editor's font does. Each is watched by its border box, its padding
      and border with it: a style that widens a part by its padding alone sends the pill after it to a line of its own,
-     and nothing's own size changes then. A fitting starts from none of the steps and lands on the same ones for the
-     same sizes, so the sizes it leaves start no further fitting. */
+     and nothing's own size changes then. A fitting starts with no steps taken and lands on the same steps for the same
+     sizes, so the sizes it leaves behind do not start another fitting. */
   let sizes = null;
   const watched = new WeakSet();
   function watchParts() {
@@ -671,15 +682,22 @@
 
   let width = -1;
   if (typeof ResizeObserver === 'function') {
-    new ResizeObserver(() => { if (composer.clientWidth !== width) { width = composer.clientWidth; later(); } }).observe(composer);
+    /* The box's observer hears of a new width once the frame has been laid out with it, before the frame is drawn. A
+       width the row was not fitted at (fit() fittedAt) is fitted here, before that frame is drawn: a page in a side bar
+       that is dragged now and then has a new width laid out with no fitting for it on that frame, as when its resize
+       event comes a frame late, and the frame would be drawn with the old width's steps. So is a change the row missed
+       while the box was out of the page. */
+    new ResizeObserver(() => {
+      if (outOfPage() || (composer.clientWidth === width && !missed)) return;
+      width = composer.clientWidth;
+      if (missed || width !== fittedAt) now();
+    }).observe(composer);
     sizes = new ResizeObserver(later);
   }
   /* When the page is resized (its tab or the side bar changed width), the row is fitted to the new width in the same
-     frame. The resize event comes before that frame's animation frame callbacks and its layout,
-     while the observer above hears of the new width only once the frame has been laid out with the old width's steps,
-     and the row would be drawn so for that frame (a line too many, or a part squeezed). The fitting goes to the frame's
-     animation frame callbacks rather than here, so that it reads the row as every listener of the resize left it, as
-     codex-chrome.js lays out a Codex page's wider row. */
+     frame. The resize event comes before that frame's animation frame callbacks and its layout, as a rule; the fitting
+     goes to the frame's animation frame callbacks rather than here, so that it reads the row as every listener of the
+     resize left it, as codex-chrome.js lays out a Codex page's wider row. */
   if (typeof window.addEventListener === 'function') window.addEventListener('resize', () => { closeMenu(false); if (composer.clientWidth !== width) { width = composer.clientWidth; later(); } });
   /* Its parts shown or hidden, their words, the cache's state; not data-lowered, which this sets. */
   if (typeof MutationObserver === 'function') {

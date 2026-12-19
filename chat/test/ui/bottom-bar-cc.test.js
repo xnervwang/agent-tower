@@ -271,7 +271,7 @@ test('the ring opens the box on hover and keyboard focus, closes it on leaving a
   } finally { chat.dispose(); }
   assert.match(PAGE, /ring\.addEventListener\('mouseenter', \(\) => \{\n\s*if \(AGENT !== 'Codex'\) \{ openCtxBox\(false\); return; \}/);
   assert.match(PAGE, /ring\.addEventListener\('focus', \(\) => \{ if \(!ctxRefocus && ring\.matches\(':focus-visible'\)\) openCtxBox\(false\); \}\);/);
-  assert.match(PAGE, /ctxBox\.addEventListener\('mouseleave', leaveCtxBox\);\n\s*ctxBox\.addEventListener\('focusout', leaveCtxBox\);/);
+  assert.match(PAGE, /ctxBox\.addEventListener\('mouseleave', leaveCtxBox\);\n\s*ctxBox\.addEventListener\('focusout', blurCtxBox\);/);
   assert.match(PAGE, /if \(ctxPinned \|\| ring\.matches\(':hover'\) \|\| ctxBox\.matches\(':hover'\) \|\| ctxBox\.contains\(a\)/);
   /* A click opens the Context usage dialog, which alone compacts; without it the click pins the box, or closes the one
      it pinned. */

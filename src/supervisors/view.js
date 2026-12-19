@@ -60,17 +60,15 @@ const breakable = (s) => esc(s).replace(/([:/\\_])(?=\S)/g, '$1<wbr>');
 const plain = (t) => titleMarks.withoutMarks(String(t || '')).trim();
 /* The placeholder title the Claude Code and OpenCode sources give an untitled conversation
    (chat/src/host/engine-source.js untitledOf, chat/src/host/agenttower-source.js toConversation). The panel's heading
-   names a conversation with this title as one with no title, "this new conversation". On its row and in the Supervisor
-   box it is named as the session list names it: by the title the supervisors' table keeps for it if any, else by the
-   placeholder, and one with no title at all that has had no message yet (the session table's `empty`,
-   src/supervisors/window.js) New conversation too; only one with no title at all and some message is named by its id.
-   Codex's untitled one is '(untitled)' (engine-source.js UNTITLED), which counts as no title the same way. */
+   treats a conversation with this title as untitled and calls it "this new conversation". Codex's untitled one is
+   '(untitled)' (engine-source.js UNTITLED), which counts as no title the same way. */
 const PLACEHOLDER = 'New conversation';
 const PLACEHOLDERS = new Set([PLACEHOLDER, '(untitled)']);
 const titled = (t) => { const s = plain(t); return PLACEHOLDERS.has(s) ? '' : s; };
-/* What a listed conversation `c` is called on its row and in the Supervisor box, as the session list calls it: its
-   title, else one the supervisors' table keeps for it, else its placeholder title, else, for one with no message yet,
-   New conversation; '' when none of these, and each place then falls back to an id of its own. */
+/* What a listed conversation `c` is called on its row and in the Supervisor box, as the session list calls it, the
+   first of: its title, one the supervisors' table keeps for it, its placeholder title, and, for one with no message
+   yet, New conversation (the session table's `empty`, src/supervisors/window.js). '' when none applies, and each place
+   then falls back to an id of its own. */
 const listedName = (svc, c) => titled(c.title) || titled(svc.titleOf(c.key))
   || (PLACEHOLDERS.has(plain(c.title)) ? plain(c.title) : '') || (c.empty === true ? PLACEHOLDER : '');
 const DOT = { working: 'working', background: 'background', waiting: 'waiting' };
@@ -221,7 +219,7 @@ function model(svc, front, opts = {}) {
     const procs = processLines.processLines(label, c.procs, stampOf);
     const plan = ticked ? planOf(c.plan) : null;
     const old = procs.length ? processStop.oldOne(c.procs, opts.windows, c.key) : null;
-    /* Named as in the Supervisor box (listedName), and only then by its session id. */
+    /* Named as the Supervisor box names it (listedName), falling back to its session id. */
     rows.push({ key: c.key, title: listedName(svc, c) || c.sessionId, label, dot: DOT[c.activity] || '', ticked, role, supervisor: !!t[c.key],
       lead: lead && lead !== key ? { key: lead, name: nameOf(lead) } : null, pending,
       eyes: table.stewardsOf(t, c.key).filter((s) => s !== key).map((s) => ({ key: s, name: nameOf(s), lead: s === lead })),
@@ -356,10 +354,10 @@ const DASH = 'M5 8.5C5 8.22386 5.22386 8 5.5 8H10.5C10.7761 8 11 8.22386 11 8.5C
    width), so the title is not shrunk at all, by however little, while the words still have 4em; any shrinking would
    wrap the title's last word. The crown takes no room of its own on the title's lines, so that it never wraps onto a
    line by itself: the title keeps room for it at its right (.name.sup), into which it reaches from after the last word.
-   Where the panel is 420px or narrower, that and the row's questions and Lead it from here go on a line of their own under the
-   row, from under its role, where they have the panel's width less that: beside the title they would be squeezed to a
-   letter or two, or to nothing. The title then takes what its line leaves, wrapping, so that the row's time stays at the
-   end of its first line. */
+   Where the panel is 420px or narrower, that and the row's questions and Lead it from here go on a line of their own
+   under the row, starting below its role, so that they get the panel's width less that indent: beside the title they
+   would be squeezed to a letter or two, or to nothing. The title then takes what its line leaves, wrapping, so that the
+   row's time stays at the end of its first line. */
 const STYLE = `body{font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);color:var(--vscode-foreground);padding:4px 8px;container-type:inline-size}
 p{margin:.3em 0}ul{list-style:none;margin:0;padding:0}
 .head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-bottom:6px}

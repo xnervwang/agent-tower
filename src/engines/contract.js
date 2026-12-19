@@ -867,7 +867,7 @@
  *                    alone, as Codex's page names it, with `namespace` beside it when Codex gives the tool under one; a
  *                    page tells two tools of one name in different namespaces apart by it.
  *                    Claude Code's `besideWords` is true on a call of the conversation's own that came in one message
- *                    with words of the model's (a record of the transcript holding a text besides the call, live and
+ *                    with words of the model's (a transcript record that holds text alongside the call, live and
  *                    replayed), which Claude Code's panel draws in the row of those words and its Focus view keeps.
  *   toolOutput       What a call prints while it runs, as the agent passes it on: `delta` the text printed since the
  *                    last one, and `skipped`, when the agent passes on only the end of what was printed, how many
@@ -880,7 +880,15 @@
  *                    keep planning), with `reason` the words the user gave with a denial; a page names the row's end by
  *                    it rather than by what the program told the model. A declined one also has `unrecorded: true`
  *                    when the program's entry for the result does not say why the call did not run (an older
- *                    transcript), for which the Claude Code panel does not write Declined at the row's end.
+ *                    transcript), for which the Claude Code panel does not write Declined at the row's end. A call
+ *                    the program says was interrupted, cancelled or left unanswered is 'interrupted' whatever its words.
+ *                    A Claude Code call of the conversation itself carries what its row says at its end beyond that
+ *                    (src/engines/claude/mapper.js rowEndOf): `endWord` 'Not run', 'Blocked', 'Withheld' or 'Stopped' for
+ *                    an error no answer of the user's ended; `turnedDown: true` where the settings or auto mode turned
+ *                    it down; `longSleep`, `checkFailure`, `removalRisk` and `ruleTool` for the sentence that says why;
+ *                    `rewritten: true` where a plugin rewrote a failed call's result; and for a Bash call that is not an
+ *                    error, `runFailure` (the program's word for one that failed all the same, 'tests' for its tests)
+ *                    and `exitWords` with `exitMeaning` (what the program makes of its exit code).
  *                    Claude Code's `failed: true` is set on a result whose `isError` is false but whose words, as the
  *                    program writes them, say the call failed (a WebSearch's "Web search error: <code>" with no
  *                    `Links:` line); a page draws it as a failed call. A WebSearch's `display.query` is the query the
@@ -1058,7 +1066,9 @@
  *                    `detail.files` [{ path, added, removed }], `path` relative to the conversation's folder when the
  *                    file is in it. Live, it is Codex's own; for a turn whose applied changes Codex sent none for (one
  *                    the user approved before Codex applied it), the engine gives the same row a replay gives, before
- *                    the turn's turnEnd (src/engines/codex/turn-changes.js).
+ *                    the turn's turnEnd (src/engines/codex/turn-changes.js). Codex's `kind` 'autoReviewNudge' is
+ *                    the suggestion of Approve for me; the same row again with `withdrawn` true says it was answered
+ *                    or withdrawn, and the page draws no card for it, live or drawn again.
  *                    Claude Code's `kind` 'plan' is the plan an ExitPlanMode call puts to the user, `text` its
  *                    Markdown, for a card of its own; 'localCommand' is what a command the program ran itself said
  *                    (/model, /cost), `title` its first line, `text` all of it, `detail` { command, args } when the
@@ -1123,7 +1133,7 @@
  *   { type: 'promptSuggestion', suggestion: string } |
  *   { type: 'toast', level: 'info', text: string, at: number } |
  *   { type: 'historyFailed', message: string, at: number } |
- *   { type: 'other', kind: string, title: string, text?: string, detail?: any, id?: string, status?: 'running' | 'done' | 'failed', level?: string, at: number }
+ *   { type: 'other', kind: string, title: string, text?: string, detail?: any, id?: string, status?: 'running' | 'done' | 'failed', level?: string, withdrawn?: boolean, at: number }
  * )} AgentEvent
  */
 
@@ -1170,9 +1180,9 @@
  * replayed where Claude Code's panel shows a kept paste as an attachment (src/engines/claude/attachments.js
  * pastesRestored()), named Pasted text.
  * A 'selection' carries the `text` that went to the agent for it, for its card's Show the text that was sent, where
- * the engine has it: Claude Code's the words of its <ide_selection> block, live and replayed, or, live, the lines it
- * sent after the message's words; OpenCode's the selection as it sent it, live and replayed; none of Codex's, whose
- * panel sends no selection's text.
+ * the engine has it: Claude Code's, the words of its <ide_selection> block, live and replayed, or the lines it sent
+ * after the message's words (live only); OpenCode's, the selection as it sent it, live and replayed; none of Codex's,
+ * whose panel sends no selection's text.
  * @typedef {{ kind: 'image' | 'file' | 'selection' | 'paste' | 'parent-context' | 'document', name: string, path?: string, url?: string, mediaType?: string, size?: number, text?: string }} Attachment
  */
 
@@ -1450,7 +1460,9 @@
  *                    generateMemories, started }; setMemoryMode('enabled' | 'disabled') sends thread/memoryMode/set,
  *                    setMemories changes either, useMemories only before the first turn.
  *   dismissNudge     optional (Codex): the suggestion of Approve for me was answered; until then the notices the
- *                    engine starts turns with wait; a wake-up goes at its time.
+ *                    engine starts turns with wait; a wake-up goes at its time. Its row comes again marked
+ *                    `withdrawn`, and its count of approvals starts again; dismissNudge(true), Keep manual approvals,
+ *                    ends it.
  *   retrySafetyBuffered   optional (Codex): Retry of a reply Codex holds back for a safety check ({ turnId, model },
  *                    model the row's detail.fasterModel): a running turn is stopped, taken back and sent again on
  *                    `model` (turnTrigger safety_buffer_retry), one that ended only sets the next turn's model and
@@ -1521,7 +1533,7 @@
  *   memories?(): { useMemories: boolean, generateMemories: boolean, started: boolean },
  *   setMemories?(m: { useMemories?: boolean, generateMemories?: boolean }): Promise<boolean>,
  *   setMemoryMode?(mode: 'enabled' | 'disabled'): Promise<void>,
- *   dismissNudge?(): void,
+ *   dismissNudge?(keep?: boolean): void,
  *   retrySafetyBuffered?(o: { turnId: string, model: string }): Promise<AgentEvent | null>,
  *   stopSubagents?(): Promise<void>,
  *   dispose(o?: { why?: string }): void

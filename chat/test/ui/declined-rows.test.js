@@ -28,7 +28,7 @@ test('a declined or stopped Claude Code call is marked so, with only the words y
 });
 
 test('the row puts the mark in place of its line count, keeps the text it hides as a tooltip, and does not open for it', () => {
-  assert.match(PAGE, /const blocked = CL \? CL\.blockOf\(item\) : null;\n\s*const declined = blocked \? null : P\.outcomeOf\(AGENT, item\);\n\s*const result = blocked \? `Auto mode: \$\{blocked\}` : declined \? P\.endedOut\(AGENT, item, declined\) : own && own\.worktree \? own\.worktree\.said : P\.resultShown\(AGENT, item, null\);/);
+  assert.match(PAGE, /const blocked = CL \? CL\.blockOf\(item\) : null;\n\s*const declined = blocked \? null : P\.outcomeOf\(AGENT, item\);\n[\s\S]{0,1600}?\n\s*const result = blocked \? `Auto mode: \$\{blocked\}` : declined \? P\.endedOut\(AGENT, item, declined\) : refusal \? refusal\.text : own && own\.worktree \? own\.worktree\.said : P\.resultShown\(AGENT, item, null\);/);
   assert.match(PAGE, /if \(declined\) entry\.state\.textContent = declinedWord;/);
   assert.match(PAGE, /const declinedWord = declined \? \(CEW \? CEW\.declinedWord\(item, declined\.label\) : declined\.label\) : '';/,
     'the outcome\'s word, as the panel words it on a Claude Code page (claude-end-words.js)');

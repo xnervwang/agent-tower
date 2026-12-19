@@ -15,7 +15,7 @@
  *   - CHANGED_PARTS: the two sides of a diff of the changed parts alone, without line numbers, which would be those of
  *     the pieces rather than of the file.
  *
- * A call's part is titled as the panel's new look titles it (partTitle): "<tool> input", "<tool> output" or
+ * A call's part gets the title the panel's new look gives it (partTitle): "<tool> input", "<tool> output" or
  * "<tool> prompt", the tool by the name the panel gives it on a Claude Code page ("Web fetch", "Update todos",
  * "post_message (Slack)") and by its own name on another page. The panel's old look, which Agent Tower does not draw,
  * titles it "<tool> tool output" and labels every tab with a few letters after the title.
@@ -100,8 +100,9 @@ function partWraps({ tool, part, text } = {}) {
   return PROSE_TOOLS.has(key) || readsAsProse(text) || isJsonValue(text);
 }
 
-/* The tools Claude Code's panel knows as its own (Claude Code 2.1.352). It names one in the words of its name split apart,
-   "NotebookEdit" as "Notebook edit", unless SAID names it, and puts any other tool of such a name in brackets, "[bash]". */
+/* The tools Claude Code's panel knows as its own (Claude Code 2.1.352). It shows such a tool's name split into words,
+   "NotebookEdit" as "Notebook edit", unless SAID names it, and puts any other tool of such a name in brackets,
+   "[bash]". */
 const CORE_TOOLS = new Set(['Agent', 'Artifact', 'AskUserQuestion', 'Bash', 'ClaudeDesign', 'CronCreate', 'CronDelete', 'CronList', 'Edit',
   'EndConversation', 'EnterPlanMode', 'EnterWorktree', 'ExitPlanMode', 'ExitWorktree', 'Glob', 'Grep', 'ListAgents', 'ListMcpResourcesTool', 'LSP',
   'Monitor', 'NotebookEdit', 'OfferChromeSetup', 'PowerShell', 'Projects', 'propose_skills', 'PushNotification', 'Read', 'ReadMcpResourceDirTool',
@@ -115,24 +116,25 @@ const SAID = new Map([['CronCreate', 'Schedule'], ['CronDelete', 'Cancel schedul
   ['ListMcpResourcesTool', 'List resources'], ['PushNotification', 'Notify'], ['ReadMcpResourceDirTool', 'Read resource folder'],
   ['ReadMcpResourceTool', 'Read resource'], ['ScheduleWakeup', 'Schedule wakeup'], ['SubagentHandback', 'Send report'], ['TaskCreate', 'Create task'],
   ['TaskGet', 'Read task'], ['TaskList', 'List tasks'], ['TaskStop', 'Stop task'], ['TaskUpdate', 'Update task']]);
-/* Words of an MCP server's name the panel writes so. */
+/* How the panel writes some words of an MCP server's name. */
 const SERVER_WORDS = { Github: 'GitHub', Pubmed: 'PubMed', Ai: 'AI', 'Claude-in-chrome': 'Claude in Chrome' };
 
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-/* `name` in words: split at its underscores and dashes, else where its case changes, each word in lower case but one
-   with a capital after its first letter ("LSP"), the first word with a capital. */
+/* `name` in words: split at its underscores and dashes, or else where its case changes; each word in lower case
+   except one with a capital after its first letter ("LSP"), and the first word capitalised. */
 function spoken(name) {
   const parts = name.split(/[_-]/.test(name) ? /[_-]+/ : /(?<=[a-z\d])(?=[A-Z])|(?<=[A-Z]{2})(?=[A-Z][a-z]{2})/).filter(Boolean);
   const words = parts.map((w) => (/.[A-Z]/.test(w) ? w : w.toLowerCase())).join(' ') || name;
   return capital(words.replace(/\bmcp\b/, 'MCP').replace(/\bgit hub\b/, 'GitHub'));
 }
-/* Names, in lower case, that are the panel's own: its tools', in words too, and the words it names tools with. */
+/* The lower-case names the panel treats as its own: its tools' names, also split into words, and the words it uses for
+   tools. */
 const OWN_NAMES = new Set([...CORE_TOOLS, ...[...CORE_TOOLS].map(spoken), ...CALLED.values(), 'Chart', ...SAID.values()].map((n) => n.toLowerCase()));
 const ownName = (name) => OWN_NAMES.has(name.toLowerCase()) || /^(?:\w+ notebook cell|Claude in .+|Chrome\b.*)$/i.test(name);
 
-/* The name the Claude Code panel gives tool `name` in the title of a call's part (Claude Code 2.1.352): an MCP
-   server's tool as "<tool> (<Server>)", TaskOutput as Task, the panel's own words for a tool (CALLED, SAID), one of its
-   own tools in words ("Web fetch"), any other tool of a name that is the panel's own in brackets, a name in capitalised
+/* The name the Claude Code panel gives tool `name` in the title of a call's part (Claude Code 2.1.352): an MCP server's
+   tool as "<tool> (<Server>)", TaskOutput as Task, the panel's own words for a tool (CALLED, SAID), one of its own
+   tools in words ("Web fetch"), any other tool whose name is one of the panel's own in brackets, a name in capitalised
    words run together ("FooBar") in words, and any other name as it is. */
 function claudeToolName(name) {
   const n = String(name || '');
@@ -149,9 +151,9 @@ function claudeToolName(name) {
   return /^[A-Z][a-z]+(?:[A-Z][a-z]*)+$/.test(n) && !ownName(spoken(n)) ? spoken(n) : n;
 }
 
-/* The title a call of tool `tool` on a page of `engine` opens its `part` under ('input', 'output' or 'prompt', an Agent
-   call's prompt alone), as the Claude Code panel's new look titles it: "<tool> <part>", the tool named as the panel
-   names it on a Claude Code page (claudeToolName) and by its own name on another, a slash in it an underscore. */
+/* The title under which a call of tool `tool` on a page of `engine` opens its `part` ('input', 'output' or 'prompt',
+   the last for an Agent call's prompt alone), as the Claude Code panel's new look titles it: "<tool> <part>", any slash
+   in the tool's name made an underscore. */
 function partTitle(tool, part, engine) {
   const name = String(tool || '') || 'Tool';
   return `${(engine === 'claude' ? claudeToolName(name) : name).replace(/[\\/]/g, '_')} ${part}`;
@@ -182,7 +184,7 @@ function freeName(vscode, title) {
   return name;
 }
 
-/* Words the Claude Code panel's new look labels a tab with in place of its title: a folded command's, Command. */
+/* Labels the Claude Code panel's new look puts on a tab instead of its title: Command for a folded command. */
 const LABELS = new Map([['command', 'Command'], ['code', 'Code']]);
 
 /* Opens `text` titled `title`, wrapped where `wraps` says; false when there is nothing to open or the editor cannot.
