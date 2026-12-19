@@ -48,7 +48,8 @@
  * (lib/messages.js), and in a conversation that runs in the conversation host the supervisor's own message is drawn as
  * its supervisor's (lib/host-supervisor.js). A chat tab VS Code brings back behind another, after a reload and after VS Code quits and opens
  * again, comes to the front from its session list row (lib/restored-reveal.js). Two windows of their own show a tab of
- * each agent's conversation, working, waiting for the user and stopped, in a light and a dark theme: Claude Code's and
+ * each agent's conversation, working, waiting for the user and stopped, in a light and a dark theme, and in the first
+ * of them Claude Code's tab in each of its states, an unread reply as an envelope after its title: Claude Code's and
  * Codex's with their official logos packed with Agent Tower, the same icons in a window with stand-ins of their
  * official extensions installed as in one without (lib/tab-icons.js). Another window of its own, with stand-ins for
  * the claude and codex programs, shows the agents' official logos packed with Agent Tower everywhere else they are
@@ -5686,7 +5687,7 @@ async function main() {
     if (!real && step('claude-panel-icons')) await require('./lib/claude-panel-icons').run({ page, call, check, shot, until, folder: p.folder, root });
     /* More icons a Claude Code page takes from the Claude Code panel's own drawings: the slash on the commands button,
        the send arrows, the mode icons, the @ list's file and folder icons, Open in editor, a turn error's Copy and the
-       tab's done badge. On the stand-in claude program (lib/claude-official-glyphs.js). */
+       tab's envelope once it is marked unread. On the stand-in claude program (lib/claude-official-glyphs.js). */
     if (!real && step('claude-official-glyphs')) await require('./lib/claude-official-glyphs').run({ page, call, check, shot, until, folder: p.folder, root, proc: w.proc });
     /* The tooltips the page draws for anything with a title, styled as in the Claude Code panel's new look: on the
        buttons under the message box, Copy code, a Monitor's name, a request card's fold button and place, the effort
