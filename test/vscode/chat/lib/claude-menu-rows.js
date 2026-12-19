@@ -189,7 +189,7 @@ async function run(t) {
     check(!!replied, 'a message goes to the program and its turn ends', replied || await f.evaluate(readMenu));
     const refused = await k.menuFor(f, '/', (x) => x.open && namesIn(x, 'Support').length > 0 && !namesIn(x, 'Support').includes('Report a problem'), 15000) || await f.evaluate(readMenu);
     check(!namesIn(refused, 'Support').includes('Report a problem') && namesIn(refused, 'Slash commands').includes('/feedback'),
-      'Report a problem leaves the menu and /feedback stays under Slash commands, as on the panel',
+      'Report a problem leaves the menu and /feedback stays under Slash commands',
       { support: namesIn(refused, 'Support'), slash: namesIn(refused, 'Slash commands') });
     const buOff = await k.menuFor(f, '/bu', (x) => x.open && namesIn(x, 'Slash commands').includes('/bug'), 10000) || await f.evaluate(readMenu);
     check(namesIn(buOff, 'Slash commands').includes('/bug'), '"/bu" still lists /bug then', namesIn(buOff, 'Slash commands'));

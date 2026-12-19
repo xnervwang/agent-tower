@@ -26,7 +26,7 @@ const SECOND = [FIRST[0], FIRST[1], row('claude-opus-4-1', 'Opus 4.1', { resolve
 const LOCKED = [row('fable', 'Fable', { unavailable: true, resolvedModel: 'claude-fable-5-2' })];
 const ids = (rows) => rows.map((m) => m.id);
 
-test('the panel finds the choice\'s row by its value, else by the model a row other than Default runs; Default for none', () => {
+test('the panel finds the choice\'s row by its value, or else by the model a row other than Default runs; with no choice, Default', () => {
   assert.equal(own.rowFor(FIRST, X).name, 'Sonnet 4.6');
   assert.equal(own.rowFor([row('sonnet46', 'Sonnet 4.6', { resolvedModel: 'claude-sonnet-4-6' })], X).id, 'claude/sonnet46', 'by the model it runs');
   assert.equal(own.rowFor(FIRST, 'claude/claude-opus-5-5').id, 'claude/opus', 'not by Default\'s');
@@ -83,8 +83,8 @@ test('nothing is given back after the program restarts or exits, or for another 
     'a list that has a row running the same model already offers the choice');
 });
 
-/* The host's list for the page of a conversation of `engine`, its program giving `locked` as the models the account
-   cannot use: a panel's postModels, the first list then `second`. */
+/* A host for the page of an `engine` conversation whose program reports `locked` as the models the account cannot
+   use; post() runs ChatPanel's postModels on it, starting from the FIRST list. */
 function hostOf(engine, { locked = [], heldBy = '41:1', selection = X } = {}) {
   const sent = [];
   const self = { models: FIRST.map((m) => ({ ...m, listedFor: '' })), modelsError: '', state: { model: null }, ready: true,
@@ -93,7 +93,7 @@ function hostOf(engine, { locked = [], heldBy = '41:1', selection = X } = {}) {
   return { self, sent, post: () => ChatPanel.prototype.postModels.call(self) };
 }
 
-test('the host gives the page\'s list the row of the choice after the models on offer, ahead of the locked ones, while the program\'s list has it no more', () => {
+test('the host gives the page\'s list the row of the choice after the models on offer, ahead of the locked ones, while the program\'s list no longer has it', () => {
   const h = hostOf('claude', { locked: LOCKED });
   h.post();
   assert.deepEqual(ids(h.sent[0].models), ['claude/default', 'claude/opus', X, 'claude/opusplan', 'claude/fable']);
@@ -160,6 +160,6 @@ test('the host resolves the choice with that row, passes on a pick of it, and ke
   await new Promise((r) => setTimeout(r, 0));
   await new Promise((r) => setTimeout(r, 0));
   assert.deepEqual(asked, [X, 'claude/opus']);
-  assert.equal(h.self.claudeOwnRow, before, 'the failed pick leaves the row remembered for the choice');
+  assert.equal(h.self.claudeOwnRow, before, 'after the failed pick the row is still remembered for the choice');
   assert.equal(ids(h.sent[h.sent.length - 1].models).includes(X), true, 'and the list has it again');
 });

@@ -5,10 +5,9 @@
 'use strict';
 /*
  * How the cc-compare and cc-probe steps know that Claude Code's panel will not ask about the folder Agent Tower
- * marked trusted. panelTrust() starts Claude Code's own program in the window's folder, as the panel starts it, and
- * reads the program's trust report. The steps write no trust record themselves, so a record Agent Tower writes in a
- * form the program does not read fails them. panelTrust() is run here outside a window, with stand-ins for vscode
- * and for Claude Code's program.
+ * marked trusted. The steps write no trust record themselves, so a record Agent Tower writes in a form the program
+ * does not read fails them. panelTrust() is run here outside a window, with stand-ins for vscode and for Claude
+ * Code's program.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -28,7 +27,7 @@ test('both steps call panelTrust() and do not touch Claude Code\'s trust records
     const text = fs.readFileSync(path.join(LIB, name), 'utf8');
     assert.match(text, /panelTrust\(t, prep\.folder\)/, `${name} asks the program`);
     assert.doesNotMatch(text, /configFile\(/, `${name} does not open Claude Code's config`);
-    assert.doesNotMatch(text, /hasTrustDialogAccepted|\[T\.KEY\]/, `${name} writes no trust record`);
+    assert.doesNotMatch(text, /hasTrustDialogAccepted|\[T\.KEY\]/, `${name} never writes hasTrustDialogAccepted`);
   }
 });
 

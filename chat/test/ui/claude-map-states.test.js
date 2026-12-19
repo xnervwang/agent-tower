@@ -39,7 +39,6 @@ test('the conversation row takes its tab\'s dot, and a ring only once the turn h
   assert.equal(S.meDot({ dot: 'stopped' }, [{ key: 'a', dot: 'working' }]), 'background');
   assert.equal(S.meDot({ dot: 'stopped' }, [{ key: 'a', ended: true }, { key: 'b', dot: 'stopped' }]), 'stopped');
   assert.equal(S.meDot({}, []), 'stopped');
-  /* A subagent it started runs during its turn: the row shows the turn, working. */
   assert.equal(S.meDot({ dot: 'working' }, [{ dot: 'working' }]), 'working');
   assert.equal(S.meDot({ dot: 'working' }, [{ dot: 'working' }], [{ dot: 'working' }]), 'working');
   assert.equal(S.meDot.length, 2);

@@ -115,8 +115,7 @@ async function run(t) {
     const entered = await menu();
     check(entered.open && entered.current === before, 'Enter on it does not pick it either; the menu stays open', { open: entered.open, current: entered.current });
 
-    // MM4. Picking a folded row makes it the model in use; when the menu opens again, that row sits in its place above
-    // More models, which is shut.
+    // MM4. Picking a folded row, then opening the menu again.
     await f.click('#modelMenu .model-row[data-model-id="claude/claude-sonnet-4-6"]');
     const picked = await until(async () => { const m = await menu(); return !m.open && m.current === 'claude/claude-sonnet-4-6' ? m : null; }, 20000, 300);
     check(!!picked, 'picking a folded row closes the menu and makes it the model in use', await menu());
