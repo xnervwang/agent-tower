@@ -15,14 +15,14 @@
  *
  * From A, with X in no tab:
  *   tab    X's tab opens in B behind Y; A keeps the focus and shows a notification naming X, the supervisor and B,
- *          with a Show button; X answers the message. Show brings X's tab to the front in B and B to the front.
+ *          with a Show button; X answers the message. Show brings B to the front with X's tab in front.
  *   show   X's tab opens in B in front of Y, and B comes to the front.
  *   none   X answers the message with no tab in either window; Y stays in front in B, A keeps the focus, and no
  *          notification comes.
  *
  * Then the same three ways for a Codex conversation of B, "Codex target" (Z), on the stand-in app-server
  * (test/fake-codex-app-server.js with test/fake-codex/supervisor-tab.js, which keeps its threads in a file that the
- * app-server of each window reads, so that B's session list lists Z once its tab is closed). Each message is signed
+ * app-server of each window reads, so that B's session list shows Z once its tab is closed). Each message is signed
  * with a supervisor's first line, as src/supervisors/relay.js signs the text of a resume. Each way ends as for X, and:
  *   tab    Show brings Z's tab to the front and its page is Z's: the supervisor's message once, drawn as the
  *          supervisor's with "Sent by Lead" under it, and its reply once.
@@ -177,7 +177,7 @@ async function run(t) {
     const before1 = frontCount(b.folder);
     if (told) await toldBy.page.locator('.notifications-toasts .notification-toast', { hasText: 'opened "Tab target"' }).locator('.monaco-button', { hasText: /^Show$/ }).first().click().catch(() => {});
     const shown = told ? await until(async () => ((await front(b)) === X) || null, 20000, 250) : null;
-    /* From B's own notification Show only reveals the tab, as the window is the one the user is in. */
+    /* From B's own notification, Show only reveals the tab, since the user is already in B. */
     const up1 = shown && toldBy !== b ? await cameUp(tells, before1) : shown;
     check(!!shown && !!up1, `${name}: Show brings Tab target's tab to the front in window B${toldBy === b ? '' : ', and window B to the front'}`, { frontB: await front(b), focusB: await focused(b), focusA: await focused(a), toldBy: toldBy === b ? 'B' : 'A' });
 
@@ -233,7 +233,7 @@ async function run(t) {
     const resumeCodex = (id, words, open) => call(`${CORE} return ap.resumeConversation({ sourceId: "codex", sessionId: arg.id, text: arg.text, title: "Codex target", open: arg.open, by: "Lead" });`,
       { id, text: signed(words), open }, 180000).catch((e) => ({ outcome: 'threw', reason: String(e) }));
     /* On Z's page: how many times the supervisor's message `words` is there, whether the first is drawn as the
-       supervisor's and what is said under it, and how many replies hold those words. */
+       supervisor's and what is said under it, and how many replies contain those words. */
     const drawnOn = (f, words) => f.evaluate((words) => {
       const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim();
       const ms = [...document.querySelectorAll('#log .msg.user:not(.queued-msg)')].filter((x) => ((x.querySelector('.bubble') || {}).textContent || '') === words);
@@ -272,7 +272,7 @@ async function run(t) {
     const ROW = `.sl-row[data-key='${JSON.stringify(['codex', Z])}']`;
     const zListed = listB.sl ? await until(() => listB.sl.evaluate((sel) => !!document.querySelector(sel) || null, ROW).catch(() => null), 60000) : null;
     if (!check(!!zNamed && !!zGone && !!yBack && !!zListed,
-      `${tag}: renamed Codex target and its tab closed, window B lets it go, lists it in its session list, and Front page is the tab in front there`,
+      `${tag}: renamed Codex target and its tab closed, window B lets it go and lists it in its session list, with Front page still in front`,
       { zNamed, zGone, yBack, zListed, front: await front(b) })) return;
 
     // tab: behind Front page in B, the user told.

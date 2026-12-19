@@ -374,7 +374,7 @@ module.exports = async ({ eq, tmp, root }) => {
     await list.refresh({ relist: true });
     await list.deleteDueTemps();
     eq([deletes(claude).length, list.isTemporary('claude-code', 'blank')], [2, false],
-      'the delete is tried again after the refusal, though its source no longer lists it, and then its record is removed');
+      'after the refusal the list tries the delete again, though its source no longer lists it, and then removes its record');
     list.dispose();
   }
 

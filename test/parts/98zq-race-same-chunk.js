@@ -102,7 +102,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await h1.listen();
       const c = await k.connect('b1');
       const made = await k.open(c);
-      eq(h1.busy(made.key), false, 'the conversation is idle: the host is quiet, so a newer build\'s yield is taken at once');
+      eq(h1.busy(made.key), false, 'the conversation is idle, so the host takes a newer build\'s yield at once');
       const ly = c.line('yield', { build: 'b2', loadedAt: 200, installed: NEW, version: 't' });
       const ls = c.line('send', { key: made.key, text: 'ask', op: 'op-race-1' });
       const [yielded] = c.together(ly, ls);

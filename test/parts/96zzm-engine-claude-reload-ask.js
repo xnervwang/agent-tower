@@ -7,10 +7,10 @@
  * A Claude Code conversation let go (src/engines/claude/conversation.js dispose()), as a window that reloads or closes
  * lets it go, while its turn waits on a permission prompt: the program takes its input closing as a refusal of the call
  * and the model would go on, so the program is killed once it has refused the call, or after askedStopMs when it does
- * not, as Claude Code's own extension ends its programs when the window closes. A plan's prompt is ended so too. For a
- * question the program ends the turn by itself, and a turn whose prompt was answered goes on to its end as before.
- * The engine's dispose() waits for such a program to exit, so that its window does not close first.
- * Against a stand-in program with made-up ids.
+ * not, as Claude Code's own extension ends its programs when the window closes. A plan's prompt is handled the same
+ * way. For a question the program ends the turn by itself, and a turn whose prompt was answered goes on to its end as
+ * before. The engine's dispose() waits for such a program to exit, so that its window does not close first. Against a
+ * stand-in program with made-up ids.
  */
 const fs = require('fs');
 const path = require('path');
@@ -133,7 +133,7 @@ module.exports = async ({ eq, bad, tmp, wait, root }) => {
       c.dispose();
       c.dispose();
       const gone = typeof c.stopping !== 'function' ? 'no stopping()' : await Promise.race([c.stopping().then(() => !alive(pid)), wait(6000).then(() => 'timed out')]);
-      eq(gone, true, 'stopping() of a conversation let go while a permission prompt waits resolves once its program has exited');
+      eq(gone, true, 'for a conversation let go while a permission prompt waits, stopping() resolves once its program has exited');
       const out = await exited(c, 6000);
       eq([!!ask && ask.type, pid > 0, out, said().includes('refused'), said().includes('SIGTERM'), said().includes('went on')], ['permission', true, true, true, true, false],
         'a conversation let go while a tool call\'s permission prompt waits has its program killed once the program refused the call, before the model goes on, also when dispose() is called again');
@@ -143,7 +143,7 @@ module.exports = async ({ eq, bad, tmp, wait, root }) => {
       [true, true, true, false], 'the log says the program was stopped for the prompt that waited and killed once it refused the call, not let go to finish the turn');
     }
 
-    /* ---------- the engine's dispose() waits for that program to be gone ---------- */
+    /* ---------- the engine's dispose() waits for that program to exit ---------- */
     {
       const dir = tmp('reload-ask-engine');
       const cwd = path.join(dir, 'cwd');
@@ -188,7 +188,7 @@ module.exports = async ({ eq, bad, tmp, wait, root }) => {
       [true, true, true, true], 'a program that says nothing of the call once its input closed is killed after askedStopMs');
     }
 
-    /* ---------- a question waits: the program ends the turn itself, not killed ---------- */
+    /* ---------- a question waits: the program ends the turn itself ---------- */
     {
       const { c, lines, said } = open('question', { FAKE_TOOL: 'AskUserQuestion' });
       const { ask } = await promptWaits(c);

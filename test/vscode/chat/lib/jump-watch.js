@@ -538,8 +538,8 @@ const sayShape = (d) => `at ${d.w}px ${d.key}: ${d.now} for ${d.frames} frame${d
  * The frames around jump `j` (jumps()) of watch `got`, one line each, for the run's notes: from `before` frames ahead
  * of its move to `after` frames past where it came back or turned, at most `max` lines. Each line has the frame's time
  * from the watch's start and its number, what the step was doing, the kinds of change seen in it, every part among
- * `only` (prefixes, all where it is empty) that moved on it with its new value (and `-` where it went), and, where it
- * changed, the row log.lastGap was read from.
+ * `only` (name prefixes; an empty `only` means every part) that moved in it, with its new value (`-` where it went),
+ * and, where it changed, the row log.lastGap was read from.
  */
 function trace(got, j, { only = null, before = 3, after = 3, max = 80 } = {}) {
   if (!got || !j || !Number.isFinite(j.f)) return [];

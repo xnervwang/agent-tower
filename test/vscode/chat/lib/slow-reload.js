@@ -31,11 +31,11 @@ const BUSY = `const e = vscode.extensions.getExtension("xnervwang.agent-tower");
   return { active: !!(e && e.isActive), waitedMs: from - t0, heldMs: Date.now() - from };`;
 const REOPENED = /has no extension host behind it: opening it again/;
 /* The window's log lines for sending a message through the conversation host (src/agent-host/remote.js send()): the
-   message kept while it reaches the conversation there, and dropped from what the window keeps once the host has it. */
+   message kept while it reaches the conversation there, and removed from the window's outbox once the host has it. */
 const REACHING = /sending ([0-9a-f]+) to [^:]*: reaching its conversation in the host/;
 const HAS_IT = (op) => new RegExp(`sending ${op} to [^:]*: the host has it`);
 
-/* In the page: its status, how many of its messages hold `w`, and how many replies come after the last of them. */
+/* In the page: its status, how many of its messages contain `w`, and how many replies come after the last of them. */
 function readOnce(w) {
   const text = (r) => r.innerText.replace(/\s+/g, ' ').trim();
   const rows = [...document.querySelectorAll('#log .msg')].filter((r) => !r.classList.contains('queued-msg'));

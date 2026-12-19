@@ -141,7 +141,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await w2.listSessions();
       await wait(400);
       const asked = k.logs.filter((l) => /asks the host to hand over/.test(l)).length;
-      eq([asked, s.h1.exited || false], [0, false], 'a window of a newer build does not ask such a host to hand over while a turn of that engine runs');
+      eq([asked, s.h1.exited || false], [0, false], 'a newer window does not ask such a host to hand over while that engine has a turn running');
       k.convOf(s.h1, s.c.id).endHeld();
       const queuedEnd = await late(s.queued, 5000);
       await until(() => s.h1.exited, 5000);

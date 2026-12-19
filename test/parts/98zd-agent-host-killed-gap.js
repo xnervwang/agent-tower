@@ -14,13 +14,12 @@
  *     window starts the next one by itself when it connects again; the window, reading the conversation as a page does
  *     when it is looked at again, has the request open with its id; allowing it ends the turn, and OpenCode had the
  *     prompt once and the answer once, from the same program;
- *   - its program dies with it (killed too): the next host, which the window starts, gives the window the conversation
- *     with nothing left waiting on the request that died with the program, and the conversation answers its next
- *     message; the prompt of the turn that was cut off is not given to the next program.
+ *   - its program dies with it (killed too): the next host, started by the window, gives it the conversation with
+ *     nothing left waiting on the request that died with the program, and the conversation answers its next message;
+ *     the prompt of the turn that was cut off is not given to the next program.
  *
- * The moments are fixed by what the check does: the kill comes once the window has the permission request, start()
- * starts the next host only once the check allows it, and each wait is a bounded poll of a condition the
- * hosts and the window reach on their own.
+ * The kill comes once the window has the permission request, start() starts the next host only once the check allows
+ * it, and each wait is a bounded poll of a condition the hosts and the window reach on their own.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -46,7 +45,7 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
     const agentLog = path.join(rb, 'agent.log');
     const agentSessions = path.join(rb, 'sessions.json');
     const exe = path.join(rb, 'opencode');
-    /* An empty module of this case that each stand-in loads, so that its command line names this case alone. */
+    /* An empty module per case that each stand-in loads, so that its command line names only this case. */
     const mark = path.join(rb, 'this-run.js');
     fs.writeFileSync(mark, '');
     fs.writeFileSync(exe, `#!/bin/sh\nexec "${process.execPath}" --require "${mark}" "${path.join(root, 'test', 'fake-opencode.js')}" "$@"\n`, { mode: 0o755 });

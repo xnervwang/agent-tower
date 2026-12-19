@@ -179,7 +179,7 @@ module.exports = async ({ eq, tmp, wait, root }) => {
     const reply = items.find((it) => it.kind === 'text' && /OK1/.test(it.text || ''));
     const told = evs.find((e) => e.type === 'userMessage' && e.origin === 'task-notification');
     eq([!!turn, notice || null, !!reply && !!turn && reply.turn === turn.turn, !!told && told.noLine],
-      [true, null, true, true], 'the page shows the message and the reply in one turn, and no line of the notice, which the engine marks noLine: Claude Code\'s panel draws none of a task\'s end while the conversation runs');
+      [true, null, true, true], 'the page shows the message and the reply in one turn and draws no line for the notice, which the engine marks noLine, as Claude Code\'s panel draws none for a task\'s end while the conversation runs');
     c.dispose();
   }
 

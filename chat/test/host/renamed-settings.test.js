@@ -44,7 +44,7 @@ function fake({ user = {}, workspace = {}, folder = '' } = {}) {
   return { vscode, state, workspaceState, writes, memo, wmemo, user, workspace, conf };
 }
 
-test('the new name is a setting of package.json that takes each value carried to it, and the old name is not declared any more', () => {
+test('package.json declares the new name with every value that can be carried to it, and no longer declares the old name', () => {
   assert.deepEqual(RENAMED.map((r) => [r.from, r.to]), [[OLD, NEW]]);
   assert.equal(PROPS[OLD], undefined);
   assert.equal(PROPS[NEW].default, 'codex', 'unset, the link over TODO comments is Codex\'s, as the old setting\'s default was on');
@@ -103,7 +103,7 @@ test('a workspace\'s value goes into the same file once, after a copy of the fil
     delete f.workspace[NEW];
     assert.deepEqual(await takeRenamedSettings({ ...f, home, tell: (t) => told.push(t) }), [], 'once per workspace');
     const own = fake({ workspace: { [OLD]: false, [NEW]: 'opencode' }, folder });
-    assert.deepEqual(await takeRenamedSettings({ ...own, home }), [], 'one the workspace set stays');
+    assert.deepEqual(await takeRenamedSettings({ ...own, home }), [], 'a new name the workspace already set stays');
     assert.equal(own.workspace[NEW], 'opencode');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

@@ -76,7 +76,7 @@ test('Undo while a line is being drawn cancels that line and undoes nothing else
   assert.equal(e.undo(), true);
   assert.equal(e.getSnapshot().hasActiveGesture, false);
   assert.deepEqual(kinds(e), ['stroke'], 'the line drawn before is still there');
-  assert.equal(e.up(2), false, 'the line called off adds nothing when it is lifted');
+  assert.equal(e.up(2), false, 'the cancelled line adds nothing when the pointer lifts');
   assert.deepEqual(kinds(e), ['stroke']);
   e.undo();
   assert.deepEqual(kinds(e), []);
@@ -263,7 +263,7 @@ test('a sketch\'s card opens its editor again on a click, Enter or Space; anothe
   assert.equal(p.opened.length, 2, 'a sketch where the page takes none now opens in the viewer, as Codex\'s does');
   const x = sketch.children.find((c) => /att-remove/.test(c.className));
   fire(p.attachEl, 'click', { target: x });
-  assert.equal(p.images.length, 1, 'its × takes the sketch away with what its editor kept');
+  assert.equal(p.images.length, 1, 'its × removes the sketch and the editor state kept with it');
   assert.equal(reopened.length, 4);
 });
 

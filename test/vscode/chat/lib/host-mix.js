@@ -13,7 +13,7 @@
  *
  * The package under test is installed over it with --force, in the same extensions and user data folders, and the
  * window is only reloaded. Every chat tab then opens its page with its history, loading the installed package's
- * own files (judged by the size the page's resource timing gives and what the webview's cache holds for each
+ * own files (judged by each file's size in the page's resource timing and what the webview's cache holds for its
  * address) at addresses that carry this install's stamp (src/page-mark.js); the older host goes on with the
  * conversations' work while a window has claimed the host for the new build (run/<host>/build.json,
  * src/agent-host/handoff.js), and the idle Claude Code, Codex and OpenCode conversations each answer a message through
@@ -22,7 +22,7 @@
  * and carry the new install's stamp.
  *
  * The released package is AGENT_TOWER_OLD_VSIX when that names a file, else Agent Tower OLD_VERSION from Open VSX (a
- * release whose host goes on with the work while a later build is claimed), downloaded into the run's folder.
+ * release whose host keeps its work going after a newer build claims it), downloaded into the run's folder.
  */
 const crypto = require('crypto');
 const fs = require('fs');

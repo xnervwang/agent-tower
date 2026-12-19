@@ -23,7 +23,7 @@ const fixed = () => ({ ...T.rough(), family: 'x', measure: ten, lines: (text, wi
   return text.split('\n').flatMap((p) => T.wrapParagraph(p, w, ten));
 }, narrowest: (text, size) => 10 * (size / T.BASE) + 2 * T.PADDING });
 
-test('the sizes, the room round the words and a line\'s height are Codex\'s: 8–128, 24 first, 8 round, 1.25 high', () => {
+test('the sizes, the padding round the words and a line\'s height are Codex\'s: 8–128, 24 first, 8 round, 1.25 high', () => {
   assert.deepEqual({ ...T.SIZE }, { min: 8, max: 128, size: 24 });
   assert.equal(T.PADDING, 8);
   assert.equal(T.lineHeight(24), 30);

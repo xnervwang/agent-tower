@@ -372,8 +372,7 @@ function foldRows() {
 }
 
 /* The call row of each subagent named in `descs` as each page draws it now: what the right end of its head says,
-   whether it shows the icon that opens its transcript, the line under it that says what a background subagent does,
-   and its dot. { desc, found: false } for one not shown. */
+   whether it shows the transcript icon, the line under it about what a background subagent is doing, and its dot. { desc, found: false } for one not shown. */
 function agentCards(descs) {
   const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
   const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
@@ -954,7 +953,7 @@ const SLASH_WORDS = Object.freeze(['fe', 'feedback', 'bu', 'bug', 'report', 'th'
 /* The conversation of probe fired: two messages the user typed, with three scheduled prompts that fired between them,
    each answered.
    Their records are as Claude Code writes them (isMeta, wakeupSource, wakeupText 'as_scheduled', turnOrigin
-   'scheduled', no origin): a long prompt of a scheduled task, a ScheduleWakeup's prompt, and a prompt the program's code
+   'scheduled', no origin): a scheduled task's long prompt, a ScheduleWakeup prompt, and one the program's code
    worked out, with the lines the program puts before such a prompt. It is written for both pages before the probe
    runs, as prepare() writes the others. */
 const FIRED_ID = '6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b2d1';
@@ -1167,7 +1166,6 @@ function writeBgReopen(prep) {
     `<result>${REOPEN.report}</result>`, `<usage><subagent_tokens>${REOPEN.usage.tokens}</subagent_tokens><tool_uses>${REOPEN.usage.uses}</tool_uses><duration_ms>${REOPEN.usage.ms}</duration_ms></usage>`,
     '</task-notification>'].join('\n')));
   records.push(answer(29, 'msg_probe_reopen_a3', REOPEN.answers[2]));
-  /* The command the app stopped: its notice queued, never written as a record. */
   records.push({ type: 'queue-operation', operation: 'enqueue', timestamp: at(29.5), sessionId: REOPEN_ID, stoppedTaskId: tasks[2],
     content: ['<task-notification>', `<task-id>${tasks[2]}</task-id>`, `<tool-use-id>${calls[2]}</tool-use-id>`, `<output-file>${files[2]}</output-file>`, '<status>killed</status>',
       `<summary>Task "${B.commands[2].description}" was stopped by the user or by the app connected to this session</summary>`,

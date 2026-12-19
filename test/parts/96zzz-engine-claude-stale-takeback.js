@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * Taking back a message sent to a Claude Code conversation that waits to be written at all (conversation.js
- * waitToWrite(), takeBack()), and the prompts of its session that a program takes up again (background.js
+ * Taking back a message sent to a Claude Code conversation while it still waits to be written (conversation.js
+ * waitToWrite(), takeBack()), and which of its session's prompts a program takes up again (background.js
  * sessionJobsIn(), resumed()):
  *   - two messages sent while a stale program runs a turn of its own are each held at once (`waiting`), and the queue
  *     names both; takeBack() takes each back, the queue and the line over them follow, neither is written to any
@@ -171,16 +171,16 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'turn: it is marked taken back, the queue names only the first, and its send() resolves with nothing');
     eq(await t.conv.takeBack(a ? a.messageId : ''), true, 'turn: takeBack() takes the first one back too');
     eq([withdrawn(t, a && a.messageId), lastQueue(t), (t.waits().pop() || [])[0], await settled(first)], ['takenBack', [], '', null],
-      'turn: then nothing waits: the queue is empty and the line over the messages goes');
+      'turn: then nothing waits; the queue is empty and the line over the messages is gone');
     const history = await t.conv.history();
-    eq(history.some((e) => e.type === 'userMessage' && e.held && /that waits/.test(String(e.text))), false, 'turn: the whole history has neither as held');
+    eq(history.some((e) => e.type === 'userMessage' && e.held && /that waits/.test(String(e.text))), false, 'turn: neither is held anywhere in the history');
     k.say({ type: 'result', subtype: 'success', is_error: false, stop_reason: 'end_turn', num_turns: 1, total_cost_usd: 0, usage: {}, session_id: SID });
     eq(!!await until(() => k.gone, 3000), true, 'turn: once its turn has ended the stale program goes');
     await wait(200);
     eq(t.prog.kids.some((c) => t.wrote(c, 'that waits')), false, 'turn: neither message is written to any program');
   }
 
-  // 2. A message that waits while Claude Code's panel has the conversation open, taken back.
+  // 2. A message held while Claude Code's panel has the conversation open.
   {
     let open = { pid: 4252, kind: 'interactive', entrypoint: 'claude-vscode' };
     const t = setup('elsewhere', { elsewhere: () => open });

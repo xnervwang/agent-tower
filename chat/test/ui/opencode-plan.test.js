@@ -59,12 +59,12 @@ test("the view model's rows of a plan mode turn have what the page reads to offe
   const figures = s.items.find((it) => it.kind === 'figures');
   assert.equal(figures.mode, 'plan');
   const plain = vm.reduceAll([{ type: 'turnStart', turnId: 't2', at: 1 }, { type: 'turnEnd', turnId: 't2', reason: 'endTurn', at: 2 }], vm.initialState(), 2);
-  assert.equal('mode' in plain.items.find((it) => it.kind === 'figures'), false, 'a turn that names no mode keeps none');
+  assert.equal('mode' in plain.items.find((it) => it.kind === 'figures'), false, 'a turn started with no mode has no mode on its figures row');
 });
 
 test('an OpenCode page asks about Implement by the turn, and a Codex page by the plan as before', () => {
   assert.match(PAGE, /const OP = AGENT === 'OpenCode' && window\.OpenCodePlan \? window\.OpenCodePlan : null;/);
-  assert.ok(PAGE.indexOf('const OP = AGENT') > PAGE.indexOf('const AGENT = '), 'made once the page knows its agent: read before, the page stops as it starts');
+  assert.ok(PAGE.indexOf('const OP = AGENT') > PAGE.indexOf('const AGENT = '), 'made once the page knows its agent: read any earlier, it stops the page as it starts');
   assert.match(PAGE, /const id = !caps\.implementPlan \? '' : OP \? OP\.implementTarget\(tail, \{ idle: !!head && head\.status === 'idle', mode: OP\.modeOf\(lastOptions\), answered: planAnswered \}\)\n\s*: T\.implementTarget\(tail, \{ idle: !!head && head\.status === 'idle', plan: T\.planOn\(lastOptions\), answered: planAnswered \}\);/);
   assert.match(PAGE, /tail\.unshift\(\{ id: it\.id, kind: it\.kind, otherKind: it\.otherKind, state: it\.state,\n[^\n]*\n\s*if \(it\.kind === 'user'\) break;/, 'the page gives the rows from your last message on, that message first');
   assert.match(PAGE, /\.\.\.\(OP \? \{ turn: it\.turn, reason: it\.reason, mode: it\.mode, replyId: it\.replyId, text: it\.kind === 'text' \? it\.text : '', hidden: it\.hidden === true \} : \{\}\)/);

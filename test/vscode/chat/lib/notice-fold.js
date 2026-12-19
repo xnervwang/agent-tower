@@ -246,7 +246,7 @@ async function run(t) {
         await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), runView(p.engine));
         const readR = () => chat.evaluate(readRun).catch(() => null);
         const whenR = (ok, ms = 10000) => until(async () => { const v = await readR(); return v && ok(v) ? v : null; }, ms, 200);
-        /* Only the user's turn's reply and the loud one show: no quiet reply. */
+        /* Only the reply to the user's turn and the loud one show; no quiet reply does. */
         const quietShown = (v) => v.replies.length !== 2 || v.replies.some((r) => r === '-' || r === '[[quiet]]');
         const r0 = (await whenR((v) => v.notices === 4 && !!v.head, 20000)) || await readR();
         check(!!r0 && r0.heads === 1 && r0.head.shown && r0.head.words === '3 updates' && r0.head.mark && r0.head.beforeFirst && !r0.head.open && r0.head.expanded === 'false',
