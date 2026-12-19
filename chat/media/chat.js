@@ -595,6 +595,8 @@
     const end = first.search(/[.!?](\s|$)/);
     return (end > 0 ? first.slice(0, end + 1) : first).trim();
   }
+  /* The words of the line a run of `n` of Agent Tower's notices folds to (paintRunHead). */
+  const runWords = (n) => `${n} update${n === 1 ? '' : 's'}`;
   const FROM_PROGRAM = new Set(['peer', 'subagent-message', 'subagent-report']);
   /* Whether `it` is a thought with words. */
   const thoughtSaid = (it) => !!it && it.kind === 'reasoning' && !!String(it.text || '').trim();
@@ -2995,7 +2997,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, endedOut, resultShown, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtsShown, thoughtShownOpen, thoughtsAfterKey, thoughtsAfterClick, thoughtsShifted, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX, focusSubCalls, numberInCard, CARD_WORDS, pageCardKey, layerShown };
+  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, runWords, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, endedOut, resultShown, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtsShown, thoughtShownOpen, thoughtsAfterKey, thoughtsAfterClick, thoughtsShifted, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX, focusSubCalls, numberInCard, CARD_WORDS, pageCardKey, layerShown };
 }));
 
 (function () {
@@ -7506,6 +7508,61 @@
     if (entry.tn.words.title !== said) entry.tn.words.title = said;
     asideWords(entry, item.raw || item.text || '');
   }
+  /* Agent Tower's notices a supervisor answered with quiet replies only, turn after turn (view-model foldNotices): from
+     the run's second turn on, its rows (the notices and the turns' thinking, which carry `foldIn`, the id of the run's
+     first notice) give way to one line in front of that notice, Agent Tower's mark and "N updates" (`foldCount` on the
+     first notice) in the notice's grey bubble with a chevron. A click on the line opens the run in place, each notice
+     drawn as it is alone, and folds it again; the quiet replies stay hidden either way. `runRows` holds the rows of each
+     run by its first notice's id, `runsOpen` the runs opened. */
+  const runRows = new Map();
+  const runsOpen = new Set();
+  function paintRun(entry, item) {
+    const lead = typeof item.foldIn === 'string' ? item.foldIn : '';
+    if (entry.runOf && entry.runOf !== lead && runRows.has(entry.runOf)) runRows.get(entry.runOf).delete(entry);
+    entry.runOf = lead;
+    if (lead) { if (!runRows.has(lead)) runRows.set(lead, new Set()); runRows.get(lead).add(entry); }
+    if (item.id === lead || entry.runHead) paintRunHead(entry, item);
+    foldRunRow(entry);
+  }
+  const runCount = (lead) => { const e = nodes.get(lead); const n = e && e.item ? Number(e.item.foldCount) || 0 : 0; return n >= 2 ? n : 0; };
+  function foldRunRow(entry) {
+    const lead = entry.runOf;
+    entry.el.classList.toggle('run-folded', !!lead && runCount(lead) > 0 && !runsOpen.has(lead));
+  }
+  function paintRunHead(entry, item) {
+    const n = Number(item.foldCount) >= 2 ? Number(item.foldCount) : 0;
+    if (!n || item.foldIn !== item.id) {
+      if (entry.runHead) { entry.runHead.el.remove(); entry.runHead = null; }
+    } else {
+      if (!entry.runHead) {
+        const head = el('div', 'notice-run');
+        const mark = el('span', 'tn-mark');
+        const tpl = $('towerMark');
+        if (tpl && tpl.content) mark.append(tpl.content.cloneNode(true));
+        const line = el('button', 'notice-run-line');
+        line.type = 'button';
+        const words = el('span', 'notice-run-words');
+        const chev = el('span', 'notice-run-chev');
+        line.append(words, chev);
+        head.append(mark, line);
+        line.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const id = entry.item ? entry.item.id : '';
+          if (runsOpen.has(id)) runsOpen.delete(id); else runsOpen.add(id);
+          paintRunHead(entry, entry.item);
+        });
+        entry.runHead = { el: head, line, words, chev };
+      }
+      const r = entry.runHead;
+      const open = runsOpen.has(item.id);
+      if (entry.el.parentNode && r.el.nextElementSibling !== entry.el) entry.el.before(r.el);
+      put(r.words, P.runWords(n));
+      r.el.classList.toggle('open', open);
+      r.line.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (r.chev.dataset.open !== String(open)) { r.chev.dataset.open = String(open); r.chev.replaceChildren(icon(open ? 'chevron-down' : 'chevron-right')); }
+    }
+    for (const e of runRows.get(item.id) || []) foldRunRow(e);
+  }
   /* A notice's words, with the time and the delay after the turn's message in front of one that has an `origin`; a line
      of the program's in the middle of the log, opening to the message as it came where that says more. */
   function fillNotice(entry, item) {
@@ -9445,6 +9502,8 @@
         if (item.kind === 'text' && AGENT !== 'Codex') replyActions(entry);
         if (item.kind === 'reasoning') thoughtModelInto(entry, item);
         if (item.kind === 'reasoning') paintThought(entry);
+        /* A thought of a turn in a run of Agent Tower's notices answered quietly folds with the run. */
+        if (item.kind === 'reasoning') paintRun(entry, item);
         if (item.text !== entry.text) {
           entry.text = item.text;
           if (streaming(entry)) pace.schedule(entry);
@@ -10425,6 +10484,7 @@
         break;
       case 'aside':
         fillAside(entry, item);
+        paintRun(entry, item);
         break;
       case 'dialog':
         if (CL) CL.fillDialog(entry, item);
@@ -19067,6 +19127,7 @@
       /* Clears what the previous view put at the message box, before its rows are forgotten (reset-dock.js). */
       if (resetDock) resetDock.before(m.items);
       nodes.clear();
+      runRows.clear();
       ordered.length = 0;
       userEntries.length = 0;
       turnLast.clear();

@@ -356,7 +356,9 @@ function watchedText(lead) {
   return `Your lead supervisor is ${nameOf(lead)}. It watches this conversation for the user through Agent Tower: it reads your `
     + 'work plan and latest reply, and speaks for the user by sending messages here, which come as the user\'s own. '
     + `Each such message starts with the line ${FIRST_LINE}. ${DECISIONS} `
-    + (lead.open ? 'Do not send it status messages; put questions for the user in your plan as rows waiting on the user, where it sees them. '
+    + (lead.open ? 'Put questions for the user in your plan as rows waiting on the user, where it sees them. When you have done what a '
+      + 'message of its asked, call message_conversation once to tell it what you did and what came of it: that hands the work back. '
+      + 'Send it no other progress. '
       + 'If a plan row is waiting on something only the user can do and you are about to ask again in a reply, call steward_handoff '
       + 'once with kind "user" instead. Give the row number, what is held up, and exactly what the user needs to do and where. This '
       + 'handoff is not a status message. Ask again only if the row is still waiting after the handoff.'

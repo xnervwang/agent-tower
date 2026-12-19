@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * A conversation whose background work ended while its lead's notices were held for GAP_MS (src/supervisors/notices.js),
- * and that ran a turn before the next notice went out, as when Agent Tower's own news of that work woke it: the lead is
- * told the turn ended, not that no turn has run since the work ended. One still in that turn when the notice goes out is
- * told of once the turn ends. Without a turn meanwhile it is still told the work's end went unseen.
+ * A conversation whose background work ended (src/supervisors/notices.js) and that ran a turn within UNWOKEN_GRACE_MS,
+ * as when Agent Tower's own news of that work woke it: the lead is told neither that no turn has run since nor of that
+ * turn, which no message of the lead's started. One still in that turn when the grace ends is not told of either.
+ * Without a turn meanwhile the lead is told the work's end went unseen once the grace has passed, and once only.
  */
 const path = require('path');
 
@@ -44,18 +44,15 @@ module.exports = async ({ eq, tmp, root }) => {
     const l = lead('sup-unwoken-turn-after');
     await toBackground(l);
     const before = l.count();
-    eq(before > 0, true, 'set up: the lead is told the turn ended with background work running');
-    /* The work ends; the passes count the conversation idle while the lead's notices are held. */
+    eq(before > 0, true, 'set up: the lead is told the turn its message started ended with background work running');
+    /* The work ends; Agent Tower's news of it wakes the conversation for a turn the lead did not start. */
     l.row.activity = 'stopped';
     await l.step(3000); await l.step(3000);
-    eq(l.count(), before, 'set up: no notice goes out yet, the last one being less than a minute old');
-    /* Agent Tower's news of the work wakes it for a turn the lead did not start. */
     l.row.activity = 'working'; l.row.lastUserAt = l.now();
-    await l.step(3000);
+    await l.step(60000);
     l.row.activity = 'stopped'; l.row.endedAt = l.now() + 500; l.row.lastActiveAt = l.now() + 500;
-    await l.step(3000); await l.step(3000); await l.step(61000);
-    eq([l.count() > before, UNSEEN.test(l.last()), /finished its turn/.test(l.last())], [true, false, true],
-      'the lead\'s next notice says the conversation finished its turn, not that no turn has run since its background work ended');
+    await l.step(3000); await l.step(3000); await l.step(61000); await l.step(5 * 61000);
+    eq([l.count(), UNSEEN.test(l.told())], [before, false], 'a turn within the grace: no notice that no turn ran, and none of that turn');
   }
 
   {
@@ -64,20 +61,25 @@ module.exports = async ({ eq, tmp, root }) => {
     const before = l.count();
     l.row.activity = 'stopped';
     await l.step(3000); await l.step(3000);
-    /* Woken, it is still in its turn when the held notice comes due. */
+    /* Woken, it is still in its turn when the grace ends. */
     l.row.activity = 'working'; l.row.lastUserAt = l.now();
-    await l.step(61000);
-    eq(UNSEEN.test(l.told()), false, 'a conversation in a turn when the held notice comes due is not said to have run none');
-    l.row.activity = 'stopped'; l.row.endedAt = l.now() + 500; l.row.lastActiveAt = l.now() + 500;
-    await l.step(3000); await l.step(3000); await l.step(61000);
-    eq([l.count() > before, UNSEEN.test(l.told()), /finished its turn/.test(l.last())], [true, false, true], 'and once that turn ends the lead is told it finished its turn');
+    await l.step(6 * 61000);
+    eq([l.count(), UNSEEN.test(l.told())], [before, false], 'a conversation still in a turn when the grace ends is not said to have run none');
   }
 
   {
     const l = lead('sup-unwoken-still');
     await toBackground(l);
+    const before = l.count();
     l.row.activity = 'stopped';
     await l.step(3000); await l.step(3000); await l.step(61000);
-    eq(UNSEEN.test(l.last()), true, 'with no turn after its background work ended, the lead is still told it has not seen how that work ended');
+    eq(l.count(), before, 'with no turn after its background work ended, the lead is not told within the grace');
+    await l.step(4 * 61000); await l.step(3000);
+    eq(UNSEEN.test(l.last()), true, 'and is told it has not seen how that work ended once the grace has passed');
+    const told = l.count();
+    /* The session table counts it running background work again for a moment, with no turn between. */
+    l.row.activity = 'background'; await l.step(3000); await l.step(3000);
+    l.row.activity = 'stopped'; await l.step(3000); await l.step(3000); await l.step(6 * 61000);
+    eq(l.count(), told, 'the same end, with no turn since, is not told again');
   }
 };

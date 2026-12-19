@@ -85,7 +85,7 @@ test('the latest reply: the user\'s last messages and what came after the last o
   r.take({ type: 'text', delta: 'Second part.' });
   assert.strictEqual(r.take({ type: 'turnEnd', turnId: 't', reason: 'endTurn', at: 10 }), true);
   assert.deepStrictEqual(r.body(), {
-    format: 1, at: 10, lastUserAt: 7, reply: 'First part.\n\nSecond part.',
+    format: 1, at: 10, lastUserAt: 7, reply: 'First part.\n\nSecond part.', turn: 'First part.\n\nSecond part.', turnAt: 7,
     said: [3, 4, 5, 6, 7].map((i) => ({ text: `message ${i}`, at: i })),
   });
   r.take({ type: 'userMessage', text: 'x'.repeat(MAX_SAID_CHARS + 10), at: 11 });
@@ -107,7 +107,7 @@ test('the latest reply keeps apart what the model wrote before and after a hook\
   r.take({ type: 'text', delta: 'I will keep the row in doing.' });
   r.take({ type: 'turnEnd', turnId: 't', reason: 'endTurn', at: 3 });
   assert.deepStrictEqual(r.body(), {
-    format: 1, at: 3, lastUserAt: 1, reply: 'Added the row. DONE\n\nI will keep the row in doing.',
+    format: 1, at: 3, lastUserAt: 1, reply: 'Added the row. DONE\n\nI will keep the row in doing.', turn: 'Added the row. DONE\n\nI will keep the row in doing.', turnAt: 1,
     said: [{ text: 'Add a row.', at: 1 }],
   });
 });
@@ -140,13 +140,14 @@ test('the latest reply file is written beside the plan when a turn ends, from th
     const file = path.join(dir, `${A}.reply.json`);
     assert.strictEqual(files.fileOf(A), file);
     assert.deepStrictEqual(JSON.parse(fs.readFileSync(file, 'utf8')),
-      { format: 1, at: 2, lastUserAt: 1, said: [{ text: 'from the history', at: 1 }], reply: 'old reply' },
+      { format: 1, at: 2, lastUserAt: 1, said: [{ text: 'from the history', at: 1 }], reply: 'old reply', turn: 'old reply', turnAt: 1 },
       'opening a conversation with a finished turn in its history writes that turn at once');
     fire({ type: 'turnStart', at: 3 });
     fire({ type: 'text', delta: 'more of it' });
     fire({ type: 'turnEnd', reason: 'endTurn', at: 4 });
     const body = JSON.parse(fs.readFileSync(file, 'utf8'));
-    assert.deepStrictEqual(body, { format: 1, at: 4, lastUserAt: 1, said: [{ text: 'from the history', at: 1 }], reply: 'old reply\n\nmore of it' });
+    assert.deepStrictEqual(body, { format: 1, at: 4, lastUserAt: 1, said: [{ text: 'from the history', at: 1 }], reply: 'old reply\n\nmore of it', turn: 'more of it', turnAt: 3 },
+      'a turn no message started goes on with the reply, and its own reply holds its words alone');
     stop();
     assert.strictEqual(listeners.size, 0);
     fs.writeFileSync(path.join(dir, `${A}.json`), '{}');

@@ -454,7 +454,7 @@ async function main() {
   /* CODEX_HOME is the run's own: a codex on PATH, and Codex's work plan plugin the window may install, then see only
      this run's folder. */
   const env = cleanEnv(p.home, {
-    AGENT_TOWER_CHAT_HOME: p.agentHome, AGENT_TOWER_CHAT_TEST_CONTROL: '1', CODEX_HOME: p.codexHome, ...xdgEnv, ...(FONTS ? { FONTCONFIG_FILE: path.resolve(FONTS) } : {}),
+    AGENT_TOWER_CHAT_HOME: p.agentHome, AGENT_TOWER_CHAT_TEST_CONTROL: '1', AGENT_TOWER_CHAT_TEST_UNWOKEN_GRACE_MS: '0', CODEX_HOME: p.codexHome, ...xdgEnv, ...(FONTS ? { FONTCONFIG_FILE: path.resolve(FONTS) } : {}),
     /* While this file is there the window holds each conversation's opening (lib/opening-splash.js); no step leaves it. */
     AGENT_TOWER_CHAT_TEST_HOLD_OPEN: path.join(root, 'hold-open'),
     ...(real ? { AGENT_TOWER_CHAT_PLAN_LOG: planLog } : {}),

@@ -8,10 +8,13 @@
  * a supervisor's peek (shared/plugin/hooks/peeking.py) reads to tell what an OpenCode conversation said, as it reads
  * Claude Code's transcript. Its limits are that script's:
  *
- *   { format: 1, at, lastUserAt, said: [{ text, at }], reply }
+ *   { format: 1, at, lastUserAt, said: [{ text, at }], reply, turn, turnAt }
  *
  * `said` is the user's latest messages, oldest first; `reply` is the text the conversation wrote after its latest
- * message (no reasoning, no tool output), its parts joined by a blank line and cut to its last MAX_REPLY_CHARS. A part
+ * message (no reasoning, no tool output), its parts joined by a blank line and cut to its last MAX_REPLY_CHARS; `turn`
+ * is the same for its latest turn alone, which a supervisor's notice quotes, and `turnAt` when that turn began. A turn
+ * that a synthetic message, a notice or a background task's word started keeps adding to `reply` but starts `turn`
+ * afresh. A part
  * ends at a tool call, reasoning, a new turn or text added for the model within the turn (a hook's prompt that keeps it
  * going), so two messages the model wrote either side of one are not run together. Text a
  * plugin added for the model (a synthetic userMessage) is not the user's, nor is a message another conversation sent
@@ -39,15 +42,18 @@ const cutReply = (t) => (t.length <= MAX_REPLY_CHARS ? t : `...${t.slice(-MAX_RE
 
 /* Builds the file's body event by event. */
 function createReplyState() {
-  const st = { said: [], reply: '', lastUserAt: 0, at: 0, joinNext: false };
+  const st = { said: [], reply: '', turn: '', turnAt: 0, lastUserAt: 0, at: 0, joinNext: false };
+  /* A new turn: what it writes is its own reply. */
+  const begin = (at) => { if (st.at >= st.turnAt) { st.turn = ''; st.turnAt = Number(at) || Date.now(); } };
   return {
     state: st,
     take(ev) {
       if (!ev || typeof ev !== 'object') return false;
       if (ev.type === 'userMessage') {
-        if (ev.synthetic === true) { st.joinNext = true; return false; }
         /* A message held behind the running turn is said once a turn takes it up. */
         if (ev.held === true) return false;
+        /* Text added for the model within a turn (a hook's prompt) does not start one. */
+        if (ev.synthetic === true) { begin(ev.at); st.joinNext = true; return false; }
         const at = Number(ev.at) || 0;
         const text = String(ev.text || '');
         if (!notTyped(text) && !senderOf(text) && !taskNoticeOf(text) && !WAKEUP_LINE.test(text)) {
@@ -56,22 +62,28 @@ function createReplyState() {
           st.lastUserAt = at;
         }
         st.reply = '';
+        st.turn = '';
+        st.turnAt = at || Date.now();
         st.joinNext = false;
         return false;
       }
       if (ev.type === 'text' && typeof ev.delta === 'string' && ev.delta) {
         if (st.joinNext && st.reply) st.reply += '\n\n';
+        if (st.joinNext && st.turn) st.turn += '\n\n';
         st.joinNext = false;
         st.reply += ev.delta;
+        st.turn += ev.delta;
         if (st.reply.length > KEEP_CHARS) st.reply = st.reply.slice(-KEEP_CHARS);
+        if (st.turn.length > KEEP_CHARS) st.turn = st.turn.slice(-KEEP_CHARS);
         return false;
       }
+      if (ev.type === 'turnStart') begin(ev.at);
       if (ev.type === 'toolCall' || ev.type === 'toolResult' || ev.type === 'reasoning' || ev.type === 'turnStart') { st.joinNext = true; return false; }
       if (ev.type === 'turnEnd') { st.at = Number(ev.at) || Date.now(); st.joinNext = true; return true; }
       return false;
     },
     body() {
-      return { format: FORMAT, at: st.at, lastUserAt: st.lastUserAt, said: st.said.slice(), reply: cutReply(st.reply) };
+      return { format: FORMAT, at: st.at, lastUserAt: st.lastUserAt, said: st.said.slice(), reply: cutReply(st.reply), turn: cutReply(st.turn), turnAt: st.turnAt };
     },
   };
 }

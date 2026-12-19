@@ -43,6 +43,8 @@ function bodyOf(events) {
   for (const ev of events) {
     if (ev && ev.type === 'userMessage' && !ev.synthetic && wakeupMessage(ev.text)) {
       r.state.reply = '';
+      r.state.turn = '';
+      r.state.turnAt = Number(ev.at) || 0;
       r.state.joinNext = false;
       continue;
     }

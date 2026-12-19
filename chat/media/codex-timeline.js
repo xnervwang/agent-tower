@@ -2499,7 +2499,9 @@
       const after = (x) => items.slice((order.has(x.anchor) ? order.get(x.anchor) : items.length) + 1).filter((it) => it.turn === x.turn);
       const replaced = (x) => x.turn != null && failedNow.has(x.turn) && lastOf.get(x.turn) === x
         && !after(x).some((it) => it.kind !== 'notice' && it.kind !== 'figures');
-      const wentOn = (x) => x.turn != null && after(x).some((it) => it.kind !== 'notice');
+      /* The rows of a run of Agent Tower's notices answered quietly (view-model foldNotices `foldIn`) fold into one line
+         and are not the turn going on. */
+      const wentOn = (x) => x.turn != null && after(x).some((it) => it.kind !== 'notice' && typeof it.foldIn !== 'string');
       for (const x of reconnects) {
         const r = x.row;
         if (replaced(x) || wentOn(x)) { r.el.remove(); continue; }

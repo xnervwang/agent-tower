@@ -10,8 +10,10 @@
  * itself (`claude stop <id>`, or a loop over the ids, `for j in …; do "$CC" rm $j; done`), one that finished and one
  * already ended when first heard of are not told. A worker ended without finishing when its transcript does not end on
  * a reply without a tool call, which the engine says in the worker's end (src/engines/claude/left-running.js
- * `finished`). A conversation that ran a turn while its background work was counted running, as for the engine's own
- * notice of that work, is not said to have run no turn since the work ended.
+ * `finished`). The lead is told of it, in the line that says the conversation's background work ended and no turn
+ * ran since, only once UNWOKEN_GRACE_MS has passed with no turn of the conversation's own: one that ran a turn while its
+ * background work was counted running, as for the engine's own notice of that work, is told neither. The window cases
+ * shorten the grace with the window tests' AGENT_TOWER_CHAT_TEST_UNWOKEN_GRACE_MS.
  *
  * While the conversation host does not carry the supervisors out, the window that shows the lead tells it: of a
  * conversation the host runs, from the host's state file (src/agent-host/host.js, alive.js); of one this window's chat
@@ -75,17 +77,20 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   row.endedAt = clock + 1500;
   await step(3000);
   row.activity = 'stopped';
-  await step(3000); await step(3000); await step(61000); await step(61000);
-  eq((told().match(/its background session "sleep-900" \(8ad5c2bf\) ended without finishing: its state is stopped\./g) || []).length, 1,
-    'the lead is told once of the session that ended without finishing');
-  eq(/has not seen how that work ended/.test(told()), false, 'nor told the conversation ran no turn since, when it ran one');
+  await step(3000); await step(3000); await step(61000); await step(6 * 61000);
+  eq([/8ad5c2bf/.test(told()), /has not seen how that work ended/.test(told())], [false, false],
+    'a conversation that ran a turn after its session ended without finishing: the lead is told neither of the session nor that no turn ran');
 
-  /* Without a turn meanwhile it is still told the work's end went unseen. */
+  /* Without a turn meanwhile it is told the work's end went unseen, naming the job that ended without finishing. */
   row.activity = 'background'; row.endedAt = clock + 1000;
   await step(3000); await step(3000); await step(61000);
+  row.endedWork = row.endedWork.concat({ key: 'job:9be6d3c0', running: false, why: 'background session "lint" (9be6d3c0) ended without finishing: its state is failed' });
   row.activity = 'stopped';
   await step(3000); await step(3000); await step(61000);
-  eq(/has not seen how that work ended/.test(told()), true, 'one that ran no turn after its background work ended is still told so');
+  eq(/has not seen how that work ended/.test(told()), false, 'one that ran no turn after its background work ended is not told within the grace');
+  await step(5 * 61000);
+  eq([(told().match(/has not seen how that work ended\. Of that work, its background session "lint" \(9be6d3c0\) ended without finishing: its state is failed\./g) || []).length,
+    /8ad5c2bf/.test(told())], [1, false], 'and is told so once the grace has passed, in one line that names the job that ended without finishing');
 
   /* ── A `claude -p` worker, and a loop that stops sessions ── */
   const WK = '5b5b5b5b-1111-4222-8333-444455556666', WK2 = '6c6c6c6c-1111-4222-8333-444455556666', WK3 = '7d7d7d7d-1111-4222-8333-444455556666';
@@ -180,6 +185,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const conv = (sessionId, over = {}) => Object.assign({ sessionId, title: sessionId, cwd: '/w', state: 'idle', activity: 'stopped', unseen: false,
     running: true, lastActiveAt: 4321, lastReplyAt: 4321 }, over);
   const inWindow = async (body) => {
+    const env = { AGENT_TOWER_CHAT_TEST_CONTROL: process.env.AGENT_TOWER_CHAT_TEST_CONTROL, AGENT_TOWER_CHAT_TEST_UNWOKEN_GRACE_MS: process.env.AGENT_TOWER_CHAT_TEST_UNWOKEN_GRACE_MS };
+    process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1'; process.env.AGENT_TOWER_CHAT_TEST_UNWOKEN_GRACE_MS = '0';
+    try { return await inWindowWith(body); } finally {
+      for (const [k, v] of Object.entries(env)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    }
+  };
+  const inWindowWith = async (body) => {
     let views = null;
     const b = boot(root, tmp, { config: { 'agentTower.notifications.enabled': false },
       views: (host, o) => { views = require(path.join(root, 'src', 'views.js')).create(host, o); return views; },
@@ -222,8 +234,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq((rowOf().endedWork || []).map((w) => w.why), [STOPPED, '`claude -p` worker (5b5b5b5b) ended in the middle of a turn'],
       'a window\'s session table has the background work its chat pages\' conversation started that ended without finishing, not what it stopped itself in a loop');
     await until(async () => { await svc.pass(); return /ended in the middle of a turn/.test(heard()); }, 100);
-    eq([(heard().match(/its background session "sleep-900" \(8ad5c2bf\) ended without finishing: its state is stopped\./g) || []).length,
-      (heard().match(/its `claude -p` worker \(5b5b5b5b\) ended in the middle of a turn\./g) || []).length, /\(2a2a2a2a\)/.test(heard())], [1, 1, false],
+    eq([(heard().match(/its background session "sleep-900" \(8ad5c2bf\) ended without finishing: its state is stopped[.;]/g) || []).length,
+      (heard().match(/its `claude -p` worker \(5b5b5b5b\) ended in the middle of a turn[.;]/g) || []).length, /\(2a2a2a2a\)/.test(heard())], [1, 1, false],
     'and the window tells the lead of each once');
     /* The window's report carries it for the other windows. */
     changed.fire();
@@ -239,7 +251,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     fs.writeFileSync(path.join(b.home, attention.ATTENTION_DIR, 'w9-0000000c.json'), JSON.stringify({ format: attention.FORMAT, at: Date.now(), items }));
     eq((rowOf().endedWork || []).map((w) => w.why), [STOPPED], 'a window\'s session table has what another window\'s chat pages heard of');
     await until(async () => { await svc.pass(); return /8ad5c2bf/.test(heard()); }, 100);
-    eq((heard().match(/its background session "sleep-900" \(8ad5c2bf\) ended without finishing: its state is stopped\./g) || []).length, 1, 'and tells the lead of it');
+    eq((heard().match(/its background session "sleep-900" \(8ad5c2bf\) ended without finishing: its state is stopped[.;]/g) || []).length, 1, 'and tells the lead of it');
   });
   /* Of a conversation the host runs, from its state file. */
   {
@@ -257,7 +269,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
         await until(() => (rowOf().endedWork || []).length > 0);
         eq((rowOf().endedWork || []).map((w) => w.why), [STOPPED], 'a window\'s session table has what the conversation host heard of a conversation it runs');
         await until(async () => { await svc.pass(); return /8ad5c2bf/.test(heard()); }, 100);
-        eq((heard().match(/its background session "sleep-900" \(8ad5c2bf\) ended without finishing: its state is stopped\./g) || []).length, 1, 'and tells the lead of it');
+        eq((heard().match(/its background session "sleep-900" \(8ad5c2bf\) ended without finishing: its state is stopped[.;]/g) || []).length, 1, 'and tells the lead of it');
       });
     } finally { if (was === undefined) delete process.env.AGENT_TOWER_HOST_HOME; else process.env.AGENT_TOWER_HOST_HOME = was; }
   }
