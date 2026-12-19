@@ -31,7 +31,7 @@ module.exports = async ({ eq, root }) => {
     list = list.concat(proc(300, 100, 'claude.exe', 300));
     eq(A.parentOf(300), undefined, 'a process started since the table was read is not known, and another run is started');
     await until(() => heard > 1, 5000);
-    eq([A.parentOf(300), runs], [100, 2], 'and that run gives its parent');
+    eq([A.parentOf(300), runs], [100, 2], 'and that run gives the new process\'s parent');
     answer = () => 'not an answer';
     eq(A.parentOf(400), undefined, 'a pid the table does not have starts a run');
     await new Promise((r) => setTimeout(r, 50));

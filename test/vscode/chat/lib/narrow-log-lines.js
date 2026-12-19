@@ -5,10 +5,10 @@
 'use strict';
 /*
  * A narrow chat's log on each agent's page, for test/vscode/chat/run.js: with an editor beside the chat and the chat's
- * group about 395 pixels wide, the page is sent a turn with a thinking row that has its time, its delay (none on a
- * Codex page) and its model, a command whose time line has its time, its delay and the turn's figures (the context's
- * share, the cost and the model), then an Agent Tower notice: the program's long line about commands left running. On a Codex page (the stand-in app-server of lib/cx-timeline-rows.js), a Claude Code page (the stand-in
- * claude of lib/t3-replies-common.js) and an OpenCode page alike, nothing of them runs past the log's column or under
+ * group about 395 pixels wide, the page is sent a turn with a thinking row that has its time, its delay from the
+ * message (none on a Codex page) and its model, a command whose time line has its time, its delay and the turn's
+ * figures (the context's share, the cost and the model), then an Agent Tower notice: the program's long line about commands left running. On a Codex page (the stand-in app-server of lib/cx-timeline-rows.js), a Claude Code page (the stand-in
+ * claude of lib/t3-replies-common.js) and an OpenCode page alike, nothing of that turn runs past the log's column or under
  * the rail, and the log does not scroll sideways, so no scrollbar under it takes its height: the notice wraps on the
  * Claude Code and OpenCode pages and is cut with an ellipsis on a Codex page, whose notice is one folded line; the
  * thinking row wraps after its parts, its words with their arrow, on the Claude Code and OpenCode pages, and on a Codex

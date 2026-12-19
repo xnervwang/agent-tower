@@ -11,9 +11,9 @@
  * anything, in a notification or on the page. The Claude Code page's first message has every chat page of the window
  * ask over its message box, "Choose which Agent Tower features run", with Learn More, Not now and Choose a Mode...,
  * taking no focus, while the message goes in and is answered. Choose a Mode... on the Codex page opens the list of
- * modes; closed with Esc the card stays, and picking All features there writes the mode and takes the card away on
+ * modes; Esc closes the list, the card stays, and picking All features in it writes the mode and takes the card away on
  * every page, after which a message asks nothing. With the mode to be picked again and no mode in the user settings,
- * the Codex page's first message asks again, and Not now on the OpenCode page takes the card away on every page,
+ * the Codex page's next message asks again, and Not now on the OpenCode page takes the card away on every page,
  * leaving the mode unset. While a request waits on a page the card steps aside there (chat/media/dock-yield.js): on the
  * Codex page laid out 300 pixels wide, a command's approval in the log and then a question of Codex's own over the box
  * each leave the card out of the page, still asking, the request whole on the page with each of its answers its own to
@@ -259,7 +259,7 @@ async function run(t) {
     const none = await until(async () => { const r = await read(cl.id); return r && r.card ? r : null; }, QUIET_MS);
     check(!!later && !none, 'a message after that gets its answer with no question', { later: !!later, card: none && none.card });
 
-    /* Owed again with no mode set: the Codex page's first message asks, and Not now on the OpenCode page answers. */
+    /* Owed again with no mode set: the Codex page's next message asks, and Not now on the OpenCode page answers. */
     await setting('agentTower.tokenMode', null);
     await asked({ start: 'new' });
     f = await front(cxId);

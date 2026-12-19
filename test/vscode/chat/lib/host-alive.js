@@ -10,10 +10,10 @@
  * notice's Open run, opens its tab again in this window at once, asking no other window first, and the page has the
  * reply that came meanwhile. With its tab closed again, a message through Agent Tower's deliver() reaches it and starts
  * a turn without its tab coming back, and a supervisor's model change applies to it at once. With Alive lead in front
- * the Supervisor panel lists it while a turn runs in it, and ticking it there makes Alive lead its lead; once the host
- * just keeps it idle, the panel leaves it out and counts it as ticked but not open, and supervise_relay still passes it
- * a message, which a window then shows. With New conversations turned on there for Alive lead, a conversation opened
- * after that is ticked for Alive lead, since it started after the setting was turned on. Once Stop Background
+ * the Supervisor panel lists Alive docs while a turn runs in it, and ticking it there makes Alive lead its lead; once
+ * the host just keeps it idle, the panel leaves it out and counts it as ticked but not open, and supervise_relay still
+ * passes it a message, which a window then shows. With New conversations turned on there for Alive lead, a conversation
+ * opened after that is ticked for Alive lead, since it started after the setting was turned on. Once Stop Background
  * Conversations has stopped the host, openConversation works as it did before the host ran: it asks the other windows
  * first, then opens the conversation here. The setting goes back off.
  */

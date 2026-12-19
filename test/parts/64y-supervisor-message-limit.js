@@ -6,8 +6,8 @@
 /*
  * The notice that two conversations reached their limit of messages in ten minutes (src/supervisors/notices.js `limit`,
  * from the refusal records of src/messages.js): the lead of either conversation is notified once for each record, and a
- * lead of both once; an observer is not notified, nor is anyone for a pair no supervisor leads; the pair's next record,
- * ten minutes later, is notified again.
+ * lead of both once; an observer is not notified, nor is anyone for a pair no supervisor leads; a led pair's next
+ * record, ten minutes later, is notified again.
  */
 const path = require('path');
 

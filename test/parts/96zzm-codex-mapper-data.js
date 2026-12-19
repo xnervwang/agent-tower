@@ -31,7 +31,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       'with the words before it kept');
     eq(mapper.errorOf({ message: 'stream disconnected: {not json}', codexErrorInfo: 'other' }).message, 'stream disconnected: {not json}', 'and any other message as it is');
     eq(mapper.errorOf({ message: 'The gateway\'s spend limit is reached.', codexErrorInfo: 'gatewaySpendLimitExceeded' }).kind, 'throttled',
-      'a gateway that reached its spend limit gives a throttled error, like the other spend limits');
+      'a gateway that reached its spend limit gives a throttled error, like an API key\'s, project\'s or organization\'s spend limit');
   });
 
   await section('the title of a conversation started by a hand-off', async () => {

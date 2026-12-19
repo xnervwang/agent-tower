@@ -9,10 +9,10 @@
  * home folder starts with OLD in its user settings: OpenCode Agent Plus's useCtrlEnterToSend and foldedMessageLines,
  * Codex Plus's foldedMessageLines, and OpenCode Agent Plus's loadRestoredTabs, which Agent Tower has no setting for.
  * Agent Tower then has agentTower.chat.useCtrlEnterToSend on, so that in a chat page the box's hover shows Ctrl+Enter
- * (Cmd+Enter on macOS), Enter starts a new line and that key sends; foldedMessageLines comes from Codex Plus, which is
- * looked at before OpenCode Agent Plus, and as the two had different values a notice names it, Codex Plus's value and
- * OpenCode Agent Plus's; and the old extensions' own settings stay as they were. The window's folder has WORKSPACE in
- * its settings: Claude Code Plus's planBar and Codex Plus's conversationLinks are written into the same file as
+ * (Cmd+Enter on macOS), Enter starts a new line and the shortcut sends; foldedMessageLines comes from Codex Plus, which
+ * is looked at before OpenCode Agent Plus, and as the two had different values a notice names it, Codex Plus's value
+ * and OpenCode Agent Plus's; and the old extensions' own settings stay as they were. The window's folder has WORKSPACE
+ * in its settings: Claude Code Plus's planBar and Codex Plus's conversationLinks are written into the same file as
  * agentTower.chat.planBar and conversationLinks, with the old settings kept and a backup of the file made first under
  * the home's .agent-tower-migration, and a notice names the file and the copy; Claude Code Plus's workPlan, an
  * application setting, is not written there.

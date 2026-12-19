@@ -10,8 +10,8 @@
  *
  * The hosts file (/etc/hosts; %SystemRoot%\System32\drivers\etc\hosts on Windows) gets a block between two marker
  * lines that maps each name of the groups openai, anthropic and provider, and bedrock's too unless AT_ALLOW_BEDROCK=1
- * or --allow-bedrock, to 127.0.0.1 and ::1. A run replaces the block an earlier run wrote; --remove takes it out. Each
- * of those names is then looked up through the system's resolver (dns.lookup), and the run fails
+ * or --allow-bedrock, to 127.0.0.1 and ::1. A run replaces the block an earlier run wrote; --remove takes it out. Once
+ * the block is written, each of those names is looked up through the system's resolver (dns.lookup), and the run fails
  * unless every one resolves to 127.0.0.1 or ::1 alone.
  *
  * The firewall (not with --no-firewall): the addresses DNS gives for the openai and anthropic names, less any a keep

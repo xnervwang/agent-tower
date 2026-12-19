@@ -8,7 +8,7 @@
  * panel draws, in place of what it lists, the rows src/supervisors/view.js makes for a fixed list (FIXTURE): a
  * supervisor in front that leads "Cursor quick", whose reply is not read yet, and observes "Prior method context
  * layer", which is working; another supervisor, "Manage global move note"; a conversation with a long title; and a new
- * one with no message yet. The page's body is set to that width, as in a panel that wide, so that its narrow rules
+ * one with no message yet. The page's body is set to each width, as in a panel that wide, so that its narrow rules
  * apply.
  *
  * Passes when, at each width, every row's state or plan ("finished, not read yet", "working") and every "a supervisor"

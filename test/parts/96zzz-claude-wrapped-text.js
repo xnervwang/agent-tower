@@ -99,7 +99,7 @@ module.exports = async ({ bad, eq, root, tmp }) => {
   vscode.workspace.openTextDocument = async (uri) => ({ uri, languageId: /\.py$/.test(uri.path) ? 'python' : 'plaintext' });
   const shown = [];
   /* The tab's label: the last part of the document's path, without the space after the name. The letters that tell
-     two documents apart are in the folder above it. */
+     two documents apart are in the folder above it (chat/src/host/open-content.js). */
   vscode.window.showTextDocument = async (doc) => { shown.push([doc.uri.path.split('/').pop().trimEnd(), doc.languageId]); };
   const panel = createFakePanel();
   const conversation = Object.assign(createFakeConversation({ turns: [] }), { engine: 'claude' });

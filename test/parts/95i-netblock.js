@@ -72,7 +72,7 @@ module.exports = ({ eq, tmp, root }) => {
   eq([run(['--list', empty]).status, run(['--bogus']).status, noDir.status, /^::error title=network block::netblock: cannot read /m.test(noDir.stdout)],
     [2, 2, 1, true], 'a list with nothing to block and an unknown argument exit 2; an unwritable hosts file exits 1 and, under GitHub Actions, is reported as an error annotation');
 
-  /* The workflows: in each job that runs tests, the block comes after Node is set up and before the first such step,
+  /* The workflows: in each job that runs tests, the block comes after Node is set up and before its first test step,
      with no condition and no continue-on-error, so a block not in place fails the job before any test runs; a test
      step that runs after a failed one (always(), !cancelled()) also requires the block's step to have succeeded. */
   const workflow = (name) => fs.readFileSync(path.join(root, '.github', 'workflows', name), 'utf8');

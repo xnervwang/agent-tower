@@ -2210,7 +2210,7 @@ function start(context, log, gate, channel, core) {
    * the old one closes, and only while it is in front and the conversation idle. The draft in its box goes along; the
    * conversation stays open throughout. The new tab has a new page, which keeps neither the old one's scroll position
    * nor the blocks opened in it. From 1.106 VS Code shows the title a panel gives on its tab, so a tab with a page is
-   * never opened again under its title there: done for a tab shown after a reload, it builds the page a second time and
+   * never opened again under its title there: doing that for a tab shown after a reload builds the page a second time and
    * shows two tabs of the conversation side by side for a moment, where the Claude Code panel builds its page once. VS
    * Code does not give a restored custom editor the title its page last gave it, so a tab it restores is put under a
    * resource that carries its title before its page is made: the one it resolves as the window opens by
@@ -2218,10 +2218,10 @@ function start(context, log, gate, channel, core) {
    * it, since it replaces the page the other steps hold.
    */
   let retitling = !process.env.AGENT_TOWER_CHAT_TEST_CONTROL;
-  /* The same for the ask for a token mode that a page's first message puts up (src/host/token-ask.js), which would sit
+  /* The same for the ask for a token mode that the window's first message puts up (src/host/token-ask.js), which would sit
      over the message box in every picture after the first message of a window (api.test.tokenAsk). */
   let tokenAskOn = !process.env.AGENT_TOWER_CHAT_TEST_CONTROL;
-  /* A message from the sidebar's home page that is not empty puts the ask up, as a chat page's message does. */
+  /* A non-empty message from the sidebar's home page puts the ask up, as a chat page's message does. */
   const raiseTokenAsk = (text) => {
     if (typeof text !== 'string' || !text.trim() || !tokenAskOn || !core || !core.tokenAsk) return;
     try { core.tokenAsk.raise(); } catch (_) { /* the core says what failed */ }
@@ -2547,7 +2547,7 @@ function start(context, log, gate, channel, core) {
     const known = async (id) => { for (let i = 0; i < OFFICIAL_TABS_KNOWN_TRIES && !backend.engineOf(id); i++) await new Promise((r) => setTimeout(r, 500)); };
     const titled = (title) => [...titles].filter(([id, t]) => t.trim() === title && backend.engineOf(id) === 'claude').map(([id]) => id);
     /* A Claude Code conversation no message was sent in has no transcript and no record in Agent Tower's list. A Codex
-       tab that names its conversation has one: Codex's page starts the thread with the first message. */
+       tab that names its conversation has a record: Codex's page starts the thread with the first message. */
     const hasRecord = (engine, id) => engine !== 'claude' || !!backend.engineOf(id) || !!claudeSessions.transcriptOf(id);
     const moving = { vscode, log, panelProcesses, alive: claudeProcs.isAlive, end: (pid) => process.kill(pid, 'SIGTERM'), titleOf, titled,
       chatTabs, open: async (id, viewColumn) => { await known(id); return openSession(id, 'tab', { viewColumn }); }, state: context.workspaceState,

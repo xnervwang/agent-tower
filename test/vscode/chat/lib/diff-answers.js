@@ -11,9 +11,9 @@
  * Then a third request, to check where the focus goes when the page gets it back with nothing on it focused, which is
  * where the Claude Code panel puts it (lib/focus-back.js): from its Deny, on Deny; from the message box, in the box;
  * once it is answered and nothing waits, in the box. The card lights the answer the focus is on, as the panel's does; a
- * click on the log's empty room gives the log the focus while the lit answer stays lit, and coming back by a click
- * puts the focus where coming back by the tab does; with nothing waiting a letter typed on the log goes to the message
- * box.
+ * click on the log's empty room gives the log the focus while the lit answer stays lit, and coming back by such a
+ * click puts the focus where coming back by its editor tab does; with nothing waiting a letter typed on the log goes
+ * to the message box.
  */
 const fs = require('fs');
 const path = require('path');

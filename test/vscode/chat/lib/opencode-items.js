@@ -283,8 +283,8 @@ async function run(t) {
       "updates the engine does not map (a plan, a mode change, a step, a patch, a snapshot, an agent) draw nothing; and when OpenCode returns a turn of its own together with the turn before it, the extra reply has no line saying OpenCode started a turn", { rows: (await k.tools()).length - rowsBefore, notices: unmapped.notices.length - noticesBefore });
 
       // The page is drawn again while the conversation stays open, as a reload of its webview draws it from the
-      // events: the page read is the one drawn after the reload; the one from before it stays among the frames for a
-      // while.
+      // events: the page read is the one drawn after the reload; the one from before it stays among the window's
+      // webview frames for a while.
       await c.mark();
       await t.call('await vscode.commands.executeCommand("workbench.action.webview.reloadWebviewAction"); return true;');
       const reloaded = await c.again(30000, { fresh: true });

@@ -3682,7 +3682,7 @@
   /* Show less under a command's whole output where no other fold of the page draws one, as the Claude Code panel's new
      look has it, and what clicking it does (claude-out-less.js): on every page, so that an output shown whole can be
      folded again. On a Codex page it is also the only Show less of a long output, which that page folds to its first
-     lines over a count. */
+     lines over a count of the lines it leaves out. */
   const OF = window.ClaudeOutLess ? window.ClaudeOutLess : null;
   /* Any other call's file name, a link of its own that Tab reaches (claude-name-link.js). */
   const NL = AGENT !== 'Codex' && window.ClaudeNameLink ? window.ClaudeNameLink : null;
@@ -4629,8 +4629,8 @@
   /* A row's time, or `shown` in its place, then its delay after the turn's message. On a Claude Code or OpenCode page a
      row whose time is the span from its start to its end (`shown`, as 08:41:47→08:42:48 for a call or an answered
      request) has no delay after it (class `spans`): a figure after a span reads as its length, and the Claude Code
-     panel's new look labels a length in words, as in Thought for 12s. A Codex page hides it on an answered request's
-     row (codex-timeline.css .cx-ranged). */
+     panel's new look labels a length in words, as in Thought for 12s. A Codex page hides the delay on an answered
+     request's row (codex-timeline.css .cx-ranged). */
   function stampIn(target, item, shown) {
     put(target, shown || stamp(item.at));
     const spans = !!shown && AGENT !== 'Codex';
@@ -5452,7 +5452,7 @@
     const field = ask.form.querySelector('.q-field');
     return field ? [...field.querySelectorAll('.q-option input')].filter((i) => i.type === 'radio' && !i.dataset.other && !i.disabled) : [];
   }
-  /* Enter on a Codex question with nothing picked: Codex's card starts with the first answer of each single-choice
+  /* Enter on a Codex question with nothing picked: Codex's own card starts with the first answer of each single-choice
      question picked, so Enter answers with it. Picks the answer `at` has the focus on, else the first; false when there
      is none to pick. */
   function cxPickFirst(ask, at) {
@@ -6120,9 +6120,9 @@
      match past its fold (claude-find.js reveal), and the words it went to stay in sight: the log moves by as much as
      opening the message moved them, as far as the message's top stays in sight below the log's scroll padding (the
      pinned message's room); when the words the fold showed are then not all in sight, in the opened box (which scrolls
-     when it is taller than its room) or above the bottom bar, the box and then the log move by the rest, back to where
-     they were. The browser sends the scroll as a scroll event of the fold before it draws the next frame, so a
-     scrolled fold is never drawn. */
+     when it is taller than its room) or above the bottom bar, the box and then the log move by the rest, putting
+     the words back where they were. The browser sends the scroll as a scroll event of the fold before it draws the
+     next frame, so a scrolled fold is never drawn. */
   function openScrolledFold(clip) {
     const entry = foldOf.get(clip.querySelector(':scope > .bubble'));
     const by = clip.scrollTop;
@@ -10639,7 +10639,7 @@
   }
 
   /* A click on an image of a reply shows it over the page, as large as the panel allows; it keeps the data: URL the
-     image has, so the page's policy is unchanged. Esc or a click anywhere but on its buttons closes it, and the focus
+     image has, so the page's CSP is unchanged. Esc or a click anywhere but on its buttons closes it, and the focus
      goes back to where it was. On a Claude Code or OpenCode page the view is the Claude Code panel's preview: a box
      over the page, headed by the image's name (P.pictureName, viewerName) with Open in editor, which opens the image in
      an editor tab of its own beside the conversation where it is a data: URL the panel opens (P.opensAsPicture), and
@@ -11356,7 +11356,7 @@
   log.after(pinEl);
   let pinFrame = 0;
   let pinnedId = '';
-  /* The pin's closed height for the last message it showed. An opened pin keeps it for P.pinHasRoom(), since opening
+  /* The pin's closed height for the last message it showed. An opened pin keeps it for P.pinHasRoom(), so that opening
      the pin does not take its message away. */
   let pinClosed = { id: '', h: 0 };
   const PIN_TURN_ROOM = 24;
@@ -11446,8 +11446,8 @@
     fill(e);
     if (pinEl.dataset.item !== e.item.id) pinEl.dataset.item = e.item.id;
     pinEl.hidden = false;
-    /* Where the log has no room for it the message is not pinned, unless the pointer or the keyboard's focus is on the
-       pin: then the pin stays, as the Claude Code panel's does, and the log keeps no room clear of it at the top. */
+    /* Where the log has no room for it the message is not pinned, and the log keeps no room clear of it at the top,
+       unless the pointer or the keyboard's focus is on the pin: then the pin stays, as the Claude Code panel's does. */
     const open = pinEl.classList.contains('open');
     const closed = open && pinClosed.id === e.item.id ? pinClosed.h : pinEl.getBoundingClientRect().height;
     if (!open) pinClosed = { id: e.item.id, h: closed };
@@ -15396,8 +15396,8 @@
     if (!busy && T.planOn(lastOptions)) input.placeholder = T.PLAN_PLACEHOLDER;
     /* A Codex page's box shows the placeholder Codex's composer shows (codex-chrome.js placeholderOf), while a turn works
        too: plan mode's in plan mode; a follow-up's once the conversation has begun (as a page that opens on messages has
-       before they are drawn), with how to tag a background agent while they show; else a new conversation's, which in
-       the sidebar is Codex's home page's. */
+       before they are drawn), with how to tag a background agent while those agents show; else a new conversation's,
+       which in the sidebar is Codex's home page's. */
     if (CH) {
       input.placeholder = CH.placeholder({ plan: T.planOn(lastOptions), started: userEntries.length > 0 || welcomeHeld,
         home: document.documentElement.dataset.place === 'sidebar' });

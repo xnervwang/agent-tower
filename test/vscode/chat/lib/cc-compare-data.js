@@ -19,7 +19,7 @@
  *   long(at, n)   n turns of work, each a message, a reply with a list and code, and three calls with tens of lines of
  *                 output: some thousands of lines in the log
  *   writeRecent(home, cwd, now)  the conversations a new conversation's page lists as its latest (RECENT): each a
- *                 message and an answer in words of its own, all later than every other conversation of the folder both
+ *                 message in words of its own and an answer, all later than every other conversation of the folder both
  *                 by the time its file was last written and by the time of its newest record (Claude Code's panel lists
  *                 by the first, Agent Tower's page by the second); the newest is two seconds before `now` and each next
  *                 one a minute earlier, when the folder leaves room for that

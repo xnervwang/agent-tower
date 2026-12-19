@@ -6,10 +6,10 @@
 /*
  * Moving an official tab whose conversation has no record (chat/src/host/official-tabs.js), as a Claude Code panel tab
  * no message was sent in: its process has a session id and no transcript, so opening that id in Agent Tower's chat page
- * would give a page that says only that there is no such conversation. A new conversation of its agent opens in the
- * tab's group instead, for every kind of move: at the start, by the command, of one tab, or finishing one that a reload
- * cut short. The question says so, and the record is read once the tab's process has ended. A tab with a record moves
- * as other tabs do (97y-official-tabs.js). A Codex tab of a new chat names no conversation and stays where it is.
+ * would give a page that says only that there is no such conversation. A new conversation of its agent opens in the tab's
+ * group instead, for every kind of move: at the start, by the move command, of one tab, or finishing one that a reload cut
+ * short. The question the move asks says so, and the record is read once the tab's process has ended. A tab with a record
+ * moves as other tabs do (97y-official-tabs.js). A Codex tab of a new chat names no conversation and stays where it is.
  */
 const path = require('path');
 

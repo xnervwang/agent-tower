@@ -158,7 +158,7 @@ for (const scale of [0.6944, 1.25]) {
   const railH = Math.round(RAIL_H * scale) / scale;
   const mid = 35.4;
 
-  test(`at a scale of ${scale} the rail shows when the request starts at least its own height plus 8px down, and is hidden when it starts higher`, () => {
+  test(`at a scale of ${scale} the rail shows when the request starts at least the rail's height plus 8px down, and is hidden when it starts higher`, () => {
     for (const [room, by] of [[railH + 8, false], [railH + 8 + dot / 3, false], [railH + 8 - 0.05, true], [railH + 8 - dot, true]]) {
       const s = stage(mid + room, 240, 0, { mid, railH, scale });
       try {
@@ -235,7 +235,7 @@ test('a Claude Code or OpenCode page creates its own RailOver, a Codex page leav
   assert.ok(at('rail-over.js') < at('codex-timeline.js') && at('rail-over.js') < at('chat.js'), 'before codex-timeline.js and chat.js');
 });
 
-/* The elements of `list` that the selector list `sel` picks, in the order of the list; each selector in it is
+/* The elements of `list` that the selector list `sel` picks, in the order of `list`; each selector in it is
    `#<parent id> > .<class>`, maybe with :not(.settled). */
 function picked(sel, list) {
   const parts = sel.split(',').map((x) => x.trim()).map((x) => /^#([\w-]+) > \.([\w-]+)(:not\(\.settled\))?$/.exec(x));
@@ -262,7 +262,7 @@ test("a Codex page's Approve for me suggestion, shown in place of the message bo
     const entry = { el: card };
     barTop = 200;
     ro.request(entry);
-    assert.equal(ids.bottom.classList.contains('rail-by'), true, 'the rail ends at 230, beyond 200 plus the 24px strip minus 4px');
+    assert.equal(ids.bottom.classList.contains('rail-by'), true, 'the rail ends at 230, beyond 200 plus the 24px strip minus the 4px margin');
     assert.equal(ids.rail.classList.contains('rail-by'), true, 'and the rail, which every agent\'s page hides while it has no room (claude-row-look.css)');
     assert.equal(ids.rail.style.getPropertyValue('--rail-ask-top'), '200px', "the rail is told where the card starts, as for a request in the box's place");
     assert.equal(card.classList.contains('rail-by'), false, 'the card itself is in the bar, not the log');

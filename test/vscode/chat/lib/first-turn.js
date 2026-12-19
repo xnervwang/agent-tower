@@ -105,7 +105,7 @@ async function run(t) {
     const still = await pageOf(id);
     const originLater = still ? await still.evaluate(() => performance.timeOrigin).catch(() => 0) : 0;
     check(!!back && mine.length === 1 && mine[0].active && [behind.name, onTab(title)].includes(mine[0].name) && mine[0].label.includes(onTab(title)) && !!originShown && originLater === originShown,
-      "shown, its page has the conversation so far, in one tab named by the conversation's title; that tab does not open a second time under the title, and its page is built only once",
+      "once its tab is shown, its page has the conversation so far, in one tab named by the conversation's title; that tab does not open a second time under the title, and its page is built only once",
       { shown, mine, page: !!back, originShown, originLater });
   } finally {
     await ext('return api.test.retitleTabs(false);').catch(() => {});

@@ -123,7 +123,7 @@ async function run(t) {
       await p.look({ features: ['failed row folded'], part: common.EDITOR,
         expect: `A ${p.agent} conversation with one failed shell command's row, folded, the pointer on it: the row's words "Show the missing file" or the command at its left, and at its right end a copy icon, then the red "Exit code 1" pill whole, then a small right-pointing arrow; the three are apart from each other and from the words, none drawn over another. Not: the copy icon over the word "code", the arrow over the pill's "1".` });
 
-      /* Opened again by a second click, with the pointer on its head. */
+      /* Opened by a click, with the pointer on its head. */
       await chat.click(HEAD, { timeout: 8000 }).catch(() => {});
       const open = await until(async () => { const x = await chat.evaluate(readRow).catch(() => null); return x && x.open && x.hovered && x.parts.copy ? x : null; }, 5000, 100)
         || await chat.evaluate(readRow).catch(() => null);
