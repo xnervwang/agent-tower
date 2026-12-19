@@ -54,7 +54,8 @@ test('the / button and the model pill have the panel\'s tooltips', () => {
   assert.equal(C.modelPillTip('Opus 5.5', true), 'Switch model or effort (Opus 5.5)');
   assert.equal(C.modelPillTip('Opus 5.5', false), 'Switch model or effort');
   assert.equal(C.modelPillTip('', true), 'Switch model or effort');
-  assert.match(PAGE, /modelSel\.dataset\.tipBase = loading \? modelSel\.title : C\.modelPillTip\(name, pillOwnRow\(\)\);/);
+  assert.equal(C.modelPillTip('Default', false, { effort: false }), 'Switch model', 'without an effort on the pill');
+  assert.match(PAGE, /modelSel\.dataset\.tipBase = loading \? modelSel\.title : C\.modelPillTip\(name, pillOwnRow\(\), pillTipMore\);/);
   assert.match(PAGE, /modelSel\.addEventListener\('pointerenter', pillTipNow\);/);
 });
 

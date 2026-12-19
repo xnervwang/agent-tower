@@ -5,9 +5,10 @@
 'use strict';
 /*
  * The model the Agent map's card of a conversation names after "Main agent" (media/chat.js mapModelName), as the Claude
- * Code panel's card names it: by the name the model button gives the model. A Claude Code page's Default, picked from
+ * Code panel's card names it: by the name the model button gives the row. A Claude Code page's Default, picked from
  * the menu or run with no model picked, is named by the model the program resolves it to ("Opus 5.5", not "Default"),
- * and so is a model listed by its family alone; any other model keeps the name the button gives it. The card's
+ * and so is a model listed by its family alone; any other model keeps the name the button gives it, and a model the
+ * list has no row of has none on the card, as on the panel's. The card's
  * function and the button's lines are taken from the page as it is and run here on lists in the shape the chat panel
  * hands the page (chat-panel.js modelForPage), so that the two are compared as the page computes them.
  */
@@ -93,11 +94,13 @@ test('a model listed by its family alone is named by the model it resolves to; o
   }
 });
 
-test('a model the list does not have, and a Default that resolves to no Claude model, keep the names they had', () => {
-  assert.equal(names({ list: BEDROCK, id: 'claude/global.anthropic.claude-opus-4-8' }).card, 'Opus 4.8', 'a Claude model by its family and version');
+test('a model the list does not have is not on the card; a Default that resolves to no Claude model is "Default"', () => {
+  const unlisted = names({ list: BEDROCK, id: 'claude/global.anthropic.claude-opus-4-8' });
+  assert.equal(unlisted.card, '', "as on the panel's card");
+  assert.equal(unlisted.button, 'Opus 4.8', 'which the button names by its family and version');
   const standIn = [{ id: 'claude/default', name: 'Default', vendor: 'Anthropic', description: 'The model the program picks', resolvedModel: 'claude-stand-in-1' }];
   const got = names({ list: standIn, id: 'claude/claude-stand-in-1' });
-  assert.equal(got.card, 'claude-stand-in-1', 'the stand-in program of the window tests');
+  assert.equal(got.card, 'Default', 'the stand-in program of the window tests, as the panel names it');
   assert.equal(got.card, got.button);
   const unresolved = names({ list: [{ ...BEDROCK[0], resolvedModel: undefined }], id: 'claude/default' });
   assert.equal(unresolved.card, 'Default', 'a Default whose resolved model the program did not give');

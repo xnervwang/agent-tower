@@ -757,11 +757,13 @@
     return [whole.slice(0, cut), whole.slice(cut)];
   }
 
-  /* On a Claude Code page, the model pill's tooltip as the panel's new look writes it: "Switch model or effort", with
-     the model's name in brackets after it while the pill has a line of its own (`ownRow`). */
-  function modelPillTip(name, ownRow) {
-    const words = 'Switch model or effort';
-    return ownRow && name ? `${words} (${name})` : words;
+  /* On a Claude Code page, the model pill's tooltip as the panel's new look writes it: "Switch model or effort" while the
+     pill shows an effort (`effort`), else "Switch model", with a name in brackets after it: `address`, the full name of
+     a model the pill names by a Bedrock profile's id, else the pill's while it has a line of its own (`ownRow`). */
+  function modelPillTip(name, ownRow, { address = '', effort = true } = {}) {
+    const words = effort ? 'Switch model or effort' : 'Switch model';
+    const named = address || (ownRow ? name : '');
+    return named ? `${words} (${named})` : words;
   }
 
   /* Whether Claude Code's prompt suggestion stands in the empty, idle message box, as the Claude Code panel decides: not
