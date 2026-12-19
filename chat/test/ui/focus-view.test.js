@@ -287,10 +287,11 @@ test('the styles: Run in background framed at the right with no dot, the right e
     assert.ok(at >= 0, selector);
     return CSS.slice(at, CSS.indexOf('}', at));
   };
-  assert.match(rule('.focus-bg'), /justify-content: flex-end;/);
+  assert.match(rule('.focus-bg, .tool-bg-line'), /align-items: flex-end;/);
   assert.match(rule('.focus-bg::before'), /display: none;/);
-  assert.match(rule('.focus-bg-btn'), /border: 1px solid var\(--vscode-widget-border, var\(--muted\)\);/);
-  assert.match(rule('.focus-bg-btn'), /min-height: 24px;/);
+  assert.match(rule('.focus-bg-btn, .tool-bg-line > .tool-bg'), /border: 1px solid var\(--at-hairline-strong, var\(--vscode-widget-border\)\);/);
+  assert.match(rule('.focus-bg-btn, .tool-bg-line > .tool-bg'), /min-height: 24px;/);
+  assert.match(rule('.focus-bg-note'), /align-self: stretch;/, 'why it did not move goes over the button, at the line\'s left');
   const end = rule('body #status.working .tool-clock.focus-clock');
   assert.match(end, /margin-left: auto;/);
   assert.match(end, /font-size: 11px;/);

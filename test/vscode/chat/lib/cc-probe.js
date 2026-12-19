@@ -99,7 +99,9 @@
  *   bgbutton      a command and a subagent run in the foreground (the turn bgbutton of the probes'       C1.28
  *                 stand-in): the page as the turn starts, once both can move to the background with
  *                 Run in background pointed at, then in Focus view with the run folded and opened;
- *                 each page's Run in background controls measured (bgButtons())
+ *                 then the subagent's, the command's and the folded run's Run in background
+ *                 clicked, each answered as a call not moved (the profile stand-in-profiles/
+ *                 cc-probe.js); each page's Run in background controls measured (bgButtons())
  *   fired         a conversation whose scheduled prompts fired (records as Claude Code writes them:  —
  *                 a long prompt, a ScheduleWakeup's, one its code worked out), drawn from its
  *                 transcript; then /rewind's list
@@ -963,6 +965,12 @@ const PROBES = {
       await look('folded');
       if (await P.click(BG, { hover: true })) await look('folded-hover');
       if (await P.click(FOLD)) await look('unfolded');
+      if (await P.click({ ...BG, prefer: 'lowest' })) await look('agent-refused');
+      if (await P.click({ ...BG, prefer: 'lowest' })) await look('command-refused');
+      if (await P.click(FOLD)) {
+        await look('refolded');
+        if (await P.click(BG)) await look('folded-refused');
+      }
     } finally {
       if (focus) { await P.box(); await P.key('Control+Alt+f'); await sleep(1500); }
       for (const g of B.gates) P.gate(g);

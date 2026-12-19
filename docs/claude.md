@@ -209,7 +209,7 @@ A background subagent can send you a permission request after its starting turn 
 
 If you stop a turn while one of its requests waits, the card closes once Claude Code withdraws the request. A request Claude Code still needs, such as a background subagent's, stays open.
 
-If a call can move to the background, **Run in background** appears at the right end of the card's header. See [Background work](#background-work).
+If a call can move to the background, **Run in background** appears at the right end of a command card's header, or as a button under a subagent card's header. See [Background work](#background-work).
 
 ### Requests to change a file
 
@@ -348,7 +348,7 @@ Open the [Agent map](chat.md#agent-map) from the background pill under the messa
 
 ### Run in background
 
-For supported commands, **Run in background** appears at the right end of the call card while the command runs. Click it. In [Focus view](#focus-view), the button is under the turn's folded line. If the command does not move, a grey line tells you why:
+For supported commands and subagents, **Run in background** appears while the call runs: at the right end of a command card's header, or as a button under a subagent card's header. Click it. In [Focus view](#focus-view), the button is under the turn's folded line. If the call does not move, a line tells you why:
 
 - `Couldn’t move this to the background. Try again.` The button stays available.
 - `Couldn’t move this to the background. It may have just finished or already be running in the background.`

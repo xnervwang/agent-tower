@@ -7876,7 +7876,7 @@
         entry.exit = el('span', 'exit-code');
         entry.exit.hidden = true;
         /* Copy command on a command's row, and Run in background while one can be moved there, as Claude Code's panel
-           has them. */
+           has them: a command's at the head's right end, any other call's on a line of its own (paintCardBg). */
         entry.copyCmd = el('button', 'tool-act tool-copy');
         entry.copyCmd.type = 'button';
         entry.copyCmd.title = 'Copy command';
@@ -8201,13 +8201,17 @@
   /* Run in background on a call's card, as Claude Code's panel has it on the card's own line, which shares its words and
      its rules with the line Focus view keeps under its folded row (media/focus-view.js NOT_MOVED): a click asks the host
      (src/ui/chat-panel.js) to move the call, and the engine's answer for that call comes back. A call that moved loses
-     the button; one that did not says why under the row's head, and keeps the button only after 'failed'. Once the
-     engine answers 'disabled' for a call still on the page, a card with no answer of its own shows no button, as the
-     panel shows none for the rest of the session. `entry.bgAsk` is the call last asked about, { toolId, outcome },
-     `outcome` '' until the host answers, while the button is marked busy and not pressed again; `entry.bgNote`, the line
-     with the words, is made once the call can move, so that a row whose call never can (every row on a Codex or
-     OpenCode page) stays as it was. A button that goes while it holds the keyboard's focus hands it to the row's head
+     the button; one that did not says why, and keeps the button only after 'failed'. Once the engine answers 'disabled'
+     for a call still on the page, a card with no answer of its own shows no button, as the panel shows none for the
+     rest of the session. Where it goes is the panel's new look's: a command (BG_IN_HEAD), whose card the panel follows
+     with the box of its output, has the button as words at the head's right end and says why under the card's command;
+     any other call, a subagent's among them, has a line of its own under the head (`entry.bgLine`), the button framed at
+     its right as under Focus view's row, and why over it. `entry.bgAsk` is the call last asked about,
+     { toolId, outcome }, `outcome` '' until the host answers, while the button is marked busy and not pressed again;
+     `entry.bgNote`, the words, is made once the call can move, so that a row whose call never can (every row on a Codex
+     or OpenCode page) stays as it was. A button that goes while it holds the keyboard's focus hands it to the row's head
      (media/focus-view.js handFocus). */
+  const BG_IN_HEAD = /^(Bash|PowerShell)$/;
   let bgRefusedBy = null;
   const bgRefused = () => !!bgRefusedBy && !!bgRefusedBy.item && nodes.get(bgRefusedBy.item.id) === bgRefusedBy;
   function paintCardBg(entry, it = entry.item || {}) {
@@ -8217,11 +8221,16 @@
     const words = (window.FocusView && window.FocusView.NOT_MOVED) || {};
     const why = said && said !== 'moved' ? (words[said] ? said : 'failed') : '';
     if (can && !entry.bgNote) {
-      /* Under the row's head, in the grey of Focus view's words, and there before any words are, so that they are read
-         out when they come. */
-      entry.bgNote = el('div', 'tool-bg-note focus-bg-note');
+      /* There before any words are, so that they are read out when they come. */
+      const inHead = BG_IN_HEAD.test(String(it.name || ''));
+      entry.bgNote = el('div', `tool-bg-note focus-bg-note${inHead ? ' under-command' : ''}`);
       entry.bgNote.setAttribute('role', 'status');
-      entry.head.after(entry.bgNote);
+      if (inHead) (entry.bodyBox || entry.head).after(entry.bgNote);
+      else {
+        entry.bgLine = el('div', 'tool-bg-line');
+        entry.bgLine.append(entry.bgNote, entry.bgBtn);
+        entry.head.after(entry.bgLine);
+      }
     }
     /* Written only when it changes: the row is drawn again with each piece of a command's output. */
     const note = (why && words[why]) || '';
@@ -8229,6 +8238,7 @@
     const gone = !can || said === 'moved' || (!!why && why !== 'failed') || (!said && bgRefused());
     if (gone && window.FocusView) window.FocusView.handFocus(document, entry.bgBtn, entry.head);
     entry.bgBtn.hidden = gone;
+    if (entry.bgLine) entry.bgLine.hidden = gone && !note;
     if (entry.bgAsk && !said) entry.bgBtn.setAttribute('aria-disabled', 'true');
     else entry.bgBtn.removeAttribute('aria-disabled');
   }
@@ -11275,7 +11285,7 @@
     focusLiveKey = key;
     focusLineOf.paintAll();
   }
-  /* The host's answer to Focus view's Run in background (src/ui/chat-panel.js), which its row says beside the button. */
+  /* The host's answer to Focus view's Run in background (src/ui/chat-panel.js), which its row says over the button. */
   window.addEventListener('message', (e) => {
     const m = e && e.data;
     if (m && m.type === 'runInBackground' && m.toolId) focusLineOf.answer(m.toolId, m.outcome);

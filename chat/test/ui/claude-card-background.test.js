@@ -4,10 +4,11 @@
 
 'use strict';
 /*
- * Tests for Run in background on a call's card, as Claude Code's panel has it on the card's own line: the button asks
- * with `from: 'card'`, the host answers each call with the engine's outcome (src/ui/chat-panel.js), and the card says
- * why a call did not move under its head in the words Focus view says beside its own button (media/focus-view.js
- * NOT_MOVED), keeping the button only after 'failed'. Once a call is answered 'disabled', a card or a Focus view row with
+ * Tests for Run in background on a call's card, where the Claude Code panel's new look draws it: a command's as words at
+ * its head's right end, any other call's (a subagent's) framed at the right of a line of its own under the head. The
+ * button asks with `from: 'card'`, the host answers each call with the engine's outcome (src/ui/chat-panel.js), and the
+ * card says why a call did not move, under a command's command and over another call's button, in the words Focus view
+ * says over its own button (media/focus-view.js NOT_MOVED), keeping the button only after 'failed'. Once a call is answered 'disabled', a card or a Focus view row with
  * no answer of its own shows no button (media/chat.js paintCardBg, media/focus-view.js rows). A button that goes while
  * it holds the keyboard's focus hands it to its card's head or its Focus view row, as the panel moves it on once its
  * button goes (media/focus-view.js handFocus). The ids are made up.
@@ -25,6 +26,7 @@ const { fakeEl, fakeDocument } = require('./codex-fake-page');
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
+const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 /* Lets the host's answer come: the fake conversation answers within the same round of promise callbacks. */
 const drain = () => new Promise((r) => setImmediate(r));
 
@@ -53,7 +55,9 @@ function stand() {
     box.append(head);
     const bgBtn = fakeEl('button');
     bgBtn.hidden = true;
+    head.append(bgBtn);
     const entry = { item: { id, kind: 'tool', name: 'Bash', toolId, state: 'running', movable: true, ...more }, el: box, head, bgBtn };
+    if (more.withBody) { entry.bodyBox = fakeEl('div'); entry.bodyBox.className = 'tool-body'; box.append(entry.bodyBox); }
     nodes.set(id, entry);
     pg.paintCardBg(entry);
     return entry;
@@ -62,7 +66,7 @@ function stand() {
   const update = (entry, more) => { entry.item = { ...entry.item, ...more }; pg.paintCardBg(entry, entry.item); };
   return { posted, listeners, nodes, doc, focusLineOf, hear, card, update, click: (entry) => pg.askCardBg(entry) };
 }
-/* What a card shows: the words under its head, whether its button is hidden, whether it is marked busy. */
+/* What a card shows: the words it says why with, whether its button is hidden, whether it is marked busy. */
 const look = (e) => [e.bgNote ? e.bgNote.textContent : '', e.bgBtn.hidden, e.bgBtn.getAttribute('aria-disabled') === 'true'];
 const answer = (toolId, outcome) => ({ type: 'runInBackground', toolId, outcome });
 
@@ -78,8 +82,9 @@ test('a click asks for its call from the card and waits; the answer for its call
   const s = stand();
   const a = s.card('row-a', 'toolu_card_a1');
   assert.deepEqual(look(a), ['', false, false], 'a call that can move offers the button and says nothing');
-  assert.equal(a.head.nextElementSibling, a.bgNote, 'its line for the words comes right after the head');
-  assert.deepEqual([a.bgNote.tagName, a.bgNote.className, a.bgNote.getAttribute('role')], ['DIV', 'tool-bg-note focus-bg-note', 'status'], "in Focus view's grey, read out when words come");
+  assert.equal(a.head.nextElementSibling, a.bgNote, 'a command with nothing under its head says it right under the head');
+  assert.deepEqual([a.bgNote.tagName, a.bgNote.className, a.bgNote.getAttribute('role')], ['DIV', 'tool-bg-note focus-bg-note under-command', 'status'], 'read out when words come');
+  assert.equal(a.bgBtn.parent, a.head, "a command's button stays on its head");
   s.click(a);
   assert.deepEqual(s.posted, [{ type: 'runInBackground', toolId: 'toolu_card_a1', from: 'card' }]);
   assert.deepEqual(look(a), ['', false, true], 'the button waits for the answer');
@@ -125,9 +130,50 @@ test('a row whose call never can move gets no line for the words, as on a Codex 
   const s = stand();
   const a = s.card('row-a', 'call_card_x1', { movable: undefined });
   s.update(a, { state: 'done' });
-  assert.deepEqual([a.bgNote, a.head.nextElementSibling, a.bgBtn.hidden], [undefined, null, true]);
+  assert.deepEqual([a.bgNote, a.bgLine, a.head.nextElementSibling, a.bgBtn.hidden], [undefined, undefined, null, true]);
   s.hear(answer('call_card_x1', 'disabled'));
-  assert.deepEqual([a.bgNote, a.bgBtn.hidden], [undefined, true]);
+  assert.deepEqual([a.bgNote, a.bgLine, a.bgBtn.hidden], [undefined, undefined, true]);
+});
+
+test("a command says why under its command; any other call has a line of its own under its head, with why over the framed button", () => {
+  const s = stand();
+  const a = s.card('row-a', 'toolu_card_c1', { withBody: true });
+  assert.deepEqual([a.bgNote.previousElementSibling, a.bgBtn.parent, a.bgLine], [a.bodyBox, a.head, undefined], "a command's words come after its command, its button on the head");
+  for (const name of ['Agent', 'Task', 'Monitor']) {
+    const b = s.card(`row-${name}`, `toolu_card_${name}`, { name, withBody: true });
+    assert.deepEqual([b.head.nextElementSibling, b.bgLine.className, b.bgLine.children, b.bgLine.hidden], [b.bgLine, 'tool-bg-line', [b.bgNote, b.bgBtn], false],
+      `${name}: a line right under its head, the words over the button`);
+    assert.equal(b.bgNote.className, 'tool-bg-note focus-bg-note', `${name}: in that line's colours`);
+  }
+  const p = s.card('row-p', 'toolu_card_p1', { name: 'PowerShell' });
+  assert.deepEqual([p.bgBtn.parent, p.bgLine], [p.head, undefined], 'a PowerShell command keeps it on its head');
+  const g = s.nodes.get('row-Agent');
+  s.click(g);
+  s.hear(answer('toolu_card_Agent', 'notFound'));
+  assert.deepEqual([look(g), g.bgLine.hidden], [[FV.NOT_MOVED.notFound, true, false], false], 'the line stays for the words once the button goes');
+  s.update(g, { state: 'done' });
+  assert.deepEqual([look(g), g.bgLine.hidden], [['', true, false], true], 'and goes with them');
+  const m = s.nodes.get('row-Task');
+  s.click(m);
+  s.hear(answer('toolu_card_Task', 'moved'));
+  assert.equal(m.bgLine.hidden, true, 'a call that moved has no line');
+});
+
+test("the looks: a command's words at its head's end, underlined while pointed at; another call's button framed at its line's right, as under Focus view's row", () => {
+  const rule = (selector) => {
+    const at = CSS.indexOf(`\n${selector} {`);
+    assert.ok(at >= 0, selector);
+    return CSS.slice(at, CSS.indexOf('}', at));
+  };
+  assert.match(rule('body .tool-head .tool-act.tool-bg:hover'), /text-decoration: underline;/);
+  assert.doesNotMatch(rule('body .tool-head .tool-act.tool-bg:hover'), /background/, 'no fill on pointing, as the panel has none');
+  assert.match(rule('.focus-bg, .tool-bg-line'), /flex-direction: column;\n\s*align-items: flex-end;/);
+  const framed = rule('.focus-bg-btn, .tool-bg-line > .tool-bg');
+  for (const want of [/border: 1px solid var\(--at-hairline-strong/, /background: var\(--at-fill-control/, /border-radius: 6px;/, /font-weight: 500;/, /min-height: 24px;/]) assert.match(framed, want);
+  assert.match(rule('.focus-bg-btn:hover:not(:disabled), .tool-bg-line > .tool-bg:hover'), /background: var\(--at-fill-hover/);
+  assert.match(rule('.tool-bg-line > .focus-bg-note'), /color: var\(--vscode-errorForeground\);/);
+  assert.match(rule('.tool-bg-note.focus-bg-note.under-command'), /color: var\(--vscode-foreground\);/);
+  assert.match(PAGE, /const BG_IN_HEAD = \/\^\(Bash\|PowerShell\)\$\/;/);
 });
 
 test('a row that holds another call afterwards starts afresh', () => {
