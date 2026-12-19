@@ -137,6 +137,20 @@ function stopIn(mark) {
     accent, head: { role: head.getAttribute('role'), tabindex: head.getAttribute('tabindex'), expanded: head.getAttribute('aria-expanded') },
   };
 }
+/* In the page, for a failure's evidence: what the box marked `mark` is drawn at (the page's and the box's widths, its
+   lines' size, the added line's characters and rows) and whether the page draws frames, as the box's following of its
+   width waits for one (claude-diff-fold.js redraw). */
+async function cutState(mark) {
+  const box = document.querySelector(`[data-test-open-box="${mark}"]`);
+  const line = box && box.querySelector('.diff-row.d-add > .diff-text');
+  const s = line && getComputedStyle(line);
+  let frames = 0;
+  const t0 = performance.now();
+  await new Promise((done) => { const tick = () => { frames++; if (performance.now() - t0 < 500) requestAnimationFrame(tick); }; requestAnimationFrame(tick); setTimeout(done, 700); });
+  return { page: innerWidth, box: box ? box.clientWidth : null, font: s ? s.fontSize : null, family: s ? s.fontFamily.slice(0, 60) : null,
+    chars: line ? line.textContent.length : null, rows: line && s ? Math.round(line.getBoundingClientRect().height / (parseFloat(s.lineHeight) || 1)) : null,
+    frames, visible: document.visibilityState, focused: document.hasFocus() };
+}
 /* What has the focus: the box marked `mark`, a button of its (by its words), or something else. */
 function focusIs(mark) {
   const a = document.activeElement;
@@ -335,6 +349,7 @@ async function run(t) {
     got = await sizeTo(NARROW);
     check(Math.abs(got - NARROW) <= 2, `the chat's page is about ${NARROW} pixels wide`, got);
     e = await boxIn('SUMMARY', 'edit', (x) => x.buttons.length === 1 && !!x.words);
+    if (!(e && e.buttons.length === 1 && e.words)) console.log(`  note  claude-diff-open-box: at ${NARROW}px the Edit's lines are not cut; the box then: ${JSON.stringify(await c.f.evaluate(cutState, 'edit').catch((x) => x.message))}`);
     check(!!e && e.buttons[0] === 'Show more' && !!e.words && e.words.text === 'Open diff' && e.words.tag === 'SPAN' && e.words.hidden === 'true' && e.words.tabIndex === -1,
       'under the cut lines Show more and the words "Open diff", hidden from a screen reader and out of the tab order', e && { buttons: e.buttons, words: e.words });
     check(!!e && !!e.words && e.words.color === e.quiet, 'those words in the quiet ink', e && { words: e.words, quiet: e.quiet });
