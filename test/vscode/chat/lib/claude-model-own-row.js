@@ -10,10 +10,10 @@
  * in its place after that. The page keeps the chosen model's row as the Claude Code panel does
  * (chat/src/host/claude-own-model-row.js, chat-panel.js postModels):
  *
- *   picked     Sonnet 4.6, chosen from the first list, is the model in use
+ *   picked     Sonnet 4.6 is the model in use
  *   kept       a program started for another conversation returns the second list, which this page then shows: Opus
- *              4.1 replaces Sonnet 4.6, and Sonnet 4.6 stays, checked, after the models on offer and before the locked
- *              one, with the model button still naming it
+ *              4.1 in place of Sonnet 4.6, which stays checked after the models on offer and before the locked one,
+ *              with the model button still naming it
  *   another    Opus 5.5 picked: the menu shows only the second list, Opus 5.5 checked
  *
  * Runs in Dark Modern. The channel setting is restored.

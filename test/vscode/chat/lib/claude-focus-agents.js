@@ -10,13 +10,13 @@
  * subagents, the second in the background. With Focus view on, the run's folded row has a row under it for each of the
  * first three, then "+2 more agents", then Run in background. The first row says what its subagent is reading and its
  * tokens and calls, the second shows its summary, and each shows how long it has run. The working line names no call.
- * Opened, the run's row keeps these rows under it. The run's row counts the subagents' calls with its own (7 tool calls:
+ * Opened, the rows stay under the run's row. The run's row counts the subagents' calls with its own (7 tool calls:
  * the command, the five Agent calls and the first subagent's Read). Once three end, two rows are left. With Focus view
  * off, a foreground subagent's row has nothing at its right end, no icon and the dot of a call, both while it runs and
  * after it ends; the background one keeps its ring, its summary and its icon; the subagents' steps come after the row
  * of the reply's last Agent call, in the order they came, none nested under another; and no subagent the turn waited
- * for gets an end line ("Agent “…” Finished"), during the turn or after it. When the turn ends with the background
- * subagent still running, its row is the only one left and the run's dot is a ring; once it ends, no row is left.
+ * for gets an end line ("Agent “…” Finished"), during the turn or after it. Once the turn has ended with the background
+ * one running on, it has the one row left, and the run's dot is a ring; once it ends, no row is left.
  */
 const kit = require('./t7-bg-kit');
 const { SUBROWS } = require('../helper/stand-in-turns/cc-probe');
@@ -49,7 +49,7 @@ function readAgents(titles) {
   const status = document.getElementById('status');
   return { on: document.body.classList.contains('focus-view'), status: document.body.dataset.status || '', subs, cards,
     line: line ? { words: text(line.querySelector('.focus-words')), rest: text(line.querySelector('.focus-rest')), classes: line.className, dot: dot(line), steps: line.dataset.steps || '' } : null,
-    /* The subagents' step boxes in the log: for each box, the title of the call row it sits in, and its steps' text. */
+    /* The subagents' steps drawn in the log: the title of the call whose row holds each box of them, and their words. */
     stepBoxes: [...document.querySelectorAll('#log .tool > .agent-steps')].filter(shown).map((b) => ({ under: text(b.parentElement.querySelector('.tool-summary')),
       steps: [...b.children].map((x) => text(x)) })),
     ends: [...document.querySelectorAll('#log .task-line')].filter(shown).map(text),
@@ -70,7 +70,7 @@ async function run(t) {
     const on = await until(async () => ((await read()).on ? true : null), 10000, 200);
     if (!check(!!on, 'agentTower.chat.focusView turns Focus view on in the Claude Code page', await read())) return;
 
-    // S1. Five subagents run: three rows under the run's row, then one for the other two, then Run in background.
+    // S1. Five subagents run.
     await c.send(ASK);
     const five = await until(async () => { const v = await read(); return v.subs.length === 4 && /tokens/.test(v.subs[1].numbers) ? v : null; }, 60000, 200);
     const v1 = five || await read();
@@ -81,7 +81,7 @@ async function run(t) {
       && /^900 tokens · 1 tool · \d+s combined$/.test(v1.subs[3].numbers), 'each row shows its tokens and calls once counted and how long it has run; the last row adds up the other two', v1.subs);
     check(!!five && v1.subs[0].before === 'line' && v1.subs.slice(1).every((s) => s.before === 'sub') && v1.subs[3].after === 'bg' && v1.subs.every((s) => Math.abs(s.right) <= 1),
       'the rows come right after the run\'s row and before its Run in background row, their numbers at the row\'s right end', v1.subs);
-    check(v1.clock.length === 0, 'the working line names no call and no time of day, as the Claude Code panel\'s spinner row', { clock: v1.clock });
+    check(v1.clock.length === 0, 'the working line shows no call name and no clock time, like the Claude Code panel\'s spinner row', { clock: v1.clock });
     check(!!five && !!v1.line && v1.line.rest === '7 tool calls', 'the run\'s row says 7 tool calls, its own six plus the first subagent\'s Read, as the Claude Code panel counts them', v1.line);
     await shot('claude-focus-agents-01-folded', { features: ['claude-focus-agent-rows'], part: kit.EDITOR,
       expect: `A Claude Code chat tab in Focus view: the message "${ASK}", the reply "${SUBROWS.opening}", the folded row "Running an agent…" with its call count, and under it, set in with orange dots, the rows "${TITLES[0]}: Reading ${SUBROWS.read}" with "1.2k tokens · 1 tool" and a time at the right, "${TITLES[1]}: ${SUBROWS.summary}" with "21.5k tokens · 3 tools" and a time, "${TITLES[2]}" with a time alone, and "+2 more agents" with "900 tokens · 1 tool · …s combined"; under them a framed Run in background button at the right; the working line with nothing at its right end.` });
@@ -108,7 +108,7 @@ async function run(t) {
     check(!!off && first.end === '' && !first.icon && !first.ring && kit.filled(first.dot),
       'a running foreground subagent\'s row has nothing at its right end, no icon and a filled dot, as in the Claude Code panel', first);
     check(!!off && ended.every((x) => x.end === '' && !x.icon && !x.ring), 'nor do the ones in the foreground that ended: no time they took, no icon', ended);
-    check(!!off && away.ring && !kit.filled(away.dot) && away.icon && away.end === SUBROWS.summary, 'the background subagent\'s row keeps its ring, its summary and its icon', away);
+    check(!!off && away.ring && !kit.filled(away.dot) && away.icon && away.end === SUBROWS.summary, 'the background subagent\'s row keeps its ring, summary and icon', away);
     check(!!off && v4.stepBoxes.length === 1 && v4.stepBoxes[0].under === TITLES[TITLES.length - 1]
       && /^Read.*guide\.md/.test(v4.stepBoxes[0].steps[0] || '') && v4.stepBoxes[0].steps.slice(1).join('|') === [SUBROWS.report, SUBROWS.report, SUBROWS.report].join('|'),
     'the subagents\' steps come after the reply\'s last Agent call\'s row, in the order they came: the first one\'s Read, then what the three that ended said; none under the other rows', v4.stepBoxes);
@@ -123,7 +123,7 @@ async function run(t) {
     const v5 = after || await read();
     check(!!after && v5.subs[0].words === `${TITLES[1]}: ${SUBROWS.summary}` && v5.subs[0].before === 'line',
       'once the turn has ended with the background subagent running on, its row is left under the run\'s row', v5);
-    check(!!after && kit.hollow(v5.line.dot), 'the run\'s calls are done while that subagent runs: its dot is a ring', v5.line);
+    check(!!after && kit.hollow(v5.line.dot), 'the run\'s own calls are done while that subagent runs, so the run\'s dot is a ring', v5.line);
     check(!!after && v5.ends.length === 0, 'after the turn has ended there is still no subagent end line in the conversation', v5.ends);
     await shot('claude-focus-agents-04-after-turn', { features: ['claude-focus-agent-rows'], part: kit.EDITOR,
       expect: `Focus view after the turn: the folded row "Ran a command, ran 5 agents" with a hollow orange ring for its dot, under it the row "${TITLES[1]}: ${SUBROWS.summary}" with its tokens and time at the right, then the reply "${SUBROWS.closing}".` });

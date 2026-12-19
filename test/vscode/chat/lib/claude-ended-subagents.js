@@ -115,7 +115,6 @@ async function run(t) {
     check(await c.send(`[turn:claude-ended-subagents] List the expense files, then wait in the background.`), 'the message goes to the stand-in program', await now());
     const left = await when((r) => r.status === 'idle' && r.log.includes(RUN.closing) && r.shown && r.label === '1 task', 60000);
     check(!!left, 'the turn ends with its subagent finished and a command left in the background: the pill says "1 task"', left || await now());
-    // No task-end lines: none for the subagent, none for the command it started in the background.
     check(!!left && JSON.stringify(left.ends) === JSON.stringify([]),
       `no task-end line is drawn for the subagent the turn waited for (the Claude Code panel draws none) or for its command “${RUN.own.description}”`, left && left.ends);
     await shot('claude-ended-subagents-06-lines', { features: ['claude-subagent-end-lines'], part: kit.EDITOR,

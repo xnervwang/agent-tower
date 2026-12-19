@@ -13,7 +13,7 @@
  *   reset       a window reached that resets while the conversation is quiet: "Your 5-hour limit has reset", in the
  *               quiet tint with a done sign, and × takes it away
  *   Fable       the Fable limit's warning, shown while Fable is picked, hides when Opus is picked and returns with
- *               Fable; once usage credits are in use on Fable, a warning notification says so, once
+ *               Fable; when usage credits come into use on Fable, a single warning notification says so
  *   closed      a warning closed in one conversation does not show in another of the same account, and its later
  *               warning does
  *   admin       a window reached where the admin sets the usage (a Team plan): Request more asks to confirm, Send
@@ -100,14 +100,14 @@ async function run(t) {
     await shot('claude-limit-words-02-grace', { features: ['claude-limit-words'], part: common.EDITOR,
       expect: 'A Claude Code chat tab whose message box has, on top of it, a banner in a warning tint: "Usage limit reached · wrapping up · Get more usage · View usage · Learn more", the actions underlined, × at the right.' });
     s = await seen((x) => x.status === 'idle' && !!x.banner && x.banner.text.startsWith('Usage limit reached \u00b7 5-hour limit resets'), 30000);
-    check(!!s && s.banner.text.endsWith('\u00b7 Get more usage \u00b7 View usage \u00b7 Learn more'), 'once the turn is over, it says the window it holds to and when it resets', s && s.banner);
+    check(!!s && s.banner.text.endsWith('\u00b7 Get more usage \u00b7 View usage \u00b7 Learn more'), 'once the turn is over, the banner names the window it is limited to and when that resets', s && s.banner);
     await c.f.evaluate(press, 'Dismiss warning');
     s = await seen((x) => !x.banner, 5000);
     check(!!s, '× closes the grace period\'s banner', (await state() || {}).banner);
     s = await turn(`${TAG} grace-end`);
     check(!!s && !s.banner, 'and it stays away until the grace period is over', s && s.banner);
 
-    /* ── a window reached resets ── */
+    /* ── a reached limit resets ── */
     await c.send(`${TAG} reset-soon 5000`);
     s = await seen((x) => !!x.banner && x.banner.text.startsWith("You've hit your 5-hour limit \u00b7 resets soon"));
     check(!!s && !s.banner.over, 'a reached limit that resets soon says "resets soon"', s && s.banner);
@@ -121,8 +121,8 @@ async function run(t) {
     check(!!s, '× takes that line away', (await state() || {}).banner);
 
     /* ── a warning closed ──
-       Before the turns that say usage credits are on: once the program said so, a warning in this conversation is not
-       one kept closed for the others, as in the panel. */
+       Run before the turns that turn usage credits on: once the program has said credits are on, a warning closed in
+       this conversation no longer stays closed in the others, as in the panel. */
     await c.send(`${TAG} warn`);
     s = await seen((x) => !!x.banner && x.banner.text.startsWith("You've used 85% of your 5-hour limit"));
     check(!!s && s.banner.close === 'Dismiss warning', 'a warning of the 5-hour window shows, with Dismiss warning', s && s.banner);
@@ -141,7 +141,7 @@ async function run(t) {
       expect: 'A Claude Code chat tab with Fable 5.2 on its model button, and on top of its message box a banner in a warning tint: "You\'ve used 80% of your Fable limit · resets <day> at <time> · Get more usage · View usage".' });
     await pickModel(c.f, 'claude/claude-opus-5-5');
     s = await seen((x) => x.model.includes('Opus') && !x.banner, 15000);
-    check(!!s, 'with Opus picked, the Fable limit\'s warning waits', await state());
+    check(!!s, 'with Opus picked, the Fable limit\'s warning is hidden', await state());
     await pickModel(c.f, 'claude/claude-fable-5-2');
     s = await seen((x) => x.model.includes('Fable') && !!x.banner && x.banner.text.includes('Fable limit'), 15000);
     check(!!s, 'picking Fable again brings the warning back', await state());
@@ -173,7 +173,7 @@ async function run(t) {
     await c.send(`${TAG} admin`);
     let s = await seen((x) => !!x.banner && x.banner.text.includes(ASK.label));
     check(!!s && /^You've hit your spend limit \u00b7 your 5-hour limit resets (at |soon)/.test(s.banner.text) && s.banner.text.endsWith(`\u00b7 ${ASK.label} \u00b7 View usage`)
-      && !s.banner.text.includes('Get more usage'), 'when the admin sets the usage, a reached limit offers Request more instead of Get more usage', s && s.banner);
+      && !s.banner.text.includes('Get more usage'), 'with the admin setting the usage, the banner at the limit offers Request more instead of Get more usage', s && s.banner);
     await c.f.evaluate(press, ASK.label);
     s = await seen((x) => !!x.banner && x.banner.text.includes(ASK.confirmPrompt));
     check(!!s && s.banner.text.includes(`${ASK.confirmPrompt} Send request \u00b7 Cancel \u00b7 View usage`), 'Request more asks to confirm first, with Send request and Cancel', s && s.banner);
@@ -182,7 +182,7 @@ async function run(t) {
     const before = asks().length;
     await c.f.evaluate(press, 'Send request');
     s = await seen((x) => !!x.banner && x.banner.text.includes('Sending request\u2026'), 5000);
-    check(!!s, 'after Send request, the banner shows the request is being sent', (await state() || {}).banner);
+    check(!!s, 'pressing Send request puts the banner in its sending state', (await state() || {}).banner);
     const sent = await until(() => (asks().length > before ? asks().slice(before) : null), 10000, 150);
     check(!!sent && sent.some((a) => a.server === 'claude-vscode' && a.method === 'admin_limit_request'), 'and sends the program admin_limit_request from the editor\'s MCP server', sent || asks());
     await c.send(`${TAG} admin-sent`);

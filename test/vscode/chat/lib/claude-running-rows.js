@@ -183,7 +183,7 @@ async function run(t) {
       check(a.name === `${RUN.agent.subagent_type}\u00a0agent` && a.kind && !!a.dotAfter && a.dotAfter.content.includes('\u00b7') && a.dotAfter.color === a.quiet && a.nameColor === a.quiet,
         `${tag}: the row is named for the subagent's kind, "${RUN.agent.subagent_type} agent", a dot in the quiet ink after it, before the title`, { name: a.name, kind: a.kind, dot: a.dotAfter, color: a.nameColor, quiet: a.quiet });
       check(!/inset/.test(a.dot.shadow) && a.dot.fill !== 'rgba(0, 0, 0, 0)',
-        `${tag}: while it runs in the foreground it has a running call's filled dot, not a ring`, { dot: a.dot, mark: a.mark, rgb: a.markRgb });
+        `${tag}: it has a running call's filled dot, not a ring`, { dot: a.dot, mark: a.mark, rgb: a.markRgb });
       check(a.role === 'button' && a.tab === '0' && a.expanded === 'false' && a.headRole === null && a.headTab === null, `${tag}: the title is the row's button and the head is not`, a);
       // RR5. The keyboard's focus on the title: the page's ring 2px inside its room, the arrow shown.
       await page.keyboard.press('Shift');

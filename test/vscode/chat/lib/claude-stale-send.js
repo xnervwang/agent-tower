@@ -6,11 +6,11 @@
 /*
  * Messages sent to a Claude Code conversation whose program no longer knows its whole transcript, for
  * test/vscode/chat/run.js (step claude-stale-send) on the stand-in claude program (helper/claude-stand-in.js) in the
- * conversation host. The stand-in writes the transcript as Claude Code's programs write one they take up one after
- * another (CLAUDE_STAND_IN_CHAIN): each goes on from its last record, and its own records get uuids no other uses.
+ * conversation host. The stand-in writes the transcript the way Claude Code's programs do when each takes it up after
+ * the last (CLAUDE_STAND_IN_CHAIN): each goes on from its last record, and its own records get uuids no other uses.
  * The program's turn schedules a session-only recurring prompt (helper/stand-in-turns/claude-stale-loop.js), so its
- * pending list is never empty. Then another process adds a turn to the transcript: this step starts a helper process,
- * writes a session record saying it has the conversation open, appends the turn's records and ends the helper. The
+ * pending list is never empty. This step then adds a turn from another process: it starts a helper process, writes a
+ * session record saying the helper has the conversation open, appends the turn's records and ends the helper. The
  * engine then has to let the old program go and answer the next message with a new one
  * (src/engines/claude/conversation.js catchUp(), relaunchNow()):
  *
@@ -154,8 +154,8 @@ async function run(t) {
     check(!!await until(async () => { const s = await state(); return s && s.log.includes(stopped) ? s : null; }, 10000, 300),
       'claude-stale-send: a line says a new process took over the conversation and names the background command that ran in the old one', { want: stopped, page: await state() });
 
-    // CS5. The new program starts a turn of its own for another conversation's message before another process adds a
-    //      turn.
+    // CS5. Another conversation sends the new program a message and it starts a turn for it; then another process adds
+    //      a turn.
     const opening = path.join(marks, 'open'), turn = path.join(marks, 'turn'), release = path.join(marks, 'release');
     await say(`[turn:claude-stale-loop] open=${opening} turn=${turn} release=${release}`);
     check(!!await until(async () => { const s = await state(); return s && s.status === 'idle' && (s.log.match(new RegExp(LOOP.closing, 'g')) || []).length >= 2 ? s : null; }, 30000, 300),

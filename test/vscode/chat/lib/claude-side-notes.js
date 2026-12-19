@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * The notices a Claude Code conversation's program sends outside the conversation's messages, drawn to match Claude
- * Code's panel, for test/vscode/chat/run.js on the stand-in claude program (lib/t3-replies-common.js) with the turns of
+ * The notices a Claude Code conversation's program sends outside its messages, drawn to match Claude Code's panel, for
+ * test/vscode/chat/run.js on the stand-in claude program (lib/t3-replies-common.js) with the turns of
  * helper/stand-in-turns/claude-side-notes.js:
  *   sign-in     the program runs its sign-in command (auth_status): a box over the message box says Authenticating…
- *               with the command's output as it comes, a page reloaded meanwhile shows it again, and it goes once the
- *               command ends; one that ends with an error leaves "Sign-in command failed: <error>" until the model
- *               streams again
+ *               with the command's output as it comes; a page reloaded meanwhile shows the box again; the box goes
+ *               once the command ends, and a command that ends with an error leaves "Sign-in command failed: <error>"
+ *               until the model streams again
  *   usage       a usage window near its limit (rate_limit_event): a warning banner on top of the message box with View
  *               usage, which opens Account and usage. Until the program answers get_usage (held,
  *               CLAUDE_STAND_IN_HOLD) the dialog shows the account and "Loading usage data…" after a ring in Claude's
@@ -33,7 +33,7 @@ const { WORDS, NOTICE_WORDS } = require('../helper/stand-in-turns/claude-side-no
 
 const TAG = '[turn:claude-side-notes]';
 
-/* In the page: what the boxes over the message box show, and the log's words as they show (hidden rows left out). */
+/* In the page: the contents of the boxes over the message box, and the log's visible text (hidden rows left out). */
 function sideState() {
   const shown = (n) => !!n && n.getClientRects().length > 0 && getComputedStyle(n).display !== 'none' && getComputedStyle(n).visibility !== 'hidden';
   const flat = (s) => String(s || '').replace(/\s+/g, ' ').trim();
@@ -128,9 +128,9 @@ async function run(t) {
     }, 30000, 300);
     check(!!fresh, 'the page reloads while the command runs');
     s = await seen((x) => !!x.auth && x.auth.text.includes(WORDS.authFirst));
-    check(!!s && s.auth.text.startsWith('Authenticating\u2026'), 'a page that opens while the command runs shows its box, as the program last said it', s && s.auth);
+    check(!!s && s.auth.text.startsWith('Authenticating\u2026'), 'a page that opens while the command runs shows the box with the program\'s latest output', s && s.auth);
     s = await seen((x) => !!x.auth && x.auth.text.includes(WORDS.authSecond));
-    check(!!s && s.auth.text.includes(WORDS.authFirst), 'the box shows the output as it comes, the earlier line kept', s && s.auth);
+    check(!!s && s.auth.text.includes(WORDS.authFirst), 'the box adds the output as it comes and keeps the earlier line', s && s.auth);
     s = await seen((x) => !x.auth && x.log.includes(WORDS.signedIn) && x.status === 'idle', 30000);
     check(!!s, 'once the command ends without an error, the box is removed and the reply appears', s);
 
@@ -152,7 +152,7 @@ async function run(t) {
     await c.send(`${TAG} limit 12000`);
     s = await seen((x) => !!x.banner && x.banner.text.includes('82%'));
     check(!!s && /^You've used 82% of your 5-hour limit \u00b7 resets (at |soon)/.test(s.banner.text) && s.banner.text.includes('View usage') && s.banner.inForm
-      && s.banner.buttons.includes('Dismiss warning'), 'a window near its limit has a warning banner on top of the message box: how much is used, when it resets, View usage and Dismiss warning', s && s.banner);
+      && s.banner.buttons.includes('Dismiss warning'), 'a window near its limit has a warning banner on top of the message box with the usage, the reset time, View usage and Dismiss warning', s && s.banner);
     await shot('claude-side-notes-03-usage-warning', { features: ['claude-side-notes'], part: common.EDITOR,
       expect: 'A Claude Code chat tab whose message box has, on top of it, a banner in a warning tint: a warning sign, "You\'ve used 82% of your 5-hour limit · resets at <time> · View usage" in bold, "View usage" underlined, and × at its right. Not: the words cut or running over ×.' });
     fs.unlinkSync(letGo);
@@ -169,7 +169,7 @@ async function run(t) {
     s = await seen((x) => !!x.usage && x.usage.includes('82%'));
     const five = s && s.usageBars[0];
     check(!!five && /^5-hour limit 82% Resets (at \d{1,2}:\d{2} [AP]M in (3h|2h \d{1,2}m)|soon)$/.test(five.text) && !/Session \(5hr\)|Weekly \(7 day\)/.test(s.usage),
-      'View usage opens Account and usage, whose "5-hour limit" bar shows the usage the event gave, the reset time and the time left until then', s && s.usageBars);
+      'View usage opens Account and usage, whose "5-hour limit" bar shows the usage, the reset time and the time left until then', s && s.usageBars);
     check(!!five && five.level === 'high' && five.weight >= 600 && (!s.dark || five.fill.join() === '229,165,75'),
       'past the program\'s warning share, the bar is in a Claude Code page\'s warning colour, its share in bold', five);
     const credits = s && s.usageBars[s.usageBars.length - 1];
@@ -203,7 +203,7 @@ async function run(t) {
       'a band over the message box says which model answers, with Why?', s && s.band);
     await c.f.evaluate(pressIn, { sel: '.cl-refusal-band', words: 'Why?' });
     s = await seen((x) => !!x.band && x.band.expanded === 'true');
-    check(!!s && s.band.text.includes('Opus 5.5\'s safeguards flagged this') && s.band.why === 'Hide', 'Why? opens what the band says of it, and turns into Hide', s && s.band);
+    check(!!s && s.band.text.includes('Opus 5.5\'s safeguards flagged this') && s.band.why === 'Hide', 'Why? opens the band\'s explanation and turns into Hide', s && s.band);
     await shot('claude-side-notes-05-fallback-band', { features: ['claude-side-notes'], part: common.EDITOR,
       expect: `A Claude Code chat tab: in the log a warning sign and "${WORDS.fallbackSaid}", then "${WORDS.fallbackReply}"; on top of the message box a band in a quiet blue tint: an info sign, "Switched to Sonnet 5.5" in bold, "· Hide" underlined, × at the right, and under them a paragraph that begins "Opus 5.5's safeguards flagged this". Not: "${WORDS.partial}" anywhere.` });
     await c.send('Answer with the single word after');

@@ -170,7 +170,7 @@ async function steps(t, reloaded) {
     const noticed = await until(async () => { const s = await c.state().catch(() => null); return s && s.status === 'idle' && s.log.includes(FOCUS.started) ? s : null; }, 30000, 300);
     check(!!noticed, 'the short turn before the notice ends', await c.state().catch(() => null));
     const going = await when((r) => /^Started a command/.test(watchLine(r)), 15000);
-    check(!!going, 'while the background command runs after the turn, its line starts "Started a command"', watchLine(going || await read()));
+    check(!!going, 'after the turn its line starts "Started a command", since the background command is still running', watchLine(going || await read()));
     fs.writeFileSync(path.join(gates, 'ft3-watch'), 'go');
     const told = await when((r) => /^Ran a command/.test(watchLine(r)), 15000);
     check(!!told, 'when the command ends before the next message, its line changes to "Ran a command", as on the Claude Code panel', watchLine(told || await read()));

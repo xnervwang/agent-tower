@@ -6,9 +6,9 @@
 /*
  * Where a model picked from a Claude Code page's model list goes, for test/vscode/chat/run.js, on the stand-in claude
  * program (lib/t3-replies-common.js) with the profile stand-in-profiles/claude-model-saved.js, which runs on the model of
- * the user settings until one is picked, as Claude Code does. The user settings' file is made a link to a file elsewhere
- * that only its owner reads, naming Haiku 5.5. The program lists Opus by the profile its Default resolves to, as Claude
- * Code does on Bedrock.
+ * the user settings until one is picked, as Claude Code does. The user settings file is a link to a file elsewhere that
+ * only its owner can read and that names Haiku 5.5. The program lists Opus by the profile its Default resolves to, as
+ * Claude Code does on Bedrock.
  * A pick is saved the way Claude Code's own panel saves a choice from its model menu, whatever the setting
  * agentTower.chat.rememberModelPerConversation says: it is written as the file's `model` (picking Default removes
  * `model`), the link, its permission bits and the file's other keys stay as they were, and the next new conversation
@@ -124,7 +124,8 @@ async function run(t) {
 
   let c = null;
   try {
-    // MS1. With picks kept per conversation (the default), a pick is kept for it and saved as the user settings' model.
+    // MS1. rememberModelPerConversation at its default, on: a pick is kept for the conversation and saved as the user
+    // settings' model.
     await setting('agentTower.chat.rememberModelPerConversation', undefined);
     check(!!await reads(KEY, true), 'agentTower.chat.rememberModelPerConversation is at its default, on', rememberWas);
     await theme(DARK);

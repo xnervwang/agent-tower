@@ -9,7 +9,7 @@
  * agentTower.chat.runInBackground off so that a reload draws the conversation again from its transcript. While the
  * conversation runs, three schedules fire that were set before the program started. Two of them have records in the
  * transcript, one written just after the program reported the firing and one just before. In Dark Modern, Light Modern
- * and Dark High Contrast both are drawn as the Claude Code panel draws a prompt nobody typed: a box with the page's
+ * and Dark High Contrast both look the way the Claude Code panel draws a prompt nobody typed: a box with the page's
  * background and a 1px border all round, no coloured bar and no badge, headed by a clock, the time and what fired it
  * ("Scheduled task started", "Loop woke up"), with the prompt under the head. The long prompt is folded under Show
  * more. The third prompt has no record and is the one-line "Scheduled task started". On hover neither box nor that line
@@ -179,7 +179,7 @@ async function steps(t, reloaded) {
     check(!!rw && rw.rows.length === 1 && /Note it\./.test(rw.rows[0]), '/rewind lists only the typed message: no scheduled prompt and no empty row', rw && rw.rows);
     await t.page.keyboard.press('Escape');
     await when((x) => x.rows === null, 5000);
-    // FB4. After a reload, drawn from the transcript.
+    // FB4. Reload, so the page draws the conversation from its transcript.
     await reloaded();
     let f = await c.again(30000);
     if (!f) {
@@ -194,7 +194,7 @@ async function steps(t, reloaded) {
     check(!!bl && !!bs && bl.head === 'Scheduled task started' && bl.folded && bs.head === 'Loop woke up' && !bl.badge && !bs.badge,
       'after the reload the two prompts are boxes with the same heads, the long one still folded', back || (await read()));
     const again = await when((x) => x.boxes.length >= 2 && x.typedMenu === true, 15000);
-    check(!!again && again.boxes.every((b) => !b.menu), 'after the reload, no scheduled prompt\'s box has a Fork or rewind button', again || (await read()));
+    check(!!again && again.boxes.every((b) => !b.menu), 'after the reload, the scheduled prompts\' boxes still have no Fork or rewind button', again || (await read()));
     await sleep(200);
   } catch (e) {
     check(false, `the step runs through: ${e && e.message}`);

@@ -5,7 +5,7 @@
 'use strict';
 /*
  * How a Claude Code page shows the ends of a turn's subagents, matching the Claude Code panel's new look, for
- * test/vscode/chat/run.js on the fake backend: the stand-in claude program's turn `subrows ends` of the probes
+ * test/vscode/chat/run.js on the fake backend: the stand-in claude program's probe turn `subrows ends`
  * (helper/stand-in-turns/cc-probe.js SUBROWS) reports them as Claude Code 2.1.351 does. With Focus view off, once three
  * subagents have finished, one has failed and the user has stopped one:
  *   - the failed subagent's own command ends its row with "Exit code 1" in the error pill, and its output leaves that
@@ -15,9 +15,9 @@
  *     with no box of the subagent; so does the failed one, which opens by itself and has no OUT label before what
  *     came back;
  *   - in Focus view the run's row puts the stopped subagent and its command in the stopped count: 2 failed, 2 stopped.
- * Once the background one has ended and the program has answered the notice of its end in a turn of its own, the
- * conversation shows no end line and no report message for it; its row shows at its right how long the program says
- * it ran (SUBROWS.awayUsage), and the line under it that a screen reader hears says Finished.
+ * Once the background one has ended and the program has replied to the notice in a turn of its own, the conversation
+ * shows no end line and no report message for it; its row shows at its right how long the program says it ran
+ * (SUBROWS.awayUsage), and the line under it that a screen reader hears says Finished.
  */
 const kit = require('./t7-bg-kit');
 const { SUBROWS } = require('../helper/stand-in-turns/cc-probe');
@@ -110,14 +110,14 @@ async function run(t) {
     await shot('claude-subagent-ends-01-rows', { features: ['claude-subagent-ends'], part: kit.EDITOR,
       expect: `A Claude Code chat tab: the Agent rows, "${SUBROWS.agents[2].description}" open on its prompt alone, "${SUBROWS.endings[0].description}" with a red Failed pill open on its prompt and "${SUBROWS.failed}", "${SUBROWS.endings[1].description}" with a grey Stopped pill open on its prompt; no box with "Its steps" under any of them; after them the subagents' rows, "Bash ${LINT}" with a red "Exit code 1" pill and a box of "$ ${SUBROWS.lint.command}" over "docs/guide.md: 3 warnings", and "Bash ${REBUILD}" with a grey ring for its dot, a grey "Stopped" pill and a box of "$ ${SUBROWS.rebuild.command}" alone.` });
 
-    // S3. In Focus view the run's row puts the subagent the user stopped in its stopped count.
+    // S3. Focus view.
     await toggle();
     const folded = await until(async () => { const v = await read(); return v.on && /tool calls/.test(v.rest) ? v : null; }, 10000, 200);
     check(!!folded && folded.rest === '11 tool calls · 2 failed · 2 stopped',
       'the run\'s row puts the subagent the user stopped and its command in the stopped count, as the Claude Code panel does: 11 tool calls · 2 failed · 2 stopped', folded || await read());
     await toggle();
 
-    // S4. After the turn, the background subagent finishes and the program answers the notice about it.
+    // S4. After the turn.
     c.open(SUBROWS.gates[1]);
     await until(async () => ((await read()).log.includes(SUBROWS.closing) ? true : null), 30000, 200);
     c.open(SUBROWS.gates[2]);

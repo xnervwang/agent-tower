@@ -183,7 +183,7 @@ async function run(t) {
       "Switch model shows Default at its right, and so does the model button, as the panel's does for a Default row whose model is of no known family", { row: modelRow, pill: all.pill });
     await f.fill('#input', '');
 
-    /* A turn whose result reports that the organization has turned feedback off (productFeedbackDisabled). */
+    /* One turn, whose result says feedback is off for the organization (productFeedbackDisabled). */
     const sentTurn = sentIn(log).length;
     await f.fill('#input', 'Reply with the single word Done.');
     await f.press('#input', 'Enter');

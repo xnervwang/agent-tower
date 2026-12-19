@@ -35,8 +35,8 @@ function nextWidth(page, file, edit, want) {
   return file > want || (file === want && edit > want - 1) ? page - STEP : page + STEP;
 }
 
-/* The range [low, high] of widths a box's lines may be drawn for, when the box is now `box` pixels wide and its lines
-   were last drawn for a width within `drawn` ([0, 0] before the box has been read). A box redraws its lines for a new
+/* The range [low, high] of widths a box's lines may be drawn for, for a box now `box` pixels wide whose lines were
+   last drawn for a width within `drawn` ([0, 0] before the box has been read). A box redraws its lines for a new
    width only when the width changes by more than `step` pixels (chat/media/claude-diff-fold.js FOLLOW_STEP): if `box`
    is more than `step` outside `drawn`, the lines are drawn for `box`; otherwise for some width between `drawn` and
    `box`. */

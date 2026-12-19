@@ -181,8 +181,8 @@ async function run(t) {
     if (!check(!!frames[from], `${name}: ${from}'s page is open`, Object.keys(frames).filter((k) => !!frames[k]))) return;
     /* Click into `from`'s box and press the key only once the keyboard is there. A page that opened just before
        (Claude Code's side bar starting its session, or a conversation starting in Agent Tower) can be rebuilt, or take
-       the keyboard back, after the click, and then the click has no effect. Until the keyboard is in the box, find the
-       page again and click again, up to three times. */
+       the keyboard back, after the click, which then has no effect. If so, find the page again and click again, up
+       to three times. */
     const missed = [];
     for (let i = 0; i < 3; i++) {
       if (frames[from]) await intoBox(t, frames[from]);

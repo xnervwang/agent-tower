@@ -18,11 +18,10 @@
  *            the meter's 5-hour and weekly windows and, at its foot, Loading usage data… after a spinning ring like
  *            the panel's dialogs have, open at the top, in Claude's orange (the deeper clay in a light theme). Once
  *            the answer comes, the dialog's bars are named as in the panel's new look, the one at its limit in the
- *            error colour, each with its reset time and the time left, 16px apart as in the panel, and under them
- *            the usage credits row with its percentage and "$12.34 / $50.00 spent". The section's head opens the
- *            whole section
+ *            error colour, each with its reset time and the time left. They stand 16px apart as in the panel, with
+ *            the usage credits row under them showing its percentage and "$12.34 / $50.00 spent". The section's head
+ *            opens the whole section
  *   calm     back below the warning threshold, the folded section shows nothing
- * The section is left folded and the windows calm, as they were found.
  */
 const fs = require('fs');
 const path = require('path');
@@ -86,7 +85,7 @@ function accountState() {
 async function run(t) {
   const { page, call, check, shot, until, sleep } = t;
   const h = SL.create({ page, call, until, sleep });
-  /* The program holds its get_usage answers until this file exists, so that the test sees the dialog waiting. */
+  /* The stand-in withholds its get_usage answers until this file exists, so the dialog's loading state can be read. */
   const letGo = path.join(t.root, 'claude-list-usage-get-usage');
   const c = await common.open(t, 'list-usage', { CLAUDE_STAND_IN_PROFILE: 'claude-list-usage', CLAUDE_LIMIT_WORDS_PLAN: 'pro', CLAUDE_STAND_IN_HOLD: `get_usage=${letGo}` });
   if (!c) return;
@@ -158,11 +157,11 @@ async function run(t) {
       expect: 'The Conversations side bar with the Account and usage dialog open over the list: the account lines, a "5-hour limit" bar at 100% in red with when it resets under it, a "Weekly limit" bar at 12% with its day, "Manage usage on claude.ai", and last a small orange turning ring, open at its top, with "Loading usage data…". Not: "Usage credits", a blue ring.' });
     fs.writeFileSync(letGo, '');
     s = await seen((x) => /Usage credits/.test(x.dialog) && !x.dialogFoot, 15000);
-    check(!!s, 'once the program answers, the same dialog replaces the meter\'s figures with the program\'s', s && s.dialog);
+    check(!!s, 'once the program answers, its figures replace the meter\'s in the same dialog', s && s.dialog);
     const [d5, dWeek] = s ? s.dialogBars : [];
     check(!!d5 && !!dWeek && /^5-hour limit 100% Resets at \d{1,2}:\d{2} [AP]M in 2h \d{1,2}m$/.test(d5.text) && /^Weekly limit 12% Resets [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}(, \d{4})? at \d{1,2}:\d{2} [AP]M in (3d|2d 23h)$/.test(dWeek.text)
       && !/Session \(5hr\)|Weekly \(7 day\)/.test(s.dialog),
-    'the dialog names its bars as the panel\'s new look does, and each shows its reset time (with the day for the weekly one) and the time left', s && s.dialogBars);
+    'the dialog\'s bars carry the names of the panel\'s new look, and each shows its reset time (with the day for the weekly one) and the time left', s && s.dialogBars);
     const dRed = d5 ? d5.fill : [];
     check(!!d5 && d5.level === 'full' && d5.weight >= 600 && dRed[0] > dRed[1] + 60 && dRed[0] > dRed[2] + 60 && !!dWeek && !dWeek.level && dWeek.weight < 600,
       'the bar at its limit is in the error colour with its share in bold, the weekly one in the ordinary colour', s && s.dialogBars);

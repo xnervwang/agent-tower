@@ -37,8 +37,8 @@ const { LONG, BEFORE, DONE } = require('../helper/stand-in-turns/claude-long-lin
 const { widthTo } = require('./editor-room');
 
 const WIDE = 393;
-/* Narrow enough to keep the Edit's box under CUT_BOX, so that the box cuts the Edit's 126-character lines whatever the
-   page's margins and scroll bar. 320px is not enough on macOS: its scroll bar is an overlay that takes no room, and in
+/* Narrow enough to keep the Edit's box under CUT_BOX, where its 126-character lines are cut, whatever the page's
+   margins and scroll bar. 320px is not enough on macOS: its scroll bar is an overlay that takes no room, and in
    its zoomed-out window a page asked to be 320px wide is 321px, the box 267px, and the lines fit in 5 rows uncut. */
 const NARROW = 300;
 /* The widest box in which the page cuts a 126-character line at VS Code's default font size, because the line takes

@@ -268,7 +268,7 @@ async function run(t) {
     const firstAfter = Date.now() - sentAt;
     /* On a loaded machine the first read may already come after the wait, and the line is then the notice. */
     check(!!plainLine && (plainLine.held ? firstAfter >= 2000 : plainLine.text === 'This conversation is open in a terminal. These messages go once you close it there.' && !plainLine.button),
-      'claude-other-process: a message in Release notes waits while the terminal has the conversation open, and its line says so straight away', { line: plainLine, ms: firstAfter });
+      'claude-other-process: the message waits, and its line says so straight away', { line: plainLine, ms: firstAfter });
     const heldLine = await until(async () => { const x = await waitLine(); return x && x.held && x.button ? x : null; }, 15000, 100);
     const heldAfter = Date.now() - sentAt;
     const none = programsOf(C).filter(alive);

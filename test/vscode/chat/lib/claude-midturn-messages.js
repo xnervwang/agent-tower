@@ -43,8 +43,8 @@ function readRows() {
     queued: q && shown(q) ? q.textContent.replace(/\s+/g, ' ').trim() : '' };
 }
 
-/* In the page, for the Bash call row described as `words`: whether it runs in the background, whether its Running
-   pill shows, its dot's fill, and the success mark's colour as the page resolves it. Null if there is no such row. */
+/* In the page: whether the Bash call row described as `words` runs in the background, whether its Running pill shows,
+   its dot's fill, and the success mark's colour as the page resolves it. Null if there is no such row. */
 function bgRow(words) {
   const row = [...document.querySelectorAll('#log > .tool[data-tool="Bash"]')].find((r) => { const s = r.querySelector('.tool-summary'); return !!s && s.textContent.includes(words); });
   if (!row) return null;
@@ -161,7 +161,7 @@ async function steps(t, reloaded) {
       const reply = at < 0 ? null : r.rows.slice(at).find((x) => x.k === 'reply' && x.text.includes(MID.done)); return reply ? reply : null; }, 15000, 200);
     const secs = timed ? Number((/\b\d{2}:\d{2}:\d{2}\s*(\d+)s/.exec(timed.text) || [])[1]) : NaN;
     check(!!timed && Number.isFinite(secs) && secs < 6, 'the turn of the message sent after the notice is timed from that message, not from the notice six seconds earlier', timed);
-    /* Read once the next turn's reply shows: the notice came before that turn on the program's output. */
+    /* Read after the next turn's reply shows, since the program printed the notice before that turn. */
     const ends = ((await read()) || { rows: [] }).rows.filter((x) => x.k !== 'tool' && x.text.includes(FOCUS.watch.description));
     check(!!timed && ends.length === 0, 'no end line for the command appears in the log; the Claude Code panel draws none while the conversation runs', ends);
 

@@ -156,7 +156,7 @@ async function run(t) {
     if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Claude Code Conversation opens a Claude Code chat page in a tab of its own', c.id)) return;
     await f.fill('#input', '/status');
     await f.press('#input', 'Enter');
-    /* Until the program answers: Loading status… after the panel's ring. */
+
     const wait = await until(() => f.evaluate(readLoading, BOX), 15000, 200);
     const ink = wait && (wait.dark ? '217,119,87' : wait.light ? '198,97,63' : '');
     check(!!wait && wait.text === 'Loading status\u2026' && wait.working && wait.ring.content === '""' && wait.ring.width >= 8 && wait.ring.width === wait.ring.height
@@ -165,7 +165,7 @@ async function run(t) {
     check(!!wait && !wait.box.settled && wait.box.opening === 'cl-opening' && wait.box.delay === '0.2s',
       'opened loading, the dialog is not settled yet and is held back for its first 0.2s, as the panel\'s new look holds a dialog that opens loading', wait && wait.box);
     const seen = await until(async () => { const x = await f.evaluate(readLoading, BOX); return x && x.box.opacity === '1' ? x : null; }, 5000, 100);
-    check(!!seen, 'and is seen once those 0.2s are over, still loading', seen || await f.evaluate(readLoading, BOX));
+    check(!!seen, 'and it is visible once those 0.2s are over, still loading', seen || await f.evaluate(readLoading, BOX));
     await shot('claude-status-scroll-00-loading', { features: ['claude-status-scroll'], part: EDITOR,
       expect: 'The page dimmed under a dialog titled "Status" near the top of the tab, with a close button at the right of the title, and under the title one line: a small orange ring open at its top, then "Loading status…" in grey, the ring level with the words. No facts, no section titles yet.' });
     fs.writeFileSync(letGo, '');

@@ -14,18 +14,17 @@
  * up from the transcript, to be delivered again. After Stop, with the host and its claude gone and no other session of
  * the project holding its scheduler lock, the open page's map shows both as not to be delivered, each with a grey dot:
  * the session-only prompt with that hover text, and the durable one with "Will not be delivered: no Claude Code runs in
- * this project to deliver it.". Both hover texts stay as the times tick on. The map, opened with /tasks before, stays
- * open and is read in the page. After the window reloads, with no claude running the conversation, its map has the
- * session-only prompt again, from the transcript. A message sent then restarts the host and a claude, and the
- * session-only prompt is to be delivered again. A turn then schedules one more session-only prompt, and the next
- * deletes it and schedules another; Rewind session to here on that next message goes on in a copy, whose map has the
- * first session-only prompt only: the copy is written as Claude Code's panel writes one, so its next claude takes up
- * what was scheduled before the message, less what was deleted after it. Until then the stand-in's answer to initialize
- * lists no prompts, as an older Claude Code's does, and each claude's are read from the transcript. The copy's claude
- * then exits, and the next one lists in its answer to initialize a prompt that is not in the transcript, and leaves out
- * the one that is (the stand-in's CLAUDE_STAND_IN_CRON_LIST): the copy's map has the listed one, to be delivered, and
- * not the other, and a turn of that claude that schedules one more adds it. The settings go back as they were and the
- * window reloads with the host off.
+ * this project to deliver it.". The map, opened with /tasks before, stays open and is read in the page. After the
+ * window reloads, with no claude running the conversation, its map has the session-only prompt again, from the
+ * transcript. A message sent then restarts the host and a claude, and the session-only prompt is to be delivered again.
+ * A turn then schedules one more session-only prompt, and the next deletes it and schedules another; Rewind session to
+ * here on that next message goes on in a copy, whose map has the first session-only prompt only: as with a copy Claude
+ * Code's panel writes, its next claude takes up what was scheduled before the message, less what was deleted after it.
+ * Until then the stand-in's answer to initialize lists no prompts, as an older Claude Code's does, and each claude's
+ * are read from the transcript. The copy's claude then exits, and the next one lists in its answer to initialize a
+ * prompt that is not in the transcript, and leaves out the one that is (the stand-in's CLAUDE_STAND_IN_CRON_LIST): the
+ * copy's map has the listed one, to be delivered, and not the other, and when a turn of that claude schedules one more
+ * prompt, the map adds it. The settings go back as they were and the window reloads with the host off.
  */
 const fs = require('fs');
 const path = require('path');
@@ -108,11 +107,11 @@ async function run(t) {
     check(!!grey, 'and the open map draws it with the grey dot and says the next claude takes it up', await cards());
     await sleep(TICKED);
     const still = byPrompt(await cards(), TIMERS.session.prompt);
-    check(!!grey && !!still && still[2].startsWith(NOT_NOW), 'and its hover text still says so after the map\'s times have ticked on', await cards());
+    check(!!grey && !!still && still[2].startsWith(NOT_NOW), 'its hover text is unchanged after the map\'s times have ticked on', await cards());
     await f.fill('#input', 'Say the single word timersagain');
     await f.press('#input', 'Enter');
     const again = await until(async () => { const s = await scheduled(id); return s && s.some((x) => x[0] === TIMERS.session.id && x[1] === true) ? s : null; }, 60000, 500);
-    check(!!again, 'a message starts a new claude, which takes the session-only prompt up from the transcript despite the 8 MB after it: the prompt is to be delivered again', await scheduled(id));
+    check(!!again, 'a new claude takes the session-only prompt up from the transcript despite the 8 MB after it', await scheduled(id));
 
     // ST3. Stop Background Conversations stops the host; the open page's map then has both prompts, neither to be
     //      delivered while no claude runs.
@@ -133,25 +132,25 @@ async function run(t) {
       const se = byPrompt(c, TIMERS.session.prompt), du = byPrompt(c, TIMERS.durable.prompt);
       return c && c.length === 2 && se && du && se[1] === 'idle' && du[1] === 'idle' && se[2].startsWith(NOT_NOW) && du[2].startsWith(NOT_DELIVERED) ? c : null;
     }, 15000, 250);
-    check(!!drawn, 'and the open map draws each with the grey dot, the session-only one saying no process delivers it now and the next one takes it up', await cards());
+    check(!!drawn, 'on the open map each has the grey dot; the session-only one says no process delivers it now and the next one takes it up', await cards());
     await sleep(TICKED);
     const later = await cards();
     const se2 = byPrompt(later, TIMERS.session.prompt), du2 = byPrompt(later, TIMERS.durable.prompt);
-    check(!!drawn && !!se2 && !!du2 && se2[2].startsWith(NOT_NOW) && du2[2].startsWith(NOT_DELIVERED), 'and each one\'s hover text still says so after the map\'s times have ticked on', later);
+    check(!!drawn && !!se2 && !!du2 && se2[2].startsWith(NOT_NOW) && du2[2].startsWith(NOT_DELIVERED), 'both hover texts are unchanged after the map\'s times have ticked on', later);
     await shot('cst1-stopped-timers', { features: ['claude-stopped-timers'], part: EDITOR,
       expect: `A Claude Code chat tab with the Agent map open near the top. Under the conversation's own row there are two scheduled prompts, "${TIMERS.session.prompt}" and "${TIMERS.durable.prompt}", each with a small grey dot (not orange) before it.` });
     await f.click('#background .map-close').catch(() => {});
 
     // ST3b. The window reloads while no claude runs the conversation: the conversation opens anew, and its map has the
-    //       session-only prompt again, read from the transcript (to be delivered once the claude the opening may start
-    //       has taken it up).
+    //       session-only prompt again, read from the transcript; it is to be delivered again once a claude started by
+    //       the opening takes it up.
     await reloaded();
     const g = await frameWith(page, '#input', 60000, id);
     if (!check(!!g, 'after the reload the conversation\'s tab opens again', { id })) return;
     const fromRecord = await until(async () => { const s = await scheduled(id); return s && s.some((x) => x[0] === TIMERS.session.id) ? s : null; }, 30000, 250);
     check(!!fromRecord, 'and its Agent map has the session-only prompt again, from the transcript', await scheduled(id));
 
-    // ST4. A message sent then starts the host and a claude again, which takes the session-only prompt up again.
+    // ST4. A message restarts the host and a claude, which takes the session-only prompt up again.
     await g.fill('#input', 'Say the single word timersback');
     await g.press('#input', 'Enter');
     const back = await until(async () => { const s = await scheduled(id); return s && s.some((x) => x[0] === TIMERS.session.id && x[1] === true) ? s : null; }, 60000, 500);
@@ -198,7 +197,7 @@ async function run(t) {
       why = { index: i, ...r, status: await ext('const s = api.test.snapshot(arg); return s ? s.status : null;', id).catch(() => null) };
       return r && r.picked ? r.acts : null;
     }, 30000, 500);
-    if (!check(!!picked, 'the swap message\'s Fork or rewind menu offers Rewind session to here, and the test clicks it', picked || why)) return;
+    if (!check(!!picked, 'the swap message\'s Fork or rewind menu offers Rewind session to here', picked || why)) return;
     copyId = await fresh(before);
     const h = copyId ? await frameWith(page, '#input', 30000, copyId) : null;
     if (!check(!!h && copyId !== id, 'the conversation goes on in a copy, in its tab', { copyId, id })) return;
@@ -206,10 +205,10 @@ async function run(t) {
     check(!!kept, 'the copy\'s Agent map has the session-only prompt scheduled before the message, and neither the one deleted after it nor the one scheduled after it',
       { want: [TIMERS.session.id], got: await scheduled(copyId) });
 
-    // ST5b. A message starts the copy's claude, which exits by itself. Another message starts the next claude, which
-    //       goes on from the copy's last record (the carry the copy ends with), as Claude Code 2.1.352 does. Once it
-    //       has answered, the copy's map still has only the session-only prompt scheduled before the message, to be
-    //       delivered. That claude exits by itself too, so that the map below is read with no claude running the copy.
+    // ST5b. The copy's claude, started by a message, exits by itself. The claude a second message starts goes on from
+    //       the copy's last record, as Claude Code 2.1.352 does. Once it has answered, the copy's map still has only
+    //       the session-only prompt scheduled before the message, to be delivered. That claude exits by itself too, so
+    //       that the map below is read with no claude running the copy.
     const ownOfCopy = async () => (await scheduled(copyId) || []).filter((x) => sessionOnly.includes(x[0])).sort();
     /* How many times the copy's page shows `words`. */
     const copyShows = (words) => h.evaluate((w) => ((document.querySelector('#log') || {}).innerText || '').split(w).length - 1, words).catch(() => -1);
@@ -226,7 +225,7 @@ async function run(t) {
     await h.press('#input', 'Enter');
     const answered = await until(async () => ((await copyShows('timerscopied')) >= 2 ? true : null), 60000, 250);
     const goneOn = answered && await until(async () => { const s = await ownOfCopy(); return same(s, [[TIMERS.session.id, true]]) ? s : null; }, 15000, 250);
-    if (!check(!!goneOn, 'the next claude goes on from the copy\'s carry: once it has answered, the copy\'s map has only the session-only prompt scheduled before the message, to be delivered',
+    if (!check(!!goneOn, 'the next claude goes on from the copy\'s last record: once it has answered, the copy\'s map has only the session-only prompt scheduled before the message, to be delivered',
       { answered: !!answered, want: [[TIMERS.session.id, true]], got: await ownOfCopy() })) return;
     if (!await copyExit('and that claude exits by itself too')) return;
     const copyCards = () => h.evaluate(readCards).catch(() => null);

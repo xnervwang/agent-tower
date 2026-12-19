@@ -112,7 +112,7 @@ async function run(t) {
     await page.keyboard.press('Enter');
     await sleep(800);
     const entered = await menu();
-    check(entered.open && entered.current === before, 'Enter on it does not pick it either; the menu stays open', { open: entered.open, current: entered.current });
+    check(entered.open && entered.current === before, 'Enter on the lit locked row does not pick it; the menu stays open', { open: entered.open, current: entered.current });
 
     // MM4. Picking a folded row, then opening the menu again.
     await f.click('#modelMenu .model-row[data-model-id="claude/claude-sonnet-4-6"]');
