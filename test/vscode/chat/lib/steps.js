@@ -625,6 +625,7 @@ const NEEDS = {
   'cc-probe': [],
   'claude-esc-official': [],
   'menu-undo-official': [],
+  'menu-undo-probe': [],
   'corpus-windows': [],
   'corpus-list-time': ['corpus-windows'],
   'corpus-empty-rows': ['corpus-windows'],
