@@ -9604,7 +9604,7 @@ body.vscode-high-contrast #log .notice-run, body.vscode-high-contrast-light #log
   color: var(--vscode-foreground);
 }
 #log .notice-run-line:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: 1px;
 }
 body.vscode-high-contrast #log .notice-run-line, body.vscode-high-contrast-light #log .notice-run-line {
