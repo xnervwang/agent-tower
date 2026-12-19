@@ -82,6 +82,7 @@ function createRpc(child, opts = {}) {
     if (!p) return;
     pending.delete(msg.id);
     if (p.timer) clearTimeout(p.timer);
+    if (p.onAnswer) { try { p.onAnswer(lineStart); } catch (e) { log(`codex answer to ${p.method}: ${(e && e.message) || e}`); } }
     if (msg.error) p.reject(new CodexRpcError(msg.error, p.method)); else p.resolve(msg.result);
   }
 
@@ -123,13 +124,14 @@ function createRpc(child, opts = {}) {
   if (child.stdin && typeof child.stdin.on === 'function') child.stdin.on('error', (e) => log(`codex app-server stdin: ${e.message}`));
 
   return {
-    /* timeoutMs 0 means no time limit. onId(id) hears the request's id before it is written. */
-    request(method, params, { timeoutMs = 60000, onId } = {}) {
+    /* timeoutMs 0 means no time limit. onId(id) hears the request's id before it is written, and onAnswer(at) the byte
+       the line of its answer starts at, before the answer is given. */
+    request(method, params, { timeoutMs = 60000, onId, onAnswer } = {}) {
       if (closed) return Promise.reject(new CodexRpcError({ code: CLOSED, message: 'codex app-server is not running' }, method));
       const id = nextId++;
       if (onId) { try { onId(id); } catch (e) { log(`codex request ${method}: ${(e && e.message) || e}`); } }
       return new Promise((resolve, reject) => {
-        const entry = { resolve, reject, method, timer: null };
+        const entry = { resolve, reject, method, timer: null, onAnswer: onAnswer || null };
         if (timeoutMs > 0) {
           entry.timer = setTimeout(() => {
             pending.delete(id);
@@ -146,9 +148,9 @@ function createRpc(child, opts = {}) {
     },
     notify(method, params) { write(params === undefined ? { method } : { method, params }); },
     /* The answer to request `id`, which an earlier connection to the same program sent. */
-    expect(id, method = '') {
+    expect(id, method = '', { onAnswer } = {}) {
       if (closed) return Promise.reject(new CodexRpcError({ code: CLOSED, message: 'codex app-server is not running' }, method));
-      return new Promise((resolve, reject) => { pending.set(id, { resolve, reject, method, timer: null }); });
+      return new Promise((resolve, reject) => { pending.set(id, { resolve, reject, method, timer: null, onAnswer: onAnswer || null }); });
     },
     /* Answers the app-server's request `id` (one onRequest left with NO_ANSWER), with a result or with an error. */
     reply(id, result) { return write({ id, result: result ?? null }); },

@@ -13,10 +13,20 @@ const path = require('path');
 const { EventEmitter } = require('events');
 const { PassThrough, Writable } = require('stream');
 
-module.exports = async ({ eq, ok, bad, wait, root }) => {
+module.exports = async ({ eq, ok, bad, wait, root, tmp }) => {
   const dir = path.join(root, 'src', 'engines', 'codex');
   const { createRpc, NO_ANSWER } = require(path.join(dir, 'rpc.js'));
   const { adoptAppServer } = require(path.join(dir, 'app-server.js'));
+  const { createEngine } = require(path.join(dir, 'index.js'));
+  const { createFakeRunners } = require(path.join(root, 'test', 'lib', 'fake-runner.js'));
+  const fake = path.join(root, 'test', 'fake-codex-app-server.js');
+  const convFake = path.join(root, 'test', 'fake-codex', 'conv.js');
+  const until = async (fn, n = 500) => { for (let i = 0; i < n && !fn(); i++) await wait(10); return fn(); };
+  const watch = (conv) => { const evs = []; conv.on((ev) => evs.push(ev)); return evs; };
+  /* An engine whose app-servers run in the stand-in runners `runners`, as in the conversation host. */
+  const engineIn = (runners, { env = {}, home = tmp('codex-adopt-home'), dataDir = tmp('codex-adopt-data'), extra = {} } = {}) => createEngine({ home, dataDir,
+    channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env }], env: process.env, spawn: runners.spawn, serverIdleMs: 0, ...extra });
+  const section = async (name, fn) => { try { await fn(); } catch (e) { bad(`${name} threw: ${(e && e.stack) || e}`); } };
 
   /* A child whose standard input lines are kept as JSON and whose standard output is written by the check. */
   const pipeChild = (extra = {}) => {
@@ -129,4 +139,78 @@ module.exports = async ({ eq, ok, bad, wait, root }) => {
     await h.stop();
     eq([ends(), killed, h.durable], [1, 'SIGTERM', false], 'stop() of a handle taken on closes the program\'s input and stops it, as for one started here');
   }
+
+  /* ── the checkpoint ── */
+  await section('the checkpoint of a turn that asks for approval', async () => {
+    const runners = createFakeRunners();
+    const engine = engineIn(runners);
+    try {
+      const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });
+      const evs = watch(conv);
+      const prog = runners.programs[0];
+      const ending = conv.send('approve');
+      await until(() => evs.some((e) => e.type === 'permission'));
+      const at = prog.lines.findIndex((l) => /"method":"turn\/start"/.test(l));
+      const before = at >= 0 && prog.kept[at] > 0 ? prog.states[prog.kept[at] - 1] : null;
+      const t0 = before && before.threads[conv.id];
+      eq(!!t0 && t0.reqs.map((r) => [r.method, r.answeredAt]), [['turn/start', null]], 'the checkpoint written just before turn/start goes out has it as a request on its way');
+      const st = prog.state;
+      const t = st.threads[conv.id];
+      const start = evs.find((e) => e.type === 'turnStart');
+      eq([st.engine, st.format, st.channel, st.info.userAgent, st.suspended, st.offset > 0, st.nextId > 1, st.hostPid === process.pid],
+        ['codex', 1, 'Test', 'fake/0.0.1', false, true, true, true], 'it names the engine, its format, the channel, the answer to initialize, where the output was read to and the next request id');
+      eq([t.thread.id, 'turns' in t.thread, 'preview' in t.thread, t.turn && t.turn.turnId, t.turn && t.turn.asked, t.turnFrom > 0 && t.turnFrom < st.offset],
+        [conv.id, false, false, start.turnId, true, true], 'the conversation keeps its thread without its turns or words, the turn that runs, asked for by this conversation, and the byte it began at');
+      const ask = t.asks[0] || {};
+      eq([t.asks.length, ask.method, ask.settled, 'params' in ask, ask.at >= t.turnFrom], [1, 'item/commandExecution/requestApproval', null, false, true],
+        'the approval asked in that turn is kept open, without its parameters, which reading the turn again gives');
+      const baseThen = JSON.stringify(t.base);
+      const req = evs.find((e) => e.type === 'permission');
+      conv.respondPermission(req.requestId, 'allowOnce');
+      const end = await ending;
+      await wait(20);
+      const mid = prog.states.filter((x) => x.threads[conv.id] && x.threads[conv.id].turn);
+      eq([mid.every((x) => JSON.stringify(x.threads[conv.id].base) === baseThen), mid.some((x) => (x.threads[conv.id].asks[0] || {}).settled)],
+        [true, true], 'while the turn runs its starting state stays as it was, and the answer is kept once given');
+      const settled = mid.map((x) => x.threads[conv.id].asks[0]).filter((a) => a && a.settled).pop();
+      eq(settled && settled.settled, { type: 'permissionSettled', decision: 'allowOnce' }, 'the answer is kept as the event that settled it');
+      const last = prog.state.threads[conv.id];
+      eq([end.reason, last.turn, last.asks, last.reqs, last.turnFrom === prog.state.offset], ['endTurn', null, [], [], true],
+        'once the turn is over nothing of it is kept, and the conversation reads on from the end of the output');
+    } finally { await engine.dispose(); runners.stopAll(); }
+  });
+  await section('the checkpoint follows the queue between turns', async () => {
+    const runners = createFakeRunners();
+    const state = path.join(tmp('codex-adopt-state'), 'state.json');
+    require('fs').writeFileSync(state, '{}');
+    const engine = engineIn(runners, { env: { FAKE_CODEX_EXTRA: convFake, FAKE_CONV_STATE: state } });
+    try {
+      const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });
+      const evs = watch(conv);
+      const prog = runners.programs[0];
+      const holding = conv.send('hold');
+      await until(() => conv.status === 'working');
+      const n = prog.states.length;
+      const queued = conv.send('later');
+      await until(() => evs.some((e) => e.type === 'queue' && e.items.length === 1));
+      await until(() => prog.states.length > n && prog.state.threads[conv.id].reqs.some((r) => r.method === 'thread/queue/add' && r.answeredAt !== null), 150);
+      const t = prog.state.threads[conv.id];
+      eq(t.reqs.map((r) => [r.method, r.answeredAt !== null && r.answeredAt >= t.turnFrom]), [['thread/queue/add', true]],
+        'a message queued while the turn runs is kept as a request answered in that turn, which a later host reads again');
+      eq(t.base.mine, [], 'and the state the turn began with does not have it');
+      await conv._server.request('fake/release', {});
+      await holding;
+      await queued;
+      await until(() => !prog.state.threads[conv.id].turn && prog.state.threads[conv.id].base.mine.length === 0, 100);
+      eq(prog.state.threads[conv.id].reqs, [], 'once the queued message has had its turn, nothing of it is kept');
+    } finally { await engine.dispose(); runners.stopAll(); }
+  });
+  await section('an engine whose app-server keeps no checkpoint', async () => {
+    const engine = createEngine({ home: tmp('codex-adopt-home2'), channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: {} }], env: process.env });
+    try {
+      const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });
+      const end = await conv.send('hello');
+      eq([end.reason, conv._server.durable], ['endTurn', false], 'a conversation of an app-server started without a runner runs as before, and keeps nothing');
+    } finally { await engine.dispose(); }
+  });
 };

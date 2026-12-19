@@ -34,6 +34,7 @@ const os = require('os');
 const path = require('path');
 const { AsyncLocalStorage } = require('async_hooks');
 const { startAppServer } = require('./app-server');
+const checkpoint = require('./checkpoint');
 const programCheck = require('./program-check');
 const { createConversation, MODE_SETTINGS } = require('./conversation');
 const documents = require('./documents');
@@ -374,6 +375,30 @@ function createEngine(ctx = {}) {
   const serverChannel = new WeakMap();
   const modelsOf = (key) => (modelsBy.get(key) || { list: [] }).list;
   const modelsHere = (s) => modelsOf(serverChannel.get(s) || '');
+  /* The checkpoint each app-server keeps with its runner in the conversation host (checkpoint.js), by handle: written
+     from its open conversations (conversation.js durable()). */
+  const savers = new WeakMap();
+  const saverOf = (h) => (h && savers.get(h)) || null;
+  function checkpointOf(h) {
+    const entry = entryOf.get(h);
+    if (!entry || h.exited || !h.durable) return null;
+    const threads = {};
+    for (const c of open.values()) {
+      if (c._server !== h || typeof c._durable !== 'function') continue;
+      if ((typeof c.standsBy === 'function' && c.standsBy()) || (typeof c.sendBlocked === 'function' && c.sendBlocked())) continue;
+      threads[c.id] = c._durable();
+    }
+    return { engine: ID, format: checkpoint.FORMAT, channel: entry.channel.name, launch: launchKey(entry.channel), hostPid, suspended: false, info: h.info || {},
+      offset: h.rpc ? h.rpc.offset : 0, nextId: h.rpc ? h.rpc.nextId : 1, threads };
+  }
+  /* Starts keeping the checkpoint of app-server `h`, when it runs in a runner that keeps one. */
+  function keepCheckpoint(h) {
+    if (!h || !h.durable || savers.has(h)) return;
+    savers.set(h, checkpoint.createSaver({ build: () => checkpointOf(h), write: (st) => h.checkpoint(st), log }));
+  }
+  /* Every app-server's checkpoint written now, as after a conversation moved from one to another. */
+  const saveAll = () => { for (const h of [...[...servers.values()].map((e) => e.handle), ...retiring.keys()]) { const sv = saverOf(h); if (sv) sv.save(); } };
+
   /* The parts of the engine in files of their own (src/engines/codex/features.js), made once the engine is. */
   let features = [];
   const each = (name, ...args) => {
@@ -621,7 +646,7 @@ function createEngine(ctx = {}) {
         onRequest: routeRequest,
         onExit: () => {
           if (servers.get(key) === entry) servers.delete(key);
-          if (entry.handle) retiring.delete(entry.handle);
+          if (entry.handle) { retiring.delete(entry.handle); const sv = saverOf(entry.handle); if (sv) sv.stop(); }
           /* The conversations loaded in it: another app-server of the same channel, started after its settings changed,
              runs turns of its own. */
           for (const [tid, c] of open) {
@@ -634,6 +659,7 @@ function createEngine(ctx = {}) {
       });
       entry.handle = handle;
       entryOf.set(handle, entry);
+      keepCheckpoint(handle);
       /* Each request that starts a turn is counted from when it is sent to when it is answered: a conversation does not
          leave an app-server with one on its way (conversation.js runsHere). */
       const starts = new Map();
@@ -1116,6 +1142,7 @@ function createEngine(ctx = {}) {
         loadedAgain(conv, config);
         log(`conversation ${conv.id} moved from channel ${fromName} to ${toName}`);
         fireSessions({ sessionId: conv.id });
+        setImmediate(saveAll);
         return to;
       },
       reattach: async () => {
@@ -1124,16 +1151,22 @@ function createEngine(ctx = {}) {
         await resume(to, conv.id, { waitMs: 10000, config });
         loadedAgain(conv, config);
         log(`conversation ${conv.id} resumed after Codex restarted`);
+        setImmediate(saveAll);
         return to;
       },
       /* Out of a background read's context, which starts no app-server. */
       relaunch: ({ persisted }) => quiet.exit(() => relaunch(conv, { persisted })),
       startsOnWay: (h) => startsOnWay(h, conv.id),
+      /* The checkpoint of the app-server it is loaded in (checkpointOf), for a later conversation host. */
+      save: () => { const sv = saverOf(conv && conv._server); if (sv) sv.save(); },
+      saveSoon: () => { const sv = saverOf(conv && conv._server); if (sv) sv.saveSoon(); },
+      saveAfter: () => { const sv = saverOf(conv && conv._server); if (sv) sv.saveAfter(); },
       /* Whether this engine was closed: it stops its app-servers, and a turn starts on none of them. */
       engineClosed: () => disposed,
       onDispose: (tid) => {
         open.delete(tid);
         missing.forget(tid);
+        { const sv = saverOf(conv._server); if (sv) sv.save(); }
         /* One made for a page that waits has no thread to let go of. */
         if (extra.standby !== true) conv._server.request('thread/unsubscribe', { threadId: tid }).catch(() => {});
         if (retiring.has(conv._server)) settleRetired(conv._server);
@@ -1150,6 +1183,7 @@ function createEngine(ctx = {}) {
     conv.remoteCalls = [...REMOTE_CALLS, ...added].filter((k, i, all) => all.indexOf(k) === i && typeof conv[k] === 'function'
       && !conv.remoteFields.includes(k) && !CONV_HOST_ONLY.includes(k) && !/^(on[A-Z]|_)/.test(k));
     open.set(conv.id, conv);
+    { const sv = saverOf(s); if (sv) sv.save(); }
     /* Opened in an app-server its channel's settings changed under while it opened: it goes on in the one they start. */
     if (retiring.has(s)) conv._relaunch();
     /* After the opener's own continuation, which attaches its listeners: microtasks run before setImmediate. */
@@ -1286,6 +1320,7 @@ function createEngine(ctx = {}) {
     loadedAgain(conv, config);
     log(`conversation ${conv.id} goes on in the app-server ${to.pid} of channel ${name}, started as its settings now say`);
     fireSessions({ sessionId: conv.id });
+    setImmediate(saveAll);
     return to;
   }
 

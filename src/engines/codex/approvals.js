@@ -346,6 +346,14 @@ function createNudge({ withoutCredits = () => false } = {}) {
       count = 0;
       return true;
     },
+    /* Its count, for a later conversation host to go on from (conversation.js durable()). */
+    snapshot: () => ({ count, stands, kept }),
+    restore(s) {
+      if (!s || typeof s !== 'object') return;
+      count = Number(s.count) > 0 ? Math.floor(Number(s.count)) : 0;
+      stands = s.stands === true;
+      kept = s.kept === true;
+    },
   };
 }
 
