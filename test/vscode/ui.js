@@ -5647,9 +5647,9 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       check(!!(await until(() => f.evaluate(() => !document.querySelector('[data-sup-why]')), 5000, 200)), 'and moving off takes the box away');
       /* The background work a conversation of this window's chat pages started that ended without finishing, as those
          pages hear of it from its events (src/supervisors/window-events.js, src/views.js), with the conversation host not
-         carrying the supervisors out: its lead is told of each once, a `claude --bg` session another program stopped and
-         a `claude -p` worker that ended in the middle of a turn, and not of a session the conversation removed itself in
-         a loop over the ids. */
+         carrying the supervisors out, while the conversation is still in its turn: its lead is not told of it, as that
+         turn sees how the work ended (test/parts/64v-supervisor-bg-session-ended.js covers a conversation that has
+         stopped, told once). */
       const toldBefore = (await answers()).length;
       await call(`const bus = require(require('path').join(vscode.extensions.getExtension('xnervwang.agent-tower').extensionPath, 'src', 'supervisors', 'window-events.js'));
         const send = (ev) => bus.emit({ key: 'codex:svp-a', ev: Object.assign({ at: Date.now() }, ev) });
@@ -5662,15 +5662,11 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
         send({ type: 'background', kind: 'worker', id: 'worker:' + sid, sessionId: sid, title: 'worker', status: 'running', state: 'busy' });
         send({ type: 'background', kind: 'worker', id: 'worker:' + sid, sessionId: sid, title: 'worker', status: 'done', outcome: 'ended', finished: false });
         return true;`);
-      const endedTold = await until(async () => {
-        const t = (await answers()).slice(toldBefore).filter((a) => a.sessionId === 'svp-lead').map((a) => a.text).join('\n');
-        return /ended in the middle of a turn/.test(t) && t;
-      }, 90000, 500);
-      check(!!endedTold && (endedTold.match(/its background session "sleep-900" \(8ad5c2bf\) ended without finishing: its state is stopped[.;]/g) || []).length === 1
-        && /\(codex:svp-a\): its background work has ended and no turn has run since[^\n]*Of that work, its /.test(endedTold)
-        && (endedTold.match(/its `claude -p` worker \(5b5b5b5b\) ended in the middle of a turn[.;]/g) || []).length === 1 && !/2a2a2a2a/.test(endedTold),
-      'with the window carrying the supervisors out, the lead is told once of the conversation\'s claude --bg session another program stopped and of its claude -p worker that ended in the middle of a turn, as its chat pages heard of them, and not of a session it removed itself in a loop',
-      endedTold);
+      await new Promise((r) => setTimeout(r, 10000));
+      const endedTold = (await answers()).slice(toldBefore).filter((a) => a.sessionId === 'svp-lead').map((a) => a.text).join('\n');
+      check(!/8ad5c2bf|5b5b5b5b|2a2a2a2a/.test(endedTold),
+        'with the window carrying the supervisors out, the lead is not told of background work that ended without finishing while the conversation is still in its turn',
+        endedTold);
       /* The heading at the panel's widths, from as wide as the window allows (at most 1138 px) down to 290 px every 30 px:
          the panel moved beside the editor, the side bars closed, and narrowed by dragging the edge between the editor
          and it. At every width the title is whole, the heading's words being narrower than the panel, and the two
