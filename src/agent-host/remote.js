@@ -24,8 +24,11 @@
  *
  * When the host runs an older build than this window's (handoff.js), the window claims its build and asks the host to
  * hand over once that cuts off nothing a conversation does; the status bar says so while it waits,
- * and again once the window reaches the host of its build. A request the host turns away because it is stopping is
- * sent again to the next host.
+ * and again once the window reaches the host of its build. A host whose hello does not name 'queuedHandover' (a release
+ * before it) would hand over as a turn of a conversation whose engine cannot leave its programs (Codex's) ends, while
+ * the turn that a message queued behind it starts is on its way, and that message would be lost: such a host is asked
+ * only once every such conversation it lists is stopped, looked at again every oldYieldCheckMs. A request the host
+ * turns away because it is stopping is sent again to the next host.
  *
  * Extra calls: usesHost (true), onDidReset(fn), conversations() and stop() of the host this window uses.
  *
@@ -131,7 +134,7 @@ async function askHost(method, { d = dirsOf(home()), version = '', log = () => {
  * options: { engines, log } as src/engines/index.js createBackend takes them; only the contexts of `hostEngines` go to
  * the host. Test seams: dirs (dirs.js dirs()), start() (in place of install.js and launch.js), makeClient(deps),
  * version, connectMs, reconnectMs, build, installed and loadedAt (this window's, handoff.js), notice(text) (the status bar line),
- * install() (in place of install.js, for the claim), oldHostCheckMs, env (in place of process.env).
+ * install() (in place of install.js, for the claim), oldHostCheckMs, oldYieldCheckMs, env (in place of process.env).
  */
 function connectHost(options = {}) {
   const log = (line) => { try { if (options.log) options.log(line); } catch (_) { /* not logged */ } };
@@ -176,6 +179,7 @@ function connectHost(options = {}) {
   /* Set once this window asked a host of another build to hand over; cleared at a host of its own build. */
   let askedOver = false;
   let oldTimer = null;
+  let yieldTimer = null;
   /* Set once the connected host said it is stopping. */
   let leaving = false;
 
@@ -232,11 +236,40 @@ function connectHost(options = {}) {
     if (!handoff.claim(d, { ...mine, main: copy.main })) return;
     askedOver = true;
     if (!canYield) { stopOldWhenIdle(); return; }
-    direct('yield', { build, loadedAt, installed, version }).then((r) => {
+    if (!h.capabilities.includes('queuedHandover')) { yieldWhenStopped(); return; }
+    askYield(direct);
+  }
+
+  function askYield(request) {
+    request('yield', { build, loadedAt, installed, version }).then((r) => {
       if (r && r.yielding) log('the conversation host hands over to this window\'s version now');
       else if (r && r.refused) log(`the conversation host did not hand over: ${r.refused}`);
       else { log('the conversation host hands over to this window\'s version once that stops nothing a conversation does'); notice('Agent Tower: background conversations move to this version once that stops nothing they are doing.'); }
     }, (e) => log(`asking the conversation host to hand over: ${(e && e.message) || e}`));
+  }
+
+  /* A host that can `yield` but does not wait for the turn a queued message starts: asked once every conversation it
+     lists whose engine cannot leave its programs (`keeps` false) is stopped; looked at again every oldYieldCheckMs
+     until then. */
+  function yieldWhenStopped() {
+    if (yieldTimer || disposed) return;
+    const again = () => {
+      yieldTimer = setTimeout(() => { yieldTimer = null; yieldWhenStopped(); }, options.oldYieldCheckMs > 0 ? options.oldYieldCheckMs : 2000);
+      if (typeof yieldTimer.unref === 'function') yieldTimer.unref();
+    };
+    if (!client.connected || !askedOver) return;
+    const hello = client.hello || {};
+    if (hello.build === build || !Array.isArray(hello.capabilities) || hello.capabilities.includes('queuedHandover')) return;
+    client.request('conversations').then((list) => {
+      if (!askedOver || disposed) return;
+      if (!Array.isArray(list) || list.some((c) => c && c.keeps !== true && c.state !== 'stopped')) {
+        notice('Agent Tower: background conversations move to this version once that stops nothing they are doing.');
+        again();
+        return;
+      }
+      log('asking the older conversation host to hand over while no conversation whose program it cannot leave to the next host is busy');
+      askYield((m, p) => client.request(m, p));
+    }, () => again());
   }
 
   /* A host without `yield`: stopped once every conversation it lists is stopped; looked at again every
@@ -882,6 +915,7 @@ function connectHost(options = {}) {
     dispose: async () => {
       disposed = true;
       if (oldTimer) { clearTimeout(oldTimer); oldTimer = null; }
+      if (yieldTimer) { clearTimeout(yieldTimer); yieldTimer = null; }
       dropStoppedPlaces();
       for (const s of subs) { try { s.dispose(); } catch (_) { /* gone */ } }
       for (const p of [...proxies.values()]) p.conv.dispose();

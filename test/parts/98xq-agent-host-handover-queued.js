@@ -6,7 +6,7 @@
 /*
  * A conversation host asked to hand over to a newer build while a turn runs with a message queued behind it, the turn
  * ending as the host waits for it, with the fake engine of test/fake-host-engine.js in this process, each case on its
- * own set of folders. The engine is played as Codex's: it cannot leave its programs to the next host (no suspend()), a
+ * own set of folders (test/fake-host-queue.js). The engine is played as Codex's: it cannot leave its programs to the next host (no suspend()), a
  * message sent while a turn runs waits in the program's queue (a `queue` event lists it), and the program starts it as
  * a turn of its own a moment after the turn before it has ended, which the host hears only as that turn's turnStart:
  *
@@ -27,160 +27,14 @@
 const path = require('path');
 
 module.exports = async ({ eq, bad, tmp, root, wait }) => {
-  const H = (f) => require(path.join(root, 'src', 'agent-host', f));
-  const { dirs } = H('dirs.js');
-  const { createHost } = H('host.js');
-  const remote = H('remote.js');
-  const { createFakeEngine } = require(path.join(root, 'test', 'fake-host-engine.js'));
-  const { createBackend: createRouter } = require(path.join(root, 'src', 'engines', 'index.js'));
+  const { createQueueCase, HOLD } = require(path.join(root, 'test', 'fake-host-queue.js'));
   const until = async (f, ms = 5000, step = 20) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > end) return v; await wait(step); } };
   /* What a send gave: nothing for a message sent, null for one dropped, else the turn's end. */
   const what = (end) => (typeof end === 'string' ? end : end === undefined ? 'sent' : end === null ? 'dropped' : end.type);
   const OLD = 1000;
   const NEW = 2000;
-  /* The message whose turn works until the check lets it end. */
-  const HOLD = 'hold';
 
-  /*
-   * One case. `suspends` and `dropsHeld` as in 98x-agent-host-handover-busy.js; `taken` gives the conversations
-   * takenSignal. A message sent while a turn runs is queued (unless `holdsBack`, where it is held behind the turn as
-   * OpenCode's engine shows it: a userMessage `held`); once the turn before it has ended the program starts it after
-   * `startMs` (a pass of the event loop when 0), its turn answering after `replyMs`. With `listFirst` the queue read
-   * without it comes before its turnStart; with `noStart` it never starts.
-   */
-  function setUp(name, { suspends = false, dropsHeld = false, taken = false, holdsBack = false, listFirst = false, noStart = false, startMs = 0, replyMs = 150,
-    capabilities, turnDueMs } = {}) {
-    const base = tmp(name);
-    const d = dirs(base);
-    const fake = createFakeEngine();
-    if (taken) fake.engine.takenSignal = true;
-    const counts = { queuedStarted: 0, queuedAnswered: 0, queuedCut: 0, suspended: 0, taken: 0 };
-    const holds = [];
-    const wrapped = new Map();
-    let qn = 0;
-    const wrap = (conv) => {
-      if (wrapped.has(conv)) return wrapped.get(conv);
-      const w = Object.create(conv);
-      const emit = (ev) => fake.emitTo(conv.id, ev);
-      /* The program's queue: [{ item, resolve }]. */
-      const queue = [];
-      const listQueue = (paused) => emit({ type: 'queue', items: queue.map((q) => q.item), ...(paused ? { paused: 'interrupted' } : {}) });
-      /* Its program takes a held message up: shown without `held`, and taken once the program says so. */
-      const takeUp = (q) => {
-        emit({ type: 'userMessage', text: q.item.text, messageId: q.item.id, at: Date.now() });
-        q.takenUp = true;
-      };
-      w.giveTaken = () => { for (const q of queue) if (q.takenUp && !q.given) { q.given = true; counts.taken += 1; emit({ type: 'userMessageTaken', messageId: q.item.id }); } };
-      /* The program starts the next message waiting in its queue as a turn of its own. */
-      const runQueued = () => {
-        const q = queue[0];
-        if (!q || noStart) return;
-        if (conv.disposed) { queue.shift(); q.resolve(null); return; }
-        if (listFirst) { queue.shift(); listQueue(); queue.unshift(q); }
-        const begin = () => {
-          queue.shift();
-          if (conv.disposed) { q.resolve(null); return; }
-          counts.queuedStarted += 1;
-          const turnId = `q${counts.queuedStarted}`;
-          conv.status = 'working';
-          emit({ type: 'turnStart', turnId, at: Date.now() });
-          if (holdsBack) takeUp(q);
-          else emit({ type: 'userMessage', text: q.item.text, at: Date.now() });
-          if (!listFirst && !holdsBack) listQueue();
-          if (holdsBack) emit({ type: 'queue', messageIds: queue.map((x) => x.item.id) });
-          setTimeout(() => {
-            if (conv.disposed) {
-              counts.queuedCut += 1;
-              fake.records.get(conv.id).events.push({ type: 'turnEnd', turnId, reason: 'aborted', at: Date.now() });
-              q.resolve(null);
-              return;
-            }
-            if (holdsBack && !q.given) w.giveTaken();
-            emit({ type: 'text', delta: `answered ${q.item.text}` });
-            conv.status = 'idle';
-            const end = { type: 'turnEnd', turnId, reason: 'endTurn', at: Date.now() };
-            emit(end);
-            counts.queuedAnswered += 1;
-            q.resolve(end);
-            runQueued();
-          }, replyMs);
-        };
-        if (startMs > 0) setTimeout(begin, startMs); else setImmediate(begin);
-      };
-      const endHeld = (h, how) => {
-        conv.status = 'idle';
-        if (how === 'letGo') { h.resolve(null); return; }
-        const end = { type: 'turnEnd', turnId: h.turnId, reason: how === 'stop' ? 'aborted' : 'endTurn', at: Date.now() };
-        emit(end);
-        h.resolve(end);
-        if (how === 'stop') { if (queue.length) listQueue(true); return; }
-        runQueued();
-      };
-      w.endHeld = (how = 'end') => { for (const h of holds.splice(0)) endHeld(h, how); };
-      w.send = (text, extra) => {
-        if (text === HOLD) {
-          const turnId = `hold${holds.length + 1}`;
-          conv.status = 'working';
-          emit({ type: 'turnStart', turnId, at: Date.now() });
-          emit({ type: 'userMessage', text, at: Date.now() });
-          emit({ type: 'text', delta: 'working on it' });
-          return new Promise((resolve) => holds.push({ turnId, resolve }));
-        }
-        if (conv.status === 'working' || queue.length) {
-          return new Promise((resolve) => {
-            const item = { id: `q-${conv.id}-${++qn}`, text: String(text), mine: true };
-            queue.push({ item, resolve });
-            if (holdsBack) {
-              emit({ type: 'userMessage', text: item.text, messageId: item.id, held: true, at: Date.now() });
-              emit({ type: 'queue', messageIds: queue.map((x) => x.item.id) });
-            } else listQueue();
-          });
-        }
-        return conv.send(text, extra);
-      };
-      w.abort = () => { if (holds.length) w.endHeld('stop'); else conv.abort(); };
-      w.dispose = (o) => {
-        conv.dispose(o);
-        for (const h of holds.splice(0)) h.resolve(null);
-      };
-      wrapped.set(conv, w);
-      return w;
-    };
-    const engine = {
-      ...fake.engine,
-      createSession: async (cwd) => wrap(await fake.engine.createSession(cwd)),
-      session: async (id) => wrap(await fake.engine.session(id)),
-      ...(suspends ? { suspend: async () => { counts.suspended += 1; } } : {}),
-      ...(dropsHeld ? { suspendDropsHeld: true } : {}),
-    };
-    const logs = [];
-    const hosts = [];
-    const makeHost = (build, installed, more = {}) => {
-      const h = createHost({ d, version: 't', build, installed, log: (l) => logs.push(l), idleConversationMs: 600000, idleHostMs: 600000,
-        makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => engine }) }),
-        ...(turnDueMs ? { turnDueMs } : {}), ...more,
-        onExit: () => { h.exited = true; } });
-      h.build = build;
-      hosts.push(h);
-      return h;
-    };
-    const windows = [];
-    const window = (build, loadedAt, installed, more = {}) => {
-      const w = remote.createBackend({ dirs: d, version: 't', build, loadedAt, installed, reconnectMs: 100, connectMs: 5000, notice: () => {},
-        install: () => ({ main: path.join(base, `main-${build}.js`) }),
-        start: () => makeHost(build, installed, { capabilities }).listen(),
-        engines: { opencode: { channels: () => [], storageDir: base } }, ...more });
-      windows.push(w);
-      return w;
-    };
-    const askOver = () => remote.askHost('yield', { d, params: { build: 'b2', loadedAt: 200, installed: NEW, version: 't' } });
-    const tearDown = async () => {
-      for (const c of wrapped.values()) c.endHeld('letGo');
-      for (const w of windows) await w.dispose();
-      for (const h of hosts) if (!h.exited) await h.close();
-    };
-    return { base, d, fake, counts, logs, hosts, makeHost, window, askOver, tearDown, convOf: (h, id) => h.records.get(`opencode:${id}`).conv };
-  }
+  const setUp = (name, options) => createQueueCase({ root, tmp, wait }, name, options);
 
   /* A held turn in host h1 of build b1 with message `words` queued behind it, a newer build asking h1 to hand over. */
   async function queuedBehind(k, words, { ask = true } = {}) {
