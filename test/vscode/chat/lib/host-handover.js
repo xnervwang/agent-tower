@@ -4,19 +4,19 @@
 
 'use strict';
 /*
- * An older release's conversation host with work going when the package under test is installed over it, for
+ * Installs the package under test over an older release whose conversation host has work going, for
  * test/vscode/chat/run.js (steps host-handover and host-handover-mix) on the fake backend, the stand-in claude program
  * and the stand-in Codex app-server. A window of its own, with agentTower.chat.runInBackground on, has the released
- * package (host-mix.js oldPackage()): in its host a Claude Code conversation runs a command that does not end yet,
- * another waits for a permission, a third is idle, an OpenCode conversation waits for a permission, and an OpenCode and
- * a Codex one are idle.
+ * package (host-mix.js oldPackage()). Its host runs three Claude Code conversations (one running a command that has
+ * not ended, one waiting for a permission, one idle), an OpenCode conversation waiting for a permission, and an idle
+ * OpenCode and an idle Codex conversation.
  *
  * host-handover: the package under test is installed over it with --force, in the same folders, and the window is only
  * reloaded, as an update from the marketplace does. The OpenCode permission is answered first, while the Claude Code
  * command runs and its permission waits: a host may hand over then, leaving those two programs running for the next
  * host, which takes them on. Then the command ends and the Claude Code permission is answered, on whichever host has
- * them: each turn ends with its reply, the command's page has its whole turn, the host runs the new build, and no host
- * stops a program it took on for what that program wrote to its transcript itself.
+ * them: each turn ends with its reply, the command's page shows the whole turn, and the host runs the new build. No
+ * host stops a program it took on because of something that program wrote to its own transcript.
  *
  * host-handover-mix: the same work, the package under test installed, then the released package put back and the
  * package under test installed once more, each with the window reloaded only, before any of it ends; then all of it
@@ -44,7 +44,7 @@ const TRANSCRIPT = { CLAUDE_STAND_IN_TRANSCRIPT: '1' };
 const ALLOW = '#log .permission:not(.settled) button[data-decision="allowOnce"]';
 /* How long the host may take to hand over once nothing holds it. */
 const HANDOVER_MS = 120000;
-/* How long the step watches the swapped window while the work goes on, for a host that hands over then. */
+/* How long the step watches the swapped window while the work goes on, in case a host hands over during it. */
 const WATCH_MS = 20000;
 
 /* For finding out why a release hands over as it does: a copy of `pkg` in `dir` whose host logs, as "trace" lines, what
@@ -89,7 +89,8 @@ function tracedPackage(pkg, dir) {
   return out;
 }
 
-/* The build of the host copy a host process runs from (src/agent-host/install.js names the copy after it). */
+/* The build id in the path of the host copy a host process runs from (src/agent-host/install.js names each copy after
+   its build). */
 const buildOfProc = (proc) => { const m = /[\\/]host[\\/][^\\/\s"]+-([0-9a-f]{12})[\\/]+src[\\/]+agent-host[\\/]+main\.js/.exec(proc ? proc.args : ''); return m ? m[1] : ''; };
 
 /* The lines of the host's log from byte `from` on, each { at, pid, text }. */
@@ -131,9 +132,9 @@ async function round(t, n, mix) {
   const mark = (what) => { marks.push({ at: Date.now(), what }); };
 
   let older = '';
-  try { older = await oldPackage(path.join(t.root, 'old-package')); } catch (e) { check(false, `${label}: the released package ${OLD_VERSION} is at hand`, e.message); return null; }
-  /* An older package brought under another name (a .vsix is left out of a copy of the tree): VS Code installs a file
-     only by that ending. */
+  try { older = await oldPackage(path.join(t.root, 'old-package')); } catch (e) { check(false, `${label}: the released package ${OLD_VERSION} is available`, e.message); return null; }
+  /* The older package arrives under another name, since a copy of the tree leaves out .vsix files; VS Code installs a
+     file only if its name ends in .vsix. */
   if (!/\.vsix$/i.test(older)) {
     const copy = path.join(t.root, 'old-package', `${path.basename(older).replace(/\.[^.]*$/, '').replace(/\.vsix$/i, '')}.vsix`);
     fs.mkdirSync(path.dirname(copy), { recursive: true });
@@ -168,15 +169,15 @@ async function round(t, n, mix) {
     }
     return null;
   };
-  /* Whether the page of `id`, brought to the front (a tab behind another has no page to read), is idle with `text` in
-     it `times` times or more. */
+  /* Brings the tab of `id` to the front, since a tab behind another has no page to read, and waits until its page is
+     idle with `text` in it at least `times` times. */
   const answered = async (id, text, times = 1, ms = 60000) => { await front(id, 15000); return until(async () => {
     const f = await t.frameWith(w.page, '#input', 2000, id);
     const k = f ? await f.evaluate((x) => (document.body.dataset.status === 'idle' ? (document.body.innerText.split(x).length - 1) : -1), text).catch(() => -1) : -1;
     return k >= times ? k : null;
   }, ms); };
-  /* Where the work stands on its pages: the command's page working, each permission's card there. A page can take a
-     while to come back after a reload, the first one most. */
+  /* Reads where the work stands on its pages: whether the command's page is working and each permission's card shows.
+     A page can take a while to come back after a reload, the first one most. */
   const work = async (busy, ask, ocWait) => {
     const fb = await front(busy.id, 30000);
     const running = !!fb && !!(await until(() => fb.evaluate(() => (document.body.dataset.status === 'working' && /Running a long command/.test(document.getElementById('log').textContent)) || null).catch(() => null), 10000));
@@ -223,7 +224,7 @@ async function round(t, n, mix) {
     check(first.length === 1 && !!oldBuild, `${label}: one host runs, from the released package's copy`, first);
     mark('work going in the released host');
 
-    // H2. The package under test over it, the window reloaded only.
+    // H2. Install the package under test over it and only reload the window.
     mark('installing the package under test');
     const r1 = install(t.vsix);
     check(r1.status === 0, `${label}: the package under test installs over the released one, in the same folders`, r1.out);
@@ -253,7 +254,7 @@ async function round(t, n, mix) {
       mark(`after the second swap: command running ${s4.running}, Claude Code permission waiting ${s4.asking}, OpenCode permission waiting ${s4.ocAsking}`);
       check(s4.running && s4.asking && s4.ocAsking, `${label}: after the second swap the command still runs and both permissions still wait`, s4);
     } else {
-      /* A while with the work going, for a host that would hand over now. */
+      /* Waits WATCH_MS with the work going, in case a host hands over now. */
       await sleep(WATCH_MS);
       const s3 = await work(busy, ask, ocWait);
       mark(`${WATCH_MS / 1000} s on: command running ${s3.running}, Claude Code permission waiting ${s3.asking}, OpenCode permission waiting ${s3.ocAsking}`);
@@ -293,7 +294,7 @@ async function round(t, n, mix) {
     const askEnded = !!allow && !!(await answered(ask.id, ASK.allowed, 1, 30000));
     mark(`the command's turn ended with its reply ${heldEnded}; the Claude Code permission answered ${!!allow}, its turn ended with its reply ${askEnded}; the OpenCode permission answered ${!!allow2}`);
     check(heldEnded, `${label}: the command ends and its turn ends with its reply`);
-    check(askEnded, `${label}: the permission answered, its turn ends with its reply`);
+    check(askEnded, `${label}: once the permission is answered, its turn ends with its reply`);
     check(!!allow2, `${label}: the OpenCode permission is still there to answer`);
     const newBuild = newBuildOf();
     const moved = await until(runsNew, HANDOVER_MS);
@@ -319,9 +320,9 @@ async function round(t, n, mix) {
     const stale = lines.filter((l) => /another process added to its transcript/.test(l.text)).length;
     out = { early, handedOver: !!h, ...(h || {}), released, tookOn, stale };
     check(!early || tookOn >= 2, `${label}: the next host takes on the programs left running`, { tookOn, h });
-    check(stale === 0, `${label}: no host stops a program it took on for what that program wrote itself`, { stale });
+    check(stale === 0, `${label}: no host stops a program it took on because of something that program wrote to its own transcript`, { stale });
     check(!early || h.leftLive + h.leftClosed >= 2,
-      `${label}: a host that hands over while the work goes on leaves the programs of the command and of the permission running for the next host`, h);
+      `${label}: a host that hands over while the work goes on leaves the command's and the permission's programs running for the next host`, h);
   } finally {
     const lines = hostLines(hostLog, logFrom);
     for (const l of lines.filter((x) => /handing the host over|program\(s\) running for the next|the engine stops it|left to the next conversation host|took on .* program|listening on|channel starts changed|starts again with them|another process added|^trace|Claude Code: trace/.test(x.text))) {

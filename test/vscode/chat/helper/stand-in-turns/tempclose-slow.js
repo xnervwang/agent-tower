@@ -6,7 +6,7 @@
 /* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:tempclose-slow] <ms>`, for the window step of a
    temporary conversation closed while a turn runs (lib/temp-close.js): the model says it starts, the turn runs for
    <ms> milliseconds (12000 when not given), and it ends with DONE; an interrupt request (stand-in-profiles/tempclose.js)
-   ends it at once as a stopped turn, as the program ends one. */
+   ends it at once as a stopped turn, the way the real program ends an interrupted turn. */
 const DONE = 'Slow turn done.';
 const INTERRUPT = '[Request interrupted by user]';
 

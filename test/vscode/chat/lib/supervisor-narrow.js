@@ -17,10 +17,10 @@
  * Supervisor box names the new conversation "New conversation (Claude Code)", as its row is named, with no option that
  * is only an id. Then at every width from SWEEP's first to its last: no supervisor's crown is on a line by itself, no
  * title is broken between two letters of a word, where the panel is wider than 420px no supervisor's title wraps while
- * its "a supervisor" still has more than 4em and no ticked row's state is cut while its title still has more than 4em,
- * and no part of a row is past the right edge. Last, in the panel's own
- * page at its own size, a list that fits only without a scroll bar, drawn after one that needed the bar, has none (the
- * bar's width would wrap the probe's two boxes onto two lines, which no longer fit then). What was read is written to
+ * its "a supervisor" label has more than 4em, no ticked row's state is cut while its title has more than 4em, and no
+ * part of a row is past the right edge. Last, in the panel's own page at its own size, a list that fits only without a
+ * scroll bar, drawn after one that needed the bar, shows no scroll bar (the bar's width would wrap the probe's two
+ * boxes onto two lines, which no longer fit then). What was read is written to
  * <out>/supervisor-narrow.json; the page then shows its own list again.
  */
 const fs = require('fs');
@@ -91,8 +91,8 @@ function drawAndRead({ html, width }) {
 /* In the panel's page, as window.__supTitleLines (run() puts it there, since a function handed to the page takes
    nothing of this file with it): how a row's title `name` is laid out, its crown left out: { lines, breaks, crownAlone }, `breaks`
    the two characters around each line break, `crownAlone` whether its crown is on a line of its own. A break is
-   within a word when the character before it is none of a space, a hyphen and the characters the title may also
-   wrap after (src/supervisors/view.js breakable). */
+   within a word when the character before it is not a space, a hyphen or another character the title may wrap after
+   (src/supervisors/view.js breakable). */
 function titleLines(name) {
   const walker = document.createTreeWalker(name, NodeFilter.SHOW_TEXT);
   const nodes = [];
@@ -162,17 +162,17 @@ function sweep({ html, from, to, step }) {
   return bad;
 }
 
-/* In the panel's page, at its own size: a list that needs a scroll bar drawn with the page's own apply(), then one that
-   fits only without the bar, and whether the bar went. The second list is a probe of two boxes whose width together
-   is the page's less half the bar's, so that with the bar they wrap onto two lines, and a spacer that leaves the probe
-   2px of room at the bottom. Resolves to what it saw; the page's own list is drawn again after. */
+/* In the panel's page, at its own size: draws a list that needs a scroll bar with the page's own apply(), then one that
+   fits only without the bar, and reports whether the bar went away. The second list is a probe of two boxes whose total
+   width is the page's width minus half the bar's, so that with the bar they wrap onto two lines, and a spacer that
+   leaves the probe 2px of room at the bottom. Resolves to what it saw; the page's own list is drawn again after. */
 async function scrollBack() {
   const de = document.documentElement, own = document.getElementById('body');
   if (typeof apply !== 'function') return { error: 'the page has no apply()' };
   const was = own.innerHTML;
   const settle = () => new Promise((r) => setTimeout(r, 400));
   const bar = () => window.innerWidth - de.clientWidth;
-  /* Measured with the bar away, the page's room for content. */
+  /* Runs `f` with the scroll bar hidden, to measure the page's room for content. */
   const without = (f) => { const s = de.style.overflowY; de.style.overflowY = 'hidden'; try { return f(); } finally { de.style.overflowY = s; } };
   const bottom = () => Math.ceil(document.body.getBoundingClientRect().bottom + (parseFloat(getComputedStyle(document.body).marginBottom) || 0));
   try {
@@ -228,7 +228,7 @@ async function run(t) {
       /* "a supervisor" may give way down to 4em, beside a title on one line; a state may not. */
       const bad = says.filter((s) => s.past || (/\bby\b/.test(s.cls) ? s.width < 4 * s.em - 1 || (s.cut && s.lines > 1) : s.cut || s.width < 8));
       check(says.some((s) => s.text === 'finished, not read yet') && says.some((s) => s.text === 'a supervisor') && !bad.length,
-        `supervisor-narrow: at ${width}px every row's state ("finished, not read yet", "working") is drawn whole, and every "a supervisor" too or cut only beside a title on one line`, { bad, says });
+        `supervisor-narrow: at ${width}px every row's state ("finished, not read yet", "working") is drawn whole, and so is every "a supervisor", which may be cut only beside a title that fits on one line`, { bad, says });
       const past = got.rows.filter((r) => r.past).map((r) => r.title);
       check(!past.length, `supervisor-narrow: at ${width}px nothing of a row is past the panel's right edge`, past);
       const alone = got.rows.filter((r) => !r.timeBeside).map((r) => r.title);
@@ -247,7 +247,7 @@ async function run(t) {
     const back = await f.evaluate(scrollBack).catch((e) => ({ error: String(e && e.message) }));
     read.push({ scrollBack: back });
     check(!back.error && back.barBefore > 0 && back.barAfter === 0 && back.oneLine,
-      'supervisor-narrow: a list that fits only without a scroll bar, drawn after one that needed it, has no scroll bar and keeps the width it has without one', back);
+      'supervisor-narrow: a list that fits only without a scroll bar, drawn after one that needed the bar, shows no scroll bar and keeps its full width', back);
     const opts = (read[0] && read[0].options) || [];
     const freshOpt = opts.find((o) => o.value === fresh);
     const freshRow = model.groups.flatMap((g) => g.rows).find((r) => r.key === fresh);

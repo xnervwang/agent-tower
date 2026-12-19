@@ -12,7 +12,7 @@
  *   idle       closed once its turn ended: the notification within a second, with Keep, Delete Now and Open, and its
  *              countdown in the store; a message for it is refused, saying it is closed; Keep makes it ordinary and
  *              sets nothing running
- *   running    closed while a turn runs: the notification within a second, and the turn stops rather than running on
+ *   running    closed while a turn runs: the notification within a second, and the turn stops
  *   perm, question  closed while it waits for a permission or an answer: the notification within a second, and the
  *              wait ends
  *   wake       (Claude Code) closed while its program has a wake-up set: the turn the program begins on its own once
@@ -90,7 +90,7 @@ async function run(t) {
       } catch (_) { /* not written yet */ }
       return undefined;
     };
-    /* [id, activity] of conversation `id` as the session list's latest listing of it after `since` gave it, or null. */
+    /* [id, activity] of conversation `id` from the session list's latest listing after `since`, or null. */
     const watch = (id) => call('globalThis.__tcl.watch.add(arg); return true;', id).catch(() => false);
     const listed = async (src, id, since = 0) => {
       const r = await call('return globalThis.__tcl.rows[arg] || null;', id).catch(() => null);
@@ -132,7 +132,7 @@ async function run(t) {
         if ((await temp.getAttribute('aria-pressed').catch(() => null)) !== 'true') await temp.click();
       }
       const before = await tabIds();
-      /* A tab's conversation is the one in front; the sidebar's, the one the sidebar shows (api.test.sidebar). */
+      /* For a tab, the conversation in front; for the sidebar, the one it shows (api.test.sidebar). */
       const shown = () => (where === 'tab' ? h.frontId() : ext('const s = api.test.sidebar(); return (s && s.current) || "";').catch(() => ''));
       const was = await shown();
       await h.sl.locator(`.sl-new-half[data-where="${where}"]`).click();
@@ -240,7 +240,7 @@ async function run(t) {
       }
     }
 
-    // wake (Claude Code): a turn its program begins on its own once closed is stopped as it starts
+    // wake (Claude Code): once it is closed, a turn its program begins on its own is stopped as soon as it starts
     {
       const C = AGENTS[0];
       const wakes = () => { try { return fs.readFileSync(t.standInLog, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((x) => x.tempcloseWake); } catch (_) { return []; } };
@@ -252,7 +252,7 @@ async function run(t) {
         await closeAndTell(n.id);
         const started = await until(() => (wakes().slice(before).some((x) => x.tempcloseWake === 'started') ? true : null), 20000, 200);
         const ended = started && await until(() => wakes().slice(before).find((x) => x.tempcloseWake !== 'started') || null, 6000, 200);
-        check(!!started && !!ended && ended.tempcloseWake === 'stopped', 'Claude Code: once closed, the turn its program begins on its own is stopped as it starts, not run its 15 seconds', wakes().slice(before));
+        check(!!started && !!ended && ended.tempcloseWake === 'stopped', 'Claude Code: once closed, a turn its program begins on its own is stopped as soon as it starts', wakes().slice(before));
         check(await isTemp(C.src, n.id) === true, 'and it is still temporary, counting down');
         await clickToast(TEMP_TOAST, 'Delete Now');
         if (!await until(async () => ((await isTemp(C.src, n.id)) === false ? true : null), 10000, 300)) {
@@ -283,7 +283,7 @@ async function run(t) {
           'Claude Code: its tab moved into a new window, it is not closed: no notification, no countdown, and its turn runs on', { moved, told, rec, snap: now0, groups: tabs, tab: (await tabIds()).includes(n.id) });
         const c = await closeAndTell(n.id);
         const stopped = await until(async () => { const r = await listed(C.src, n.id, c.from); return r && r[1] !== 'working' ? r : null; }, 6000, 300);
-        check(c.toldMs >= 0 && c.toldMs <= NOTICE_MS && !!stopped, 'Claude Code: closed in that window, it is closed: the notification within a second, and its turn stops', { ...c, stopped });
+        check(c.toldMs >= 0 && c.toldMs <= NOTICE_MS && !!stopped, 'Claude Code: closing it in that window does close it: the notification comes within a second, and its turn stops', { ...c, stopped });
         await clickToast(TEMP_TOAST, 'Delete Now');
         await until(async () => ((await isTemp(C.src, n.id)) === false ? true : null), 15000, 300);
       }
@@ -334,7 +334,7 @@ async function run(t) {
           const at = Date.now();
           await h.sl.locator('.sl-countdown .sl-note-btn', { hasText: 'Delete Now' }).first().click();
           const gone = await until(async () => ((await isTemp(C.src, n.id)) === false ? true : null), 10000, 200);
-          check(!!gone && Date.now() - at <= 3000, "Claude Code: the line's Delete Now deletes it at once, without the five seconds a refusal used to cost", { ms: Date.now() - at, gone: !!gone });
+          check(!!gone && Date.now() - at <= 3000, "Claude Code: the line's Delete Now deletes it at once, within three seconds", { ms: Date.now() - at, gone: !!gone });
           check(!!await until(async () => (!(await h.notice()).some((x) => x.text.includes('will be deleted in')) ? true : null), 5000, 200), 'and its line goes');
         }
       }

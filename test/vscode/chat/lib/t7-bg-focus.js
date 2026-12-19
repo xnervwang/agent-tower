@@ -36,7 +36,7 @@ function readFocus() {
     const bg = l.nextElementSibling && l.nextElementSibling.classList.contains('focus-bg') ? l.nextElementSibling : null;
     const btn = bg ? bg.querySelector('.focus-bg-btn') : null;
     const s = getComputedStyle(l, '::before');
-    /* Where the reason's words start, against where the row's own words start. */
+    /* Where the reason's words start, compared with where the row's own words start. */
     const noteEl = bg ? bg.querySelector('.focus-bg-note') : null;
     const wordsEl = l.querySelector('.focus-words');
     let noteFromWords = null;
@@ -129,7 +129,7 @@ async function run(t) {
     }
 
     // F6. A call Claude Code says it could not move: the reason at the row's left, over where the button was, the button
-    // gone, as the Claude Code panel's new look says it.
+    // gone, worded as in the Claude Code panel's new look.
     await c.send(LINT_ASK);
     const lint = await until(async () => { const v = await read(); const l = last(v); return v.lines.length >= 2 && l.button && /^Running a command/.test(l.words) ? v : null; }, 60000, 200);
     if (!check(!!lint, 'the next turn\'s row has Run in background while its lint runs in the foreground', lint || await read())) return;

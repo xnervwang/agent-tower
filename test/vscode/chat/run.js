@@ -3933,21 +3933,21 @@ async function main() {
     if (!real && step('diff-answers')) await require('./lib/diff-answers').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('old-links')) await withStandIns(() => require('./lib/old-links').run({ page, call, check, shot, until, sleep, frameWith, home: p.agentHome, closeChat }));
     if (!real && step('agent-host')) await require('./lib/agent-host').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatUris, front, second });
-    /* The block a chat tab shows while its conversation opens, of each agent, in a tab and the sidebar, and after a reload
+    /* The block each agent's chat page shows while its conversation opens, in a tab, in the sidebar and after a reload
        (lib/opening-splash.js). */
     if (!real && step('opening-splash')) await require('./lib/opening-splash').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root, hold: path.join(root, 'hold-open') });
-    /* A release's host with work going when the package under test is installed over it (lib/host-mix.js). */
+    /* Installing the package under test over a release whose host has work going (lib/host-mix.js). */
     if (!real && step('host-mix')) await require('./lib/host-mix').run({ check, shot, until, sleep, frameWith, second, root, folder: p.folder, home: p.home, vsix, code, env, out: OUT });
-    /* An older release's host with work going when the package under test is installed over it, the window reloaded
-       only: no turn is cut off, and the host hands over to the new build (lib/host-handover.js). */
+    /* Installing the package under test over an older release whose host has work going, with only a reload of the
+       window: no turn is cut off, and the host hands over to the new build (lib/host-handover.js). */
     if (!real && step('host-handover')) await require('./lib/host-handover').run({ check, shot, until, sleep, frameWith, second, root, folder: p.folder, home: p.home, vsix, code, env, out: OUT });
     if (!real && step('host-handover-mix')) await require('./lib/host-handover').run({ check, shot, until, sleep, frameWith, second, root, folder: p.folder, home: p.home, vsix, code, env, out: OUT }, { mix: true });
-    /* A message queued behind a Codex turn that ends just as the host may hand over to a newer build: answered once, on
-       the host of either build (lib/host-handover-queued.js). */
+    /* A message queued behind a Codex turn that ends just as the host may hand over to a newer build gets one answer,
+       from the host of either build (lib/host-handover-queued.js). */
     if (!real && step('host-handover-queued')) await require('./lib/host-handover-queued').run({ check, shot, until, sleep, frameWith, second, root, home: p.home, vsix, code, env, out: OUT });
     /* The window's side of sending on a Codex page and an OpenCode page in the conversation host: a message queued
-       behind a turn kept across closing its tab and a reload and answered once, and a save that hangs, before or as
-       the tab closes or the window reloads, holding no message back (lib/send-keep.js). A window of its own. */
+       behind a turn is kept when its tab closes and when the window reloads, and is answered once; a save that hangs,
+       before or as the tab closes or the window reloads, holds no message back (lib/send-keep.js). A window of its own. */
     if (!real && step('cx-send-keep')) await require('./lib/send-keep').run({ check, shot, until, sleep, frameWith, second, root, home: p.home, folder: p.folder, out: OUT }, 'codex');
     if (!real && step('send-keep')) await require('./lib/send-keep').run({ check, shot, until, sleep, frameWith, second, root, home: p.home, folder: p.folder, out: OUT }, 'opencode');
     if (!real && step('host-behind')) await require('./lib/host-behind').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatUris, front });
@@ -4039,7 +4039,7 @@ async function main() {
       }
     }
     if (!real && step('new-entries')) {
-      /* A window of its own for lib/new-entries.js, as agent-logos's, on a folder of its own, with the stand-ins as the
+      /* lib/new-entries.js gets its own window on its own folder, as agent-logos does, with the stand-ins as the
          agents' channels. agentTower.chat.engine is auto and agentTower.chat.model an OpenCode model, which picks no
          agent: before anything is picked on the New bar, the bar and every way of starting a conversation use Claude
          Code, the first agent found. */
@@ -4724,8 +4724,8 @@ async function main() {
     /* The model menu of a list with an alias, rows marked overflow and models the account cannot use: the order, More
        models and the locked rows, on the stand-in claude program (lib/claude-model-more.js). */
     if (!real && step('claude-model-more')) await require('./lib/claude-model-more').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
-    /* The model menu once the program's list no longer has the model the conversation chose: its row kept, checked,
-       until another model is chosen, on the stand-in claude program (lib/claude-model-own-row.js). */
+    /* The model menu once the program's list no longer has the model the conversation chose: the menu keeps that
+       model's row, checked, until another model is chosen, on the stand-in claude program (lib/claude-model-own-row.js). */
     if (!real && step('claude-model-own-row')) await require('./lib/claude-model-own-row').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* Where the keys pressed in the menu of places of a Claude Code request go, as from the Claude Code panel's menu: on to
        VS Code, answering nothing, but for those that move in it (lib/claude-place-menu-keys.js). */
@@ -5489,13 +5489,13 @@ async function main() {
        key typed, as an @ typed at once into the box just emptied, on a Claude Code, a Codex and an OpenCode page
        (lib/box-select-all.js). */
     if (!real && step('box-select-all')) await require('./lib/box-select-all').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
-    /* The message box's editing keys as each system's users press them: Select All, the caret's and the deleting keys
-       with and without Shift, a Mac's Emacs keys, Undo and Redo, cut, copy and paste, a pick from the list of files and
+    /* The message box's editing keys, pressed with each system's own shortcuts: Select All, the keys that move the caret
+       and delete, with and without Shift, a Mac's Emacs keys, Undo and Redo, cut, copy and paste, a pick from the list of files and
        a long paste each taken back by Undo, on a Claude Code, a Codex and an OpenCode page (lib/box-edit-keys.js). */
     if (!real && step('box-edit-keys')) await require('./lib/box-edit-keys').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
-    /* The message box's keys around Enter as each system's users press them: Shift+Enter, Alt+Enter and Ctrl+J as new
-       lines, Enter and Ctrl+Enter sending, with the @ list open and with useCtrlEnterToSend on, on a Claude Code, a Codex
-       and an OpenCode page and the side bar's home page (lib/box-enter-keys.js). */
+    /* The message box's keys around Enter, pressed with each system's own shortcuts: Shift+Enter, Alt+Enter and Ctrl+J
+       as new lines, Enter and Ctrl+Enter sending, with the @ list open and with useCtrlEnterToSend on; on a Claude Code,
+       a Codex and an OpenCode page and the side bar's home page (lib/box-enter-keys.js). */
     if (!real && step('box-enter-keys')) await require('./lib/box-enter-keys').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
     /* A Claude Code reply's markdown as the Claude Code panel's new look draws it: its inks, headings, bold, the room
        between its blocks, its lists, code in a line, links and code blocks with their copy button, in Dark Modern, Light
@@ -5623,9 +5623,9 @@ async function main() {
        reading New Session and Ctrl+Esc from the sidebar's message box to the file editor, on the stand-in claude
        program (lib/claude-y6-misc.js). */
     if (!real && step('claude-y6-misc')) await require('./lib/claude-y6-misc').run({ page, call, ext, check, shot, until, folder: p.folder, root });
-    /* The stop button leaving the keyboard in the message box on a Claude Code, an OpenCode and a Codex page, and Cmd+Esc
-       on an OpenCode and a Codex conversation with a chat tab and the chat sidebar both open going back to the page
-       that took the keyboard last (lib/page-focus-keys.js). */
+    /* The stop button leaves the keyboard in the message box on a Claude Code, an OpenCode and a Codex page; and with an
+       OpenCode or a Codex conversation in a chat tab and another in the chat sidebar, Cmd+Esc goes back to the page that
+       had the keyboard last (lib/page-focus-keys.js). */
     if (!real && step('page-focus-keys')) await require('./lib/page-focus-keys').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* What a failed command printed, line by line on a Claude Code page about 742 pixels wide, as the new look draws
        it: its errors in the panel's error ink, a PowerShell record's message among them, the lines of a long output
@@ -5686,17 +5686,18 @@ async function main() {
     /* A reply its program records in the transcript after the turn ended is the conversation's own, not another
        process's turn: the program goes on (lib/claude-late-record.js). */
     if (!real && step('claude-late-record')) await require('./lib/claude-late-record').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
-    /* How a Claude Code page ends the row of a call the user's answer did not end and what its box says, as the panel
-       words them by what the program says of the call (Stopped, Killed · exit 137, Tests failed, No matches found, Not
-       run, Blocked with the refuser's sentence), while the conversation runs and once its tab is opened again from the
-       transcript, on the stand-in claude program (lib/claude-row-ends.js). */
+    /* How a Claude Code page ends the row of a call that the user's answer did not end, and what the row's box says,
+       worded as the panel words them from what the program says of the call (Stopped, Killed · exit 137, Tests failed,
+       No matches found, Not run, Blocked with the refuser's sentence), both while the conversation runs and when its tab
+       is opened again from the transcript, on the stand-in claude program (lib/claude-row-ends.js). */
     if (!real && step('claude-row-ends')) await require('./lib/claude-row-ends').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* A started Monitor's line: Show output while the watch runs, opening the agent map on its task, the words opening
        the call's whole text, on the stand-in claude program (lib/claude-monitor-started.js). */
     if (!real && step('claude-monitor-started')) await require('./lib/claude-monitor-started').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
-    /* A subagent's requests turned down on the page, No on one card and Esc on the next, answered as Claude Code's panel
-       answers a subagent's: denied in the program's words for a subagent's refused call and not interrupting, so the
-       subagent goes on and the turn ends with no Interrupted row, on the stand-in claude program (lib/claude-sub-deny.js). */
+    /* A subagent's requests turned down on the page, with No on one card and Esc on the next, are answered as Claude
+       Code's panel answers them: denied, in the program's words for a subagent's refused call, without interrupting, so
+       the subagent goes on and the turn ends with no Interrupted row, on the stand-in claude program
+       (lib/claude-sub-deny.js). */
     if (!real && step('claude-sub-deny')) await require('./lib/claude-sub-deny').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* A Codex conversation's agent map pill for a paused and a blocked goal on a line of its own under the row of buttons,
        at its right end, at widths from 262 to 786px (lib/cx-goalpill.js). */
@@ -5924,8 +5925,8 @@ async function main() {
     /* A Codex conversation another window of this VS Code has open: its row here, and where there is no /proc/locks the
        Codex engine's place for it from that window's host record (lib/cx-elsewhere-window.js). */
     if (!real && step('cx-elsewhere-window')) await require('./lib/cx-elsewhere-window').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, openWindow: w.openWindow, folder: p.folder, root });
-    /* A conversation of another project, opened from this window, opens in the window of its project, or asks where with
-       no such window; with the conversation host off and on (lib/window-route.js). */
+    /* A conversation of another project, opened from this window, opens in that project's window, or asks where to open
+       when there is no such window; with the conversation host off and on (lib/window-route.js). */
     const routeArgs = { page, call, check, shot, until, sleep, openWindow: w.openWindow, reload: w.reload, browser: w.browser, folder: p.folder, root, exe, user: p.user };
     if (!real && step('window-route')) await require('./lib/window-route').run({ ...routeArgs, host: false });
     if (!real && step('window-route-host')) await require('./lib/window-route').run({ ...routeArgs, host: true });
@@ -5986,10 +5987,10 @@ async function main() {
        and once it is drawn again from its transcript, and the line of a scheduled prompt fired without its words, on
        the stand-in claude program (lib/claude-own-outline.js). */
     if (!real && step('claude-own-outline')) await require('./lib/claude-own-outline').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
-    /* A Claude Code page's scheduled prompts: boxes headed by what fired them, their words read back from the transcript
-       while the conversation runs, a long one folded under Show more, one with no words a line, no Fork or rewind under
-       the pointer, /rewind's list without them, and the same drawn again from the transcript, on the stand-in claude
-       program (lib/claude-fired-box.js). */
+    /* A Claude Code page's scheduled prompts: boxes headed by what fired them, their words read back from the
+       transcript while the conversation runs, a long one folded under Show more, one with no words drawn as a single
+       line, no Fork or rewind under the pointer, /rewind's list without them, and the same drawn again from the
+       transcript, on the stand-in claude program (lib/claude-fired-box.js). */
     if (!real && step('claude-fired-box')) await require('./lib/claude-fired-box').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
     /* Agent Tower's notices to a supervisor on a Claude Code, a Codex and an OpenCode page, drawn as another
        conversation's message is, with Agent Tower's mark and one line of what happened (lib/tower-notice-look.js). */
@@ -6255,8 +6256,8 @@ async function main() {
     /* The row under a narrow message box is drawn fitted from the first frame of a new width and of a part that comes
        into it, on each agent's page in a dark and a light theme (lib/narrow-row-frames.js). */
     if (!real && step('narrow-row-frames')) await require('./lib/narrow-row-frames').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
-    /* How long a key typed into the message box of a Codex, a Claude Code and an OpenCode page takes to show, with a
-       short draft, a long one, and the host posting the page lists and plans meanwhile, under ceilings
+    /* How long a key typed into the message box takes to show on a Codex, a Claude Code and an OpenCode page, with a
+       short draft, a long one, and the host posting the page lists and plans meanwhile; each must stay under a ceiling
        (lib/typing-lag.js). */
     if (!real && step('typing-lag')) await require('./lib/typing-lag').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
     /* Each conversation of test/vscode/chat/compare/ pictured in Codex's own page and in Agent Tower's, side by side in

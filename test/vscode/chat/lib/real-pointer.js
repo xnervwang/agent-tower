@@ -4,15 +4,15 @@
 
 'use strict';
 /*
- * The window's own pointer, moved by the X server like a real mouse, for the Linux window steps of
+ * Moves the window's own pointer through the X server, as a real mouse does, for the Linux window steps of
  * test/vscode/chat/run.js that need the events a real pointer gives the page. Playwright's moves are handed to the frame
  * under the point alone, so a chat page, a frame of its own, is never told that the pointer has left it
- * (lib/pointer-away.js), while the frame the X server's pointer leaves is told that it left. python3 moves that pointer
+ * (lib/pointer-away.js), while a frame the X server's pointer leaves gets the events for the pointer leaving it. python3 moves that pointer
  * with Xlib's XWarpPointer (libX11, which VS Code's Electron needs), on the display that xvfb-run gave the window.
  *
  *   realPointer(page, call, until)   for workbench page `page` (`call` runs code in its extension host), resolves with
  *                                    { moveTo(x, y) }, which puts the pointer on CSS pixel (x, y) of the page and
- *                                    resolves once the pointer is there. Where the pointer cannot be moved it
+ *                                    resolves once the pointer is there. If the pointer cannot be moved, it
  *                                    resolves with { why }: not Linux, no display, python3 or Xlib missing, no status
  *                                    bar to find the window by, or the window not seeing the pointer where it was put.
  */
@@ -35,7 +35,7 @@ const WARP = [
   'x.XCloseDisplay(d)',
 ].join('\n');
 
-/* In the workbench page: from now on, keeps the last pointer move it sees as [clientX, clientY]. */
+/* In the workbench page: records the latest pointer move as [clientX, clientY]. */
 function watchMoves() {
   if (!window.__realPointerWatch) {
     window.__realPointerWatch = true;

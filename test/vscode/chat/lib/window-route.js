@@ -11,12 +11,12 @@
  *   A   the run's window, on its folder, with conversation Y open in a tab
  *   B   a second window of the same VS Code on another folder, where conversation X was started
  *
- * From A, with X in no tab of A, a link to X under Claude Code Plus's id is clicked on Y's page:
+ * In A, with X in no tab there, the step clicks a link to X under Claude Code Plus's id on Y's page:
  *   shown        X open in B: B brings it to the front
  *   project      B open, X in no tab (with the host on, X working in the host): X opens in B, and A's status bar says
  *                "Opened in <B's project>"
  *   none         B closed: A shows the notification naming X's project, X does not open; Open Here opens it in A, and
- *                Open Its Folder in a New Window opens a window on B's folder that opens it
+ *                Open Its Folder in a New Window opens a window on B's folder, and X opens there
  * Each time B or the new window comes to the front, no second VS Code starts: the command line that brings it forward is
  * given the run's user data folder (src/window-open.js bringToFront).
  * window-route also opens, from A's Find Conversation, a conversation of a worktree of A's folder (.claude/worktrees/wt)
@@ -43,7 +43,7 @@ async function run(t) {
     .catch(() => null);
   const textOf = await call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const r = require(require("path").join(e.extensionPath, "src", "open-route-text.js"));
     return { noWindow: r.noWindow("\\u0001", "\\u0002"), openedIn: r.openedIn("\\u0002") };`).catch(() => null);
-  if (!check(!!text && !!textOf, `${name}: Agent Tower's words for opening a conversation of another project can be read`, text)) return;
+  if (!check(!!text && !!textOf, `${name}: the step can read Agent Tower's texts for opening another project's conversation`, text)) return;
   const fill = (tpl, title, project) => tpl.replace('\u0001', title).replace('\u0002', project);
   if (typeof openWindow !== 'function') { check(false, `${name}: this run can open a second window`); return; }
   const ext = (w, body, arg, ms) => w.call(`${CHAT} ${body}`, arg, ms);
@@ -73,7 +73,7 @@ async function run(t) {
     const d = path.join(es.planDirFor(es.AGENTS.find((q) => q.engine === "claude")), "windows");
     try { return fs.readdirSync(d).map((n) => { try { const v = JSON.parse(fs.readFileSync(path.join(d, n), "utf8")); return { pid: v.pid, at: v.at, folders: v.folders || [], sessions: v.sessions || [] }; } catch (_) { return {}; } }); } catch (_) { return []; }`).catch(() => []);
   const shownNowhere = (id) => until(async () => { const e = await entries(); return Array.isArray(e) && !e.some((r) => r.sessions.includes(id) && Date.now() - r.at < 120000) ? true : null; }, 30000, 1000);
-  /* Whether the session list of window `pid` lists conversation `id`, from the shared folder. */
+  /* Whether window `pid`'s session list shows conversation `id`, read from the shared folder. */
   const listedBy = (pid, id) => until(() => call(`const fs = require("fs"), path = require("path"), os = require("os");
     const home = process.env.AGENT_WORK_PLAN_HOME || path.join(os.homedir(), ".agent-work-plan");
     try { const v = JSON.parse(fs.readFileSync(path.join(home, "session-list", "windows", arg.pid + ".json"), "utf8")); return v.keys.some((k) => k[1] === arg.id) ? v.label : null; } catch (_) { return null; }`, { pid, id }).catch(() => null), 120000, 2000);
@@ -95,7 +95,7 @@ async function run(t) {
         });
     } catch (e) { return null; }
   };
-  /* The lines Agent Tower's output in the windows of this run wrote for bringing a window to the front with `folder`. */
+  /* The lines Agent Tower's output wrote, in this run's windows, when bringing the window on `folder` to the front. */
   const frontLines = (folder) => {
     const out = [];
     const walk = (d, depth) => {
@@ -115,7 +115,7 @@ async function run(t) {
     return out;
   };
   const pidOf = (w) => w.call('return process.pid;').catch(() => 0);
-  /* The row of conversation `id` in window A's session list, with the words of its badges, or null. */
+  /* The row of conversation `id` in window A's session list, with the text of its badges, or null. */
   const listRow = async (id) => {
     await call('await vscode.commands.executeCommand("workbench.view.extension.agentTowerSessions"); return true;').catch(() => {});
     const key = JSON.stringify(['claude-code', id]);
@@ -176,7 +176,7 @@ async function run(t) {
     check(!!shownB && !(await hasIn(a, x.id)), `${name}: a link to a conversation another window shows brings it to the front there, not here`, { A: await tabsIn(a), B: await tabsIn(b) });
     await front('window B', folderB);
 
-    // B open, X in no tab: B's session list lists it.
+    // B open, X in no tab: X is in B's session list.
     if (t.host) {
       await x.send('[turn:corpus-wait] work on the folder');
       await until(() => x.f.evaluate((w) => document.getElementById('log').textContent.includes(w), WAIT.opening).catch(() => false), 30000);
@@ -188,7 +188,7 @@ async function run(t) {
     await clickOnY(href);
     const inB = await until(() => hasIn(b, x.id), 20000);
     const said = await until(async () => ((await statusBar()).includes(fill(textOf.openedIn, '', label)) ? statusBar() : null), 5000, 200);
-    check(!!inB && !(await hasIn(a, x.id)), `${name}: a link to a conversation of another project whose window is open opens it in that window, not here`, { A: await tabsIn(a), B: await tabsIn(b) });
+    check(!!inB && !(await hasIn(a, x.id)), `${name}: a link to another project's conversation, when that project's window is open, opens it in that window, not here`, { A: await tabsIn(a), B: await tabsIn(b) });
     check(!!said, `${name}: window A's status bar says where it opened: "${fill(textOf.openedIn, '', label)}"`, await statusBar());
     if (said) {
       const look = { part: '.part.statusbar', settle: 0, features: ['open-in-its-window'],
@@ -198,8 +198,8 @@ async function run(t) {
     check((await toasts()).length === 0, `${name}: and no notification shows in window A`, await toasts());
     await front('window B', folderB);
 
-    /* The worktree case before window B closes: the window the notification's last button opens is opened from A's
-       extension host and may load A's copy of the test helper, after which A's calls are not A's to answer. */
+    /* The worktree case before window B closes: the window that the notification's last button opens is started from
+       A's extension host and may load A's copy of the test helper, and then A's calls are no longer answered by A. */
     if (!t.host) await worktree(t, { name, entries, tabsIn, hasIn, closeIn, listedBy, pidOf, ext });
 
     // No window of X's project.
@@ -209,7 +209,7 @@ async function run(t) {
     b = null;
     await until(async () => { const e = await entries(); return Array.isArray(e) && e.every((r) => r.pid !== pidB) ? true : null; }, 30000, 1000);
     await clearToasts();
-    /* The words after the title: the link gives no title, and the lists of window A may know none. */
+    /* The words after the title: the link gives no title, and window A's lists may not know one either. */
     const want = fill(textOf.noWindow.slice(textOf.noWindow.indexOf('\u0001') + 1), '', path.basename(folderB));
     const toast = async () => (await toasts()).find((q) => q.text.includes(want)) || null;
     await clickOnY(href);

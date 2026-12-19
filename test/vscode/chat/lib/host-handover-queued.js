@@ -7,7 +7,7 @@
  * A message queued behind a Codex turn when the turn ends just as the conversation host may hand over to a newer
  * build, for test/vscode/chat/run.js (step host-handover-queued) on the fake backend and the stand-in Codex app-server
  * (test/fake-codex/release-file.js over conv.js). A window of its own, with agentTower.chat.runInBackground on, runs a
- * build of its own of the package under test (lib/own-build.js).
+ * its own build of the package under test (lib/own-build.js).
  *
  * In its host a Codex conversation runs a turn held until the step releases it, and a second message, sent while it
  * runs, waits in Codex's queue. The package under test is then installed over it with --force, in the same folders,
@@ -31,7 +31,8 @@ const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE_CODEX = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 const EDITOR = '#workbench\\.parts\\.editor';
 const RELEASE_FILE = path.join(ROOT, 'test', 'fake-codex', 'release-file.js');
-/* The first message, whose turn runs until released, and the one queued behind it, whose turn does too. */
+/* The first message and the one queued behind it. Both start with "hold", so the stand-in holds each turn until the
+   step releases it. */
 const FIRST = 'hold';
 const QUEUED = 'hold the queued words';
 const REPLY = `Done: ${QUEUED}`;
@@ -114,7 +115,7 @@ async function run(t) {
     const fc = cxStart ? await say(cxStart, FIRST) : null;
     const cx = fc ? await until(async () => { const id = await fc.evaluate(() => document.body.dataset.conversation || '').catch(() => ''); return id && id !== cxStart ? id : null; }, 30000) || cxStart : '';
     const working = !!cx && !!(await until(async () => { const f = await t.frameWith(w.page, '#input', 2000, cx); return f ? f.evaluate(() => document.body.dataset.status === 'working' || null).catch(() => null) : null; }, 30000));
-    check(working, `${label}: a Codex conversation runs a turn that does not end yet`, { cxStart, cx });
+    check(working, `${label}: a Codex conversation has a turn running, held by the stand-in`, { cxStart, cx });
     mark('the Codex turn runs');
     const fq = cx ? await say(cx, QUEUED) : null;
     const queued = !!fq && !!(await until(() => hostLogLines().some((l) => /: the conversation took a message \(queued\)/.test(l.text)) || null, 30000));
@@ -124,7 +125,8 @@ async function run(t) {
     const oldBuild = buildOfProc(first[0]);
     check(first.length === 1 && !!oldBuild, `${label}: one host runs, from the copy of the window's own build`, first);
 
-    // Q2. The package under test over it, the window reloaded only: a newer build, which the host waits for the turn to hand over to.
+    // Q2. Install the package under test over it and only reload the window: the host now has a newer build to hand
+    // over to once the turn ends.
     mark('installing the package under test');
     const r1 = install(t.vsix);
     check(r1.status === 0, `${label}: the package under test installs over the window's own build, in the same folders`, r1.out);
@@ -158,7 +160,7 @@ async function run(t) {
     const words = await countIdle(cx, QUEUED);
     const kept = record(cx);
     mark(`its page has the reply ${replies || 0} time(s) and the message's words ${words} time(s); Codex's record has ${kept.turns} turn(s) of it, ${kept.replied} with a reply`);
-    check(replies === 1 && words === 2, `${label}: on its page the queued message has its reply, once`, { replies, words });
+    check(replies === 1 && words === 2, `${label}: the queued message gets exactly one reply on its page`, { replies, words });
     check(kept.turns === 1 && kept.replied === 1, `${label}: Codex's record has one turn of the queued message, with its reply`, kept);
     await front(cx);
     await w.page.mouse.move(2, 450);

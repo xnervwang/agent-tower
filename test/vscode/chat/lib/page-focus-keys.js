@@ -14,8 +14,8 @@
  *     message box once it is clicked into, the key goes to the file editor, and pressed there it goes back to the
  *     sidebar's message box, the page that took the keyboard last; then likewise from the tab's box back to the tab's.
  *     No conversation opens on the way. With Codex the empty sidebar first shows a page of its own for a new
- *     conversation, which New Conversation in Sidebar replaces with its conversation's page: the step clicks into the
- *     page of the conversation the sidebar holds, which it finds by that conversation's id.
+ *     conversation, which New Conversation in Sidebar replaces with its conversation's page: the step finds the
+ *     sidebar's page by the id of the conversation it holds and clicks into it.
  * The channels, the engine setting, the editors and the sidebar's conversation are put back; the secondary side bar is
  * left shown or closed as the step found it (lib/editor-room.js).
  */
@@ -31,8 +31,8 @@ const SIDE = '#workbench\\.parts\\.auxiliarybar';
 const EDITOR = '#workbench\\.parts\\.editor';
 const KEY = process.platform === 'darwin' ? 'Meta+Escape' : process.platform === 'win32' ? 'Alt+y' : 'Control+Escape';
 
-/* In a page: whether it has the keyboard, whether its message box does, what has it, the page's status and whether
-   its stop button shows. */
+/* In a page: whether the page and its message box have the keyboard, which element has it, the page's status and
+   whether its stop button shows. */
 function boxState() {
   const input = document.getElementById('input');
   const stop = document.getElementById('stop');
@@ -80,7 +80,8 @@ async function run(t) {
   const sidebarNow = () => ext('return api.test.sidebar();').catch(() => null);
   const inBox = (f, ms = 8000) => until(async () => { const s = await state(f); return s && s.has && s.box ? s : null; }, ms, 150);
 
-  /* The stop button clicked while the turn `start` begins runs: the turn stops and the message box has the keyboard. */
+  /* Clicks the stop button while the turn that `start` begins is running, and checks that the turn stops and the
+     message box has the keyboard. */
   const stopped = async (agent, f, start) => {
     await start();
     const busy = await until(async () => { const s = await state(f); return s && s.stop ? s : null; }, 30000, 200);
@@ -95,7 +96,7 @@ async function run(t) {
   const inFile = async () => (await call('const e = vscode.window.activeTextEditor; return !!e && e.document.uri.toString() === vscode.Uri.file(arg).toString();', file).catch(() => false))
     && (await page.evaluate(() => !!document.activeElement && !!document.activeElement.closest('.part.editor .monaco-editor')).catch(() => false)) || null;
   /* The key pressed in a message box, to the file editor; VS Code takes a moment to note that the page has the focus,
-     and a press before that is pressed once more, as gap-host.js does. */
+     so a key pressed before then is pressed again, as gap-host.js does. */
   const toFile = async () => {
     await viaUi('agentTower.chat.blurInput', () => page.keyboard.press(KEY));
     let went = await until(inFile, 3000);
@@ -117,8 +118,9 @@ async function run(t) {
     return found || 'none of the chat pages\' boxes';
   };
 
-  /* Cmd+Esc with `agent`'s conversation in tab page `tab` and the sidebar showing another of `agent`'s (`engineId` the
-     agent New Conversation starts); `picture` takes the window once the key has gone back to the sidebar's box.
+  /* Cmd+Esc with an `agent` conversation in the tab page `tab` and another `agent` conversation in the sidebar
+     (`engineId` is the agent New Conversation starts); `picture` takes a screenshot of the window once the keyboard is
+     back in the sidebar's box.
      Resolves to the sidebar's page, or null. */
   const keys = async (agent, engineId, tab, picture) => {
     await call('const d = await vscode.workspace.openTextDocument(arg); await vscode.window.showTextDocument(d, { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true }); return true;', file);
@@ -130,19 +132,19 @@ async function run(t) {
        place of that one; OpenCode's empty sidebar shows the home page, which has no message box. The step waits for
        that page first, so that it is replaced on every run, and then takes the sidebar's page by the conversation the
        sidebar holds: a page found by its agent and place alone can be the one being replaced, whose frame VS Code
-       removes once the next page has loaded, so that a click into it reaches no page. */
+       removes once the next page has loaded, and a click into it would then reach nothing. */
     let own = null;
     if (engineId !== 'opencode') {
       const empty = await until(async () => { const s = await sidebarNow(); return s && s.standby ? s : null; }, 30000, 200);
       own = empty ? await until(() => pageIn(agent, SIDE, empty.standby), 30000, 300) : null;
-      if (!check(!!own, `${agent}: with ${agent} for new conversations, the empty chat sidebar shows a page of its own for a new conversation`, empty || await sidebarNow())) return null;
+      if (!check(!!own, `${agent}: with ${agent} set for new conversations, the empty chat sidebar shows its own new-conversation page`, empty || await sidebarNow())) return null;
     }
     const before = ((await sidebarNow()) || {}).current || '';
     await call('return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");').catch(() => {});
     const held = await until(async () => { const s = await sidebarNow(); return s && s.current && s.current !== before && s.current !== s.standby ? s.current : null; }, 30000, 200);
     const side = held ? await until(() => pageIn(agent, SIDE, held), 30000, 300) : null;
     if (!check(!!side, `${agent}: a conversation of ${agent} shows in the chat sidebar beside the chat tab`, { before, held, sidebar: await sidebarNow() })) return null;
-    if (own) check(await until(() => own.isDetached() || null, 10000, 100) === true, `${agent}: New Conversation in Sidebar shows its conversation's page in place of the empty sidebar's own, which leaves the sidebar`, { before, held });
+    if (own) check(await until(() => own.isDetached() || null, 10000, 100) === true, `${agent}: New Conversation in Sidebar replaces the empty sidebar's page with its conversation's page`, { before, held });
     /* The tab comes to the front again after the sidebar showed: the file's group, then the tab's. */
     await call('await vscode.commands.executeCommand("workbench.action.focusSecondEditorGroup"); await vscode.commands.executeCommand("workbench.action.focusFirstEditorGroup"); return true;').catch(() => {});
     await sleep(800);
@@ -151,12 +153,12 @@ async function run(t) {
     // From the sidebar's box, clicked into after the tab came to the front.
     const holds = ((await sidebarNow()) || {}).current || '';
     const onSide = await side.evaluate(() => document.body.dataset.conversation || '').catch(() => null);
-    check(onSide === holds && !side.isDetached(), `${agent}: the sidebar's page clicked into is that of the conversation the sidebar holds`, { onSide, holds, held });
+    check(onSide === holds && !side.isDetached(), `${agent}: the step clicks into the page of the conversation the sidebar holds`, { onSide, holds, held });
     await side.click('#input', { timeout: 8000 }).catch(() => {});
     check(!!(await inBox(side)), `${agent}: the sidebar's message box has the keyboard once clicked`, await state(side));
     check(await toFile(), `${agent}: ${KEY} in the sidebar's box goes to the file editor`);
     const fromSide = await back(pages);
-    check(fromSide === "the sidebar's page", `${agent}: ${KEY} in the file editor goes back to the sidebar's message box, the page that took the keyboard last`, fromSide);
+    check(fromSide === "the sidebar's page", `${agent}: ${KEY} in the file editor returns the keyboard to the sidebar's message box, the page that had it last`, fromSide);
     await picture();
 
     // From the tab's box.
@@ -173,7 +175,7 @@ async function run(t) {
   try {
     await call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
 
-    // PK1. A Claude Code page: the stop button during the stand-in's stoppable turn.
+    // PK1. A Claude Code page: the stop button during a stand-in turn that can be stopped.
     await setting('agentTower.chat.claude.channels', [{ name: 'Stand-in page keys', program: process.execPath, args: [STAND_IN],
       env: { CLAUDE_STAND_IN_LOG: path.join(root, 'page-focus-keys.jsonl'), CLAUDE_STAND_IN_PROFILE: 'cc-probe', T7_BG_GATES: gates } }]);
     const trusted = await call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");

@@ -13,12 +13,12 @@
  * not drawn over any part of a waiting request that shows (chat/media/dock-yield.js overAsk). The next Tab takes the box
  * away at once, before the page draws again, so the next stop is not left under it. With the request answered the
  * ring's box opens on the keyboard's focus as before and closes at once when the focus moves on.
- * On the Codex page a command's approval comes first: with its card open it takes the message box's place, as on Codex's
- * own page (chat/media/chat.js coverBox), so the box, its row of buttons and the ring are out of the page and no box over
- * the ring can be drawn over the card; the box the pointer had open on the ring as the approval came goes with the ring,
- * in the frame the card takes the box's place. Answered, the box and the ring are back.
- * A part that fails on one page is checked as failed and the step goes on to the next page, each page's request
- * answered and its conversation closed first.
+ * On the Codex page a command's approval comes first. With its card open it takes the message box's place, as on
+ * Codex's own page (chat/media/chat.js coverBox), so the box, its row of buttons and the ring leave the page and no box
+ * over the ring can cover the card. If the pointer had the ring's box open when the approval came, that box goes with
+ * the ring in the same frame. Once the approval is answered, the message box and the ring come back.
+ * If a part fails on one page, the step records the failure, answers that page's request, closes its conversation and
+ * goes on to the next page.
  */
 const fs = require('fs');
 const path = require('path');
@@ -154,7 +154,7 @@ async function run(t) {
 
   /* One page's part, `body`; one that throws is a failed check of its own, and the next page's part still runs. */
   const part = async (name, body) => {
-    try { await body(); } catch (e) { check(false, `${name}: its part of the step ran to its end`, String(e && e.stack || e).slice(0, 600)); }
+    try { await body(); } catch (e) { check(false, `${name}: this page's part of the step finished without an error`, String(e && e.stack || e).slice(0, 600)); }
   };
   /* Answers what still waits on page `f` from its card, so that a part cut short leaves no request behind. */
   const settle = async (f) => {
@@ -176,8 +176,8 @@ async function run(t) {
 
   /* On the Codex page, with nothing waiting, the pointer rests on the ring until its box opens; a command's approval
      then comes with its card open. In the frame it takes the message box's place the box, its row of buttons and the
-     ring are out of the page, and the box over the ring with them; a moment later too. Answered, the box and the ring
-     are back. */
+     ring are out of the page, and the box over the ring with them; a moment later too. Once the approval is answered,
+     the message box and the ring come back. */
   const covered = async (f) => {
     await pointerAway(page, f, until);
     await f.hover('#ring', { timeout: 10000 }).catch(() => {});
@@ -191,7 +191,7 @@ async function run(t) {
     check(first.asks.length > 0 && !first.composer && !first.ring,
       'Codex: while the approval waits with its card open the message box, its row of buttons and the context ring are out of the page, as on Codex\'s own page', first);
     check(!!first.before && first.before.shown, 'Codex: the box over the ring is still open, the pointer on the ring, in the frame before the approval comes', first.before);
-    check(!first.shown, 'Codex: and the box the pointer had open over the ring goes with the ring, in the frame the card takes the box\'s place', first);
+    check(!first.shown, 'Codex: and the box the pointer had open over the ring disappears with the ring, in the same frame the card takes the box\'s place', first);
     await sleep(700);
     const later = await read(f);
     check(later.asks.length > 0 && later.covered && !later.shown && !later.ring, 'Codex: a moment later the approval still waits and no box over the ring is drawn', later);

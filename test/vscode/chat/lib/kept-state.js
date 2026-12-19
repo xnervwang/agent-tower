@@ -41,8 +41,8 @@ function look() {
 }
 
 /* Clicks button `sel` of the rail in page frame `f` as the user does. On a narrow page, as the sidebar mostly is, the
-   rail is drawn and takes clicks only while the pointer is over its place (media/rail-peek.js, claude-row-look.css), so
-   the pointer goes there first and the click waits until the rail is drawn. */
+   rail is drawn and takes clicks only while the pointer is over it (media/rail-peek.js, claude-row-look.css), so this
+   moves the pointer there first and clicks once the rail is drawn. */
 async function railClick(page, f, sel, until) {
   const box = await f.locator(sel).first().boundingBox().catch(() => null);
   if (box) await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -168,8 +168,8 @@ async function run(t) {
     expect: `The editor has a chat tab whose message box holds "${TAB_WORDS}" under the reply "restart", and the side bar a chat page whose box holds "${SIDE_WORDS}" under the reply "side".` });
 }
 
-/* The step, its conversations closed afterwards whatever happened in it: a conversation it leaves in the sidebar would be
-   what the sidebar shows in the steps after it. */
+/* Runs the step and then closes its conversations, however it ended: a conversation left in the sidebar would be what
+   the sidebar shows in the next steps. */
 async function runClosing(t) {
   try { await run(t); } finally {
     await t.call('await vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation"); return vscode.commands.executeCommand("workbench.action.closeAllEditors");').catch(() => {});

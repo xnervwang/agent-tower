@@ -42,7 +42,7 @@ async function play(ctx, words) {
   const toolId = ctx.id('toolu');
   const command = `python3 ${quote(SCRIPT)} ${quote(dataDir())} <<'EOF'\n${title}\nEOF`;
   ctx.answer([{ type: 'tool_use', id: toolId, name: 'Bash', input: { command, description: 'Rename this conversation' } }], 'tool_use');
-  /* The window takes the request only once it has seen the call among the conversation's events. */
+  /* Waits a moment: the window takes the request only after it has seen the call among the conversation's events. */
   await new Promise((r) => setTimeout(r, 300));
   const said = await run(title, sessionId);
   ctx.result(toolId, said);

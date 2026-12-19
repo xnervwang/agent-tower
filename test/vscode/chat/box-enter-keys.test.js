@@ -3,9 +3,9 @@
 // All rights reserved.
 
 'use strict';
-/* The keys the window step box-enter-keys (lib/box-enter-keys.js) presses in the message box, by system (keysOf): Cmd
-   with Enter on macOS and Ctrl with it on Linux and Windows, as a user of each sends with it; Alt+Enter, Shift+Enter and
-   Ctrl+J the same keys on every system. */
+/* The keys the window step box-enter-keys (lib/box-enter-keys.js) presses in the message box on each system (keysOf):
+   Cmd+Enter to send on macOS and Ctrl+Enter on Linux and Windows; Alt+Enter, Shift+Enter and Ctrl+J are the same keys
+   on every system. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -14,7 +14,7 @@ const { keysOf } = require('./lib/box-enter-keys');
 
 const STEP = fs.readFileSync(path.join(__dirname, 'lib', 'box-enter-keys.js'), 'utf8');
 
-test('the keys around Enter are Cmd+Enter on macOS and Ctrl+Enter elsewhere, the new line keys the same everywhere', () => {
+test('the send key is Cmd+Enter on macOS and Ctrl+Enter elsewhere, and the new line keys are the same everywhere', () => {
   const mac = keysOf('darwin');
   assert.deepEqual([mac.send, mac.altEnter, mac.shiftEnter, mac.ctrlJ, mac.selectAll, mac.undo], ['Meta+Enter', 'Alt+Enter', 'Shift+Enter', 'Control+j', 'Meta+a', 'Meta+z']);
   for (const platform of ['linux', 'win32']) {

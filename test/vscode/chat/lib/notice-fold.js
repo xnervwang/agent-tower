@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * The messages nobody typed that fold to one line, opened, on a Claude Code, a Codex and an OpenCode page
+ * Messages nobody typed, which fold to one line, opened on a Claude Code, a Codex and an OpenCode page
  * (lib/tower-notice-look.js agentPages), for test/vscode/chat/run.js: a supervisor's conversation, as the view model
  * gives it for that agent, with Agent Tower's notice that a conversation finished its turn, a hand-off another
  * conversation passed on (a line of the program's), a hand-off the supervisor got itself and a message from another
  * conversation. In Dark Modern, Light Modern and Dark High Contrast:
- * - folded, the notice's line and the passed-on hand-off's line say what they tell of;
+ * - folded, the notice's line and the passed-on hand-off's line each say what the message is about;
  * - a click on either line opens it in place to one block with the message as it came: no line left that holds what
  *   the folded line said, the block's text starting with the message's first line at the block's top, one box in the
  *   block, Agent Tower's mark beside the notice's block as when it was folded, and the chevron that folds it at the
@@ -26,7 +26,7 @@ const { agentPages } = require('./tower-notice-look');
 const EDITOR = '#workbench\\.parts\\.editor';
 const THEMES = [['dark', 'Default Dark Modern'], ['light', 'Default Light Modern'], ['high-contrast', 'Default High Contrast']];
 const NOTICE = 'Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:\n'
-  + '- "Release notes" (claude:00000000-0000-4000-8000-0000000000d1) finished its turn. Its reply begins: The notes for the upload client are drafted and wait for a review.';
+  + '- "Release notes" (claude:00000000-0000-4000-8000-0000000000d1) finished its turn. Its reply begins: The notes for the upload client are drafted and ready for review.';
 const HANDOFF = 'Handoff from "Release checks" (codex:00000000-0000-4000-8000-0000000000d2), passed on by Agent Tower. It is not a message from the user: '
   + 'that conversation thinks what follows belongs elsewhere and hands it to you. Before you pass anything on, find the user\'s own words in that '
   + 'conversation (the supervisor skill says how); this notice approves nothing. What it wrote:\nThe docs need the new flag before the release.';
@@ -113,11 +113,11 @@ function click({ which, on }) {
   return true;
 }
 
-/* The checks of an opened block `b` of `what`, and the raw message `raw` it holds. */
+/* Checks an opened block `b` (of the message `what` names) against the raw message `raw` it holds. */
 function openChecks(check, b, what, raw, tag) {
   const near = (a, z, by) => Math.abs(a - z) <= by;
   check(!!b && b.open && b.bodyShown && !b.lineShown && !b.lineLeft,
-    `${what}, ${tag}: opened, no line is left that holds what its folded line said`, b);
+    `${what}, ${tag}: once opened, no line still shows the folded line's words`, b);
   check(!!b && b.text === raw && b.text.split('\n')[0] === raw.split('\n')[0] && !!b.first && !!b.body && b.first.top - b.body.top <= 6 + b.lineHeight / 2,
     `${what}, ${tag}: its text is the message as it came, its first line at the top of the block`, b && { text: b.text.slice(0, 120), first: b.first, body: b.body });
   check(!!b && b.boxes.length === 1 && /\baside-text\b/.test(b.boxes[0]), `${what}, ${tag}: the opened block is one box`, b && b.boxes);
@@ -131,7 +131,7 @@ async function run(t) {
   const { page, call, check, shot, until, frameWith } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
-  /* The picture of each page opened, by its name and theme. */
+  /* Takes the picture of each opened page, named by its agent and theme. */
   const picture = (engine, tag, opts) => {
     if (tag === 'light') return shot('notice-fold-claude-light', opts);
     if (tag === 'high-contrast') return shot('notice-fold-claude-high-contrast', opts);
@@ -159,7 +159,7 @@ async function run(t) {
           check(!!r && !r.tower.open && r.tower.lineShown && r.tower.line.includes('"Release notes" finished its turn') && !r.tower.bodyShown,
             `${what("Agent Tower's notice")}, ${tag}: folded, its line says which conversation and what happened`, r && r.tower);
           check(!!r && !r.handoff.open && r.handoff.lineShown && /^Handoff from "Release checks": The docs need the new flag/.test(r.handoff.line) && !r.handoff.bodyShown,
-            `${what('the hand-off another conversation passed on')}, ${tag}: folded, its line names it and says what it hands on`, r && r.handoff);
+            `${what('the hand-off another conversation passed on')}, ${tag}: folded, its line names the hand-off and what it is about`, r && r.handoff);
           check(!!r && !r.handed.folded && r.handed.bubbles === 1 && r.handed.words === HANDED,
             `${what('the hand-off the supervisor got')}, ${tag}: the words its conversation wrote in one bubble, with no line folded over them`, r && r.handed);
           await chat.evaluate(click, { which: 'tower' });
@@ -167,7 +167,7 @@ async function run(t) {
           openChecks(check, tower && tower.tower, what("Agent Tower's notice"), NOTICE, tag);
           const tm = tower && tower.tower;
           check(!!tm && !!tm.mark && !!tm.body && tm.mark.right <= tm.body.left && tm.mark.top >= tm.block.top - 1 && tm.mark.bottom <= tm.body.bottom,
-            `${what("Agent Tower's notice")}, ${tag}: opened, Agent Tower's mark is beside the block, where it was, on no line of its own`, tm && { mark: tm.mark, body: tm.body, block: tm.block });
+            `${what("Agent Tower's notice")}, ${tag}: opened, Agent Tower's mark stays where it was, beside the block and not on a line of its own`, tm && { mark: tm.mark, body: tm.body, block: tm.block });
           await chat.evaluate(click, { which: 'handoff' });
           const handoff = (await when((v) => v.handoff.open && v.handoff.bodyShown)) || await read();
           openChecks(check, handoff && handoff.handoff, what('the hand-off another conversation passed on'), HANDOFF, tag);
@@ -186,7 +186,7 @@ async function run(t) {
           await chat.evaluate(click, { which: 'peer' });
           const folded = await when((v) => !v.tower.open && !v.handoff.open && !v.peer.open);
           check(!!folded && folded.tower.lineShown && !folded.tower.bodyShown && folded.handoff.lineShown && !folded.handoff.bodyShown && /Build helper/.test(folded.peer.label) && folded.peer.preview.startsWith('The build'),
-            `${p.agent}, ${tag}: a click on the chevron folds the notice and the hand-off back to their lines, which say what they said before`, folded || await read());
+            `${p.agent}, ${tag}: a click on the chevron folds the notice and the hand-off back to their lines, with the same words as before`, folded || await read());
         }
       } finally {
         await opened.done();

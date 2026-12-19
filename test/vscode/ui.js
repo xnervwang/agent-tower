@@ -2985,7 +2985,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     if (!rows) return;
     const dot = (t) => (slFind(rows, t) || {}).dot;
     check(sameList([SLT.run, SLT.bg, SLT.perm, SLT.ask, SLT.askrun, SLT.quiet].map(dot), ['green', 'greenRing', 'red', 'red', 'green', 'none']),
-      'the dots: green for a turn running, a question asked while it runs too, as the tab draws it, a green ring for background work only, red for a dialog waiting and for a question asked once stopped, and none', [SLT.run, SLT.bg, SLT.perm, SLT.ask, SLT.askrun, SLT.quiet].map((t) => [t, dot(t)]));
+      'the dots: green for a running turn (and for a question asked while it runs, as the tab draws it), a green ring for background work only, red for a waiting dialog and for a question asked after it stopped, and none for a conversation with nothing going on', [SLT.run, SLT.bg, SLT.perm, SLT.ask, SLT.askrun, SLT.quiet].map((t) => [t, dot(t)]));
     const run = slFind(rows, SLT.run), other = slFind(rows, SLT.other), term = slFind(rows, SLT.ocTerm);
     check(run.stripe === 'here' && !run.dim && other.stripe === 'elsewhere' && other.dim && term.stripe === 'elsewhere' && term.dim && dot(SLT.ocTerm) === 'green',
       'the conversation in this window\'s tab has the solid stripe; one in another VS Code window and one in a terminal have the outlined stripe and are dimmed but keep their dot', [run, other, term]);
@@ -4979,7 +4979,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     const t1 = await toastWith('was closed', 20000);
     check(!!t1 && new RegExp(`Temporary conversation "${escapeRe(title1)}" was closed\\. It will be deleted in 10 minutes\\.`).test(t1.text) && sameList(t1.buttons, ['Keep', 'Delete Now', 'Open']),
       'closing it shows a notification that it is deleted in 10 minutes, with Keep, Delete Now and Open', t1);
-    await look('sessions-temp-closed', { toasts: true, expect: `A notification at the bottom right: Temporary conversation "${title1}" was closed. It will be deleted in 10 minutes., with the buttons Keep, Delete Now and Open.` }, toastLoc('was closed'));
+    await look('sessions-temp-closed', { toasts: true, expect: `A notification at the bottom right: Temporary conversation "${title1}" was closed. It will be deleted in 10 minutes. Its buttons are Keep, Delete Now and Open.` }, toastLoc('was closed'));
     await press('was closed', 'Delete Now');
     const gone = await until(async () => (await calls('codex')).some((c) => c[0] === 'delete' && sameList(c[1], [first.conv.sessionId]) && c[2] && c[2].temporary === true), 15000, 300);
     check(!!gone, 'Delete Now has its agent delete it, with temporary set');
@@ -5756,7 +5756,8 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
         return out;
       });
       const panelBoxes = {};
-      /* The rows' dots as the panel draws them, and a ring drawn by the panel's own rule for background work alone. */
+      /* Reads the rows' dots as the panel draws them, including the ring the panel's own rule draws for background work
+         only. */
       const dotsOf = () => f.evaluate(() => {
         const look = (d) => { const s = getComputedStyle(d); return { cls: d.className, fill: s.backgroundColor, edge: s.borderTopColor, width: s.borderTopWidth }; };
         const rows = Object.fromEntries([...document.querySelectorAll('li.row')].map((li) => [li.querySelector('.name').textContent, li.querySelector('.dot') ? look(li.querySelector('.dot')) : null]));
@@ -5802,7 +5803,8 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       };
       const panelPart = page.locator('#workbench\\.parts\\.panel');
       let unmaxed = false;
-      /* Docs pass waits for an answer through the pictures in the three themes, so that they show the red dot too. */
+      /* Docs pass is waiting for an answer while the pictures in the three themes are taken, so that they show the red
+         dot too. */
       await patch('svp-b', { state: 'prompt', activity: 'waiting', waitingFor: { kind: 'permission', tool: 'Bash' } });
       try {
         await look('supervisor-panel-boxes-dark', await panelIn('dark', THEMES.dark), panelPart);
@@ -7406,8 +7408,8 @@ exports.handle = (method, p, fake) => {
          threads written to its file, this one with its latest reply now. Codex's list changes with files of its own;
          the engine compares them before it reuses its last listing for a window instead of reading Codex again
          (src/engines/codex/index.js QUIET_LIST_MS): where Codex's home has its name index, session_index.jsonl, as a
-         corpus home does, the conversation's name goes in it as Codex writes it for a named thread. Left as it was, the
-         listing from before the reload, which lacked this conversation, would be reused. */
+         corpus home does, the conversation's name goes in it as Codex writes it for a named thread. Otherwise the step
+         would reuse the listing from before the reload, which lacked this conversation. */
       writeThreads([COLOURED_THREAD, { thread: cxThread(id, name, Date.now()), turn: cxTurn(id, REPLIED, Date.now()) }]);
       const nameIndex = path.join(CODEX_HOME, 'session_index.jsonl');
       if (fs.existsSync(nameIndex)) fs.appendFileSync(nameIndex, `${JSON.stringify({ id, thread_name: name, updated_at: new Date().toISOString() })}\n`);

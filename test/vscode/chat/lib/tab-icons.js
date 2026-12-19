@@ -13,7 +13,7 @@
  * stopped. The row then shows a green dot, a red dot and no mark, in a light and a dark theme: every agent's tabs carry
  * the same dots. In the first window Claude Code's tab also goes through each of its states in both themes: stopped and
  * read, working, only its background work running, waiting on a question in its plan, and stopped with its reply
- * marked unread, which puts an envelope after its title and leaves its icon the stopped one.
+ * marked unread, which puts an envelope after its title and keeps the stopped icon.
  * The fake backend's conversations are all OpenCode's, so Claude Code's and Codex's tabs are drawn as theirs
  * (api.test.drawTabAs); which
  * agent a conversation is, the chat's checks cover (chat/test/host/codex-tab-dot.test.js).
@@ -49,7 +49,7 @@ const SLOWLY = `Slowly: ${Array.from({ length: 70 }, (_, i) => `word${i + 1}`).j
 const BACKGROUND = 'Use the shell tool to start the command "sleep 45" in the background for 45 seconds, and once it has ended reply on your own with only the word tabsback.';
 /* The envelope after a title with an unread reply, by theme (chat/src/shared/envelope.js). */
 const ENVELOPES = { dark: COLOUR, light: TEXT };
-/* What Claude Code's tab icon carries in each state: the same marks as every agent's tabs. */
+/* Claude Code's tab icon in each state, with the same marks every agent's tab has. */
 const MARKS = {
   stopped: 'with no dot and no ring',
   working: 'with a filled green dot at its top right, the logo cut away round it',
@@ -115,7 +115,7 @@ async function run(t) {
      made here (else opened again from the first window's). `words` say what each tab's icon looks like, `also` what
      else the pictures show, and `pics` take the window's three pictures. `states`, for one window only, takes the
      pictures of Claude Code's tab in its other states: { stopped, background, waiting, unread }, each { dark, light }
-     but stopped's { dark }. Gives each of the three pictures' icons by agent. */
+     except stopped, which is { dark } only. Resolves to the icons in each of the three pictures, by agent. */
   const look = async (name, more, fresh, words, also, pics, states = null) => {
     const seen = [];
     const w = await own(name, more);
@@ -248,7 +248,7 @@ async function run(t) {
           const back = await until(async () => { const s = await snapshot(ids.claude); return s && s.activity === 'stopped' && Number(s.lastReplyAt) > Number(bg.lastReplyAt) ? s : null; }, 120000, 500);
           check(!!back, `${name}: once its background command has ended, Claude Code's conversation replies on its own and stops`, await snapshot(ids.claude));
         }
-        /* A question in its plan for the user, asked after the user's last message: a red dot. */
+        /* A plan question for the user, asked after the user's last message, gives a red dot. */
         const plans = await ext('return api.test.plan().dir;');
         const plan = path.join(plans, `${ids.claude}.json`);
         writeJson(plan, { format: 1, nodes: [{ title: 'Pick a port', state: 'waiting', waitingOn: 'user', question: 'Which port should the server listen on?', asked: new Date(Date.now() + 1000).toISOString() }] });

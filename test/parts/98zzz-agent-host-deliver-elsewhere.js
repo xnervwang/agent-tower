@@ -4,12 +4,13 @@
 
 'use strict';
 /*
- * The conversation host's deliver() (src/agent-host/module-api.js) for a Claude Code conversation another process has
- * open with no program of its own here (src/engines/claude/conversation.js wouldWait()): a message from its page would
- * wait for that process to let it go, so what is handed on from elsewhere (a supervisor's word, a notice of work that
- * stopped with an old process) is not received, and its sender reaches that process another way (an inbox socket,
- * src/supervisors/process-stop.js tellAbout). While a program runs here, or the conversation waits only for a stale
- * program to go, it is handed on as before. Ids and words are made up.
+ * The conversation host's deliver() (src/agent-host/module-api.js) for a Claude Code conversation that another
+ * process has open while no program of its own runs here (src/engines/claude/conversation.js wouldWait()). A message
+ * from its page would wait for that process to release the conversation, so a message handed on from elsewhere (a
+ * supervisor's message, a notice of work that stopped with an old process) is not received, and its sender reaches
+ * that process another way (an inbox socket, src/supervisors/process-stop.js tellAbout). While a program runs here, or
+ * the conversation waits only for a stale program to exit, the message is handed on as usual. Ids and words are made
+ * up.
  */
 const path = require('path');
 
@@ -32,7 +33,7 @@ module.exports = async ({ eq, root }) => {
     'while a terminal has the conversation open and no program runs here, what the host hands on is not received, and nothing is sent');
   waits = { reason: 'stale' };
   const d2 = await api.deliver(rec.key, text);
-  eq([d2.outcome, sent.length], ['submitted', 1], 'while it waits only for a stale program to go, it is handed on as before');
+  eq([d2.outcome, sent.length], ['submitted', 1], 'while the conversation waits only for a stale program to exit, what the host hands on is received as usual');
   waits = null;
   const d3 = await api.deliver(rec.key, text);
   eq([d3.outcome, sent.length], ['submitted', 2], 'and with nothing to wait for');

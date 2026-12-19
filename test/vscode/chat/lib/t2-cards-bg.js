@@ -19,7 +19,7 @@ const C = require('./t2-cards');
 const FAILED = 'Couldn’t move this to the background. Try again.';
 const NOT_FOUND = 'Couldn’t move this to the background. It may have just finished or already be running in the background.';
 
-/* The card of call `name` (Bash by default): its state, whether Run in background shows, and the words it says why with;
+/* The card of call `name` (Bash by default): its state, whether Run in background shows, and the words it gives for why;
    where the button is (on the head, or on a line drawn right after the head), how far its right edge is from the right
    edge of what holds it, whether it is framed; whether the words are drawn under the card's command, and with a sign
    before them. */
@@ -32,7 +32,7 @@ function readCall(name = 'Bash') {
   const body = r.querySelector('.tool-body');
   const box = b && b.parentElement;
   const s = b ? getComputedStyle(b) : null;
-  /* What is drawn right before the line that holds the button, past what is not drawn at all. */
+  /* The last element drawn before the line that holds the button, skipping elements that are not drawn. */
   let before = box && box.previousElementSibling;
   while (before && before !== head && !before.getClientRects().length) before = before.previousElementSibling;
   return { state: (r.className.match(/\bstate-(\w+)/) || [])[1] || '', button: !!b && !b.hidden && b.getClientRects().length > 0, busy: !!b && b.getAttribute('aria-disabled') === 'true',
@@ -57,11 +57,11 @@ async function run(t) {
     if (!check(!!can, 'a command running in the foreground that the program could move has Run in background on its card', await f.evaluate(readCall))) return;
 
     // TG0. Where each card has it, as the Claude Code panel's new look draws it: the command's on its head, at its right
-    // end, unframed; the subagent's framed, at the right of a line of its own right under its head.
+    // end, unframed; the subagent's framed, at the right of its own line just under its head.
     const agent = await until(async () => { const c = await f.evaluate(readCall, 'Agent'); return c && c.state === 'running' && c.button ? c : null; }, 15000, 300);
     check(can.onHead && !can.framed && can.rightGap !== null && can.rightGap <= 12, 'the command\'s Run in background is unframed words at the right end of its card\'s head', can);
     check(!!agent && agent.ownLine && !agent.onHead && agent.framed && agent.rightGap !== null && agent.rightGap <= 2,
-      'the subagent\'s Run in background is a framed button at the right of a line of its own right under its card\'s head', agent || await f.evaluate(readCall, 'Agent'));
+      'the subagent\'s Run in background is a framed button at the right of its own line just under its card\'s head', agent || await f.evaluate(readCall, 'Agent'));
     await shot('cards-bg-00-lines', { features: ['claude-card-background'],
       expect: `The Bash card "${SLEEP.description}" running, "Run in background" in blue words at the right end of its head; under it the Agent card "${HELPER.description}" running, and right under that card's head, at the right, a framed "Run in background" button on a line of its own.` });
 
@@ -77,7 +77,7 @@ async function run(t) {
     const gone = await until(async () => { const c = await f.evaluate(readCall); return c && c.note === NOT_FOUND ? c : null; }, 15000, 300);
     check(!!gone && gone.noteShown && gone.afterCommand && !gone.sign && !gone.button, `a second click says "${NOT_FOUND}" under the command, with no sign, and the button goes`, gone || await f.evaluate(readCall));
     await shot('cards-bg-02-not-found', { features: ['claude-card-background'],
-      expect: `The same Bash card with no "Run in background" on its head now, and under its command the line "${NOT_FOUND}", whole, not cut off, with no sign before it.` });
+      expect: `The same Bash card with no "Run in background" on its head now, and under its command the line "${NOT_FOUND}" in full, with no sign before it.` });
 
     // TG3. The command ends, and the words go.
     C.putFiles(folder, { [release]: '' });

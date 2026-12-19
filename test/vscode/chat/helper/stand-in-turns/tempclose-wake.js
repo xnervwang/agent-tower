@@ -5,9 +5,9 @@
 'use strict';
 /* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:tempclose-wake] <ms>`, for the window step of a
    temporary conversation closed while its program has a wake-up set (lib/temp-close.js): the model says it will look
-   again and ends the turn; <ms> milliseconds later (4000 when not given) the program begins a turn of its own, as a
-   ScheduleWakeup prompt that fires begins one (a command_lifecycle message with a wakeup_source), which runs 15 seconds
-   unless an interrupt request (stand-in-profiles/tempclose.js) ends it first. What becomes of that turn goes into
+   again and ends the turn; <ms> milliseconds later (4000 when not given) the program begins a turn of its own, the
+   way a ScheduleWakeup prompt does when it fires (a command_lifecycle message with a wakeup_source). That turn runs 15
+   seconds unless an interrupt request (stand-in-profiles/tempclose.js) ends it first. What becomes of that turn goes into
    CLAUDE_STAND_IN_LOG as { tempcloseWake: 'started' | 'stopped' | 'ran' }. */
 const fs = require('fs');
 

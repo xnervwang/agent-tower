@@ -4,19 +4,20 @@
 
 'use strict';
 /*
- * A release of Agent Tower whose conversation host has work going when a later build, of the same version or a later
- * one, is installed over it, for test/vscode/chat/run.js (step host-mix) on the fake backend, the stand-in claude program and the stand-in
- * Codex app-server. A window of its own, with agentTower.chat.runInBackground on, has the released package
- * (oldPackage()): in its host a Claude Code conversation runs a command that does not end yet, another waits for a
- * permission, a third is idle, an OpenCode conversation waits for a permission, and an OpenCode and a Codex one are idle.
+ * Installs a later build of Agent Tower, of the same version or a later one, over a release whose conversation host has
+ * work going, for test/vscode/chat/run.js (step host-mix) on the fake backend, the stand-in claude program and the
+ * stand-in Codex app-server. A window of its own, with agentTower.chat.runInBackground on, has the released package
+ * (oldPackage()). Its host runs three Claude Code conversations (one running a command that has not ended, one waiting
+ * for a permission, one idle), an OpenCode conversation waiting for a permission, and an idle OpenCode and an idle Codex
+ * conversation.
  *
  * The package under test is installed over it with --force, in the same extensions and user data folders, and the
- * window is only reloaded. Every chat tab then has its page with its history, its files the installed package's own (the
- * size the page's resource timing gives and what the webview's cache holds for each address) at addresses that carry
- * this install's stamp (src/page-mark.js); the older host goes on with the conversations' work while the new build is
- * claimed, and the idle Claude Code, Codex and OpenCode conversations each answer a message there. The released package
- * put back the same way leaves every page as whole, and the package under test installed once more, the same version
- * again, has each page load its files at addresses other than the first install's, with the new install's stamp.
+ * window is only reloaded. Every chat tab then has its page with its history, and the page loads the installed
+ * package's own files (judged by the size the page's resource timing gives and what the webview's cache holds for each
+ * address) at addresses that carry this install's stamp (src/page-mark.js); the older host goes on with the conversations' work while the new build is
+ * claimed, and the idle Claude Code, Codex and OpenCode conversations each answer a message there. Putting the released
+ * package back the same way leaves every page whole. Installing the package under test once more, at the same version,
+ * makes each page load its files at addresses that differ from the first install's and carry the new install's stamp.
  *
  * The released package is AGENT_TOWER_OLD_VSIX when that names a file, else Agent Tower OLD_VERSION from Open VSX (the
  * release whose host does this when a later build comes), downloaded into the run's folder.
@@ -50,7 +51,8 @@ async function oldPackage(dir) {
   return file;
 }
 
-/* The build of the host copy a host process runs from (src/agent-host/install.js names the copy after it). */
+/* The build id in the path of the host copy a host process runs from (src/agent-host/install.js names each copy after
+   its build). */
 const buildOfProc = (proc) => { const m = /[\\/]host[\\/][^\\/\s"]+-([0-9a-f]{12})[\\/]+src[\\/]+agent-host[\\/]+main\.js/.exec(proc ? proc.args : ''); return m ? m[1] : ''; };
 
 /* In a chat page: its state, and each script and style sheet it loaded: its address, the body size its resource timing
@@ -94,7 +96,7 @@ async function run(t) {
   for (const f of [path.join(d.run, 'build.json'), d.stopped]) { try { fs.rmSync(f, { force: true }); } catch (_) { /* none */ } }
 
   let older = '';
-  try { older = await oldPackage(path.join(t.root, 'old-package')); } catch (e) { check(false, `host-mix: the released package ${OLD_VERSION} is at hand`, e.message); return; }
+  try { older = await oldPackage(path.join(t.root, 'old-package')); } catch (e) { check(false, `host-mix: the released package ${OLD_VERSION} is available`, e.message); return; }
   const exts = path.join(t.root, 'exts-hm');
   const user = path.join(t.root, 'user-hm');
   const codexLog = path.join(t.root, 'host-mix-codex.jsonl');
@@ -135,7 +137,7 @@ async function run(t) {
     }
     return null;
   };
-  /* Whether the page of `id` is idle with `text` in it `times` times or more. */
+  /* Waits until the page of `id` is idle with `text` in it at least `times` times. */
   const answered = (id, text, times = 1, ms = 60000) => until(async () => {
     const f = await t.frameWith(w.page, '#input', 2000, id);
     const n = f ? await f.evaluate((x) => (document.body.dataset.status === 'idle' ? (document.body.innerText.split(x).length - 1) : -1), text).catch(() => -1) : -1;
@@ -148,8 +150,8 @@ async function run(t) {
     const rel = at >= 0 ? p.slice(p.indexOf('/', at + 1) + 1) : '';
     try { const b = fs.readFileSync(path.join(dir, ...rel.split('/'))); return { size: b.length, h: crypto.createHash('sha256').update(b).digest('hex') }; } catch (_) { return null; }
   };
-  /* Every tab's page after a swap: it opens with its history, loads the installed package's own files and, when
-     `marked`, asks for them at addresses with this install's stamp. */
+  /* Checks every tab's page after a swap: it opens with its history and loads the installed package's own files, and,
+     when `marked`, requests them at addresses with this install's stamp. */
   const pagesWhole = async (label, ids, marked) => {
     const dir = installed();
     const urls = {};
@@ -167,9 +169,9 @@ async function run(t) {
       }
       urls[id] = files.map((x) => x.u);
       check(!!f && !!s && s.input && s.rows > 0, `host-mix: ${label}, the page of ${id} is there with its history, not blank`, s && { rows: s.rows, status: s.status, text: s.text, error: s.error });
-      check(files.length > 0 && files.every((x) => x.own), `host-mix: ${label}, each script and style sheet the page of ${id} loaded is the installed package's own`,
+      check(files.length > 0 && files.every((x) => x.own), `host-mix: ${label}, every script and style sheet the page of ${id} loaded comes from the installed package`,
         files.filter((x) => !x.own).map((x) => ({ u: x.u, decoded: x.decoded, disk: x.disk && x.disk.size })));
-      if (marked) check(!!stamp && files.length > 0 && files.every((x) => x.marked), `host-mix: ${label}, the page of ${id} asks for them at addresses with this install's stamp`, { stamp, urls: files.map((x) => x.u) });
+      if (marked) check(!!stamp && files.length > 0 && files.every((x) => x.marked), `host-mix: ${label}, the page of ${id} requests them at addresses with this install's stamp`, { stamp, urls: files.map((x) => x.u) });
     }
     return { stamp, urls };
   };
@@ -201,7 +203,8 @@ async function run(t) {
     check(!!oc && !!(await say(oc, 'Say: before the swap')) && !!(await answered(oc, 'before the swap', 2)), 'host-mix: another OpenCode conversation answers and is idle');
     const cxStart = await fresh('agentTower.chat.newCodexConversation');
     const fc = cxStart ? await say(cxStart, 'Hello from the host-mix step') : null;
-    /* The conversation the first message starts takes over the page it was typed on, which then names it. */
+    /* The first message starts a conversation on the page it was typed on, and the page's data-conversation then holds
+       the new conversation's id. */
     const cx = fc ? await until(async () => { const id = await fc.evaluate(() => document.body.dataset.conversation || '').catch(() => ''); return id && id !== cxStart ? id : null; }, 30000) || cxStart : '';
     check(!!cx && !!(await answered(cx, 'Running it.')), 'host-mix: a Codex conversation answers and is idle');
     const ids = [busy && busy.id, ask && ask.id, idle && idle.id, ocWait, oc, cx].filter(Boolean);
@@ -209,7 +212,7 @@ async function run(t) {
     const oldBuild = buildOfProc(first[0]);
     check(first.length === 1 && !!oldBuild, 'host-mix: one host runs, from the released package\'s copy', first);
 
-    // M2. The package under test over it, the window reloaded only.
+    // M2. Install the package under test over it and only reload the window.
     const r1 = install(t.vsix);
     check(r1.status === 0, 'host-mix: the package under test installs over the released one, in the same folders', r1.out);
     await reloaded();
@@ -221,7 +224,7 @@ async function run(t) {
     const fb = await front(busy.id);
     const fa = await front(ask.id);
     check(!!fb && !!(await fb.evaluate(() => document.body.dataset.status === 'working').catch(() => false)) && !!fa && !!(await fa.$(ALLOW)),
-      'host-mix: the command still runs and the permission still waits, on their pages');
+      'host-mix: on their pages, the command still runs and the permission still waits');
     check(!!(await say(idle.id, 'Say the single word idleswapped')) && !!(await answered(idle.id, 'idleswapped', 2)), 'host-mix: the idle Claude Code conversation answers a message through the released host');
     check(!!(await say(cx, 'Hello again after the swap')) && !!(await answered(cx, 'Running it.', 2)), 'host-mix: so does the Codex one');
     check(!!(await say(oc, 'Say: after the swap')) && !!(await answered(oc, 'after the swap', 2)), 'host-mix: and the OpenCode one');
@@ -230,13 +233,14 @@ async function run(t) {
     await shot('hm1-after-swap', { on: w.page, part: EDITOR, features: ['host upgrade swap'],
       expect: 'A Claude Code chat tab in front, among the tabs of six conversations: its page has "Say the single word idlebefore" with the reply "idlebefore", then "Say the single word idleswapped" with the reply "idleswapped"; its message box at the foot is empty and idle. No blank page, no error notice.' });
 
-    // M3. The released package put back over it, the window reloaded only; then the package under test once more.
+    // M3. Put the released package back over it and only reload the window; then install the package under test once
+    // more.
     const r2 = install(older);
     check(r2.status === 0, 'host-mix: the released package installs back over it', r2.out);
     await reloaded();
     await pagesWhole('the released package put back and the window reloaded', ids, false);
     const r3 = install(t.vsix);
-    check(r3.status === 0, 'host-mix: and the package under test once more, the same version again', r3.out);
+    check(r3.status === 0, 'host-mix: and the package under test installs once more, at the same version', r3.out);
     await reloaded();
     const again = await pagesWhole('the package under test installed again and the window reloaded', ids, true);
     /* The same files of the same version, installed twice: each page asks for them at other addresses the second time. */
@@ -246,7 +250,7 @@ async function run(t) {
       { stamps: [firstInstall.stamp, again.stamp], pages: moved.slice(0, 2) });
     report(t.out, { firstInstall, again });
   } finally {
-    /* The command the stand-in holds ends, so that its program has nothing going when the host stops. */
+    /* Releases the command the stand-in holds, so that its program has no work left when the host stops. */
     try { fs.writeFileSync(path.join(t.root, 'host-mix-release'), 'go'); } catch (_) { /* gone */ }
     if (w && w.page) await w.page.screenshot({ path: path.join(t.out, 'host-mix-last.png') }).catch(() => {});
     try { fs.copyFileSync(path.join(d.run, 'host.log'), path.join(t.out, 'host-mix-host.log')); } catch (_) { /* none */ }

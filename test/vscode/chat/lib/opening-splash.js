@@ -6,17 +6,17 @@
 /*
  * The block a chat page shows while it opens (chat/src/ui/opening-splash.js), for test/vscode/chat/run.js (step
  * opening-splash) on the fake backend, a Claude Code conversation on the stand-in claude program and a Codex one on the
- * stand-in app-server. While the file AGENT_TOWER_CHAT_TEST_HOLD_OPEN names is there, the window holds each opening at
- * its first stage (chat/index.js), so that what a tab shows meanwhile can be read.
+ * stand-in app-server. While the file named by AGENT_TOWER_CHAT_TEST_HOLD_OPEN exists, the window holds each opening at
+ * its first stage (chat/index.js), so that the step can read what a tab shows meanwhile.
  *
  *   OS1  New Claude Code, Codex and OpenCode Conversation: the tab shows the block over the whole page from the start:
- *        its agent's official logo, 40px, the agent's name and Opening…, on the editor's background in the theme's ink,
+ *        its agent's official logo at 40px, the agent's name and Opening…, on the editor's background in the theme's ink,
  *        and nothing that turns; after a few seconds a line under it says what the opening waits for. Let go, the
  *        conversation's page shows and the block is gone from it; the HTML the page was given has the block first in
  *        its body, so that it shows before any of the page's files have come.
  *   OS2  A conversation with a title opened from the list: the block names the agent and the title. In a light theme
  *        it takes the light theme's colours and logo.
- *   OS3  A new conversation in the sidebar: the block there, on the side bar's background.
+ *   OS3  A new conversation in the sidebar shows the block on the side bar's background.
  *   OS4  The window reloaded: the restored tab of the Claude Code conversation shows Claude Code's block until its page
  *        is made.
  * The channels and the theme go back as they were, the tabs this step opened close, and the secondary side bar is left
@@ -37,7 +37,7 @@ const NAMES = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' };
 const COMMANDS = { claude: 'newClaudeConversation', codex: 'newCodexConversation', opencode: 'newOpenCodeConversation' };
 const THEMES = { light: 'Default Light Modern', dark: 'Default Dark Modern' };
 const TITLE = 'Splash check';
-/* The first path of each agent's logo files, by which the block's drawing is told. */
+/* The first path of each agent's logo files, which identifies the logo the block draws. */
 const firstPath = (file) => (/<path\b[^>]*\bd="([^"]+)"/.exec(fs.readFileSync(file, 'utf8')) || [])[1] || '';
 const LOGO = Object.fromEntries(Object.keys(NAMES).map((a) => { const f = logoFiles(CHAT_ROOT, a); return [a, { light: firstPath(f.light), dark: firstPath(f.dark) }]; }));
 
@@ -78,7 +78,7 @@ async function run(t) {
   const fire = (command, arg) => call('vscode.commands.executeCommand(arg.command, ...(arg.arg === undefined ? [] : [arg.arg])).then(() => {}, () => {}); return true;', { command, arg });
   const hold = (on) => { if (on) fs.writeFileSync(t.hold, 'held'); else fs.rmSync(t.hold, { force: true }); };
   /* The frame whose page shows the opening block and is not a chat page yet, `place` 'tab' or 'sidebar', of conversation
-     `id` when given. The tab gets a new frame each time its page is set, so it is looked for again each time it is read. */
+     `id` when given. The tab gets a new frame whenever its page is set, so the frame is looked up again on every read. */
   const splashFrame = (place, ms = 30000, id = '') => until(async () => {
     for (const f of page.frames()) {
       try { const s = await f.evaluate(readSplash); if (s && !s.chat && s.place === place && (!id || s.conversation === id)) return f; } catch (_) { /* not ready */ }
@@ -102,18 +102,19 @@ async function run(t) {
     await until(() => page.evaluate((c) => { const wb = document.querySelector('.monaco-workbench'); return !!wb && wb.classList.contains(c); }, which === 'light' ? 'vs' : 'vs-dark'), 10000);
     await sleep(600);
   };
-  /* Checks the block `s` of `agent`'s conversation, `title` its title, on the background of `place` in `which` theme. */
+  /* Checks the block `s` of an `agent` conversation titled `title`, drawn on the background of `place` in the `which`
+     theme. */
   const checkBlock = (label, s, agent, { title = '', place = 'tab', which = 'dark' } = {}) => {
     if (!check(!!s, `${label}: the tab shows the opening block`)) return;
     check(s.engine === agent && s.covers, `${label}: the block is ${NAMES[agent]}'s, over the whole page`, { engine: s.engine, covers: s.covers });
     const want = LOGO[agent][which === 'light' ? 'light' : 'dark'];
-    /* A logo with a file for each theme shows the one of the theme; Claude Code's has one file for both. */
+    /* An agent with a logo file per theme shows the file for the current theme; Claude Code has one file for both. */
     const themed = agent === 'claude' ? '' : which;
     check(s.logos.length === 1 && s.logos[0].w === 40 && s.logos[0].h === 40 && s.logos[0].d === want && s.logos[0].theme === themed,
-      `${label}: one logo shows, 40px, ${NAMES[agent]}'s official one for the ${which} theme`, s.logos.map((l) => ({ w: l.w, h: l.h, same: l.d === want, theme: l.theme })));
+      `${label}: one logo shows at 40px, ${NAMES[agent]}'s official logo for the ${which} theme`, s.logos.map((l) => ({ w: l.w, h: l.h, same: l.d === want, theme: l.theme })));
     check(s.name === (title ? `${NAMES[agent]} · ${title}` : NAMES[agent]) && s.state === 'Opening…', `${label}: it says "${title ? `${NAMES[agent]} · ${title}` : NAMES[agent]}" over "Opening…"`, { name: s.name, state: s.state });
     check(s.bg === (place === 'sidebar' ? s.sideBg : s.editorBg) && s.ink === s.fg && s.quiet === s.desc && s.light === (which === 'light'),
-      `${label}: on the ${place === 'sidebar' ? "side bar's" : "editor's"} background in the ${which} theme, the name in the theme's text colour and Opening… in its quieter one`,
+      `${label}: on the ${place === 'sidebar' ? "side bar's" : "editor's"} background in the ${which} theme, the name in the theme's text colour and Opening… in its dimmer description colour`,
       { bg: s.bg, editor: s.editorBg, side: s.sideBg, ink: s.ink, fg: s.fg, quiet: s.quiet, desc: s.desc, light: s.light });
     check(!s.turning && s.logos.every((l) => l.animation === 'at-splash-breathe'), `${label}: nothing turns; the logo only breathes`, s.logos.map((l) => l.animation));
   };
@@ -126,7 +127,7 @@ async function run(t) {
     check(!!left, `${label}: once the page has drawn the conversation, the block is gone from it`);
     const html = String(await ext('return api.test.pageHtml(arg);', id).catch(() => '') || '');
     check(new RegExp(`<body [^>]*>\\n<div id="atSplash" role="status" aria-live="polite" data-engine="${agent}">`).test(html) && html.includes('Opening…'),
-      `${label}: the HTML the page was given has the block first in its body, shown before the page's files come`, html.slice(html.indexOf('<body'), html.indexOf('<body') + 300));
+      `${label}: the block comes first in the body of the page's HTML, so it shows before the page's files have loaded`, html.slice(html.indexOf('<body'), html.indexOf('<body') + 300));
     return f;
   };
 
@@ -216,7 +217,7 @@ async function run(t) {
       hold(true);
       await t.reload();
       await until(() => ext('return !!(api && api.test);').catch(() => false), 60000);
-      /* The restored tab of the Claude Code conversation brought to the front, should another tab be in front. */
+      /* Brings the restored tab of the Claude Code conversation to the front, in case another tab is in front. */
       await call(`const x = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((y) => y.input instanceof vscode.TabInputCustom && y.input.uri.path.split("/")[1] === arg);
         if (x) vscode.commands.executeCommand("vscode.openWith", x.input.uri, "${VIEW}", { viewColumn: x.group.viewColumn, preview: false }).then(() => {}, () => {}); return !!x;`, ids.claude).catch(() => {});
       const s = await splashWhen('tab', ids.claude, () => true, 60000);
