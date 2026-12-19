@@ -32,7 +32,10 @@
  *                              without it name(tool, step) the name a call row shows for tool `tool`, `step` the step,
  *                              before the step's own words, each such row folded with its result under it;
  *                              unknown(step) the subject and fields of a call of a tool Claude Code does not have
- *                              (claude-call-head.js unknownCall), or null }. A step that has not changed since the last
+ *                              (claude-call-head.js unknownCall), or null; exit(step) how a failed command's row ends
+ *                              by its exit code, { word, failed, out } (see bodyOf()), or null; shown(step) what the
+ *                              box of a call that failed shows of its result }. A step that has not changed since the
+ *                              last
  *                              draw keeps its row; a step's folded row that was open stays open when drawn again. The
  *                              log's line runs from the call's dot to the last step's (lineInto()), measured once the
  *                              box is laid out and again as its size changes.
@@ -40,7 +43,7 @@
  *                              the same for the steps of several subagents together (merged()), `members` being
  *                              [{ child, background }]; with none to draw the box is hidden.
  *   merged(members)            those steps in the order they came: { entries, dropped }, or null for none.
- *   bodyOf(step, d)            what a call step's whole row has besides its head: { end, box } (see bodyOf()).
+ *   bodyOf(step, d)            what a call step's whole row has besides its head: { end, exit, box } (see bodyOf()).
  *   readWords(result, input)   what a Read's row says at its right.
  *
  * The parts without a DOM can be required by the tests; the page loads the file as window.ClaudeAgentSteps before
@@ -76,6 +79,8 @@
   const keyOf = (e) => JSON.stringify([e.kind, e.text || '', e.name || '', e.summary || '', e.state || '', e.result || '', e.end || '', e.head || null, e.path || '']);
 
   const SHELLS = Object.freeze({ Bash: '$', PowerShell: '>' });
+  /* The words for how a call ended that are a failure's, drawn in the error ink (claude-agent-steps.css step-end). */
+  const FAILED_END = /^Failed\b/;
   /* A search that found nothing, as the program says it (the panel's own test of it). */
   const NO_MATCHES = /^No (matches|files) found(\n\nFound 0 total occurrences across 0 files\.( with pagination = offset: \d{1,16})?)?$/;
   /* The program's note in a Read's result for a file with nothing in it. */
@@ -98,19 +103,30 @@
     return n > 0 && n === Number(input.limit) ? (n === 1 ? `line ${first}` : `lines ${first}-${first + n - 1}`) : '';
   }
 
+  /* What the box of call step `e` shows of its result `result`: for a call that failed, what d.shown(e) gives where the
+     page gives it (none of the program's own sentence for a call the user stopped or declined, as the panel's box
+     leaves it out), else the result. */
+  function shownOf(e, d, result) {
+    if (!e || e.state !== 'error' || typeof d.shown !== 'function') return result;
+    return String(d.shown(e) || '').replace(/\s+$/, '');
+  }
+
   /*
    * The body of call step `e`'s row, as the Claude Code panel's new look draws the row of the same call in a
-   * subagent's messages, which it draws as it draws the main conversation's rows, open: { end, box }. `end` is what the
-   * row says at its right ('' for nothing); `box`, null for none, what the box under the row holds: `command`
-   * ({ sign, text }) a shell's command after its sign, `fields` ([name, value] pairs) the input of a tool Claude Code
-   * does not have but its subject (d.unknown(e): claude-call-head.js unknownCall's), and `out` the result. By tool:
-   *   Bash, PowerShell   the box: the command, and the output once there is one;
+   * subagent's messages, which it draws as it draws the main conversation's rows, open: { end, exit, box }. `end` is
+   * what the row says at its right ('' for nothing); `exit`, for a command that failed with an exit code, what it says
+   * there in place of the word for how the call ended, as d.exit(e) gives it ({ word, failed }, null for none); `box`,
+   * null for none, what the box under the row holds: `command` ({ sign, text }) a shell's command after its sign,
+   * `fields` ([name, value] pairs) the input of a tool Claude Code does not have but its subject (d.unknown(e):
+   * claude-call-head.js unknownCall's), and `out` the result. By tool:
+   *   Bash, PowerShell   the box: the command, and the output once there is one, without the line of the exit code
+   *                      the row ends with (d.exit(e).out), as the panel writes that code at the row's end alone;
    *   Grep, Glob         no box; at the right No matches found / No files found, or how many files or lines came;
    *   Read               no box; at the right what readWords() says;
    *   an MCP tool        the box with its result;
    *   a tool Claude Code does not have
    *                      the box with its other fields and its result;
-   *   any call that failed the box with what came back;
+   *   any call that failed the box with what came back, or what d.shown(e) gives of it (shownOf());
    *   any other call     the row alone.
    */
   function bodyOf(e, d = {}) {
@@ -121,9 +137,15 @@
     const sign = SHELLS[name];
     if (sign) {
       const command = typeof input.command === 'string' ? input.command : '';
-      return { end: '', box: command || result ? { command: command ? { sign, text: command } : null, fields: null, out: result } : null };
+      const code = failed && typeof d.exit === 'function' ? d.exit(e) : null;
+      const exit = code && code.word ? { word: String(code.word), failed: code.failed !== false } : null;
+      const out = exit && typeof code.out === 'string' ? code.out.replace(/\s+$/, '') : shownOf(e, d, result);
+      return { end: '', exit, box: command || out ? { command: command ? { sign, text: command } : null, fields: null, out } : null };
     }
-    if (failed) return { end: '', box: result ? { command: null, fields: null, out: result } : null };
+    if (failed) {
+      const out = shownOf(e, d, result);
+      return { end: '', exit: null, box: out ? { command: null, fields: null, out } : null };
+    }
     if (name === 'Grep' || name === 'Glob') {
       if (!result) return { end: '', box: null };
       if (NO_MATCHES.test(result)) return { end: result.split('\n')[0], box: null };
@@ -189,7 +211,10 @@
         const head = make('div', 'step-head');
         headInto(head, h, make);
         const body = bodyOf(e, d);
-        if (e.state === 'error' && e.end) head.append(make('span', 'step-end', String(e.end)));
+        /* A command that failed with an exit code ends with that code in the error pill of the main conversation's
+           command rows (chat.css .exit-code), or the word for how it ended by it, in place of Failed. */
+        if (body.exit) head.append(make('span', body.exit.failed ? 'step-exit exit-code' : 'step-said', body.exit.word));
+        else if (e.state === 'error' && e.end) head.append(make('span', `step-end${FAILED_END.test(String(e.end)) ? ' failed' : ''}`, String(e.end)));
         else if (body.end) head.append(make('span', 'step-said', body.end));
         row.append(head);
         if (body.box) row.append(boxOf(body.box, make));

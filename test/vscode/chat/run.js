@@ -81,6 +81,9 @@
  * folded row says Thinking…, Started a command and why Run in background did not move a call (lib/t7-bg-focus.js).
  * Focus view has a row for each subagent that runs under its run's row, and a subagent in the foreground has nothing at
  * its call row's right (lib/claude-focus-agents.js).
+ * A subagent's failed command ends its row with its exit code, a foreground subagent's row opens with no box of the
+ * subagent, and a background subagent that finished has no line of its end and says how long its program says it ran
+ * (lib/claude-subagent-ends.js).
  * Each conversation keeps its own Focus view on OpenCode and Claude Code pages, across a reload, and a new one starts as
  * agentTower.chat.focusView says (lib/focus-per-conversation.js).
  * Focus view on a Claude Code page keeps the calls the model wrote in one record with its words, cards and all, and
@@ -4118,6 +4121,7 @@ async function main() {
     if (!real && step('claude-long-open')) await require('./lib/claude-long-open').run({ page, call, check, shot, until, folder: p.folder, home: p.home, out: OUT });
     if (!real && step('t7-bg-focus')) await require('./lib/t7-bg-focus').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('claude-focus-agents')) await require('./lib/claude-focus-agents').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('claude-subagent-ends')) await require('./lib/claude-subagent-ends').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('focus-per-conversation')) await require('./lib/focus-per-conversation').run({ page, call, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
     if (!real && step('claude-focus-kept')) await require('./lib/claude-focus-kept').run({ page, call, check, shot, until, sleep, folder: p.folder, home: p.home });
     if (!real && step('transcript-width')) await require('./lib/transcript-width').run({ page, call, check, shot, until, sleep, folder: p.folder, root });

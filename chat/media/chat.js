@@ -12136,7 +12136,8 @@
     /* The subagents' steps go under each one's own call while one subagent's rows show, else under their reply's last
        Agent call (paintAgentSteps). */
     if (CAS && CLR && NEW_LOOK && wasOne !== (v !== 'all' && v !== 'main')) {
-      for (const n of nodes.values()) if (n.item && n.item.kind === 'tool' && n.item.child && n.head) paintAgentSteps(n, n.item);
+      /* So does the box of a subagent in the foreground, which shows while one subagent's rows show (paintAgentRow). */
+      for (const n of nodes.values()) if (n.item && n.item.kind === 'tool' && n.item.child && n.head) paintAgentRow(n, n.item);
     }
     if (v !== 'all' || !wholeAt) return;
     const at = wholeAt;
@@ -13104,10 +13105,28 @@
     const d = { doc: document,
       render: (target, text) => renderMarkdown(target, text), name: (tool, step) => (TN ? TN.stepName(tool, O.mcpHead, step) : tool),
       head: CALLHEAD ? (step) => CALLHEAD.head(step, callHeadOf) : null,
-      unknown: CALLHEAD ? (step) => CALLHEAD.unknownCall(step.name, step.head || {}, callHeadOf) : null };
+      unknown: CALLHEAD ? (step) => CALLHEAD.unknownCall(step.name, step.head || {}, callHeadOf) : null,
+      exit: CEW ? stepExit : null,
+      /* What the box of a step that failed shows of its result, as the main conversation's box shows a call's
+         (P.resultShown): none of the program's own sentence for a call the user stopped or declined. */
+      shown: (step) => P.resultShown(AGENT, step, P.outcomeOf(AGENT, step)) };
     const last = rows[rows.length - 1];
     for (const e of rows) if (e !== last) CAS.paintAll(e, [], d);
     CAS.paintAll(last, rows.map((e) => ({ child: e.item && e.item.kind === 'tool' ? e.item.child : null, background: agentAway(e.item, subOf(e.item)) })), d);
+  }
+  /* How the row of a subagent's command step that failed ends, as the main conversation's row of the same command ends
+     on a Claude Code page: with the exit code the result's first line names (CEW.leadCode), or the word for how it
+     ended by that code (CEW.exitWord), and its output without that line (P.exitLess); { word, failed, out }, or null
+     for a step that names no such code. */
+  function stepExit(step) {
+    if (!CEW || !step || step.kind !== 'tool' || step.state !== 'error') return null;
+    const name = String(step.name || '');
+    const result = String(step.result || '');
+    const code = CEW.leadCode(name, result);
+    if (code == null) return null;
+    const head = step.head && typeof step.head === 'object' ? step.head : {};
+    const as = CEW.exitWord({ name, result, state: 'error' }, code, typeof head.command === 'string' ? head.command : '');
+    return { word: as ? as.word : `Exit code ${code}`, failed: !as || as.failed !== false, out: P.exitLess(name, result) };
   }
   /* Draws again the row of the call that started the subagent a request (`item`) is from, once the request's row is
      drawn: that call's line says whether the subagent waits on a request (childWaits()), and an update draws the call's

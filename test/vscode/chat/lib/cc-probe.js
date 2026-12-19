@@ -364,7 +364,9 @@ function agentCards(descs) {
       const head = t.querySelector(':scope > .tool-head');
       const end = head && head.querySelector(':scope > .agent-end');
       const icon = head && head.querySelector(':scope > .agent-report');
-      return { desc, end: shown(end) ? tidy(end.textContent) : '', icon: shown(icon), head: tidy(head && head.innerText), dot: dotOf(t), cls: String(t.className).slice(0, 120) };
+      const line = t.querySelector(':scope > .agent-line');
+      return { desc, end: shown(end) ? tidy(end.textContent) : '', icon: shown(icon), bgLine: line && !line.hidden ? tidy(line.textContent) : '',
+        head: tidy(head && head.innerText), dot: dotOf(t), cls: String(t.className).slice(0, 120) };
     }
     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     let hit = null;
