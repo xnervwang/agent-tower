@@ -24,7 +24,8 @@
  * Taken (`how`):
  *   held      a userMessage of the text marked `held`, from Claude Code or OpenCode: Claude Code's engine gives it as it
  *             writes the message to the program while a turn runs, and hands it to the next program when that one exits
- *             before taking it; OpenCode's as it queues a message behind the running turn
+ *             before taking it; OpenCode's as it queues a message behind the running turn. One Claude Code's engine
+ *             gives marked `waiting` as well is held before it can be written at all, and does not count
  *   written   a userMessage of the text not marked `held`, from Claude Code without takenSignal: its engine gives it as it
  *             writes a message that begins a turn to the program, writes it again to the next process when that one exits
  *             before taking it, and leaves it to the program when the host hands over
@@ -180,6 +181,8 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
       else if (steerSignal && ours && clientId && ev.clientId === clientId) taken('steered');
       return;
     }
+    /* Given held while it waits to be written at all (Claude Code's `waiting`): not the program's yet. */
+    if (ev.type === 'userMessage' && ev.waiting === true) return;
     if (ev.type === 'userMessage' && ev.synthetic !== true && flat(ev.text) === want) {
       if (ours && ev.held !== true) return;
       ours = true;

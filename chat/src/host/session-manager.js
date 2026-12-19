@@ -719,11 +719,13 @@ function createSessionManager(deps) {
     /* A turn in progress queues the text. `extra` is { images, files } as conversation.send takes it. Returns a Promise
        of whether the conversation took it, as src/delivery-receipt.js tells it ({ taken, how } or { taken: false,
        reason }), for one who hands on a message to say so. */
-    send(id, text, extra) {
+    send(id, text, extra, how) {
       const e = entries.get(id);
       if (!e) throw new Error('the conversation is not open in this window');
       const conv = e.conversation;
-      const got = receive(conv, () => (extra && Object.keys(extra).length ? conv.send(text, extra) : conv.send(text)),
+      /* `how` ({ op }) for a conversation that keeps its sends (conversation host): a message sent again under its id. */
+      const kept = how && conv.keepsSends === true;
+      const got = receive(conv, () => (kept ? conv.send(text, extra || {}, how) : extra && Object.keys(extra).length ? conv.send(text, extra) : conv.send(text)),
         { engine: String(conv.engine || ''), text, log: (l) => log(`send to ${id}: ${l}`) });
       e.receipts.add(got);
       got.done.then((r) => {

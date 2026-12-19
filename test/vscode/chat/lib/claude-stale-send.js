@@ -16,8 +16,9 @@
  *   CS2  a turn schedules the prompt;
  *   CS3  another process adds a turn, which the page shows;
  *   CS4  the next message is answered by a new program, though the old one has a prompt scheduled;
- *   CS5  with the program in a turn of its own that a prompt began, a message waits for that turn: its row says Queued,
- *        a line over it says what it waits for, and Switch now stops the old program and has a new one answer;
+ *   CS5  with the program at work of its own as another process adds a turn (a message another conversation sent it,
+ *        which it said it started on), a message waits for that work's turn: its row says Queued, a line over it says
+ *        what it waits for, and Switch now stops the old program and has a new one answer;
  *   CS6  with the conversation open in another process (Claude Code's panel, as its session record says), a message
  *        waits, and the line says why and what to do; the row and the line are still there after the tab is closed
  *        and opened again and after the window reloads, and once that process lets the conversation go the message is
@@ -143,15 +144,18 @@ async function run(t) {
       return;
     }
 
-    // CS5.
-    const fire = path.join(marks, 'fire'), release = path.join(marks, 'release');
-    await say(`[turn:claude-stale-loop] fire=${fire} release=${release}`);
+    // CS5. Another conversation's message reaches the new program, which says it started on it (work of its own)
+    //      before another process adds a turn; then that work's turn shows, and a message sent waits for it.
+    const opening = path.join(marks, 'open'), turn = path.join(marks, 'turn'), release = path.join(marks, 'release');
+    await say(`[turn:claude-stale-loop] open=${opening} turn=${turn} release=${release}`);
     check(!!await until(async () => { const s = await state(); return s && s.status === 'idle' && (s.log.match(new RegExp(LOOP.closing, 'g')) || []).length >= 2 ? s : null; }, 30000, 300),
       'claude-stale-send: the new program schedules the prompt again', await state());
+    fs.writeFileSync(opening, '1');
+    await sleep(1000);
     check(!!await otherTurn('two'), 'claude-stale-send: a second turn of another process shows', await state());
     const before5 = programs(id);
-    fs.writeFileSync(fire, '1');
-    check(!!await until(async () => { const s = await state(); return s && s.log.includes(LOOP.fired) ? s : null; }, 15000, 200), 'claude-stale-send: the program begins a turn of its own as its prompt fires', await state());
+    fs.writeFileSync(turn, '1');
+    check(!!await until(async () => { const s = await state(); return s && s.log.includes(LOOP.fired) ? s : null; }, 15000, 200), 'claude-stale-send: the program\'s turn of its own shows, for the other conversation\'s message', await state());
     await say('Say the single word staletwo');
     const waits = await until(async () => { const s = await state(); return s && s.queued.some((q) => q.includes('staletwo')) && /turn/i.test(s.wait) && s.switchNow ? s : null; }, 15000, 300);
     check(!!waits, 'claude-stale-send: the message waits, Queued, under a line that says it waits for the turn the program runs, with Switch now', await state());

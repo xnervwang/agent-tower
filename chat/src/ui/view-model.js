@@ -35,6 +35,10 @@
  *                     messages the conversation can now take back (takeBack()), and whether sendNow() works now;
  *                     head().heldActions carries them as { ids, sendNow }, or null while none can be
  *
+ * Why the messages the agent holds wait to be written at all (a sendWait event, src/engines/contract.js): head().sendWait
+ * is { reason: 'stale' | 'elsewhere', waitsFor, canSwitch, where } until one with no reason clears it; the page draws it as
+ * a line over the held rows.
+ *
  * A message sent while a turn runs that the agent holds for a turn to take up (a userMessage with `held` and its
  * `messageId`, src/contracts.js) is no item: head().held lists them in the order sent, [{ messageId, text, typed, at,
  * attachments?, supervisor?, sender? }], `typed` false for a supervisor's or another conversation's message, and the
@@ -257,6 +261,7 @@ function initialState() {
     /* The messages the agent holds for a turn to take up (userMessage `held`), and what can be done to them. */
     held: [],
     heldActions: null,
+    sendWait: null,
     retry: null,
     lastAt: 0,
     compaction: null,
@@ -3276,6 +3281,13 @@ function reduce(s, ev, now) {
       return replace({ ...s, sending: s.sending.filter((x) => x.id !== w.id) }, w.id, { sending: false, hidden: true });
     }
 
+    case 'sendWait': {
+      const reason = ev.reason === 'stale' || ev.reason === 'elsewhere' ? ev.reason : '';
+      if (!reason) return s.sendWait ? { ...s, sendWait: null } : s;
+      return { ...s, sendWait: { reason, waitsFor: ['turn', 'answer'].includes(ev.waitsFor) ? ev.waitsFor : '', canSwitch: ev.canSwitch === true,
+        where: oneLine(String(ev.where || ''), 120) } };
+    }
+
     case 'ui.heldActions': {
       const ids = (Array.isArray(ev.messageIds) ? ev.messageIds : []).filter((x) => typeof x === 'string' && x).map((x) => x.slice(0, 200)).slice(0, MAX_HELD);
       return { ...s, heldActions: ids.length ? { ids, sendNow: ev.sendNow === true } : null };
@@ -3516,6 +3528,7 @@ function head(s) {
     agentQueue: s.agentQueue || null,
     held: (s.held || []).map(({ full, ...row }) => row),
     heldActions: s.heldActions || null,
+    sendWait: s.sendWait || null,
     retry: s.retry,
     turnStartedAt: s.turn ? s.turn.startedAt : sentAt,
     thinkingTokens: s.turn && s.thinkingTokens != null ? s.thinkingTokens : null,

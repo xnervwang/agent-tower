@@ -128,7 +128,8 @@
  * engineEvent { engine, name, args } when one of an engine's remoteEvents fires,
  * closed { key, epoch }, sessionsChanged { sessionId? }, meta (metaOf()), stopping { byUser, handoff },
  * accountChanged { engine } when that engine's onDidChangeAccountInfo fires, windowAction { id, name, args },
- * taken { key, op } to the window whose send this host took, before its answer.
+ * taken { key, op } to the window whose send this host took, before its answer; received { key, op } to the window
+ * whose send reached the host, at once, whatever becomes of it (the hello's capabilities name 'received').
  *
  * `snap` is what a window reads of a conversation without waiting: { title, status, waitingTool, waitingKind,
  * waitingInput, lastUserAt, lastReplyAt, cwd, engine, model, options, commands, attachments }.
@@ -284,7 +285,7 @@ function createHost(deps) {
   const inst = instanceDirs(d, instanceId);
   const self = { instanceId, pid: process.pid, version: String(deps.version || ''), protocol: PROTOCOLS.max, build: String(deps.build || ''),
     installed: Number(deps.installed) || 0 };
-  const capabilities = Array.isArray(deps.capabilities) ? deps.capabilities.slice() : ['yield'];
+  const capabilities = Array.isArray(deps.capabilities) ? deps.capabilities.slice() : ['yield', 'received'];
   const withEnv = typeof deps.withEnv === 'function' ? deps.withEnv : (env, fn) => fn();
   const leases = createLeases({ dir: d.leases, self, now });
   const journal = createJournal({ dir: d.conversations, log, maxBytes: deps.journalBytes > 0 ? deps.journalBytes : undefined });
@@ -1105,6 +1106,8 @@ function createHost(deps) {
     send(p, c) {
       const rec = recordOrThrow(p && p.key);
       const op = typeof p.op === 'string' && p.op ? p.op : '';
+      /* Said before anything else, so that the window knows the message is here and no longer its own to keep. */
+      if (c && op) send(c, { method: 'received', params: { key: rec.key, op } });
       if (op && rec.ops.has(op)) { log(`${rec.key}: message ${op} came again from a window; it has the answer of the first`); return rec.ops.get(op); }
       /* A message an earlier host took: answered with the end of the turn that runs, if one does, not sent again; with
          none, `taken` says it was taken. */

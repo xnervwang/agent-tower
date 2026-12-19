@@ -410,6 +410,10 @@ function start(context, log, gate, channel, core) {
     host: inHost,
     options: () => ({
       log,
+      /* A conversation of the conversation host let go of here (its tab closed) while messages from it were on their
+         way: kept with the messages a closed window kept (src/host/unsent.js), which its next page sends again. Read when
+         the backend is first used, after `unsent` below is made. */
+      keepUnsent: (id, items) => unsent.keep(id, items),
       engines: {
         opencode: { ...engineContext('opencode', 'OpenCode'), opencode: () => ({ ...plan.launch(settings.options()), root: paths.root(), log }) },
         claude: { ...engineContext('claude', 'Claude Code'), claudeSettings: () => claudeSettings(vscode, context.globalState), onDidChangeSettings: (fn) => onDidChangeClaudeSettings(vscode, fn) },
@@ -627,7 +631,7 @@ function start(context, log, gate, channel, core) {
        temporary one does not (outlivesPage). */
     goesOn: (id) => outlivesPage(id),
     keepInterrupted: (id) => interrupted.save(id),
-    keepUnsent: (id, items) => unsent.save(id, items),
+    keepUnsent: (id, items) => unsent.keep(id, items),
     makeConversation: async ({ id }) => {
       openingStages.set(id, backend.usesHost ? "the conversation host's answer" : 'its agent');
       if (holdFile) await testHold();
@@ -1009,17 +1013,17 @@ function start(context, log, gate, channel, core) {
   }));
   const foldLines = () => vscode.workspace.getConfiguration(brand.prefix).get('foldedMessageLines');
   /* Returns what manager.send() does: whether the conversation took the message. */
-  const deliverHere = (id, text, extra) => {
+  const deliverHere = (id, text, extra, how) => {
     const e = manager.get(id);
     if (e) for (const c of chats) if (!c.disposed && c.conversation === e.conversation) c.delivered(text);
-    return manager.send(id, text, extra);
+    return how ? manager.send(id, text, extra, how) : manager.send(id, text, extra);
   };
   /* Sends the messages a closed window kept (src/host/unsent.js) in their order: the first starts a turn and the rest
      queue behind it, as they did in that window. */
   const resendUnsent = (id, items) => {
     log(`sending ${items.length} message(s) kept for ${id}`);
     for (const m of items) {
-      try { deliverHere(id, m.text, m.extra); } catch (e) { log(`sending a queued message to ${id} failed: ${(e && e.message) || e}`); }
+      try { deliverHere(id, m.text, m.extra, m.op ? { op: m.op } : undefined); } catch (e) { log(`sending a queued message to ${id} failed: ${(e && e.message) || e}`); }
     }
   };
   /* A message sent from the history page of a conversation the Agent Tower background process had, which that process

@@ -12,7 +12,12 @@
  * KEEP_MS are not sent: a reload reopens a conversation within seconds, and a message from long ago may not fit what
  * the conversation is doing by then.
  *
- *   <store>/<id>.json   { format: 1, at, items: [{ text, extra }] }   extra as conversation.send takes it
+ *   <store>/<id>.json   { format: 1, at, items: [{ text, extra, op? }] }   extra as conversation.send takes it; `op`, the
+ *                       operation id a message to the conversation host went under, by which the host sends it once
+ *                       however often a window sends it again (src/agent-host/remote.js)
+ *
+ * A conversation in the conversation host keeps here, as its tab closes or the window reloads, the messages no host has
+ * said it has yet (keep()), with their ids.
  */
 const fs = require('fs');
 const path = require('path');
@@ -29,6 +34,9 @@ const KEEP_MS = 10 * 60 * 1000;
  *   keepMs     optional, for tests
  *   log(line)  optional
  */
+/* An item as it is kept and given back. */
+const item = (m) => ({ text: m.text, extra: m.extra && typeof m.extra === 'object' ? m.extra : {}, ...(typeof m.op === 'string' && /^[0-9a-f]{8,64}$/.test(m.op) ? { op: m.op } : {}) });
+
 function createUnsent(deps) {
   const now = deps.now || Date.now;
   const keepMs = deps.keepMs || KEEP_MS;
@@ -45,7 +53,7 @@ function createUnsent(deps) {
       if (!target || !list.length) return;
       try {
         fs.mkdirSync(deps.store(), { recursive: true });
-        writeAtomic(target, JSON.stringify({ format: FORMAT, at: now(), items: list.map((m) => ({ text: m.text, extra: m.extra && typeof m.extra === 'object' ? m.extra : {} })) }), 0o600);
+        writeAtomic(target, JSON.stringify({ format: FORMAT, at: now(), items: list.map(item) }), 0o600);
       } catch (e) { log(`keeping the unsent messages of ${id} failed: ${(e && e.message) || e}`); }
     },
     has(id) {
@@ -65,7 +73,16 @@ function createUnsent(deps) {
         if (items.length) log(`not sending ${items.length} message(s) ${id} had queued when a window closed ${Math.round((now() - Number(body.at)) / 60000)} minutes ago`);
         return [];
       }
-      return items.map((m) => ({ text: m.text, extra: m.extra && typeof m.extra === 'object' ? m.extra : {} }));
+      return items.map(item);
+    },
+    /* Adds `items` to the messages kept for `id`, one of each operation id, the later in its place. */
+    keep(id, items) {
+      const target = file(id);
+      const body = target ? read(target) : null;
+      const had = fresh(body) ? body.items.filter((m) => m && typeof m.text === 'string') : [];
+      const add = (Array.isArray(items) ? items : []).filter((m) => m && typeof m.text === 'string');
+      const ops = new Set(add.map((m) => m.op).filter(Boolean));
+      this.save(id, [...had.filter((m) => !m.op || !ops.has(m.op)), ...add]);
     },
     /* For a deleted conversation. */
     forget(id) { const target = file(id); if (!target) return; try { fs.unlinkSync(target); } catch (_) { /* already gone */ } },

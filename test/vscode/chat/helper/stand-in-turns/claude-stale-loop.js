@@ -9,16 +9,17 @@
  * schedules a recurring prompt kept only by its session, as a supervisor's /loop does, and ends its turn, so that the
  * program's pending list is never empty. The result is what Claude Code 2.1.351 gives CronCreate.
  *
- * With `fire=<file> release=<file>` in the words, the program later starts a turn of its own once the first file
- * exists, as when that prompt fires (command_lifecycle started with wakeup_source schedule_wakeup), says one line, and
- * ends that turn only once the second file exists. The ids and words are made up.
+ * With `open=<file> turn=<file> release=<file>` in the words, a message another conversation sends the program straight
+ * to its inbox later has it begin work of its own: once the first file exists it says it started on that message
+ * (command_lifecycle started, with no wakeup_source); once the second exists the turn shows (init, the message and one
+ * line); once the third exists the turn ends. The ids and words are made up.
  */
 const fs = require('fs');
 
 const LOOP = Object.freeze({
   id: 'sl-loop', prompt: 'Look at the build queue', cron: '*/30 * * * *',
   opening: 'I will check the build queue every half hour.', closing: 'The check is scheduled.',
-  fired: 'Checking the build queue now.', done: 'The build queue is empty.',
+  peer: 'From another conversation: is the build queue empty?', fired: 'Checking the build queue now.', done: 'The build queue is empty.',
 });
 
 const waitFor = (file) => new Promise((resolve) => {
@@ -34,15 +35,20 @@ async function play(ctx, words) {
     { id: LOOP.id, humanSchedule: 'Every 30 minutes', recurring: true, durable: false, nextFireAt: at, maxAgeMs: 30 * 86400000 });
   ctx.answer([{ type: 'text', text: LOOP.closing }], 'end_turn');
   ctx.end(LOOP.closing);
-  const fire = /\bfire=(\S+)/.exec(String(words || ''));
+  const opened = /\bopen=(\S+)/.exec(String(words || ''));
+  const turn = /\bturn=(\S+)/.exec(String(words || ''));
   const release = /\brelease=(\S+)/.exec(String(words || ''));
-  if (!fire || !release) return;
-  /* The prompt firing later, in a turn the program begins by itself. */
+  if (!opened || !turn || !release) return;
+  /* The message from another conversation, in a turn the program begins by itself. */
   (async () => {
-    await waitFor(fire[1]);
+    await waitFor(opened[1]);
     const command = `00000000-0000-4000-a000-${String(Date.now()).slice(-12).padStart(12, '0')}`;
-    ctx.out({ type: 'command_lifecycle', command_uuid: command, state: 'started', wakeup_source: 'schedule_wakeup', ...ctx.base() });
+    ctx.out({ type: 'command_lifecycle', command_uuid: command, state: 'started', ...ctx.base() });
+    await waitFor(turn[1]);
     ctx.out({ type: 'system', subtype: 'init', model: ctx.model, permissionMode: 'default', tools: ['Bash', 'Read', 'Agent'], cwd: ctx.cwd, ...ctx.base() });
+    const message = { role: 'user', content: LOOP.peer };
+    ctx.out({ type: 'user', message, parent_tool_use_id: null, ...ctx.base(), uuid: command, isReplay: true });
+    ctx.keep({ type: 'user', uuid: command, message });
     ctx.answer([{ type: 'text', text: LOOP.fired }], 'end_turn');
     await waitFor(release[1]);
     ctx.answer([{ type: 'text', text: LOOP.done }], 'end_turn');
