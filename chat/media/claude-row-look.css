@@ -14,9 +14,9 @@
    the panel counts its own. While the rail can show (agentTower.chat.conversationNavigation) the right side keeps at
    least the rail's room: its 27px and 8px beside the scrollbar, so that no line runs under the rail; in a page wider
    than the column by 70px and twice the scrollbar the margin is wider than that. A page 400px wide or narrower keeps
-   no room for it (below). The rail stands at the scrollbar's left, so that it covers no part of the scrollbar's
-   thumb. An open request is as wide as the message box: wider than the log's column by what the rail's room takes
-   past the margin, with the rail over it or hidden (below). */
+   no room for it while the list of your messages is closed (below). The rail stands at the scrollbar's left, so that
+   it covers no part of the scrollbar's thumb. An open request is as wide as the message box: wider than the log's
+   column by what the rail's room takes past the margin, with the rail over it or hidden (below). */
 body:not([data-agent="Codex"]) {
   --chat-edge: 16px;
   --rail-room: calc(35px + var(--sb, 0px));
@@ -50,9 +50,12 @@ body:not([data-agent="Codex"])[data-off~="conversationNavigation"] {
    covers no words: while rail-peek.js has rail-peek on it (the log scrolled by the wheel or the keyboard and a moment
    after, the pointer over the scrollbar or where the rail stands), while one of its buttons has the keyboard's focus
    and while the list of your messages it opens is open. Hidden, it takes no clicks, so a click on the words under it
-   reaches them; it fades out, and shows at once. */
+   reaches them; it fades out, and shows at once. While the list is open the rail is drawn for as long as the list
+   stays, so the page keeps the rail's room then, as a wider page does: the log's column, the pinned message and the
+   find bar end 8px short of the rail, and it covers none of their words. With the list closed the column is the
+   panel's again. */
 @media (max-width: 400px) {
-  body:not([data-agent="Codex"]) {
+  body:not([data-agent="Codex"]):not(.outline-open) {
     --rail-room: 0px;
   }
   body:not([data-agent="Codex"]) #rail:not(.rail-peek, :focus-within, :has(> #navBtn[aria-pressed="true"])) {
