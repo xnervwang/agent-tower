@@ -639,9 +639,17 @@
      missed meanwhile (`missed`) is fitted on its return, before that frame is drawn. */
   const outOfPage = () => !!document.body && document.body.dataset.agent === 'Codex' && composer.getClientRects().length === 0;
   let missed = false;
+  /* Whether the row waits for the next animation frame to be fitted to a width only the box took (the box's observer,
+     below). A change to its parts or the page's looks meanwhile waits for that fitting rather than fitting the row at
+     once: such a change is mostly made in the same round of the observers, as pick-room.js sets the mode picker's room
+     in its own observer when the box squeezes the picker, and fitted there, the row would change the box's height after
+     the bottom bar's and the log's observers were told of them for the frame. The fitting comes before the next frame
+     is drawn, as the change's own would. */
+  let boxWait = false;
   /* Fits the row starting with the pill off the model's line, then, on a Codex page in the narrow box, raises the pill
      where that line has room for it. */
   function fitRow() {
+    boxWait = false;
     if (outOfPage()) { queued = false; missed = true; return; }
     missed = false;
     const box = !!map && narrow();
@@ -673,8 +681,10 @@
   /* The row is fitted at once, in the microtask after its parts or the page's looks changed (the mutation observers'),
      so the first frame with the change already has the row fitted to it. A fitting put off to an animation frame comes
      a frame late when the change itself is made in an animation frame, as chat.js shows the sub-agent filter: for that
-     frame the send button would be off its line or the row a line too many. */
+     frame the send button would be off its line or the row a line too many. While the row waits for a width only the
+     box took (boxWait), the change is fitted with it on the next animation frame. */
   const now = () => {
+    if (boxWait) { later(); return; }
     watchParts();
     F.fits = (F.fits || 0) + 1;
     fitRow();
@@ -693,14 +703,15 @@
        here, before that frame is drawn: the box's new height, and the bottom bar's and the log's under it (chat.js
        keeps the log at its end by them), lie deeper than the root and still reach their observers in this frame. If
        only the box took a new width, the row is fitted on the next animation frame: fitted here, it would resize the
-       bottom bar and the log after their observers had been told of them for this frame. A change the row missed while
+       bottom bar and the log after their observers had been told of them for this frame, and a change made to its parts
+       in this round waits for that fitting too (boxWait). A change the row missed while
        the box was out of the page is fitted here at once. */
     const root = document.documentElement;
     const widths = new ResizeObserver((seen) => {
       if (outOfPage() || (composer.clientWidth === width && !missed)) return;
       width = composer.clientWidth;
       if (missed) now();
-      else if (width !== fittedAt) { if (seen.some((e) => e.target === root)) now(); else later(); }
+      else if (width !== fittedAt) { if (seen.some((e) => e.target === root)) now(); else { boxWait = true; later(); } }
     });
     widths.observe(composer);
     widths.observe(root);

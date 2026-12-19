@@ -15,9 +15,9 @@
  * the page keeping its width, as a part beside the box taking room does: the box's ResizeObserver does not fit the row
  * itself (fitted there, it would resize the bottom bar and the log after their observers were told of them for the
  * frame, and the browser would report "ResizeObserver loop completed with undelivered notifications"), and the row is
- * fitted two frames on to what a fitting from scratch gives at that width. The loops the page reports meanwhile are
- * printed, not checked: the mode picker setting its room in its own observer has the row fitted in that round through
- * the row's mutation observer (pick-room.js), which this step does not judge.
+ * fitted two frames on to what a fitting from scratch gives at that width. The page reports no such loop meanwhile: the
+ * mode picker, squeezed with the box, sets its room in its own observer in that round (pick-room.js), and the row's
+ * mutation observer leaves that change to the same fitting on the next frame.
  *
  *   Codex      the stand-in app-server (test/fake-codex-app-server.js with the turns of lib/cx-composer-steady.js), after
  *              a first turn
@@ -274,6 +274,7 @@ async function watch(t, o) {
   check(narrowed && runs.every((r) => !r.byBox), `${who}: the box's ResizeObserver does not fit the row itself for a width only the box took`, runs);
   check(narrowed && runs.every((r) => r.later && r.got === r.fresh), `${who}: two frames on, the row is fitted to the box's width, as a fitting from scratch fits it`, runs);
   console.log(`  note  ${who}: with only the box made narrower, the page reported ${alone && alone.loops ? alone.loops.length : '?'} ResizeObserver loop(s); fitted in the observers' round after ${runs.map((r) => (r.inObserver ? r.first || '?' : '-')).join(', ')}`);
+  check(narrowed && Array.isArray(alone.loops) && alone.loops.length === 0, `${who}: with only the box made narrower, the page reports no "ResizeObserver loop completed with undelivered notifications"`, alone && alone.loops);
   const part = kit.EDITOR;
   if (o.look === 'dark') {
     if (o.agent === 'Codex') await shot('narrow-row-frames-01-codex-dark', { features: ['narrow-row-frames'], part,
