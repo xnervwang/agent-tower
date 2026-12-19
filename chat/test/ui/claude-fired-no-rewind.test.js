@@ -53,7 +53,7 @@ const SUP = { text: 'Run the checks again', supervisor: { name: 'Supervisor' } }
 
 test('on a Claude Code page a scheduled prompt has no Fork or rewind button and an empty menu', () => {
   const [mine, fired, bare] = page('Claude Code', [MINE, FIRED, BARE]);
-  assert.equal(mine.menu, true, 'a message you typed keeps it');
+  assert.equal(mine.menu, true, 'a typed message keeps its menu button');
   assert.deepEqual([fired.menu, fired.acts], [false, []]);
   assert.deepEqual([bare.menu, bare.acts], [false, []]);
 });
