@@ -874,5 +874,9 @@ async function run(t, step) {
   else await t.shot('cc-compare-wide-last', last);
 }
 
-module.exports = { run, prepare, writeWrapper, rewriteWrapper, makeCorpus, wanted, official, plan, join, panelTrust, STEPS, STATES: STATE_NAMES, THEMES, PLACES, OFFICIAL,
+/* The steps of Undo and Redo from the Edit menu and the Command Palette that also try them in Claude Code's own panel. */
+const UNDO_STEPS = Object.freeze(['menu-undo-official', 'menu-undo-probe']);
+const wantedAll = (picked) => wanted(picked) || (!!picked && UNDO_STEPS.some((s) => picked.has(s)));
+
+module.exports = { run, prepare, writeWrapper, rewriteWrapper, makeCorpus, wanted: wantedAll, official, plan, join, panelTrust, STEPS, STATES: STATE_NAMES, THEMES, PLACES, OFFICIAL,
   internals: { layout, fit, sideWidth, frameIn, shown, open, send, picture, finish, inTheme, keepWhy, regionOf, pictureRegion, outerBox, PLACES, THEMES, QUEUED } };

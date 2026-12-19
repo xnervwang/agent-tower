@@ -858,6 +858,10 @@ function start(context, log, gate, channel, core) {
   writeZone(timeZone);
 
   const chats = new Set();
+  /* Undo and Redo from VS Code's Edit menu and the Command Palette, while a chat tab is in front, go to the page that
+     has the focus, which VS Code would give the tab's own history instead (src/host/menu-undo.js). */
+  const menuUndo = require('./src/host/menu-undo').create({ vscode, viewType: ap.VIEW_TYPE, log });
+  subs.push(menuUndo);
   /* Once the work plan lists other hooks waiting for trust, the open Codex pages read Review hooks again, but for those
      with a message waiting for the first pass (src/host/codex-hooks.js followPlan). */
   subs.push(require('./src/host/codex-hooks').followPlan(codexPlan, () => chats,
@@ -1375,6 +1379,8 @@ function start(context, log, gate, channel, core) {
     /* Every chat page asks over its message box which features may add to the agent's context, once the first message
        sent from any chat page of the window puts the ask up (src/host/token-ask.js, src/token-choice.js pageAsk). */
     panel.onDidDispose(require('./src/host/token-ask').page(core && core.tokenAsk, { post: (m) => chat.post(m), webview: panel.webview, raises: () => tokenAskOn }));
+    /* The menus' Undo and Redo are carried out on the page the focus is in (src/host/menu-undo.js). */
+    panel.onDidDispose(menuUndo.page({ post: (m) => chat.post(m), panel }));
     /* What a rewind can take back, which the page's offers follow (Rewind code to here and the like). */
     if (backend.canRewind(entry.id)) backend.rewindModes(entry.id).then((modes) => { if (!chat.disposed) chat.setRewindModes(modes); }, () => {});
     /* A Codex page has the rows while its list is closed too: its header's Recent chats counts the conversations in
