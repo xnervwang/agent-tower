@@ -324,7 +324,7 @@ Use Up and Down to move between models. When you highlight the model in use, Lef
 
 ### Remembered model and effort
 
-With `agentTower.chat.rememberModelPerConversation` on (the default), each conversation reopens with the model you chose for it. If you turn the setting off, Claude Code saves the model you choose as the default in its user settings.
+When you pick a model from a Claude Code conversation's model list (which you can open by typing `/model` alone), Agent Tower saves it as `model` in Claude Code's user settings, as Claude Code's own panel does. New Claude Code conversations start with the model saved in `settings.json` in the conversation channel's Claude Code folder (`~/.claude` or the folder named by `CLAUDE_CONFIG_DIR`). Picking Default removes `model` from that file; if Claude Code refuses your model choice, Agent Tower restores the file to its previous state. With `agentTower.chat.rememberModelPerConversation` on (the default), each conversation keeps the model you picked in it and reopens with that model even after you pick a different one in another conversation. With the setting off, the conversation reopens with the model in Claude Code's user settings.
 
 `agentTower.chat.rememberEffortPerConversation`, also on by default, does the same for the effort level. When this setting is off, any effort level you choose except **Max** becomes Claude Code's saved default.
 
@@ -332,7 +332,7 @@ Configure both options in your VS Code user settings. Each value applies to all 
 
 If `claude` gets `CLAUDE_CODE_EFFORT_LEVEL` from the environment, the channel's environment or `env` in a Claude Code settings file, it uses that effort for every turn. The model list shows only that level, with a label such as `Low (CLAUDE_CODE_EFFORT_LEVEL)`. The page doesn't send or save your effort selection. Hover over the model pill or the effort to see which variable sets the level. Remove the variable to choose an effort level on the page.
 
-To choose the model for new conversations, enter `claude/<model>` as the value of `agentTower.chat.model`. You can also set it with **Choose Model for New Conversations**, which lists models from all agents.
+To choose the model for new conversations, set `agentTower.chat.model` to `claude/<model>`. When this setting names a Claude Code model, new Claude Code conversations start with it instead of the model in Claude Code's user settings. You can also set `agentTower.chat.model` with **Choose Model for New Conversations**, which lists models from all agents.
 
 ## Context usage
 
@@ -608,7 +608,7 @@ These settings apply only to Claude Code conversations. For the full list, see [
 | `agentTower.chat.claude.disableLoginPrompt` | `false` | Never shows the card that asks you to sign in. Not set, the Claude Code extension's `claudeCode.disableLoginPrompt` is used |
 | `agentTower.chat.claude.usePythonEnvironment` | `true` | Starts `claude` in the virtual or Conda environment the Python extension selected for the folder: [The claude program](#the-claude-program) |
 | `agentTower.chat.claude.detachedEndNotices` | `true` | Tells a conversation when work it left running ends or waits for an answer. Used in the Custom token mode; the All features mode sends the notices: [Background work](#background-work) |
-| `agentTower.chat.rememberModelPerConversation` | `true` | Keeps a model you pick with its conversation. Off, the pick becomes Claude Code's default model |
+| `agentTower.chat.rememberModelPerConversation` | `true` | Keeps a model you pick with its conversation. Either way, the pick becomes Claude Code's default model |
 | `agentTower.chat.rememberEffortPerConversation` | `true` | Keeps an effort you pick with its conversation. Off, the pick becomes Claude Code's default effort, except Max |
 | `agentTower.chat.hideOnboarding` | `false` | Hides Learn Claude Code on a new conversation's page |
 | `agentTower.chat.promptSuggestions` | `true` | Shows the message Claude Code expects you to send next in the empty message box |

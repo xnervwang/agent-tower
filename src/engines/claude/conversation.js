@@ -722,6 +722,7 @@ function homeShown(folder, { home = os.homedir(), platform = process.platform, r
  *   onApplied(a)     optional: hears { model, effort } the first time the program says what it applies
  *   onModelCommand(name, typed)   optional: after a `/model` message the user sent, hears the model the conversation
  *                    is on and the name the user typed for it ('' when the program did not say)
+ *   onPickUndone()   optional: hears that the program undid the last model picked (its model-pick-undone notice)
  *   onMode(mode)     optional: hears a permission mode the program switched to by itself (a plan accepted, plan mode
  *                    entered)
  *   onWorkStopped(id, work, pid)   optional: after handOver(), hears the background work that ended with the process
@@ -901,6 +902,7 @@ function createConversation(opts) {
     const say = (level, text) => { if (text) emit({ type: 'notify', level, text, id: n.id || `${n.key}:${now()}` }); };
     if (n.key === notes.NOTICE_KEYS.pickUndone) {
       if (!picking) { model = undoTo === null ? '' : undoTo; undoTo = null; ranOn = ''; mapper.switchedTo(model); }
+      try { if (typeof opts.onPickUndone === 'function') opts.onPickUndone(); } catch (_) { /* the engine's own */ }
       readApplied().then(() => { readWindow(); emit({ type: 'options', options: conv.options() }); });
       say('error', n.text);
     } else if (n.key === notes.NOTICE_KEYS.fastOff) {

@@ -1890,7 +1890,7 @@
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "When on (the default), a model you pick in a Claude Code conversation is kept for that conversation and used when it opens again. When off, the pick is saved as Claude Code's default model in its user settings instead, as Claude Code's own panel does. Set it in your user settings: one value applies to every VS Code window on this machine and to the conversations that run in the background."
+          "markdownDescription": "Whether this setting is on or off, picking a model in a Claude Code conversation saves it in Claude Code's user settings as the default for new conversations, as Claude Code's own panel does. With the setting on (the default), the conversation also keeps your choice and uses it when you reopen it. With the setting off, the conversation reopens with Claude Code's default model. Set it in your user settings: one value applies to every VS Code window on this machine and to the conversations that run in the background."
         },
         "agentTower.chat.rememberEffortPerConversation": {
           "type": "boolean",
