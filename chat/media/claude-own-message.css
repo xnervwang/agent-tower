@@ -236,9 +236,17 @@ body[data-agent] .msg.user > .user-actions {
   top: calc(0.75em - 4px);
   right: 6px;
 }
+/* While the list of your messages is open over the log's right side, it is at the box's left, where the first line
+   keeps it room (claude-user-marks.css). On another conversation's message it is in the room left of the box, under
+   the sender's round mark: as far below the box's top as it is below a box of yours, so that it covers neither the
+   mark nor the sender's name over the words. (A Codex page's row is under the box, codex-messages.css.) */
 body.outline-open[data-agent] .msg.user > .user-actions {
   right: auto;
   left: 6px;
+}
+body.outline-open[data-agent] .msg.user.peer > .user-actions {
+  top: calc(23px + 0.75em - 4px);
+  left: 3px;
 }
 /* While Edit message's box is open in place of your message (chat.js openEdit), the buttons that show when the pointer
    is over the message are removed and their row takes no room, as Codex's panel then shows only Cancel and Send; the

@@ -202,6 +202,18 @@ test("the first line of your words keeps 20px free at its right for Fork or rewi
     'content: ""; float: right; width: 20px; height: 1lh; height: calc(var(--vscode-chat-font-size, 13px) + 11px);', 'as high as a chip beside the attachments');
 });
 
+test('with the list of your messages open, that room is at the first line\'s left, where the button then is, the time and the words after it', () => {
+  const OPEN = 'body.outline-open:not([data-agent="Codex"]) .msg.user:not(.peer) .user-box';
+  for (const sel of [`${OPEN} > .user-att[hidden] + .fold > .fold-clip::before`, `${OPEN} > .user-att:not([hidden])::before`]) {
+    assert.strictEqual(decls(sel).replace(/\s+/g, ' ').trim(), 'float: left;', sel);
+    /* After the rules it overrides, and as specific as they are with the list's class on the body. */
+    assert.ok(CSS.indexOf(sel) > CSS.indexOf(sel.replace('body.outline-open:not', 'body:not')), `${sel} comes after the room at the right`);
+  }
+  /* The time floats at the first line's left too (chat.css .msg.user .meta), after the room, which comes first in the
+     box (::before). */
+  assert.match(fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8'), /\n\.msg\.user \.meta \{\n {2}float: left;/);
+});
+
 test('the fences take no room and the language is at the top right in the quiet ink', () => {
   assert.match(decls(`${B} .user-code-mark`), /font-size: 0;\n {2}line-height: 0;\n {2}tab-size: 0;/);
   for (const sel of [`${B} .user-code-block > .user-code-mark`, `${B} .user-code-lang`]) assert.match(decls(sel), /float: right;\n {2}white-space: pre;/, sel);

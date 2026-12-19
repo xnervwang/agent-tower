@@ -77,6 +77,18 @@ test('Fork or rewind is a 24px square inside the box, 6px from its right, with a
   assert.strictEqual(rule(`${P} .msg-actions-icon`), 'width: 16px; height: 16px;');
 });
 
+test('with the list of your messages open it is 6px from the box\'s left, and on another conversation\'s message in the room left of its box, under the sender\'s mark', () => {
+  assert.strictEqual(rule('body.outline-open[data-agent] .msg.user > .user-actions'), 'right: auto; left: 6px;');
+  /* The sender's line over the box is 23px high and the mark 22px (chat.css #log .msg.user.peer > .meta, > .peer-mark),
+     in a room 30px wide (#log .msg.user.peer): the button, as far under the box's top as on a box of yours, is under the
+     mark and left of the box. */
+  assert.strictEqual(rule('body.outline-open[data-agent] .msg.user.peer > .user-actions'), 'top: calc(23px + 0.75em - 4px); left: 3px;');
+  const chat = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+  assert.match(chat, /\n#log \.msg\.user\.peer \{\n {2}padding-left: 30px;\n\}/, 'the room left of the box');
+  assert.match(chat, /\n#log \.msg\.user\.peer > \.peer-mark \{\n {2}position: absolute;\n {2}left: 0;\n {2}top: 0;\n {2}width: 22px;\n {2}height: 22px;/, 'the mark at its top');
+  assert.match(chat, /\n#log \.msg\.user\.peer > \.meta \{[^}]*\n {2}margin: 2px 0 3px;\n {2}line-height: 18px;\n\}/, 'the sender\'s line, 23px high');
+});
+
 test('while Edit message\'s box is open in your message, the buttons that show under the pointer are hidden on every page, and come back once it closes', () => {
   assert.strictEqual(rule(`${P} .msg.user:has(> .edit-box) > .user-actions`), 'display: none;', 'the row takes no room, as Codex\'s panel shows only Cancel and Send then');
   /* The rule keys on where the page puts the box: right after the message's own box, inside the message, and taken out
