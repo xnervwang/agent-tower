@@ -3063,9 +3063,14 @@ function start(context, log, gate, channel, core) {
     return { engine: String(engine), title: plainTitle(restoredTitleOf(id) || '') };
   };
   /* A restored tab of a conversation with a reply nobody here has seen carries the envelope after its title until it
-     is clicked, as the Claude Code panel's does; its page, once built, names it from then on. */
+     is clicked, as the Claude Code panel's does, and one of a temporary conversation the hourglass before it, as its
+     page draws it; its page, once built, names it from then on. */
   const unseenHere = (id) => { try { const s = manager.snapshot(id); return !!(s && s.unseen) || unseenRecord.has(id) || unreadMarks.has(id); } catch (_) { return false; } };
-  const restoredName = (id, t) => { const n = ap.tabName(t); return n && unseenHere(id) ? marks.withEnvelope(n, true, envelope.envelope(vscode)) : n; };
+  const restoredName = (id, t) => {
+    const n = ap.tabName(t);
+    const dressed = n && temporaries.is(id) ? marks.withTemporary(n) : n;
+    return dressed && unseenHere(id) ? marks.withEnvelope(dressed, true, envelope.envelope(vscode)) : dressed;
+  };
   const restoredNames = createRestoredNames({ vscode, isChatTab: (t) => ap.isChatTab(t), sessionOf: (u) => ap.sessionOfUri(u), nameOf: (u) => ap.rawNameOfUri(u),
     resolved: (u) => editor.resolved(u), titleOf: (id) => restoredTitleOf(id), tabName: (t, id) => restoredName(id, t),
     uriOf: (id, t) => ap.uriOfName(id, restoredName(id, t)), viewType: ap.VIEW_TYPE, log });
@@ -3096,6 +3101,9 @@ function start(context, log, gate, channel, core) {
   };
   subs.push({ dispose: () => clearTimeout(namesSoon) });
   titlesLearned = nameRestoredSoon;
+  /* A tab restored behind others gets the hourglass, or loses it, as its conversation becomes temporary or stops being
+     temporary, which Agent Tower may say only once this window has started. */
+  subs.push(temporaries.onDidChange(() => nameRestoredSoon()));
   const nameRestored = () => { namesStarted = true; return restoredNames.run().catch((e) => log(`naming the restored chat tabs failed: ${(e && e.message) || e}`)); };
   /* Settles once the dropped tabs were opened again, or were not to be, and the restored ones named, for the window
      tests (startTabs below). */
