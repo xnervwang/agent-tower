@@ -128,6 +128,12 @@ const extsOf = (call, ids) => call(`const out = {};
 /* A notice of Agent Tower that offers to uninstall the extensions it replaces: its warning that they are installed
    beside it (src/old-extensions.js wording), or the notice that their data came over, which says it instead. */
 const ASKS = /^Uninstall (Them|It)$/;
+/* Agent Tower's notice once the uninstalls its button started are over (src/old-extensions.js uninstall()): "<names>
+   are uninstalled. Reload the window to finish.", or a warning that names those it could not uninstall. Not VS Code's
+   "Extensions have been modified on disk. Please reload the window.", which comes with Reload Window too, in the window
+   that did not uninstall them, as soon as the first of them is gone: taken for the end, it had both windows reloaded
+   while the uninstalls went on, and Agent Plus, the last of them, stayed. */
+const UNINSTALLED = /\b(?:is|are) uninstalled\. Reload the window to finish\.|could not be uninstalled/;
 /* How long window S-A's notices are watched after the newest releases come, for that notice and for a second one. */
 const WARN_WATCH_MS = 60000;
 /* Every notice of window `call`'s notification center, where a toast goes once it hides: [{ text, buttons }]. */
@@ -395,26 +401,25 @@ async function run(t, { shells = false } = {}) {
   const dialog = await until(() => dialogAway(a.page, MOVE), 10000, 1000);
   if (dialog) old.dialogs.push(dialog);
   /* The notice may have hidden into the notification center by now: its button is clicked there then. It is in the
-     window whose start gathered, S-A or S-B. VS Code says the uninstalls are done in a notice that offers Reload
-     Window (old-extensions.js uninstall()), in the window they were started from; when that does not come within a
-     minute of a click, the click did not take, and they are uninstalled with the command, as when there is no
-     button. */
+     window whose start gathered, S-A or S-B. Agent Tower says the uninstalls are over in a notice of that window
+     (UNINSTALLED); when that does not come within 90 s of a click, the click did not take, and they are uninstalled
+     with the command, as when there is no button, which the step waits for itself. */
   const both = [['S-A', a], ['S-B', b]].filter(([, x]) => x);
-  const doneNotice = async () => {
-    for (const [label, w] of both) {
-      const text = await w.page.locator('.notification-list-item').filter({ hasText: /uninstalled|Reload Window/i }).first().innerText({ timeout: 1000 }).catch(() => null);
+  const doneNotice = async (wins, words) => {
+    for (const [label, w] of wins) {
+      const text = await w.page.locator('.notification-list-item').filter({ hasText: words }).first().innerText({ timeout: 1000 }).catch(() => null);
       if (text) return `${label}: ${text}`;
     }
     return null;
   };
-  let clicked = '';
-  for (const [label, w] of both) { const where = await pressAsk(w.page, w.call); if (where) { clicked = `${where} of ${label}`; break; } }
-  let said = clicked ? await until(doneNotice, 60000, 1000) : null;
-  if (clicked && !said) { note(`corpus-switch: the button of Agent Tower's notice (${clicked}) uninstalled nothing within a minute; the uninstall command is used`); clicked = ''; }
+  let clicked = '', from = null;
+  for (const [label, w] of both) { const where = await pressAsk(w.page, w.call); if (where) { clicked = `${where} of ${label}`; from = [label, w]; break; } }
+  let said = clicked ? await until(() => doneNotice([from], UNINSTALLED), 90000, 500) : null;
+  if (clicked && !said) { note(`corpus-switch: Agent Tower's notice (${clicked}) did not say within 90 s that the old extensions are uninstalled; the uninstall command is used`); clicked = ''; }
   if (!clicked) {
     await a.call(`for (const id of arg) { try { await vscode.commands.executeCommand("workbench.extensions.uninstallExtension", id); } catch (_) { /* not installed */ } } return true;`,
       ['xnervwang.claude-code-plus', 'xnervwang.codex-plus', 'xnervwang.opencode-agent-plus', 'xnervwang.agent-plus'], 120000).catch(() => {});
-    said = await until(doneNotice, 60000, 1000);
+    said = await until(() => doneNotice(both, /uninstalled|Reload Window/i), 60000, 1000);
   }
   keep('uninstalled', { clicked, said, dialogs: old.dialogs, list: a.code(['--list-extensions', '--show-versions']).out.split('\n') });
 
@@ -469,4 +474,4 @@ async function run(t, { shells = false } = {}) {
     close: async () => { if (b) await b.close().catch(() => {}); await a.close().catch(() => {}); } };
 }
 
-module.exports = { run, listOf, tabsOf, UUID };
+module.exports = { run, listOf, tabsOf, UUID, UNINSTALLED };

@@ -17,16 +17,17 @@
  *              was stopped while running (STOPPED, its tool_result_meta call_ended stopped_during_run), then the
  *              message INTERRUPT and a result whose terminal reason is aborted_tools; with no interrupt, the command's
  *              output comes once gate `stoppable` opens and the turn ends with STOPPABLE.done
- *   substeps   the model starts a subagent in the foreground (SUBSTEPS.agent), which says SUBSTEPS.first and waits for
- *              gate `substeps-0`; then reads a file, lists a folder with a command it gives no description of, calls
- *              LS, a tool Claude Code does not have, and starts SUBSTEPS.running, which runs until gate `substeps-1`
- *              opens; then searches with Grep and waits for gate `substeps-2`; then runs SUBSTEPS.last, a command with
- *              no description, and waits for gate `substeps-3`; then it hands back SUBSTEPS.report and the turn ends
- *              with SUBSTEPS.closing. Each of its calls is done but the running one while the gate after it is shut.
+ *   substeps   the model starts a subagent in the foreground (SUBSTEPS.agent), which says SUBSTEPS.first; the gates
+ *              `substeps-0` to `substeps-3` hold it between its steps. After gate 0 it reads a file, lists a folder
+ *              with a command it gives no description of, calls LS (a tool Claude Code does not have) and starts
+ *              SUBSTEPS.running; gate 1 ends that command, and the subagent searches with Grep. After gate 2 it runs
+ *              SUBSTEPS.last, a command with no description; after gate 3 it hands back SUBSTEPS.report and the turn
+ *              ends with SUBSTEPS.closing. While gate 1 is shut SUBSTEPS.running is the only call not done; at the
+ *              other gates every call is done.
  *   bgbutton   the model runs BGBUTTON.command, a long command, and starts a subagent (BGBUTTON.agent), both in the
- *              foreground, in one answer; the subagent says BGBUTTON.first and is a task of the program's at once, as
- *              the program reports a subagent run in the foreground; the command becomes one once gate `bgbutton-0`
- *              opens, as the program reports a command after it has run for a few seconds; once gate `bgbutton-1`
+ *              foreground, in one answer; the subagent says BGBUTTON.first. The program reports the subagent as a
+ *              task at once, as it does for a subagent run in the foreground, and the command only once gate
+ *              `bgbutton-0` opens, as it does for a command that has run for a few seconds; once gate `bgbutton-1`
  *              opens both end, and the turn ends with BGBUTTON.closing
  *   subrows    the model runs SUBROWS.command and starts the five subagents of SUBROWS.agents in one answer, the
  *              second in the background (listed as a background task, its call answered at once), the others in the
@@ -154,7 +155,6 @@ function interrupted() {
   if (w) w();
 }
 
-/* One message of the model, sent a few words at a time. */
 async function slowAnswer(ctx, text) {
   const msgId = ctx.id('msg');
   const stream = (event) => ctx.out({ type: 'stream_event', event, parent_tool_use_id: null, api_message_id: msgId, ...ctx.base() });
@@ -218,7 +218,7 @@ async function play(ctx, words) {
     const sub = (blocks, stop = 'tool_use') => ctx.answer(blocks, stop, agent);
     const done = (id, content) => ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content, is_error: false }] },
       parent_tool_use_id: agent, ...ctx.base() });
-    /* A call of the subagent's, done with `content` unless none is given. */
+    /* A call by the subagent: done with `content`, or left running when no `content` is given. */
     const call = (name, input, content) => {
       const id = ctx.id('toolu');
       sub([{ type: 'tool_use', id, name, input }]);

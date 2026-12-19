@@ -22,8 +22,10 @@
  *   OpenCode   the fake backend: a command started in the background for 8 seconds, the turn ending at once, and the
  *              agent's own turn once the command has ended
  *
- * The page is as wide as the editor area, where the row has room for the pill. The theme goes back as it was and each
- * tab closes.
+ * The page is as wide as the editor area, where the row has room for the pill. A new chat tab goes into a group of chat
+ * tabs alone, else into a new group beside (chat/src/host/chat-group.js placeChat), so the step closes the file editors
+ * an earlier step left open with nothing unsaved before it puts the editor area in one group (show-logs leaves one), and
+ * checks that each page has the area's whole width. The theme goes back as it was and each tab closes.
  */
 const fs = require('fs');
 const os = require('os');
@@ -53,7 +55,9 @@ async function run(t) {
   const setTheme = (name) => call('await vscode.workspace.getConfiguration("workbench").update("colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   const themeWas = await call('const i = vscode.workspace.getConfiguration("workbench").inspect("colorTheme"); return i ? i.globalValue : undefined;').catch(() => undefined);
   const channelsWas = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.codex.channels").globalValue;').catch(() => undefined);
-  await call('await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
+  await call(`const files = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && !x.isDirty);
+    if (files.length) await vscode.window.tabGroups.close(files, true);
+    await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;`).catch(() => {});
   try {
     for (const [theme, look] of THEMES) {
       await setTheme(theme);
@@ -68,6 +72,20 @@ async function run(t) {
     await sleep(300);
   }
   check(true, 'turn-end-pill: the theme and the Codex channels are put back as they were');
+}
+
+/* Checks that page `f` has the editor area's whole width, which the pill's row needs (see the top of this file). */
+async function wide(t, f, who) {
+  const { page, check } = t;
+  const area = await page.locator(EDITOR).first().boundingBox().catch(() => null);
+  let box = null;
+  try {
+    let top = f;
+    while (top.parentFrame() && top.parentFrame().parentFrame()) top = top.parentFrame();
+    box = top.parentFrame() ? await (await top.frameElement()).boundingBox() : null;
+  } catch (_) { box = null; }
+  return check(!!area && !!box && box.width >= area.width - 40, `${who}: the page has the editor area's whole width`,
+    { area: area && Math.round(area.width), page: box && Math.round(box.width) });
 }
 
 /* Closes the chat tab in front. */
@@ -117,6 +135,7 @@ async function codex(t, theme, look, setting) {
   }, 30000);
   let f = await frame();
   if (!check(!!f, `${who}: a Codex page opens through the stand-in channel`)) return;
+  await wide(t, f, who);
   const status = (want) => until(async () => {
     const x = await frame();
     return x && (await x.evaluate((w) => (w === 'idle' ? document.body.dataset.status === 'idle' : document.body.dataset.status !== 'idle' && !document.getElementById('input').value), want).catch(() => false)) ? x : null;
@@ -176,6 +195,7 @@ async function claude(t, theme, look) {
   const who = `Claude Code, ${theme}`;
   const c = await kit.conversation(t, `turn-end-pill-${look}`);
   if (!c) return;
+  await wide(t, c.f, who);
   const idle = async () => !!(await until(() => c.f.evaluate(() => (document.body.dataset.status === 'idle' && /The build runs in the background\./.test(document.getElementById('log').textContent) ? true : null)).catch(() => null), 30000));
   try {
     const got = await readEnd(t, c.f, async () => { check(await c.send('[turn:t7-bg-task] Run the build in the background.'), `${who}: the message goes`); }, idle);
@@ -200,6 +220,7 @@ async function opencode(t, theme, look) {
   await sleep(1000);
   const f = await frameWith(page, 'body[data-agent="OpenCode"] #input', 30000);
   if (!check(!!f, `${who}: a new OpenCode page opens`)) return;
+  await wide(t, f, who);
   const word = `SERVED${look.toUpperCase()}`;
   const idle = async () => !!(await until(() => f.evaluate(() => (document.body.dataset.status === 'idle' && /started/.test(document.getElementById('log').textContent) ? true : null)).catch(() => null), 30000));
   try {

@@ -50,7 +50,7 @@ module.exports = async ({ eq, root, tmp }) => {
     const r = evs.find((e) => e.type === 'toolResult' && e.id === id);
     return r ? [r.outcome, r.beforeRun === true, r.reason || '', r.cut === true] : null;
   };
-  /* The calls the user said no to on the page, before their results came. */
+  /* The calls the user answered No to on the page before their results arrived. */
   const SAID_NO = new Set(['tu-no', 'tu-refused']);
   const WANT = [
     ['tu-stop', ['interrupted', true, '', true]],
@@ -72,7 +72,7 @@ module.exports = async ({ eq, root, tmp }) => {
       return [...asked, ...feedAll(m, [result(id, text, meta)])];
     });
     eq(cases.map(([id]) => [id, how(evs, id)]), WANT,
-      'a call stopped while its request waited, and one refused where the page did not say no, may have run (Interrupted); one the page said no to, or refused with words, stays declined, a call stopped while it ran is interrupted, a plan is kept, and an entry of another kind or none changes nothing');
+      'a call stopped while its request waited, and one refused without the user answering No on the page, may have run (Interrupted); one the user answered No to, or refused with words, stays declined, a call stopped while it ran is interrupted, a plan is kept, and an entry of another kind or none changes nothing');
   }
 
   /* The same stop on a subagent's call gives no outcome, as no subagent's result does. */
@@ -97,7 +97,7 @@ module.exports = async ({ eq, root, tmp }) => {
           { type: 'tool_result', tool_use_id: 'tu-b', content: NO, is_error: true }] } },
     ]);
     eq([how(evs, 'tu-a'), how(evs, 'tu-b')], [['interrupted', false, '', true], ['interrupted', false, '', false]],
-      'of two calls of one reply refused in one message, neither said no to on the page, the first may have run (Interrupted) and the second, an edit, was cancelled with it (Stopped)');
+      'of two calls of one reply refused in one message, neither answered No on the page, the first may have run (Interrupted) and the second, an edit, was cancelled with it (Stopped)');
   }
 
   /* What the transcript keeps of them. */

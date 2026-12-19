@@ -51,8 +51,9 @@
  * 'codexPlugins', 'codexStatus', 'codexFeedbackOpen', 'codexFeedbackDone', 'codexStale' (Codex's skills or plugins
  * changed, so a list it holds is to be read again), 'codexSpeeds', 'codexUpgrade', 'codexUpsell', 'codexNudge',
  * 'codexBuffering', 'codexDenials', 'codexApproveDone', 'codexPersistent', 'codexPersistentModels', 'codexMemoriesOpen',
- * 'codexMemoriesDone', 'codexToast', 'codexStopAllDone' and 'codexFirstHold' { on }. The prompt to reconnect an MCP server whose sign-in
- * expired is src/host/codex-mcp-reauth.js's, and the banner of Codex's Windows sandbox setup src/host/codex-winsandbox.js's.
+ * 'codexMemoriesDone', 'codexToast', 'codexStopAllDone' and 'codexFirstHold' { on }. The prompt to reconnect an MCP
+ * server whose sign-in expired is src/host/codex-mcp-reauth.js's, and the banner of Codex's Windows sandbox setup
+ * src/host/codex-winsandbox.js's.
  */
 const fs = require('fs');
 const path = require('path');
@@ -516,8 +517,8 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
     if (!disposed) say({ type: 'codexResumeEnd' });
   }
 
-  /* Whether the page was last told it holds the conversation's first message back (holdsFirstMessage()); null until
-     it is first told. */
+  /* What the page was last told about holding the first message back (holdsFirstMessage()); null until it is first
+     told. */
   let holdSaid = null;
   function sayHold() {
     let on = false;
@@ -542,8 +543,8 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
           if (ev.type === 'options' && holdSaid !== null) sayHold();
         }
         /* A suggestion of Approve for me can still come after Keep manual approvals was chosen in a page of another
-           window. It is dismissed for good at once, so it holds no turn back and the conversation stops counting, and
-           the page is told to draw no card for it. Its row marked withdrawn is not a new suggestion. */
+           window. It is dismissed at once, so it holds no turn back and the conversation stops counting approvals,
+           and the page is told to draw no card for it. Its row marked withdrawn is not a new suggestion. */
         if (ev && ev.type === 'other' && ev.kind === 'autoReviewNudge' && ev.withdrawn !== true && nudgeOff()) { dismissNudge(true); say({ type: 'codexNudge', off: true }); }
         /* After the event's own turn of the engine, which notes the denial once it has sent the review's row. */
         if (ev && (ev.type === 'turnEnd' || (ev.type === 'other' && (ev.kind === 'item/autoApprovalReview/completed' || ev.kind === 'autoReviewApproval')))) setTimeout(readDenials, 0);

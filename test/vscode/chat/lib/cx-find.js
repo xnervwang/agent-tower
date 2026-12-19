@@ -100,5 +100,5 @@ async function run(t) {
   }
 }
 
-/* Its tab is closed however the step ends, by the id it is named by (lib/own-tabs.js). */
+/* However the step ends, its tab is closed by its id (lib/own-tabs.js). */
 module.exports = { run: ownTabsClosed(run), viewOf };

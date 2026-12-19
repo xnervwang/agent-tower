@@ -105,14 +105,14 @@
 
   /* The words at the right of the call row that started subagent `child`: { words, pill, failed, tip, verb }, `pill`
      for words the panel draws as a pill there, `tip` the hover text for its current activity, `verb` a verb drawn
-     before the words; null for none. `waits` is whether a request of the subagent's waits for an answer, `parked`
+     before the words; null for none. `waits` is true while one of the subagent's requests needs an answer, `parked`
      whether it handed back and waits on work of its own, `said` the word the row itself shows for how the call ended
      (Declined, Interrupted, Stopped); with one, the subagent gets no words of its own, as the Claude Code panel writes
      no Failed beside a declined Agent call. `step`, where given ({ verb, words, tip }, a Claude Code page's
-     claude-subagent-progress.js rowEnd), is what it is at while it works, from the program's progress, and with its
-     words '' the row says nothing there (an end of words ''), as the panel's does; without it, its latest call
-     (activity()), or Working. `fore`, a subagent in the foreground, has no words there, running or ended, as the
-     panel writes a subagent's words only on the line of one in the background. */
+     claude-subagent-progress.js rowEnd), is its current activity from the program's progress, and with its
+     words '' the row says nothing there, as the panel's does; without it, its latest call
+     (activity()), or Working. `fore`, a subagent in the foreground, leaves the row empty at its right, running or
+     ended, as the panel writes a subagent's words only on the row of one in the background. */
   function agentEnd(child, waits, parked, said = '', step = null, fore = false) {
     if (!child || typeof child !== 'object' || said || fore) return null;
     const status = child.status;
@@ -208,11 +208,11 @@
    * Draws call row `entry` of `item` as a subagent's call when the call started a subagent (`item.child`): `waits`
    * whether one of the subagent's requests waits for an answer, `parked` whether it waits on work of its own, `times`
    * its start and end times as the row writes them, `show` what its icon does, null where the agent map does not list
-   * it, `said` the word the row shows for how the call ended (agentEnd()), `ended` whether the call ended so even
-   * where that word is none (a result that is only the program's line for a stop): the row then shows nothing of what
-   * the subagent was at; `step` what it is at while it works and `fore` whether it runs in the foreground (agentEnd()),
-   * which leaves the row without the icon and without a ring for its dot. The title takes over the row's button from
-   * its head, along with whether the row is open.
+   * it, `said` the word the row shows for how the call ended (agentEnd()), `ended` whether the call ended even though
+   * there is no such word (its result is only the program's stop line): the row then shows nothing of what the
+   * subagent was at; `step` what it is at while it works and `fore` whether it runs in the foreground (agentEnd()),
+   * which leaves the row without the icon and without a ring around its dot. The title becomes the row's button in
+   * place of its head.
    */
   function paintAgent(entry, item, { waits = false, parked = false, times = '', show = null, said = '', ended = false, step = null, fore = false } = {}) {
     if (!entry || !entry.el || !entry.head || !entry.summary) return false;
@@ -220,8 +220,8 @@
     const had = parts.get(entry);
     entry.el.classList.toggle(ROW, on);
     entry.el.classList.toggle(DECLINED, on && said === 'Declined');
-    /* When the row has its own word (`said`), that word ends its line, before the icon (claude-running-rows.css); so
-       does its empty place where the call ended with none (`ended`), the icon still at the row's right. */
+    /* When the row has its own word (`said`), that word ends its line, before the icon (claude-running-rows.css);
+       where the call ended without one (`ended`), an empty place ends it instead, so the icon stays at the right. */
     entry.el.classList.toggle(SAID, on && (!!said || ended));
     if (!on) {
       entry.el.classList.remove(RUNS);
@@ -239,7 +239,7 @@
     if (p.words.textContent !== words) p.words.textContent = words;
     if (p.verb.textContent !== verb) p.verb.textContent = verb;
     p.verb.hidden = !verb;
-    /* An end with no words keeps its place, empty, so that the icon stays at the row's right end. */
+    /* Shown even with no words, to hold the icon at the row's right end. */
     p.end.hidden = !end;
     /* Not the class `pill`: chat.css styles .pill as a box of its own, which would turn the row's right end into a
        grey box as wide as a pill can be, with the words at its left. */

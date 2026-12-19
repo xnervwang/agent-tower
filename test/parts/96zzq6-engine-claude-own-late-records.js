@@ -4,13 +4,12 @@
 
 'use strict';
 /*
- * The records of a turn a conversation's own program ran, which the program writes into its transcript after it said
- * on its output that the turn ended (Claude Code writes its transcript in batches), are not another process's
- * (conversation.js catchUp(), messagesAfter() and `heard`): the conversation does not stop its program for them. That
- * holds for a conversation that took the program on from an earlier conversation host (takeOver()) as well, whose
- * program answers in a turn of its own the notice of a command it left in the background. A record another process
- * wrote after them still has the program stopped. The programs are stand-ins in this process; ids and words are made
- * up.
+ * Claude Code writes its transcript in batches, so the records of a turn a conversation's own program ran can reach the
+ * transcript after the program said on its output that the turn ended. They are not another process's (conversation.js
+ * catchUp(), messagesAfter() and `heard`), and the conversation does not stop its program for them. The same holds for
+ * a conversation that took over the program from an earlier conversation host (takeOver()), whose program answers the
+ * notice of a command it left in the background with a turn of its own. A record another process wrote after them still
+ * gets the program stopped. The programs are stand-ins in this process; ids and words are made up.
  */
 const fs = require('fs');
 const path = require('path');
@@ -22,8 +21,8 @@ const SID = '6c5b4d3e-2f1a-4b0c-9d8e-7f6a5b4c3d2e';
 const MODEL = 'claude-fake-1';
 const STALE = 'another process added to its transcript';
 
-/* The program as the test speaks for it (as in 96zzq5-engine-claude-take-over.js): say(m) writes a line of its output,
-   kept as a runner keeps it; spawn() is the program as the first host started it, taken() the child a later host gets
+/* The program, played by the test (as in 96zzq5-engine-claude-take-over.js): say(m) writes a line of its output, which
+   it keeps as a runner does; spawn() is the program as the first host started it, taken() the child a later host gets
    from its runner. */
 function program() {
   const st = { bytes: Buffer.alloc(0), kids: [], kept: [], detached: false };
@@ -77,9 +76,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const C = require(path.join(root, 'src', 'engines', 'claude', 'conversation.js'));
   const S = require(path.join(root, 'src', 'engines', 'claude', 'sessions.js'));
 
-  /* One case: a conversation whose program starts a command in the background in its first turn; `takeOver` has a
-     second conversation take the program on after that turn, as the next conversation host does. Then the command
-     ends, and the program answers its notice in a turn of its own, on its output first and in its transcript after. */
+  /* One case: a conversation whose program starts a command in the background in its first turn; with `takeOver`, a
+     second conversation takes over the program after that turn, as the next conversation host does. Then the command
+     ends, and the program answers its notice with a new turn, printed on its output before it reaches the transcript. */
   const run = async (label, { takeOver }) => {
     const config = tmp(`own-late-${label}-config`);
     const cwd = fs.realpathSync(tmp(`own-late-${label}-cwd`));
@@ -89,7 +88,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, `${SID}.jsonl`);
     let parent = null;
-    /* A record of the transcript, after the one before it. */
+    /* Appends a record to the transcript, its parent the record before it. */
     const rec = (r) => {
       const uuid = r.uuid || crypto.randomUUID();
       fs.appendFileSync(file, `${JSON.stringify({ parentUuid: parent, isSidechain: false, sessionId: SID, cwd, timestamp: new Date().toISOString(), ...r, uuid })}\n`);
@@ -136,18 +135,18 @@ module.exports = async ({ eq, tmp, root, wait }) => {
 
     let conv = a;
     if (takeOver) {
-      eq(await a.leaveRunning(), true, `${label}: the first host leaves the program running, its command in the background`);
+      eq(await a.leaveRunning(), true, `${label}: the first host leaves the program running with its command in the background`);
       const b = make(prog);
       b.on(() => {});
       const child = prog.taken();
-      eq(await b.takeOver(child, child.kept), true, `${label}: the next conversation takes the program on`);
+      eq(await b.takeOver(child, child.kept), true, `${label}: the next conversation takes over the program`);
       b.goOn();
       conv = b;
     }
     await wait(30);
 
-    /* The command ends: the program says so and answers its notice in a turn of its own, and writes the notice, the
-       reply and the turn's end into its transcript only after that turn's result. */
+    /* The command ends. The program reports it and answers the notice in a new turn, and writes the notice, the reply
+       and the turn's end into its transcript only after that turn's result. */
     const reply = assistant([{ type: 'text', text: 'The build is done.' }]);
     sys('task_notification', { task_id: 'bg1', tool_use_id: 'tu-wait', status: 'completed', summary: 'Wait ended' });
     sys('background_tasks_changed', { tasks: [] });
@@ -158,14 +157,15 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     rec({ type: 'system', subtype: 'turn_duration' });
     await wait(30);
     eq([conv.status, await conv.catchUp(), logs.filter((l) => l.includes(STALE))], ['idle', 0, []],
-      `${label}: the reply its program wrote after its turn ended is not another process's: the program is not stopped`);
+      `${label}: the program is not stopped for the reply it wrote after its turn ended`);
 
-    /* Another process goes on with the conversation: a message and a reply this conversation's program never printed. */
+    /* Another process continues the conversation, with a message and a reply this conversation's program never
+       printed. */
     rec({ type: 'user', message: { role: 'user', content: 'From a terminal.' } });
     rec({ type: 'assistant', message: { model: MODEL, id: 'mx', role: 'assistant', content: [{ type: 'text', text: 'From there.' }] } });
     await conv.catchUp();
     await wait(30);
-    eq(logs.some((l) => l.includes(STALE)), true, `${label}: a turn another process added after it still has the program stopped`);
+    eq(logs.some((l) => l.includes(STALE)), true, `${label}: a turn another process added afterwards still gets the program stopped`);
   };
 
   await run('own program', { takeOver: false });

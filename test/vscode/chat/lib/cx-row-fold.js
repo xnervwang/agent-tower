@@ -18,8 +18,8 @@
  *            line already), then a click on the row's words, held to Codex's second click on them
  *   card     the row opened, a click on the first line drawn under its head (on Codex's page the name of the card,
  *            Shell for a command)
- *   output   the row opened, a click in the lower part of its opened content (a command's output)
- *   inner    the row opened, a click on the first fold inside its opened content, read only (READ_ONLY)
+ *   output   the row opened, a click in the lower part of its content (a command's output)
+ *   inner    the row opened, a click on the first fold inside its content, read only (READ_ONLY)
  *   enter    the keyboard's focus on the row's head, the row folded, Enter, and Enter again
  *   space    the same with the space bar
  *   far      the row folded, a click near the right end of the log on the row's line, read only (READ_ONLY)
@@ -37,11 +37,11 @@
  * The readings go to <out>/cx-row-fold/<mode>-<side>.json and are logged as notes. The checks: both pages draw the
  * conversation; on each page every click lands on the row it targets, with nothing over the page before
  * it; for each mode, kind and action other than the two read only ones, Agent Tower's page opens and folds the row as
- * Codex's page did, opens no editor tab where Codex's opens none, and keeps the row's head in place where Codex's page
+ * Codex's page did, opens no editor tab where Codex's does not, and keeps the row's head in place where Codex's page
  * does (within 2 pixels) while the log is not at its end. Last, in the default mode, each page sends a
  * message the model stand-in answers by running a command (LIVE_CMD) and then replying, and the row of that command is
  * pressed the same way once the reply shows. A run takes the step only when its steps name it, as it installs Codex's
- * own extension from the marketplace. Agent Tower's tabs close by the ids they are named by however the step ends
+ * own extension from the marketplace. However the step ends, Agent Tower's tabs close by the ids they are named by
  * (lib/own-tabs.js).
  */
 const fs = require('fs');
@@ -196,7 +196,7 @@ function install() {
   }
   /* The rows the log draws with something to open: their words and whether they are open. */
   const rows = () => [...logOf().querySelectorAll('[aria-expanded]')].filter(shown).map((e) => ({ open: e.getAttribute('aria-expanded'), words: said(e) || said(e.parentElement), what: desc(e) }));
-  /* Presses the row's count of more lines (or Show more) under its output, so that the whole output shows. */
+  /* Presses the row's count of more lines (or Show more) under its output, to show all of it. */
   function more(k) {
     const head = headOf(k);
     const row = head && head.parentElement;
@@ -274,7 +274,7 @@ async function probe(t, frame, key, re, nth = 0) {
     const r0 = await rest(t, frame, key);
     const p = await inPage(frame, (k) => window.__rowFold.points(k), key);
     const got = await act(p);
-    /* `act` returns the point a click pressed, or the name of a key. */
+    /* `act` returns the point it clicked, or the name of the key it pressed. */
     const did = got && typeof got === 'object' ? got.what : got;
     const landed = got && typeof got === 'object' ? !!got.inRow : null;
     const r1 = await rest(t, frame, key);
@@ -287,7 +287,7 @@ async function probe(t, frame, key, re, nth = 0) {
     }
     return { what, at: did, landed, r0, r1, opened, dialog: closed };
   };
-  /* Clicks at point `part` of the press's points; resolves to that point, or false when there is none or the click
+  /* Clicks at `part`, one of the press's points; resolves to that point, or false when there is none or the click
      fails. */
   const pointer = (p, part) => (p && p[part] ? clickAt(t, frame, key, p[part], p.frame).then((ok) => ok && p[part]) : Promise.resolve(false));
   /* head: folded, a click on its words, and another. */
@@ -374,7 +374,7 @@ function hold(t, label, o, w) {
     const moves = (wx || []).map((y, i) => ({ i, tower: y.moved, official: !!(ox && ox[i] && ox[i].moved), end: y.atEnd }));
     const keep = moves.filter((m) => m.tower && !m.official && !m.end);
     for (const m of moves.filter((x) => x.tower && !x.official && x.end)) console.log(`  note  ${label} ${a}: press ${m.i + 1}, the log at its end: Agent Tower's page moved the row's head, Codex's page did not`);
-    check(!keep.length, `${label} ${a}: the row's head stays in place where Codex's page keeps it in place (the log not at its end)`, { official: ox, tower: wx });
+    check(!keep.length, `${label} ${a}: the row's head does not move where it does not move on Codex's page (the log not at its end)`, { official: ox, tower: wx });
   }
 }
 
@@ -536,7 +536,7 @@ async function run(t) {
         hold(t, `${STEP} ${mode} ${k}`, o, w);
       }
     }
-    /* Once each page has been read, a turn that runs a command, in the default mode. */
+    /* Once each page has been read, a turn that runs a command follows, in the default mode. */
     const mode = MODES[0];
     await setMode(t, mode);
     const lived = {};

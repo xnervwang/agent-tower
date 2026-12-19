@@ -60,7 +60,7 @@ function createTrustGate({ vscode, viewType, views = [], commands, log = () => {
     },
     resolveCustomEditor(document, panel, token) {
       /* VS Code shows the tab's page only once this resolves: the real editor's resolveShown() resolves as soon as the
-         tab has its first page, its conversation opening on (chat-editor.js). */
+         tab has its first page, while its conversation goes on opening (chat-editor.js). */
       if (real) return typeof real.resolveShown === 'function' ? real.resolveShown(document, panel, token) : real.resolveCustomEditor(document, panel, token);
       panel.webview.options = { enableScripts: true };
       panel.webview.html = page();
@@ -71,7 +71,7 @@ function createTrustGate({ vscode, viewType, views = [], commands, log = () => {
       waiting.set(panel, { document, off });
       return undefined;
     },
-    /* Resolves once the conversation of the tab of `document` has opened, or failed to, after resolveCustomEditor. */
+    /* Resolves once the conversation of `document`'s tab has opened or failed to open, after resolveCustomEditor. */
     whenOpened(document) {
       return real && typeof real.settledFor === 'function' ? Promise.resolve(real.settledFor(document)) : Promise.resolve();
     },

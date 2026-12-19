@@ -16,7 +16,9 @@
  * development path it already has rather than open another, so each such window loads its own copy of the helper
  * (helper/control.json names that copy's control folder), and through it its own call(). VS Code does not open a folder
  * or workspace that a window has open already, so a window on the first window's folder opens it through a workspace
- * file of its own that lists just that folder.
+ * file of its own that lists just that folder. Each window's control folder has a window.json naming the folder or
+ * workspace file the window was opened on: a window that an extension opens from it loads the same copy of the helper,
+ * which on another folder leaves that control folder's requests alone (helper/extension.js forThisWindow).
  */
 const fs = require('fs');
 const path = require('path');
@@ -58,6 +60,7 @@ async function open({ exe, profile, env = process.env, playwright, log, size = '
   const childEnv = { ...env, AGENT_TOWER_CHAT_UI_CONTROL: profile.control };
   assertIsolated(childEnv);
   fs.mkdirSync(profile.control, { recursive: true });
+  fs.writeFileSync(path.join(profile.control, 'window.json'), JSON.stringify({ folder: path.resolve(profile.folder) }));
   const portFile = path.join(profile.user, 'DevToolsActivePort');
   fs.rmSync(portFile, { force: true });
   const args = [profile.folder, ...FLAGS.filter((f) => !trust || f !== '--disable-workspace-trust'), `--extensions-dir=${profile.exts}`, `--user-data-dir=${profile.user}`,
@@ -141,6 +144,7 @@ async function open({ exe, profile, env = process.env, playwright, log, size = '
       fs.writeFileSync(file, JSON.stringify({ folders: [{ path: target }], settings: {} }, null, 2));
       target = file;
     } else taken.add(target);
+    fs.writeFileSync(path.join(control, 'window.json'), JSON.stringify(file ? { workspace: file } : { folder: target }));
     /* The display the first window draws on: xvfb-run gave it to that VS Code alone, and the process that hands the
        arguments over to it does not start without one. */
     const shown = await call('return { DISPLAY: process.env.DISPLAY || "", XAUTHORITY: process.env.XAUTHORITY || "", WAYLAND_DISPLAY: process.env.WAYLAND_DISPLAY || "" };').catch(() => ({}));

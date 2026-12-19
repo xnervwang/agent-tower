@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * The patch text the page draws a Codex file change from (src/engines/codex/mapper.js patchTextOf), for each shape of
- * fileChange item that thread/read gives: a moved file's diff ends with Codex's "Moved to: <its new path>", which
- * is not a line of the patch, and a deleted file's diff is the file's whole text, all of it removed.
+ * The patch text from which the page draws a Codex file change (src/engines/codex/mapper.js patchTextOf), for each
+ * shape of fileChange item that thread/read gives: a moved file's diff ends with Codex's "Moved to: <its new path>",
+ * which is not a line of the patch, and a deleted file's diff removes every line of the file.
  */
 const path = require('path');
 

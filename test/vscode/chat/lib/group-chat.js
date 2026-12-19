@@ -164,7 +164,7 @@ async function run(t) {
   check(!!opened && opened.raw === SUP_NOTICE, 'a click on the line opens the full notice text in its place', opened);
   await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; });
   await picture('gc1b-program-line-open', { features: ['group chat'],
-    expect: 'The bottom of the same log: Agent Tower\'s notice, its mark at its left, "Agent Tower" and a time over one grey bubble, is open: the bubble that held its line "\"Fix the parser\" finished its turn" now holds the notice as it came, left-aligned on its lines, beginning "Supervisor notice from Agent Tower, not a message from the user.", with a small chevron pointing down in its top right corner on that first line. Not: the line "\"Fix the parser\" finished its turn" still over the text, a second bubble under the first, a dashed frame, or the notice drawn as a message of the user\'s.' });
+    expect: 'The bottom of the same log: Agent Tower\'s notice is open. Its mark is at its left, with "Agent Tower" and a time above one grey bubble. That bubble, which held the line "\"Fix the parser\" finished its turn", now holds the notice as it came, left-aligned, starting "Supervisor notice from Agent Tower, not a message from the user.", with a small down chevron at the top right of that first line. Not: the line "\"Fix the parser\" finished its turn" still over the text, a second bubble under the first, a dashed frame, or the notice drawn as a message of the user\'s.' });
 
   // G2. A Claude Code conversation: a subagent's messages, a task's end, SendMessage's message and a claude --bg session's.
   await post(v.claude);

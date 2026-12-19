@@ -151,7 +151,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
   });
 
   await section('a fork', async () => {
-    /* The fork took its first turn over from the source, so that turn's change is in the source's rollout. */
+    /* The fork's first turn came from the source, so that turn's change is in the source's rollout. */
     const source = rollout();
     const fork = write([[0, 'session_meta', { id: 'fk', cwd: '/w', forked_from_id: 'th' }], ...turnHead('t2', 'And the docs.'), ...say(1000, 'Docs too.')], 'fk');
     const evs = mapper.historyEvents({ id: 'fk', path: fork, sourcePath: source, cwd: '/w', turns: [threadOf(source).turns[0],

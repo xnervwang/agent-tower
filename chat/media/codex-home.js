@@ -25,7 +25,7 @@
  *   the model button       "5.5 High", the model and effort the new conversation runs, named as a conversation's pill
  *                          names them. A model Codex does not have shows the name config.toml gives it (Codex's home
  *                          page says Custom), cut short with an ellipsis when long, then the effort, and the hover
- *                          names it whole (modelParts); its popup is Codex's effort box:
+ *                          shows the full name (modelParts); its popup is Codex's effort box:
  *                          the effort's name, the model under it (which opens the list of models Codex lists, a model
  *                          picked there taking its effort as Codex's composer gives it, codex-chrome.js pickEffort),
  *                          Reset to default while the choice is explicit, and a stop per effort Codex's model controls
@@ -304,6 +304,8 @@
 
   /* ---------- the page ---------- */
 
+  /* deps: { api, box, icons, kit(), put?(text, caret) }; put, when given, inserts the text a menu picks
+     into the box so that Undo can take it back, and returns false where it could not. */
   function create(deps) {
     const { api, box } = deps;
     if (typeof document !== 'object' || !document) return null;
@@ -899,14 +901,20 @@
       else if (it.id === 'goal') { H.plan = false; H.goal = true; paint(); box.focus(); }
       else if (it.id === 'plan') { H.plan = !H.plan; paint(); box.focus(); }
     }
+    /* True while put() writes into the box, so that onInput does not read that input as typing for the menus. */
+    let putting = false;
     function put(r) {
       if (!r) return;
+      putting = true;
+      let done = false;
+      try { done = typeof deps.put === 'function' && deps.put(r.text, r.caret) === true; } finally { putting = false; }
+      if (done) return;
       box.value = r.text;
       box.focus();
       box.setSelectionRange(r.caret, r.caret);
     }
     function onInput() {
-      if (!H.codex) return;
+      if (!H.codex || putting) return;
       const slash = slashToken(box.value, box.selectionStart);
       /* MCP's list open: the words after the "/" filter it, as Codex's submenu; without the "/" it closes. */
       if (mcpOpen) { if (slash) { openMcp(mcpOpen.m, slash.query); return; } closePop(false); }

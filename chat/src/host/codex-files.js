@@ -20,8 +20,8 @@
  *   ordinary or a temporary one, removes those of its pastes that went (dropConversation, called by
  *   src/host/engine-source.js): under any working folder, so that one that changed folder loses each. Only folders this
  *   module made are ever removed, and the conversation's own folder only once nothing is left in it.
- * - A file dropped or pasted into the message box, which is sent as a copy (src/engines/codex/documents.js), is the
- *   same file as one a card in the box already names when their bytes are the same. The page asks before it adds the
+ * - A file dropped or pasted into the message box, which is sent as a copy (src/engines/codex/documents.js), counts as
+ *   the file a card in the box already names when the two have the same bytes. The page asks before it adds the
  *   copy, and again when a card comes for a file it already holds a copy of, and keeps one of the two, as Codex's
  *   panel adds a file picked twice only once (sameFile).
  */
@@ -154,11 +154,10 @@ async function openFile(chat, ref, line, col) {
   await commands.executeCommand('vscode.open', Uri.file(file), options);
 }
 
-/* The largest file sameFile() reads: the page's limit for one document (media/composer.js MAX_DOCUMENT_BYTES). */
+/* The page's limit for one document (media/composer.js MAX_DOCUMENT_BYTES). */
 const SAME_MAX_BYTES = 32 * 1024 * 1024;
 const SAME_MAX_PATHS = 16;
-/* Whether one of the files `paths` names is a file with the same size and bytes as `bytes`. Resolves false for
-   anything that cannot be read. */
+/* Whether one of the files `paths` names holds exactly `bytes`; false for anything that cannot be read. */
 async function sameFile(paths, bytes) {
   const want = Buffer.isBuffer(bytes) ? bytes : Buffer.alloc(0);
   if (!want.length || want.length > SAME_MAX_BYTES) return false;

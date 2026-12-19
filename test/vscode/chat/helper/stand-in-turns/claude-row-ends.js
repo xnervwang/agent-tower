@@ -4,21 +4,20 @@
 
 'use strict';
 /* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-row-ends]`, for the window test of
-   how a Claude Code page ends the row of a call the user's answer did not end, and what its box says
-   (lib/claude-row-ends.js). Each call's result comes after it as Claude Code 2.1.352 gives it, with the program's entry
-   for it (tool_result_meta) and its account of the call (tool_use_result), and is kept in the transcript as the program
-   writes it there (toolDenialKind, permissionDecision, toolResultRemedy, toolResultForClaude, toolUseResult):
-     stop     a Bash call whose request the turn's stop interrupted
-     killed   a Bash command killed, its result "Exit code 137" alone
-     slow     a Bash command run under timeout that timed out, "Exit code 124" alone
-     ps       a PowerShell command that failed, its first line its exit code
+   how a Claude Code page ends the row of a call the user did not refuse, and what the call's box says
+   (lib/claude-row-ends.js). Each call's result follows the call in the form Claude Code 2.1.352 gives it, with its
+   tool_result_meta entry and tool_use_result:
+     stop     a Bash call whose permission request was cut off when the turn was stopped
+     killed   a Bash command that was killed, its result "Exit code 137" alone
+     slow     a Bash command that timeout(1) stopped, "Exit code 124" alone
+     ps       a PowerShell command that failed, whose output starts with its exit code
      tests    a Bash command whose tests failed though it ended with 0 (hiddenRunFailure)
      grep     a Bash grep that found nothing (returnCodeInterpretation)
-     sleep    a Bash wait the program refused as a long one
+     sleep    a long Bash sleep the program refused to run
      lint     a Bash command that failed, its result ending in a note written for the model alone (for_claude)
-     hook     a Read a PreToolUse hook refused
-     rule     a Bash command a deny rule refused
-     cancel   a Bash call cancelled because a call made beside it failed
+     hook     a Read refused by a PreToolUse hook
+     rule     a Bash command refused by a deny rule
+     cancel   a Bash call cancelled because a parallel call failed
    The turn ends with ROWS.done. */
 const ROWS = Object.freeze({
   opening: 'I will run each check once.',
@@ -43,7 +42,6 @@ const ROWS = Object.freeze({
   cancelOut: '<tool_use_error>Cancelled: parallel tool call Bash(npm run lint) errored</tool_use_error>',
   done: 'Each check ran once.',
 });
-/* What the program tells the model of a call whose request the turn's stop interrupted. */
 const DECLINED = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.";
 
 async function play(ctx) {
@@ -52,8 +50,6 @@ async function play(ctx) {
     ctx.answer([...(words ? [{ type: 'text', text: words }] : []), { type: 'tool_use', id, name, input }], 'tool_use');
     return id;
   };
-  /* The result of call `id` as the program sends it (`meta` its tool_result_meta entry) and as it keeps it
-     (`kept`, the transcript record's own fields). */
   const give = (id, content, isError, account, meta = null, kept = {}) => {
     const message = { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content, is_error: isError }] };
     ctx.out({ type: 'user', message, parent_tool_use_id: null, ...ctx.base(), tool_use_result: account, tool_result_meta: meta ? [{ id, ...meta }] : [] });

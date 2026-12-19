@@ -5,10 +5,9 @@
 'use strict';
 /*
  * A conversation's tab closed while its source is still being read (src/session-list.js noteTabs): the closing goes
- * into the machine's history as the tab closes, not once the refresh after it has read every source, which with
- * thousands of conversations takes seconds. A window reloaded in between lists it in Recently closed afterwards; the
- * refresh, once its source answers, does not note it again; a tab moved to another group, opened in the one it goes to
- * before it is closed in the one it leaves, is not a closing.
+ * into the machine's history as the tab closes, without waiting for the refresh to read every source, which with
+ * thousands of conversations takes seconds. The refresh that was under way does not note it a second time. A tab moved
+ * to another group is not a closing, though VS Code opens it in the new group before it closes it in the old one.
  */
 const path = require('path');
 
@@ -29,7 +28,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const conv = (id, title) => ({ sessionId: id, title, cwd: '/w', running: false, activity: 'stopped', createdAt: now0 - 30 * DAY, lastActiveAt: now0 - DAY, lastReplyAt: now0 - DAY });
   const LISTED = [conv(X, 'Shared'), conv(Y, 'Other')];
 
-  /* A window on `folder` whose stand-in source answers listSessions only once `gate.open()` is called while gate.held. */
+  /* A window on `folder` with a stand-in source; while gate.held, listSessions answers only after `gate.open()`. */
   function windowOn(folder, shared) {
     const { vscode, control } = fake.create({ trusted: true });
     vscode.workspace.workspaceFolders = [{ uri: vscode.Uri.file(folder) }];
@@ -74,7 +73,7 @@ module.exports = async ({ eq, tmp, root }) => {
     clock = now0 + MIN;
     a.tabs([Y]);
     eq(readHistory(shared), [{ k: key(X), at: now0 + MIN, where: 'tab', p: projectOf([folder], null).key }],
-      'its tab closed while the source is still being read, the conversation is in the machine\'s history at once, with the time its tab closed');
+      'a tab closed while its source is being read goes into the machine\'s history at once, at the time it closed');
 
     /* The window reloads before the source answers: a new list on the same shared folder. */
     a.sl.dispose();
@@ -82,11 +81,11 @@ module.exports = async ({ eq, tmp, root }) => {
     const b = windowOn(folder, shared);
     b.tabs([Y]);
     await b.sl.refresh();
-    eq(closedTitles(b), ['Shared'], 'after a reload in the meantime the window lists it in Recently closed');
+    eq(closedTitles(b), ['Shared'], 'a window reloaded before the refresh ends lists it in Recently closed');
     b.sl.dispose();
     a.gate.open();
     await reading;
-    eq(readHistory(shared).filter((c) => c.k === key(X)).map((c) => c.at), [now0 + MIN], 'the refresh that was under way, once its source answers, does not note it again');
+    eq(readHistory(shared).filter((c) => c.k === key(X)).map((c) => c.at), [now0 + MIN], 'the refresh that was under way does not note it a second time');
   }
 
   {
@@ -98,8 +97,8 @@ module.exports = async ({ eq, tmp, root }) => {
     a.gate.held = true;
     a.ev.fire({});
     const reading = a.sl.refresh();
-    /* Moved to another group: VS Code opens the tab in the group it goes to and then closes it in the one it leaves,
-       the tabs changing twice. */
+    /* Moved to another group: VS Code opens the tab in the new group, then closes it in the old one, so the tabs
+       change twice. */
     const tab = { label: X, input: { source: 'claude-code', sid: X } };
     a.control.setTabs([tab, tab], 0);
     a.control.fireTabs();

@@ -83,8 +83,8 @@ const THINK_PAUSE_MS = 4000;
 const LIVE = 'Search the web, then change two files.';
 const LIVE_THINK_MS = 3500;
 const LIVE_SEARCH = 'RFC 4180 CSV format';
-/* The conversation cx-tl-live opens again. The stand-in answers the read of it SLOW_READ_MS late, as Codex takes a while
-   to read a conversation's history, so its page has its first frames before its rows come. */
+/* The conversation cx-tl-live opens again. The stand-in answers the request for its history SLOW_READ_MS late, as Codex
+   takes a while to read a conversation's history, so its page has its first frames before its rows come. */
 const SLOW_ID = '01a2c0de-0000-7000-8000-0000000000e7';
 const SLOW_READ_MS = 1500;
 const LIVE_DIFF = ['diff --git a/README.md b/README.md', '--- a/README.md', '+++ b/README.md', '@@ -1,3 +1,3 @@', ' # demo-project', ' ',
@@ -200,8 +200,8 @@ async function codexPage(t, env, name) {
 /* The numbers of the requests pageSettled() makes, apart from those the page makes itself (codex-chrome.js recentSeq). */
 let settleSeq = 970000;
 /*
- * Waits, up to `ms`, until a Codex page just opened has settled (it stays as it is until something happens in it),
- * and returns what it reached: { script, answered, listed, row }, each true once reached.
+ * Waits, up to `ms`, until a Codex page just opened stops changing on its own, and returns what it reached:
+ * { script, answered, listed, row }, each true once reached.
  *   script    the page's scripts have run (window.ChatPage is chat.js's), so its 'ready' has gone to the extension
  *   answered  the extension has answered a request for Recent models made after that ('cxChromeRecent' with a seq of
  *             its own): it answers 'ready' with the conversation's own view (a reset) when it hears it, and each way
@@ -712,7 +712,7 @@ async function tabWords(t) {
       const laid = (r) => r && Math.abs(r.page - want) <= 3 && rowClean(r) && wordsWhole(r);
       const one = (await until(async () => { const r = await chat.evaluate(readWords); return laid(r) && r.layout === 'row' ? r : null; }, 8000)) || await chat.evaluate(readWords);
       check(!!one && laid(one) && one.layout === 'row',
-        `a Codex conversation's page ${want} pixels wide in an editor tab: the row under the message box on one line, Codex's own buttons showing their icons alone where their words do not fit, with no part moved to a line under it`,
+        `a Codex conversation's page ${want} pixels wide in an editor tab: the row under the message box on one line, Codex's own buttons showing their icons alone where their words do not fit`,
         one && { page: one.page, layout: one.layout, lines: one.lines, icons: one.icons, room: one.room });
       if (!PILL_WIDTHS.includes(want)) continue;
       const high = await boxHigh();
@@ -980,7 +980,7 @@ async function cards(t) {
   /* The turns below are posted once the conversation's own view has reached the page, since that view would draw over
      them. */
   const settled = await pageSettled(t, chat);
-  if (!check(settled.script && settled.answered, 'the extension has answered the new page, so that its cards can be posted', settled)) { await closeTab(call, uri); await dropStandIn(call); return; }
+  if (!check(settled.script && settled.answered, 'the extension has answered the new page', settled)) { await closeTab(call, uri); await dropStandIn(call); return; }
   const image = path.join(folder, 'cx-tl-screenshot.png');
   fs.writeFileSync(image, pngOf(96, 64));
   const now = Date.now();
@@ -1396,7 +1396,7 @@ async function leavesPage(t, chat) {
     const right = ar && ar.width > 0 ? ar.left : r.right;
     return right - left > 24 ? [Math.round((left + right) / 2), Math.round(r.top + r.height / 2)] : null;
   }, [fb.x + fb.width / 2, fb.y + fb.height / 2]);
-  if (!check(!!off, "the tab bar over the page has empty room right of its tab for the pointer", off)) return;
+  if (!check(!!off, "the tab bar has free space right of the page's tab", off)) return;
   const hit = await chat.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, HIT);
 
   /* Playwright's pointer: noted, not checked. */
@@ -1747,16 +1747,16 @@ async function requests(t) {
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-req-permissions', { features: ['codex-request-cards'], part: '#workbench\\.parts\\.editor',
-    expect: `At the foot of the page, right above Work locally, the message box hidden while it waits, the request "${PERMISSIONS.title}", with "${PERMISSIONS.detail}" under it in grey, not in a box, and its answers Allow once, Allow this conversation and Deny. The question is not repeated on a second line.` });
+    expect: `At the foot of the page, right above Work locally, where the message box is hidden while it waits, is the request "${PERMISSIONS.title}", with "${PERMISSIONS.detail}" under it in grey, not in a box, and its answers Allow once, Allow this conversation and Deny. The question is not repeated on a second line.` });
   /* Where the focus goes back to once the page has it again with nothing on it focused (lib/focus-back.js), as Codex's
      panel puts it: nowhere while the request waits, its approval taking the message box's place; in the box after. */
   await call('await vscode.commands.executeCommand("workbench.action.focusActiveEditorGroup"); return true;');
   await chat.evaluate(() => { const b = document.querySelector('.permission .perm-actions button:not([hidden])'); if (b) b.focus(); });
   const waitsBack = await awayAndBack(t, chat);
   check(waitsBack.left && waitsBack.back && waitsBack.at === 'body', 'from an answer of the request, while it waits: nothing on the page has the focus once the page has it back, as on Codex\'s panel', waitsBack);
-  /* As on Codex's own page, the request takes the message box's place and the box leaves the page while it waits; the
-     request takes no focus, and when the page gets the focus back nothing on it has the focus. A click on the log's
-     empty room leaves the focus on the log, as on Codex's panel. */
+  /* As on Codex's own page, the request takes the message box's place while it waits; the request does not take the
+     focus, and nothing on the page has it once the page is focused again. A click on the log's empty room leaves the
+     focus on the log, as on Codex's panel. */
   const boxOut = await chat.evaluate(() => document.getElementById('input').getClientRects().length === 0);
   await chat.evaluate(() => document.getElementById('input').focus());
   const boxWaits = await awayAndBack(t, chat);
@@ -1810,7 +1810,7 @@ async function requests(t) {
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-req-mcp', { features: ['codex-request-cards'], part: '#workbench\\.parts\\.editor',
-    expect: 'A row for the ledger\'s get_totals call whose timeline dot at the left is blue and ringed, and at the foot of the page, right above Work locally, the message box hidden while it waits, its approval "Allow the ledger MCP server to run tool "get_totals"?" with a rounded grey box of two lines, "Month  April" and "Currency  EUR", the names in grey, the values in the editor font, lined up; then the answers Allow once, Allow this conversation, Always allow and Deny.' });
+    expect: 'A row for the ledger\'s get_totals call whose timeline dot at the left is blue and ringed, and at the foot of the page, in the message box\'s place right above Work locally, its approval "Allow the ledger MCP server to run tool "get_totals"?" with a rounded grey box of two lines, "Month  April" and "Currency  EUR", the names in grey, the values in the editor font, lined up; then the answers Allow once, Allow this conversation, Always allow and Deny.' });
 
   /* An MCP server's link (988). */
   const link = approvals.urlRequestOf(LINK).request;
@@ -1826,7 +1826,7 @@ async function requests(t) {
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-req-link', { features: ['codex-request-cards'], part: '#workbench\\.parts\\.editor',
-    expect: 'At the foot of the page, right above Work locally, the message box hidden while it waits, a card titled "MCP server “importer” asks you to open a link", the address https://example.com/bank/sign-in?from=importer with example.com in bold, "Sign in to the bank portal to allow the import." under it, and three buttons on one line: a filled "Open in browser", then "I’m done, continue" and "Decline" with grey borders. No numbers on the buttons, no "Press 1 to 3", no "Action required" and no "Requested by".' });
+    expect: 'At the foot of the page, in the message box\'s place right above Work locally, is a card titled "MCP server “importer” asks you to open a link", the address https://example.com/bank/sign-in?from=importer with example.com in bold, "Sign in to the bank portal to allow the import." under it, and three buttons on one line: a filled "Open in browser", then "I’m done, continue" and "Decline" with grey borders. No numbers on the buttons, no "Press 1 to 3", no "Action required" and no "Requested by".' });
   await post(chat, viewOf([...linkEvents, { type: 'permissionSettled', requestId: 'rq-link', decision: 'deny', choice: 'decline', at: at(3) }], now));
   const gone3 = await until(async () => ((await cards()) === 0 ? true : null), 5000);
   check(!!gone3, 'declined, the link leaves no row of its own', await chat.evaluate(readRequest));
@@ -2109,7 +2109,7 @@ async function live(t) {
     }
     return null;
   }, 30000, 20);
-  if (!check(!!watching, 'a Codex conversation opened again by its id opens in a tab, where its first frames are watched')) { await dropStandIn(call); return; }
+  if (!check(!!watching, 'a Codex conversation opened again by its id opens in a tab')) { await dropStandIn(call); return; }
   await sleep(5500);
   const frames = await watching.evaluate(() => window.__cxFrames || []).catch(() => []);
   const half = frames.filter((f) => f.body && f.middle && f.rows === 0);
@@ -2235,9 +2235,9 @@ async function galleryLive(t) {
   await dropStandIn(call);
 }
 
-/* Step `run`, made to give the window its own Codex back however it ends, an early return after a failed check
-   included; outside ownTabsClosed, so that the tabs the step opened on the stand-in are closed first, as the step
-   itself closes them before it gives the channel back. */
+/* Step `run`, wrapped so that the window gets its own Codex channel back however the step ends, an early return after
+   a failed check included; outside ownTabsClosed, so that the tabs the step opened on the stand-in are closed first, as
+   the step itself closes them before it gives the channel back. */
 const standInDropped = (run) => async (t) => {
   try {
     return await run(t);
@@ -2246,8 +2246,8 @@ const standInDropped = (run) => async (t) => {
   }
 };
 
-/* Each step closes the chat tabs it opened however it ends, by the ids they are named by (lib/own-tabs.js), and the
-   plan's step its plan's tab too: one left open is the page a later step finds first. Then the Codex channels setting
+/* However it ends, each step closes the chat tabs it opened by their ids (lib/own-tabs.js), and the plan step also
+   closes its plan's tab: a tab left open is the page a later step finds first. Then the Codex channels setting
    goes back to its default (standInDropped), which a step that returned early left on its stand-in. */
 module.exports = { plan: standInDropped(ownTabsClosed(plan, closePlanTabs)), cards: standInDropped(ownTabsClosed(cards)),
   commands: standInDropped(ownTabsClosed(commands)), requests: standInDropped(ownTabsClosed(requests)), thinking: standInDropped(ownTabsClosed(thinking)),

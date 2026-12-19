@@ -64,10 +64,10 @@ const LOG = ['log.lastGap'];
 /* How late the turn of a message held for the end of a turn says it started (test/fake-codex/jumps.js slowstart): long
    enough that the page draws frames between the message given back and the turn's start on every machine. */
 const QUEUE_LAG_MS = 150;
-/* The delay before the stand-in answers the list of background terminals the page asks for as a stopped turn ends
+/* How late the stand-in answers when the page asks for the list of background terminals as a stopped turn ends
    (test/fake-codex/jumps.js slowlist): long enough to span several frames, and short enough that what it would bring
    and take away again does so within JW.BACK_MS on Linux. On a Windows runner that takes some 850 ms however late the
-   list is, past JW.BACK_MS: there the check of the pill's words, read at each change, catches it. */
+   list is, past JW.BACK_MS: there the check that records the pill's words at each change catches it. */
 const STOP_LIST_LAG_MS = 150;
 
 /* ---- in the page ---- */
@@ -649,7 +649,7 @@ async function run(t) {
           return page.evaluate(() => Math.round(document.getElementById('workbench.parts.auxiliarybar').getBoundingClientRect().width));
         };
         const was = await page.evaluate(() => Math.round(document.getElementById('workbench.parts.auxiliarybar').getBoundingClientRect().width));
-        /* Keep the watch the page has had since its first frames, or start one if it has none. */
+        /* Keep the page's watch from its first frames, or start one if there is none. */
         await JW.begin(side, 'tower', 'side idle');
         await side.evaluate(JW.mark, 'side idle').catch(() => {});
         await framesMore(30, side);
@@ -660,7 +660,7 @@ async function run(t) {
           await framesMore(40, side);
         }
         const got = await side.evaluate(JW.stop).catch(() => null);
-        /* Frames from while VS Code still hid the page's frame are skipped. */
+        /* Frames drawn while VS Code still hid the page are skipped. */
         const seen = side.parentFrame() ? await side.parentFrame().evaluate(JW.framesSeen).catch(() => []) : [];
         const from = got ? JW.seenFrom(got, seen) : 1;
         judge('side bar widths', got, { unasked: false, back: false, skip: ['opening', 'typing', 'start'] });
@@ -781,15 +781,15 @@ async function run(t) {
         await watchOn();
         await chat.evaluate(JW.mark, 'typing');
         const ok = [['start', await sendWait(`${WORD}, stop ${k}`)]];
-        /* Codex's list of the commands it keeps running after a turn answers late, as on a slow machine
-           (STOP_LIST_LAG_MS). The turn's command is not one of Codex's unified exec; if the page took it for one until
-           the list came, the pill would count it as a terminal for that long. */
+        /* Codex answers late with the list of commands it keeps running after a turn, as on a slow machine: if the page
+           took the turn's command for one of Codex's unified exec until the list came, the pill would count it as a
+           terminal for that long. */
         say(`slowlist ${STOP_LIST_LAG_MS}`);
         say(`cmd c${k}`);
         ok.push(['running', await phase('running', { shows: `npm test -- c${k}` })]);
         await chat.evaluate(JW.mark, 'esc once');
         /* Record in pillSaid the background pill's words at each change, not only on the frames read: the words of its
-           summary (the agent map it opens is under it too) and, while the turn runs commands, the whole list (chat.js
+           summary, which include the agent map it opens, and the whole list while the turn runs commands (chat.js
            .cx-pill-all). */
         await chat.evaluate(() => {
           const tools = document.getElementById('tools');
@@ -816,7 +816,7 @@ async function run(t) {
         judge(label, got, { unasked: false });
         /* The command the turn ran is not one of Codex's unified exec, so it counts as no terminal on the pill while it
            runs, nor once the stop has ended the turn (src/engines/codex/conversation.js), however soon after the turn's
-           end the host's list of the commands Codex runs on answers. */
+           end the host answers with the list of commands Codex keeps running. */
         const pillSaid = await chat.evaluate(() => { const x = window.__cxPillSaid; window.__cxPillSaid = null; if (!x) return null; x.mo.disconnect(); return x.said; }).catch(() => null);
         const terms = (w) => { const m = /(\d+) terminals?\b/.exec(String(w || '')); return m ? Number(m[1]) : 0; };
         if (check(!!pillSaid, `${label}: the background pill's words are read at each change`)) {
