@@ -248,10 +248,11 @@ async function signIn(t) {
     /* The panel's welcome art over the heading ([data-look=new] .asciiArtContainer): as wide as the column with a 440 by
        189 shape, 8px over the heading, from the theme's file, and loaded. On a page at most 600px high it is a strip with
        a 440 by 74 shape (at least 5.2 times the text size high), cut to the figure and the ground; on a page at most
-       400px high it is not shown. */
+       400px high it is not shown. The page's own files load at addresses that carry the install stamp as a query, so
+       the file is named by the address without its query. */
     const artOk = (v, tall) => {
       const a = v && v.art, w = v && v.wordmark;
-      if (!a || !w || !a.loaded || !a.src.endsWith(a.light ? '/welcome-art-light.svg' : '/welcome-art-dark.svg') || a.alt !== 'Welcome to Claude Code') return false;
+      if (!a || !w || !a.loaded || !a.src.split(/[?#]/)[0].endsWith(a.light ? '/welcome-art-light.svg' : '/welcome-art-dark.svg') || a.alt !== 'Welcome to Claude Code') return false;
       if (tall === 'none') return !a.shown;
       const high = tall ? a.w * 189 / 440 : Math.max(a.w * 74 / 440, Math.min(5.2 * w.fs, 0.168 * w.vw - 5));
       return a.shown && Math.abs(a.w - w.columnW) <= 0.5 && Math.abs(a.x - w.column) <= 0.5 && Math.abs(a.h - high) <= 0.5 && Math.abs(w.y - a.y - a.h - 8) <= 0.5

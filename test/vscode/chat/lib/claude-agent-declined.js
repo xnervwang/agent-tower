@@ -11,9 +11,9 @@
  *     pill under the box says "1 agent failed"; the failed call's row says Failed at its right; the declined call's
  *     row says Declined and nothing else there, and opened it shows no box of a subagent and no icon for its
  *     transcript, since it has none; a third call the user stopped, whose result is only the program's line for a stop
- *     with nothing said of why, says nothing at its right, as the panel writes no word for it; none of the three, all
- *     run in the foreground, has the icon that opens a transcript, as the panel links a subagent's transcript only on
- *     the line of one in the background; the agent map lists the declined and the stopped ones as stopped, not failed;
+ *     and gives no reason, shows nothing at its right, as the panel writes no word for it; none of the three, all run
+ *     in the foreground, has the icon that opens a transcript, as the panel links a subagent's transcript only on the
+ *     row of one in the background; the agent map lists the declined and the stopped ones as stopped, not failed;
  *   - once its tab is closed and opened again, the page drawn from the transcript says the same.
  * The channel setting and the tab are put back as they were.
  */
@@ -77,7 +77,7 @@ async function run(t) {
       `${tag}: the declined call's row says Declined and nothing else at its right, whole, not Declined and Failed side by side, and has no icon for a transcript`, declined);
     const stopped = rowOf(r, RUN.stopping);
     check(JSON.stringify(stopped.words) === JSON.stringify([]) && !stopped.icon,
-      `${tag}: the stopped call's row, its result only the line for a stop, has nothing at its right: no word and no icon`, stopped);
+      `${tag}: the stopped call's row shows nothing at its right: no word and no icon`, stopped);
     await c.f.evaluate((d) => { const r = [...document.querySelectorAll('#log > .tool[data-tool="Agent"]')].find((x) => x.textContent.includes(d)); if (r && !r.classList.contains('open')) r.querySelector('.tool-summary').click(); }, RUN.declined.description);
     const opened = await when((x) => { const d = rowOf(x, RUN.declined); return !!d && d.open; }, 3000) || await now();
     const d2 = rowOf(opened, RUN.declined);

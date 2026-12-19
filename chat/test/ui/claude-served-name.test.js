@@ -136,7 +136,7 @@ test("a Claude Code page names its model button by the newest reply's model befo
     'a reply a pick left out does not name it');
   assert.match(body, /const pill = MN && current \? MN\.buttonName\(row, models\.list, served, current\) : null;/);
   assert.equal(N.buttonName(at('default'), LIST, { model: 'claude-opus-4-8', on: 'claude/default' }, 'claude/default').name, 'Opus 4.8',
-    "buttonName gives servedName's name before the row's own");
+    "buttonName prefers servedName's name to the row's own");
   const apply = PAGE.slice(PAGE.indexOf('function applyHead('), PAGE.indexOf('paintQueued(h);', PAGE.indexOf('function applyHead(')));
   assert.match(apply, /else if \(MN && MN\.servedKey\(h\.served\) !== \(modelSel\.dataset\.served \|\| ''\)\) paintModelBtn\(modelWaits\(\)\);/);
 });

@@ -46,7 +46,7 @@ test('the host still offers /fork with words, so /fork <prompt> typed in full pu
 });
 
 test('the page runs the picked /fork at once, unless picked by Tab or after words', () => {
-  assert.match(PAGE, /if \(menu\.kind === 'slash' && X\.runsWhenPicked\(it, AGENT\) && !viaTab && !fillsAfterWords\) \{\n {6}input\.value = unslashed\(\);\n {6}input\.setSelectionRange\(menu\.token\.start, menu\.token\.start\);\n {6}closeMenu\(\);\n {6}saveDraft\(\);\n {6}paintSend\(\);\n {6}it\.run\(\);\n {6}return;\n {4}\}/,
+  assert.match(PAGE, /if \(menu\.kind === 'slash' && X\.runsWhenPicked\(it, AGENT\) && !viaTab && !fillsAfterWords\) \{\n {6}putBox\(unslashed\(\), menu\.token\.start\);\n {6}closeMenu\(\);\n {6}saveDraft\(\);\n {6}paintSend\(\);\n {6}it\.run\(\);\n {6}return;\n {4}\}/,
     'the box goes back to what it held before the slash, the menu closes and the row runs');
   const at = PAGE.indexOf('X.runsWhenPicked(it, AGENT)');
   const words = PAGE.indexOf('const fillsAfterWords = ');

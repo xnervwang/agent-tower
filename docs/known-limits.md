@@ -12,7 +12,7 @@ In a Remote-SSH window, Agent Tower uses `~/.agent-work-plan` on the remote mach
 
 If a conversation is open in another window, you can bring that window to the front by choosing **Open** on a notification, clicking the conversation's row in the **Conversations** sidebar, or choosing **Go to the conversation**. Agent Tower uses VS Code's `code` command with the window's folder or saved workspace.
 
-Agent Tower cannot bring the window to the front if it has no folder, or if it has an untitled workspace or a remote folder open. Agent Tower still brings the conversation's tab forward in that window.
+Agent Tower can bring a Remote-SSH window to the front, but not a window with no folder, an untitled workspace or a virtual workspace (one whose files are not on disk). In those windows, Agent Tower still brings the conversation's tab forward.
 
 ## Remote-SSH
 

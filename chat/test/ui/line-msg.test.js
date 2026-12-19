@@ -126,7 +126,7 @@ test("Agent Tower's notice to a supervisor says in one line which conversations 
   assert.match(CSS, /#log details\.aside\.tower-notice \.tn-words \{[^}]*overflow: hidden;\s*text-overflow: ellipsis;\s*white-space: nowrap;/);
 });
 
-test("the line of Agent Tower's notice that a supervisor now leads a conversation names it without its id", () => {
+test("the summary line of Agent Tower's notice to a new lead supervisor names the conversation without its id", () => {
   const NA = require('../../src/notices.js');
   const line = (raw) => P.towerSummary(NA.noticeParts(NA.withEnd(raw)).text);
   const head = 'Supervisor notice from Agent Tower, not a message from the user: ';

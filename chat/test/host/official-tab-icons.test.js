@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The icons on Claude Code, Codex and OpenCode chat tabs: the agents' official logos, packed with Agent Tower
- * (images/logos/), plain once stopped and with the same dot for each other state cut into them, for all three agents;
+ * (images/logos/), plain once stopped and otherwise with a dot cut into them that is the same for all three agents;
  * the same whether or not Claude Code's and Codex's official extensions are installed, which Agent Tower does not look
  * for (src/host/logo.js tabIcons, tabIconSets, index.js iconFor). A reply nobody has read is the envelope after the
  * tab's title, not a mark on its icon.
@@ -29,7 +29,7 @@ const inner = (svg) => { const open = /<svg\b[^>]*>/.exec(svg); return svg.slice
 
 test("the packed logos are the official files: Claude Code 2.1.347's resources/claude-logo.svg, Codex 26.1212.32238's resources/blossom-black.svg, OpenCode's brand files opencode-logo-transparent-light.svg and -dark.svg", () => {
   assert.deepStrictEqual(fs.readdirSync(LOGOS).sort(), ['claude.svg', 'codex.svg', 'opencode-dark.svg', 'opencode-light.svg'],
-    "one logo each for Claude Code and Codex, with no copy for a second theme and none of the Claude Code panel's badged copies; OpenCode has one for each theme");
+    "one logo each for Claude Code and Codex, one for each theme for OpenCode, and none of the Claude Code panel's badged copies");
   assert.strictEqual(sha(path.join(LOGOS, 'claude.svg')), 'a3101f3047a119aa11825ad9369510f0c472428c8c52d420e31bc62db44a8364');
   assert.strictEqual(sha(path.join(LOGOS, 'codex.svg')), '8652777b55544c572ba445dd230a90c2e248611e92eaa77de5805e8d0561fc30');
   assert.strictEqual(sha(path.join(LOGOS, 'opencode-light.svg')), '8fb1cffb7171c85d4c12a8219250f31a397e316b53e94ca14c171452eb3efed7');
@@ -43,7 +43,7 @@ test("the dots are the same for every agent's tabs: filled green while a turn ru
   assert.deepStrictEqual(TAB_STATES, ['stopped', 'working', 'waiting', 'background'], 'four states, none of them a single agent\'s');
 });
 
-test("Claude Code's tabs carry its packed logo with the dots every agent's tabs have: none once stopped, green while a turn runs, a green ring while only background work runs, red while it waits, and none of the Claude Code panel's own badges", () => {
+test("Claude Code's tabs carry its packed logo with the same dots as every agent's tabs", () => {
   const store = temp('claude-tabs');
   try {
     const files = tabIcons(ROOT, store, 'claude');
@@ -62,7 +62,7 @@ test("Claude Code's tabs carry its packed logo with the dots every agent's tabs 
       assert.ok(read(files.working[theme]).includes(`<circle cx="18.5" cy="5.5" r="5.5" fill="${DOTS.working}"/>`), `working, ${theme}: a green dot`);
       assert.ok(read(files.waiting[theme]).includes(`<circle cx="18.5" cy="5.5" r="5.5" fill="${DOTS.waiting}"/>`), `waiting, ${theme}: a red dot`);
       assert.ok(read(files.background[theme]).includes(`<circle cx="18.5" cy="5.5" r="4.4" fill="none" stroke="${DOTS.background.ring}" stroke-width="2.2"/>`), `background, ${theme}: a green ring`);
-      assert.strictEqual(read(files.working[theme]), read(files.working[theme === 'light' ? 'dark' : 'light']), 'the same in both themes, as the logo is');
+      assert.strictEqual(read(files.working[theme]), read(files.working[theme === 'light' ? 'dark' : 'light']), 'the same in both themes');
     }
     const all = TAB_STATES.map((s) => read(files[s].dark) + read(files[s].light)).join('');
     assert.doesNotMatch(all, /<circle[^>]*(#3b82f6|#d97757|#c6613f)/i, "no blue or orange dot or ring: none of the panel's pending, done or running badges");
@@ -143,7 +143,7 @@ test('the tab icons read only files packed with Agent Tower, so whether the offi
   assert.ok(!opened.some((f) => f.includes(`${path.sep}marks${path.sep}`) || f === path.join(ROOT, 'images', 'sidebar.svg')), 'no tab falls back to a mark Agent Tower draws');
   const SRC = read(path.join(ROOT, 'src', 'host', 'logo.js'));
   assert.doesNotMatch(SRC, /vscode|getExtension|anthropic\.claude-code|openai\.chatgpt/, 'logo.js asks VS Code for no extension');
-  assert.doesNotMatch(SRC, /claude-pending|claude-done|badges|CLAUDE_RING|claudeRunning/, "no agent's tabs have marks of their own");
+  assert.doesNotMatch(SRC, /claude-pending|claude-done|badges|CLAUDE_RING|claudeRunning/, "logo.js keeps no badges of a single agent");
 });
 
 test("an agent's set is made the first time it is asked for and kept the same after that", () => {
@@ -167,13 +167,13 @@ test("index.js gives each tab its agent's set, with no folder of an official ext
   assert.match(INDEX, /const iconSetOf = tabIconSets\(\{ extensionPath: context\.extensionPath, storageDir: context\.globalStorageUri\.fsPath, uri: \(f\) => vscode\.Uri\.file\(f\) \}\);/);
   assert.match(INDEX, /const set = iconSetOf\(\(id && \(tabsDrawnAs\.get\(id\) \|\| backend\.engineOf\(id\)\)\) \|\| 'opencode'\);\n\s*if \(!set\) return undefined;\n/);
   /* Every conversation's tab takes its state's icon; an unread reply or a conversation marked unread changes only its
-     title, whose envelope the window adds for every agent alike (label). */
+     title, where the window adds the envelope for every agent alike (label). */
   assert.match(INDEX, /if \(!set\) return undefined;\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*return set\[dotOf\(activity, planAsks\.asks\(s\)\)\];\n\s*\};/);
   assert.doesNotMatch(INDEX, /set\.done|\? 'done'/);
   const label = /\n {4}label: \(s\) => \{\n([\s\S]*?)\n {4}\},\n/.exec(INDEX);
   assert.ok(label, 'the window gives the editor its tabs\' titles');
   assert.match(label[1], /marks\.withMarks\(s\.title, \{ steward: crowns\.has\(s\.sessionId\), unseen: s\.unseen \|\| unreadMarks\.has\(s\.sessionId\), envelope: envelope\.envelope\(vscode\) \}\)/);
-  assert.doesNotMatch(label[1], /engine/i, "the envelope after a title is the same whichever agent's the conversation is");
+  assert.doesNotMatch(label[1], /engine/i, "the envelope after a title is the same for every agent");
   assert.doesNotMatch(INDEX, /extensionFolder|vscode\.extensions\.onDidChange/);
   /* The window tests' tab drawn as another agent's is filled only through the test handle, which only they get. */
   assert.deepStrictEqual([...INDEX.matchAll(/tabsDrawnAs\.(set|delete)\(/g)].length, 2);

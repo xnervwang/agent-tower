@@ -146,7 +146,7 @@ class Node {
   /* focus() also fires the document's focusin listeners, as a browser does. */
   focus() { const d = global.document; d.activeElement = this; for (const fn of [...((d.listeners && d.listeners.focusin) || [])]) fn({ type: 'focusin', target: this }); }
   contains(n) { for (let x = n; x; x = x.parentNode) if (x === this) return true; return false; }
-  /* The controls in it: the dialog's key handling only ever asks for FOCUSABLE (codex-chrome.js focusables). */
+  /* Ignores its selector: the dialog's key handling only ever asks for FOCUSABLE (codex-chrome.js focusables). */
   querySelectorAll() { const out = []; const walk = (n) => { for (const c of n.children || []) { if (['BUTTON', 'A', 'INPUT', 'TEXTAREA', 'SELECT'].includes(c.tagName)) out.push(c); walk(c); } }; walk(this); return out; }
   click() { for (const fn of this.listeners.click || []) fn({ stopPropagation() {}, target: this }); }
   get isConnected() { let n = this; while (n.parentNode) n = n.parentNode; return n === global.document.body; }

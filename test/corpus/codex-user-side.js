@@ -58,8 +58,8 @@ const subId = (id, kind, n) => `${id.slice(0, 14)}${kind}${id.slice(15, 24)}${id
 
 /*
  * A turn given in the plain form (PLAIN_KEYS), as parts. A `compacted` line among `before` or `after` becomes a
- * compaction, which writes its own context_compacted event, so the one given is dropped. A turn given with `parts`, or
- * with none of those keys, is taken as it is.
+ * compaction, which writes its own context_compacted event, so the one given is dropped. With `parts`, or with none of
+ * those keys, the turn is taken as it is.
  */
 const PLAIN_KEYS = ['user', 'images', 'localImages', 'elements', 'reply', 'before', 'after', 'contextItems'];
 function plainTurn(given) {

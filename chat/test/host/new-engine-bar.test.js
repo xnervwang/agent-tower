@@ -6,8 +6,8 @@
 /*
  * Through extension.js with the window tests' fake backend and a core whose session list has a New bar
  * (src/host.js newAgent): a new conversation that names no agent starts the agent the bar shows, whatever the engine and
- * model settings say; the pages hand the core the agent the settings pick, for the bar to show while none is picked
- * there; setting agentTower.chat.engine to an agent picks it on the bar, auto does not; Choose Model for New
+ * model settings say; the pages tell the core which agent the settings choose, for the bar to show until the user
+ * picks one there; setting agentTower.chat.engine to an agent picks it on the bar, auto does not; Choose Model for New
  * Conversations with another agent's model picks that agent; the context key agentTower.chat.newEngine follows the bar.
  */
 const test = require('node:test');
@@ -24,7 +24,7 @@ const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'at-new-bar-'));
 process.env.AGENT_TOWER_CHAT_HOME = HOME;
 process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
 process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
-/* No agent program is found: PATH is an empty folder, so no real program runs. */
+/* PATH is an empty folder, so no real agent program is found or run. */
 process.env.PATH = fs.mkdtempSync(path.join(os.tmpdir(), 'at-new-bar-path-'));
 const extension = require('../../index');
 test.after(() => extension.deactivate());
@@ -64,7 +64,7 @@ const started = async (command, arg) => {
   return m ? AGENT[m[1]] || m[1] : `none: ${title}`;
 };
 
-test("a new conversation that names no agent starts the New bar's, and the settings' agent goes to the core for the bar", async () => {
+test("a new conversation that names no agent starts the New bar's agent, and the core gets the settings' agent for the bar", async () => {
   control.state.config['agentTower.chat.engine'] = 'opencode';
   control.state.config['agentTower.chat.model'] = 'claude/sonnet';
   extension.activate(context, { core });
@@ -83,25 +83,25 @@ test("a new conversation that names no agent starts the New bar's, and the setti
     "OpenCode's earlier source id is OpenCode");
   bar.agent = 'other';
   tell();
-  assert.strictEqual(await started('agentTower.chat.newConversation'), 'opencode', "an agent these pages do not run on the bar leaves it to the engine setting");
+  assert.strictEqual(await started('agentTower.chat.newConversation'), 'opencode', "with an agent on the bar that these pages cannot run, the engine setting decides");
   bar.agent = '';
   control.setConfig('agentTower.chat.engine', 'codex');
   assert.strictEqual(await started('agentTower.chat.newConversation'), 'codex', 'with no bar, the engine setting');
 });
 
-test('setting agentTower.chat.engine to an agent picks it on the New bar; auto picks nothing and hands the core the agent auto finds', async () => {
+test('setting agentTower.chat.engine to an agent picks it on the New bar, and auto picks none', async () => {
   bar.chosen.length = 0;
   bar.defaults.length = 0;
   control.setConfig('agentTower.chat.engine', 'claude');
   assert.deepStrictEqual([bar.chosen, bar.defaults], [['claude-code'], ['claude-code']]);
   control.setConfig('agentTower.chat.engine', 'auto');
-  assert.deepStrictEqual(bar.chosen, ['claude-code'], 'auto picks no agent');
-  assert.strictEqual(bar.defaults[bar.defaults.length - 1], 'opencode', 'and the default is the agent auto found, here OpenCode, as no program is on PATH');
+  assert.deepStrictEqual(bar.chosen, ['claude-code']);
+  assert.strictEqual(bar.defaults[bar.defaults.length - 1], 'opencode', 'the default given to the core is the agent auto found: OpenCode, as no program is on PATH');
   control.setConfig('agentTower.chat.model', 'fake/fake-large');
   assert.deepStrictEqual(bar.chosen, ['claude-code'], 'a model setting picks no agent');
 });
 
-test('Choose Model for New Conversations with a model of another agent than the one new conversations start picks that agent', async () => {
+test('picking another agent\'s model in Choose Model for New Conversations picks that agent on the New bar', async () => {
   bar.chosen.length = 0;
   bar.agent = 'claude-code';
   tell();

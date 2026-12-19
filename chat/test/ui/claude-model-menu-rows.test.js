@@ -4,14 +4,15 @@
 
 'use strict';
 /*
- * The rows of a Claude Code page's model menu, named, described and checked as the Claude Code panel's model menu has
+ * The rows of a Claude Code page's model menu, with the names, lines and check the Claude Code panel's model menu gives
  * them (media/claude-model-name.js menuRow, menuWords, unlisted; chat.js claudeModelRow, familyEl, menuCurrent). A row
- * of a Bedrock profile is named by the profile's id, or by its family for a family's own row whose name is the ARN,
- * its line has the profile's id for the ARN, and its model in full is its tooltip, which Up and Down show too when they
- * light the row (claude-page-tip.js). A line's head that is not the model's name is drawn in the menu's ink, Default's
- * line is its head alone when another row has the same line, a list price the program gives is struck out before the
- * price, each model of the program's list is a row of its own, and while the conversation runs a model no row names
- * the menu checks none. The lists are the program's for each setup, with a made-up account and made-up profiles.
+ * of a Bedrock profile is named by the profile's id; a family's own row whose name is the ARN is named by its family
+ * instead. The row's line shows the profile's id in place of the ARN, and its tooltip is its model in full, which Up
+ * and Down also show when they light the row (claude-page-tip.js). A line's head that is not the model's name is drawn
+ * in the menu's ink, Default's line is its head alone when another row has the same line, a list price the program
+ * gives is struck out before the price, each model of the program's list is a row of its own, and while the
+ * conversation runs a model the list does not have, the menu checks no row. The lists are the program's for each setup,
+ * with a made-up account and made-up profiles.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -32,7 +33,7 @@ const ARN3 = 'arn:aws:bedrock:us-east-1:111122223333:application-inference-profi
 const PROVISIONED = 'arn:aws:bedrock:us-west-2:111122223333:provisioned-model/qrst3456';
 const row = (value, name, description, resolvedModel, more = {}) => ({ id: `claude/${value}`, name, ...(description ? { description } : {}), ...(resolvedModel ? { resolvedModel } : {}), ...more });
 /* The program's list with Opus and Sonnet set to profiles (ANTHROPIC_DEFAULT_OPUS_MODEL, ANTHROPIC_DEFAULT_SONNET_MODEL
-   with the 1M mark), a custom option of a third and a named one of a provisioned model. */
+   with the 1M mark), a custom option for a third profile and a named custom option for a provisioned model. */
 const LIST = [
   row('default', 'Default', `Use the default model (currently ${ARN})`, ARN),
   row('sonnet', `${ARN2}[1m]`, 'Custom Sonnet model (1M context)', `${ARN2}[1m]`),
@@ -57,7 +58,7 @@ test('a row of a Bedrock profile is named by the profile\'s id or its family, wi
   assert.equal(two.name, 'abcd1234', 'the menu names a row by the id whatever other row has its ARN');
 });
 
-test('a line is split as the panel\'s menu splits it: a head that is the name into the name, another head apart, Default\'s alone where its line is another row\'s', () => {
+test('a line is split as the panel\'s menu splits it: a head that is the model\'s name becomes the row\'s name, any other head stands apart, and Default\'s line is its head alone when another row has the same line', () => {
   assert.deepEqual(MN.menuWords('us.anthropic.claude-fable-5-2', 'Fable', 'Fable 5.2 \u00b7 For your toughest challenges'), { name: 'Fable 5.2', head: '', parts: ['For your toughest challenges'] });
   assert.deepEqual(MN.menuWords('default', 'Default (recommended)', 'Use the default model (currently Opus 5.5) \u00b7 $4/$20 per Mtok'),
     { name: 'Default (recommended)', head: 'Use the default model (currently Opus 5.5)', parts: [' \u00b7 $4/$20 per Mtok'] });
@@ -71,9 +72,9 @@ test('a line is split as the panel\'s menu splits it: a head that is the name in
   assert.deepEqual(MN.menuWords('opus', 'Opus', 'For complex work', { promo: '$5/$25' }).parts, ['For complex work'], 'no price in the line: nothing struck');
 });
 
-test('the menu checks none while the conversation runs a model no row names, once the list is the program\'s', () => {
-  assert.equal(MN.unlisted(LIST, 'claude/arn:aws:bedrock:us-east-1:111122223333:application-inference-profile/zzzz0000'), true, 'a profile no row names');
-  assert.equal(MN.unlisted(LIST, 'claude/claude-opus-4-1-20250805'), true, 'a model no row names');
+test('the menu checks no row while the conversation runs a model the list does not have, once the list is the program\'s', () => {
+  assert.equal(MN.unlisted(LIST, 'claude/arn:aws:bedrock:us-east-1:111122223333:application-inference-profile/zzzz0000'), true, 'a profile the list does not have');
+  assert.equal(MN.unlisted(LIST, 'claude/claude-opus-4-1-20250805'), true, 'a model the list does not have');
   assert.equal(MN.unlisted(LIST, `claude/${ARN3}`), false, 'a row of it');
   assert.equal(MN.unlisted(LIST, `claude/${ARN}`), false, 'the model a row resolves to');
   assert.equal(MN.unlisted(LIST, 'claude/claude-fable-5-2'), false, 'the same model by another id');
@@ -83,7 +84,7 @@ test('the menu checks none while the conversation runs a model no row names, onc
   assert.equal(MN.unlisted(LIST, ''), false);
 });
 
-test('each model of a Claude Code list is a row of its own, one of another geography too', () => {
+test('each model of a Claude Code list is a row of its own, including the same model in another geography', () => {
   const list = [row('us.anthropic.claude-opus-5-5', 'Opus', 'Opus 5.5 \u00b7 For complex work and everyday tasks'), row('eu.anthropic.claude-opus-5-5', 'Opus 5.5 (EU)', 'Custom model (eu.anthropic.claude-opus-5-5)')];
   const apart = C.modelFamilies(list, () => 'Anthropic', { ordered: true, apart: true })[0].families;
   assert.deepEqual(apart.map((f) => [f.key, f.name, f.variants.length]), [['claude/us.anthropic.claude-opus-5-5', 'Opus', 1], ['claude/eu.anthropic.claude-opus-5-5', 'Opus 5.5 (EU)', 1]]);
@@ -132,7 +133,7 @@ test('the page draws each row with its name, its line and the tooltip of a profi
   assert.equal(api[1].line, 'For complex work and everyday tasks \u00b7 $4/$20 per Mtok');
   assert.equal(api[0].checked, true, 'Default, the conversation\'s choice');
   const unlisted = menu(LIST, 'claude/claude-opus-4-1-20250805');
-  assert.deepEqual(unlisted.filter((r) => r.checked), [], 'a model no row names: none checked');
+  assert.deepEqual(unlisted.filter((r) => r.checked), [], 'a model the list does not have: no row checked');
   assert.equal(menu(LIST, `claude/${ARN3}`, `claude/${ARN3}`).find((r) => r.checked).name, 'mnop9012', 'a profile picked: its row');
 });
 
@@ -193,17 +194,17 @@ test('Up or Down lighting a profile\'s row shows its model in full, as the panel
   assert.equal(p.tip().hidden, true, 'the next key puts it away');
   p.button.setAttribute('aria-activedescendant', 'row-0');
   p.fire('keyup', { key: 'ArrowUp' });
-  assert.equal(p.run(), undefined, 'a row that keeps no tip for the keys: none');
+  assert.equal(p.run(), undefined, 'a row with no tip for the keys shows none');
   p.button.setAttribute('aria-activedescendant', 'row-1');
   p.fire('keyup', { key: 'ArrowLeft' });
   p.fire('keyup', { key: 'ArrowDown', isComposing: true });
   assert.equal(p.run(), undefined, 'only Up and Down, not while composing');
 });
 
-test('the engine and the host give the page the list price the program gives a row', () => {
+test('the engine and the host pass a row\'s list price from the program on to the page', () => {
   const { modelInfo } = require('../../../src/engines/claude/index.js');
   assert.equal(modelInfo({ value: 'opus', displayName: 'Opus', description: 'x', promoListPrice: '$5/$25' }, true).promoListPrice, '$5/$25');
-  assert.equal('promoListPrice' in modelInfo({ value: 'opus', displayName: 'Opus', description: 'x' }, true), false, 'none where it gives none');
+  assert.equal('promoListPrice' in modelInfo({ value: 'opus', displayName: 'Opus', description: 'x' }, true), false, 'none where the program gives none');
   const HOST = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'chat-panel.js'), 'utf8');
   assert.match(HOST, /\.\.\.\(typeof m\.promoListPrice === 'string' && m\.promoListPrice\.trim\(\) \? \{ promoListPrice: m\.promoListPrice\.trim\(\)\.slice\(0, 40\) \} : \{\}\),\n/);
 });

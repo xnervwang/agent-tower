@@ -7,8 +7,8 @@
  * What a Codex page draws as Codex's own draws it, on a conversation's page and on the sidebar's home page:
  *   Share feedback   one dialog built and styled once for both pages, at Codex's sizes: 20px inside, the title at
  *                    16px, round 31px chips, the details at 12px, a 14px logs box, the line 16px from each side, and
- *                    Submit 28px high with room for its spinner; not modal, as Codex's: its keys work only while the
- *                    focus is in it
+ *                    Submit 28px high with room for its spinner. Like Codex's, the dialog is not modal: its keys work
+ *                    only while the focus is in it
  *   the effort       a stop that is neither Ultra nor Persistent: a white 28px knob on a 24px track with 4px ticks,
  *                    no focus ring of its own, the effort's name at 14px in the chart blue's tint and the model under
  *                    it at 11px in the text colour at 65%

@@ -4,34 +4,35 @@
 
 'use strict';
 /*
- * Which rows a Claude Code page's model menu lists, and in which order, as the Claude Code panel's menu lists them:
+ * The rows of a Claude Code page's model menu and their order, as in the Claude Code panel's menu:
  * the models the program offers, those whose name or line says they are an alias last, then the models the program
  * lists as ones the account cannot use (its initialize answer's unavailable_models), which the menu draws locked. The
  * rows the program marks `overflow` fold into one "More models" row while each side keeps two rows that are not
  * `disabled`; the row the menu checks and the one the settings name never fold. The fold is worked out as the menu
- * opens and kept until it closes; the More models row opens it, the folded rows then after it.
+ * opens and kept until it closes; opening the More models row lists the folded rows after it.
  *
- *   ALIAS                    the words that make a row an alias's: "alias" or "aliases" as a word, in its name or line
+ *   ALIAS                    marks a row as an alias's: the word "alias" or "aliases" in its name or line
  *   menuOrder(list)          `list`, the page's rows ({ id, name, description, unavailable }), in the menu's order
- *   foldOf(rows, kept)       the ids of the rows of `rows` that fold, as a Set: those marked overflow whose id is not
- *                            one of `kept`, when they and the rest each have two rows not marked disabled; else none
+ *   foldOf(rows, kept)       a Set of the ids that fold: rows marked overflow whose id is not one of `kept`, when
+ *                            they and the rest each have two rows not marked disabled; else an empty Set
  *   shownOf(rows, folded, open)
- *                            { before, more, after }: the rows over the More models row, whether there is one, and
- *                            the rows after it, the folded ones while it is `open`, none while it is shut
- *   MORE_NAME                the More models row's words
+ *                            { before, more, after }: the rows above the More models row, whether there is one, and
+ *                            the folded rows after it while it is `open` (none while it is shut)
+ *   MORE_NAME                "More models", the row's label
  *   moreLabel(open)          its name for a screen reader, "More models, expanded" or "More models, collapsed"
- *   OPEN_LEAST               the least the list keeps of its height while the folded rows are shown
+ *   OPEN_LEAST               the list's minimum height while the folded rows are shown
  *   openScroll(o)            how far the list scrolls once the folded rows are shown, so that the More models row is
  *                            near its top with the row over it in sight: `o` is { listHeight, above, moreTop, listTop },
- *                            the list's height, the height of the row over the More models row and the tops of the
- *                            two
+ *                            the list's height, the height of the row above More models, and the tops of More models
+ *                            and the list
  *   tellsReader(platform, onCombobox)
  *                            whether the page says the More models row's new state to a screen reader as it opens or
- *                            folds: not on Linux while the keys are on the combobox that names the lit row, where the
- *                            reader says the row's new name itself
- *   lockIcon(doc)            the lock a locked row has where a checked row has its check, as an <svg> of `doc`
+ *                            folds: not on Linux while focus is on the combobox whose active option is that row, where
+ *                            the reader says the row's new name itself
+ *   lockIcon(doc)            the lock icon a locked row shows in place of a check, as an <svg> of `doc`
  *
- * No DOM but lockIcon()'s document, so the tests can require it. The pages load it as window.ClaudeModelMore.
+ * Only lockIcon() touches a DOM, the document it is given, so the tests can require this file. The pages load it
+ * as window.ClaudeModelMore.
  */
 (function (root, factory) {
   const api = factory();

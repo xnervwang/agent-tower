@@ -5,9 +5,9 @@
 'use strict';
 /*
  * How lib/cx-compare.js picture() decides that a page is at rest: two pictures of the editor area taken one after the
- * other are the same once the boxes of what keeps moving in the page are left out (MOVING finds them, areaOf leaves
- * them out), and nothing else is left out, so that a change anywhere else, the rest of a running row included, still
- * counts. When they are not the same, differ gives the box where they differ, which the step's log names.
+ * other are the same once the boxes of the elements that keep moving are left out (MOVING finds them, areaOf leaves
+ * them out). Only those boxes are left out: a change anywhere else, even elsewhere in a running row, still counts.
+ * When the pictures do not match, differ() gives the box around the pixels that changed, which the step's log names.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -20,13 +20,13 @@ function picture(w, h, set = []) {
   return { width: w, height: h, data };
 }
 
-test('a difference between two pictures counts only outside the boxes left out', () => {
+test('areaOf() ignores the pixels inside the boxes it leaves out', () => {
   const box = { x: 0, y: 0, width: 20, height: 10 };
   const hole = { x: 14, y: 2, width: 4, height: 4 };
   const a = picture(20, 10), inHole = picture(20, 10, [[15, 3], [17, 5]]), outside = picture(20, 10, [[15, 3], [2, 8]]);
   assert.ok(areaOf(a, box, [hole]).equals(areaOf(inHole, box, [hole])), 'a change inside the box left out does not count');
   assert.ok(!areaOf(a, box).equals(areaOf(inHole, box)), 'with nothing left out it does');
-  assert.ok(!areaOf(a, box, [hole]).equals(areaOf(outside, box, [hole])), 'a change elsewhere in the picture still counts');
+  assert.ok(!areaOf(a, box, [hole]).equals(areaOf(outside, box, [hole])), 'a change outside the hole makes the pictures differ');
   assert.equal(inHole.data.readUInt32BE((3 * 20 + 15) * 4), 0xff0000ff, 'the picture itself is left as it was');
 });
 
@@ -38,7 +38,7 @@ test('differ() gives the smallest box around the pixels that differ, ignoring th
   assert.deepEqual(differ(a, b, box, [{ x: 14, y: 2, width: 4, height: 4 }]), { x: 3, y: 4, width: 4, height: 4 });
 });
 
-test('MOVING() finds the elements on screen running an endless animation and skips animations that end, are paused or are not shown', () => {
+test('MOVING() finds only elements on screen with an endless animation running', () => {
   const el = (tag, cls, rect, shown = true, position = 'static') => ({ tagName: tag.toUpperCase(), className: cls, clientLeft: 1, clientTop: 1, position,
     getClientRects: () => (shown ? [rect] : []), getBoundingClientRect: () => rect });
   const anim = (target, name, endTime, playState = 'running', pseudoElement = null) => ({ animationName: name, playState, effect: { target, pseudoElement, getComputedTiming: () => ({ endTime }) } });
@@ -60,5 +60,5 @@ test('MOVING() finds the elements on screen running an endless animation and ski
     { x: 1340, y: 70, width: 20, height: 20, what: 'spin on svg.animate-spin.size-4' },
     { x: 310, y: 500, width: 7, height: 7, what: 'pulse::before on div.tool.tl.state-running' },
     { x: 30, y: 600, width: 120, height: 18, what: 'shimmer on span.loading-shimmer' },
-  ], "the spinner once for its two animations, the running row's pulsing dot by the dot's own box, and the shimmer");
+  ], "the spinner once for both its animations, the running row's pulsing dot alone, and the shimmer");
 });

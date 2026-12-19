@@ -7,7 +7,7 @@
  * When a Claude Code conversation offers its Thinking switch, as Claude Code's panel reads the model's row in the
  * program's model list: offered unless the row of the model in use says supportsThinkingOff: false, so also for a row
  * that leaves the field out and before the program has listed its models (src/engines/claude/conversation.js
- * options()); never marked for the page's model menu, which has no Thinking, as the panel's has none. Turned off
+ * options()); never marked for the page's model menu, which, like the panel's, has no Thinking. Turned off
  * there, the program is told at once (set_max_thinking_tokens 0) and the next conversation starts with
  * --thinking=disabled. The program is a stand-in in this process (scripted() below), with made-up ids.
  */

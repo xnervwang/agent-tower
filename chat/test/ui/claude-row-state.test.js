@@ -106,7 +106,8 @@ test('in a light theme the pill is the strong ink on 15% of it; in a high contra
    result as the program gives it, read by the Claude engine (mapper.resultOutcome), as its page then holds them. */
 function endedRows() {
   const DECLINED = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file).";
-  /* The program's kind for a refusal, with which a declined call says Declined and one stopped while it ran Stopped. */
+  /* The program's non_execution_kind for a user refusal; with it a declined call says Declined, and one stopped while
+     it ran says Stopped. */
   const REFUSED = { non_execution_kind: 'user-rejected' };
   const calls = [
     ['c1', 'Bash', DECLINED, true, REFUSED],

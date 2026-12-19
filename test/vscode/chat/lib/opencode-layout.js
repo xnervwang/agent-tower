@@ -194,9 +194,9 @@ function flowProblems(s) {
   const bad = [];
   if (!s || !s.seen || s.error) return bad;
   const [W, H] = s.view;
-  /* The page's width and height are whole pixels (innerWidth, innerHeight), where a window drawn at fewer screen pixels
-     than page pixels lays the page out to a fraction of a page pixel, so a part inside the page may reach up to a
-     screen pixel past those whole pixels. */
+  /* The page's width and height are whole pixels (innerWidth, innerHeight). A window drawn at fewer screen pixels than
+     page pixels lays the page out to fractions of a pixel, so a part inside it may reach up to a screen pixel past
+     those whole pixels. */
   const edge = Math.max(SAME, s.px || 0);
   const out = (x) => x[0] < -SAME || rightOf(x) > W + edge || x[1] < -SAME || bottomOf(x) > H + edge;
   const stack = [['header', s.head], ['worktree bar', s.wt], ['read-only banner', s.held], ['log', s.mid]].filter(([, x]) => x && x[3] > 0);

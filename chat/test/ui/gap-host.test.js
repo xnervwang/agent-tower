@@ -137,13 +137,14 @@ test('the panel sends the page the composer settings, what the editor offers and
   const { panel, chat } = panelFor(conv, { composer: () => settings, selection: tracker(ctx), permissionMode: { get: () => auto, set: (on) => { auto = on; }, onDidChange: () => ({ dispose() {} }) } });
   panel.fromPage({ type: 'ready' });
   await settle();
-  assert.deepEqual(posted(panel, 'composer').map(({ now, ...m }) => m), [{ type: 'composer', ctrlEnter: false, escapeStops: true, contextThreshold: 0, attachFile: true, attachSelection: true, hideOnboarding: false }]);
+  assert.deepEqual(posted(panel, 'composer').map(({ now, ...m }) => m), [{ type: 'composer', ctrlEnter: false, ctrlJ: true, escapeStops: true, contextThreshold: 0, attachFile: true, attachSelection: true, hideOnboarding: false }]);
   assert.deepEqual(posted(panel, 'selection').pop().context, { selection: { path: '/w/a.js', name: 'a.js', label: 'a.js:2', key: '/w/a.js:2-2', startLine: 2, endLine: 2 },
     file: { path: '/w/a.js', name: 'a.js', label: 'a.js', key: '/w/a.js' } }, 'a selection with its lines, which the page counts');
   assert.deepEqual(posted(panel, 'permissionMode').map(({ now, ...m }) => m), [{ type: 'permissionMode', shown: true, auto: false, bypass: false }]);
-  settings = { ctrlEnter: true, attachFile: false, attachSelection: true };
+  settings = { ctrlEnter: true, ctrlJ: false, attachFile: false, attachSelection: true };
   chat.settingsChanged();
   assert.equal(posted(panel, 'composer').pop().ctrlEnter, true);
+  assert.equal(posted(panel, 'composer').pop().ctrlJ, false, 'agentTower.chat.ctrlJInsertsNewline off');
   chat.dispose();
 });
 

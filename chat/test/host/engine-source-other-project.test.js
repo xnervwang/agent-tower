@@ -34,7 +34,7 @@ for (const [engine, id] of [['claude', 'claude-code'], ['codex', 'codex']]) {
     const source = regs.find((s) => s.id === id);
     const listed = (await source.listSessions({ folders: ['/w'] })).sessions;
     assert.deepStrictEqual(listed.map((r) => [r.sessionId, r.title, r.cwd, r.project || '']).sort(),
-      [[OWN, 'Own', '/w', ''], [OTHER, 'Review the parser', '/elsewhere/tools', 'tools']], 'the one open here is listed with the name of its project');
+      [[OWN, 'Own', '/w', ''], [OTHER, 'Review the parser', '/elsewhere/tools', 'tools']], 'the one in /elsewhere/tools is listed with the project name tools');
     shown = [];
     assert.deepStrictEqual((await source.listSessions({ folders: ['/w'] })).sessions.map((r) => r.sessionId), [OWN], 'with no page here it is not listed');
   });

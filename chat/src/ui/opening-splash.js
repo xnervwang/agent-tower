@@ -4,20 +4,19 @@
 
 'use strict';
 /*
- * What a chat page shows while it opens, in place of a page with nothing on it: the agent's official logo, the drawing
- * its tab's icon is made from (src/host/logo.js logoFiles), a line with the agent's name and the conversation's title,
- * and Opening… under it, on the background of where the page is (the editor's in a tab, the side bar's in the sidebar)
- * in the theme's own colours. The logo breathes slowly, its opacity going up and down, and stays still where motion is
- * reduced.
+ * What a chat page shows while it opens: the agent's official logo, the same drawing as its tab's icon
+ * (src/host/logo.js logoFiles), a line with the agent's name and the conversation's title, and Opening… under it, on
+ * the editor's background in a tab and the side bar's in the sidebar, in the theme's own colours. The logo breathes
+ * slowly, its opacity going up and down, and stays still where motion is reduced.
  *
- * It is drawn by HTML and CSS alone, the logo's drawing written into the HTML, so that it is there from the page's first
- * frame, before any file of the page has come. A tab or the sidebar shows a page of it alone (page()) from the moment its
- * conversation starts to open until the chat page is made (src/host/chat-editor.js), and once the opening has taken a
- * while that page has a line under it saying what the opening waits for (`why`). The chat page has it as the first
- * thing in its body (markup(), src/ui/chat-panel.js html), over the page until media/chat.js has drawn the conversation
- * the host sent it first, when the page takes it away; a line under it shows if that takes a while too (`pageLate`),
- * worded for the page's files, and for drawing the conversation once the page's script runs (media/chat.js puts the
- * words of its data-drawing in it).
+ * It is plain HTML and CSS, the logo's SVG written into the HTML, so that it is there from the page's first frame,
+ * before any of the page's files has loaded. A tab or the sidebar shows the block as a page by itself (page()) from the
+ * moment its conversation starts to open until the chat page is made (src/host/chat-editor.js), and once the opening
+ * has taken a while that page has a line under it saying what the opening waits for (`why`). The chat page has it as
+ * the first thing in its body (markup(), src/ui/chat-panel.js html), covering the page until media/chat.js has drawn
+ * the conversation the host sent it first and takes it away. If that takes a while too, a line shows under it
+ * (`pageLate`): first about the page's files, then, once the page's script runs, about drawing the conversation
+ * (media/chat.js writes the words of the line's data-drawing into it).
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -28,22 +27,22 @@ const { logoFiles } = require('../host/logo');
 const ID = 'atSplash';
 const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
 const OPENING = 'Opening…';
-/* How long a chat page waits for its first rows before its line says what it waits for: as long as a tab waits for its
-   conversation before it says so (src/host/chat-editor.js SLOW_OPEN_MS). */
+/* How long a chat page goes without its first rows before its line shows: as long as a tab waits for its conversation
+   before its own line shows (src/host/chat-editor.js SLOW_OPEN_MS). */
 const LATE_MS = 3000;
-/* The line of a chat page that takes a while: while its files load, and once its script runs and draws the
-   conversation (media/chat.js). */
+/* The line of a chat page that takes a while: as its files load, and once its script runs and draws the conversation
+   (media/chat.js). */
 const PAGE_FILES = "Loading the page's files";
 const PAGE_DRAWING = 'Drawing the conversation';
-/* The line of a tab whose conversation takes a while to open: what the opening waits for (chat/index.js
+/* The line of a tab whose conversation takes a while to open: the stage the opening waits on (chat/index.js
    openingStages), or, when that is not known, that it is slow. */
 const SLOW = 'Taking longer than usual';
 const whyOf = (stage) => { const s = String(stage || '').trim(); return s ? `Waiting for ${s}` : SLOW; };
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/* An SVG file's drawing in a 40px box of its own viewBox, without its title, which would show on hover; '' when the file
-   is not one SVG element with a viewBox. */
+/* An SVG file's drawing as a 40px SVG with the file's viewBox, without its title, which would show on hover; '' when
+   the file is not one SVG element with a viewBox. */
 function drawn(file, cls, rename = (s) => s) {
   let svg = '';
   try { svg = fs.readFileSync(file, 'utf8'); } catch (_) { return ''; }
@@ -57,8 +56,8 @@ function drawn(file, cls, rename = (s) => s) {
 
 const ROOT = path.join(__dirname, '..', '..');
 const logos = new Map();
-/* The logo of `engine`'s conversations as the block draws it: one drawing, or one for light themes and one for dark ones
-   where the agent's logo has a file for each (OpenCode's; Codex's, black or white), each shown in its theme. Agent
+/* The logo of `engine`'s conversations as the block draws it: one drawing, or, where the agent's logo has a file for
+   light themes and one for dark ones (OpenCode's; Codex's, black or white), both, each shown only in its theme. Agent
    Tower's own mark (images/icon.svg at the package's root) for a conversation whose agent is not known yet. */
 function logoOf(engine) {
   const key = AGENT_NAMES[engine] ? engine : '';
@@ -68,14 +67,14 @@ function logoOf(engine) {
     const files = logoFiles(ROOT, key);
     if (files) out = files.light === files.dark ? drawn(files.light, '') : drawn(files.light, 'at-splash-light') + drawn(files.dark, 'at-splash-dark');
   } else {
-    /* Its ids renamed, so that they meet no other drawing's on the page. */
+    /* Its ids renamed, so that they clash with no other drawing's ids on the page. */
     out = drawn(path.join(ROOT, '..', 'images', 'icon.svg'), '', (s) => s.replace(/\bid="(\w+)"/g, 'id="at-splash-$1"').replace(/url\(#(\w+)\)/g, 'url(#at-splash-$1)'));
   }
   logos.set(key, out);
   return out;
 }
 
-/* The line over Opening…: the agent's name, and the conversation's title after it where it has one. */
+/* The line over Opening…: the agent's name, then the conversation's title if it has one. */
 function nameLine(engine, title) {
   const agent = AGENT_NAMES[engine] || brand.displayName;
   const t = String(title || '').replace(/\s+/g, ' ').trim();
@@ -95,9 +94,9 @@ function markup({ engine = '', title = '', why = '', pageLate = false, conversat
     + `<div class="at-splash-name">${esc(nameLine(engine, title))}</div><div class="at-splash-state">${esc(OPENING)}</div>${line}</div>`;
 }
 
-/* The block's style. Its own rules set all it takes from the page, its font and its size among them, so that it does not
-   change once the chat page's style sheets apply over it; it shows while the chat page's body is still hidden
-   (chat-panel.js html). */
+/* The block's style. Its own rules set everything it would otherwise take from the page, its font and size among them,
+   so that it does not change once the chat page's style sheets apply over it; it shows while the chat page's body is
+   still hidden (chat-panel.js html). */
 function style() {
   return `#${ID} { position: fixed; inset: 0; z-index: 2147483600; box-sizing: border-box; margin: 0; padding: 24px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
@@ -120,8 +119,8 @@ body:not(.vscode-dark):not(.vscode-high-contrast) #${ID} .at-splash-dark, body.v
 body.vscode-reduce-motion #${ID} .at-splash-logo { animation: none; }`;
 }
 
-/* A page of the block alone, for a tab or the sidebar until its chat page is made: `place` 'tab' or 'sidebar'. Its
-   style goes by its nonce; it runs no script. */
+/* A page of the block alone, for a tab or the sidebar (`place`) until its chat page is made. Its style goes by its
+   nonce; it runs no script. */
 function page({ engine = '', title = '', why = '', place = 'tab', conversation = '', nonce = crypto.randomBytes(16).toString('base64') } = {}) {
   return `<!DOCTYPE html><html lang="en" data-place="${place === 'sidebar' ? 'sidebar' : 'tab'}"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}';">

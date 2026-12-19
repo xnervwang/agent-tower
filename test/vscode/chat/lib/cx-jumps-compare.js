@@ -290,8 +290,8 @@ async function run(t) {
         const whole = await pageWidth(f, 0);
         check(!!other && left === 0 && !!whole, `${STEP}: ${side}: the file the tab case opened is closed again, and the page is as wide as before it`, { file: other, tabsLeft: left, width: whole });
       }
-      /* A message typed into the page's box, only once a click on the box has given it the keyboard's focus: otherwise
-         the keys could land in another editor's file. */
+      /* A message typed into the page's box only after a click has focused the box: otherwise the keys could land in
+         another editor's file. */
       const send = async (words) => {
         await f.click(box[side], { timeout: 10000 }).catch(() => {});
         const focused = await until(() => f.evaluate((sel) => { const b = document.querySelector(sel); const a = document.activeElement;

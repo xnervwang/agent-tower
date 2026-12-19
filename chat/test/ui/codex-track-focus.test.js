@@ -12,7 +12,7 @@
  *   an approval     one that comes in takes the focus on its first answer, Allow once, so that Enter allows it, from
  *                   anything that takes no typed text and from the message box whatever it holds, once for each
  *                   request, not from another field; while it waits with its card open it takes the message box's
- *                   place, the box out of the page with what it holds kept, until it is answered or folded; answered
+ *                   place, the box hidden with its text kept, until it is answered or folded; answered
  *                   here, the box has the keyboard back at once and the card is put away, before the host says the
  *                   request is over
  *   a question      one that comes in takes the focus only from what takes no typed text, or from the empty message box
@@ -49,8 +49,7 @@ test('chat.js passes the bar\'s height to a Codex page each time it lays the bar
   assert.match(PAGE, /if \(log\.style\.paddingBottom !== h\) \{ log\.style\.paddingBottom = h; log\.style\.scrollPaddingBottom = h; \}\n\s*\/\*[^*]*\*\/\n\s*if \(CH\) CH\.trackFoot\(bottom\.offsetHeight\);/,
     'in floatH, beside the log\'s padding under its last row');
   assert.match(PAGE, /const CH = AGENT === 'Codex' && window\.CodexChrome \?/, 'only a Codex page has CH');
-  /* trackFoot run on a stand-in document: one sheet is adopted, and its rule is set again only when the height
-     changes. */
+  /* trackFoot run on a stand-in document. */
   const sheets = [];
   class Sheet { constructor() { this.text = ''; this.sets = 0; sheets.push(this); } replaceSync(t) { this.text = t; this.sets++; } }
   const saved = { CSSStyleSheet: global.CSSStyleSheet, document: global.document };
@@ -135,7 +134,7 @@ test('chat.js puts the focus on the first answer of a Codex approval once, as so
      typedAt where its text changes. */
   assert.match(PAGE, /function refocusBox\(\) \{\n\s*if \(asksWaiting \|\| menu \|\| bgEl\.open \|\| !infoBox\.hidden \|\| !document\.hasFocus\(\) \|\| P\.inTextField\(document\.activeElement\)\) return;\n\s*input\.focus\(\);\n\s*refocusedAt = performance\.now\(\);\n\s*\}/);
   assert.match(PAGE, /if \(CH\) input\.addEventListener\('blur', \(\) => \{ refocusedAt = -Infinity; \}\);/);
-  assert.match(PAGE, /input\.addEventListener\('input', \(\) => \{\n\s*saveDraftSoon\(\);\n\s*typedAt = performance\.now\(\);/);
+  assert.match(PAGE, /input\.addEventListener\('input', \(e\) => \{\n(?:.*\n){3}\s*saveDraftSoon\(\);\n\s*typedAt = performance\.now\(\);/);
   /* Enter on the focused answer presses it: the page's own Enter answers only from the empty box or the card itself. */
   assert.match(PAGE, /if \(!card\.contains\(active\) \|\| inTextField\(active\)\) return false;\n\s*return active === card \|\| typeof active\.closest !== 'function' \|\| !active\.closest\(CARD_CONTROLS\);/);
 });
@@ -271,7 +270,7 @@ test('in a run of Codex approvals, each takes the focus on its Allow once', () =
   assert.equal(p.box.value, 'and then run the tests', 'the words stay in the box');
 });
 
-test('a Codex approval answered here gives the message box the keyboard back at once, before its card ends, with no timer; one answered elsewhere after 100 ms', () => {
+test('a Codex approval answered here gives the message box the keyboard back at once, before its card ends; one answered elsewhere, after 100 ms', () => {
   const p = askPage('box');
   p.typed('and then tell me what it printed');
   const one = p.card('c1');
@@ -286,7 +285,7 @@ test('a Codex approval answered here gives the message box the keyboard back at 
   /* Between the answer and the card's end the page's keys find nothing left to answer: Enter, the numbers and Esc go
      through openPermission, which leaves out one this page answered. */
   assert.equal(p.openPermission(), null, 'nothing for Enter, a number or Esc to answer again');
-  /* The host's word that it is over changes nothing. */
+  /* The host's notice that the request is over changes nothing. */
   one.item.decision = 'allowOnce';
   p.noteAsks();
   assert.equal(p.doc.activeElement, p.box);
@@ -304,7 +303,7 @@ test('a Codex approval answered here gives the message box the keyboard back at 
   assert.equal(q.doc.activeElement, q.box, 'then the box');
 });
 
-test('two Codex approvals one after the other: the first answered, the box has the keyboard until the second comes, which takes it on its Allow once; with two waiting at once the second takes it straight away', () => {
+test('two Codex approvals one after the other: the first answered, the box has the keyboard until the second comes, which takes it on its Allow once; with two waiting at once the second takes it as soon as the first is answered', () => {
   const p = askPage('box');
   p.typed('and then tell me what it printed');
   const one = p.card('c1');
@@ -318,7 +317,7 @@ test('two Codex approvals one after the other: the first answered, the box has t
   allow(p, two);
   assert.equal(p.doc.activeElement, p.box, 'and the box again once it is answered');
   assert.equal(p.box.value, 'and then tell me what it printed');
-  /* Two waiting at once: answering the first leaves the second waiting, which takes the focus, not the box. */
+  /* Two waiting at once. */
   const q = askPage('log');
   const a = q.card('a');
   const b = q.card('b');
@@ -329,7 +328,7 @@ test('two Codex approvals one after the other: the first answered, the box has t
   assert.equal(q.timing(), false);
 });
 
-test('answer() on a Codex page draws its card again as answered, which puts it away when its call has a row, and says it was answered here', () => {
+test('answer() on a Codex page redraws its card as answered, which hides it when its call has a row, and counts the requests as answered here', () => {
   const i = PAGE.indexOf('  function answer(entry, decision, opts) {');
   assert.ok(i > 0);
   const body = PAGE.slice(i, PAGE.indexOf('\n  }\n', i));
@@ -341,13 +340,14 @@ test('answer() on a Codex page draws its card again as answered, which puts it a
   assert.match(PAGE.slice(j, PAGE.indexOf('\n  }\n', j)), /entry\.sent = true;[\s\S]*?api\.postMessage\(\{ type: 'question'[^\n]*\n\s*noteAsks\(true\);$/, 'an MCP tool\'s approval too');
   assert.match(PAGE, /if \(CH && here === true\) \{ refocusBox\(\); return; \}\n\s*refocusTimer = setTimeout\(\(\) => \{\n\s*refocusTimer = 0;\n\s*refocusBox\(\);\n\s*\}, 100\);/,
     'at once on a Codex page, after 100 ms otherwise');
-  /* fill: an answered request leaves no row once the host says so; on a Codex page one answered here goes at once. */
+  /* fill: an answered request leaves no row once the host says so; on a Codex page one answered here goes at once when
+     its call has a row. */
   assert.match(PAGE, /if \(!decided && AGENT === 'Codex' && entry\.sent && !!item\.toolItem && nodes\.has\(item\.toolItem\)\) entry\.el\.hidden = true;/);
-  /* codex-timeline.js: such a card is no longer marked open for its keys (cx-asking), nor shown over the next one. */
+  /* codex-timeline.js: such a card is not marked open for its keys (cx-asking), nor shown over the next one. */
   const TL = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
   assert.match(TL, /function paintPermission\(entry, item\) \{\n\s*const open = !item\.decision && !entry\.sent;\n[\s\S]*?entry\.el\.classList\.toggle\('cx-asking', open\);/);
   assert.match(TL, /if \(e && e\.el && e\.el\.classList\.contains\('cx-asking'\) && e\.el\.isConnected && !e\.el\.hidden/, 'the keys of codex-timeline.js look for a shown card marked open');
-  assert.match(TL, /const waitsAsk = \(e\) => waits\(e\) && \(!e\.el\.hidden \|\| !!e\.cxQueued\);/, 'one put away does not hold the next back');
+  assert.match(TL, /const waitsAsk = \(e\) => waits\(e\) && \(!e\.el\.hidden \|\| !!e\.cxQueued\);/, 'a card put away does not hold the next request back unless it is still queued');
 });
 
 test('a Codex approval waiting with its card open takes the message box\'s place, the words typed kept, and gives it back once answered or folded', () => {
@@ -409,7 +409,7 @@ test('the box over the context ring closes as an approval takes the message box\
   two.folded = true;
   p.ringBox.hidden = false;
   p.noteAsks();
-  assert.ok(!covered(p) && !p.ringBox.hidden, 'a card folded to its title leaves the box, the ring and the box over it');
+  assert.ok(!covered(p) && !p.ringBox.hidden, 'a card folded to its title leaves the message box uncovered and the box over the context ring open');
   two.folded = false;
   p.noteAsks();
   assert.ok(covered(p) && p.ringBox.hidden, 'opened, it takes the place and the box over the ring closes');
@@ -438,7 +438,7 @@ test('the mark, its rule and the fold button on a Codex page: the box and its ro
   assert.doesNotMatch(SHARED_CSS, /data-cx-approval/, 'nothing in the pages\' shared sheet');
 });
 
-test('while an approval has the message box out of the page, its row keeps its layout, and a layout it missed is done as the box comes back, before that frame is drawn', () => {
+test('while an approval has the message box out of the page, its row keeps its layout, and any layout it missed runs as the box comes back, before that frame is drawn', () => {
   /* codex-chrome.js: the button row of a message box wider than the narrow layout. */
   const i = OWN.indexOf('      const fitWords = () => {');
   assert.ok(i > 0);
@@ -449,6 +449,6 @@ test('while an approval has the message box out of the page, its row keeps its l
   /* composer-fit.js, the narrow box's row. */
   assert.match(FIT, /const outOfPage = \(\) => !!document\.body && document\.body\.dataset\.agent === 'Codex' && composer\.getClientRects\(\)\.length === 0;/, 'a Codex page\'s box only');
   assert.match(FIT, /function fitRow\(\) \{\n\s*if \(outOfPage\(\)\) \{ queued = false; missed = true; return; \}/);
-  assert.match(FIT, /if \(outOfPage\(\) \|\| \(composer\.clientWidth === width && !missed\)\) return;\n\s*width = composer\.clientWidth;\n\s*if \(missed \|\| width !== fittedAt\) now\(\);/,
-    'out of the page, its width of 0 is not recorded; back, it is laid out at once in the observer for what it missed, or for a width it was not laid out at');
+  assert.match(FIT, /if \(outOfPage\(\) \|\| \(composer\.clientWidth === width && !missed\)\) return;\n\s*width = composer\.clientWidth;\n\s*if \(missed\) now\(\);\n\s*else if \(width !== fittedAt\) \{ if \(seen\.some\(\(e\) => e\.target === root\)\) now\(\); else later\(\); \}/,
+    'out of the page, its width of 0 is not recorded; back, it is laid out at once in the observer for what it missed, and for a width it was not laid out at only with the page\'s root (composer-fit-frame.test.js)');
 });
