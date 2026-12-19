@@ -63,10 +63,13 @@
  * active, 'resume' when the user paused it or Codex stopped it as blocked or at the usage limit, and 'clear' always.
  *
  * Codex's thread/list does not carry goals. A row listed for the first time waits for its goal to be read (the listing
- * waits a little for such fields, src/engines/codex/index.js); after that a row gets the goal last read for it, and each
- * listing reads again, in the background, the goal of each row not read within FRESH_MS or whose conversation changed
- * since; when one comes back different, the list is told to read again. Changes made through this window's app-servers, by a command, by the
- * model or by Codex itself, come with their notifications. A Codex without goals is asked once.
+ * waits a little for such fields, src/engines/codex/index.js); after that a row gets the goal last read for it, and a
+ * listing reads again, in the background, the goal of a row whose conversation changed since, and of a row that has a
+ * goal and was not read within FRESH_MS; when one comes back different, the list is told to read again. A row read as
+ * having none is not read again until its conversation changes: Codex's panel reads a goal only for a conversation it
+ * resumes, so it reads nothing while the window is idle, and reading every row again each FRESH_MS sent Codex a burst of
+ * requests, one per listed conversation, every few minutes. Changes made through this window's app-servers, by a
+ * command, by the model or by Codex itself, come with their notifications. A Codex without goals is asked once.
  */
 const { EngineError } = require('../contract');
 const { isHeldError } = require('./holders');
@@ -78,7 +81,9 @@ const STATUSES = Object.freeze(['active', 'paused', 'blocked', 'usageLimited', '
 const RESUMABLE = Object.freeze(['paused', 'blocked', 'usageLimited']);
 /* How long a listed goal read from Codex is taken as current. Another process changing it sends this window nothing; a
    change through this window comes with its notification, and one that touches the conversation changes the listed
-   updatedAt, so this is only for the rest, and a short one has every listing read the goal of every row again. */
+   updatedAt, so this is only for the rest, such as another process pausing a goal. It applies only to a row known to
+   have a goal. Another process making a goal active where it holds the conversation starts a turn, which changes the
+   conversation; one setting a goal that starts nothing shows on the row once the conversation next changes. */
 const FRESH_MS = 5 * 60 * 1000;
 /* The objective a listed row carries, at most this many characters. */
 const OBJECTIVE_LISTED = 240;
@@ -118,11 +123,11 @@ function goalFrom(raw) {
 }
 
 /* Whether a listed conversation's goal is read again: never read, its conversation changed since (`updatedAt` is the
-   listed thread's), or read longer ago than `freshMs`. */
+   listed thread's), or it has a goal read longer ago than `freshMs`. */
 function isDue(entry, updatedAt, now, freshMs) {
   if (!entry) return true;
   if (updatedAt !== undefined && entry.updatedAt !== updatedAt) return true;
-  return now - entry.readAt >= freshMs;
+  return !!entry.goal && now - entry.readAt >= freshMs;
 }
 
 const cut = (text, n) => {
