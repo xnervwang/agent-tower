@@ -7,7 +7,9 @@
  * Where a conversation a supervisor opens or resumes is shown (src/supervisors/relay.js openOf): a request without --tab
  * or --show asks the window or the host for no tab ('none'), --tab for a tab behind the one in front ('tab'), --show for
  * one in front ('show'); each answer says which (`shown`). The call the request carries has to name --tab and --show as
- * the request does, and no other action takes them.
+ * the request does, and no other action takes them. The same for a Codex conversation it leads: a --resume of it asks
+ * the same way, signed with the supervisor's line, and a message passed on to it asks for nothing but its delivery.
+ * (--open starts a conversation of the supervisor's own agent, so it has no Codex case here.)
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -15,6 +17,7 @@ const path = require('path');
 
 const SUP = '64ab0000-0000-4000-8000-0000000000aa';
 const M = '64ab0000-0000-4000-8000-0000000000bb';
+const CX = 'codex:01a2abcd-0000-7000-8000-0000000000cc';
 
 module.exports = async ({ eq, tmp, root }) => {
   const service = require(path.join(root, 'src', 'supervisors', 'service.js'));
@@ -22,12 +25,14 @@ module.exports = async ({ eq, tmp, root }) => {
   const clock = 2e12;
   const dir = tmp('sup-open-modes');
   const folder = tmp('sup-open-modes-folder');
-  const rows = [{ key: SUP, title: 'Lead', activity: 'stopped', running: true, open: true }, { key: M, title: 'Docs', activity: 'stopped', running: true, open: false }];
+  const rows = [{ key: SUP, title: 'Lead', activity: 'stopped', running: true, open: true }, { key: M, title: 'Docs', activity: 'stopped', running: true, open: false },
+    { key: CX, title: 'Codex docs', activity: 'stopped', running: true, open: false }];
   const asked = [];
+  const delivered = [];
   const svc = service.create({ dir, pid: process.pid, now: () => clock, sessions: () => rows, actsFor: (k) => k === SUP,
-    deliver: async () => ({ outcome: 'submitted', reason: '' }), confirm: async () => true,
+    deliver: async (...a) => { delivered.push(a); return { outcome: 'submitted', reason: '' }; }, confirm: async () => true,
     rename: async () => ({ outcome: 'done' }),
-    resume: async (k, text, o) => { asked.push(['resume', o]); return { outcome: 'opened', reason: '' }; },
+    resume: async (k, text, o) => { asked.push(['resume', o, k, text]); return { outcome: 'opened', reason: '' }; },
     open: async (asker, f, text, o) => { asked.push(['open', o]); const sid = crypto.randomUUID(); return { outcome: 'submitted', reason: '', sessionId: sid, sessionKey: sid }; } });
   const ask = async (req) => {
     const rid = crypto.randomUUID();
@@ -39,7 +44,7 @@ module.exports = async ({ eq, tmp, root }) => {
   };
   const call = (fields, extra) => Object.assign({ tool: 'steward-relay.py' }, fields, extra);
   try {
-    table.setManaged(SUP, [M], {}, { dir, title: 'Lead', now: clock - 3600000 });
+    table.setManaged(SUP, [M, CX], {}, { dir, title: 'Lead', now: clock - 3600000 });
     await svc.pass();
     const opens = [];
     for (const extra of [{}, { tab: true }, { show: true }]) {
@@ -62,5 +67,20 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([unnamed && unnamed.outcome, renamed && renamed.outcome, /only --open and --resume take --tab and --show/.test((renamed && renamed.reason) || ''), asked.length],
       ['refused', 'refused', true, 0],
       'a request with --tab whose call does not name it is refused, and no action but --open and --resume takes it');
+    asked.length = 0;
+    const signed = (text) => `${table.fromLine(SUP, 'Lead')}\n${text}`;
+    const cxResumes = [];
+    for (const extra of [{}, { tab: true }, { show: true }]) {
+      cxResumes.push(await ask(Object.assign({ action: 'resume', to: CX, text: 'Go on.', call: call({ text: 'Go on.', to: CX }, extra) }, extra)));
+    }
+    eq([cxResumes.map((r) => r && [r.outcome, r.opened, r.shown]), asked.map(([k, o, key, text]) => [k, key, o.open, o.by, text])],
+      [[['submitted', true, 'none'], ['submitted', true, 'background'], ['submitted', true, 'front']],
+        [['resume', CX, 'none', 'Lead', signed('Go on.')], ['resume', CX, 'tab', 'Lead', signed('Go on.')], ['resume', CX, 'show', 'Lead', signed('Go on.')]]],
+      'a --resume of a Codex conversation asks for no tab, a tab behind (--tab) or one in front (--show), signed with the supervisor\'s line and naming the supervisor for the notice, and the answer says which');
+    asked.length = 0;
+    delivered.length = 0;
+    const relayed = await ask({ action: 'send', to: CX, text: 'A note.', call: { tool: 'supervise_relay', to: CX, text: 'A note.', asked: false } });
+    eq([relayed && relayed.outcome, delivered, asked.length], ['submitted', [[CX, signed('A note.')]], 0],
+      'a message passed on to a Codex conversation is only delivered, signed with the supervisor\'s line, with nothing asked of where it shows');
   } finally { svc.dispose(); }
 };
