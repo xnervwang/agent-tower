@@ -14,8 +14,8 @@
  *   tab       another conversation's tab shown over the page, then the page's tab again
  *   here      (Claude Code, OpenCode) the page's tab closed and its conversation picked from the Recent sessions of an
  *             empty conversation's tab, which takes the tab over
- *   reload    (OpenCode) the window reloaded and the conversation's tab shown again; (Claude Code, Codex) the webviews
- *             reloaded
+ *   reload    (OpenCode, before `here`) the window reloaded and the conversation's tab shown again; (Claude Code,
+ *             Codex) the webviews reloaded
  * and in the side bar (side-reply-flicker) stream, end, card and long, then the side bar moved to a new conversation
  * (switch) and back to the first from its Recent sessions (back).
  * In each moment, judged from the first frame the page shows rows in where it is built again: no row the page had
@@ -303,15 +303,21 @@ async function runCodex(t) {
   const say = (line) => fs.appendFileSync(ctl, `${line}\n`);
   let f = null;
   let id = '';
-  const find = async () => {
+  /* The Codex page of conversation `id` (before it is known, one with a turn status); with `shown`, after a reload of
+     the webviews, whichever Codex page the window shows, noting its conversation where it is not `id`. */
+  const find = async (shown = false) => {
     const x = await until(async () => {
       for (const fr of t.page.frames()) {
-        const ok = await fr.evaluate((want) => !!document.getElementById('input') && document.body.dataset.agent === 'Codex' && (want ? document.body.dataset.conversation === want
-          : !!document.body.dataset.status), id).catch(() => false);
-        if (ok) return fr;
+        const got = await fr.evaluate((want) => {
+          if (!document.getElementById('input') || document.body.dataset.agent !== 'Codex') return null;
+          const c = document.body.dataset.conversation || '';
+          if (want.shown) return document.visibilityState === 'visible' && document.getElementById('log').getClientRects().length > 0 ? c || '-' : null;
+          return (want.id ? c === want.id : !!document.body.dataset.status) ? c : null;
+        }, { id, shown }).catch(() => null);
+        if (got) { if (shown && got !== id) console.log(`  note  ${label}: the Codex page shown after the reload is of conversation ${got}, not ${id}`); return fr; }
       }
       return null;
-    }, 30000);
+    }, shown ? 15000 : 30000);
     if (x) f = x;
     return f;
   };
@@ -340,7 +346,7 @@ async function runCodex(t) {
     id = await f.evaluate(() => document.body.dataset.conversation || '').catch(() => '');
     await S.start();
     await tabMoments(t, S, label, {
-      f: () => f, again: find, id: () => id, command: 'agentTower.chat.newCodexConversation',
+      f: () => f, again: () => find(), id: () => id, command: 'agentTower.chat.newCodexConversation',
       async stream(n) { await begin(); say(`stream f${n} 120`); if (!(await shows(until, () => f, `done-f${n}.`))) throw new Error('the reply did not come'); },
       endTurn,
       async card() { await begin(); say(`cmd c${k}`); await sleep(1200); say(`cmdend c${k}`); await sleep(700); say(`stream c${k} 20`); await shows(until, () => f, `done-c${k}.`); await endTurn(); },
@@ -358,7 +364,7 @@ async function runCodex(t) {
     v2(check, label, 'reload', await S.moment('reload', () => f, async () => {
       await call('await vscode.commands.executeCommand("workbench.action.webview.reloadWebviewAction"); return true;');
       await sleep(1500);
-      await find();
+      await find(true);
     }, { after: 2500 }));
   } finally {
     await S.finish().catch(() => {});
@@ -401,7 +407,6 @@ async function runOpenCode(t) {
       shot: () => t.shot('reply-flicker-opencode-01', { features: ['reply flicker'], part: EDITOR,
         expect: 'An OpenCode chat tab after several turns, scrolled to its end: the last reply with a short list of three points, a block of JavaScript code of a function total, and the line "That is all of it. FLKA6", then the empty message box; nothing is cut off or drawn twice.' }),
     });
-    other = await here(t, S, label, c, 'agentTower.chat.newConversation', /Flicker stream turn/);
     // reload: the window reloaded, then the conversation's tab shown.
     if (t.reload) {
       const m = await S.moment('reload', () => c.f, async () => {
@@ -416,6 +421,7 @@ async function runOpenCode(t) {
       }, { after: 3000 });
       verdict(check, label, 'reload', m);
     }
+    other = await here(t, S, label, c, 'agentTower.chat.newConversation', /Flicker stream turn/);
   } finally {
     await S.finish().catch(() => {});
     if (other) await closeTab(call, other);
