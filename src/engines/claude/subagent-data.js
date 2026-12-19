@@ -59,8 +59,7 @@ const str = (v) => (typeof v === 'string' ? v.trim() : '');
 const MAX_WORDS = 2000;
 /* The bidirectional control characters the panel escapes (its We()). */
 const BIDI = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
-/* A progress message's text as the panel stores it: the string as it came, with its bidirectional controls escaped,
-   cut to MAX_WORDS; '' for anything else. */
+/* A progress message's text as the panel stores it: the string as it came, cut to MAX_WORDS; '' for anything else. */
 const said = (v) => (typeof v === 'string' ? v.replace(BIDI, (c) => `\\u${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`).slice(0, MAX_WORDS) : '');
 
 /* What a model call took in and gave out, from its usage; 0 without one. */

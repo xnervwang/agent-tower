@@ -302,11 +302,11 @@ const OWN_WORDS = new Set([ASK_TOOL, PLAN_TOOL]);
 /*
  * The outcome of a call the conversation itself made (`id`, of tool `tool`), from what `runs` (call-end.js
  * createCallRuns()) knows of whether it and the calls of its reply ran, which the panel shows instead of the outcome
- * its kind and words give (resultOutcome()): { outcome: 'interrupted' } for one cancelled with another (Stopped), { outcome: 'interrupted', cut:
- * true } for one that may have run (Interrupted); null for neither, and for a question and a plan. While the
- * conversation runs (`live`), a cut call the program says was stopped while its request still waited (call_ended
- * stopped_before_run in `entry`) carries `beforeRun` too: the transcript then says it never ran, so a page that draws
- * the conversation again says Declined (chat/src/host/claude-drawn-again.js).
+ * its kind and words give (resultOutcome()): { outcome: 'interrupted' } for one cancelled with another (Stopped), {
+ * outcome: 'interrupted', cut: true } for one that may have run (Interrupted); null when neither applies, and always
+ * for a question or a plan. While the conversation runs (`live`), a cut call the program says was stopped while its
+ * request still waited (call_ended stopped_before_run in `entry`) carries `beforeRun` too: the transcript then says it
+ * never ran, so a page that draws the conversation again says Declined (chat/src/host/claude-drawn-again.js).
  */
 function ranOutcome(runs, id, tool, entry, { live = false } = {}) {
   if (OWN_WORDS.has(tool) || !runs.tracked(id)) return null;
@@ -445,7 +445,7 @@ function forClaudeOf(entry, { tool = '', isError = false } = {}) {
  *   runFailure    the program's word for a Bash call that ended without an error but failed (hiddenRunFailure: 'tests'
  *                 for tests that failed)
  *   exitWords, exitMeaning  what the program makes of the exit code of a Bash call that is not an error
- *                 (returnCodeInterpretation, and the exitMeaning that goes with it), not for one moved to the
+ *                 (returnCodeInterpretation, with its exitMeaning), not for one moved to the
  *                 background with nothing printed
  * {} for none of these.
  */
