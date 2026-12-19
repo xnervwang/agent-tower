@@ -17,7 +17,10 @@
  * project to deliver it.", each kept as the times tick on. The map, opened with /tasks before, stays open and is read in
  * the page. After the window reloads, with no claude running the conversation, its map has the session-only prompt
  * again, from the transcript. A message sent then starts the host and a claude again, and the session-only prompt is to
- * be delivered again. The settings go back as they were and the window reloads with the host off.
+ * be delivered again. A turn then schedules one more session-only prompt, and the next deletes it and schedules
+ * another; Rewind session to here on that next message goes on in a copy, whose map has the first session-only prompt
+ * only: the copy ends as Claude Code's panel ends it, its next claude taking up what was scheduled before the message
+ * less what was deleted after it. The settings go back as they were and the window reloads with the host off.
  */
 const path = require('path');
 const { TIMERS } = require('../helper/stand-in-turns/claude-stopped-timers');
@@ -58,6 +61,7 @@ async function run(t) {
   const was = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.claude.channels").globalValue;');
   const standInLog = path.join(root, 'claude-stopped-timers-stand-in.jsonl');
   let id = '';
+  let copyId = '';
   try {
     // ST1. The stand-in's channel, the folder trusted for Claude Code, and the conversation host on.
     await setting('agentTower.chat.claude.channels', [{ name: 'Stand-in', program: process.execPath, args: [STAND_IN], env: { CLAUDE_STAND_IN_LOG: standInLog, CLAUDE_STAND_IN_TRANSCRIPT: '1', CLAUDE_STAND_IN_CHAIN: '1' } }]);
@@ -143,7 +147,69 @@ async function run(t) {
     await g.press('#input', 'Enter');
     const back = await until(async () => { const s = await scheduled(id); return s && s.some((x) => x[0] === TIMERS.session.id && x[1] === true) ? s : null; }, 60000, 500);
     check(!!back, 'a message sent then starts a claude again, and the session-only prompt is to be delivered again', await scheduled(id));
+
+    // ST5. A turn schedules one more session-only prompt and the next deletes it and schedules another; Rewind session to
+    //      here on that next message goes on in a copy that takes the conversation's place, and the copy's map has the
+    //      session-only prompts its next claude takes up from it, as Claude Code's panel writes the copy: the one
+    //      scheduled before the message and never deleted, not the one deleted after it, nor the one scheduled after it.
+    const sessionOnly = [TIMERS.session.id, TIMERS.extra.id, TIMERS.later.id];
+    const ofSession = (s) => (s || []).map((x) => x[0]).filter((x) => sessionOnly.includes(x)).sort();
+    await g.fill('#input', '[turn:claude-stopped-timers] more');
+    await g.press('#input', 'Enter');
+    const more = await until(async () => { const s = await scheduled(id); return s && s.some((x) => x[0] === TIMERS.extra.id && x[1] === true) ? s : null; }, 30000, 250);
+    check(!!more, 'a turn schedules one more session-only prompt, to be delivered', await scheduled(id));
+    await g.fill('#input', '[turn:claude-stopped-timers] swap');
+    await g.press('#input', 'Enter');
+    const swapped = await until(async () => { const s = await scheduled(id); return same(ofSession(s), [TIMERS.session.id, TIMERS.later.id].sort()) ? s : null; }, 30000, 250);
+    if (!check(!!swapped, 'the next turn deletes it and schedules another', await scheduled(id))) return;
+    const before = ((await tabs()) || []).map((x) => x.id);
+    /* The swap message's Fork or rewind menu, once the turn has ended and the menu offers Rewind session to here; `why`
+       what stood in the way the last time it was looked at. */
+    let why = null;
+    const picked = await until(async () => {
+      const i = await g.evaluate(() => [...document.querySelectorAll('#log .msg.user')].findIndex((m) => (m.textContent || '').includes('[turn:claude-stopped-timers] swap'))).catch(() => -1);
+      if (i < 0) {
+        why = { message: 'not found', users: await g.evaluate(() => [...document.querySelectorAll('#log .msg.user')].map((m) => (m.textContent || '').slice(0, 60))).catch(() => null) };
+        return null;
+      }
+      await g.hover(`#log .msg.user >> nth=${i}`).catch(() => {});
+      await sleep(300);
+      const r = await g.evaluate((k) => {
+        const b = document.querySelectorAll('#log .msg.user')[k].querySelector('button.msg-actions');
+        if (!b) return { button: 'none' };
+        if (b.hidden) return { button: 'hidden' };
+        b.click();
+        const items = [...document.querySelectorAll('.msg-menu:not([hidden]) .menu-item')];
+        const acts = items.map((x) => x.dataset.act || x.textContent.trim());
+        const row = items.find((x) => x.dataset.act === 'rewind-session');
+        if (!row) { b.click(); return { acts }; }
+        row.click();
+        return { picked: true, acts };
+      }, i).catch((e) => ({ error: String(e && e.message) }));
+      why = { index: i, ...r, status: await ext('const s = api.test.snapshot(arg); return s ? s.status : null;', id).catch(() => null) };
+      return r && r.picked ? r.acts : null;
+    }, 30000, 500);
+    if (!check(!!picked, 'the swap message\'s Fork or rewind menu offers Rewind session to here, which is clicked', picked || why)) return;
+    copyId = await fresh(before);
+    const h = copyId ? await frameWith(page, '#input', 30000, copyId) : null;
+    if (!check(!!h && copyId !== id, 'the conversation goes on in a copy, in its tab', { copyId, id })) return;
+    const kept = await until(async () => { const s = await scheduled(copyId); return s && same(ofSession(s), [TIMERS.session.id]) ? s : null; }, 30000, 250);
+    check(!!kept, 'the copy\'s Agent map has the session-only prompt scheduled before the message, and neither the one deleted after it nor the one scheduled after it',
+      { want: [TIMERS.session.id], got: await scheduled(copyId) });
+    const copyCards = () => h.evaluate(readCards).catch(() => null);
+    await h.fill('#input', '/tasks');
+    await h.press('#input', 'Enter');
+    const listed = await until(async () => {
+      const c = await copyCards();
+      const names = (c || []).map((x) => x[0]);
+      return c && names.includes(TIMERS.session.prompt) && !names.includes(TIMERS.extra.prompt) && !names.includes(TIMERS.later.prompt) ? c : null;
+    }, 15000, 250);
+    check(!!listed, `the copy's open map lists "${TIMERS.session.prompt}" and not the two later ones`, await copyCards());
+    await shot('cst2-rewound-timers', { features: ['claude-stopped-timers'], part: EDITOR,
+      expect: `A Claude Code chat tab with the Agent map open near the top. Under the conversation's own row there is a scheduled prompt "${TIMERS.session.prompt}"; there is no "${TIMERS.extra.prompt}" and no "${TIMERS.later.prompt}".` });
+    await h.click('#background .map-close').catch(() => {});
   } finally {
+    if (copyId) await closeTab(copyId);
     if (id) await closeTab(id);
     await setting('agentTower.chat.claude.channels', was).catch(() => {});
     await setting('agentTower.chat.runInBackground', false).catch(() => {});

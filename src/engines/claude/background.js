@@ -634,10 +634,13 @@ function uuidOf(line) {
  * The prompts of its session only that a program resuming the session from transcript `file` takes up again, as
  * Claude Code 2.1.352 does: those of the branch it goes on with, from the record it resumes at back to the start of
  * the transcript or to the last compaction on that branch (a compact_boundary record, which has no parent). On that
- * branch, a compaction's session_cron_carry attachment ({ tasks: [{ id, cron, prompt, createdAt, recurring, maxAgeMs
- * }] }) gives the prompts the session had then, a CronCreate call whose result's account (toolUseResult) names a job
- * not durable adds that job, and a CronDelete call cancels one; a result that is an error, or a CronCreate result with
- * no account, does nothing. The record it resumes at is `at` when the program was started there
+ * branch, a session_cron_carry attachment ({ tasks: [{ id, cron, prompt, createdAt, recurring, maxAgeMs }], ended:
+ * [id] }) adds the prompts it carries: a compaction writes one with the prompts the session had then, and Claude Code's
+ * panel ends a copy of a conversation (a fork, or the copy a rewind goes on in) with one whose `ended` names the
+ * prompts the copy does not keep. A CronCreate call whose result's account (toolUseResult) names a job not durable adds
+ * that job, and a CronDelete call cancels one; a result that is an error, or a CronCreate result with no account, does
+ * nothing. A prompt that a carry on the branch names as ended is not taken up, whether it was scheduled before that
+ * carry or after it. The record it resumes at is `at` when the program was started there
  * (--resume-session-at, a rewind's) and the transcript has it; else the one the last last-prompt record names
  * (leafUuid) when no record follows that one, a compaction's boundary following the record it compacted after
  * (logicalParentUuid); else the last record of the transcript that no record follows. A subagent's records
@@ -670,6 +673,19 @@ function jobsReader() {
   const events = [];
   let leaf = '';
   const take = (line) => {
+    /* A session_cron_carry attachment is read whole: Claude Code's panel writes the one a copy ends with with its tasks
+       before its parent, which can then lie past the bytes linkOf() looks at. */
+    if (line.subarray(0, HEAD_BYTES).indexOf(CARRY_AT) >= 0) {
+      let r;
+      try { r = JSON.parse(line.toString('utf8')); } catch (_) { r = null; }
+      if (r && r.type === 'attachment' && r.attachment && r.attachment.type === 'session_cron_carry') {
+        if (r.isSidechain === true || !str(r.uuid)) return;
+        parents.set(r.uuid, str(r.parentUuid));
+        events.push({ at: r.uuid, carry: Array.isArray(r.attachment.tasks) ? r.attachment.tasks : [],
+          ended: Array.isArray(r.attachment.ended) ? r.attachment.ended.filter((x) => typeof x === 'string' && x) : [] });
+        return;
+      }
+    }
     const link = linkOf(line);
     if (!link) {
       if (atOffset(line, LEAF_START, 0)) {
@@ -684,15 +700,10 @@ function jobsReader() {
     if (!id) return;
     parents.set(id, link.parent);
     if (link.logical) compacted.add(link.logical);
-    const carry = line.subarray(0, HEAD_BYTES).indexOf(CARRY_AT) >= 0;
-    if (!carry && line.indexOf(CRON_CALL) < 0 && !(calls.size && line.indexOf(RESULT_KEY) >= 0)) return;
+    if (line.indexOf(CRON_CALL) < 0 && !(calls.size && line.indexOf(RESULT_KEY) >= 0)) return;
     let r;
     try { r = JSON.parse(line.toString('utf8')); } catch (_) { return; }
     if (!r || r.isSidechain === true) return;
-    if (r.type === 'attachment' && r.attachment && r.attachment.type === 'session_cron_carry') {
-      events.push({ at: id, carry: Array.isArray(r.attachment.tasks) ? r.attachment.tasks : [] });
-      return;
-    }
     const content = r.message && Array.isArray(r.message.content) ? r.message.content : [];
     for (const b of content) {
       if (!b) continue;
@@ -732,10 +743,12 @@ function jobsReader() {
     const branch = new Set();
     for (let u = from; u && !branch.has(u) && parents.has(u); u = parents.get(u)) branch.add(u);
     const found = new Map();
+    /* The prompts a carry on the branch names as ended, wherever on the branch they were scheduled. */
+    const ended = new Set();
     for (const e of events) {
       if (!branch.has(e.at) || (e.call && !branch.has(e.call))) continue;
       if (e.carry) {
-        found.clear();
+        for (const x of e.ended) ended.add(x);
         for (const t of e.carry) {
           if (!t || !str(t.id) || !str(t.cron) || !num(t.createdAt)) continue;
           found.set(t.id, { id: t.id, cron: t.cron, prompt: str(t.prompt), recurring: t.recurring === true, durable: false, until: 0, createdAt: num(t.createdAt),
@@ -744,6 +757,7 @@ function jobsReader() {
       } else if (e.del) found.delete(e.del);
       else found.set(e.job.id, e.job);
     }
+    for (const x of ended) found.delete(x);
     return [...found.values()];
   };
   return { take, end };

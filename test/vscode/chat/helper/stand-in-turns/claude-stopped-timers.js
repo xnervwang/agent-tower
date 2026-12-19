@@ -10,8 +10,9 @@
  * turn. The calls' results are what Claude Code 2.1.346 gives CronCreate, as src/engines/claude/background.js reads
  * them. With CLAUDE_STAND_IN_TRANSCRIPT=1, PAD_BYTES of a record the engine does not read (a file-history snapshot)
  * follow them in the transcript, so that the CronCreate calls are further than 8 MB from its end. With the words `exit`
- * the turn is an answer alone, after which the program exits by itself, as a program that ends normally. The ids and
- * words are made up.
+ * the turn is an answer alone, after which the program exits by itself, as a program that ends normally. With `more`
+ * the model schedules one more session-only prompt (TIMERS.extra); with `swap` it deletes that one with CronDelete
+ * and schedules another (TIMERS.later), for a rewind to before that message. The ids and words are made up.
  */
 const fs = require('fs');
 const os = require('os');
@@ -23,6 +24,10 @@ const TIMERS = Object.freeze({
   leaving: 'Leaving now.',
   session: Object.freeze({ id: 'st-session', prompt: 'Check the build again', durable: false }),
   durable: Object.freeze({ id: 'st-durable', prompt: 'Look at the nightly report', durable: true }),
+  extra: Object.freeze({ id: 'st-extra', prompt: 'Read the release notes', durable: false }),
+  later: Object.freeze({ id: 'st-later', prompt: 'Ask about the deploy', durable: false }),
+  more: 'One more reminder is scheduled.',
+  swapped: 'The release notes reminder is gone; the deploy one is scheduled.',
 });
 const PAD_BYTES = 9 * 1024 * 1024;
 
@@ -40,6 +45,27 @@ async function play(ctx, words) {
   const at = Date.now() + 3600000;
   const when = new Date(at);
   const cron = `${when.getMinutes()} ${when.getHours()} ${when.getDate()} ${when.getMonth() + 1} *`;
+  const create = (t, id) => ctx.result(id, `Scheduled one-shot task ${t.id} (${cron}). Session-only (not written to disk, dies when Claude exits).`,
+    { id: t.id, humanSchedule: cron, recurring: false, durable: false, nextFireAt: at });
+  if (/^\s*more\b/.test(String(words || ''))) {
+    const id = ctx.id('toolu');
+    ctx.answer([{ type: 'tool_use', id, name: 'CronCreate', input: { cron, prompt: TIMERS.extra.prompt, recurring: false, durable: false } }], 'tool_use');
+    create(TIMERS.extra, id);
+    ctx.answer([{ type: 'text', text: TIMERS.more }], 'end_turn');
+    ctx.end(TIMERS.more);
+    return;
+  }
+  if (/^\s*swap\b/.test(String(words || ''))) {
+    const del = ctx.id('toolu');
+    const add = ctx.id('toolu');
+    ctx.answer([{ type: 'tool_use', id: del, name: 'CronDelete', input: { id: TIMERS.extra.id } },
+      { type: 'tool_use', id: add, name: 'CronCreate', input: { cron, prompt: TIMERS.later.prompt, recurring: false, durable: false } }], 'tool_use');
+    ctx.result(del, `Cancelled job ${TIMERS.extra.id}.`, { id: TIMERS.extra.id });
+    create(TIMERS.later, add);
+    ctx.answer([{ type: 'text', text: TIMERS.swapped }], 'end_turn');
+    ctx.end(TIMERS.swapped);
+    return;
+  }
   const calls = [TIMERS.session, TIMERS.durable].map((t) => ({ t, id: ctx.id('toolu') }));
   ctx.answer([{ type: 'text', text: TIMERS.opening },
     ...calls.map(({ t, id }) => ({ type: 'tool_use', id, name: 'CronCreate', input: { cron, prompt: t.prompt, recurring: false, durable: t.durable } }))], 'tool_use');

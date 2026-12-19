@@ -26,7 +26,8 @@
  * of the model whole and each call's result, a record each, with the time it was written; and for a rename
  * (rename_session) a custom-title record, as Claude Code's rename writes one. Each record follows the one before it
  * that this process wrote; with CLAUDE_STAND_IN_CHAIN=1 as well, the first one follows the transcript's last record,
- * as a program that resumes the session goes on from it.
+ * as a program that resumes the session goes on from it, and a message read is kept under the uuid it was written
+ * with, as the program keeps it.
  *
  * A message whose words begin with `[turn:<name>]` plays the turn of stand-in-turns/<name>.js instead: the module's
  * `play(ctx, words)` gets the words after the tag and a context with what TURN uses (`answer`, `result`, `out`, `id`,
@@ -393,7 +394,7 @@ function main() {
       /* The replay carries the time the message is recorded at, the one its transcript record keeps, as the program's does. */
       const recordedAt = new Date().toISOString();
       out({ type: 'user', message: { role: 'user', content: m.message.content }, parent_tool_use_id: null, ...base(), ...(m.uuid ? { uuid: m.uuid } : {}), timestamp: recordedAt, isReplay: true });
-      keep({ type: 'user', message: { role: 'user', content: m.message.content }, timestamp: recordedAt });
+      keep({ type: 'user', message: { role: 'user', content: m.message.content }, timestamp: recordedAt, ...(process.env.CLAUDE_STAND_IN_CHAIN === '1' && m.uuid ? { uuid: m.uuid } : {}) });
       const reply = named(textOf(m)) ? null : shortReply(textOf(m));
       if (reply === null) await play(m); else await short(reply);
       said(m, 'completed');
