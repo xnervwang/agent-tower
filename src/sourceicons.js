@@ -20,7 +20,6 @@ const { readBounded } = require('./bounded');
    them. `ring` draws the dot hollow; '' is the logo alone. */
 const COLORS = {
   red: { light: '#e51400', dark: '#f14c4c' },
-  redRing: { light: '#e51400', dark: '#f14c4c', ring: true },
   green: { light: '#388a34', dark: '#89d185' },
   greenRing: { light: '#388a34', dark: '#89d185', ring: true },
   '': null,

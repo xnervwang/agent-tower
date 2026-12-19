@@ -28,7 +28,8 @@
  *
  * A message whose words begin with `[turn:<name>]` plays the turn of stand-in-turns/<name>.js instead: the module's
  * `play(ctx, words)` gets the words after the tag and a context with what TURN uses (`answer`, `result`, `out`, `id`,
- * `base`, `usage`, `cwd`, `model`), `keep(record)`, which adds a record to the transcript as the others are added,
+ * `base`, `usage`, `cwd`, `model`), `keep(record)`, which adds a record to the transcript as the others are added
+ * (under the record's own `uuid` when it has one, as the program keeps a message it printed),
  * `ask(request)`, which sends a control request to the engine and resolves with the
  * `response` of its control_response (a can_use_tool request, as the program asks the engine to approve a call, with
  * what it suggests keeping as withSuggestions() gives it), and
@@ -98,12 +99,13 @@ function declinedAlone(message) {
 /* User message `m` of the conversation's own (not a subagent's) as the program sends it: a declined call's result with
    the program's entry saying why the call did not run (tool_result_meta, non_execution_kind 'user-rejected'), unless
    the turn gives entries of its own. `transcript` for the record the transcript keeps of it, where the program writes
-   that as toolDenialKind. */
+   that as toolDenialKind, with the decision the user's refusal made (permissionDecision), by which Claude Code's panel
+   reads from the transcript that the call never ran. */
 function withDenialKind(m, transcript = false) {
   if (!m || m.type !== 'user' || m.parent_tool_use_id) return m;
   const id = declinedAlone(m.message);
   if (!id) return m;
-  if (transcript) return m.toolDenialKind === undefined ? { ...m, toolDenialKind: 'user-rejected' } : m;
+  if (transcript) return m.toolDenialKind === undefined ? { ...m, toolDenialKind: 'user-rejected', permissionDecision: { decision: 'reject', source: 'user_reject' } } : m;
   return m.tool_result_meta === undefined ? { ...m, tool_result_meta: [{ id, non_execution_kind: 'user-rejected' }] } : m;
 }
 
@@ -165,7 +167,6 @@ function main() {
   const textOf = (m) => (m.message && Array.isArray(m.message.content) ? m.message.content : [])
     .filter((b) => b && b.type === 'text').map((b) => b.text).join('');
   const usage = { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 100, cache_creation_input_tokens: 20 };
-  /* The model the program applies now: the profile's model(), else MODEL. */
   const modelNow = () => {
     try { return (profile && typeof profile.model === 'function' && profile.model()) || MODEL; } catch (_) { return MODEL; }
   };
@@ -175,7 +176,7 @@ function main() {
   const keep = (given) => {
     if (!transcript) return;
     const rec = withDenialKind(given, true);
-    const uuid = `00000000-0000-4000-9000-${String(++seq).padStart(12, '0')}`;
+    const uuid = typeof rec.uuid === 'string' && rec.uuid ? rec.uuid : `00000000-0000-4000-9000-${String(++seq).padStart(12, '0')}`;
     const line = { parentUuid, isSidechain: false, userType: 'external', cwd: process.cwd(), sessionId, version: VERSION, ...rec, uuid, timestamp: rec.timestamp || new Date().toISOString() };
     parentUuid = uuid;
     try { fs.mkdirSync(path.dirname(transcript), { recursive: true }); fs.appendFileSync(transcript, `${JSON.stringify(line)}\n`); } catch (_) { /* no transcript */ }
@@ -312,8 +313,10 @@ function main() {
     running = true;
     while (waiting.length) {
       const m = waiting.shift();
+      /* A profile that sets `productFeedbackDisabled: true` says on each turn that the organization refuses feedback. */
       out({ type: 'system', subtype: 'init', model: modelNow(), permissionMode, tools: ['Bash', 'Read', 'Agent'], cwd: process.cwd(), claude_code_version: VERSION,
-        ...(lifecycle() ? { capabilities: ['lifecycle_idle_v1', 'interrupt_send_now_v1'] } : {}), ...base() });
+        ...(lifecycle() ? { capabilities: ['lifecycle_idle_v1', 'interrupt_send_now_v1'] } : {}),
+        ...(profile && profile.productFeedbackDisabled === true ? { product_feedback_disabled: true } : {}), ...base() });
       said(m, 'started');
       /* The replay carries the time the message is recorded at, the one its transcript record keeps, as the program's does. */
       const recordedAt = new Date().toISOString();

@@ -40,9 +40,9 @@
  * The made-up conversations of every entry and of every tool are pictured too scrolled to each entry and each tool,
  * the long one scrolled to its middle (marksOf()). Each page is scrolled by its log's own scroll position
  * (lib/cc-scroll.js): before each theme's picture of where a state opens, both pages are put back where it opens (the
- * end of the log; a subagent's row once it is clicked open), the first entry of every entry is pictured at the log's
- * start, and every other place with its words in the middle of the log, no box around them scrolled inside; where each
- * page was when its picture was taken, read just before and just after, goes into index.json, and a picture taken
+ * end of the log; a subagent's row once it is clicked open), the first entry of that conversation is pictured at the
+ * log's start, and every other place with its words in the middle of the log, no box around them scrolled inside; where
+ * each page was when its picture was taken, read just before and just after, goes into index.json, and a picture taken
  * elsewhere fails the step's check.
  *
  * A new conversation's page lists the latest conversations of the folder: before the window starts, the made-up ones of
@@ -71,6 +71,7 @@ const { widthTo } = require('./editor-room');
 const scroll = require('./cc-scroll');
 
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
+const WRAPPER_SOURCE = path.join(__dirname, '..', 'helper', 'claude-wrapper.cs');
 /* The stand-in's profile on both pages: it reports what becomes of each message (queued, started, completed), as the
    program does, so that a message sent while a turn runs waits as queued until the turn takes it up. */
 const PROFILE = 'claude-midturn';
@@ -141,6 +142,51 @@ function makeCorpus(root) {
   return out;
 }
 
+/* The C# compiler of the .NET Framework 4, which Windows carries: '' where there is none. */
+function csc(env = process.env) {
+  const win = env.SystemRoot || env.windir || 'C:\\Windows';
+  return ['Framework64', 'Framework'].map((d) => path.join(win, 'Microsoft.NET', d, 'v4.0.30319', 'csc.exe')).find((f) => fs.existsSync(f)) || '';
+}
+
+/*
+ * Claude Code's process wrapper in `dir`, through which its panel starts `session` (by default the stand-in, run by
+ * this Node) with `env` for a session and the bundled program, its first argument, for anything else, each call a line
+ * of `calls`. Claude Code's extension starts the wrapper with no shell: elsewhere a shell script, on Windows
+ * helper/claude-wrapper.cs compiled with `compile` (csc()) into claude-wrapper.exe beside the claude-wrapper.conf it
+ * reads, since Node cannot start a .cmd that way. Resolves to { wrapper, error }, error saying why there is no wrapper
+ * to start ('' when there is one).
+ */
+function writeWrapper({ dir, calls, env, session = [process.execPath, STAND_IN], platform = process.platform, compile = null }) {
+  if (platform !== 'win32') {
+    const wrapper = path.join(dir, 'claude-wrapper');
+    const q = (x) => `'${String(x).replace(/'/g, "'\\''")}'`;
+    fs.writeFileSync(wrapper, ['#!/bin/sh', `printf '%s\\n' "$*" >> ${q(calls)}`, 'bundled=$1', 'shift', 'case " $* " in',
+      `  *" --input-format "*) export ${Object.entries(env).map(([k, v]) => `${k}=${q(v)}`).join(' ')}; exec ${session.map(q).join(' ')} "$@" ;;`,
+      'esac', 'exec "$bundled" "$@"', ''].join('\n'));
+    fs.chmodSync(wrapper, 0o755);
+    return { wrapper, error: '' };
+  }
+  const wrapper = path.join(dir, 'claude-wrapper.exe');
+  fs.writeFileSync(path.join(dir, 'claude-wrapper.conf'), [`calls=${calls}`, `session=${session[0]}`, ...session.slice(1).map((a) => `arg=${a}`),
+    ...Object.entries(env).map(([k, v]) => `env=${k}=${v}`), ''].join('\r\n'));
+  const run = compile || ((out) => {
+    const c = csc();
+    if (!c) return 'no C# compiler (csc.exe of the .NET Framework 4) to build it with';
+    const r = cp.spawnSync(c, ['/nologo', '/target:exe', '/optimize+', `/out:${out}`, WRAPPER_SOURCE], { encoding: 'utf8', windowsHide: true });
+    return r.status === 0 ? '' : `${c} could not build it (${r.status}): ${`${r.stdout || ''}${r.stderr || ''}${r.error ? r.error.message : ''}`.trim().slice(-600)}`;
+  });
+  const why = run(wrapper);
+  const error = why || (fs.existsSync(wrapper) ? '' : 'it was not built');
+  return { wrapper, error: error ? `Claude Code's process wrapper ${wrapper}: ${error}` : '' };
+}
+
+/* Claude Code's process wrapper of preparation `prep` written again, with `env` over the session's environment: the
+   sessions its panel starts from then on get it. */
+function rewriteWrapper(prep, env) {
+  prep.wrapperEnv = { ...prep.wrapperEnv, ...env };
+  return writeWrapper({ dir: prep.dir, calls: prep.calls, env: prep.wrapperEnv, ...(prep.wrapperSession ? { session: prep.wrapperSession } : {}), compile: () => '' });
+}
+
 /*
  * Before the window starts (run.js): the wrapper through which Claude Code's panel starts the stand-in, a folder of
  * gates for each page, the conversations with history and Agent Tower's copy of each, and the user settings Claude
@@ -155,27 +201,19 @@ function prepare({ root, home, folder, corpus, now = Date.now() }) {
   /* The wrapper starts the stand-in for a session (started with --input-format) and the bundled program, its first
      argument, for anything else Claude Code's extension runs through it (its folder trust check, --version), each call
      a line of wrapper-calls.txt. */
-  const wrapper = path.join(dir, process.platform === 'win32' ? 'claude-wrapper.cmd' : 'claude-wrapper');
   const calls = path.join(dir, 'wrapper-calls.txt');
-  if (process.platform === 'win32') {
-    fs.writeFileSync(wrapper, ['@echo off', `echo %* >> "${calls}"`, 'set "BUNDLED=%~1"', 'shift', 'echo %* | findstr /c:"--input-format" >nul',
-      'if errorlevel 1 goto bundled', `set "T7_BG_GATES=${gates.official}"`, `set "CLAUDE_STAND_IN_LOG=${logs.official}"`, `set "CLAUDE_STAND_IN_PROFILE=${PROFILE}"`,
-      `"${process.execPath}" "${STAND_IN}" %*`, 'goto :eof', ':bundled', '"%BUNDLED%" %*', ''].join('\r\n'));
-  } else {
-    const q = (x) => `'${String(x).replace(/'/g, "'\\''")}'`;
-    fs.writeFileSync(wrapper, ['#!/bin/sh', `printf '%s\\n' "$*" >> ${q(calls)}`, 'bundled=$1', 'shift', 'case " $* " in',
-      `  *" --input-format "*) export T7_BG_GATES=${q(gates.official)} CLAUDE_STAND_IN_LOG=${q(logs.official)} CLAUDE_STAND_IN_PROFILE=${q(PROFILE)}; exec ${q(process.execPath)} ${q(STAND_IN)} "$@" ;;`,
-      'esac', 'exec "$bundled" "$@"', ''].join('\n'));
-    fs.chmodSync(wrapper, 0o755);
-  }
+  const wrapperEnv = { T7_BG_GATES: gates.official, CLAUDE_STAND_IN_LOG: logs.official, CLAUDE_STAND_IN_PROFILE: PROFILE };
+  const made = writeWrapper({ dir, calls, env: wrapperEnv });
+  const wrapper = made.wrapper;
+  if (made.error) console.log(`  note  cc-compare: ${made.error}`);
   /* The conversations with history: for each shape the corpus's conversation when it has one, otherwise the made-up
      conversation of every entry.
      The made-up ones are of the last day: Claude Code's extension deletes transcripts older than its cleanupPeriodDays
      (30 by default) as it starts. */
   const at = now - 3 * 3600000;
-  const made = { entries: '6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b2c3', long: '6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b2c4', tools: '6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b2c5' };
-  data.write(home, folder, made.entries, data.entries(made.entries, folder, at));
-  data.write(home, folder, made.tools, data.tools(made.tools, folder, at + 600000));
+  const madeUp = { entries: '6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b2c3', long: '6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b2c4', tools: '6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b2c5' };
+  data.write(home, folder, madeUp.entries, data.entries(madeUp.entries, folder, at));
+  data.write(home, folder, madeUp.tools, data.tools(madeUp.tools, folder, at + 600000));
   /* The newest of a shape's conversations in the window's folder: Agent Tower's history list, through which
      its side bar opens one, holds the latest 2000. */
   const pd = data.projectDir(home, folder);
@@ -198,10 +236,10 @@ function prepare({ root, home, folder, corpus, now = Date.now() }) {
   }
   /* Dated within the last hours too, so that it sorts ahead of the corpus's conversations in Agent Tower's history
      list. */
-  if (!longest) data.write(home, folder, made.long, data.long(made.long, folder, now - 2.5 * 3600000));
+  if (!longest) data.write(home, folder, madeUp.long, data.long(madeUp.long, folder, now - 2.5 * 3600000));
   const sources = {
-    history: history.history || made.entries, midturn: history.midturn || made.entries, entries: made.entries, tools: made.tools, compacted: history.compacted || made.entries,
-    subagent: history.subagent || made.entries, long: longest || made.long,
+    history: history.history || madeUp.entries, midturn: history.midturn || madeUp.entries, entries: madeUp.entries, tools: madeUp.tools, compacted: history.compacted || madeUp.entries,
+    subagent: history.subagent || madeUp.entries, long: longest || madeUp.long,
   };
   const from = {
     history: history.history ? 'corpus plain' : 'made-up, every entry', midturn: history.midturn ? 'corpus mid-turn' : 'made-up, every entry', entries: 'made-up, every entry', tools: 'made-up, every tool three ways', compacted: history.compacted ? 'corpus compacted' : 'made-up, every entry (its compaction)',
@@ -213,14 +251,14 @@ function prepare({ root, home, folder, corpus, now = Date.now() }) {
     data.copyAs(home, folder, id, data.officialSideId(id));
     shapes[id] = data.shapeOf(path.join(data.projectDir(home, folder), `${id}.jsonl`));
   }
-  /* The latest conversations of the folder, written last: a new conversation's page lists them. */
+  /* Written last, so that they are the folder's latest. */
   const recent = data.writeRecent(home, folder, Date.now());
   const settings = {
     'claudeCode.claudeProcessWrapper': wrapper, 'claudeCode.disableLoginPrompt': true, 'claudeCode.hideOnboarding': true,
     'claudeCode.initialPermissionMode': 'default', 'claudeCode.preferredLocation': 'panel',
   };
   console.log(`  note  cc-compare: ${official()} beside Agent Tower, both on the stand-in through ${wrapper}; conversations: ${Object.entries(from).map(([k, v]) => `${k} ${v}`).join('; ')}`);
-  return { dir, gates, logs, wrapper, calls, sources, from, shapes, settings, folder, home, recent };
+  return { dir, gates, logs, wrapper, wrapperEnv, wrapperError: made.error, calls, sources, from, shapes, settings, folder, home, recent, notStarted: [] };
 }
 
 /* ── in the window ── */
@@ -337,6 +375,27 @@ const shown = (t, side, region, text, ms = OPEN_MS) => until(async () => {
   return (await f.evaluate((x) => !!document.body && document.body.innerText.includes(x), text)) ? f : null;
 }, ms, 400);
 
+/* What Claude Code's panel shows in place of a turn when it could not start its program, here the process wrapper. */
+const NOT_STARTED = 'Claude Code could not be started';
+/* shown() for the words of a live turn, waiting no longer once Claude Code's panel says it could not start its
+   program: resolves to { frame, failed }, failed the line the panel showed ('' when it did not). */
+async function turnShown(t, side, region, text, ms = 30000) {
+  let failed = '';
+  const frame = await until(async () => {
+    region.box = (await boxOf(t, region.sel)) || region.box;
+    const f = await frameIn(t, side, region);
+    if (!f) return null;
+    const seen = await f.evaluate(([x, bad]) => {
+      const all = (document.body && document.body.innerText) || '';
+      if (all.includes(x)) return { ok: true };
+      return { failed: bad ? (all.split('\n').find((l) => l.includes(bad)) || '') : '' };
+    }, [text, side === 'official' ? NOT_STARTED : '']);
+    if (seen.failed) failed = seen.failed.trim();
+    return seen.ok || failed ? f : null;
+  }, ms, 400);
+  return { frame, failed };
+}
+
 /* Agent Tower's copy of a conversation, opened in the side bar from its history list (what its row's Open
    in Sidebar does), once it appears in the session list. Resolves to the list's outcome, or '' if it never appeared. */
 async function towerSidebarOpen(t, id) {
@@ -406,20 +465,32 @@ async function open(t, prep, side, place, state) {
     /* The model's first words, which both pages draw whatever they make of the call after them. */
     let wait = { running: LIVE.running.opening, steer: LIVE.steer.opening, calls: LIVE.calls.opening, approval: LIVE.approval.opening, question: LIVE.question.opening, plan: LIVE.plan.opening,
       retrying: '[turn:cc-compare] retrying', error: 'Overloaded' }[turn];
+    /* Claude Code's panel could not start the stand-in: noted for the step's check, not waited for again. */
+    const notStarted = (failed) => {
+      prep.notStarted.push({ state, said: failed });
+      return { frame, region, ready, why: `Claude Code's panel could not start the stand-in: ${failed}` };
+    };
+    let seen;
     if (state === 'queued' || state === 'steer') {
-      frame = await shown(t, side, region, wait, 30000) || frame;
+      seen = await turnShown(t, side, region, wait);
+      frame = seen.frame || frame;
+      if (seen.failed) return notStarted(seen.failed);
       await cx.settled(frame);
       if (!(await send(t, frame, side, QUEUED))) return { frame, region, ready, why: 'no message box to send the queued message from' };
       wait = QUEUED;
     }
     /* steer: once the message is queued, gate `steer` lets the turn take it up and continue. */
     if (state === 'steer') {
-      frame = await shown(t, side, region, wait, 30000) || frame;
+      seen = await turnShown(t, side, region, wait);
+      frame = seen.frame || frame;
+      if (seen.failed) return notStarted(seen.failed);
       await cx.settled(frame);
       fs.writeFileSync(path.join(prep.gates[side], 'steer'), 'go');
       wait = LIVE.steer.after;
     }
-    frame = await shown(t, side, region, wait, 30000) || frame;
+    seen = await turnShown(t, side, region, wait);
+    frame = seen.frame || frame;
+    if (seen.failed) return notStarted(seen.failed);
     if (!(await frame.evaluate((x) => document.body.innerText.includes(x), wait).catch(() => false))) return { frame, region, ready, why: `the live turn did not show ${JSON.stringify(wait)} within 30 s` };
     await sleep(state === 'retrying' ? 1500 : 500);
     await cx.settled(frame);
@@ -630,7 +701,25 @@ async function run(t, step) {
   if (!check(!!installed, `Claude Code's own extension is installed beside Agent Tower for the comparisons (${official()})`, installed)) return;
   const trust = await t.call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
     return require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg).trusted;`, prep.folder).catch((e) => String(e));
-  check(trust === true, `${step}: Claude Code's record marks the folder as trusted, so its panel does not ask`, trust);
+  /* Claude Code's program looks a folder's trust up by the folder it was started in as it was given, the drive letter's
+     case and all (on Windows, 2.1.353 answers trusted in C:\x and not in c:\x for a record of C:/x), and Claude Code's
+     panel starts it in the folder as VS Code gives it, with a lower-case drive letter on Windows, where trust.js keys
+     the record by the folder's real path, with an upper-case one. The record is written for that form too, so that the
+     panel starts its sessions there. */
+  const asPanel = await t.call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
+    const T = require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js"));
+    const fs = require("fs");
+    const dir = vscode.Uri.file(arg).fsPath;
+    const key = process.platform === "win32" ? dir.replace(/\\\\/g, "/") : dir;
+    const file = T.configFile(process.env);
+    const data = JSON.parse(fs.readFileSync(file, "utf8"));
+    const projects = data.projects && typeof data.projects === "object" ? data.projects : {};
+    if (!(projects[key] && projects[key][T.KEY] === true)) {
+      data.projects = { ...projects, [key]: { ...(projects[key] || {}), [T.KEY]: true } };
+      fs.writeFileSync(file, JSON.stringify(data, null, 2) + "\\n");
+    }
+    return { key, trusted: JSON.parse(fs.readFileSync(file, "utf8")).projects[key][T.KEY] === true };`, prep.folder).catch((e) => ({ error: String(e) }));
+  check(trust === true && !!asPanel && asPanel.trusted === true, `${step}: Claude Code's record marks the folder as trusted, by its real path and as VS Code gives it, so its panel does not ask`, { trust, asPanel });
   const was = {
     channels: await t.call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.claude.channels").globalValue;').catch(() => undefined),
     engine: await t.call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.engine").globalValue;').catch(() => undefined),
@@ -643,6 +732,7 @@ async function run(t, step) {
   const indexFile = path.join(out, 'cc-compare', 'index.json');
   let index = { official: installed, cells: [] };
   try { index = JSON.parse(fs.readFileSync(indexFile, 'utf8')); index.official = installed; } catch (_) { /* a first step */ }
+  const notStartedBefore = prep.notStarted.length;
   console.log(`  note  ${step}: Claude Code ${installed}; states ${p.states.join(', ')}; themes ${p.themes.join(', ')}; places ${p.places.join(', ')}`);
   try {
     for (const placeKey of p.places) {
@@ -745,6 +835,19 @@ async function run(t, step) {
   /* What each page's stand-in was started with and read, beside the pictures. */
   for (const side of ['official', 'tower']) { try { fs.copyFileSync(prep.logs[side], path.join(out, 'cc-compare', `stand-in-${side}.jsonl`)); } catch (_) { /* never started */ } }
   try { fs.copyFileSync(prep.calls, path.join(out, 'cc-compare', 'wrapper-calls.txt')); } catch (_) { /* never called */ }
+  /* A live state is the same turn on both pages only if Claude Code's panel started the stand-in through the wrapper:
+     a call of it for a session (wrapper-calls.txt), and no turn the panel said it could not start. */
+  const live = p.states.filter((s) => LIVE[s === 'queued' ? 'running' : s] || s === 'retrying' || s === 'error');
+  if (live.length) {
+    let sessions = 0;
+    try { sessions = fs.readFileSync(prep.calls, 'utf8').split(/\r?\n/).filter((l) => /(^|\s)--input-format(\s|=|$)/.test(l)).length; } catch (_) { /* never called */ }
+    /* The messages the stand-in read from Claude Code's panel, one line of its log each (helper/claude-stand-in.js). */
+    let read = 0;
+    try { read = fs.readFileSync(prep.logs.official, 'utf8').split(/\r?\n/).filter((l) => /"received":/.test(l)).length; } catch (_) { /* never started */ }
+    const failed = prep.notStarted.slice(notStartedBefore);
+    check(sessions > 0 && read > 0 && failed.length === 0, `${step}: Claude Code's panel starts the stand-in through its process wrapper (claudeCode.claudeProcessWrapper) and the stand-in reads the panel's messages, so that each live state is the same turn on both pages`,
+      { wrapper: prep.wrapper, error: prep.wrapperError || '', sessions, read, notStarted: failed });
+  }
   const mine = index.cells.filter((c) => c.step === step);
   const both = mine.filter((c) => Object.keys(c.joined).length > 0).length;
   check(both === mine.length, `${step}: each state is pictured in both Claude Code's panel and Agent Tower's page (${both} of ${mine.length})`,
@@ -764,5 +867,5 @@ async function run(t, step) {
   else await t.shot('cc-compare-wide-last', last);
 }
 
-module.exports = { run, prepare, makeCorpus, wanted, official, plan, join, STEPS, STATES: STATE_NAMES, THEMES, PLACES, OFFICIAL,
+module.exports = { run, prepare, writeWrapper, rewriteWrapper, makeCorpus, wanted, official, plan, join, STEPS, STATES: STATE_NAMES, THEMES, PLACES, OFFICIAL,
   internals: { layout, fit, sideWidth, frameIn, shown, open, send, picture, finish, inTheme, keepWhy, regionOf, pictureRegion, outerBox, PLACES, THEMES, QUEUED } };

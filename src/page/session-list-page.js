@@ -480,6 +480,18 @@ function dimShare(fg, bg, least) {
       for (const a of n.actions) { const b = button('sl-note-btn', '', a.label); b.dataset.notice = n.id; b.dataset.i = String(a.i); line.append(b); }
       lines.push(line);
     }
+    /* A temporary conversation counting down to its deletion: Keep, Delete Now and Open, as its notification has. */
+    for (const c of model.temps || []) {
+      const line = el('div', 'sl-note sl-notice sl-countdown');
+      line.append(el('span', 'sl-note-text', c.text));
+      for (const [act, label] of [['keep', 'Keep'], ['deleteNow', 'Delete Now'], ['open', 'Open']]) {
+        const b = button('sl-note-btn', '', label);
+        b.dataset.tempKey = c.key;
+        b.dataset.tempAct = act;
+        line.append(b);
+      }
+      lines.push(line);
+    }
     if (model.restricted) {
       const line = el('div', 'sl-note sl-notice');
       const b = button('sl-note-btn', '', 'Manage Workspace Trust');
@@ -1201,6 +1213,8 @@ function dimShare(fg, bg, least) {
     }
     const nb = t.closest('[data-notice]');
     if (nb) { send({ kind: 'noticeAction', sourceId: nb.dataset.notice, i: Number(nb.dataset.i) }); return; }
+    const tb = t.closest('[data-temp-act]');
+    if (tb) { send({ kind: 'tempAction', key: tb.dataset.tempKey, act: tb.dataset.tempAct }); return; }
     if (t.closest('[data-tool="trust"]')) { send({ kind: 'trust' }); return; }
     const link = t.closest('[data-link]');
     if (link) { send({ kind: 'accountLink', sourceId: link.dataset.source, i: Number(link.dataset.link) }); return; }
@@ -1439,7 +1453,8 @@ function dimShare(fg, bg, least) {
     else if (msg.type === 'search') openSearch();
     else if (msg.type === 'filter') { if (cm) closeCtx(); else openSourceMenu(); }
     else if (msg.type === 'created') { if (msg.id === starting) starting = 0; }
-    else if (msg.type === 'newSession') startNew([newTab, newSide].find((b) => b.classList.contains('sl-primary')) || [newTab, newSide].find((b) => !b.disabled));
+    /* New Session from the title bar: with no model yet, the host starts it instead. */
+    else if (msg.type === 'newSession') { if (!model) send({ kind: 'newSessionMissed' }); else startNew([newTab, newSide].find((b) => b.classList.contains('sl-primary')) || [newTab, newSide].find((b) => !b.disabled)); }
     else if (msg.type === 'startRename' && typeof msg.key === 'string') startRename(rowFor(msg.key));
     else if (msg.type === 'startRenameGroup' && typeof msg.groupId === 'string') startRenameGroup(msg.groupId);
   });

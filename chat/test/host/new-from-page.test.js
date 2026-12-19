@@ -51,9 +51,9 @@ test('Ctrl+N on a chat page starts a conversation with the agent of the one show
   await control.state.handlers['agentTower.chat.newOpenCodeConversation']();
   const shown = Object.keys(records())[0];
   assert.ok(shown, 'an OpenCode conversation to show');
-  control.state.config['agentTower.chat.model'] = 'codex/gpt-test';
+  control.state.config['agentTower.chat.engine'] = 'codex';
   control.setTabs([control.chatTab(shown)], 0);
-  assert.strictEqual(await agentOf('agentTower.chat.newConversationFromPage', { where: 'tab' }), 'opencode', 'the agent of the tab in front, not the model setting\'s');
+  assert.strictEqual(await agentOf('agentTower.chat.newConversationFromPage', { where: 'tab' }), 'opencode', 'the agent of the tab in front, not the engine setting\'s');
   control.setTabs([control.fileTab('/w/a.txt')], 0);
   assert.strictEqual(await agentOf('agentTower.chat.newConversationFromPage', { where: 'tab' }), 'codex', 'no chat tab in front: as New Conversation');
   assert.strictEqual(await agentOf('agentTower.chat.newConversationFromPage', { where: 'sidebar' }), 'codex', 'an empty sidebar: as New Conversation');

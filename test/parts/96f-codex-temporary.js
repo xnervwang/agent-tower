@@ -150,6 +150,19 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     } finally { await engine.dispose(); }
   }
 
+  /* ── a sub-agent still running ── */
+  {
+    const parent = '01a2c0de-0000-7000-8000-0000000000e0', kid = '01a2c0de-0000-7000-8000-0000000000e1';
+    const engine = engineWith({ FAKE_CODEX_FAMILY: `${parent}:${kid}`, FAKE_CODEX_ACTIVE: kid });
+    try {
+      const before = requests().length;
+      const r = await engine.deleteTemporary(parent);
+      const after = requests().slice(before).map((x) => [x.method, (x.params || {}).threadId]).filter(([m]) => m === 'thread/backgroundTerminals/clean' || m === 'thread/delete');
+      eq([r.outcome, after[0], after.filter(([m]) => m === 'thread/delete').map(([, t]) => t)], ['done', ['thread/backgroundTerminals/clean', kid], [kid, parent]],
+        'one whose sub-agent still runs has that sub-agent stopped first, as Codex\'s panel stops one, and is then deleted with it');
+    } finally { await engine.dispose(); }
+  }
+
   /* ── held by another process ── */
   {
     const id = '01a2c0de-0000-7000-8000-0000000000b0', kid = '01a2c0de-0000-7000-8000-0000000000b1';

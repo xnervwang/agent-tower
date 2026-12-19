@@ -25,7 +25,8 @@
  * page itself. The host's own try at a new chat is held meanwhile (the stand-in app-server does not answer while a file
  * of the step says so) and then fails, since the made-up turn is not in the conversation: the host says so in
  * Codex's words. The engine's once-a-day rule for the flags report and the host's new chat are covered by
- * chat/test/ui/codex-panel-safety.test.js and chat/test/ui/codex-panel-recourse.test.js.
+ * chat/test/ui/codex-panel-safety.test.js and chat/test/ui/codex-panel-recourse.test.js. The page's tab closes by the id
+ * it is named by (lib/own-tabs.js).
  */
 const fs = require('fs');
 const path = require('path');
@@ -34,6 +35,7 @@ const vm = require(path.join(REPO, 'chat', 'src', 'ui', 'view-model.js'));
 const approvals = require(path.join(REPO, 'src', 'engines', 'codex', 'approvals.js'));
 const mapper = require(path.join(REPO, 'src', 'engines', 'codex', 'mapper.js'));
 const ICONS = require('./cx-icons');
+const { ownTabsClosed, chatTabs, closeNew } = require('./own-tabs');
 const FAKE_SERVER = path.join(REPO, 'test', 'fake-codex-app-server.js');
 const FAKE_ACCOUNT = path.join(REPO, 'test', 'fake-codex', 'account.js');
 const TH = 'th-safety';
@@ -167,6 +169,8 @@ async function run(t) {
   fs.writeFileSync(path.join(dir, 'hold-read.js'), HOLD_MODULE);
   const hold = (on) => fs.writeFileSync(path.join(dir, 'hold'), on ? '1' : '0');
   hold(false);
+  /* The window's chat tabs as the step began: the one it opens is closed by its id, whatever a step before left open. */
+  const had = await chatTabs(call);
   await setting('agentTower.chat.codex.channels', [{ name: 'Stand-in', program: process.execPath, args: [FAKE_SERVER],
     env: { FAKE_CODEX_EXTRA: [path.join(dir, 'hold-read.js'), FAKE_ACCOUNT].join(path.delimiter) } }]);
   try {
@@ -330,8 +334,9 @@ async function run(t) {
   } finally {
     hold(false);
     await setting('agentTower.chat.codex.channels', undefined).catch(() => {});
-    await call('await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+    await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
+    await closeNew(call, had);
   }
 }
 
-module.exports = { run, viewOf, turnOf, readBanner, readRecourse };
+module.exports = { run: ownTabsClosed(run), viewOf, turnOf, readBanner, readRecourse };

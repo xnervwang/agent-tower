@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * What a Codex conversation's page has round its log and message box, as Codex's own page has it:
+ * What a Codex conversation's page has around its log and message box, matched to Codex's own:
  *   the placeholder   the message box's words: "Ask Codex anything. @ to use plugins or mention files" in a new
  *                     conversation's tab, "Do anything" in a new one in the side bar, "Ask for follow-up changes" once
  *                     the conversation has a message, while a turn works too
@@ -12,8 +12,9 @@
  *                     once, so that Enter allows it; so does the next, coming once the page has put the focus back in
  *                     the empty message box after that answer, and Enter allows it too; with the keyboard in another
  *                     field (the Find in session bar) it stays there; one that comes in while the user types in the
- *                     message box takes the keyboard on its Allow once too, as Codex's own page has it, the words
- *                     staying in the box, and Enter allows it. On the stand-in app-server's "four"
+ *                     message box takes the keyboard on its Allow once too, as Codex's own page has it, and the box's
+ *                     place, the box and its row of buttons out of the page while it waits with the words and the
+ *                     caret kept, and Enter allows it, the box back with them. On the stand-in app-server's "four"
  *                     (test/fake-codex/approvals.js), whose reply says how each of its four commands was answered, and
  *                     which asks for each after the first only once the step
  *                     lets it (CC.letAsk), so that each comes after what the step checks before it. Then, in a
@@ -37,6 +38,7 @@ const { sideLeftAsFound } = require('./editor-room');
 const SP = require('./screen-px');
 const CC = require('./cx-composer');
 const CTR = require('./cx-timeline-rows');
+const { ownTabsClosed, closeChatTabs } = require('./own-tabs');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const NEW_TAB = 'Ask Codex anything. @ to use plugins or mention files';
@@ -47,7 +49,7 @@ const FIND_KEY = process.platform === 'darwin' ? 'Meta+F' : 'Control+F';
 const TYPED = 'and then run the tests again';
 /* The page looks for a request's answer to focus for up to ten frames once its card shows (chat.js ASK_FOCUS_FRAMES). */
 const ASK_FRAMES = 12;
-/* Longer than the widest side bar takes on one line: a title that fits is not cut, and has no ellipsis to show. */
+/* Longer than the widest side bar takes on one line: a title that fits would not be cut, and show no ellipsis. */
 const LONG_TITLE = ['Ask me which config to change before the release goes out, and say why each of the others can stay as it is;',
   'then list the settings each of them reads, which of those the release changes, and what a user who set one by hand',
   'sees once the new defaults are in, with the files to look at for each'].join(' ');
@@ -61,7 +63,11 @@ function readPage() {
   const bar = document.getElementById('claudeFind');
   const stop = document.getElementById('stop');
   const nudge = document.querySelector('#dock .cx-nudge-card');
-  return { has: document.hasFocus(), suggest: !!nudge && nudge.getClientRects().length > 0, placeholder: document.getElementById('input').placeholder, value: document.getElementById('input').value,
+  const box = document.getElementById('input');
+  const tools = document.getElementById('tools');
+  return { has: document.hasFocus(), suggest: !!nudge && nudge.getClientRects().length > 0, placeholder: box.placeholder, value: box.value,
+    boxShown: box.getClientRects().length > 0, toolsShown: !!tools && tools.getClientRects().length > 0,
+    caret: [box.selectionStart, box.selectionEnd],
     working: !!stop && !stop.hidden && stop.getClientRects().length > 0, log: t(document.getElementById('log')).slice(-400),
     focus: { box: a === document.getElementById('input'), answer: a && a.dataset ? a.dataset.decision || '' : '', text: t(a && a.tagName === 'BUTTON' ? a : null),
       card: card ? (/echo \d/.exec(t(card)) || [''])[0] : '', find: !!bar && !!a && bar.contains(a), tag: a ? a.tagName : '' },
@@ -103,7 +109,7 @@ function readTrack() {
   return { sb: log.offsetWidth - log.clientWidth, left: l.left, top: l.top, width: l.width, height: l.height, barTop: b.top,
     long: log.scrollHeight > log.clientHeight * 2, atEnd: log.scrollTop + log.clientHeight >= log.scrollHeight - 2 };
 }
-/* In the page: the side bar header's title, its box of words and whether they are cut, and the box's placeholder. */
+/* In the page: the side bar header's title, its text box and whether the text is cut, and the box's placeholder. */
 function readSideHead() {
   const head = document.getElementById('cxHead');
   const title = head ? head.querySelector('.cx-head-title') : null;
@@ -117,6 +123,14 @@ function readSideHead() {
     placeholder: document.getElementById('input').placeholder };
 }
 
+/* Closes the tab of the new conversation `id`, by the id it is named by, and of the conversation its page `frame` now
+   shows, which its first message started in its place; then gives the window its own Codex back. */
+async function leave(t, id, frame) {
+  const now = frame ? await frame.evaluate(() => document.body.dataset.conversation || '').catch(() => '') : '';
+  await closeChatTabs(t.call, [id, now]);
+  await t.call('await vscode.workspace.getConfiguration("agentTower.chat").update("codex.channels", undefined, vscode.ConfigurationTarget.Global); return true;').catch(() => {});
+}
+
 /* t: { page, call, ext, check, shot, until, sleep, frameWith } */
 async function run(t) {
   const { page, call, ext, check, shot, until, sleep, frameWith } = t;
@@ -126,7 +140,7 @@ async function run(t) {
   try {
     if (manualWas === true) await ext('return api.test.keepManualApprovals(false);').catch(() => null);
     /* ── a new conversation in a tab, then its turn's four approvals ── */
-    const { chat } = await CC.openCodex(t);
+    const { id: fourId, chat } = await CC.openCodex(t);
     if (!check(!!chat, 'a new Codex conversation opens a Codex page in a tab')) return;
     const fresh = await chat.evaluate(readPage);
     check(fresh.placeholder === NEW_TAB, `a new conversation's message box in a tab says "${NEW_TAB}", as Codex's composer does`, fresh.placeholder);
@@ -135,13 +149,14 @@ async function run(t) {
     check(sentOff.onLog && sentOff.value === '', 'the message "four" is sent with the keyboard on the log, in no field that takes typed text', sentOff);
     const one = await until(() => chat.evaluate(readPage).then((r) => (r.open.join() === 'echo 1' ? r : null)), 30000) || await chat.evaluate(readPage);
     if (!check(one.open.join() === 'echo 1', 'the message starts a turn whose first request, to run echo 1, waits with its answers', one)) return;
-    check(one.working && one.placeholder === FOLLOW_UP, `while the turn works the message box says "${FOLLOW_UP}", not Queue another message…`, one);
+    check(!one.boxShown && !one.toolsShown && one.placeholder === FOLLOW_UP,
+      `the request takes the message box's place, the box and its row of buttons out of the page, the box still set to say "${FOLLOW_UP}"`, one);
     const onOne = await until(() => chat.evaluate(readPage).then((r) => (r.focus.card === 'echo 1' && r.focus.answer ? r : null)), 5000) || await chat.evaluate(readPage);
     check(onOne.has && onOne.focus.card === 'echo 1' && onOne.focus.text === 'Allow once' && !onOne.focus.box,
       'with the keyboard on the log, the request takes the focus on its first answer, Allow once', onOne);
     await CTR.pointerAway(chat);
     await shot('cx-frame-allow-focus', { features: ['codex-approval-focus', 'codex-box-placeholder'], part: EDITOR,
-      expect: `A Codex conversation with the message "four". Above the message box the request "Allow this command?" for "$ echo 1" with its numbered answers; its first answer, Allow once, has the keyboard's focus ring. The empty message box says "${FOLLOW_UP}", and the send button is a stop button while the turn works.` });
+      expect: `A Codex conversation with the message "four". At the foot of the page, over Work locally, in the place of the message box, the request "Allow this command?" for "$ echo 1" with its numbered answers; its first answer, Allow once, has the keyboard's focus ring. The message box and its row of buttons are not shown while the request waits.` });
     /* Enter on it allows it. With no request left waiting the page puts the focus back in the message box 100 ms on, and
        the next request, let come only once that is seen, takes it from the empty box on its Allow once, as each of
        Codex's takes it: Enter allows one request after another. */
@@ -149,12 +164,17 @@ async function run(t) {
     const settled = (r) => (!r.open.length && r.focus.box && r.value === '' ? r : null);
     const back = await until(() => chat.evaluate(readPage).then(settled), 15000) || await chat.evaluate(readPage);
     if (!check(!!settled(back), 'Enter on Allow once answers the request, and with none left waiting the page puts the focus back in the empty message box', back)) return;
+    check(back.boxShown && back.toolsShown && back.working && back.placeholder === FOLLOW_UP,
+      `the box is back with its row of buttons, and while the turn works it says "${FOLLOW_UP}", not Queue another message…, its send button a stop button`, back);
+    await CTR.pointerAway(chat);
+    await shot('cx-frame-box-working', { features: ['codex-box-placeholder'], part: EDITOR,
+      expect: `A Codex conversation with the message "four" while its turn works, the request to run echo 1 answered and no request card waiting. At the foot of the page Work locally and under it the empty message box with the keyboard's caret, saying "${FOLLOW_UP}", its row of buttons under it with a stop button in place of the send button.` });
     CC.letAsk(2);
     const two = await until(() => chat.evaluate(readPage).then((r) => (r.open.join() === 'echo 2' ? r : null)), 15000) || await chat.evaluate(readPage);
-    if (!check(two.open.join() === 'echo 2', 'the next request, to run echo 2, comes after that', two)) return;
+    if (!check(two.open.join() === 'echo 2', 'then the request to run echo 2 comes', two)) return;
     const onTwo = await until(() => chat.evaluate(readPage).then((r) => (r.focus.card === 'echo 2' && r.focus.answer ? r : null)), 5000) || await chat.evaluate(readPage);
     check(onTwo.focus.card === 'echo 2' && onTwo.focus.text === 'Allow once' && !onTwo.focus.box && onTwo.value === '',
-      'from the empty message box the page put the focus back in, nothing typed since, the next request takes the focus on its Allow once', onTwo);
+      'with nothing typed in the empty box the page put the focus back in, the next request takes the focus onto its Allow once', onTwo);
     await page.keyboard.press('Enter');
     const again = await until(() => chat.evaluate(readPage).then(settled), 15000) || await chat.evaluate(readPage);
     if (!check(!!settled(again), 'Enter allows that one too, and the page puts the focus back in the empty message box again', again)) return;
@@ -189,33 +209,37 @@ async function run(t) {
     await chat.evaluate(() => { const b = [...document.querySelectorAll('#dock .cx-nudge-card button')].find((x) => /Keep manual approvals/.test(x.textContent)); if (b) b.click(); return !!b; });
     const boxBack = await until(() => chat.evaluate(readPage).then((r) => (!r.suggest && r.focus.box ? r : null)), 5000) || await chat.evaluate(readPage);
     check(!boxBack.suggest && boxBack.focus.box, 'Keep manual approvals puts the message box back with the keyboard in it', boxBack);
-    /* With the user typing in the box, the next request takes the keyboard on its Allow once as Codex's own page has it
-       (lib/cx-approval-typed.js reads that page), the words staying in the box: Enter allows it, and the words go once
-       the keyboard is back in the box. */
+    /* With the user typing in the box, the next request takes the keyboard on its Allow once and the box's place as
+       Codex's own page has it (lib/cx-approval-typed.js reads that page): the box and its row of buttons are out of the
+       page while it waits, the words and the caret kept in the box; Enter allows it, the box is back with them, and the
+       words go once Enter is pressed in the box. */
     await page.keyboard.type(TYPED);
     const typing = await until(() => chat.evaluate(readPage).then((r) => (r.focus.box && r.value === TYPED ? r : null)), 5000) || await chat.evaluate(readPage);
-    check(typing.focus.box && typing.value === TYPED && !typing.open.length, 'the user types in the message box before the next request comes', typing);
+    check(typing.focus.box && typing.value === TYPED && !typing.open.length && typing.boxShown && typing.toolsShown, 'the user types in the message box before the next request comes', typing);
     CC.letAsk(4);
     const four = await until(() => chat.evaluate(readPage).then((r) => (r.focus.card === 'echo 4' && r.focus.answer ? r : null)), 15000) || await chat.evaluate(readPage);
     check(four.has && four.focus.card === 'echo 4' && four.focus.text === 'Allow once' && four.value === TYPED,
       'the request to run echo 4 comes while the user types in the message box and takes the keyboard on its Allow once, as on Codex\'s own page, the words staying in the box', four);
+    check(!four.boxShown && !four.toolsShown && four.caret[0] === TYPED.length && four.caret[1] === TYPED.length,
+      'and takes the box\'s place while it waits, as on Codex\'s own page: the box and its row of buttons out of the page, the caret kept at the end of the words', four);
     await page.keyboard.press('Enter');
     const reply = await until(() => chat.evaluate(() => (/The commands were [^.]*\./.exec(document.getElementById('log').textContent) || [''])[0] || null), 15000);
     check(reply === 'The commands were accept, accept, accept, accept.',
       'Codex was told Allow once for each of the four: the first two and the last by Enter on the answer that had the focus, the third pressed on its card', reply);
     const inBox = await until(() => chat.evaluate(readPage).then((r) => (r.focus.box && !r.open.length ? r : null)), 15000) || await chat.evaluate(readPage);
-    check(inBox.focus.box && inBox.value === TYPED, 'with no request left waiting the keyboard is back in the message box, which still holds the words typed', inBox);
+    check(inBox.focus.box && inBox.value === TYPED && inBox.boxShown && inBox.toolsShown && inBox.caret[0] === TYPED.length,
+      'with no request left waiting the message box is back with its row of buttons and the keyboard in it, still holding the words typed, the caret at their end', inBox);
     /* The words typed reach Codex as a message of their own once Enter sends them. */
     await page.keyboard.press('Enter');
     const words = await until(() => CC.requests().find((r) => JSON.stringify(r.params || {}).includes(TYPED)) || null, 15000);
     check(!!words && ['turn/start', 'turn/steer', 'thread/queue/add'].includes(words.method), 'Enter then sends the words typed to Codex as a message',
       words ? words.method : CC.requests().map((r) => r.method).slice(-12));
     await until(() => chat.evaluate(readPage).then((r) => (!r.working && /Running it\./.test(r.log) ? true : null)), 15000);
-    await CC.leave(t, 1);
+    await leave(t, fourId, chat);
     await CC.standIn(t);
 
     /* ── a message typed in the box and sent with Enter, then its turn's first approval ── */
-    const { chat: typedIn } = await CC.openCodex(t);
+    const { id: typedId, chat: typedIn } = await CC.openCodex(t);
     if (!check(!!typedIn, 'another new Codex conversation opens a Codex page in a tab')) return;
     await typedIn.focus('#input');
     await page.keyboard.type('three');
@@ -236,11 +260,11 @@ async function run(t) {
       const three = await until(() => typedIn.evaluate(() => (/The commands were [^.]*\./.exec(document.getElementById('log').textContent) || [''])[0] || null), 15000);
       check(three === 'The commands were accept, accept, accept.', 'Codex was told Allow once for each of the three, the first by Enter on the answer that had the focus', three);
     }
-    await CC.leave(t, 1);
+    await leave(t, typedId, typedIn);
     await CC.standIn(t);
 
     /* ── the scrollbar of a long conversation, scrolled to its end ── */
-    const { chat: long } = await CC.openCodex(t);
+    const { id: longId, chat: long } = await CC.openCodex(t);
     if (!check(!!long, 'a second new Codex conversation opens a Codex page in a tab')) return;
     const v = CC.longView(Date.now(), 30);
     await long.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), v);
@@ -260,8 +284,8 @@ async function run(t) {
     if (check(!!box && lane.sb > 0, 'the log and its scrollbar lane are on the screen', { box, lane })) {
       const r = box.width / lane.width;
       const apart = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
-      /* One picture of the window read: the lane's columns, a screen pixel in from each side; the ground is the lane at
-         the top of its track, where the thumb of a log scrolled to its end is not; each row of the lane with a pixel
+      /* Reads one picture of the window: the lane's columns, a screen pixel in from each side; the ground is the lane
+         at the top of its track, where the thumb of a log scrolled to its end is not; each row of the lane with a pixel
          apart from the ground is one the thumb is drawn on, over the bottom bar or beside it. */
       const read = async () => {
         /* A page pixel is devicePixelRatio of the picture's: less than one in a window zoomed out, as on macOS here, where
@@ -280,8 +304,8 @@ async function run(t) {
           barTop: Math.round(barTop), foot: Math.round(foot), over, beside, lowest: over.length ? over[over.length - 1] : null, rawBarTop: barTop };
       };
       /* Where the system draws the thumb only a while after the log was scrolled, or only once the pointer is on the lane,
-         it is waited for, then brought up by the pointer on the lane's top, where it is not: ten more pictures at most,
-         the first three with the pointer away. The checks read the picture that has it. */
+         the step waits for it, then brings it up with the pointer on the top of the lane, away from the thumb: ten more
+         pictures at most, the first three with the pointer away. The checks read the first picture that shows the thumb. */
       let seen = await read();
       let tries = 0, pointed = false;
       while (seen.lowest === null && tries < 10) {
@@ -292,14 +316,14 @@ async function run(t) {
       }
       const where = { ground: seen.ground, lane: seen.lane, sb: seen.sb, r: seen.r, s: seen.s, barTop: seen.barTop, foot: seen.foot,
         thumb: seen.over.length ? [seen.over[0], seen.lowest] : null, tries, pointed };
-      check(seen.lowest !== null && seen.lowest >= seen.rawBarTop - 8 * r, 'the scrollbar thumb shows in the lane over the bottom bar, down to just over the bar', where);
-      check(seen.lowest !== null && seen.beside.length === 0, 'and none of it is beside the message box: the lane there is the page\'s ground, as Codex\'s scrollbar stops over its message box',
+      check(seen.lowest !== null && seen.lowest >= seen.rawBarTop - 8 * r, 'the scrollbar thumb reaches down to just above the bottom bar', where);
+      check(seen.lowest !== null && seen.beside.length === 0, 'and none of it is beside the message box: the lane there is the page\'s plain background, as Codex\'s scrollbar stops over its message box',
         { ...where, beside: seen.beside.length ? [seen.beside[0], seen.beside[seen.beside.length - 1], seen.beside.length] : [] });
       await CTR.pointerAway(long);
     }
     await shot('cx-frame-track', { features: ['codex-log-scrollbar'], part: EDITOR,
       expect: 'A Codex conversation scrolled to its end: the last turns "What does part 30 of the parser do?" and their answers above the message box. At the right edge the scrollbar thumb ends just above the area of the message box; beside the message box the scrollbar\'s lane is empty, the page\'s plain background.' });
-    await CC.leave(t, 1);
+    await leave(t, longId, long);
 
     /* ── the side bar: a new conversation's box, then a long title in Codex's header ── */
     const where = await ext('return api.test.sidebar();');
@@ -336,7 +360,7 @@ async function run(t) {
       const titled = await until(() => side.evaluate(readSideHead).then((h) => (h.shown && h.text === LONG_TITLE && h.words ? h : null)), 10000) || await side.evaluate(readSideHead);
       check(titled.shown && titled.text === LONG_TITLE && !titled.bare && !!titled.words && titled.words.cut && titled.words.overflow === 'hidden'
         && titled.words.ellipsis === 'ellipsis' && titled.words.wrap === 'nowrap' && titled.clear,
-        'the side bar\'s Codex header puts a long title in a box of its own that cuts it with an ellipsis, short of the header\'s buttons', titled);
+        'the side bar\'s Codex header puts a long title in its own box, cut with an ellipsis short of the header\'s buttons', titled);
       check(titled.placeholder === FOLLOW_UP, `once the conversation has a message the side bar's box says "${FOLLOW_UP}"`, titled.placeholder);
       await CTR.pointerAway(side);
       await shot('cx-frame-side-title', { features: ['codex-side-title', 'codex-box-placeholder'], part: /secondary/i.test(where.viewId) ? '#workbench\\.parts\\.auxiliarybar' : '#workbench\\.parts\\.sidebar',
@@ -352,5 +376,5 @@ async function run(t) {
 }
 
 /* The side bar the step opens for its page there is left as the step found it: a wide one left open would squeeze the
-   editor area of the steps after this one. */
-module.exports = { run: sideLeftAsFound(run), readPage, readTrack, readSideHead };
+   editor area of the steps after this one. The tabs it opens are closed however it ends (lib/own-tabs.js). */
+module.exports = { run: sideLeftAsFound(ownTabsClosed(run)), readPage, readTrack, readSideHead };

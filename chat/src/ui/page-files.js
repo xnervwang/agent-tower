@@ -329,6 +329,8 @@ const STYLES = Object.freeze([
   /* A call auto mode refused: its dot, Blocked and "Auto mode:" (chat.js fill). After chat.css and
      claude-call-heads.css, because for these calls it replaces their rules for a failed call's dot and output. */
   ['media', 'claude-call-says.css'],
+  /* That sentence's look in the call's box (claude-refusal-words.js). */
+  ['media', 'claude-refusal-words.css'],
   /* The line a git command's warnings about line endings fold into over its output, after chat.css and
      claude-call-marks.css, whose .out-more and .out-open it takes. */
   ['media', 'claude-out-hints.css'],
@@ -341,8 +343,8 @@ const STYLES = Object.freeze([
   /* Your message's box, its fold, its code, its button and its pinned copy on a Claude Code or OpenCode page, after
      chat.css and claude-row-look.css, whose rules for them it replaces there. */
   ['media', 'claude-own-message.css'],
-  /* The lists and fenced code of a message you typed (chat.js userWords), after claude-own-message.css, whose fill and
-     ink of the message they use. */
+  /* The lists and fenced code of a message you typed (chat.js userWords), after claude-own-message.css, whose message
+     fill and ink they use. */
   ['media', 'claude-user-marks.css'],
   /* A Claude Code or OpenCode reply's words, headings, lists, code, links and tables in the Claude Code panel's new
      look, after chat.css, whose rules for them it replaces, and claude-look.css, whose inks it uses. */
@@ -491,6 +493,9 @@ const SCRIPTS = Object.freeze([
   /* The words a Claude Code page's rows end in where the panel words them by what the program says of the call (Not
      applied, Failed, a command's exit code), before chat.js, which reads it as window.ClaudeEndWords. */
   ['media', 'claude-end-words.js'],
+  /* The sentence a Claude Code page writes in the box of a call the settings, a hook, a mode or auto mode turned down,
+     before chat.js, which reads it as window.ClaudeRefusalWords. */
+  ['media', 'claude-refusal-words.js'],
   ['media', 'claude-shell-failure.js'],
   ['media', 'claude-tool-notes.js'],
   ['media', 'tool-file-row.js'],

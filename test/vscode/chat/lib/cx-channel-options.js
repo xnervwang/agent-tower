@@ -6,13 +6,12 @@
 /*
  * The channel button under the message box of a Codex conversation that stays open while
  * agentTower.chat.codex.channels changes, for test/vscode/chat/run.js, on the stand-in app-server
- * (test/fake-codex-app-server.js). Work and Other start the stand-in, each with a log of its own and a log of which of
- * its processes was asked what (test/fake-codex/process-log.js): the window may start an app-server of the first
- * channel of its own besides the conversation's (the work plan's pass), so the conversation's is told by the process
- * that answered its first message. A conversation opened while Work is the only channel answers a message, with no
- * channel button; then, without the conversation's tab being closed or the window reloaded:
- *   Work, Other   the button comes up, reading Work, with Work and Other in its list, and none is started for Other
- *   Work          the button goes; the next message is answered by the process of Work's that answered the first
+ * (test/fake-codex-app-server.js). The channels Work and Other both run the stand-in, each with a log of its own and a
+ * log of which of its processes was asked what (test/fake-codex/process-log.js): the window may start a second
+ * app-server of the first channel for the work plan's pass. A conversation opened while Work is the only channel
+ * answers a message, with no channel button; then, with its tab still open and the window not reloaded:
+ *   Work, Other   the button comes up, and no app-server is started for Other
+ *   Work          the button goes; the next message is answered by the same Work process as the first
  * The channel setting is put back as it was, and the tab closes.
  */
 const fs = require('fs');
@@ -55,8 +54,6 @@ async function run(t) {
   const procs = { Work: path.join(work, 'work-processes.jsonl'), Other: path.join(work, 'other-processes.jsonl') };
   const sent = (name, method) => { try { return readJsonLines(logs[name]).filter((r) => r.method === method).map((r) => r.params || {}); } catch (_) { return []; } };
   const textOf = (p) => ((p.input || []).find((c) => c && c.type === 'text') || {}).text || '';
-  /* The process of channel `name`'s stand-in that was sent the message `text`, 0 for none; and the processes asked
-     anything at all. */
   const answeredBy = (name, text) => { try { return (readJsonLines(procs[name]).find((r) => r.method === 'turn/start' && r.text === text) || {}).pid || 0; } catch (_) { return 0; } };
   const asked = (name) => { try { return [...new Set(readJsonLines(procs[name]).map((r) => r.pid))]; } catch (_) { return []; } };
   const channel = (name) => ({ name, program: process.execPath, args: [FAKE],
@@ -90,7 +87,7 @@ async function run(t) {
     await setting('agentTower.chat.codex.channels', [channel('Work'), channel('Other')]);
     const two = await until(async () => { const r = await chat.evaluate(readChannel, REPLY); return r.shown ? r : null; }, 15000);
     check(!!two && two.value === 'Work' && two.reads === 'Work' && JSON.stringify(two.names) === '["Work","Other"]' && two.width > 0 && !asked('Other').length,
-    'with Other added after Work, the open conversation\'s channel button comes up reading Work, with Work and Other in its list, and no app-server is started for Other',
+    'after Other is added, the open conversation\'s channel button shows, reads Work and lists Work and Other; Other gets no app-server of its own',
     { page: two || await chat.evaluate(readChannel, REPLY), other: asked('Other') });
     await page.mouse.move(2, 450);
     await shot('cx-channel-options-01-two', { features: ['cx-channel-options'], part: EDITOR,

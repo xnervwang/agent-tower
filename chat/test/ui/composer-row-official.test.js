@@ -54,7 +54,8 @@ test('the / button and the model pill have the panel\'s tooltips', () => {
   assert.equal(C.modelPillTip('Opus 5.5', true), 'Switch model or effort (Opus 5.5)');
   assert.equal(C.modelPillTip('Opus 5.5', false), 'Switch model or effort');
   assert.equal(C.modelPillTip('', true), 'Switch model or effort');
-  assert.match(PAGE, /modelSel\.dataset\.tipBase = loading \? modelSel\.title : C\.modelPillTip\(name, pillOwnRow\(\)\);/);
+  assert.equal(C.modelPillTip('Default', false, { effort: false }), 'Switch model', 'without an effort on the pill');
+  assert.match(PAGE, /modelSel\.dataset\.tipBase = loading \? modelSel\.title : C\.modelPillTip\(name, pillOwnRow\(\), pillTipMore\);/);
   assert.match(PAGE, /modelSel\.addEventListener\('pointerenter', pillTipNow\);/);
 });
 
@@ -82,7 +83,7 @@ test('a Claude Code page queue row has Remove from queue and Send now only', () 
 });
 
 test('while a turn runs and the Claude Code box has text, the box shows only the send button and the line says Esc stops the turn', () => {
-  assert.match(PAGE, /stopBtn\.hidden = !busy \|\| \(typed && AGENT === 'Claude Code'\);/);
+  assert.match(PAGE, /stopBtn\.hidden = !busy \|\| \(typed && \(AGENT === 'Claude Code' \|\| AGENT === 'Codex'\)\);/);
   assert.match(PAGE, /words\.append\(el\('kbd', null, 'Esc'\), ' to stop'\);/);
   assert.match(PAGE, /document\.hasFocus\(\) && document\.activeElement === input;/);
   const styles = FILES.STYLES ? FILES.STYLES.map((e) => e[1]) : null;

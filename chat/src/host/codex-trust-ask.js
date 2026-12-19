@@ -5,23 +5,21 @@
 'use strict';
 /*
  * The ask to trust the work plan hooks on a Codex page, over its message box (chat/media/codex-composer.js
- * showTrustAsk), as the work plan has it (codex-work-plan.js trustAsk()): put up once a turn is about to run the hooks
- * and they wait for trust, on every Codex page of the window, since the trust is Codex's and not the conversation's,
- * and answered on any of them. Nothing of it is asked in a dialog or a notification, and no message waits for it.
+ * showTrustAsk). It is put up on every Codex page of the window, since the trust
+ * is Codex's and not the conversation's, and it can be answered on any of them. It never shows as a dialog or a
+ * notification, and no message waits for it.
  *
  *   page(plan, { post, webview })
- *              posts ASK_MESSAGE { ask } to the page each time plan.trustAsk() changes (onDidChangeTrustAsk), at once
- *              when it asks anything, and again once the page says it has loaded ('codexReady' from webview); `ask` is
+ *              posts ASK_MESSAGE { ask } to the page each time plan.trustAsk() changes, and again once the page
+ *              says it has loaded ('codexReady' from webview); `ask` is
  *              { title, detail, busy } or null. The page's ANSWER_MESSAGE { pick } goes to plan.answerTrustAsk(pick),
- *              pick one of 'trust', 'show', 'later'. Returns the function that stops
+ *              pick one of 'trust', 'show', 'later'. Returns the function that stops all this
  */
 const ASK_MESSAGE = 'codexTrustAsk';
 const ANSWER_MESSAGE = 'codexTrustAnswer';
-/* The page's word that it has loaded (chat/media/codex-composer.js). */
 const PAGE_READY = 'codexReady';
 const MAX_WORDS = 600;
 
-/* The ask as the page is told it: its words cut to a length a page shows, or null. */
 function shape(a) {
   if (!a || typeof a !== 'object') return null;
   const words = (v) => (typeof v === 'string' ? v.slice(0, MAX_WORDS) : '');

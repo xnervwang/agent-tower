@@ -481,7 +481,7 @@ function create(api) {
     const d = (await listedModels(o)).find((m) => m.isDefault);
     return d ? { model: slugOf(d), effort: String(d.defaultReasoningEffort || '') } : null;
   }
-  /* Whether the default channel is signed in with ChatGPT, as the part of the engine that reads the account says. */
+  /* Whether the default channel is signed in with ChatGPT, by the authState() of the engine's account feature. */
   async function chatgpt() {
     for (const f of api.features || []) {
       const fn = f && f.engine && typeof f.engine.authState === 'function' ? f.engine.authState : null;
@@ -491,8 +491,8 @@ function create(api) {
     return false;
   }
   /* What a new conversation in `cwd` would run, for a page that starts one, such as the chat sidebar's home page: the
-     model asked for (`model`, the setting's), else the one a new conversation starts with for config.toml's for the
-     folder (new-choice.js); its effort config.toml's where the model takes it, else the model's default, and for a
+     model asked for (`model`, the setting's), else the one new-choice.js picks for a new conversation from the
+     folder's config.toml; its effort config.toml's where the model takes it, else the model's default, and for a
      model Codex does not list the one new-choice.js gives; with the models Codex lists and their efforts, and Codex's
      default. */
   async function newConversationModel({ cwd = '', model: asked = '' } = {}) {

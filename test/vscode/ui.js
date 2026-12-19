@@ -1117,14 +1117,14 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       const c = r.find((x) => x.title === 'Keeps a brief'), d = r.find((x) => x.title === '1. Port the importer');
       return c && d && / · needs you$/.test(c.description) && r.some((x) => x.title === '3. Keep the old storage readable?') && { c, d };
     }, 15000, 300);
-    const blue = await themeColor('charts.blue'), red = await themeColor('charts.red');
-    check(!!busy && busy.c.icon === 'codicon-circle' && busy.c.color === red, 'a running conversation that puts a new question needs the user, with a red ring', busy || await convRows());
+    const blue = await themeColor('charts.blue'), green = await themeColor('charts.green');
+    check(!!busy && busy.c.icon === 'codicon-circle-filled' && busy.c.color === green, 'a running conversation that puts a new question needs the user, and keeps its turn\'s green dot, as its tab does', busy || await convRows());
     check(!!busy && busy.d.icon === 'codicon-play' && busy.d.color === blue && /^doing for \d+m$/.test(busy.d.description),
       'and its doing row is still drawn at work, in blue with how long it has been doing', busy || await convRows());
     const still = await until(() => f.evaluate(() => document.getElementById('blive').innerText)
       .then((s) => /^Now: working · 1\. Port the importer \(doing for 5m\)$/.test(s) && s), 15000, 300);
     check(!!still, 'and its brief keeps the line for what runs now', still || await f.evaluate(() => document.getElementById('blive').innerText));
-    await look('brief-new-question', { expect: 'The panel with the Conversations view and the brief of Keeps a brief beside it. Keeps a brief, the selected row, has a hollow ring, drawn in the row\'s text colour as VS Code draws the icon of a selected row, and says 1 question; under it are the question 3. Keep the old storage readable? with an amber question mark, which may be cut short, and the doing row 1. Port the importer with a blue triangle (not a grey pause) and doing for 5m, which may be cut short. The brief still has the blue line Now: working · 1. Port the importer (doing for 5m).' },
+    await look('brief-new-question', { expect: 'The panel with the Conversations view and the brief of Keeps a brief beside it. Keeps a brief, the selected row, has a filled dot, drawn in the row\'s text colour as VS Code draws the icon of a selected row, and says 1 question; under it are the question 3. Keep the old storage readable? with an amber question mark, which may be cut short, and the doing row 1. Port the importer with a blue triangle (not a grey pause) and doing for 5m, which may be cut short. The brief still has the blue line Now: working · 1. Port the importer (doing for 5m).' },
       page.locator('#workbench\\.parts\\.panel'));
     writePlan('briefed', plain);
     await exec('agentTower.refreshWorkPlan');
@@ -2984,8 +2984,8 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     check(!!rows, 'the session list shows the conversations of all three agents together, in Ungrouped', rows || await slRows().catch(() => null));
     if (!rows) return;
     const dot = (t) => (slFind(rows, t) || {}).dot;
-    check(sameList([SLT.run, SLT.bg, SLT.perm, SLT.ask, SLT.askrun, SLT.quiet].map(dot), ['green', 'greenRing', 'red', 'red', 'redRing', 'none']),
-      'the dots: green for a turn running, a green ring for background work only, red for a dialog waiting and for a question asked once stopped, a red ring for a question asked while still working, and none', [SLT.run, SLT.bg, SLT.perm, SLT.ask, SLT.askrun, SLT.quiet].map((t) => [t, dot(t)]));
+    check(sameList([SLT.run, SLT.bg, SLT.perm, SLT.ask, SLT.askrun, SLT.quiet].map(dot), ['green', 'greenRing', 'red', 'red', 'green', 'none']),
+      'the dots: green for a turn running, a question asked while it runs too, as the tab draws it, a green ring for background work only, red for a dialog waiting and for a question asked once stopped, and none', [SLT.run, SLT.bg, SLT.perm, SLT.ask, SLT.askrun, SLT.quiet].map((t) => [t, dot(t)]));
     const run = slFind(rows, SLT.run), other = slFind(rows, SLT.other), term = slFind(rows, SLT.ocTerm);
     check(run.stripe === 'here' && !run.dim && other.stripe === 'elsewhere' && other.dim && term.stripe === 'elsewhere' && term.dim && dot(SLT.ocTerm) === 'green',
       'the conversation in this window\'s tab has the solid stripe; one in another VS Code window and one in a terminal have the outlined stripe and are dimmed but keep their dot', [run, other, term]);
@@ -3090,7 +3090,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     check(roles.sections.some((s) => s.key === 'ungrouped' && s.rows > 0) && !roleFaults.length && roles.account === null,
       'each section\'s rows are a list (role list) of items (role listitem) that carry the row\'s name, and each row\'s buttons are buttons with their names inside no other control; Account & usage is no list',
       { faults: roleFaults, account: roles.account, sections: roles.sections.map((s) => [s.key, s.list, s.rows, s.items]) });
-    await look('sessions-dark', { expect: 'The Conversations side bar of Agent Tower in a dark theme: a New bar (an agent logo with a caret, New in tab highlighted with its whole label, then New in sidebar, or only a side bar icon for it where its label does not fit), then the hourglass toggle in a square of its own with a small gap before it; under them, at the right on a row of its own, the filter button: a small funnel drawn in lines, with no fill and no frame; then the section bands: no RECENTLY CLOSED, and UNGROUPED with a count (the list goes on below the picture). Rows have a logo (blue square for Codex, orange circle for Claude Code, a dark square with a light core for OpenCode) with a coloured dot at its top right where something runs or waits: green, a hollow green ring, red, a hollow red ring; no dot is blue. Fix the sessions page filter has a solid deep blue stripe at its start and a blue-tinted background; Open in another window and OpenCode in a terminal have a stripe outlined in that blue and dimmed text. Review archive sweep has a small orange dot just before its time, and the times of all rows line up at the right edge. Quiet for three weeks, if it is in the picture, has a feature-x badge and a red · 2 processes after its title.' },
+    await look('sessions-dark', { expect: 'The Conversations side bar of Agent Tower in a dark theme: a New bar (an agent logo with a caret, New in tab highlighted with its whole label, then New in sidebar, or only a side bar icon for it where its label does not fit), then the hourglass toggle in a square of its own with a small gap before it; under them, at the right on a row of its own, the filter button: a small funnel drawn in lines, with no fill and no frame; then the section bands: no RECENTLY CLOSED, and UNGROUPED with a count (the list goes on below the picture). Rows have a logo (blue square for Codex, orange circle for Claude Code, a dark square with a light core for OpenCode) with a coloured dot at its top right where something runs or waits: green, a hollow green ring or red, and no hollow red ring; no dot is blue. Fix the sessions page filter has a solid deep blue stripe at its start and a blue-tinted background; Open in another window and OpenCode in a terminal have a stripe outlined in that blue and dimmed text. Review archive sweep has a small orange dot just before its time, and the times of all rows line up at the right edge. Quiet for three weeks, if it is in the picture, has a feature-x badge and a red · 2 processes after its title.' },
       sidebarBox());
     await exec('notifications.clearAll');
     await sl.evaluate(() => { const r = [...document.querySelectorAll('.sl-row[data-stripe="elsewhere"]')]; if (r.length) r[r.length - 1].scrollIntoView({ block: 'nearest' }); });
@@ -4977,9 +4977,9 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     await look('sessions-temp-open', { expect: `The window with a tab titled with an hourglass and "${title1}" in front, and the Conversations list beside it with no row for that conversation.` });
     await src('return src.close(arg);', first.conv.sessionId);
     const t1 = await toastWith('was closed', 20000);
-    check(!!t1 && new RegExp(`Temporary conversation "${escapeRe(title1)}" was closed\\. It will be deleted in 10 minutes\\.`).test(t1.text) && sameList(t1.buttons, ['Keep', 'Delete Now']),
-      'closing it shows a notification that it is deleted in 10 minutes, with Keep and Delete Now', t1);
-    await look('sessions-temp-closed', { toasts: true, expect: `A notification at the bottom right: Temporary conversation "${title1}" was closed. It will be deleted in 10 minutes., with the buttons Keep and Delete Now.` }, toastLoc('was closed'));
+    check(!!t1 && new RegExp(`Temporary conversation "${escapeRe(title1)}" was closed\\. It will be deleted in 10 minutes\\.`).test(t1.text) && sameList(t1.buttons, ['Keep', 'Delete Now', 'Open']),
+      'closing it shows a notification that it is deleted in 10 minutes, with Keep, Delete Now and Open', t1);
+    await look('sessions-temp-closed', { toasts: true, expect: `A notification at the bottom right: Temporary conversation "${title1}" was closed. It will be deleted in 10 minutes., with the buttons Keep, Delete Now and Open.` }, toastLoc('was closed'));
     await press('was closed', 'Delete Now');
     const gone = await until(async () => (await calls('codex')).some((c) => c[0] === 'delete' && sameList(c[1], [first.conv.sessionId]) && c[2] && c[2].temporary === true), 15000, 300);
     check(!!gone, 'Delete Now has its agent delete it, with temporary set');
@@ -5756,7 +5756,20 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
         return out;
       });
       const panelBoxes = {};
-      /* The panel in theme `name`: its boxes checked against the theme's colours, and the words for its picture. */
+      /* The rows' dots as the panel draws them, and a ring drawn by the panel's own rule for background work alone. */
+      const dotsOf = () => f.evaluate(() => {
+        const look = (d) => { const s = getComputedStyle(d); return { cls: d.className, fill: s.backgroundColor, edge: s.borderTopColor, width: s.borderTopWidth }; };
+        const rows = Object.fromEntries([...document.querySelectorAll('li.row')].map((li) => [li.querySelector('.name').textContent, li.querySelector('.dot') ? look(li.querySelector('.dot')) : null]));
+        const probe = document.createElement('span');
+        probe.className = 'dot background';
+        (document.querySelector('li.row') || document.body).append(probe);
+        const ring = look(probe);
+        probe.remove();
+        return { rows, ring };
+      });
+      const DOT_GREEN = 'rgb(34, 197, 94)', DOT_RED = 'rgb(239, 68, 68)';
+      /* The panel in theme `name`: its boxes checked against the theme's colours, its dots against the chat tabs' fixed
+         colours, and the words for its picture. */
       const panelIn = async (tone, name) => {
         await theme(name);
         const seenBefore = Object.values(panelBoxes).filter(Boolean).map((x) => x.theme.bg);
@@ -5765,8 +5778,13 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
         check(!!b && b.un.bg === b.theme.bg && b.un.border === b.theme.border && b.check === b.theme.fg && b.on.bg === b.theme.bg
           && b.un.width === '18px' && sameList(b.un.size, [18, 18]) && b.un.radius === '3px' && b.strength === 1,
         `in ${name}, an unticked row's box has the theme's checkbox background and border at full strength, 18px and rounded by 3px, and the ticked one a check in the checkbox's foreground`, b);
+        const d = await until(async () => { const x = await dotsOf(); return x && x.rows['Docs pass'] && x.rows['Docs pass'].cls === 'dot waiting' && x; }, 15000, 300) || await dotsOf();
+        const run = d.rows['Port the parser'] || {}, wait = d.rows['Docs pass'] || {};
+        check(run.cls === 'dot working' && run.fill === DOT_GREEN && wait.cls === 'dot waiting' && wait.fill === DOT_RED
+          && d.ring.edge === DOT_GREEN && d.ring.width === '2px' && d.ring.fill === 'rgba(0, 0, 0, 0)',
+        `in ${name}, the dots are the chat tabs' fixed colours: Port the parser's turn solid ${DOT_GREEN}, Docs pass waiting for you solid ${DOT_RED}, and background work alone a 2px ring of that green`, d);
         const fill = tone === 'light' ? 'nearly white, with a light grey border' : tone === 'hc' ? 'black, with a light blue border' : 'a dark grey a little lighter than the panel, with a thin grey border';
-        return { expect: `The same Supervisor view in the ${name} theme. Every checkbox (the two switches, the Codex group's box and the two rows' boxes) is a small square with slightly rounded corners, filled with the theme's checkbox colour (${fill}), as VS Code's own checkboxes are in this theme; none is drawn as a browser's own checkbox (white with a dark ring) or as a flat grey square. Port the parser's box holds a thin check mark in the text colour; the Codex group's box holds a short dash, for a part of it ticked; the two switches are unticked. Docs pass's box is as clear as Port the parser's, while its title is a little fainter.` };
+        return { expect: `The same Supervisor view in the ${name} theme. Every checkbox (the two switches, the Codex group's box and the two rows' boxes) is a small square with slightly rounded corners, filled with the theme's checkbox colour (${fill}), as VS Code's own checkboxes are in this theme; none is drawn as a browser's own checkbox (white with a dark ring) or as a flat grey square. Port the parser's box holds a thin check mark in the text colour; the Codex group's box holds a short dash, for a part of it ticked; the two switches are unticked. Docs pass's box is as clear as Port the parser's, while its title is a little fainter. Before its title Port the parser has a small filled green dot, and Docs pass, which now waits for an answer, a small filled red dot, the same bright green and red as in the pictures in the other themes.` };
       };
       /* VS Code's own box, in the Settings editor, in theme `name`: the same size, colours and corners as the panel's unticked one. */
       const ownIn = async (tone, name) => {
@@ -5784,6 +5802,8 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       };
       const panelPart = page.locator('#workbench\\.parts\\.panel');
       let unmaxed = false;
+      /* Docs pass waits for an answer through the pictures in the three themes, so that they show the red dot too. */
+      await patch('svp-b', { state: 'prompt', activity: 'waiting', waitingFor: { kind: 'permission', tool: 'Bash' } });
       try {
         await look('supervisor-panel-boxes-dark', await panelIn('dark', THEMES.dark), panelPart);
         await look('supervisor-panel-boxes-light', await panelIn('light', THEMES.light), panelPart);
@@ -5798,6 +5818,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       } finally {
         if (unmaxed) { await exec(`${VIEW_ID}.focus`).catch(() => {}); await exec('workbench.action.toggleMaximizedPanel'); await sleep(500); }
         await theme(THEMES.dark);
+        await patch('svp-b', { state: 'idle', activity: 'stopped', waitingFor: null }).catch(() => {});
       }
       f = (await frameOf('Release supervisor')) || f;
       await f.click('button[data-act="clear"]');
@@ -6959,7 +6980,7 @@ exports.handle = (method, p, fake) => {
       };
       const shown = (n) => n.getClientRects().length > 0 && n.getBoundingClientRect().height > 0;
       const rows = [...log.querySelectorAll('*')].filter((n) => shown(n) && (n.textContent || '').replace(/\s+/g, ' ').trim().startsWith(w));
-      /* The innermost such element: the row's head, not the reply round it. */
+      /* Innermost, so that it is the row's head rather than the reply around it. */
       const el = rows.filter((n) => !rows.some((m) => m !== n && n.contains(m))).pop();
       if (!el) return { found: false };
       log.scrollTop += el.getBoundingClientRect().bottom - (view().bottom - 8);
@@ -7013,7 +7034,7 @@ exports.handle = (method, p, fake) => {
         check(!!row && row.color === 'charts.red', 'a Codex conversation of this project that the earlier extension\'s own session list coloured red, in its global state in VS Code\'s state database, has the red title colour in the session list', row || await cxRow(COLOURED));
       }
       await cxRest();
-      await look('cx-title-colours', { expect: 'The Conversations side bar of Agent Tower. Among its rows, Coloured in the earlier list, with the white Codex logo, has its title drawn in red; the other rows are in the list\'s usual title colour.' }, sidebarBox());
+      await look('cx-title-colours', { expect: 'The Conversations side bar of Agent Tower. The row Coloured in the earlier list (white Codex logo) has its title drawn in red; the other rows are in the list\'s usual title colour.' }, sidebarBox());
     });
 
     await step('cx-sidebar-new-chat', async () => {
@@ -7024,8 +7045,9 @@ exports.handle = (method, p, fake) => {
       const f = await cxPage('side');
       const readFresh = () => f.evaluate(() => ({ agent: document.body.dataset.agent || '', messages: document.querySelectorAll('#log .msg.user').length,
         text: (document.body.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 300) })).catch(() => null);
-      /* Codex's new chat page: its words, or the project's recent sessions where it has some, which come once the session
-         list has read the project's conversations (a home with thousands of them takes some seconds). */
+      /* Codex's new chat page, known by its words or, in a project with conversations, by its recent sessions; those
+         come once the session list has read the project's conversations (a home with thousands of them takes some
+         seconds). */
       const newPage = (x) => !!x && x.agent === 'Codex' && !x.messages && (x.text.includes(NEW_PAGE) || x.text.includes('Recent sessions'));
       const fresh = f && (await until(async () => { const x = await readFresh(); return newPage(x) ? x : null; }, 20000, 300) || await readFresh());
       check(newPage(fresh),
@@ -7140,7 +7162,7 @@ exports.handle = (method, p, fake) => {
         check(!!row && !row.unread && !row.envelope, 'and its row in the session list has no envelope after it', row);
       }
       await cxRest();
-      await look('cx-quiet-no-envelope', { expect: 'The Conversations side bar of Agent Tower and, in the editor area, notes.txt in front of the tab Start the quiet check. The row Start the quiet check (white Codex logo, the solid blue stripe of a conversation open in this window) has no envelope before its time, though its last two turns replied with only - and [[quiet]].' });
+      await look('cx-quiet-no-envelope', { expect: 'The Conversations side bar of Agent Tower and, in the editor area, notes.txt in front of the tab Start the quiet check. The row Start the quiet check has the white Codex logo and the solid blue stripe of a conversation open in this window, and no envelope before its time, though its last two turns replied with only - and [[quiet]].' });
       /* Two conversations not open here, whose last turns ended now: one replied with only "-", the other in words. The
          message below changes the open conversation, and with it Codex's list, which is then read again. */
       const now = Date.now();
@@ -7270,7 +7292,7 @@ exports.handle = (method, p, fake) => {
         const asides = f ? await f.evaluate(() => [...document.querySelectorAll('#log details.aside > summary')].map((n) => n.textContent.replace(/\s+/g, ' ').trim())) : [];
         check(asides.filter((a) => /Agent Tower notice/.test(a)).length === 1, 'and the page shows it as one folded Agent Tower notice line', asides);
         const foot = f ? await cxRowAtFoot(f, 'Edited a.txt') : null;
-        check(!!foot && foot.ok, 'the reply\'s row Edited a.txt, scrolled to the foot of the log\'s view, shows whole above Work locally and the message box, the point in its middle the log\'s and not the bottom bar\'s', foot);
+        check(!!foot && foot.ok, 'the reply\'s row Edited a.txt, scrolled to the foot of the log\'s view, shows whole above Work locally and the message box', foot);
         const placed = f ? await cxScrollToAside(f, 'Agent Tower notice') : null;
         check(!!placed && placed.ok, 'and the notice line scrolled to the top of the log\'s view, right under the pinned message, shows whole', placed);
         await look('cx-notice-batch', { expect: `A Codex conversation in a tab, the only editor open, its log scrolled so that right under the pinned message Start the build watch is one folded line in small grey words, Agent Tower notice: 2 commands this conversation left running detached …, on one line and cut with an ellipsis where the log ends (a click on it opens all its words). Under it Codex's reply to the notice begins (Thought, ${REPLIED}), as far as the log shows above Work locally and the message box; the rest of the reply, including its Edited a.txt, is scrolled under the bottom bar and its fading top, which stand over the foot of the log. Only one such notice line.` },
@@ -7381,11 +7403,11 @@ exports.handle = (method, p, fake) => {
       if (!check(!!await cxRowWait(id, (r) => r.unread && r.envelope, 15000), 'set up: and its row in the session list has the envelope', await cxRow(id))) return;
       const before = told.label;
       /* So that the session list still lists the conversation after the reload: the stand-in app-server lists the
-         threads written to its file, this one with its latest reply now. Codex's list changes with files of its own,
-         which the engine compares before it gives a window the listing it made last instead of reading Codex again
+         threads written to its file, this one with its latest reply now. Codex's list changes with files of its own;
+         the engine compares them before it reuses its last listing for a window instead of reading Codex again
          (src/engines/codex/index.js QUIET_LIST_MS): where Codex's home has its name index, session_index.jsonl, as a
          corpus home does, the conversation's name goes in it as Codex writes it for a named thread. Left as it was, the
-         listing made before the reload, when the stand-in did not list this conversation, would be given again. */
+         listing from before the reload, which lacked this conversation, would be reused. */
       writeThreads([COLOURED_THREAD, { thread: cxThread(id, name, Date.now()), turn: cxTurn(id, REPLIED, Date.now()) }]);
       const nameIndex = path.join(CODEX_HOME, 'session_index.jsonl');
       if (fs.existsSync(nameIndex)) fs.appendFileSync(nameIndex, `${JSON.stringify({ id, thread_name: name, updated_at: new Date().toISOString() })}\n`);

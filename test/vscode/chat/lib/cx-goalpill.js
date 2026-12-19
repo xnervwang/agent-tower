@@ -30,6 +30,12 @@
  * controls' words where it is no wider than 300px, 48px less than the page. Clear goal's fill under the pointer is
  * read (a visible fill other than the one at rest) before it
  * clears the goal; the channel setting goes back as it was, and the tab closes.
+ *
+ * The step starts with no editor left open by the steps before, and its page is the one of the conversation it opens,
+ * found by that conversation's id and then by the id of the conversation its goal starts in its place, its log holding
+ * the goal alone. Its stand-in names the threads it starts with ids of its own (handle() at the end of this file): each
+ * stand-in otherwise gives its first thread the same id, and a conversation another step's stand-in started under it
+ * and left open would be taken for the one the goal starts.
  */
 const fs = require('fs');
 const os = require('os');
@@ -40,12 +46,14 @@ const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 const GOALS = path.join(ROOT, 'test', 'fake-codex', 'goals.js');
 const EDITOR = '#workbench\\.parts\\.editor';
 const QUIET = 'agentTower.notifications.waiting';
+/* The goal set with /goal on the new conversation's page. */
+const GOAL = 'Keep the monthly totals right';
 const WIDTHS = [262, 346, 393, 440, 500, 541, 566, 786];
 /* The layout the official footer uses at width `w`, with the pill (see the head of this file). */
 const LAYOUT_AT = (w) => (w <= 393 ? 'narrow' : w <= 566 ? 'line' : 'row');
 /* The layouts the row may take at width `w`: from 440 to 566 one line or the line under it, as the font gives room. */
 const LAYOUTS_AT = (w) => (LAYOUT_AT(w) === 'line' ? ['line', 'row'] : [LAYOUT_AT(w)]);
-/* The widest page, on whose one line every word has room. */
+/* The widest page: every word fits on its one line. */
 const WIDEST = WIDTHS[WIDTHS.length - 1];
 /* The narrow-box widths at which the model's line has room for the pill, so the official footer has two lines there;
    at 262 the ring is on that line too and leaves no room. */
@@ -170,29 +178,65 @@ function wordsAsOfficial(m) {
   return mode && ide;
 }
 
-/* t: { page, call, check, shot, until, sleep, frameWith } */
+/* Closes every editor the steps before left open, so that no page of theirs is there when this step's opens. A file left
+   open with changes would have closeAllEditors ask whether to save it, in a dialog over the window that keeps every
+   tab open: such a file is closed without its changes, after a dialog a step before left asking is answered with
+   Escape, its Cancel. Resolves to the files closed that way and the tabs left, which are none. */
+async function closeLeft({ page, call, until }) {
+  const box = page.locator('.monaco-dialog-box').first();
+  if (await box.isVisible().catch(() => false)) {
+    await page.keyboard.press('Escape').catch(() => {});
+    await until(async () => ((await box.isVisible().catch(() => false)) ? null : true), 5000);
+  }
+  return call(`const docs = vscode.workspace.textDocuments.filter((d) => d.isDirty);
+    for (const d of docs) { await vscode.window.showTextDocument(d, { preview: false }); await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor"); }
+    await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle");
+    return { reverted: docs.map((d) => d.uri.toString()), tabs: vscode.window.tabGroups.all.flatMap((g) => g.tabs).map((x) => x.label) };`).catch((e) => ({ error: String(e) }));
+}
+
+/* t: { page, call, ext, check, shot, until, sleep, frameWith } */
 async function run(t) {
-  const { page, call, check, shot, until, sleep, frameWith } = t;
+  const { page, call, ext, check, shot, until, sleep } = t;
   const { setting } = require('./window').helpers(call);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cx-goalpill-'));
   const log = path.join(dir, 'fake-codex.jsonl');
   const goals = path.join(dir, 'goals.json');
   await setting(QUIET, false).catch(() => {});
-  /* Finds the page again: the first message of a new conversation starts its thread and reloads the page. */
-  const frame = () => until(async () => {
-    const f = await frameWith(page, 'body[data-agent="Codex"] #input', 30000);
-    if (!f) return null;
-    return (await f.evaluate(() => !!document.body.dataset.status).catch(() => false)) ? f : null;
-  }, 30000);
+  /* The window's chat pages by the conversation each shows (chat/index.js api.test.chatPages). */
+  const pages = async () => ((await ext('return api.test.chatPages();').catch(() => null)) || []);
+  /* `tab`: the conversation the step opens, whose id names its tab to the end; `own`: the conversation its page shows,
+     that one until its goal starts another in its place, which takes the page over under an id of its own. `had`: the
+     pages there before it opened. */
+  let tab = '', own = '', had = new Set();
+  /* The page of conversation `own`, shown or not, once it has drawn its status; null until then. */
+  const pageOf = async () => {
+    for (const f of page.frames()) {
+      try {
+        if (own && await f.evaluate((id) => !!document.querySelector('body[data-agent="Codex"] #input') && document.body.dataset.conversation === id && !!document.body.dataset.status, own)) return f;
+      } catch (_) { /* detached, or not ready */ }
+    }
+    return null;
+  };
+  /* Finds the page again: the goal's conversation reloads it as it takes it over. */
+  const frame = () => until(pageOf, 30000);
+  /* The user's messages in the page's log. */
+  const said = (f) => f.evaluate(() => [...document.querySelectorAll('#log .msg.user')].map((n) => n.textContent.replace(/\s+/g, ' ').trim())).catch(() => null);
   let chat = null;
   try {
     await setting('agentTower.chat.codex.channels', [{ name: 'Goal pill stand-in', program: process.execPath, args: [FAKE],
-      env: { FAKE_CODEX_LOG: log, FAKE_CODEX_EXTRA: GOALS, FAKE_CODEX_GOALS: goals } }]);
+      env: { FAKE_CODEX_LOG: log, FAKE_CODEX_EXTRA: [GOALS, __filename].join(path.delimiter), FAKE_CODEX_GOALS: goals } }]);
     await sleep(500);
-    await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("agentTower.chat.newCodexConversation"); return true;').catch(() => {});
-    await sleep(1500);
-    chat = await frame();
-    if (!check(!!chat, 'a Codex page opens through the stand-in channel for the goal pill')) return;
+    const left = await closeLeft(t);
+    if (left.reverted && left.reverted.length) console.log(`  note  cx-goalpill: closed without their changes, as a step before left them open: ${left.reverted.join(', ')}`);
+    check(!!left.tabs && left.tabs.length === 0, 'no editor a step before left open is there when the goal pill\'s conversation opens', left);
+    had = new Set(await pages());
+    await call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("agentTower.chat.newCodexConversation"); return true;').catch(() => {});
+    tab = (await until(async () => (await pages()).find((x) => !had.has(x)) || null, 30000)) || '';
+    own = tab;
+    chat = tab ? await frame() : null;
+    if (!check(!!chat, 'a Codex page opens through the stand-in channel for the goal pill', { tab, pages: await pages() })) return;
+    const before = await said(chat);
+    check(Array.isArray(before) && before.length === 0, 'the page is the new conversation\'s own: no message of a step before in its log', before);
     /* Make the page at least as wide as the widest width measured, so that the rules keyed to the window's width (IDE
        context shows only its icon in a window of 302px or less) do not change what each width shows; a wide side bar
        left open is closed. */
@@ -203,15 +247,23 @@ async function run(t) {
     }
     const room = await until(() => chat.evaluate((n) => (innerWidth >= n ? innerWidth : null), widest).catch(() => null), 5000);
     if (!check(!!room, `the Codex page is at least ${widest} pixels wide`, await chat.evaluate(() => innerWidth).catch(() => 0))) return;
-    await chat.fill('#input', '/goal Keep the monthly totals right');
+    await chat.fill('#input', `/goal ${GOAL}`);
     await chat.press('#input', 'Enter');
     await sleep(1500);
     const set = await until(async () => {
-      const f = await frame();
+      /* The one page that came with the step's conversation, under the id of the conversation the goal started. */
+      const now = (await pages()).filter((x) => !had.has(x));
+      const next = now.filter((x) => x !== tab);
+      if (next.length === 1) own = next[0]; else if (now.length === 1) own = now[0];
+      const f = await pageOf();
       return f && (await f.evaluate(() => document.body.dataset.status === 'idle' && !!document.querySelector('.goal-bar:not([hidden])')).catch(() => false)) ? f : null;
     }, 40000);
-    if (!check(!!set, 'the goal set with /goal is drawn over the message box')) return;
+    if (!check(!!set, 'the goal set with /goal is drawn over the message box', { tab, own, pages: await pages() })) return;
     chat = set;
+    const only = (u) => Array.isArray(u) && u.length === 1 && u[0].includes(GOAL);
+    const users = (await until(async () => { const u = await said(chat); return only(u) ? u : null; }, 5000)) || await said(chat);
+    check(own !== tab && only(users), 'the goal started a conversation of its own in the new one\'s place, whose page holds the goal alone, no message of a step before',
+      { tab, own, users });
     for (const status of ['paused', 'blocked']) {
       await chat.fill('#input', `goal ${status}`);
       await chat.press('#input', 'Enter');
@@ -229,7 +281,7 @@ async function run(t) {
           : 'in the narrow box the model\'s name and the ring on a line over the buttons, and the pill on its own line over the model\'s, at the right end, the buttons\' line last',
           line: 'every part on one line, the pill right before the information button, or, where that does not fit even with Codex\'s own buttons as their icons, the row keeps +, /, the model\'s name and the send button, and the line under it holds the information, Focus view and sound buttons at its left, then the context ring and the pill',
           row: 'every part on one line, the pill at the end of its left part, right before the information button' }[LAYOUT_AT(w)];
-        const asOfficial = m && m.layout === 'row' && w < WIDEST ? 'each of IDE context and the approval mode its words whole or its icon alone, as the row gives up their words to stay on one line'
+        const asOfficial = m && m.layout === 'row' && w < WIDEST ? 'IDE context and the approval mode each show their words whole or only their icon, as the row gives up their words to stay on one line'
           : `the approval mode ${w <= 440 ? 'its icon alone' : 'its words whole'} and IDE context ${w <= 346 ? 'its icon alone' : 'its words whole'}, as the official footer`;
         check(placed(m), `${w}px, ${word}: ${where}`, m);
         check(!m.overflow && m.sendInside, `${w}px, ${word}: nothing runs past the row, the send button inside it`, m);
@@ -238,7 +290,7 @@ async function run(t) {
             { pillRight: m.pillRight, ringRight: m.ringRight, sendRight: m.sendRight, lastGaps: m.lastGaps, lines: m.lines });
         }
         check(!m.pillCut && m.pillText === word, `${w}px, ${word}: the pill's words are whole`, m);
-        check(wordsAsOfficial(m), `${w}px, ${word}: the model's name whole, ${asOfficial}, none cut short`, m);
+        check(wordsAsOfficial(m), `${w}px, ${word}: the model's full name, ${asOfficial}, nothing cut short`, m);
         check(m.dot === 'idle' && !!m.grey && m.dotColour === m.grey, `${w}px, ${word}: the pill's dot is the map's idle grey, a goal alone (${m.dotColour})`, m);
         check(m.ring.share === m.ring.said && (!m.ring.said || (!m.ring.cut && m.ring.after && typeof m.ring.off === 'number' && m.ring.off <= Math.max(1, m.px || 1))),
           `${w}px, ${word}: the context ring is followed by the share of the context window in use its name gives, whole, level with the ring and clear of it, or by nothing while its name gives none (${m.ring.said || 'none'})`, m.ring);
@@ -291,10 +343,31 @@ async function run(t) {
       const gone = await until(() => f.evaluate(() => (document.querySelector('.goal-bar:not([hidden])') ? null : true)).catch(() => null), 10000);
       check(!!gone, 'Clear goal on the goal bar removes the conversation\'s goal, so the steps after this one start without one');
     }
-    await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
+    /* Its tab, named by the conversation the step opened after the goal's took it over, closes: left open, it is the
+       page a later step finds first. */
+    const ids = [tab, own].filter(Boolean);
+    if (ids.length) {
+      await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && arg.includes(x.input.uri.path.split("/")[1]))); return true;', ids).catch(() => {});
+      const tabs = await call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom).map((x) => x.input.uri.path);').catch(() => null);
+      check(Array.isArray(tabs) && !tabs.some((p) => ids.includes(p.split('/')[1])), 'the goal pill\'s tab is closed at the end', { ids, tabs });
+    }
     await setting('agentTower.chat.codex.channels', undefined).catch(() => {});
     await setting(QUIET, undefined).catch(() => {});
   }
 }
 
-module.exports = { run, measure, placed, pillLevel, wordsAsOfficial, readWhere, whereAsOfficial, LAYOUT_AT, UP_AT, WIDTHS };
+/* For the stand-in app-server, which loads this file after test/fake-codex/goals.js (FAKE_CODEX_EXTRA): it starts each
+   thread as test/fake-codex-app-server.js does, under an id of this step's own, with the process's number in it, in
+   place of the ones every stand-in counts from the same first id. A Codex conversation's id is its thread's, so the
+   conversation the goal starts here is never one another step's stand-in started under that id. */
+let started = 0;
+function handle(method, params, fake) {
+  if (method !== 'thread/start') return false;
+  const id = `01a2601d-${(process.pid % 0x10000).toString(16).padStart(4, '0')}-7000-8000-${String(++started).padStart(12, '0')}`;
+  const t = fake.thread(id, (params && params.cwd) || '/w');
+  fake.threads.set(t.id, t);
+  fake.reply({ thread: t, model: (params && params.model) || 'gpt-test', modelProvider: 'test', reasoningEffort: 'medium', ...fake.asking(t.cwd) });
+  return true;
+}
+
+module.exports = { run, handle, measure, placed, pillLevel, wordsAsOfficial, readWhere, whereAsOfficial, LAYOUT_AT, UP_AT, WIDTHS };

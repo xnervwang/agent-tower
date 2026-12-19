@@ -272,10 +272,10 @@ test('the button sits after the spacer, shows +N and −M, and opens the changes
 
 test('a call auto mode\'s classifier refused shows the classifier\'s reason', () => {
   const text = 'Permission for this action was denied by the Claude Code auto mode classifier. Reason: [Undermining Oversight] Runs a downloaded script with sudo.. If you have other tasks that don\'t depend on this action, continue working on those. IMPORTANT: ...';
-  assert.equal(X.blockedReason(text), '[Undermining Oversight] Runs a downloaded script with sudo.');
+  assert.equal(X.blockedReason(text), 'Undermining oversight\nRuns a downloaded script with sudo.', 'the kind of action on a line of its own, as the panel writes it');
   assert.equal(X.blockedReason('Some other error'), null);
   assert.equal(X.blockedReason('Permission for this action was denied by the Claude Code auto mode classifier. Reason: '), 'No reason provided');
-  assert.equal(X.blockOf({ kind: 'tool', state: 'error', result: text }), '[Undermining Oversight] Runs a downloaded script with sudo.', 'from a replayed result');
+  assert.equal(X.blockOf({ kind: 'tool', state: 'error', result: text }), 'Undermining oversight\nRuns a downloaded script with sudo.', 'from a replayed result');
   assert.equal(X.blockOf({ kind: 'tool', state: 'error', result: 'x', autoBlock: 'From the event' }), 'From the event');
   assert.equal(X.blockOf({ kind: 'tool', state: 'done', result: text }), null);
   assert.match(PAGE, /const blocked = CL \? CL\.blockOf\(item\) : null;/);
@@ -685,7 +685,7 @@ test('chat.js makes the part for a Claude Code page only and hands it its messag
   assert.match(PAGE, /if \(CL && CL\.handles\(m\.type\)\) \{ CL\.onMessage\(m\); return; \}/);
   assert.match(PAGE, /case 'dialog':\n        if \(CL\) \{ CL\.createDialog\(entry\); break; \}/);
   assert.match(PAGE, /case 'dialog':\n        if \(CL\) CL\.fillDialog\(entry, item\);/);
-  assert.match(PAGE, /if \(CL\) \{\n\s+pillTipName = loading \? null : name;\n\s+modelSel\.dataset\.tipBase = loading \? modelSel\.title : C\.modelPillTip\(name, pillOwnRow\(\)\);[\s\S]{0,400}?pillTipSettings = loading \? null : \{ key: [\s\S]{0,300}?CL\.paintModel\(pillTipSettings\);/,
+  assert.match(PAGE, /if \(CL\) \{\n\s+pillTipName = loading \? null : name;\n\s+pillTipMore = \{ address: pill \? pill\.address : '', effort: !!effort \};\n\s+modelSel\.dataset\.tipBase = loading \? modelSel\.title : C\.modelPillTip\(name, pillOwnRow\(\), pillTipMore\);[\s\S]{0,400}?pillTipSettings = loading \? null : \{ key: [\s\S]{0,300}?CL\.paintModel\(pillTipSettings\);/,
     'the pill says what it does, as the Claude Code panel\'s does');
   assert.match(PAGE, /e\.item\.kind === 'dialog'\) && !e\.item\.decision && !e\.sent\) asksWaiting\+\+/, 'a card waiting counts as a request waiting');
   assert.ok(pageAt('claude-extras.js') > 0 && pageAt('claude-extras.js') < pageAt('chat.js'), 'loaded before chat.js');

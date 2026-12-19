@@ -18,7 +18,8 @@
  *     html, held until the first reset is drawn, media/chat.js letWelcomeShow);
  *   - from its first paint its message box is at the foot of the page, where a conversation's is, not under the head as
  *     on a page whose style sheet has not applied yet;
- *   - from the first frame it is seen (it is hidden until its last style sheet applies, chat-panel.js html), its
+ *   - from the first frame it is seen (it is hidden until its last style sheet applies, chat-panel.js html, and one that
+ *     opens on messages in the sidebar, or a Codex one, is kept from sight until they are drawn), its
  *     header, log and foot keep their place and size, the visible buttons under the message box keep theirs and appear
  *     together, its model's button names the model from the start and never reads Loading models…, and its empty box's
  *     words do not change.
@@ -65,7 +66,8 @@ function readNow() {
   const input = document.getElementById('input');
   return { t: performance.now(), ready: document.readyState, welcome: shown(welcome), rows, composer: rect(document.getElementById('composer')),
     log: rect(log), sheets: document.styleSheets.length, status: body ? (body.dataset.status || '') : '', view: [innerWidth, innerHeight],
-    seen: !!body && getComputedStyle(body).visibility !== 'hidden', head: rect(document.getElementById('pageHead')), foot: rect(document.getElementById('bottom')),
+    seen: !!body && getComputedStyle(body).visibility !== 'hidden' && !(document.getElementById('middle') && getComputedStyle(document.getElementById('middle')).opacity === '0'),
+    head: rect(document.getElementById('pageHead')), foot: rect(document.getElementById('bottom')),
     middle: rect(document.getElementById('middle')), tools, model: model && shown(model) ? model.textContent : null, words: input ? input.placeholder : null,
     opening: body ? (body.dataset.opening || '') : '' };
 }

@@ -192,17 +192,19 @@
    * Draws call row `entry` of `item` as a subagent's call when the call started a subagent (`item.child`): `waits`
    * whether one of the subagent's requests waits for an answer, `parked` whether it waits on work of its own, `times`
    * its start and end times as the row writes them, `show` what its icon does, null where the agent map does not list
-   * it, `said` the word the row shows for how the call ended (agentEnd()). The title takes over the row's button from
-   * its head, along with whether the row is open.
+   * it, `said` the word the row shows for how the call ended (agentEnd()), and `ended` whether the call ended so even
+   * where that word is none (a result that is only the program's line for a stop): the row then shows nothing of what
+   * the subagent was at. The title takes over the row's button from its head, along with whether the row is open.
    */
-  function paintAgent(entry, item, { waits = false, parked = false, times = '', show = null, said = '' } = {}) {
+  function paintAgent(entry, item, { waits = false, parked = false, times = '', show = null, said = '', ended = false } = {}) {
     if (!entry || !entry.el || !entry.head || !entry.summary) return false;
     const on = !!item && !!item.child && SUBAGENT_CALL.test(String(item.name || ''));
     const had = parts.get(entry);
     entry.el.classList.toggle(ROW, on);
     entry.el.classList.toggle(DECLINED, on && said === 'Declined');
-    /* When the row has its own word (`said`), that word ends its line, before the icon (claude-running-rows.css). */
-    entry.el.classList.toggle(SAID, on && !!said);
+    /* When the row has its own word (`said`), that word ends its line, before the icon (claude-running-rows.css); so
+       does its empty place where the call ended with none (`ended`), the icon still at the row's right. */
+    entry.el.classList.toggle(SAID, on && (!!said || ended));
     if (!on) {
       entry.el.classList.remove(RUNS);
       if (had) { had.end.hidden = true; had.link.hidden = true; had.times.hidden = true; }
@@ -211,7 +213,7 @@
     const p = partsOf(entry);
     const child = item.child;
     entry.el.classList.toggle(RUNS, child.status === 'running' || (item.state === 'running' && !child.status));
-    const end = agentEnd(child, waits, parked, said);
+    const end = ended && !said ? null : agentEnd(child, waits, parked, said);
     const words = end ? end.words : '';
     if (p.words.textContent !== words) p.words.textContent = words;
     p.end.hidden = !words;

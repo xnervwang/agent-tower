@@ -153,10 +153,9 @@ function noteHeard(id, turns) {
 }
 
 /*
- * Where conversation `conversation`'s folder is, for its page's Work locally row: { git } whether the folder is in a git
- * repository, and { started } where the conversation says whether it has started (a thread Codex keeps: one opened
- * from its record, or one a message was sent in), which the page cannot tell before its first state. The page's HTML
- * carries it (src/ui/chat-panel.js), so that the row is as it will stay from the page's first frame, and
+ * Where a conversation's folder is, for the Work locally row of its page: { git } whether the folder is in a git
+ * repository, and { started }, whether the conversation has started. The page cannot tell that before its first state.
+ * The page's HTML carries it (src/ui/chat-panel.js), so that the row is right from the page's first frame, and
  * 'cxChromeWhere' says it again with the branch once the page has loaded.
  */
 function whereOf(conversation) {
@@ -175,9 +174,9 @@ function whereOf(conversation) {
  * { onMessage(msg), ready(), dispose() }: onMessage is true for a message of this part's, ready() is called once the
  * page has loaded.
  */
-/* The warning toasts given to a page of this window, by conversation and words: Codex's page shows Codex's warning that a
-   model has no metadata once for each model of a conversation, the first time it comes while the conversation is in
-   view, and none again once it has. */
+/* The warning toasts given to a page of this window, keyed by conversation and the warning's words. Codex's page shows
+   its warning that a model has no metadata only the first time that warning arrives for each model of a conversation in
+   view. */
 const warningsShown = new Set();
 
 function createCodexChrome({ conversation, engine, post, vscode, log = () => {}, memo = null, tiers = () => null, git = null } = {}) {
@@ -378,8 +377,8 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
         if (ev && (ev.type === 'options' || ev.type === 'ui.model' || ev.type === 'turnStart')) { sendEffort(); sendHidden(); }
         else if (ev && ev.type === 'modelsChanged') { sendHidden(true); sendDefault(); }
         else if (ev && ev.type === 'turnEnd') heardTurn(ev);
-        /* The engine's own toasts, such as a move to another channel waiting for Codex to let go, in the page's notes; a
-           warning one, as Codex's warning that a model has no metadata, at the warning level, as Codex's page shows it. */
+        /* The engine's own toasts go in the page's notes, such as a move to another channel waiting for Codex to let
+           go. */
         else if (ev && ev.type === 'toast' && typeof ev.text === 'string' && ev.text) {
           const key = ev.level === 'warning' ? `${String((conversation && conversation.id) || '')}\n${ev.text}` : '';
           if (!key || !warningsShown.has(key)) {

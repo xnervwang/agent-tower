@@ -290,12 +290,12 @@ async function run(t) {
     const opened = await cx.codexPage(t, {}, 'Settings card stand-in');
     if (!check(!!opened, 'a new Codex conversation on the stand-in app-server opens in a tab')) return;
     const chat = opened.chat;
-    /* The turn is posted once the conversation's own view has reached the page, which would draw over it, and the row
-       under the card is read once the page shows it: a page holds its row of buttons back while it opens, until the
+    /* Post the turn only after the conversation's own view has reached the page, or that view is drawn over the turn.
+       Read the row under the card only once the page shows it: an opening page holds its row of buttons back until the
        models come (chat.js opened()). */
     const settled = await cx.pageSettled(t, chat);
     if (!check(settled.script && settled.answered && settled.listed && settled.row,
-      'the extension has answered the new page, which has the stand-in\'s models and shows its row of buttons', settled)) return;
+      'the extension has answered the new page: it has the stand-in\'s models and shows its row of buttons', settled)) return;
     const post = (v) => chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), v);
     const now = Date.now();
     const at = (s) => now - 60000 + s * 1000;

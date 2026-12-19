@@ -20,8 +20,8 @@
  * conversation, so one opened again lists what was left in it. A turn the user stops leaves the rest of the queue
  * paused, as Codex's panel says ("Queue paused because you interrupted"), until resumeQueue() starts it again, a queued
  * message is steered, or a message starts a turn, after which Codex goes on with the queue. A conversation opened again
- * whose queue Codex still holds with no turn running, as after a window reload cut its turn, starts it (restartQueue),
- * unless the user's stop paused it (opts.pausedQueues, paused-queues.js), which it stays. Where Codex has no queue, or
+ * starts its queue (restartQueue) when Codex still holds one with no turn running, as after a window reload cut its
+ * turn, unless the user's stop paused it (opts.pausedQueues, paused-queues.js). Where Codex has no queue, or
  * refuses to steer, the message waits here and starts the next turn. send() resolves with the turnEnd of the turn that
  * took the message, null for a message taken back, and never rejects.
  *
@@ -69,13 +69,16 @@
  * asking to approve an MCP tool's call comes as an elicitation and goes to the page as a permission request, as does
  * an MCP server asking the user to open a web page (src/engines/codex/approvals.js). On the third command, file change
  * or permission request allowed by hand while the conversation is in Codex's default mode (`auto`: Ask for approval in
- * the workspace sandbox), an `other` row of kind autoReviewNudge suggests Approve for me, as Codex's panel does, once
+ * the workspace sandbox), an `other` row of kind autoReviewNudge suggests Approve for me, as Codex's panel does
  * (nudgeCounts); the requests of its sub-agents are not counted, nor those allowed in Codex's Read only or granular
  * mode, which Ask for approval also stands for, such as those of a conversation that runs in Read only while the
- * Windows sandbox is not set up. While that suggestion stands, holdsAutomaticTurns() says so, as Codex's
- * panel defers its automatic turns, until the mode changes, the user sends a message, or dismissNudge() says the
- * suggestion was answered. A notice (sendNotice) and a wake-up (wakeup.js) go at their time all the same: neither is the
- * user's message, and neither needs the suggestion answered.
+ * Windows sandbox is not set up. None is counted while the suggestion stands. Once dismissNudge() says it was answered,
+ * or it is withdrawn as the conversation goes on in another app-server (serverChanged), its row comes again marked
+ * `withdrawn`, for the page to take its card away, the count starts again, and the third approval after it brings
+ * another row; dismissNudge(true), Keep manual approvals, ends the counting. While that
+ * suggestion stands, holdsAutomaticTurns() says so, as Codex's panel defers its automatic turns, until the mode
+ * changes, the user sends a message, or the suggestion is answered or withdrawn. A notice (sendNotice) and a wake-up
+ * (wakeup.js) go at their time all the same: neither is the user's message, and neither needs the suggestion answered.
  *
  * A turn that failed in a way Codex's panel offers to resume (resumableOf) ends with its error's `resumable` set, live
  * and replayed; one the user stopped ends 'aborted'. resumeInterrupted() then starts a turn with no input of trigger
@@ -102,13 +105,12 @@
  * with the command's item started and not completed, and its item/completed comes when the process exits, with the
  * turnId of the turn that is over. Such a command is a `background` event, 'running' just before its turn's turnEnd and
  * 'done' once it exits; its late end is the toolResult of the call already drawn, never a new call, which would start a
- * turn on the page that no turnEnd closes. A command of another source still open at its turn's end is not one: its
- * row ends with the turn, and its late item/completed gives that row its result. Codex lists the commands it runs on
- * with thread/backgroundTerminals/list, read as a turn that left any command open ends (which would name such a command
- * too, were Codex to run it on), stops one with thread/backgroundTerminals/terminate and all of them with
- * thread/backgroundTerminals/clean (backgroundWork(), checkBackground(), stopBackground(), stopAllBackground()). They
- * run inside the app-server, so one that exits takes them with it. abort() stops the turn and leaves them running, as
- * Codex's panel does; with no turn running it stops them all.
+ * turn on the page that no turnEnd closes. A command from another source that is still open when its turn ends is not
+ * counted as one: its row ends with the turn, and its late item/completed gives that row its result. Codex lists the
+ * commands it runs on with thread/backgroundTerminals/list, which is read when a turn ends with a command still open
+ * (the list would name that command too if Codex ran it on); it stops one with thread/backgroundTerminals/terminate and
+ * all of them with thread/backgroundTerminals/clean. They run inside the app-server, so one that exits takes them with
+ * it. abort() stops the turn and leaves them running, as Codex's panel does; with no turn running it stops them all.
  *
  * While the turn runs, a `runningInTurn` event counts its unified exec commands (items of source unifiedExecStartup)
  * started and not completed, each time that number changes, and gives 0 just before its turnEnd: no row is drawn for
@@ -166,8 +168,9 @@ const MODE_SETTINGS = Object.freeze({
   'auto-review': Object.freeze({ permissions: ':workspace', approvalPolicy: 'on-request', approvalsReviewer: 'auto_review' }),
   'full-access': Object.freeze({ permissions: ':danger-full-access', approvalPolicy: 'never', approvalsReviewer: 'user' }),
 });
-/* The modes of Ask for approval and Approve for me, between which Codex's composer shows a conversation in the mode it
-   has rather than in the one picked last elsewhere (keptOver): Full access picked elsewhere still stands in for them. */
+/* The modes of Ask for approval and Approve for me. Where the mode picked last on this machine and a conversation's own
+   are both among them, Codex's composer shows the conversation's own (keptOver); Full access picked last still stands
+   in for either. */
 const ASKING_MODES = new Set(['ask', 'auto-review']);
 const PROFILE_SANDBOX = Object.freeze({
   ':read-only': { type: 'readOnly', networkAccess: false },
@@ -202,7 +205,7 @@ function isUpgrade(from, to) {
   return !!ta && !!tb && TIERS.indexOf(tb) > TIERS.indexOf(ta);
 }
 /* Settings as Codex's panel sends them ({ permissions, approvalPolicy, approvalsReviewer }), as a policy (policyOf in
-   index.js); and the settings a mode gives, so. */
+   index.js); and the same for the settings of a mode. */
 const policyOfSettings = (s) => (s ? { approvalPolicy: s.approvalPolicy, sandbox: { ...PROFILE_SANDBOX[s.permissions] }, approvalsReviewer: s.approvalsReviewer, profile: s.permissions } : null);
 const policyOfMode = (m) => policyOfSettings(MODE_SETTINGS[m]);
 /* Codex's Read only mode, as its composer sends it for a turn while the Windows sandbox is not set up. */
@@ -245,10 +248,10 @@ const NOTICE_HEAD = 'Agent Tower notice, not a message from the user:';
 /* The turns kept as ended, against items that come after their turn/completed, and the commands kept as ended, against
    a list of background terminals Codex wrote before one of them exited. */
 const ENDED_KEPT = 50;
-/* The events after which a conversation waiting to leave its app-server (relaunchNow) looks again whether it can: its
-   turn's end, a background terminal or a sub-agent that ended, a request answered. */
+/* Events after which a conversation waiting to leave its app-server checks again whether it can (relaunchNow): its
+   turn's end, the end of a background terminal or a sub-agent, or an answered request. */
 const RELAUNCH_AFTER = new Set(['turnEnd', 'background', 'subagent', 'permissionSettled', 'questionSettled']);
-/* How often such a conversation reads again what Codex runs of it while that keeps it there (lookAgainSoon). */
+/* How often such a conversation reads its background terminals again. */
 const RELAUNCH_LOOK_MS = 15000;
 const GONE_KEPT = 200;
 /* Pages of thread/backgroundTerminals/list read at most. */
@@ -460,6 +463,19 @@ function createConversation(opts) {
     && String((thread && thread.modelProvider) || '') === 'openai' });
   /* Whether the suggestion of Approve for me stands. */
   let nudgeOpen = false;
+  /* The row of the suggestion that stands, until it is answered or withdrawn. */
+  let nudgeRow = null;
+  /* The suggestion taken away, answered or withdrawn: its row comes again, with its id, marked `withdrawn`, so that the
+     page takes its card away and a page drawn again from the log draws none for it. */
+  const withdrawNudge = () => {
+    const row = nudgeRow;
+    nudgeRow = null;
+    if (row) emit({ type: 'other', ...row, withdrawn: true, at: now() });
+  };
+  /* The conversation goes on in another app-server (relaunchNow, live, a change of channel): a suggestion of Approve
+     for me that stands is withdrawn and its count starts again, as Codex's panel withdraws its suggestion when its
+     connection to Codex changes. */
+  const serverChanged = () => { if (nudge.dismiss()) { nudgeOpen = false; withdrawNudge(); } };
   /* Whether the last turn can be resumed with an empty turn (resumableOf), until another starts. */
   let resumable = false;
   /* The turn/completed Codex sent last, read before the mapper turns it into a turnEnd: { id, resumable }. */
@@ -476,9 +492,8 @@ function createConversation(opts) {
   /* The mode's settings for each turn/start, where the app-server cannot keep them in the conversation's settings. */
   let turnSettings = null;
   /* Codex's permission profiles, requirements and config.toml for the conversation's folder (permission-picks.js), read
-     once it opens and again after the model or the folder changes, or null where Codex lists no profiles; and whether
-     the first reading has ended (picksSettled, picksRead() then resolved), which a conversation made with them
-     (opts.picksRead) has from the start. */
+     once it opens and again after the model or the folder changes; null where Codex lists no profiles. picksSettled
+     says whether the first reading has ended. */
   let picks = opts.picksRead === true && opts.picks && typeof opts.picks === 'object' ? opts.picks : null;
   let picksSettled = opts.picksRead === true;
   let settlePicks = () => {};
@@ -486,13 +501,13 @@ function createConversation(opts) {
   const menuNow = () => (picks ? permissionPicks.menuOf({ ...picks, model }) : null);
   /*
    * Read only while Codex's Windows sandbox is not set up or must be updated, which windows-sandbox.js says with
-   * _sandboxReadOnly (sandboxWants): Codex's composer then has a conversation on this computer run in its Read only
-   * mode, whatever mode it is in, the mode's button naming it Ask for approval as for Codex's other asking modes, and
-   * each turn carries Read only's settings, so that its messages go. Not where the requirements leave Read only out or
-   * make the model run with automatic review: the conversation then keeps its mode, and windows-sandbox.js keeps its
-   * messages back. Codex keeps a turn's settings for the turns after it, so a conversation that ran so is in Read only
+   * _sandboxReadOnly (sandboxWants): Codex's composer then runs a conversation on this computer in its Read only
+   * mode and labels the mode button Ask for approval, as for Codex's other asking modes; each turn carries Read only's
+   * settings, so that its messages go. Not where the requirements leave Read only out or make the model run with
+   * automatic review: the conversation then keeps its mode, and windows-sandbox.js keeps its messages back. Codex
+   * keeps a turn's settings for the turns after it, so a conversation that has run a turn this way stays in Read only
    * from then on (sandboxLeft), and once the sandbox is set up the mode picked last on this machine stands in for that
-   * (keptOver), as Codex's composer gives the mode picked last in place of a thread's Read only.
+   * (keptOver), as in Codex's composer.
    */
   let sandboxWants = false;
   let sandboxLeft = false;
@@ -500,13 +515,17 @@ function createConversation(opts) {
      what starts a turn waits for them (windows-sandbox.js gate). */
   const sandboxReadOnly = (menu = menuNow()) => sandboxWants && picksSettled && (!menu || (menu.readOnlyAllowed !== false && !menu.required));
   const readOnlyNow = () => codexModeOf(policy) === 'read-only';
+  /* The approval mode picks on their way to Codex (setMode): `picks` numbers them, `waiting` counts those Codex has yet
+     to answer, `latest` is the last one picked while any waits ('' when none does), and `answered` the number of the
+     latest whose answer put the conversation in its mode. */
+  const modeAsks = { picks: 0, waiting: 0, latest: '', answered: 0 };
   /*
    * The mode picked last on this machine (opts.keptMode(), index.js), where Codex's composer has it in place of the
    * conversation's own: on settings of one of Codex's built-in profiles or of none, in a mode other than the
    * conversation's that the menu lets it be in, with no automatic review required; not Full access over a workspace
    * sandbox given without a profile; and not where both are among ASKING_MODES, which Codex's composer leaves as the
-   * conversation has it. A conversation in Read only since its turns ran so while the Windows sandbox was not set up
-   * (sandboxLeft) takes it whatever it is. The next turn then carries its settings (turnStart). '' otherwise.
+   * conversation has it. A conversation the sandbox left in Read only takes it whatever its own mode,
+   * and the next turn then carries that mode's settings (turnStart). '' otherwise.
    */
   function keptOver(menu) {
     const kept = typeof opts.keptMode === 'function' ? String(opts.keptMode() || '') : '';
@@ -530,7 +549,9 @@ function createConversation(opts) {
     if (sandboxReadOnly(menu)) return menu && !menu.defaultOk ? 'custom' : 'ask';
     const prof = policy && typeof policy.profile === 'string' ? policy.profile : '';
     if (prof && !prof.startsWith(':')) return `profile:${prof}`;
-    const m = keptOver(menu) || mode || '';
+    /* A mode picked and not yet answered by Codex is the one shown, as Codex's composer shows a mode from the moment it is
+       picked (setMode). */
+    const m = modeAsks.latest || keptOver(menu) || mode || '';
     return m === 'ask' && menu && !menu.defaultOk ? 'custom' : m;
   }
   /* The mode Codex's composer has the conversation in, by Codex's own names (codexModeOf): Read only while the Windows
@@ -730,7 +751,6 @@ function createConversation(opts) {
   /* The sub-agents this conversation started, by thread id, with their titles: their requests come to this
      conversation, since no tab has them open. */
   const children = new Map();
-  /* The sub-agents running now, by thread id, with their titles: those whose latest `subagent` event says running. */
   const childRunning = new Map();
   /* The commands this conversation's sub-agents run, which another part of the engine follows
      (src/engines/codex/subagent-work.js): { list(), owns(id), stop(id), stopAll(), check() }, or null. The methods
@@ -812,8 +832,6 @@ function createConversation(opts) {
       else childRunning.delete(String(ev.childId));
     }
     for (const fn of [...listeners]) { try { fn(ev); } catch (e) { log(`codex listener failed: ${(e && e.stack) || e}`); } }
-    /* Its turn over, a conversation marked to leave its app-server leaves it before a turn after it starts; and once the
-       work it left running there (worksHere) has ended. */
     if (relaunching && RELAUNCH_AFTER.has(ev.type)) relaunchNow();
   };
   /* What the commands running print, passed on as toolOutput events, merged (live-output.js); opts.outputSchedule in
@@ -822,9 +840,6 @@ function createConversation(opts) {
   /* The model and effort picked here, kept in the conversation's own settings, which Codex records with it: a pick
      made before the next message is not lost when the window reloads, and Codex's own panel shows it too. Each
      turn/start carries them as well. */
-  /* A model picked in the model menu is also the one the conversations started after it run, as Codex's composer saves it
-     to config.toml with its effort (opts.keepModel, index.js); on a page that waits for its first message, a new
-     chat's, an effort picked is saved too. The Persistent effort is not, as Codex's composer does not save it. */
   function keepForNew() {
     if (typeof opts.keepModel !== 'function' || disposed || opts.noFolder || !model || effort === 'persistent') return;
     Promise.resolve().then(() => opts.keepModel({ model, effort })).catch((e) => log(`codex model ${model} for new conversations: ${e.message}`));
@@ -880,11 +895,9 @@ function createConversation(opts) {
       /* A sub-agent's request is of the sub-agent's own thread and turn, which go on: it waits on, as on Codex's page,
          unless the app-server has exited. */
       settleAll('cancel', server.exited ? null : (p) => !!p.from);
-      /* A command of Codex's unified exec whose item is still open is one Codex runs on after the turn, and what it
-         prints goes on to its row, unless the app-server has exited, which stops them all. Any other command still open
-         is not taken for one: Codex keeps only the processes of its unified exec past their turn, and the list read
-         below (checkBackground) names any it runs all the same. Were it taken for one until that list answers, the
-         background pill would count it as a terminal for that time, though it was none in its turn. */
+      /* Codex keeps running a command of its unified exec whose item is still open after the turn, and what it prints
+         goes on to its row, unless the app-server has exited, which stops every such command. Any other command still
+         open is not counted as one. */
       const still = [...commands.values()];
       commands.clear();
       noteInTurn();
@@ -1017,8 +1030,7 @@ function createConversation(opts) {
     const item = p.item || {};
     const key = String(item.id || '');
     if (method === 'item/completed') { commands.delete(key); liveOutput.end(key); noteGone(key); noteInTurn(); return; }
-    /* `runsOn`: whether it may outlive its turn, as a command of Codex's unified exec does; an item that names no source
-       may be one. */
+    /* `runsOn`: whether it may outlive its turn. */
     commands.set(key, { id: key, title: scriptOf(item.command), processId: String(item.processId || ''), cwd: String(item.cwd || ''),
       startedMs: posMs(p.startedAtMs) || posMs(item.startedAtMs) || now(), pid: 0, unified: item.source === 'unifiedExecStartup',
       runsOn: item.source === 'unifiedExecStartup' || item.source === undefined || item.source === null });
@@ -1152,9 +1164,9 @@ function createConversation(opts) {
      itself as the turn before them ends. */
   const runsHere = () => !!turnId || turnStatus !== 'idle' || (typeof opts.startsOnWay === 'function' && opts.startsOnWay(server) > 0)
     || ((mine.size > 0 || listed.length > 0) && !queuePaused) || worksHere();
-  /* Whether work of the conversation goes on in its app-server once its turn is over, which leaving or stopping that
+  /* Whether the conversation still has work running in its app-server after its turn, which leaving or stopping that
      app-server would end: commands it left running in Codex's background terminals (`left`), a request waiting for the
-     user (one a sub-agent asks after the turn), and its sub-agents' turns (childRunning). */
+     user, and its sub-agents' turns (childRunning). */
   const worksHere = () => left.size > 0 || pending.size > 0 || childRunning.size > 0;
   /* Leaves an app-server that takes no new turn (relaunching) for the one the conversation's channel starts now
      (opts.relaunch), unless something of its own runs on it (runsHere): requests made meanwhile wait for the move
@@ -1167,15 +1179,15 @@ function createConversation(opts) {
     const move = Promise.resolve().then(() => opts.relaunch({ persisted }));
     moving = move;
     let moved = false;
-    move.then((s) => { moved = true; if (s && s !== from) { server = s; settleLeft(); } },
+    move.then((s) => { moved = true; if (s && s !== from) { server = s; settleLeft(); serverChanged(); } },
       (e) => { if (!disposed) relaunching = true; log(`codex conversation ${id} could not go on in the app-server its channel starts now: ${(e && e.message) || e}`); })
       /* The channels changed again while it moved: it moves on at once, and after a move that failed with the next
          request only. */
       .finally(() => { if (moving === move) moving = null; if (moved && relaunching) relaunchNow(); });
     return move;
   }
-  /* While the conversation waits to leave its app-server for work it left running there, what Codex runs of it is read
-     again every RELAUNCH_LOOK_MS (checkBackground()), as no event says that a background terminal has ended. */
+  /* While the conversation waits to leave its app-server, its background terminals are read again every
+     RELAUNCH_LOOK_MS (checkBackground()), as no event says that one has ended. */
   let lookTimer = null;
   function lookAgainSoon() {
     if (lookTimer || disposed || !worksHere()) return;
@@ -1194,6 +1206,7 @@ function createConversation(opts) {
     server = await opts.reattach();
     settleLeft();
     childRunning.clear();
+    serverChanged();
     return server;
   }
 
@@ -1527,8 +1540,8 @@ function createConversation(opts) {
   /* As the conversation is opened again: where Codex still lists messages in its queue and no turn runs, the queue was
      cut with its turn, by the user's stop or by a window reload that stopped the app-server, after either of which Codex
      leaves it waiting. One the user stopped (opts.pausedQueues) is shown paused, as it was left; any other is started, as
-     Codex's own page sends its queued follow-ups after a reload. Nothing is started where nothing is known of the stops
-     (no engine folder). Once. */
+     Codex's own page sends its queued follow-ups after a reload. Nothing is started where the user's stops cannot be
+     known (no engine folder). Once. */
   let queueRestarted = false;
   async function restartQueue() {
     if (queueRestarted || disposed || !codexQueue || !opts.pausedQueues || !opts.pausedQueues.known) return;
@@ -1539,7 +1552,7 @@ function createConversation(opts) {
       if (!queuePaused) { queuePaused = true; emitQueue(); }
       return;
     }
-    log(`codex conversation ${id}: starting the ${listed.length} message(s) its queue held as it opened again`);
+    log(`codex conversation ${id}: opened again with ${listed.length} queued message(s), starting them`);
     await resumeQueue();
   }
 
@@ -2152,7 +2165,10 @@ function createConversation(opts) {
     const suggest = p.mcp || p.from ? null : nudge.note(choice ? choice.decision : decision, nudgeCounts());
     if (suggest) {
       nudgeOpen = true;
-      emit({ type: 'other', ...suggest, id: `${suggest.kind}:${id}`, status: 'done', at: now() });
+      /* A row of its own for each suggestion, with the time it came, rather than one the page keeps as answered. */
+      const at = now();
+      nudgeRow = { ...suggest, id: `${suggest.kind}:${id}:${at}`, status: 'done' };
+      emit({ type: 'other', ...nudgeRow, at });
     }
     return true;
   }
@@ -2329,29 +2345,42 @@ function createConversation(opts) {
 
   /* Puts the conversation in mode `m` of MODES: Codex's settings for it, and with a turn running, its reviewer for that
      turn too. The mode is kept as the one picked last on this machine (opts.keepMode), which Codex's composer gives the
-     conversations started after it and shows in other conversations in place of theirs (keptOver). */
+     conversations started after it and shows in other conversations in place of theirs (keptOver). A mode picked while
+     an earlier pick waits for Codex's answer, as Shift+Tab pressed again on the page picks it, goes to Codex even when
+     it is the mode the conversation still has, and the answer to an earlier pick that comes after a later one's does
+     not undo it (modeAsks). */
   async function setMode(m) {
     const menu = menuNow();
     const want = settingsOf(m, menu);
     if (!want) return false;
     const target = policyOfMode(m);
-    if (typeof opts.keepMode === 'function') { try { opts.keepMode(m); } catch (e) { log(`keeping the mode ${m}: ${e.message}`); } }
-    if (mode === m && JSON.stringify({ ...target, sandbox: null }) === JSON.stringify({ ...(policy || {}), sandbox: null }) && !turnSettings) return false;
+    const keep = () => { if (typeof opts.keepMode === 'function') { try { opts.keepMode(m); } catch (e) { log(`keeping the mode ${m}: ${e.message}`); } } };
+    if (!modeAsks.waiting && mode === m && JSON.stringify({ ...target, sandbox: null }) === JSON.stringify({ ...(policy || {}), sandbox: null }) && !turnSettings) { keep(); return false; }
+    const n = ++modeAsks.picks;
     /* Judged before the update: Codex's thread/settings/updated for it may come before its answer is read. */
     const reviewerChanged = !policy || policy.approvalsReviewer !== want.approvalsReviewer;
-    if (settingsKept) {
+    /* The pick is the one shown from here on, the options the kept mode's change sends included. */
+    const waits = settingsKept;
+    if (waits) { modeAsks.waiting += 1; modeAsks.latest = m; }
+    keep();
+    if (waits) {
       try {
         const s = await live();
         await s.request('thread/settings/update', { threadId: id, ...want });
         if (turnId && reviewerChanged) {
           await s.request('turn/settings/update', { threadId: id, turnId, approvalsReviewer: want.approvalsReviewer }).catch((e) => log(`codex turn/settings/update of ${id}: ${e.message}`));
         }
-        turnSettings = null;
+        if (n > modeAsks.answered) turnSettings = null;
       } catch (e) {
         if (!unknownMethod(e)) throw e;
         settingsKept = false;
+      } finally {
+        modeAsks.waiting -= 1;
+        if (!modeAsks.waiting) modeAsks.latest = '';
       }
     }
+    if (n < modeAsks.answered) return false;
+    modeAsks.answered = n;
     if (!settingsKept) turnSettings = { ...want };
     policy = target;
     mode = m;
@@ -2408,7 +2437,7 @@ function createConversation(opts) {
 
   /* Reads the permission choices (permission-picks.js) and gives the page the menu; where the requirements make the
      model run with automatic review, the conversation is moved to Approve for me, as Codex's panel moves it. */
-  /* The first reading has ended, however it went: the options are sent again where nothing else sends them. */
+  /* The first reading has ended, however it went; the options are sent again unless the caller sends them (`told`). */
   function picksDone(told) {
     if (picksSettled || disposed) return;
     picksSettled = true;
@@ -2435,14 +2464,15 @@ function createConversation(opts) {
       if (!value || value === channel) return;
       if (typeof opts.moveTo !== 'function') throw new Error('The channel of this conversation cannot be changed');
       if (turnId || starting) throw new Error('Wait for the turn to end before changing the channel.');
-      /* Its app-server stops once no conversation is loaded in it, and what the conversation left running there with it. */
-      if (worksHere()) throw new Error('Wait for the commands and subagents this conversation left running, or a request waiting for your answer, to end before changing the channel; or stop them first.');
+      /* Its app-server stops once no conversation is loaded in it, ending what the conversation left running there. */
+      if (worksHere()) throw new Error('Commands or subagents this conversation left running, or a request waiting for your answer, keep the channel from changing. Wait for them to end, or stop them first.');
       if (moving) throw new Error('This conversation is already changing channel. Wait for that to end.');
       const move = opts.moveTo(String(value), { persisted });
       moving = move;
       try {
         server = await move;
         channel = String(value);
+        serverChanged();
       } finally {
         if (moving === move) moving = null;
       }
@@ -2540,7 +2570,7 @@ function createConversation(opts) {
     hasThread: () => persisted,
     /* The approval settings the next turn runs with, as Codex writes them: { approvalPolicy, sandbox, approvalsReviewer,
        profile? } (profile: the permission profile's id, when there is one); null while Codex has reported none. Read
-       only's while the Windows sandbox is not set up (sandboxReadOnly). */
+       only's while sandboxReadOnly() holds. */
     policy() {
       if (sandboxReadOnly()) return policyOfSettings(SANDBOX_READ_ONLY);
       return policy ? { approvalPolicy: policy.approvalPolicy, sandbox: policy.sandbox ? { ...policy.sandbox } : null, approvalsReviewer: policy.approvalsReviewer || 'user',
@@ -2618,7 +2648,7 @@ function createConversation(opts) {
     /* For the engine (index.js): the mode picked last on this machine changed, which the menu may show (keptOver). */
     _keptModeChanged: () => { if (!disposed) emit({ type: 'options', options: options() }); },
     /* For windows-sandbox.js: whether the conversation's channel has Codex's Windows sandbox to set up or update now
-       (sandboxReadOnly). The options say the mode again where that changes what its button names. */
+       (sandboxReadOnly). The options are sent again when that changes the mode the page shows. */
     _sandboxReadOnly: (on) => {
       const v = on === true;
       if (disposed || v === sandboxWants) return;
@@ -2648,15 +2678,15 @@ function createConversation(opts) {
        thread and sends nothing, and its window starts a conversation of its own for that message, with the model,
        effort and modes picked here. */
     standsBy: () => opts.standby === true,
-    /* Whether its page holds back its first message: it waits for it (standsBy) and Codex has not yet given the
-       requirements and permission profiles of its folder, as Codex's composer holds a new chat's message until it has.
-       Its options are sent again once they are read. */
+    /* Whether its page holds back its first message, as Codex's composer holds a new chat's message until Codex has
+       given the requirements and permission profiles of its folder. Its options are sent again once they are read. */
     holdsFirstMessage: () => opts.standby === true && !picksSettled,
     /* For the engine (windows-sandbox.js): whether the first reading of the permission choices is still under way, and a
        Promise that resolves once it has ended. */
     _picksPending: () => !picksSettled,
     _picksRead: () => picksRead,
-    /* For the engine (index.js, page-info.js): the effort it runs with, also for a model whose options give none. */
+    /* For the engine (index.js, page-info.js): the effort this conversation runs with, also for a model whose options
+       give none. */
     _effort: () => effort,
     /* Codex's queue of follow-up messages as the queue event gives it: { items: [{ id, text, attachments?, mine }],
        paused? }. */
@@ -2681,8 +2711,9 @@ function createConversation(opts) {
     setMemoryMode,
     /* Whether the turns this extension starts on its own wait, while the suggestion of Approve for me stands. */
     holdsAutomaticTurns: () => nudgeOpen,
-    /* The suggestion of Approve for me was answered, or is not shown: automatic turns go on. */
-    dismissNudge: () => { nudgeOpen = false; },
+    /* The suggestion of Approve for me was answered, or is not shown: automatic turns go on, and its row is marked
+       withdrawn. */
+    dismissNudge: (keep) => { const stood = nudge.dismiss(keep === true); nudgeOpen = false; if (stood) withdrawNudge(); },
     /* For the engine (index.js): starts the review it made this conversation for. */
     _startReview: startReview,
     dispose() {

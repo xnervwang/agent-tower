@@ -38,14 +38,14 @@ function value(body, prop) {
 
 const BAR_BY = 'body[data-agent="Codex"] #bottom.rail-by';
 
-test("with no room for the rail over the bottom bar, the rail is hidden as on every agent's page, and the bar keeps its contents' width and its ground", () => {
+test("the rail is hidden when it has no room over the bottom bar, as on every agent's page, and the bar keeps the width and background it has with room", () => {
   assert.equal(rule(CHROME, BAR_BY), null, 'no rule of a Codex page narrows the bar marked rail-by');
   assert.ok(!/rail-by/.test(CHROME_RULES), 'codex-chrome.css has no rule of its own for rail-by');
   assert.equal(value(rule(read('media', 'claude-row-look.css'), 'body #rail.rail-by'), 'visibility'), 'hidden',
     "the rail, which takes rail-by with the bar, is hidden by the rule of every agent's page");
   const bar = rule(CSS, '#bottom');
-  assert.equal(value(bar, 'padding'), 'var(--fade) var(--page-side) 16px', "what the bar holds ends --page-side short of the page's right side, as with room");
-  assert.match(value(bar, 'background'), /\/ calc\(100% - var\(--sb, 0px\)\) 100%/, "its ground the page's width less the log's scrollbar, as with room");
+  assert.equal(value(bar, 'padding'), 'var(--fade) var(--page-side) 16px', "what the bar holds ends --page-side short of the page's right side");
+  assert.match(value(bar, 'background'), /\/ calc\(100% - var\(--sb, 0px\)\) 100%/, "its background spans the page's width less the log's scrollbar");
   assert.ok(!/rail-by/.test(CSS), "chat.css, the three pages' sheet, has no rail-by");
 });
 

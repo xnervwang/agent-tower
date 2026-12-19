@@ -53,6 +53,10 @@ function agoOf(ms, at) {
 }
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+/* A row's title as HTML that may also wrap after a colon, a slash, a backslash or an underscore, as it does after a space
+   or a hyphen: a title such as "[turn:corpus-wait]" or a path is otherwise one long word, which a narrow row can only
+   break between two of its letters. */
+const breakable = (s) => esc(s).replace(/([:/\\_])(?=\S)/g, '$1<wbr>');
 const plain = (t) => titleMarks.withoutMarks(String(t || '')).trim();
 /* The placeholder title the Claude Code and OpenCode sources give an untitled conversation
    (chat/src/host/engine-source.js untitledOf, chat/src/host/agenttower-source.js toConversation). The panel's heading
@@ -288,7 +292,7 @@ function body(m) {
     const managed = r.ticked ? `<span class="doing">${esc(r.doing.join(' · ') || r.state)}</span>`
       + `${r.questions ? `<span class="questions">${r.questions} question${r.questions === 1 ? '' : 's'} for you</span>` : ''}${r.role === 'observer' ? take(r) : ''}` : '';
     return `<li class="row${r.ticked ? ' managed' : ''}">${wrap(why, box)}${role(r)}<span class="dot ${r.dot}"${r.dot ? ` title="${esc(DOT_TEXT[r.dot])}"` : ''}></span>`
-      + `<a href="#" class="name" data-open="${esc(r.key)}" title="Go to the conversation">${esc(titleMarks.withoutMarks(r.title))}${r.supervisor ? CROWN : ''}</a>`
+      + `<a href="#" class="name${r.supervisor ? ' sup' : ''}" data-open="${esc(r.key)}" title="Go to the conversation">${breakable(titleMarks.withoutMarks(r.title))}${r.supervisor ? CROWN : ''}</a>`
       + `${r.supervisor ? `<span class="by" data-why="${esc(SUPERVISOR_WHY)}">a supervisor</span>` : ''}${env}${twice}${stopOld}${managed}${when}${eyes}</li>`;
   };
   const group = (g) => {
@@ -338,13 +342,23 @@ const CHECK = 'M13.6572 3.13573C13.8583 2.9465 14.175 2.95614 14.3643 3.15722C14
 const DASH = 'M5 8.5C5 8.22386 5.22386 8 5.5 8H10.5C10.7761 8 11 8.22386 11 8.5C11 8.77614 10.7761 9 10.5 9H5.5C5.22386 9 5 8.77614 5 8.5Z';
 /* The heading's words take their whole width on their line, at most the panel's. The two switches and the two buttons
    after them go together, beside the words where the line has room for all four and on the next line where it has not,
-   where they wrap among themselves; so the title is cut only where the panel is narrower than its words. What a row
-   says after its title (a ticked one's state or plan, "a supervisor") keeps its width while the title has room to wrap:
-   the title gives way first, down to its 4em, and only then is the state cut, with an ellipsis. Where the panel is
-   420px or narrower, that and the row's questions and Lead it from here go on a line of their own under the row,
-   starting below its role, so that they get the panel's width less that indent: beside the title they would be squeezed
-   to a letter or two, or to nothing. The title then takes what its line leaves, wrapping, so that the row's time stays
-   at the end of its first line. */
+   where they wrap among themselves; so the title is cut only where the panel is narrower than its words.
+   What a ticked row says after its title (its state or plan) keeps its width while the title has room to wrap: the
+   title gives way first, down to its 4em, and only then is the state cut, with an ellipsis. The title's flex-shrink is
+   the larger one (100000 to the state's 1) rather than the state's the smaller: once the title is down to 4em the state
+   is the only one left to shrink, and a flex item whose factor is below 1 takes only that share of what is left, so the
+   row would run past the panel's edge. It is that large because the state's share while the title gives way must stay
+   well under a pixel: a fraction of a pixel taken from it already draws the ellipsis. A supervisor's row is the
+   other way round: its "a supervisor" gives way first, down to 4em, so that a title that has room on its line with its
+   crown keeps them there. It takes the room the line leaves after the title (a flex basis of 0, grown up to its own
+   width), so the title is not shrunk at all, by however little, while the words still have 4em; any shrinking would
+   wrap the title's last word. The crown takes no room of its own on the title's lines, so that it never wraps onto a
+   line by itself: the title keeps room for it at its right (.name.sup), into which it reaches from after the last word.
+   Where the panel is 420px or narrower, that and the row's questions and Lead it from here go on a line of their own
+   under the row, starting below its role, so that they get the panel's width less that indent: beside the title they
+   would be squeezed to a letter or two, or to nothing. The title then takes what its line leaves, wrapping, so that the
+   row's time stays at the end of its first line. A row's dot is in the fixed colours of the chat tabs' dots
+   (chat/src/host/logo.js DOTS) and of the session list's, the same in every theme. */
 const STYLE = `body{font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);color:var(--vscode-foreground);padding:4px 8px;container-type:inline-size}
 p{margin:.3em 0}ul{list-style:none;margin:0;padding:0}
 .head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-bottom:6px}
@@ -376,12 +390,13 @@ body.vscode-light .role.lead,body.vscode-high-contrast-light .role.lead{color:co
 background:var(--vscode-editorHoverWidget-background,var(--vscode-editorWidget-background,#252526));border:1px solid var(--vscode-editorHoverWidget-border,var(--vscode-widget-border,#454545));color:var(--vscode-editorHoverWidget-foreground,var(--vscode-foreground,#ccc))}
 .eyes:hover .pop,.eyes:focus-within .pop{display:flex}.eyes .pop .tag{margin-left:6px;font-size:.85em;font-weight:600}.eyes .pop .popsub{margin-top:4px;opacity:.75;font-size:.85em}
 .row{display:flex;align-items:center;gap:6px;padding:2px 0;white-space:nowrap}.row:not(.managed)>:not(input):not(.box){opacity:.7}
-.name{color:var(--vscode-textLink-foreground);text-decoration:none;flex:0 1 auto;min-width:4em;white-space:normal;overflow-wrap:anywhere}
-.by{flex:0 .01 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.8}
-.doing{overflow:hidden;text-overflow:ellipsis;flex:0 .01 auto;min-width:0;opacity:.85}.questions{color:var(--vscode-editorWarning-foreground,#cca700)}
+.name{color:var(--vscode-textLink-foreground);text-decoration:none;flex:0 100000 auto;min-width:4em;white-space:normal;overflow-wrap:anywhere}
+.name.sup{padding-right:19px}.name .crown{margin-right:-19px}
+.by{flex:1 1 0;min-width:4em;max-width:max-content;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.8}
+.doing{overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0;opacity:.85}.questions{color:var(--vscode-editorWarning-foreground,#cca700)}
 .twice{color:var(--vscode-errorForeground,#f14c4c)}.stop-old{padding:0 6px;flex:0 0 auto}.when{opacity:.6;margin-left:auto;flex:0 0 auto}
-.dot{box-sizing:border-box;display:inline-block;width:8px;height:8px;border-radius:50%;flex:0 0 auto}.dot.working{background:var(--vscode-charts-green,#3c3)}
-.dot.background{border:2px solid var(--vscode-charts-green,#3c3)}.dot.waiting{background:var(--vscode-charts-red,#c33)}
+.dot{box-sizing:border-box;display:inline-block;width:8px;height:8px;border-radius:50%;flex:0 0 auto}.dot.working{background:#22c55e}
+.dot.background{border:2px solid #22c55e}.dot.waiting{background:#ef4444}
 .env{flex:0 0 auto;display:inline-flex;line-height:1}.env svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linejoin:round}.empty,.away,.stale,.full{opacity:.7}.away button,.stale button{margin-left:6px}
 .group{margin-bottom:6px}.ghead{display:flex;align-items:center;gap:6px;padding:2px 0;font-weight:600}.ghead .count{opacity:.6;font-weight:normal}.group ul{padding-left:18px}
 @container (max-width:420px){.row:has(.doing),.row:has(.by){flex-wrap:wrap;row-gap:2px}.row:has(.doing)::before,.row:has(.by)::before{content:'';order:1;flex-basis:100%;height:0}
@@ -446,8 +461,22 @@ const fitTitle = () => {
   t.textContent = full.slice(0, lo).join('').trimEnd() + '\\u2026';
   t.title = t.dataset.full;
 };
-const apply = (html) => { away(); document.getElementById('body').innerHTML = html; mixed(); fitTitle(); };
+const apply = (html) => { away(); document.getElementById('body').innerHTML = html; mixed(); fitTitle(); fitScroll(); };
 window.addEventListener('resize', fitTitle);
+/* No scroll bar while the list fits without one. The bar takes its width from the list, whose titles then wrap onto
+   more lines, so a list that fits only without it kept the bar once it had one, for instance after the panel was
+   shorter for a moment, and was drawn narrower than the same list drawn afresh at that size. Whether it fits is
+   measured with the bar away when a list is drawn, and each time the page's size or its content's changes, once the
+   size observer's turn is over, so that the change it makes itself is not reported back to it as another. */
+const root = document.documentElement;
+const fitScroll = () => {
+  root.style.overflowY = 'hidden';
+  root.style.overflowY = root.scrollHeight <= root.clientHeight ? 'hidden' : '';
+};
+let fitDue = false;
+const fitSoon = () => { if (fitDue) return; fitDue = true; setTimeout(() => { fitDue = false; fitScroll(); }, 0); };
+if (typeof ResizeObserver === 'function') new ResizeObserver(fitSoon).observe(document.body);
+window.addEventListener('resize', fitSoon);
 /* A list that arrives while the Supervisor box has the focus waits until the box loses it: replacing the box would
    close it under the pointer. A choice there blurs it, so the list for the choice is drawn at once. */
 let held = null;
@@ -457,6 +486,7 @@ window.addEventListener('message', (e) => { if (e.data && e.data.type === 'body'
 document.addEventListener('focusout', (e) => { if (e.target.matches && e.target.matches('select[data-subject]')) setTimeout(release, 0); });
 mixed();
 fitTitle();
+fitScroll();
 document.addEventListener('change', (e) => {
   const t = e.target;
   if (t.matches('select[data-subject]')) { held = null; vscode.postMessage({ type: 'subject', key: t.value }); t.blur(); return; }

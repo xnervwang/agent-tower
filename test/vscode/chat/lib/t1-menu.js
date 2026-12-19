@@ -12,8 +12,9 @@
  * once the page is up.
  *
  * The menu, opened with "/": its sections in the order of Claude Code's panel, the program's commands under Slash
- * commands. Model has Switch model with the model's name alone at its right, then Effort with the level in use in
- * brackets and the levels as a slider at its right; a level of the slider clicked is taken, the menu staying open with
+ * commands. Model has Switch model with the model menu's name for the model alone at its right (the stand-in's one
+ * row, Default, as Claude Code's panel's menu names it, where the button names the model it runs), then Effort with the
+ * level in use in brackets and the levels as a slider at its right; a level of the slider clicked is taken, the menu staying open with
  * the keyboard in the box and the model button under the box naming the level, and the row clicked moves to the next
  * level. Settings opens with Extension settings, nothing at its right, which /general finds too. Account has Switch
  * account and Sign out after Account and usage, nothing at their right. The menu is as high as the panel's new look draws
@@ -249,9 +250,9 @@ async function run(t) {
     check(['/init', '/pr-comments'].every((n) => rowOf(m, 'Slash commands', n)) && !titles.includes('Slash Commands'),
       'the program\'s /init and /pr-comments are under Slash commands', sectionOf(m, 'Slash commands'));
     const model = sectionOf(m, 'Model');
-    check(!!model[0] && model[0].name === 'Switch model' && !!model[0].trail && model[0].trail === m.pill.name
+    check(!!model[0] && model[0].name === 'Switch model' && model[0].trail === 'Default'
       && !Object.values(EFFORT_NAMES).some((w) => model[0].trail.includes(w)),
-    'Model opens with Switch model, the model\'s name alone at its right, as the model button under the box names it, with no effort', { row: model[0], pill: m.pill });
+    'Model opens with Switch model, the model menu\'s name for the model alone at its right, Default, as Claude Code\'s panel\'s menu names it, with no effort', { row: model[0], pill: m.pill });
     check(!!model[1] && model[1].name === 'Effort' && model[1].effort === `(${EFFORT_NAMES[PICKS.FIRST]})`
       && JSON.stringify(model[1].steps.map((s) => s.value)) === JSON.stringify(PICKS.LEVELS) && model[1].steps.filter((s) => s.current).map((s) => s.value).join() === PICKS.FIRST,
     'its second row is Effort with the level in use in brackets and the five levels as a slider at its right, the one in use lit', model[1]);
@@ -268,7 +269,7 @@ async function run(t) {
     check(Math.abs(max - want) <= 1 && max > 260 && m.scrolls && m.height >= max - 1 && m.height <= max + 12,
       `the menu is as high as Claude Code's panel draws it: min(max(24em, 50vh), 32em, 100vh - 180px), ${Math.round(want)}px on this page, and scrolls`, { maxHeight: m.maxHeight, height: m.height, em, view, scrolls: m.scrolls });
     await shot('t1-menu-01-panel', { features: ['claude-menu-model'], part: EDITOR,
-      expect: 'A Claude Code chat tab with the command menu open just above the message box, which holds "/"; the menu has a scroll bar at its right and no icons. Under the small grey heading "Context" are "Attach file" and "Mention file from this project"; under "Session" "Rewind", "Bookmarks", "Export session" and "Clear session", each with grey words at its right ("Start a new session" for the last); under "Model" first "Switch model" with only the model\'s name, "claude-stand-in-1", in grey at the right end of the row, the same name the model button under the box shows before "Medium"; then "Effort (Medium)", "(Medium)" in grey, with a slider of five dots at the right end of the row, blue up to its knob on the second dot; then "Thinking" with a switch, then "Switch models when a message is flagged" with a switch. The headings are in sentence case, each after the first with a thin line over it.' });
+      expect: 'A Claude Code chat tab with the command menu open just above the message box, which holds "/"; the menu has a scroll bar at its right and no icons. Under the small grey heading "Context" are "Attach file" and "Mention file from this project"; under "Session" "Rewind", "Bookmarks", "Export session" and "Clear session", each with grey words at its right ("Start a new session" for the last); under "Model" first "Switch model" with only the word "Default" in grey at the right end of the row, the model menu\'s name for the model, which the model button gives it too; then "Effort (Medium)", "(Medium)" in grey, with a slider of five dots at the right end of the row, blue up to its knob on the second dot; then "Thinking" with a switch, then "Switch models when a message is flagged" with a switch. The headings are in sentence case, each after the first with a thin line over it.' });
 
     // TM2. A level of the slider is taken; the row clicked moves to the next level; the menu stays open.
     const steps = f.locator('#menu .menu-item.menu-effort .effort-step[data-effort="high"]');
@@ -278,7 +279,7 @@ async function run(t) {
     check(!!high && high.focused && high.pill.effort === 'High' && high.input === '/',
       'a click on the slider\'s High takes it: Effort (High), the menu still open, the keyboard still in the box, the model button naming High', { menu: rowOf(afterHigh, 'Model', 'Effort'), focused: afterHigh.focused, pill: afterHigh.pill, open: afterHigh.open });
     await shot('t1-menu-02-effort-high', { features: ['claude-menu-model'], part: EDITOR,
-      expect: 'The same command menu, still open over the message box that holds "/": its Model section\'s Effort row now reads "Effort (High)", the slider at its right blue up to its knob on the third dot. The model button under the message box reads "claude-stand-in-1 High". Nothing else changed.' });
+      expect: 'The same command menu, still open over the message box that holds "/": its Model section\'s Effort row now reads "Effort (High)", the slider at its right blue up to its knob on the third dot. The model button under the message box reads "Default High". Nothing else changed.' });
     await f.locator('#menu .menu-item.menu-effort .menu-name').click({ timeout: 5000 });
     const next = await until(async () => { const x = await f.evaluate(readMenu); return x.open && (rowOf(x, 'Model', 'Effort') || {}).effort === '(Extra high)' ? x : null; }, 10000);
     check(!!next && next.pill.effort === 'Extra high', 'a click on the Effort row itself moves to the next level, Extra high, and the menu stays open',
@@ -305,7 +306,7 @@ async function run(t) {
     await k.menuFor(f, '/',(x) => x.open && !!rowOf(x, 'Settings', 'Extension settings'), 5000);
     check(await k.scrollTo(f, 'Settings'), 'the menu scrolls to its Settings section');
     await shot('t1-menu-03-settings', { features: ['claude-menu-settings'], part: EDITOR,
-      expect: 'The command menu over the message box, scrolled so that the grey heading "Settings" is at its top. Its first row is "Extension settings" with nothing at its right (no grey words beside it), then "Focus view" with the grey words "Hide tool calls" and a switch, off, at its right. Under the heading "Account": "Account and usage", "Switch account" and "Sign out", nothing at the right of any of them. Under the heading "Slash commands" (with a small c) rows of a slash and a name in order of name, each with its grey description, "/init" with "Initialize a new CLAUDE.md file with codebase documentation" among them. The menu stands about half as high as the page. The model button under the box reads "claude-stand-in-1 Extra high".' });
+      expect: 'The command menu over the message box, scrolled so that the grey heading "Settings" is at its top. Its first row is "Extension settings" with nothing at its right (no grey words beside it), then "Focus view" with the grey words "Hide tool calls" and a switch, off, at its right. Under the heading "Account": "Account and usage", "Switch account" and "Sign out", nothing at the right of any of them. Under the heading "Slash commands" (with a small c) rows of a slash and a name in order of name, each with its grey description, "/init" with "Initialize a new CLAUDE.md file with codebase documentation" among them. The menu stands about half as high as the page. The model button under the box reads "Default Extra high".' });
 
     // TM4. A program's command lit by the words typed goes with Enter; one clicked goes too; the box is left empty.
     const turnsDone = () => f.evaluate((w) => (document.getElementById('log').textContent.split(w).length - 1), TURN.closing);

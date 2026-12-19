@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * A Codex conversation an older Codex wrote, replayed with its file changes: that Codex recorded a change only as the
+ * A conversation an older Codex wrote, replayed with its file changes. That version recorded a change only as the
  * model's call of apply_patch (a custom tool call, a function call, or a command of the shell tool that hands
  * apply_patch a patch) and its output, which thread/read leaves out, so they are read from the rollout
- * (src/engines/codex/older-calls.js) and drawn where they ran as the file changes thread/read gives are: each file with
+ * (src/engines/codex/older-calls.js) and drawn where they ran, like the file changes thread/read gives: each file with
  * its lines added and removed, and whether Codex applied it. A change thread/read gives is drawn once, a turn a newer
  * Codex wrote has its changes from thread/read alone, and a fork has those of the turns it took over from its source.
  */
@@ -151,7 +151,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
   });
 
   await section('a fork', async () => {
-    /* The fork's first turn is its source's: its change is in the source's rollout. */
+    /* The fork took its first turn over from the source, so that turn's change is in the source's rollout. */
     const source = rollout();
     const fork = write([[0, 'session_meta', { id: 'fk', cwd: '/w', forked_from_id: 'th' }], ...turnHead('t2', 'And the docs.'), ...say(1000, 'Docs too.')], 'fk');
     const evs = mapper.historyEvents({ id: 'fk', path: fork, sourcePath: source, cwd: '/w', turns: [threadOf(source).turns[0],

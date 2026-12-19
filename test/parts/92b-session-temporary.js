@@ -7,7 +7,10 @@
  * Temporary conversations in the session list (src/session-list.js, src/session-store.js): started from the New bar or
  * registered by their source, left out of every section, given a grace period once closed that is written to the
  * store, deleted by their source when it ends, kept or deleted at once from the notification, and never made
- * temporary by a source once the user has written to them.
+ * temporary by a source once the user has written to them. Closing one starts its countdown at the tab event, whatever
+ * still runs in it; one never sent a message is deleted at once; the countdown has its lines above the list; a button
+ * pressed once it no longer applies says why; a closed one takes no message; and another project's window on the
+ * same folder takes it as temporary too.
  */
 const path = require('path');
 
@@ -80,8 +83,8 @@ module.exports = async ({ eq, tmp, root }) => {
     await list.refresh();
     const rec = list.store().record('codex', 'tmp1').temp;
     const said = t.control.state.said.find((x) => /Temporary conversation "Scratch question" was closed\. It will be deleted in 10 minutes\./.test(x.message));
-    eq([rec.closedAt, rec.deleteAt, !!said, said && said.buttons, deletes(codex)], [now0 + MIN, now0 + 11 * MIN, true, ['Keep', 'Delete Now'], []],
-      'closing it writes the closing and due times to the store at once, and this window tells the user, with Keep and Delete Now');
+    eq([rec.closedAt, rec.deleteAt, !!said, said && said.buttons, deletes(codex)], [now0 + MIN, now0 + 11 * MIN, true, ['Keep', 'Delete Now', 'Open'], []],
+      'closing it writes the closing and due times to the store at once, and this window tells the user, with Keep, Delete Now and Open');
     eq((list.model().sections.find((x) => x.key === 'closed') || { rows: [] }).rows.map((r) => r.id), [], 'it is not listed under Recently closed');
     clock = now0 + 11 * MIN + 1000;
     await list.refresh();
@@ -310,5 +313,204 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([list.store().record('claude-code', 'unlisted').temp.closedAt, said], [now0 + 8000, 1],
       'once its source lists it as closed, the window that registered it tells the user');
     list.dispose();
+  }
+  const said = (t, re) => t.control.state.said.filter((x) => re.test(x.message));
+  const settle = () => new Promise((r) => setTimeout(r, 20));
+
+  /* ── Closed at the tab event, while a turn and background work still run: told at once, with that work counted ── */
+  {
+    const t = setup();
+    const fresh = { createdAt: now0, lastUserAt: now0, lastReplyAt: now0 };
+    const codex = source('codex', [conv('busy', { title: 'Still busy', ...fresh, activity: 'working', running: true, backgroundCount: 2 }),
+      conv('quiet', { title: 'All done', ...fresh })]);
+    t.entries.push({ id: 'codex', source: codex });
+    const list = L.createSessionList(t.host, { now });
+    await list.refresh();
+    list.addTemporary('codex', 'busy');
+    list.addTemporary('codex', 'quiet');
+    t.control.setTabs([tab('busy'), tab('quiet')], 0);
+    await list.refresh({ relist: true });
+    t.control.setTabs([tab('quiet')], 0);
+    clock = now0 + MIN;
+    t.control.fireTabs({ closed: [] });
+    const rec = list.store().record('codex', 'busy').temp;
+    const told = said(t, /Temporary conversation "Still busy" was closed/);
+    eq([rec.closedAt, rec.deleteAt, rec.title, told.length, told[0] && /stop 2 running background commands or sub-agents/.test(told[0].message), told[0] && told[0].buttons, list.closedTemporary('codex', 'busy')],
+      [now0 + MIN, now0 + 11 * MIN, 'Still busy', 1, true, ['Keep', 'Delete Now', 'Open'], true],
+      'the tab event itself starts the countdown of one still running a turn and background work, and the notice says how many of those deleting it stops');
+    eq(list.closedTemporary('codex', 'quiet'), false, 'one still shown is not closed');
+    const { backgroundCount } = require(path.join(root, 'chat', 'src', 'host', 'background-count.js'));
+    eq(backgroundCount({ background: [{ kind: 'shell' }, { kind: 'detached' }, { kind: 'subagent', backgrounded: true }, { kind: 'subagent', backgrounded: false },
+      { kind: 'worker' }, { kind: 'session' }], detached: 1 }), 4,
+    'a row counts the background commands, the detached ones and those that left OpenCode, and the sub-agents run in the background, not a sub-agent of the turn or a conversation of its own');
+    clock = now0 + MIN + 5000;
+    await list.refresh({ relist: true });
+    eq([list.store().record('codex', 'busy').temp.closedAt, said(t, /"Still busy" was closed/).length], [now0 + MIN, 1],
+      'the refresh after it keeps that countdown and tells nobody again');
+    list.dispose();
+  }
+
+  /* ── Never sent a message: deleted at once, with no notice, also once its source stops listing it ── */
+  {
+    const t = setup();
+    const claude = source('claude-code', [conv('blank', { title: 'New conversation', createdAt: now0, lastActiveAt: now0, lastReplyAt: 0 })]);
+    const tabOf = (sid) => ({ label: sid, input: { source: 'claude-code', sid } });
+    claude.refuse = 'it is open in this window';
+    t.entries.push({ id: 'claude-code', source: claude });
+    const list = L.createSessionList(t.host, { now });
+    await list.refresh();
+    list.addTemporary('claude-code', 'blank');
+    t.control.setTabs([tabOf('blank')], 0);
+    await list.refresh({ relist: true });
+    t.control.setTabs([], 0);
+    t.control.fireTabs({});
+    await settle();
+    eq([said(t, /Temporary conversation/).length, deletes(claude), list.store().record('claude-code', 'blank').temp.deleteAt], [0, [[['blank'], { temporary: true }]], now0],
+      'closed with no message sent, it is due at once and its source asked to delete it, with no notice');
+    /* Its page had not let go of it yet: refused, and the source no longer lists it. */
+    claude.refuse = '';
+    claude.sessions = [];
+    clock = now0 + 6000;
+    await list.refresh({ relist: true });
+    await list.deleteDueTemps();
+    eq([deletes(claude).length, list.isTemporary('claude-code', 'blank')], [2, false],
+      'tried again after the refusal, though its source no longer lists it, and then its record goes');
+    list.dispose();
+  }
+
+  /* ── Buttons pressed once they no longer apply, and the lines above the list ── */
+  {
+    const shared = tmp('shared');
+    const folder = tmp('ws');
+    const t = setup({ shared, folder });
+    const fresh = { createdAt: now0, lastUserAt: now0 };
+    const codex = source('codex', [conv('x', { title: 'Gone first', ...fresh }), conv('y', { title: 'Back again', ...fresh }), conv('z', { title: 'Kept twice', ...fresh })]);
+    t.entries.push({ id: 'codex', source: codex });
+    const list = L.createSessionList(t.host, { now });
+    await list.refresh();
+    for (const id of ['x', 'y', 'z']) list.addTemporary('codex', id);
+    t.control.setTabs([tab('x'), tab('y'), tab('z')], 0);
+    await list.refresh({ relist: true });
+    t.control.setTabs([], 0);
+    clock = now0 + MIN;
+    t.control.fireTabs({});
+    const lines = list.model().temps;
+    const words = require(path.join(root, 'src', 'temp-words.js'));
+    eq(lines.map((l) => [l.key, l.text]), ['x', 'y', 'z'].map((id) => [`["codex","${id}"]`, words.countdownLine(({ x: 'Gone first', y: 'Back again', z: 'Kept twice' })[id], 10)]),
+      'each closed one has a line above the list with its title and the minutes left');
+    clock = now0 + MIN + 90e3;
+    await list.refresh();
+    eq(list.model().temps[0].text, words.countdownLine('Gone first', 9), 'and the minutes go down as the countdown runs');
+    clock = now0 + MIN;
+    const k = (id) => `["codex","${id}"]`;
+    list.deleteTempNow(k('x'));
+    await settle();
+    await list.refresh({ relist: true });
+    list.keepTemp(k('x'));
+    eq(said(t, /"Gone first" has already been deleted/).length, 1, 'Keep after it was deleted says so');
+    t.control.setTabs([tab('y')], 0);
+    await list.refresh({ relist: true });
+    list.deleteTempNow(k('y'));
+    await settle();
+    eq([said(t, /"Back again" is open again/).length, deletes(codex).some(([ids]) => ids.includes('y')), list.isTemporary('codex', 'y')], [1, false, true],
+      'Delete Now after it was opened again says so and deletes nothing');
+    list.tempAction(k('z'), 'keep');
+    await list.refresh({ relist: true });
+    list.keepTemp(k('z'));
+    eq([list.isTemporary('codex', 'z'), said(t, /"Kept twice" is no longer temporary/).length, list.model().temps.map((l) => l.key)], [false, 1, []],
+      'Keep from a line makes it ordinary, and Keep again says it already is; no line is left');
+    const page = require('fs').readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
+    eq([/for \(const c of model\.temps \|\| \[\]\)/.test(page), /\[\['keep', 'Keep'\], \['deleteNow', 'Delete Now'\], \['open', 'Open'\]\]/.test(page),
+      /send\(\{ kind: 'tempAction', key: tb\.dataset\.tempKey, act: tb\.dataset\.tempAct \}\)/.test(page)], [true, true, true],
+      'the page draws each line above the list with Keep, Delete Now and Open, and sends the one pressed back to the list');
+    list.dispose();
+  }
+
+  /* ── After a reload: the line is still there, and its Open opens it ── */
+  {
+    const shared = tmp('shared');
+    const folder = tmp('ws');
+    const t1 = setup({ shared, folder });
+    const c1 = source('codex', [conv('r', { title: 'Over a reload', createdAt: now0, lastUserAt: now0 })]);
+    t1.entries.push({ id: 'codex', source: c1 });
+    const one = L.createSessionList(t1.host, { now });
+    await one.refresh();
+    one.addTemporary('codex', 'r');
+    t1.control.setTabs([tab('r')], 0);
+    await one.refresh({ relist: true });
+    t1.control.setTabs([], 0);
+    clock = now0 + MIN;
+    t1.control.fireTabs({});
+    one.dispose();
+    const t2 = setup({ shared, folder });
+    clock = now0 + 3 * MIN;
+    const c2 = source('codex', [conv('r', { title: 'Over a reload', createdAt: now0, lastUserAt: now0 })]);
+    t2.entries.push({ id: 'codex', source: c2 });
+    const two = L.createSessionList(t2.host, { now });
+    await two.refresh();
+    eq(two.model().temps.map((l) => l.text), [require(path.join(root, 'src', 'temp-words.js')).countdownLine('Over a reload', 8)], 'a window started during the countdown has its line');
+    two.tempAction('["codex","r"]', 'open');
+    await settle();
+    eq(c2.calls.filter((c) => c[0] === 'open').map((c) => c[1]), [['r']], 'and its Open asks the source to open it');
+    two.dispose();
+  }
+
+  /* ── A closed one takes no message; a program of its own still finishing does not cancel its countdown ── */
+  {
+    const t = setup();
+    const claude = source('claude-code', [conv('m', { title: 'No mail', createdAt: now0, lastUserAt: now0 })]);
+    const tabOf = (sid) => ({ label: sid, input: { source: 'claude-code', sid } });
+    t.entries.push({ id: 'claude-code', source: claude });
+    const list = L.createSessionList(t.host, { now });
+    await list.refresh();
+    list.addTemporary('claude-code', 'm');
+    t.control.setTabs([tabOf('m')], 0);
+    await list.refresh({ relist: true });
+    eq(list.closedTemporary('claude-code', 'm'), false, 'an open temporary conversation takes messages');
+    t.control.setTabs([], 0);
+    clock = now0 + MIN;
+    t.control.fireTabs({});
+    claude.sessions = [conv('m', { title: 'No mail', createdAt: now0, lastUserAt: now0, elsewhere: [{ kind: 'other', label: 'claude', detail: ['pid 41'], running: true }] })];
+    clock = now0 + MIN + 5000;
+    await list.refresh({ relist: true });
+    eq([list.closedTemporary('claude-code', 'm'), list.store().record('claude-code', 'm').temp.closedAt], [true, now0 + MIN],
+      'once closed it takes none, and its own program still finishing does not cancel the countdown');
+    claude.sessions = [conv('m', { title: 'No mail', createdAt: now0, lastUserAt: now0, elsewhere: [{ kind: 'terminal', label: 'a terminal', detail: [], running: true }] })];
+    await list.refresh({ relist: true });
+    eq([list.closedTemporary('claude-code', 'm'), list.store().record('claude-code', 'm').temp.closedAt], [false, 0], 'opened again in a terminal, its countdown is cancelled');
+    list.dispose();
+  }
+
+  /* ── Another project's window on the same folder: temporary there too, and it tells the user when it closes it ── */
+  {
+    const shared = tmp('shared');
+    const folder = tmp('ws');
+    const a = setup({ shared, folder });
+    const ca = source('codex', [conv('w', { title: 'Two projects', createdAt: now0, lastUserAt: now0 }), conv('plain', { title: 'Ordinary' })]);
+    a.entries.push({ id: 'codex', source: ca });
+    const listA = L.createSessionList(a.host, { now });
+    await listA.refresh();
+    listA.addTemporary('codex', 'w');
+    const b = setup({ shared, folder });
+    b.vscode.workspace.workspaceFile = b.vscode.Uri.file(path.join(tmp('wsfile'), 'two.code-workspace'));
+    const cb = source('codex', [conv('w', { title: 'Two projects', createdAt: now0, lastUserAt: now0 }), conv('plain', { title: 'Ordinary' })]);
+    b.entries.push({ id: 'codex', source: cb });
+    const listB = L.createSessionList(b.host, { now });
+    await listB.refresh();
+    eq([listB.project().key !== listA.project().key, listB.isTemporary('codex', 'w'), listB.temporaryIds('codex'), allRows(listB)], [true, true, ['w'], ['plain']],
+      'in a window of another project on the same folder it is temporary too, and out of that list');
+    b.control.setTabs([tab('w')], 0);
+    await listB.refresh({ relist: true });
+    b.control.setTabs([], 0);
+    clock = now0 + MIN;
+    b.control.fireTabs({});
+    await listA.refresh();
+    eq([said(b, /Temporary conversation "Two projects" was closed/).length, listA.store().record('codex', 'w').temp.closedAt, listB.store().record('codex', 'w').temp],
+      [1, now0 + MIN, null], 'closing it there tells the user there, and its countdown goes into the record of the project where it became temporary');
+    listB.keepTemp('["codex","w"]');
+    await listA.refresh();
+    eq([listA.isTemporary('codex', 'w'), listB.isTemporary('codex', 'w')], [false, false], 'Keep there makes it ordinary in both');
+    listA.dispose();
+    listB.dispose();
   }
 };

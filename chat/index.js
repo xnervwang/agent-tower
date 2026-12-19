@@ -595,6 +595,11 @@ function start(context, log, gate, channel, core) {
   subs.push(temporaries.onDidChange(() => noteRename()));
   const temps = temporaries.of('opencode');
   if (core) for (const a of engineAgents.AGENTS) temporaries.of(a.engine).attach(core);
+  /* Whether conversation `id` goes on with no page of it in this window: in the conversation host it does, as it does
+     with its window closed, unless it is temporary. Closing the last page of a temporary conversation is the user
+     done with it (docs/temporary-conversations.md, After you close it): the turn it runs stops there, a permission or
+     a question it waits on is declined, and Agent Tower deletes it once its grace period is over. */
+  const outlivesPage = (id) => backend.usesHost && !temporaries.is(String(id || ''));
   const crowns = createSupervisorMarks({ log });
   subs.push(crowns);
   crowns.check();
@@ -607,14 +612,25 @@ function start(context, log, gate, channel, core) {
   const unseenRecord = createUnseenRecord({ memo: context.workspaceState });
   let manager = null;
   const codexPrompts = createPromptHistory({ memo: context.globalState });
+  /* What opening each conversation waits for now, for the log of a tab whose conversation is slow to open
+     (src/host/chat-editor.js slowOpen); left as it was by an opening that failed, until the next one. */
+  const openingStages = new Map();
+  /* Agent Tower's own window tests hold each opening at its first stage while the file AGENT_TOWER_CHAT_TEST_HOLD_OPEN
+     names is there, a reload included, so that they can read the block a tab shows meanwhile
+     (test/vscode/chat/lib/opening-splash.js). Nothing is held anywhere else. */
+  const holdFile = process.env.AGENT_TOWER_CHAT_TEST_CONTROL ? String(process.env.AGENT_TOWER_CHAT_TEST_HOLD_OPEN || '') : '';
+  const testHold = async () => { while (holdFile && fs.existsSync(holdFile)) await new Promise((r) => setTimeout(r, 100)); };
   manager = createSessionManager({
     unseen: (id) => unseenRecord.has(id),
     locks,
-    /* In the conversation host a conversation runs on with its tab closed, as it does with its window closed. */
-    goesOn: () => backend.usesHost,
+    /* In the conversation host a conversation runs on with its tab closed, as it does with its window closed; a
+       temporary one does not (outlivesPage). */
+    goesOn: (id) => outlivesPage(id),
     keepInterrupted: (id) => interrupted.save(id),
     keepUnsent: (id, items) => unsent.save(id, items),
     makeConversation: async ({ id }) => {
+      openingStages.set(id, backend.usesHost ? "the conversation host's answer" : 'its agent');
+      if (holdFile) await testHold();
       let inner = made.get(id);
       if (!inner) {
         try {
@@ -637,6 +653,7 @@ function start(context, log, gate, channel, core) {
       let took = () => [];
       /* Why the history could not be read, for the page's Couldn't load messages bar (ChatPanel reloadHistory). */
       let historyFailed = '';
+      openingStages.set(id, 'its history');
       try { ({ events, took } = await historyFrom(inner)); } catch (e) { historyFailed = String((e && e.message) || e || 'unknown'); log(`history of ${id}: ${(e && e.message) || e}`); }
       /* The goal achieved last while the conversation was open, which its engine keeps and Codex's replay lacks
          (contract.js achievedGoal()): the replay ends with it, so that the page labels the turn that achieved it. */
@@ -648,7 +665,9 @@ function start(context, log, gate, channel, core) {
          conversation opens while Codex lists its models, as on Codex's page: each reply's figures carry the window it
          ran with, and the page lists the models once they come. */
       const listing = models.list().catch(() => null);
+      openingStages.set(id, 'the model list');
       if ((inner.engine || 'opencode') !== 'codex') await listing;
+      openingStages.set(id, 'the rest of its page');
       /* Claude Code and Codex start with the model their settings give; OpenCode's default may not be one the user
          wants. A conversation that has had no turn yet, whatever else its history holds (its options, its model), when
          the model setting names none of OpenCode's (it is empty, or names another agent's model, which the conversation
@@ -704,6 +723,7 @@ function start(context, log, gate, channel, core) {
          history() are in conv.saved, above) come before the first page of the conversation is made (show()) and
          subscribes: they are kept for that page. */
       if (backend.usesHost) require('./src/host/late-events').keepLate(conv);
+      openingStages.delete(id);
       return conv;
     },
     isLooking: (id) => {
@@ -780,7 +800,7 @@ function start(context, log, gate, channel, core) {
   subs.push(claudePlan, plan.onDidChangeNotice(() => { if (plan.python && !claudePlan.python) claudePlan.sync(); }));
   claudePlan.start().catch((e) => log(`Claude Code work plan: ${(e && e.message) || e}`));
   /* Codex's work plan plugin (src/host/codex-work-plan.js). */
-  /* Its hooks are asked about only once a Codex conversation here is about to start a turn, on the Codex pages
+  /* The plugin's hooks are asked about only once a Codex conversation here is about to start a turn, on the Codex pages
      (src/host/codex-trust-ask.js). */
   /* Whether a Claude Code or Codex conversation can be a supervisor here: the token mode does not unload the work plan
      plugin, which gives a supervisor its tools and its list each turn; for Codex, also while the work plan is on and
@@ -1098,8 +1118,8 @@ function start(context, log, gate, channel, core) {
     const cxComposer = conv.engine === 'codex' ? createCodexComposer({ conversation: conv, engine: () => backend.engine('codex'), post: (m) => chat.post(m), vscode, log,
       onModel: () => chat.showModel(conv.getModel()),
       undo: codexUndo.createCodexUndo({ id: entry.id, backend, post: (m) => chat.post(m), log }), onCommands: () => chat.postCommands(), memo }) : null;
-    /* Its page's message box as Codex's panel has it: the focus of Ctrl+N and the Enter behavior, and in a tab, before its
-       first message, Codex's sign-in page while Codex wants one (src/host/codex-cmds.js). */
+    /* This conversation's message box as Codex's panel has it: the focus of Ctrl+N and the Enter behavior, and in a
+       tab, before the first message, Codex's sign-in page while Codex wants one (src/host/codex-cmds.js). */
     if (cxComposer) codexCmds.page(cxComposer, { panel, post: (m) => chat.post(m), waiting: () => typeof conv.standsBy === 'function' && conv.standsBy() === true });
     /* Its log's conversation detail mode, Retry under a turn a busy server failed, and its plans in the page's plan tab (src/host/codex-timeline.js). */
     if (cxComposer) require('./src/host/codex-timeline').detailPage(cxComposer, { vscode, post: (m) => chat.post(m), conversation: conv, planTab: () => chat.planTab() });
@@ -1140,6 +1160,9 @@ function start(context, log, gate, channel, core) {
       panel,
       extensionUri: context.extensionUri,
       conversation: conv,
+      /* The title its opening block shows (src/ui/opening-splash.js): the one the window knows, the conversation's own
+         where the window knows none. */
+      openingTitle: () => { const snap = manager.snapshot(entry.id); return openingLook(entry.id).title || (snap && snap.named ? plainTitle(snap.title || '') : ''); },
       opensOnMessages,
       worktreeMaybe: outsideFolder(barFolder),
       trustGate: conv.engine === 'claude' ? folderTrust : null,
@@ -1334,7 +1357,7 @@ function start(context, log, gate, channel, core) {
        its page. */
     noteRename();
     /* A Codex page says so while a message to its conversation, the window's or one sent from its own box, waits for the
-       window's first pass to list the work plan hooks (src/host/codex-turn-gate.js), and asks over its message box to
+       window's first work plan pass (src/host/codex-turn-gate.js), and asks over its message box to
        trust the hooks once a turn is about to run them (src/host/codex-trust-ask.js). */
     if (cxComposer) {
       panel.onDidDispose(codexTrustWait.page(conv, { post: (m) => chat.post(m), webview: panel.webview }));
@@ -1355,14 +1378,16 @@ function start(context, log, gate, channel, core) {
     noteFront();
     const offFront = panel.onDidChangeViewState(noteFront);
     /* The page holds the keyboard from its focus to its blur (src/host/page-keys.js). Taking it, it is the chat used
-       last, which Claude Code's panel then gives way to; a Claude Code page, the sidebar's too, is then the one Cmd+Esc
-       from the editor goes back to, as Claude Code's panel goes back to the chat it was used in last. */
+       last, which Claude Code's panel then gives way to; every agent's page, the sidebar's too, is then the one Cmd+Esc
+       from the editor goes back to and the editor's commands add to, as Claude Code's panel goes back to the chat it was
+       used in last. */
     const offKeys = panel.webview.onDidReceiveMessage((m) => {
       if (!m || (m.type !== 'pageFocused' && m.type !== 'pageBlurred')) return;
       if (m.type === 'pageBlurred') { pageKeys.left(chat); return; }
       pageKeys.took(chat);
       otherChatLast(false);
-      if (conv.engine === 'claude') { frontId = entry.id; noteAddTarget(); }
+      frontId = entry.id;
+      noteAddTarget();
     });
     panel.onDidDispose(() => { offKeys.dispose(); pageKeys.left(chat); });
     /* A chat tab coming forward puts the sidebar behind it, and a page taking the focus puts its own in front
@@ -1414,6 +1439,8 @@ function start(context, log, gate, channel, core) {
     makePanel: (opts) => new (require('./src/ui/chat-panel').ChatPanel)({
       /* A page that stands for its conversation as an open one's does (src/host/resume-failed.js surfaceOf). */
       ...(opts.asOpen === true ? { ideContext, sound, info: () => infoRows(opts.conversation.id) } : {}),
+      /* The title its opening block shows (src/ui/opening-splash.js). */
+      openingTitle: () => openingLook(opts.conversation && opts.conversation.id).title,
       ...opts,
       extensionUri: context.extensionUri,
       loadImage: (src, o) => loadImage(src, o),
@@ -2131,6 +2158,9 @@ function start(context, log, gate, channel, core) {
     if (!tab && (where === 'primary' || where === 'window')) {
       await vscode.commands.executeCommand('vscode.openWith', ap.uriOf(id, titleOf(id)), ap.VIEW_TYPE,
         { preview: false, viewColumn: where === 'primary' ? primaryColumn(vscode, ap.isChatTab) : vscode.ViewColumn.Active });
+      /* VS Code shows the tab once it has its opening block (chat-editor.js resolveShown); this resolves once it has
+         opened the conversation, as it did when VS Code waited for that. */
+      await editor.settled(id);
       if (where === 'window') {
         await vscode.commands.executeCommand('workbench.action.moveEditorToNewWindow');
         if (cfg.get('lockEditorGroups', true) !== false) await lockChatGroup(id);
@@ -2143,6 +2173,7 @@ function start(context, log, gate, channel, core) {
       inActiveGroup: cfg.get('openSessionsInActiveGroup', false) === true });
     await vscode.commands.executeCommand('vscode.openWith', tab ? tab.input.uri : ap.uriOf(id, titleOf(id)), ap.VIEW_TYPE,
       { preview: false, viewColumn: tab ? tab.group.viewColumn : place.viewColumn });
+    await editor.settled(id);
     if (place && place.lock) await lockChatGroup(id);
     editor.reopen(id);
     return true;
@@ -2294,31 +2325,53 @@ function start(context, log, gate, channel, core) {
   /* Starts a conversation and opens its tab, or with `where` 'sidebar' shows it in the sidebar; resolves with its id, or
      '' when either failed. A temporary one's id is returned even if its tab did not open: Agent Tower registers it and
      later deletes it like any closed temporary conversation. */
-  /* The agent New Conversation starts (src/host/new-engine.js chosen): a Claude Code or Codex model in the model
-     setting picks its agent; otherwise the engine setting does, and at auto an OpenCode model picks OpenCode, else the
-     agent new-engine.js picks from the programs found, looked for before each new conversation (not at activation,
-     which loads no backend: until the first, auto names the first agent of that order). The context key NEW_ENGINE
-     has it, so that the editor title bar leaves out its New Codex Conversation button while the New Conversation button
-     beside it starts Codex as well. */
+  /* The agent New Conversation and every other way of starting a conversation that names no agent start
+     (src/host/new-engine.js chosen): the agent the session list's New bar shows, which the core gives (its newAgent),
+     else, in a window with no session list, the one the settings pick: the engine setting, and at auto the agent
+     new-engine.js picks from the programs found, looked for before each new conversation (not at activation, which loads
+     no backend: until the first, auto names the first agent of that order). The list shows the agent the settings pick
+     while none is picked in its bar, so the two are one value. The model setting picks no agent. The context key
+     NEW_ENGINE has it, so that the editor title bar leaves out its New Codex Conversation button while the New
+     Conversation button beside it starts Codex as well. */
   let autoEngine = newEnginePick.ORDER[0];
+  const newAgentOf = core && core.newAgent && typeof core.newAgent.now === 'function' ? core.newAgent : null;
+  const engineSetting = () => vscode.workspace.getConfiguration(brand.prefix).get('engine');
+  const listedEngine = () => { try { return newAgentOf ? newEnginePick.engineOfSource(newAgentOf.now()) : ''; } catch (_) { return ''; } };
   function newEngine() {
-    const model = named();
-    return newEnginePick.chosen({ model, engineOfModel, setting: vscode.workspace.getConfiguration(brand.prefix).get('engine'), auto: autoEngine });
+    return newEnginePick.chosen({ listed: listedEngine(), setting: engineSetting(), auto: autoEngine });
   }
+  /* The agent the settings pick, which the list's New bar shows while none is picked there. */
+  const offerDefault = () => {
+    if (!newAgentOf) return;
+    try { newAgentOf.setDefault(newEnginePick.sourceOf(newEnginePick.chosen({ setting: engineSetting(), auto: autoEngine }))); } catch (_) { /* the bar keeps its own */ }
+  };
   const noteNewEngine = () => { Promise.resolve(vscode.commands.executeCommand('setContext', NEW_ENGINE, newEngine())).catch(() => {}); };
+  /* The sidebar's empty view follows the agent New Conversation starts. */
+  const newEngineMoved = () => {
+    noteNewEngine();
+    try { sidebar.newEngineChanged(); } catch (_) { /* not made yet */ }
+  };
   const lookAuto = () => newEnginePick.pick(backend ? backend.engines() : [])
     .then((id) => {
       if (id !== autoEngine) {
         autoEngine = id;
-        noteNewEngine();
-        /* The sidebar's empty view follows the agent New Conversation starts. */
-        try { sidebar.newEngineChanged(); } catch (_) { /* not made yet */ }
+        offerDefault();
+        newEngineMoved();
       }
       return id;
     }, () => autoEngine);
+  offerDefault();
   noteNewEngine();
+  if (newAgentOf) subs.push(newAgentOf.onDidChange(newEngineMoved));
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
-    if (e.affectsConfiguration(`${brand.prefix}.engine`) || e.affectsConfiguration(`${brand.prefix}.model`)) noteNewEngine();
+    if (!e.affectsConfiguration(`${brand.prefix}.engine`) && !e.affectsConfiguration(`${brand.prefix}.model`)) return;
+    if (e.affectsConfiguration(`${brand.prefix}.engine`)) {
+      offerDefault();
+      /* An agent set in the engine setting counts as picked in the New bar; auto leaves the bar's pick as it is. */
+      const set = String(engineSetting() || 'auto');
+      if (newAgentOf && newEnginePick.ORDER.includes(set)) { try { newAgentOf.choose(newEnginePick.sourceOf(set)); } catch (_) { /* the bar keeps its own */ } }
+    }
+    noteNewEngine();
   }));
 
   async function newConversationId({ temporary: temp = false, engine: asked = '', where = 'tab', folder: inFolder = '', model: pickedModel = '', effort: pickedEffort = '',
@@ -2605,10 +2658,8 @@ function start(context, log, gate, channel, core) {
     const id = s && s.sessionId;
     const set = iconSetOf((id && (tabsDrawnAs.get(id) || backend.engineOf(id))) || 'opencode');
     if (!set) return undefined;
-    const dot = dotOf(activity, planAsks.asks(s));
-    /* As on the Claude Code panel, a Claude Code tab whose conversation stopped with a reply nobody has read is badged
-       done. */
-    return set[dot === 'stopped' && set.done && id && (s.unseen || unreadMarks.has(id)) ? 'done' : dot];
+    /* A reply nobody has read changes the tab's title (label), not its icon. */
+    return set[dotOf(activity, planAsks.asks(s))];
   };
   let link = null;
   const interruptedNotice = 'Closing or reloading the window stopped a turn that was running in this conversation. Send your message again to continue.';
@@ -2633,6 +2684,8 @@ function start(context, log, gate, channel, core) {
     /* A tab VS Code restored is put under a resource that carries its title before its page is made
        (src/host/restored-front.js). */
     renameRestored: (uri, keep, readState) => restoredFront.take(uri, keep, readState),
+    openingStage: (id) => openingStages.get(id) || '',
+    openingLook: (id) => openingLook(id),
     /* A new conversation's page, with no message yet, may give its tab to one picked in its Recent sessions
        (openRecentHere). */
     blank: (entry) => !!(entry && entry.conversation) && !hasMessages(entry.conversation.saved),
@@ -2723,6 +2776,8 @@ function start(context, log, gate, channel, core) {
   const STANDBY_KEEP_MS = require('../src/engines/unsent-ids').MAX_AGE_MS / 2;
   const standbyEngines = ['claude', 'codex'];
   const sidebarStandby = {
+    /* The agent New Conversation starts, whose opening block the empty view shows while its conversation is made. */
+    engine: () => newEngine(),
     key: () => {
       const e = newEngine();
       if (!standbyEngines.includes(e)) return '';
@@ -2959,6 +3014,14 @@ function start(context, log, gate, channel, core) {
   const recordedTabTitle = (id) => { const t = (tabRecord.atStart.find((x) => x.sessionId === id) || {}).title || ''; return t === 'New conversation' ? '' : t; };
   /* The title for a tab restored as the window opens (src/host/restored-front.js titleFor). */
   const restoredTitleOf = (id) => require('./src/host/restored-front').titleFor(titleOf(id), recordedTabTitle(id));
+  /* What the block a chat tab shows while it opens says (src/ui/opening-splash.js): the conversation's agent as far as
+     this window knows it before the conversation is open, from its list, the conversation host or the record of the
+     window's chat tabs, '' when none says; and its title without marks, '' for a new one. */
+  const openingLook = (id) => {
+    if (typeof id !== 'string' || !id) return { engine: '', title: '' };
+    const engine = engineKnown(id) || hostEngine(id) || (tabRecord.atStart.find((t) => t.sessionId === id) || {}).engine || '';
+    return { engine: String(engine), title: plainTitle(restoredTitleOf(id) || '') };
+  };
   /* A restored tab of a conversation with a reply nobody here has seen carries the envelope after its title until it
      is clicked, as the Claude Code panel's does; its page, once built, names it from then on. */
   const unseenHere = (id) => { try { const s = manager.snapshot(id); return !!(s && s.unseen) || unseenRecord.has(id) || unreadMarks.has(id); } catch (_) { return false; } };
@@ -3537,7 +3600,13 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.rejectChangeAtCursor`, () => require('./src/ui/chat-panel').decideChange(null, false) === ''),
     vscode.commands.registerCommand(`${brand.prefix}.acceptChange`, (thread) => require('./src/ui/chat-panel').decideChange(thread || null, true) === ''),
     vscode.commands.registerCommand(`${brand.prefix}.rejectChange`, (thread) => require('./src/ui/chat-panel').decideChange(thread || null, false) === ''),
-    vscode.commands.registerCommand(`${brand.prefix}.chooseModel`, () => models.pick().catch((e) => fail('The models could not be listed', e))),
+    /* Choose Model for New Conversations: a model of another agent than the one new conversations start makes that agent
+       theirs, as picking it on the New bar does, since the model setting picks no agent. */
+    vscode.commands.registerCommand(`${brand.prefix}.chooseModel`, () => models.pick().then((m) => {
+      const e = m ? engineOfModel(m) : '';
+      if (newAgentOf && newEnginePick.ORDER.includes(e) && e !== newEngine()) { try { newAgentOf.choose(newEnginePick.sourceOf(e)); } catch (_) { /* the bar keeps its own */ } }
+      return m;
+    }).catch((e) => fail('The models could not be listed', e))),
     vscode.commands.registerCommand(fetcher.COMMAND, () => { usedEngine('opencode'); return fetcher.run(); }),
     vscode.commands.registerCommand(`${brand.prefix}.setBedrockApiKey`, () => settings.setApiKey()),
     vscode.commands.registerCommand(`${brand.prefix}.clearBedrockApiKey`, () => settings.clearApiKey()),
@@ -3834,7 +3903,7 @@ function start(context, log, gate, channel, core) {
   let logo;
   link = ap.createAgentTowerSource({
     manager,
-    goesOn: () => backend.usesHost,
+    goesOn: (id) => outlivesPage(id),
     restored: (id) => restoredTab(id),
     /* Those of OpenCode's records, read only while a tab of no other agent's conversation is restored here. */
     restoredConversations: async () => {
@@ -4062,7 +4131,7 @@ function start(context, log, gate, channel, core) {
         /* What Claude Code's and Codex's lists say of each conversation: its title, which names its tab after a reload
            and while it reports none of its own, as OpenCode's records do (noted, below). */
         noted: (rows) => noteRows(rows),
-        closeTabs: (id) => closeShown(id), shownIn, goesOn: () => backend.usesHost, sidebarFront: () => sidebar.visibleOne(), sidebarAhead: () => sidebar.aheadOne(), onDidChangeSidebar: (fn) => sidebar.onDidChangeLook(fn), bringForward: (p) => bringForward(p), fork: (id) => forkWhole(id).then((f) => !!f && f.opened),
+        closeTabs: (id) => closeShown(id), shownIn, goesOn: (id) => outlivesPage(id), sidebarFront: () => sidebar.visibleOne(), sidebarAhead: () => sidebar.aheadOne(), onDidChangeSidebar: (fn) => sidebar.onDidChangeLook(fn), bringForward: (p) => bringForward(p), fork: (id) => forkWhole(id).then((f) => !!f && f.opened),
         create: (engine, where, opts) => newConversationId({ temporary: !!(opts && opts.temporary === true), engine, where }), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
         /* For the sources' temporary conversations: the engine's record of them (src/host/temporary.js), and what this
            window forgets of one it has deleted. */
@@ -4229,6 +4298,8 @@ function start(context, log, gate, channel, core) {
       /* The draft the window's record of drafts holds for conversation `id` (src/host/kept-drafts.js). */
       keptDraft: (id) => draftRecord.get(String(id || '')),
       pageBuilds: () => [...chats].map((c) => ({ id: (c.conversation && c.conversation.id) || '', ...c.rebuilds() })),
+      /* The HTML the chat page of conversation `id` was last given, as the page starts from it, or ''. */
+      pageHtml: (id) => { const c = [...chats].find((x) => !x.disposed && x.conversation && x.conversation.id === id); return c && c.panel ? String(c.panel.webview.html || '') : ''; },
       /* How many chat pages this extension host built for conversation `id` since it started. */
       pagesMade: (id) => pagesMade.get(String(id || '')) || 0,
       /* Tells the session list's source that what it reads changed, as a DB change or another window would. */

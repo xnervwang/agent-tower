@@ -9,9 +9,8 @@
  * and so under the rail's column, right where the rail is centred. The rail stays 4px over the topmost open request, as
  * it stays over the bars over the message box; with no room for it there, the rail is hidden while the request waits,
  * by the rule that hides it on a Claude Code or OpenCode page (claude-row-look.css), and the request keeps the message
- * box's width. A Claude Code or OpenCode page's rail reads the same place from its own sheet. The window step
- * cx-railcard reads the same on a page in a tab and in the side bar, with document.elementFromPoint in the middle of
- * the card's buttons and of the rail's.
+ * box's width. The window step cx-railcard reads the same on a page in a tab and in the side bar, with
+ * document.elementFromPoint in the middle of the card's buttons and of the rail's.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -22,7 +21,7 @@ const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const CSS = read('media', 'chat.css');
 const CHROME = read('media', 'codex-chrome.css');
-/* The sheet's rules without its comments, which may name a class a rule elsewhere keys on. */
+/* Comments taken out, since one may name a class a rule elsewhere keys on. */
 const CHROME_RULES = CHROME.replace(/\/\*[\s\S]*?\*\//g, '');
 const LOOK = read('media', 'claude-row-look.css');
 const { tags } = require('../../src/ui/page-files');
@@ -91,7 +90,7 @@ test("with no room for the rail over it, a Codex page's rail is hidden by the ru
   assert.ok(at('codex-chrome.css') >= 0 && at('claude-row-look.css') > at('codex-chrome.css'), 'the page loads claude-row-look.css, on every agent\'s page alike, after codex-chrome.css');
   assert.ok(!/rail-by/.test(CHROME_RULES), 'codex-chrome.css has no rule of its own for rail-by: no request or bar of a Codex page is narrowed for the rail');
   assert.equal(value(rule(CSS, 'body .permission:not(.settled),\nbody .question:not(.settled)'), 'width'), 'var(--ask-w)', 'an open request takes its width from --ask-w');
-  assert.ok(/--ask-w:/.test(rule(CHROME, 'body[data-agent="Codex"]') || ''), "a Codex page's --ask-w is the page's, the same for a request with rail-by");
+  assert.ok(/--ask-w:/.test(rule(CHROME, 'body[data-agent="Codex"]') || ''), "--ask-w is set for the whole Codex page, so a request with rail-by gets the same width");
   const other = value(rule(LOOK, 'body:not([data-agent="Codex"]) #rail'), 'top');
   assert.ok(other && /var\(--rail-ask-top, 100%\)/.test(other), "a Claude Code or OpenCode page's rail reads --rail-ask-top too");
   assert.ok(!/rail-ask-top|rail-by/.test(CSS), 'chat.css, the three pages\' sheet, has neither: each page\'s own sheet places its rail');
@@ -146,7 +145,7 @@ const timeline = () => {
   return CT.create({ el, icon: () => el(), entries: () => [], head: () => null, now: () => 0 });
 };
 
-test("an open request writes where it starts on the rail, again as it grows, and the request and the rail take rail-by once the rail has no room over it", () => {
+test("an open request gives the rail its top, again as it grows, and both take rail-by once the rail has no room over it", () => {
   const s = stage([{ top: 460, height: 240 }]);
   try {
     const t = timeline();
@@ -161,7 +160,7 @@ test("an open request writes where it starts on the rail, again as it grows, and
     s.fire();
     assert.equal(s.rail.style.getPropertyValue('--rail-ask-top'), '140px');
     assert.equal(card.classList.contains('rail-by'), true, 'less than the rail and 8px over it: the request takes rail-by');
-    assert.equal(s.rail.classList.contains('rail-by'), true, 'and so does the rail, which the page hides while the request keeps its width');
+    assert.equal(s.rail.classList.contains('rail-by'), true, 'and so does the rail, which the page hides');
     card.c.top = 300;
     s.fire();
     assert.equal(card.classList.contains('rail-by'), false, 'room again (240px): neither is marked');

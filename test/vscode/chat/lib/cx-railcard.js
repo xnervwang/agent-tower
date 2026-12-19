@@ -8,7 +8,8 @@
  * request that waits right above the message box, for test/vscode/chat/run.js on the stand-in app-server
  * (lib/cx-timeline-rows.js): a command's approval, a change to a file's, an MCP server's form, Codex's suggestion of
  * settings and a question of Codex's own (in the message box's place), each with the page in a tab 1084 and 541
- * pixels wide and in the secondary side bar 346 and 262 wide, in the window as it is and in one 600 pixels high.
+ * pixels wide and in the secondary side bar 346 and 262 wide, both in the window at its own height and in a window 600
+ * pixels high.
  * Where the rail has room on the log's part of the page over the request, it stands there, as the rail beside Codex's
  * own page stays over Codex's message box with the approval in its place: no button of the card (its fold button, its
  * counts, its ×, its lists) is under the rail, the point in the middle of each is the button's own, and so is the point
@@ -20,16 +21,17 @@
  * is as wide as the message box and the box keeps its own width, the page's less --page-side at each side, and the
  * bottom bar its ground, the page's less the log's scrollbar: neither is narrowed for the rail. Both cases are seen in
  * a tab and in the side bar. In the short window, with the rail hidden over a command's approval, the rail comes back
- * as the window grows tall again with the request still waiting and, short again, once the request is answered, the
- * point in the middle of each of its buttons the button's own. A card in the message box's place is as wide as the
- * box, as Codex's question in its box's place is, and no button of any card runs past the page's sides. On a card with
- * a file's change, the answers stand clear of the change's box and the row under it, with the card scrolled to its top
- * and to its end: in a low view a risen card keeps its answers at its foot and scrolls what is above them
- * (claude-view-under.css), so there the answers could cover that row.
+ * when the window grows tall again with the request still waiting, and when, short again, the request is answered; each
+ * time the point in the middle of each of its buttons is again the button's own. A card in the message box's place is
+ * as wide as the box, like Codex's question in that place, and no button of any card runs past the page's sides.
+ * On a card with a file's change, the answers stand clear of the change's box and the row under it, with the card
+ * scrolled to its top and to its end: in a low view a risen card keeps its answers at its foot and scrolls what is
+ * above them (claude-view-under.css), so there the answers could cover that row.
  */
 const cx = require('./cx-timeline-rows');
 const SP = require('./screen-px');
 const { sideLeftAsFound, sideBarAway } = require('./editor-room');
+const { ownTabsClosed } = require('./own-tabs');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const AUX = '#workbench\\.parts\\.auxiliarybar';
@@ -96,8 +98,8 @@ function viewOf(c, now, settled) {
 }
 
 /* In the page: the open request, where it is (the log or the dock over the message box), the rail and its buttons,
-   and each button of the card: its box, whether it is under the rail, and whose is the point in its middle. With the
-   rail hidden for want of room, whose the points in the middle of its buttons are, and the points by the card's top
+   and each button of the card: its box, whether it is under the rail, and which element is at its middle. With the
+   rail hidden for want of room, which elements are at the middle of its buttons, and at the points by the card's top
    right corner and at the middle of its right edge. */
 function readRailCard() {
   const rail = document.getElementById('rail');
@@ -157,7 +159,7 @@ function readRailCard() {
     const at = document.elementFromPoint((x.left + x.right) / 2, (x.top + x.bottom) / 2);
     return { id: b.id, ...x, own: !!at && (at === b || b.contains(at)), at: at ? named(at) : null };
   }) : [];
-  /* The same of the hidden rail's buttons: a point whose element is the button would take a click. */
+  /* The same for the hidden rail's buttons: a click lands on a button when the element at that point is the button. */
   const hiddenButtons = railHidden ? [...rail.querySelectorAll('.rail-btn')].filter(laid).map((b) => {
     const x = box(b);
     const at = document.elementFromPoint((x.left + x.right) / 2, (x.top + x.bottom) / 2);
@@ -280,7 +282,7 @@ async function run(t) {
   };
   /* The rail's place, whether it shows, an open request's and the bottom bar's rail-by follow the request in the page's
      next frames (rail-over.js, from requestAnimationFrame and a ResizeObserver), which a slow window draws late: a
-     reading is checked once it shows them done, or after 3 seconds as it is then. */
+     reading is checked once it shows them done, or as it stands after 3 seconds. */
   const railDone = (r) => !!r && ((r.railHidden && !r.hiddenReached.length) || (r.railOn && !r.under.length && !r.overlap && !r.railCovered.length
     && !(r.ground && r.bottom && r.rail.bottom > r.bottom.top + r.ground.fade + 0.5 && r.ground.right > r.rail.left + 0.5)));
   const measureOne = async (frame, where, width, asked, c) => {
@@ -305,7 +307,7 @@ async function run(t) {
     if (r.railOn) {
       if (room !== null) check(room >= need - 1, `${at}: the rail shows where the card starts ${Math.round(room)}px down the log's part of the page, room for its ${r.railH}px and 4px over and under it`, { room, need, card: r.card, midTop: r.midTop });
       check(!r.overlap, `${at}: the rail is clear of the card, on the log's part of the page over it`, { card: r.card, rail: r.rail, where: r.where });
-      check(!r.railCovered.length, `${at}: the point in the middle of each of the rail's buttons is the button's own, nothing of the page over it`, { covered: r.railCovered, card: r.card, rail: r.rail, where: r.where, bottom: r.bottom });
+      check(!r.railCovered.length, `${at}: nothing of the page covers the middle of any of the rail's buttons`, { covered: r.railCovered, card: r.card, rail: r.rail, where: r.where, bottom: r.bottom });
       const reaches = !!r.ground && !!r.bottom && r.rail.bottom > r.bottom.top + r.ground.fade + 0.5;
       if (reaches) check(r.ground.right <= r.rail.left + 0.5, `${at}: where the rail reaches into the bottom bar past its fading strip, the bar's ground ends short of the rail`, { ground: r.ground, rail: r.rail, bottom: r.bottom });
     } else {
@@ -313,14 +315,14 @@ async function run(t) {
         ? `${at}: the rail is hidden (rail-by) while the request waits in the message box's place, for want of room over the bottom bar`
         : `${at}: where the card starts ${Math.round(room)}px down the log's part of the page, short of the rail's ${need}px, the rail is hidden (rail-by) while the request waits`,
       { room, need, railBy: r.railBy, rail: r.railBox, card: r.card, midTop: r.midTop });
-      check(r.hiddenButtons.length > 0 && !r.hiddenReached.length, `${at}: with the rail hidden, the point in the middle of none of its buttons is the button's: none of them takes a click`, { buttons: r.hiddenButtons });
+      check(r.hiddenButtons.length > 0 && !r.hiddenReached.length, `${at}: with the rail hidden, a click at the middle of any of its buttons does not reach the button`, { buttons: r.hiddenButtons });
       const points = [...r.corner, r.edge].filter((p) => p.view);
       check(points.length > 0 && points.every((p) => p.own), `${at}: the points by the card's top right corner, inside its rounding, and at the middle of its right edge are the card's`, { corner: r.corner, edge: r.edge, card: r.card, rail: r.railBox });
     }
     check(Math.abs(r.card.right - (r.page.width - r.side)) <= 1, `${at}: the card is as wide as the message box, its right side ${r.side}px short of the page's, not narrowed for the rail`,
       { card: r.card, page: r.page, side: r.side, by: r.by, railBy: r.railBy, where: r.where });
     check(!!r.dock && Math.abs(r.dock.right - (r.page.width - r.side)) <= 1 && !!r.ground && !!r.bottom && Math.abs(r.ground.right - (r.bottom.right - (r.sb || 0))) <= 1,
-      `${at}: the message box keeps its width, ${r.side}px short of the page's right side, and the bottom bar its ground, the page's less the log's scrollbar: neither is narrowed for the rail`,
+      `${at}: the message box keeps its width, ${r.side}px short of the page's right side, and the bottom bar keeps its ground, the page's width less the log's scrollbar: neither is narrowed for the rail`,
       { dock: r.dock, ground: r.ground, bottom: r.bottom, sb: r.sb, page: r.page });
     if (r.where === 'dock') {
       check(!!r.dock && Math.abs(r.card.left - r.dock.left) <= 0.5 && Math.abs(r.card.right - r.dock.right) <= 0.5,
@@ -334,22 +336,22 @@ async function run(t) {
     }
     if (where === 'tab' && asked === TAB_WIDTHS[0] && c.name === 'edit') {
       await shot('cx-railcard-1-edit-tab', { features: ['codex rail clear of a request'], part: EDITOR,
-        expect: 'A Codex conversation in a wide tab: "Check the budget totals." with its reply, then "Split the monthly total out." and right above the message box the open request "Make this edit to totals.js?" with its change. On the right the strip of five buttons (to the top, up, a tall one with a chevron, down, to the bottom) stands over the log above the card, clear of it: the card\'s fold arrow at the right end of its title is whole and nothing covers it.' });
+        expect: 'A Codex conversation in a wide tab: "Check the budget totals." with its reply, then "Split the monthly total out." and at the foot of the page, over Work locally, in the place of the message box, which is not shown while it waits, the open request "Make this edit to totals.js?" with its change. On the right the strip of five buttons (to the top, up, a tall one with a chevron, down, to the bottom) stands over the log above the card, clear of it: the card\'s fold arrow at the right end of its title is whole and nothing covers it.' });
     }
     if (where === 'side' && asked === SIDE_WIDTHS[1] && c.name === 'command') {
       await shot('cx-railcard-2-command-side', { features: ['codex rail clear of a request'], part: AUX,
-        expect: 'The secondary side bar, narrow, with a Codex conversation: right above the message box the open request "Allow this command?" with "$ touch approval-test.txt" and its answers. The strip of five buttons on the right stands over the log above the card, clear of it; the card\'s fold arrow at the right end of its title is whole.' });
+        expect: 'The secondary side bar, narrow, with a Codex conversation: at the foot of the page, over Work locally, in the place of the message box, which is not shown while it waits, the open request "Allow this command?" with "$ touch approval-test.txt" and its answers. The strip of five buttons on the right stands over the log above the card, clear of it; the card\'s fold arrow at the right end of its title is whole.' });
     }
     if (where === 'side short' && asked === SIDE_WIDTHS[1] && c.name === 'edit') {
       await shot('cx-railcard-3-edit-side-short', { features: ['codex rail clear of a request'], part: AUX,
-        expect: 'The secondary side bar, narrow, in a window 600 pixels high, with a Codex conversation: the open request "Make this edit to totals.js?" fills the log over the message box, its folder line, the box of the change and under the box its row "N more lines" with a down arrow, whole, then the answers "Allow once", "Allow for this session" and "Deny". No answer stands over the row or the box. No strip of buttons at the right edge, which has no room above the card: the card reaches as far right as the message box under it, its fold arrow at the right end of its title whole. Not: buttons over the card, or the card narrower than the message box.' });
+        expect: 'The secondary side bar, narrow, in a window 600 pixels high, with a Codex conversation: the open request "Make this edit to totals.js?" fills the log over Work locally, the message box not shown while it waits, its folder line, the box of the change and under the box its row "N more lines" with a down arrow, whole, then the answers "Allow once", "Allow for this session" and "Deny". No answer stands over the row or the box. No strip of buttons at the right edge, which has no room above the card: the card reaches as far right as Work locally under it, its fold arrow at the right end of its title whole. Not: buttons over the card, or the card narrower than Work locally.' });
     }
   };
 
   /* In the short window, with the rail hidden over a command's approval, which has room over it in the window as it
      is: the window tall again with the request still waiting, then short again and the request answered as the
-     extension sends it (the items that changed, over those shown); the rail comes back each time, the point in the
-     middle of each of its buttons the button's own. `where` names the page's place. */
+     extension sends it (the items that changed, over those shown); the rail comes back each time, and the point in the
+     middle of each of its buttons is the button's own. `where` names the page's place. */
   const comeBack = async (frame, where) => {
     const c = cases.find((x) => x.name === 'command');
     const reading = () => frame.evaluate(readRail);
@@ -361,13 +363,13 @@ async function run(t) {
     if (!check(hidden(low) && !low.buttons.some((b) => b.own), `${where} short, command: the rail is hidden over the waiting request, none of its buttons taking a click`, low)) return;
     await heightTo(sized[1]);
     const tall = await until(async () => { const x = await reading(); return back(x) && x.card ? x : null; }, 5000, 100) || await reading();
-    check(back(tall) && tall.card, `${where}, command: the window tall again, the rail comes back with the request still waiting, the point in the middle of each of its buttons the button's own`, tall);
+    check(back(tall) && tall.card, `${where}, command: the window tall again, the rail comes back with the request still waiting, and the middle of each of its buttons is the button's own`, tall);
     await heightTo(SHORT);
     const again = await until(async () => { const x = await reading(); return hidden(x) ? x : null; }, 5000, 100) || await reading();
     check(hidden(again), `${where} short again, command: the rail is hidden again while the request waits`, again);
     await frame.evaluate((v) => window.postMessage({ type: 'update', items: v.items, head: v.head, now: Date.now() }, '*'), viewOf(c, Date.now(), true));
     const answered = await until(async () => { const x = await reading(); return back(x) && !x.card ? x : null; }, 8000, 100) || await reading();
-    check(back(answered) && !answered.card, `${where} short, command: the request answered, the rail comes back, the point in the middle of each of its buttons the button's own`, answered);
+    check(back(answered) && !answered.card, `${where} short, command: the request answered, the rail comes back, and the middle of each of its buttons is the button's own`, answered);
   };
 
   try {
@@ -400,7 +402,7 @@ async function run(t) {
           await measure(chat, 'tab', got, width);
         }
         await single();
-        await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+        await cx.closeTab(call, opened.uri);
       }
     } finally {
       await putSide();
@@ -493,4 +495,5 @@ async function run(t) {
   }
 }
 
-module.exports = { run: sideLeftAsFound(run), readRailCard, readAnswersClear, readRail, viewOf, casesOf };
+/* Its tab is closed however the step ends, by the id it is named by (lib/own-tabs.js). */
+module.exports = { run: sideLeftAsFound(ownTabsClosed(run)), readRailCard, readAnswersClear, readRail, viewOf, casesOf };

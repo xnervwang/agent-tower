@@ -8,11 +8,14 @@
  *
  * - idleTip(map): the pill's hover once nothing of the map runs: "No agents are working", or "N agents, none working"
  *   for more than one subagent, then "Click to open the agent map".
- * - meDot(me, entries, subs): the dot of the conversation's own row in the map: a ring while a subagent it started runs
- *   (`subs`), its turn running or not, and while only other work it started runs (`entries`, the map's rows); working
- *   while its turn runs alone (waiting on you included); else stopped.
+ * - meDot(me, entries): the dot of the conversation's own row in the map, as its tab draws it: red while it waits for
+ *   you; working while its turn runs, a subagent it started running or not; a ring once its turn has ended and only work
+ *   it started still runs (`entries`, the map's rows, its subagents among them); else stopped.
  * - finished(e): whether a subagent ended by finishing, neither failed nor stopped, which the map marks in the success
  *   green (dot-done).
+ * - failedEarlier(map, tip, failures): the pill's hover `tip` after "N agents failed earlier · " for the subagents of
+ *   the map that failed, while none of them runs and none failed since your last message (`failures`), as the panel's
+ *   hover counts them; `tip` alone otherwise.
  *
  * The page loads this file as window.ClaudeMapStates before chat.js.
  */
@@ -29,14 +32,19 @@
   }
 
   const runs = (e) => !!e && typeof e === 'object' && e.ended !== true && e.dot !== 'stopped';
-  function meDot(me, entries, subs) {
+  function meDot(me, entries) {
     const d = me && typeof me === 'object' ? me.dot : '';
-    if (d === 'working' && (Array.isArray(subs) ? subs : []).some(runs)) return 'background';
-    if (d === 'working' || d === 'waiting') return 'working';
-    return (Array.isArray(entries) ? entries : []).some(runs) ? 'background' : 'stopped';
+    if (d === 'waiting' || d === 'working') return d;
+    return d === 'background' || (Array.isArray(entries) ? entries : []).some(runs) ? 'background' : 'stopped';
   }
 
   const finished = (e) => !!e && typeof e === 'object' && e.ended === true && e.status !== 'failed' && e.status !== 'stopped';
 
-  return { idleTip, meDot, finished };
+  function failedEarlier(map, tip, failures = 0) {
+    const subs = map && Array.isArray(map.subagents) ? map.subagents.filter((x) => x && typeof x === 'object') : [];
+    const failed = failures > 0 || subs.some(runs) ? 0 : subs.filter((x) => x.status === 'failed').length;
+    return failed ? `${failed} ${failed === 1 ? 'agent' : 'agents'} failed earlier · ${tip}` : String(tip || '');
+  }
+
+  return { idleTip, meDot, finished, failedEarlier };
 });

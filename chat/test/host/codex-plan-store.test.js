@@ -71,8 +71,7 @@ async function load(m, { config = {}, find = async () => PY, zone = 'America/Los
   return w;
 }
 /* What the window shows once its pass is done: the row above the plan, where the plans are read from, Show Status,
-   the Python, whether the commands are offered, and the trust asks in dialogs or notifications (true for a dialog),
-   of which a pass makes none. */
+   the Python, whether the commands are offered, and any dialog or notification asking for trust (a pass shows none). */
 async function shown(w) {
   return { notice: w.plan.planNotice(), from: w.plan.plansFrom(), status: await w.plan.statusLines({ planDir: '/plans' }), python: w.plan.python,
     context: w.control.state.context[CONTEXT], asks: w.control.state.said.filter((s) => s.message.includes(TRUST_ASK)).map((s) => !!(s.options && s.options.modal)) };
@@ -212,7 +211,7 @@ test('a pass that met a failure, or saw what it goes by change while it looked, 
   for (const w of [failed, looked, taken, held, heldAgain, heldTaken, during, after, steady, no, noAgain]) w.plan.dispose();
 });
 
-test('the commands, the trust asked on the pages after a load and a change of the settings go to Codex, and once they have, the next load looks at Codex too', async () => {
+test('the commands, the trust asked on the pages after a load and a change of the settings go to Codex, and the load after each of them looks at Codex again', async () => {
   const actions = {
     'Install': async (w) => { await w.control.state.handlers[COMMANDS.install](); },
     'Stop Loading': async (w) => { await w.control.state.handlers[COMMANDS.stop](); },
@@ -231,7 +230,7 @@ test('the commands, the trust asked on the pages after a load and a change of th
     assert.equal(next.opens, 1, `${name}: what was kept is dropped, so the next load looks at Codex`);
     for (const w of [first, again, next]) w.plan.dispose();
   }
-  /* The pages' ask in a load that took the findings up, answered Trust them: the trust is written through Codex. */
+  /* After a load that took the findings up, the pages ask for trust and get Trust them: the trust is written through Codex. */
   const m = machine((st) => { st.review = [HOOK(0)]; });
   const first = await load(m);
   const yes = await load(m);

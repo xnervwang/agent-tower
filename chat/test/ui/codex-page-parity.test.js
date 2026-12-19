@@ -38,8 +38,8 @@ test("on a Codex page a notice's folded line keeps all its words, cut by the pag
   assert.match(rule('body[data-agent="Codex"] #log .sys-line > summary'), /white-space: nowrap;\s*overflow: hidden;\s*text-overflow: ellipsis;/);
 });
 
-test("on a Codex page a notice opened shows its whole text in place of its line, and a click on the text folds it again", () => {
-  assert.match(rule('body[data-agent="Codex"] #log details.sys-line[open] > summary'), /display: none;/);
+test("a notice opened shows its whole text in place of its line, on a Codex page as on every page, and on a Codex page a click on the text folds it again", () => {
+  assert.match(rule('#log details.sys-line[open] > summary'), /display: none;/);
   assert.match(PAGE, /const sysText = AGENT === 'Codex' \? target\.closest\('details\.sys-line\[open\] > \.aside-text'\) : null;\n\s*if \(sysText && \(!window\.getSelection\(\) \|\| window\.getSelection\(\)\.isCollapsed\)\) \{\n\s*sysText\.parentElement\.open = false;/);
 });
 

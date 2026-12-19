@@ -13,7 +13,8 @@
  *   turn/start "mcp-form"      the ledger server's own form elicitation, with a field to fill in
  *   turn/start "mcp-url"       the ledger server asking the user to open its sign-in page
  *   turn/start "three"         three command approvals, one after the other; "four", four of them, each after the
- *                              first held, when APPROVALS_GO is set, until the file `<APPROVALS_GO>.<N>` exists
+ *                              first held, when APPROVALS_GO is set, until the file `<APPROVALS_GO>.<N>` exists or
+ *                              HOLD_MS has passed
  *   turn/start "denied"        an automatic review that denies a command as high risk
  *   turn/start "countdown"     the ledger server's form elicitation with a 5 s countdown, which nobody answers
  *   turn/start "limit"         automatic review denying three commands, after which Codex interrupts the turn
@@ -26,7 +27,7 @@ const fs = require('fs');
 const textOf = (params) => ((params.input || []).find((c) => c.type === 'text') || {}).text || '';
 const HOLD_MS = 120000;
 
-/* Resolves once `file` exists, which it then takes away so that another turn waits for it again, or after HOLD_MS. */
+/* Resolves once `file` exists, deleting it so that the next turn waits for it again, or after HOLD_MS. */
 function whenThere(file) {
   return new Promise((resolve) => {
     const end = Date.now() + HOLD_MS;
@@ -85,8 +86,9 @@ async function run(threadId, turnId, text, fake) {
     fake.send({ method: 'warning', params: { threadId, message: 'Another warning.' } });
     reply('Answered.');
   } else if (text === 'three' || text === 'four') {
-    /* "four" with APPROVALS_GO asks for the Nth from the second on only once the check lets it (`<APPROVALS_GO>.<N>`), so
-       that the check sees where the page leaves the keyboard after an answer before the next request comes. */
+    /* "four" with APPROVALS_GO asks for each approval after the first once the check creates `<APPROVALS_GO>.<N>`, or
+       HOLD_MS later, so that the check sees where the page puts the keyboard's focus after an answer before the next
+       request comes. */
     const go = text === 'four' ? process.env.APPROVALS_GO || '' : '';
     const got = [];
     for (let i = 1; i <= (text === 'four' ? 4 : 3); i++) {

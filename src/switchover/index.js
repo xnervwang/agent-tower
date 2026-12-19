@@ -122,7 +122,10 @@ function runGather(arg, { spawn = cp.spawn, waitMs = GATHER_WAIT_MS, script = pa
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/* What a gather's `counts` (gather.js run.count) says came over, for the notice: '' when nothing did. */
+/* What a gather's `counts` (gather.js run.count) says came over, for the notice: '' when nothing did. The work plans
+   are those of the conversations whose plan came over; `names` counts those of which only the name the old extensions
+   recorded came over (their title records), and `sides` the conversations of which neither did, which go unnamed
+   (gather.js countConversations). */
 function movedText(counts = {}) {
   const n = (k) => (Number.isFinite(counts[k]) && counts[k] > 0 ? counts[k] : 0);
   const kinds = [['claude', 'Claude Code'], ['codex', 'Codex'], ['chat', 'OpenCode']].filter(([k]) => n(k));
@@ -132,6 +135,7 @@ function movedText(counts = {}) {
     const each = kinds.map(([k, name]) => `${n(k)} ${name}`);
     parts.push(`the work plans of ${nameList(each)} conversations`);
   }
+  if (n('names')) parts.push(`the names of ${plural(n('names'), 'conversation')}`);
   if (n('supervisors')) parts.push(`${plural(n('supervisors'), 'record')} of the supervisors`);
   if (n('choices')) parts.push(`the model and effort of ${plural(n('choices'), 'conversation')}`);
   if (n('downloads')) parts.push(`${plural(n('downloads'), 'download')} of OpenCode`);

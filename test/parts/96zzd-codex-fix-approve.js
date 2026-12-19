@@ -206,6 +206,11 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       priced.note('allowOnce', true);
       priced.note('allowOnce', true);
       eq(/This may use more credits\./.test(priced.note('allowOnce', true).text), true, 'otherwise it does');
+      const again = () => [1, 2, 3].map(() => !!priced.note('allowOnce', true));
+      eq(again(), [false, false, false], 'no approval counts while the suggestion stands');
+      eq([priced.dismiss(), again()], [true, [false, false, true]], 'once it is answered the count starts again from 0, and the third approval after it suggests Approve for me again');
+      eq([priced.dismiss(true), again(), again(), priced.dismiss()], [true, [false, false, false], [false, false, false], false],
+        'after Keep manual approvals no approval counts, and none suggests it again');
       const signed = createEngine({ channels: () => [channel({ FAKE_FIX_CHATGPT: '1', FAKE_CODEX_MODE: 'auto' })], env: process.env });
       try {
         const c = await signed.createSession('/w');

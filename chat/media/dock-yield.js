@@ -18,9 +18,13 @@
  *   they come, are answered and go, and as the page draws a whole view again, watching the log and the dock.
  * - In a page too narrow for those cards to keep their buttons beside their words, dock-yield.css shows the first of
  *   them alone; the next shows once it is answered.
+ * - A box the page draws for a moment over the message box, as the box over the context ring, is not drawn over a
+ *   waiting request either: overAsk(doc, rect) says whether a place is over the part of one that shows, and
+ *   create()'s `changed(on)` is told each time the mark comes or goes, so that a box open as a request comes is
+ *   placed again.
  *
  * The page loads this file as window.DockYield after rail-over.js and before chat.js, which makes one with create({
- * doc, dock, log }); the tests require it.
+ * doc, dock, log, changed }); the tests require it.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./rail-over.js'));
@@ -41,7 +45,36 @@
     return false;
   }
 
-  /* o: { doc, dock, log } */
+  /* The part of element `e` that shows, { left, top, right, bottom }: its box cut by each element round it that clips
+     what overflows it, as the log does; null when none of it shows. */
+  function shownRect(doc, e) {
+    const view = doc && doc.defaultView;
+    const style = (n) => (view && typeof view.getComputedStyle === 'function' ? view.getComputedStyle(n) : null);
+    if (typeof e.getClientRects === 'function' && !e.getClientRects().length) return null;
+    const b = e.getBoundingClientRect();
+    let r = { left: b.left, top: b.top, right: b.right, bottom: b.bottom };
+    for (let p = e.parentElement; p && p !== doc.body && p !== doc.documentElement; p = p.parentElement) {
+      const cs = style(p);
+      if (!cs || (cs.overflowX === 'visible' && cs.overflowY === 'visible')) continue;
+      const c = p.getBoundingClientRect();
+      r = { left: Math.max(r.left, c.left), top: Math.max(r.top, c.top), right: Math.min(r.right, c.right), bottom: Math.min(r.bottom, c.bottom) };
+    }
+    return r.right > r.left && r.bottom > r.top ? r : null;
+  }
+
+  /* Whether place `rect` ({ left, top, right, bottom }, as getBoundingClientRect gives it) is over the part that shows
+     of a request waiting in document `doc` (ASKS); a place that only touches one's edge is not. */
+  function overAsk(doc, rect) {
+    if (!doc || typeof doc.querySelectorAll !== 'function' || !rect) return false;
+    for (const c of doc.querySelectorAll(ASKS)) {
+      if (!c || c.hidden || typeof c.getBoundingClientRect !== 'function') continue;
+      const s = shownRect(doc, c);
+      if (s && rect.left < s.right && s.left < rect.right && rect.top < s.bottom && s.top < rect.bottom) return true;
+    }
+    return false;
+  }
+
+  /* o: { doc, dock, log, changed } */
   function create(o = {}) {
     const doc = o.doc || (typeof document !== 'undefined' ? document : null);
     const dock = o.dock || (doc && doc.getElementById ? doc.getElementById('dock') : null);
@@ -52,6 +85,7 @@
       const was = typeof dock.hasAttribute === 'function' ? dock.hasAttribute(MARK) : false;
       if (on && !was) dock.setAttribute(MARK, '');
       else if (!on && was) dock.removeAttribute(MARK);
+      if (on !== was && typeof o.changed === 'function') o.changed(on);
       return on;
     }
     /* Marked as the requests change, in the same task as the change, before the page is drawn with it. */
@@ -63,5 +97,5 @@
     return { paint, waiting: () => !!dock && typeof dock.hasAttribute === 'function' && dock.hasAttribute(MARK) };
   }
 
-  return { ASKS, YIELDS, MARK, WATCH, waits, create };
+  return { ASKS, YIELDS, MARK, WATCH, waits, shownRect, overAsk, create };
 }));

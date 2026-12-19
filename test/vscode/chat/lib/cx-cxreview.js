@@ -12,6 +12,7 @@
  * with made-up turns posted to its page the way the extension posts them.
  */
 const cx = require('./cx-timeline-rows');
+const { ownTabsClosed } = require('./own-tabs');
 
 const PROMPT = 'Review the current code changes (staged, unstaged, and untracked files) and provide prioritized findings.';
 const REPLY = 'The check is right for categories that have a limit.';
@@ -163,4 +164,5 @@ async function run(t) {
   }
 }
 
-module.exports = { run, viewOf, readReview, lineBetween };
+/* Its tab is closed however the step ends, by the id it is named by (lib/own-tabs.js). */
+module.exports = { run: ownTabsClosed(run), viewOf, readReview, lineBetween };

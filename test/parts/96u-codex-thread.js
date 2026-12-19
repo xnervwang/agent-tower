@@ -134,7 +134,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });
       await conv._picksRead();
       const evs = watch(conv);
-      const nudges = () => evs.filter((e) => e.type === 'other' && e.kind === 'autoReviewNudge');
+      /* The suggestions, not their rows again marked withdrawn once answered. */
+      const nudges = () => evs.filter((e) => e.type === 'other' && e.kind === 'autoReviewNudge' && e.withdrawn !== true);
       const child = '01a2cccc-0000-7000-8000-0000000000c1';
       const ask = async (k, from) => {
         const answer = conv._onServerRequest('item/commandExecution/requestApproval', { threadId: from ? child : conv.id, itemId: `c${k}`, kind: 'command', command: `echo ${k}`, cwd: '/w' },
@@ -152,8 +153,10 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         'a notice goes all the same, being no turn Codex\'s panel defers, and the suggestion still stands');
       conv.dismissNudge();
       eq(conv.holdsAutomaticTurns(), false, 'once the suggestion is answered they go on');
-      for (let k = 7; k <= 9; k++) await ask(k, false);
-      eq(conv.holdsAutomaticTurns(), false, 'and it is not suggested again');
+      for (let k = 7; k <= 8; k++) await ask(k, false);
+      eq([nudges().length, conv.holdsAutomaticTurns()], [1, false], 'and two more approvals suggest nothing');
+      await ask(9, false);
+      eq([nudges().length, conv.holdsAutomaticTurns()], [2, true], 'the third after it suggests Approve for me again, as Codex\'s panel does, and the turns nobody asked for wait again');
       conv.dispose();
     } finally { await engine.dispose(); }
   });

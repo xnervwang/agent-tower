@@ -10,12 +10,13 @@
  * line under Total in the box reads "Work plan: injected 1 time since the conversation began: N characters, about M
  * tokens, P% of the 120 in context", on each of three hovers more than 15 seconds apart;
  * and the information box (ℹ) keeps its six rows, none of them the work plan's. The channel setting goes back as it
- * was, and the tab closes.
+ * was, and the tab closes by the id it is named by (lib/own-tabs.js).
  */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { pointerAway } = require('./pointer-away');
+const { ownTabsClosed, chatTabs, closeNew } = require('./own-tabs');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -69,6 +70,8 @@ async function run(t) {
   const rollout = path.join(dir, 'rollout-cx-planhover.jsonl');
   writeRollout(rollout);
   const want = expected();
+  /* The window's chat tabs as the step began: the one it opens is closed by its id, whatever a step before left open. */
+  const had = await chatTabs(call);
   await setting(QUIET, false).catch(() => {});
   try {
     await setting('agentTower.chat.codex.channels', [{ name: 'Plan hover stand-in', program: process.execPath, args: [FAKE],
@@ -120,10 +123,10 @@ async function run(t) {
     check(!labels.includes('Work plan'), 'the work plan is not a row of the information box', info);
     await chat.evaluate(() => { const b = document.getElementById('infoBox'); if (b && !b.hidden) document.getElementById('infoBtn').click(); }).catch(() => {});
   } finally {
-    await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
+    await closeNew(call, had);
     await setting('agentTower.chat.codex.channels', undefined).catch(() => {});
     await setting(QUIET, undefined).catch(() => {});
   }
 }
 
-module.exports = { run, expected, NOTE };
+module.exports = { run: ownTabsClosed(run), expected, NOTE };

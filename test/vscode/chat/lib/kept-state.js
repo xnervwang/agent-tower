@@ -40,6 +40,19 @@ function look() {
     marked: window.__keptMark === true };
 }
 
+/* Clicks button `sel` of the rail in page frame `f` as the user does. On a narrow page, as the sidebar mostly is, the
+   rail is drawn and takes clicks only while the pointer is over its place (media/rail-peek.js, claude-row-look.css), so
+   the pointer goes there first and the click waits until the rail is drawn. */
+async function railClick(page, f, sel, until) {
+  const box = await f.locator(sel).first().boundingBox().catch(() => null);
+  if (box) await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await until(() => f.evaluate(() => {
+    const r = document.getElementById('rail');
+    return !!r && parseFloat(getComputedStyle(r).opacity) > 0.99 && getComputedStyle(r).pointerEvents !== 'none';
+  }).catch(() => false), 5000, 50);
+  await f.click(sel);
+}
+
 /* t: { page, call, ext, check, shot, until, hostUp } */
 async function run(t) {
   const { page, call, ext, check, shot, until, hostUp } = t;
@@ -87,7 +100,7 @@ async function run(t) {
   check(!!fa, 'a conversation starts in the sidebar', await state());
   if (!fa) return;
   await sendIn(fa, 'alpha');
-  await fa.click('#navBtn');
+  await railClick(page, fa, '#navBtn', until);
   /* The page saves its list open as it opens it (media/chat.js keep). The next conversation comes by a command, so
      nothing is clicked in this page, which keeps its list open. */
   const openA = await until(async () => { const l = await fa.evaluate(look); return l.open && l.saved ? l : null; }, 5000);
@@ -153,7 +166,14 @@ async function run(t) {
   check(!!sideAfter && sideAfter.box === SIDE_WORDS, "the sidebar's new page holds its own words", sideAfter || await after(s));
   await shot('kept-02-after-restart', { features: ['draft across an extension host restart'],
     expect: `The editor has a chat tab whose message box holds "${TAB_WORDS}" under the reply "restart", and the side bar a chat page whose box holds "${SIDE_WORDS}" under the reply "side".` });
-  await call('await vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation"); return vscode.commands.executeCommand("workbench.action.closeAllEditors");').catch(() => {});
 }
 
-module.exports = { run: sideLeftAsFound(run), TAB_WORDS, SIDE_WORDS };
+/* The step, its conversations closed afterwards whatever happened in it: a conversation it leaves in the sidebar would be
+   what the sidebar shows in the steps after it. */
+async function runClosing(t) {
+  try { await run(t); } finally {
+    await t.call('await vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation"); return vscode.commands.executeCommand("workbench.action.closeAllEditors");').catch(() => {});
+  }
+}
+
+module.exports = { run: sideLeftAsFound(runClosing), railClick, TAB_WORDS, SIDE_WORDS };

@@ -5,10 +5,10 @@
 'use strict';
 /*
  * Two things a Codex conversation's page does as the panels it follows do:
- *   /status      the card of Codex's /status, in the place over the message box where Codex's cards stand, not over
- *                the page: Status with Close at its right, then label and value rows holding what Codex's /status
- *                shows (media/codex-composer.js), the context its last call's whole count; Close and Esc close it
- *   "/" + Enter  a command typed in part and Enter take the row the menu lights, as Codex's composer takes it
+ *   /status      the card of Codex's /status, over the message box where Codex shows its cards, not over the page:
+ *                Status with Close at its right, then label and value rows holding what Codex's /status shows
+ *                (media/codex-composer.js), the context row giving the last call's whole count; Close and Esc close it
+ *   "/" + Enter  Enter on a command typed in part takes the row the menu lights, as in Codex's composer
  *                (media/composer.js slashEnter), the rule of every page's menu
  */
 const test = require('node:test');
@@ -113,7 +113,7 @@ const rowsOf = (card) => {
   return out;
 };
 
-test("/status opens Codex's card over the message box, in the dock before the box, not a dialog over the page", () => {
+test("/status opens Codex's card in the dock right before the message box, not as a dialog over the page", () => {
   const { part, dock, form, input } = makePart();
   part.onMessage({ type: 'codexStatus', now: Date.now(), status: STATUS });
   const card = cardOf(dock);
@@ -125,7 +125,7 @@ test("/status opens Codex's card over the message box, in the dock before the bo
   const head = byClass(card, 'cx-status-head');
   assert.equal(byClass(head, 'cx-status-title').textContent, 'Status');
   const close = byClass(head, 'cx-status-close');
-  assert.deepEqual([close.tagName, close.textContent], ['BUTTON', 'Close'], 'Close at its right, as Codex words it');
+  assert.deepEqual([close.tagName, close.textContent], ['BUTTON', 'Close'], 'a Close button, as Codex labels it');
 });
 
 test("the card's rows are what Codex's /status shows, each label with its colon: the chat, the context, then each limit", () => {
@@ -146,7 +146,7 @@ test('before a conversation has its first message, /status has no Session/Chat r
   assert.deepEqual(CX.statusRows({ ...empty, sessionId: 'thread-1' }).map((r) => r.label), ['Session/Chat:', 'Rate limit:'], 'the row back once there is a conversation');
 });
 
-test('without limits the card says Unavailable, its reason on hover, and an Alert after a gap; five subagents, then +N', () => {
+test('without limits the card says Unavailable, with its reason on hover and an Alert after a gap, and it lists five subagents, then +N', () => {
   const { part, dock } = makePart();
   part.onMessage({ type: 'codexStatus', now: Date.now(), status: { sessionId: 's', threadIds: ['a', 'b', 'c', 'd', 'e', 'f', 'g'], context: null, limits: [],
     why: 'Codex reads rate limits only for a ChatGPT sign-in', alert: { remainingPercent: 7, window: 'Weekly limit' } } });

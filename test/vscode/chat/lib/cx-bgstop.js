@@ -132,7 +132,7 @@ async function run(t) {
     check(!kept.panel && !kept.working, 'the panel is put away under it, and the parent shows no Working line', kept);
     await CTR.pointerAway(chat);
     await shot('cx-bgstop-3-asked-in-turn', { features: ['codex-subagent-ask-panel'], part: editor, settle: 300,
-      expect: 'A Codex conversation: the message "Start a sub-agent that sleeps for 40 seconds, then says done.", the sub-agent\'s row, and the reply "A sub-agent is sleeping." with the turn over; a request card for the command sleep 40 that asks "Do you want Sleep task to run this command?", with no "#from subagent" tag after it, and the buttons Allow once, Deny and Deny and stop the turn. No background agents panel over the message box and no Working line in the log.' });
+      expect: 'A Codex conversation: the message "Start a sub-agent that sleeps for 40 seconds, then says done.", the sub-agent\'s row, and the reply "A sub-agent is sleeping." with the turn over; a request card for the command sleep 40 that asks "Do you want Sleep task to run this command?", with no "#from subagent" tag after it, and the buttons Allow once, Deny and Deny and stop the turn; the message box not shown while it waits. No background agents panel at the foot of the page and no Working line in the log.' });
     await post(chat, view([...IN_TURN, ANSWERED_IN_TURN]));
     await say(chat, agents(true));
     const after = await until(() => chat.evaluate(readPage).then((r) => (r.panel ? r : null)), 10000) || await chat.evaluate(readPage);

@@ -43,12 +43,13 @@ const PARAGRAPHS = [
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const STOPPABLE = Object.freeze({ opening: 'I will run the integration tests, which take a few minutes.', command: 'npm run test:integration -- --runInBand --verbose',
   description: 'Run the integration tests', output: '96 passing (3m 12s)', done: 'The integration tests pass.' });
-/* What the program tells the model of a call the user stopped while it ran, and the message after it. */
+/* What the program tells the model of a call the user stopped while it ran, word for word as Claude Code 2.1.352
+   writes it, and the message after it. */
 const DECLINED = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.";
-const STOPPED = `${DECLINED} Correction to the text above: this call was stopped while running, not refused before it ran.`;
+const STOPPED = `${DECLINED} Correction to the text above: this call was stopped while running, not refused before it ran. It may have run in part or in full, and its changes may have been written. No permission prompt was involved. Work it started elsewhere (a remote command, a background process) may still be running, so check before starting the same work again. The instruction to stop and wait still stands.`;
 const INTERRUPT = '[Request interrupted by user for tool use]';
 
-/* Whether an interrupt request came since the stoppable turn began, and the function that lets it go on. */
+/* stopNow: whether an interrupt request came since the stoppable turn began; wake: what lets that turn go on. */
 let stopNow = false;
 let wake = null;
 function interrupted() {
@@ -58,7 +59,7 @@ function interrupted() {
   if (w) w();
 }
 
-/* One answer of the model, its text streamed a few words at a time. */
+/* One message of the model, sent a few words at a time. */
 async function slowAnswer(ctx, text) {
   const msgId = ctx.id('msg');
   const stream = (event) => ctx.out({ type: 'stream_event', event, parent_tool_use_id: null, api_message_id: msgId, ...ctx.base() });

@@ -4,17 +4,19 @@
 
 'use strict';
 /*
- * The block that keeps the tests from public model endpoints (test/netblock/block.js and its list hosts.txt), run on a
- * hosts file of its own; that each GitHub workflow sets the block before any of its steps runs tests, and in the
- * release workflow takes the block out before it packs and uploads; and that both window tests give VS Code the proxy
- * AGENT_TOWER_UI_PROXY_SERVER names (test/vscode/lib/proxy-flags.js).
+ * The block that keeps the tests from public model endpoints (.github/netblock/block.js and its list hosts.txt), run on
+ * a hosts file of its own; that it leaves the system's hosts file alone without GITHUB_ACTIONS, without --set or
+ * --remove, and under the Node test runner, and that `node --test` with no file names does not run it; that each GitHub
+ * workflow sets the block before any of its steps runs tests, and in the release workflow takes the block out before it
+ * packs and uploads; and that both window tests give VS Code the proxy AGENT_TOWER_UI_PROXY_SERVER names
+ * (test/vscode/lib/proxy-flags.js).
  */
 const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
 module.exports = ({ eq, tmp, root }) => {
-  const script = path.join(root, 'test', 'netblock', 'block.js');
+  const script = path.join(root, '.github', 'netblock', 'block.js');
   const B = require(script);
   const listText = fs.readFileSync(B.LIST, 'utf8');
   const groups = B.parseList(listText);
@@ -36,19 +38,20 @@ module.exports = ({ eq, tmp, root }) => {
   const env = { ...process.env };
   delete env.AT_ALLOW_BEDROCK;
   delete env.GITHUB_ACTIONS;
+  delete env.NODE_TEST_CONTEXT;
   const run = (args, more = {}) => cp.spawnSync(process.execPath, [script, '--hosts-file', hosts, ...args], { encoding: 'utf8', env: { ...env, ...more } });
   const original = '127.0.0.1 localhost\n::1 localhost\n10.0.0.5 build-box\n';
   fs.writeFileSync(hosts, original);
-  const first = run([]);
+  const first = run(['--set']);
   const once = fs.readFileSync(hosts, 'utf8');
-  const second = run([]);
+  const second = run(['--set']);
   const twice = fs.readFileSync(hosts, 'utf8');
   const mapped = (text) => text.split('\n').filter((l) => /^(127\.0\.0\.1|::1) /.test(l) && !/ (localhost|build-box)$/.test(l));
   eq([first.status, once.startsWith(original), B.namesInBlock(once), mapped(once).length, twice.split(B.BEGIN).length - 1, B.namesInBlock(twice).length],
     [0, true, blocked, blocked.length * 2, 1, blocked.length],
     'it keeps what the hosts file held and adds a block that sends each blocked name to 127.0.0.1 and to ::1; a second run replaces the block');
   eq([second.status, /^netblock: \d+ names to 127\.0\.0\.1 and ::1 in .+ \(bedrock blocked\)/.test(second.stdout)], [0, true], 'and the second run says how many names it blocked');
-  const allowed = run([], { AT_ALLOW_BEDROCK: '1' });
+  const allowed = run(['--set'], { AT_ALLOW_BEDROCK: '1' });
   const names = B.namesInBlock(fs.readFileSync(hosts, 'utf8'));
   eq([allowed.status, names.some((n) => groups.bedrock.includes(n)), names.includes('api.openai.com'), names.length, /\(bedrock allowed\)/.test(allowed.stdout)],
     [0, false, true, B.blockedNames(groups, true).length, true], 'AT_ALLOW_BEDROCK=1 leaves Bedrock\'s names out and blocks the rest');
@@ -56,7 +59,7 @@ module.exports = ({ eq, tmp, root }) => {
   eq([removed.status, fs.readFileSync(hosts, 'utf8')], [0, original], '--remove takes the block out and leaves the file as it was');
   const crlf = original.replace(/\n/g, '\r\n');
   fs.writeFileSync(hosts, crlf);
-  run([]);
+  run(['--set']);
   const windowsText = fs.readFileSync(hosts, 'utf8');
   run(['--remove']);
   eq([windowsText.split('\r\n').length > blocked.length * 2, /[^\r]\n/.test(windowsText), fs.readFileSync(hosts, 'utf8')], [true, false, crlf],
@@ -68,11 +71,54 @@ module.exports = ({ eq, tmp, root }) => {
   const empty = path.join(dir, 'empty.txt');
   fs.writeFileSync(empty, '# nothing\nkeep github.com\nbogus line here\n');
   const missing = path.join(dir, 'no-such-dir', 'hosts');
-  const noDir = cp.spawnSync(process.execPath, [script, '--hosts-file', missing], { encoding: 'utf8', env: { ...env, GITHUB_ACTIONS: 'true' } });
-  eq([run(['--list', empty]).status, run(['--bogus']).status, noDir.status, /^::error title=network block::netblock: cannot read /m.test(noDir.stdout)],
+  const noDir = cp.spawnSync(process.execPath, [script, '--set', '--hosts-file', missing], { encoding: 'utf8', env: { ...env, GITHUB_ACTIONS: 'true' } });
+  eq([run(['--set', '--list', empty]).status, run(['--set', '--bogus']).status, noDir.status, /^::error title=network block::netblock: cannot read /m.test(noDir.stdout)],
     [2, 2, 1, true], 'a list with nothing to block and an unknown argument exit 2; an unwritable hosts file exits 1 and, under GitHub Actions, is reported as an error annotation');
 
-  /* The workflows: in each job that runs tests, the block comes after Node is set up and before its first test step,
+  /* What keeps it off a machine that is not a GitHub runner. A sudo of our own comes first on PATH and leaves a mark if
+     anything calls it; the system's hosts file is only read, before and after. */
+  const systemHosts = process.platform === 'win32'
+    ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'drivers', 'etc', 'hosts') : '/etc/hosts';
+  const readSystem = () => { try { return fs.readFileSync(systemHosts, 'utf8'); } catch (e) { return `unreadable: ${e.code}`; } };
+  const fakeBin = path.join(dir, 'bin');
+  const sudoMark = path.join(dir, 'sudo-called');
+  fs.mkdirSync(fakeBin);
+  fs.writeFileSync(path.join(fakeBin, 'sudo'), `#!/bin/sh\necho "$@" >> '${sudoMark}'\nexit 1\n`, { mode: 0o755 });
+  const guarded = { ...env, PATH: `${fakeBin}${path.delimiter}${env.PATH || env.Path || ''}` };
+  delete guarded.Path;
+  const systemBefore = readSystem();
+  const bare = (args, more = {}) => cp.spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env: { ...guarded, ...more } });
+  const outside = [bare(['--set']), bare(['--remove'])];
+  eq([...outside.map((r) => [r.status, /only on a GitHub Actions runner \(GITHUB_ACTIONS is not true here\)/.test(r.stderr)]),
+    fs.existsSync(sudoMark), readSystem() === systemBefore],
+  [[1, true], [1, true], false, true], 'without GITHUB_ACTIONS it refuses to set or remove the block in the system\'s hosts file, before it calls sudo, and the file stays as it was');
+  fs.writeFileSync(hosts, original);
+  const noAction = [bare([]), run([])];
+  const tested = [bare(['--set'], { GITHUB_ACTIONS: 'true', NODE_TEST_CONTEXT: 'child-v8' }),
+    run(['--set'], { NODE_TEST_CONTEXT: 'child' })];
+  eq([...noAction.map((r) => [r.status, /give one of --set and --remove/.test(r.stderr)]),
+    ...tested.map((r) => [r.status, /not run under the Node test runner/.test(r.stderr)]),
+    fs.existsSync(sudoMark), readSystem() === systemBefore, fs.readFileSync(hosts, 'utf8')],
+  [[2, true], [2, true], [0, true], [0, true], false, true, original],
+  'with no --set or --remove it changes nothing and exits 2; run by the Node test runner, even on a GitHub runner, it changes nothing and exits 0');
+
+  /* `node --test` with no file names, in a folder laid out like the repository: a stand-in at the script's place and
+     one at its old place in test/, each noting that it ran. The runner finds files by their path alone. */
+  const layout = path.join(dir, 'layout');
+  const ranLog = path.join(dir, 'ran.txt');
+  const standIn = (rel) => {
+    fs.mkdirSync(path.join(layout, path.dirname(rel)), { recursive: true });
+    fs.writeFileSync(path.join(layout, rel), `require('fs').appendFileSync(process.env.NETBLOCK_RAN, ${JSON.stringify(`${rel}\n`)});\n`);
+  };
+  const here = path.relative(root, script).split(path.sep).join('/');
+  standIn(here);
+  standIn('test/netblock/block.js');
+  const found = cp.spawnSync(process.execPath, ['--test'], { cwd: layout, encoding: 'utf8', timeout: 120000, env: { ...env, NETBLOCK_RAN: ranLog } });
+  const ran = fs.existsSync(ranLog) ? fs.readFileSync(ranLog, 'utf8').split('\n').filter(Boolean).sort() : [];
+  eq([here, found.status, ran], ['.github/netblock/block.js', 0, ['test/netblock/block.js']],
+    '`node --test` with no file names runs a file at the old place, test/netblock/block.js, and not the script at its place');
+
+  /* The workflows: in each job that runs tests, the block comes after Node is set up and before the first such step,
      with no condition and no continue-on-error, so a block not in place fails the job before any test runs; a test
      step that runs after a failed one (always(), !cancelled()) also requires the block's step to have succeeded. */
   const workflow = (name) => fs.readFileSync(path.join(root, '.github', 'workflows', name), 'utf8');
@@ -94,7 +140,7 @@ module.exports = ({ eq, tmp, root }) => {
       late: late.every((s) => /steps\.netblock\.outcome == 'success'/.test(s)) && (!late.length || /\n {8}id: netblock\n/.test(b)),
     };
   };
-  const want = { order: true, run: 'node test/netblock/block.js', unconditional: true, late: true };
+  const want = { order: true, run: 'node .github/netblock/block.js --set', unconditional: true, late: true };
   const jobs = [['check.yml', 'check'], ['vscode.yml', 'package'], ['vscode.yml', 'run'], ['vscode.yml', 'chat'], ['release.yml', 'publish']];
   eq(jobs.map(([f, j]) => [`${f} ${j}`, shape(workflow(f), j)]), jobs.map(([f, j]) => [`${f} ${j}`, want]),
     'check.yml, vscode.yml\'s three jobs and release.yml block the model endpoints before their tests run, and a test step run after a failure still needs the block');
@@ -104,7 +150,7 @@ module.exports = ({ eq, tmp, root }) => {
   const unblock = pub[out] || '';
   eq([/\n {8}if: always\(\)\n/.test(unblock), (/\n {8}run: ([^\n]+)/.exec(unblock) || [])[1], out > at(/node test\/check\.js/),
     [/^name: Package\n/, /^name: Publish to the Visual Studio Marketplace\n/, /^name: Publish to Open VSX\n/].every((re) => at(re) > out)],
-  [true, 'node test/netblock/block.js --remove', true, true], 'release.yml takes the block out after its checks, whether or not they passed, before it packs and uploads');
+  [true, 'node .github/netblock/block.js --remove', true, true], 'release.yml takes the block out after its checks, whether or not they passed, before it packs and uploads');
 
   /* AGENT_TOWER_UI_PROXY_SERVER: both window tests' flags, read in a process of their own. */
   const { proxyFlags } = require(path.join(root, 'test', 'vscode', 'lib', 'proxy-flags.js'));

@@ -207,7 +207,7 @@ test('an install that fails gives a row that retries it, and the install command
   t.plan.dispose();
 });
 
-test('the Trust command\'s dialog has Codex\'s buttons, Open Codex settings among them, which opens Codex Settings and trusts nothing', async () => {
+test('the Trust command\'s dialog has Codex\'s buttons, and Open Codex settings goes to the settings without trusting anything', async () => {
   const t = make();
   t.f.st.review = [HOOK(0), HOOK(1)];
   await t.plan.start();
@@ -230,7 +230,7 @@ test('after the window installed the plugin by itself, nothing asks to trust its
   assert.ok(t.f.names().includes('installPlugin'), 'the pass installed the plugin');
   assert.deepEqual([said(t, 'Trust the work plan hooks in Codex?').length, said(t, 'work plan hook').length, (t.plan.planNotice() || {}).command],
     [0, 0, COMMANDS.trust], 'no dialog and no notification; the row above a Codex plan says the hooks wait');
-  assert.deepEqual(['offerTrust', 'beforeConversation', 'asking'].filter((k) => k in t.plan), [], 'there is nothing a conversation that opens could ask with');
+  assert.deepEqual(['offerTrust', 'beforeConversation', 'asking'].filter((k) => k in t.plan), [], 'the plan has no method a newly opened conversation could use to ask');
   assert.equal(t.plan.trustAsk(), null, 'and the window\'s Codex pages ask nothing before a turn');
   t.plan.dispose();
 });
@@ -249,12 +249,12 @@ test('before a turn the pages ask to trust the hooks waiting for trust, and the 
     detail: `Codex skips 2 work plan hooks until you trust them: 1 has changed since you last trusted it, and 1 is not trusted yet. ${tail}` },
   'the turn goes on with the ask up and unanswered');
   assert.deepEqual([asks.length, said(t, 'Trust the work plan hooks in Codex?').length, t.f.calls.filter((c) => c[0] === 'trustPluginHooks').length], [1, 0, 0],
-    'the pages heard it; nothing was asked in a dialog and nothing was trusted');
+    'the pages received the ask; no dialog was shown and no hook was trusted');
   await t.plan.beforeTurn();
-  assert.equal(asks.length, 1, 'the next turn does not ask again while the ask is up');
+  assert.equal(asks.length, 1, 'the next turn does not ask again while the first ask is still showing');
 
   const first = t.plan.answerTrustAsk('trust');
-  assert.equal(t.plan.trustAsk().busy, true, 'while the trust is written the ask waits');
+  assert.equal(t.plan.trustAsk().busy, true, 'the ask is marked busy while the trust is being written');
   assert.equal(await first, false, 'the list changed: nothing is trusted');
   assert.match(t.plan.trustAsk().detail, /^Codex skips 3 work plan hooks until you trust them/, 'the ask names the new list');
   assert.equal(t.plan.trustAsk().busy, false);
@@ -263,7 +263,7 @@ test('before a turn the pages ask to trust the hooks waiting for trust, and the 
   assert.deepEqual(trusts.map((s) => s.length), [2, 3], 'each time exactly the hooks the ask named');
   assert.deepEqual(trusts[0][0], { key: HOOK(0).key, currentHash: HOOK(0).currentHash });
   assert.deepEqual([t.plan.trustAsk(), t.plan.planNotice(), asks[asks.length - 1], said(t, 'Trust the work plan hooks in Codex?').length, t.bar],
-    [null, null, null, 0, [['The work plan hooks are trusted.', 4000]]], 'trusted: the ask goes, the row too, and the status bar says so');
+    [null, null, null, 0, [['The work plan hooks are trusted.', 4000]]], 'trusted: the ask and the row are gone, and the status bar reports it');
   await t.plan.beforeTurn();
   assert.equal(t.plan.trustAsk(), null, 'with nothing waiting, the next turn asks nothing');
 
@@ -654,7 +654,7 @@ test('when Codex\'s home changes while the trust dialog is open, nothing is trus
   await t.control.state.handlers[COMMANDS.trust]();
   const names = t.f.names();
   assert.deepEqual([asked, names.filter((n) => n === 'trustPluginHooks').length, names.filter((n) => n === 'pluginHooks').length], [2, 1, 3],
-    'the pass and the command list them, the first yes writes nothing, the hooks are listed again, and the second yes trusts them');
+    'two trust answers, one trust written, and three lists of the hooks');
   assert.ok(names.lastIndexOf('pluginHooks') < names.indexOf('trustPluginHooks'), 'the trust is written after the last list');
   assert.equal(t.plan.planNotice(), null);
   t.plan.dispose();
@@ -675,7 +675,6 @@ test('when Codex\'s home changes while the pages ask, Trust them writes nothing 
 });
 
 test('"Work plan hooks" lists the hooks from the plugin, and says what run-event.py runs on each event when a listed hook calls it', async () => {
-  /* Shown from the pages' ask, or with `command` from the Trust command's dialog. */
   const docOf = async (review, command = false) => {
     const t = make();
     t.f.st.review = review;
@@ -815,7 +814,7 @@ test('after the window installs or loads the plugin again and no hook waits for 
   c.plan.dispose();
 });
 
-test('coming back from Interface features the plugin follows the mode with the Python found then, and hooks waiting for trust are asked about at the next turn', async () => {
+test('after returning from Interface features, the plugin follows the mode with the Python found at that point, and hooks waiting for trust are asked about at the next turn', async () => {
   let python = null;
   const t = make({ find: async () => python });
   t.f.st.current = true; t.f.st.python = null; t.f.st.loaded = true;
@@ -830,7 +829,7 @@ test('coming back from Interface features the plugin follows the mode with the P
   assert.deepEqual(t.f.calls.filter((c) => c[0] === 'pluginTokenMode').pop()[1], { unload: false, python: PY });
   assert.deepEqual([said(t, TRUST_ASK).length, t.plan.trustAsk()], [0, null], 'nothing is asked as the mode loads the plugin again');
   await t.plan.beforeTurn();
-  assert.ok(t.plan.trustAsk(), 'the next turn has the pages ask');
+  assert.ok(t.plan.trustAsk(), 'at the next turn the pages ask');
   t.plan.dispose();
 });
 

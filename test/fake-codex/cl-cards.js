@@ -7,12 +7,12 @@
  * The stand-in app-server's answers for the window step cx-cards (test/vscode/chat/lib/cx-cards.js), loaded through
  * FAKE_CODEX_EXTRA with lib/cx-timeline-rows.js's:
  *
- *   turn/start "cl-ask"        Codex's question as it asks one by default (request_user_input): not isBlocking, with no
- *                              autoResolutionMs, "Which environment should I deploy to?" with Staging and Production;
- *                              the reply names the answer it got ("You picked Staging.")
- *   turn/start "cl-ask hold"   the same question, asked only once the file CL_CARDS_GATE names is there, so that the
+ *   turn/start "cl-ask"        a question asked as Codex asks one by default (request_user_input): not isBlocking, with
+ *                              no autoResolutionMs, "Which environment should I deploy to?" with Staging and
+ *                              Production; the reply then says "You picked Staging."
+ *   turn/start "cl-ask hold"   the same question, held until the file named by CL_CARDS_GATE exists, so that the
  *                              step can put the keyboard where it wants before the question comes
- *   hooks/list                 one hook of the user's configuration that waits for the user's trust
+ *   hooks/list                 one hook from the user's configuration, not trusted yet
  */
 const fs = require('fs');
 
@@ -22,11 +22,9 @@ const QUESTION = { id: 'env', header: 'Target', question: 'Which environment sho
 const HOOK = { key: 'user:hooks.json:preToolUse:0:0', eventName: 'preToolUse', handlerType: 'command', command: 'echo checked', matcher: 'Bash', source: 'user',
   sourcePath: '/home/u/.codex/hooks.json', pluginId: null, currentHash: 'sha256:cl1', displayOrder: 0, isManaged: false, timeoutSec: 30, statusMessage: 'Check commands',
   enabled: true, trustStatus: 'untrusted' };
-/* How long the question waits for the gate at most, and how often it looks. */
 const GATE_MS = 60000;
 const GATE_EVERY_MS = 50;
 
-/* Resolves once the gate file is there, or after GATE_MS. */
 function gate() {
   const file = process.env.CL_CARDS_GATE || '';
   const until = Date.now() + GATE_MS;
