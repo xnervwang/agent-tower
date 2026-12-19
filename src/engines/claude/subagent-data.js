@@ -41,13 +41,11 @@
  * which the agent map has to tell how long it ran.
  *
  * And `progress`, what its task_progress messages said, as Claude Code's panel keeps it for the subagent
- * (handleTaskProgress): { step, tool, summary, toolUses, durationMs }, each only once known. `step` is the latest
- * message's description where it differs from the task's own, else its last_tool_name, from the latest message that had
- * one and no summary; `tool` that message's last_tool_name; `summary` the latest summary, kept once one came; `toolUses`
- * the latest count; `durationMs` how long the program says the subagent has run, the duration_ms of the latest usage
- * given, its task_notification's at its end (none while that is 0), which the panel writes as the time a subagent took.
- * Bidirectional control characters in them are written as \uXXXX, as the panel writes them. A page words them
- * (chat/media/claude-subagent-progress.js).
+ * (handleTaskProgress): { step, tool, summary, toolUses }, each only once known. `step` is the latest message's
+ * description where it differs from the task's own, else its last_tool_name, from the latest message that had one and
+ * no summary; `tool` that message's last_tool_name; `summary` the latest summary, kept once one came; `toolUses` the
+ * latest count. Bidirectional control characters in them are written as \uXXXX, as the panel writes them. A page words
+ * them (chat/media/claude-subagent-progress.js).
  */
 const path = require('path');
 
@@ -85,8 +83,8 @@ function subagentFile(file, agentId) {
   return path.join(f.slice(0, -'.jsonl'.length), 'subagents', `agent-${agentId}.jsonl`);
 }
 
-/* What its progress messages said of one subagent, as its events' `progress`: { step, tool, summary, toolUses,
-   durationMs }, each only once known; null before any. */
+/* What its progress messages said of one subagent, as its events' `progress`: { step, tool, summary, toolUses }, each
+   only once known; null before any. */
 function progressOf(p) {
   if (!p) return null;
   const out = {};
@@ -97,8 +95,11 @@ function progressOf(p) {
   return Object.keys(out).length ? out : null;
 }
 
-/* Takes in the duration_ms of usage `u` of one of the program's messages for subagent `s`, as the panel keeps the latest
-   usage given: a message without it leaves the duration as it was. */
+/* Takes in the duration_ms of usage `u` of one of the program's messages for subagent `s` (a task_progress, or the
+   task_notification of its end) as its progress's `durationMs`, besides the fields the head of this file names: how
+   long the program says the subagent has run, which Claude Code's panel writes as the time a subagent took. The panel
+   keeps the latest usage given, so a message without one leaves it as it was, and progressOf() gives none while the
+   latest says 0. */
 function timed(s, u) {
   if (!u || typeof u !== 'object' || typeof u.duration_ms !== 'number' || !Number.isFinite(u.duration_ms)) return;
   const p = s.progress || (s.progress = { step: '', tool: '', summary: '', toolUses: 0, durationMs: 0 });

@@ -79,8 +79,6 @@
   const keyOf = (e) => JSON.stringify([e.kind, e.text || '', e.name || '', e.summary || '', e.state || '', e.result || '', e.end || '', e.head || null, e.path || '']);
 
   const SHELLS = Object.freeze({ Bash: '$', PowerShell: '>' });
-  /* The words for how a call ended that are a failure's, drawn in the error ink (claude-agent-steps.css step-end). */
-  const FAILED_END = /^Failed\b/;
   /* A search that found nothing, as the program says it (the panel's own test of it). */
   const NO_MATCHES = /^No (matches|files) found(\n\nFound 0 total occurrences across 0 files\.( with pagination = offset: \d{1,16})?)?$/;
   /* The program's note in a Read's result for a file with nothing in it. */
@@ -113,20 +111,17 @@
 
   /*
    * The body of call step `e`'s row, as the Claude Code panel's new look draws the row of the same call in a
-   * subagent's messages, which it draws as it draws the main conversation's rows, open: { end, exit, box }. `end` is
-   * what the row says at its right ('' for nothing); `exit`, only for a command that failed with an exit code, what it
-   * says there in place of the word for how the call ended, as d.exit(e) gives it ({ word, failed }); `box`,
-   * null for none, what the box under the row holds: `command` ({ sign, text }) a shell's command after its sign,
-   * `fields` ([name, value] pairs) the input of a tool Claude Code does not have but its subject (d.unknown(e):
-   * claude-call-head.js unknownCall's), and `out` the result. By tool:
-   *   Bash, PowerShell   the box: the command, and the output once there is one, without the line of the exit code
-   *                      the row ends with (d.exit(e).out), as the panel writes that code at the row's end alone;
+   * subagent's messages, which it draws as it draws the main conversation's rows, open: { end, box }. `end` is what the
+   * row says at its right ('' for nothing); `box`, null for none, what the box under the row holds: `command`
+   * ({ sign, text }) a shell's command after its sign, `fields` ([name, value] pairs) the input of a tool Claude Code
+   * does not have but its subject (d.unknown(e): claude-call-head.js unknownCall's), and `out` the result. By tool:
+   *   Bash, PowerShell   the box: the command, and the output once there is one;
    *   Grep, Glob         no box; at the right No matches found / No files found, or how many files or lines came;
    *   Read               no box; at the right what readWords() says;
    *   an MCP tool        the box with its result;
    *   a tool Claude Code does not have
    *                      the box with its other fields and its result;
-   *   any call that failed the box with what came back, or what d.shown(e) gives of it (shownOf());
+   *   any call that failed the box with what came back;
    *   any other call     the row alone.
    */
   function bodyOf(e, d = {}) {
@@ -137,6 +132,9 @@
     const sign = SHELLS[name];
     if (sign) {
       const command = typeof input.command === 'string' ? input.command : '';
+      /* A command that failed with an exit code (d.exit(e): { word, failed, out }) also has `exit`, what the row says at
+         its right in place of the word for how the call ended, and its box the output without that code's line, as
+         the panel writes the code at the row's end alone. */
       const code = failed && typeof d.exit === 'function' ? d.exit(e) : null;
       const exit = code && code.word ? { word: String(code.word), failed: code.failed !== false } : null;
       const out = exit && typeof code.out === 'string' ? code.out.replace(/\s+$/, '') : shownOf(e, d, result);
@@ -199,6 +197,8 @@
     } else if (h.words) head.append(make('span', 'step-words', h.words));
   }
 
+  /* The words for how a call ended that are a failure's, drawn in the error ink (claude-agent-steps.css step-end). */
+  const FAILED_END = /^Failed\b/;
   function stepRow(doc, e, d, open) {
     const make = (tag, cls, text) => { const n = doc.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
     if (e.kind === 'tool') {
