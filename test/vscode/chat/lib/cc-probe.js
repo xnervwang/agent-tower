@@ -878,7 +878,10 @@ const PROBES = {
     await sleep(1000);
     P.note('more open', await menuState(P));
     await P.snap('more', { window: true });
-    P.note('click a locked row', { hit: await P.click({ re: '^Fable 5\\.2', kinds: '[role="option"]' }) });
+    /* A pointer's click: Playwright clicks no element marked aria-disabled of its own accord. */
+    const locked = await P.control({ re: '^Fable 5\\.2', kinds: '[role="option"]' });
+    P.note('click a locked row', { hit: locked });
+    if (locked && !locked.error) await P.frame.click('[data-ccp-hit]', { timeout: 5000, force: true }).catch((e) => P.note('click failed', { error: e.message }));
     await sleep(800);
     P.note('after the click', await menuState(P));
     await P.snap('locked-click', { window: true });
