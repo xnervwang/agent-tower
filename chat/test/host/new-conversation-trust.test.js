@@ -70,7 +70,7 @@ test("the Command Palette's New commands start conversations through newConversa
   assert.match(INDEX, /const newConversation = \(\) => newConversationId\(\{ waits: true, user: true \}\)/);
   const make = bodyOf('newConversationId');
   assert.equal(INDEX.split('backend.createSession(').length, 2, 'one place makes a conversation');
-  assert.ok(make.includes('backend.createSession(') && make.includes('openSession(s.id, where, viewColumn ? { viewColumn } : {})'), 'and opens its page');
+  assert.ok(make.includes('backend.createSession(') && /openSession\(s\.id, where, Object\.assign\(viewColumn \? \{ viewColumn \} : \{\}/.test(make), 'and opens its page');
   assert.equal(INDEX.split('new ChatPanel(').length, 2, 'one place makes a chat page');
   assert.match(bodyOf('show'), /new ChatPanel\(\{[\s\S]*trustGate: conv\.engine === 'claude' \? folderTrust : null,/);
 });
@@ -82,7 +82,7 @@ test("the Conversations list's New starts the conversation through the window's 
   await t.cc.runSessionAction('create', [], { where: 'tab' });
   assert.deepEqual(t.created.pop(), ['claude', 'tab']);
   t.dispose();
-  assert.match(INDEX, /create: \(engine, where, opts\) => newConversationId\(\{ temporary: [^}]*, engine, where, keepsOwn: true \}\)/, 'the window\'s create is newConversationId()');
+  assert.match(INDEX, /create: \(engine, where, opts\) => newConversationId\(\{ temporary: [^}]*, engine, where, keepsOwn: true, \.\.\.placeHow\(opts\) \}\)/, 'the window\'s create is newConversationId()');
 });
 
 test('New Conversation in Sidebar shows the conversation through the chat editor, so its page comes from show() as a tab\'s does', () => {

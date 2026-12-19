@@ -107,6 +107,7 @@ const temporary = require('./src/host/temporary');
 const { createWorkPlan } = require('./src/host/work-plan');
 const { createClaudeWorkPlan } = require('./src/host/claude-work-plan');
 const { takePlusSettings } = require('./src/host/plus-settings');
+const { takeRenamedSettings } = require('./src/host/renamed-settings');
 const { createCodexWorkPlan, KEYS: CODEX_PLAN_KEYS } = require('./src/host/codex-work-plan');
 const newEnginePick = require('./src/host/new-engine');
 const { createPreferredLocation } = require('./src/host/preferred-location');
@@ -521,6 +522,8 @@ function start(context, log, gate, channel, core) {
     } else {
       tell(`OpenCode${found && found.version ? ` ${found.version.text}` : ''} is ready for new conversations.`);
     }
+    /* The link over TODO comments looks for OpenCode again, for a window where it picks OpenCode. */
+    try { codexCmds.lookAgain(); } catch (_) { /* not made yet */ }
     /* The OpenCode conversations whose tabs found no OpenCode, or one too old, open in them now. */
     if (found && !require('./src/opencode/server').tooOld(found.version)) {
       try { editor.reopenFailed(reopensAfterDownload); } catch (e) { log(`opening the tabs that found no OpenCode again failed: ${(e && e.message) || e}`); }
@@ -800,6 +803,9 @@ function start(context, log, gate, channel, core) {
   noticeTime.setReaderZone(() => timeZone);
   /* The settings a user chose in Claude Code Plus, carried over once (src/host/plus-settings.js). */
   takePlusSettings({ vscode, state: context.globalState, workspaceState: context.workspaceState, log, tell }).catch(() => {});
+  /* Agent Tower's own renamed settings, carried to their new names once (src/host/renamed-settings.js); the link over TODO
+     comments waits for it (codexCmds below). */
+  const renamedSettings = takeRenamedSettings({ vscode, state: context.globalState, workspaceState: context.workspaceState, log, tell });
   /* Claude Code's work plan plugin (src/host/claude-work-plan.js). */
   /* The Supervisor panel's Stop the old process, while the Claude Code engine can stop one of its processes
      (src/host/claude-process-stop.js). */
@@ -3064,12 +3070,18 @@ function start(context, log, gate, channel, core) {
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (['useCtrlEnterToSend', 'ctrlJInsertsNewline', 'codex.composerEnterBehavior'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) sidebar.boxKeysChanged();
   }));
-  /* Codex's commands, keys and settings around its panel (src/host/codex-cmds.js). */
+  /* Codex's commands, keys and settings around its panel, and the link over TODO comments (src/host/codex-cmds.js). The
+     link of Claude Code or OpenCode shows while its program is there as New Conversation's auto finds it
+     (src/host/new-engine.js programHere); null while the engine is not loaded. */
   let codexFoundNow = null;
+  const lookProgram = async (engine) => {
+    const e = (backend.engines() || []).find((x) => x && x.id === engine);
+    return e ? newEnginePick.programHere(e) : null;
+  };
   const codexCmds = createCodexCmds({ vscode, log, sidebar, newConversationId, manager, deliver: (id, text, extra) => deliverHere(id, text, extra), toFrontChat,
     newEngine: () => newEngine(), codexEngine: () => backend.engine('codex'), conversationOf: (id) => { const e = manager.get(id); return e ? e.conversation : null; },
     refsOfFiles: (paths) => mentions.refsOfFiles(paths, { folders: folderPaths() }), isChatTab: (t) => ap.isChatTab(t), sessionOfUri: (u) => ap.sessionOfUri(u),
-    engineOf: engineOfId, codexFound: () => codexFoundNow, newModel: () => named(), findFiles: (q) => files.search(q), ideContext, sound, memo });
+    engineOf: engineOfId, codexFound: () => codexFoundNow, lookProgram, lensReady: renamedSettings, newModel: () => named(), findFiles: (q) => files.search(q), ideContext, sound, memo });
   subs.push(codexCmds);
   gate.useView(sidebar.provider);
   const shownIn = (id) => (sidebar.current() === id ? 'sidebar' : 'tab');

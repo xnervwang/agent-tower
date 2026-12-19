@@ -113,6 +113,9 @@
  * A message typed and sent with Enter as soon as a new tab shows its message box, before the page's scripts have run or
  * before it has heard the host, goes: in a Claude Code conversation on the stand-in, started at once or late, in an
  * OpenCode one, and /tasks opens the Agent map rather than going to the program (lib/b44-earlysend.js).
+ * With agentTower.chat.commentCodeLens set to claude or opencode, a file's TODO comment shows that agent's Implement with
+ * link, which starts that agent's conversation in the chat sidebar with Codex's request for the comment, and with off
+ * none (lib/todo-lens.js).
  * --corpus <folder>, or AGENT_TOWER_TEST_CORPUS, gives a conversation corpus (test/vscode/lib/corpus.js): its copy is the
  * window's home folder, with Claude Code's, Codex's and Agent Tower's folders in it, and the window opens the first
  * folder its manifest names. The corpus steps then run on it: three windows of a user's VS Code with a conversation open
@@ -4205,6 +4208,7 @@ async function main() {
     if (!real && step('t4-context-switch')) await require('./lib/t4-context-switch').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t4-context-quiet')) await require('./lib/t4-context-quiet').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('b44-earlysend')) await require('./lib/b44-earlysend').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('todo-lens')) await require('./lib/todo-lens').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
     if (step('part-broken')) await require('./lib/part-broken').run({ page, call, check, shot, until, sleep, frameWith, real, logs: path.join(p.user, 'logs'), id: ID });
     if (!real && step('opencode-find')) await require('./lib/opencode-find').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('opencode-layout')) await require('./lib/opencode-layout').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatHome: p.agentHome, chatUris, front, folder: p.folder, out: OUT });

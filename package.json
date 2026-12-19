@@ -253,7 +253,7 @@
       },
       {
         "command": "agentTower.chat.implementTodo",
-        "title": "Implement with Codex",
+        "title": "Implement TODO Comment",
         "category": "Agent Tower"
       },
       {
@@ -2298,10 +2298,22 @@
           "default": true,
           "markdownDescription": "Ctrl+Shift+T (Cmd+Shift+T on macOS) reopens the conversation closed last, of any agent, while the last thing closed in the window was a conversation. Off, the key is VS Code's Reopen Closed Editor everywhere."
         },
-        "agentTower.chat.codex.commentCodeLens": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "Show **Implement with Codex** above each TODO comment in a file, while Codex's program is found: it starts a Codex conversation in the chat sidebar that implements the comment and removes it."
+        "agentTower.chat.commentCodeLens": {
+          "type": "string",
+          "enum": [
+            "off",
+            "claude",
+            "codex",
+            "opencode"
+          ],
+          "enumDescriptions": [
+            "No link above TODO comments, and no file is read for them.",
+            "Implement with Claude Code, while Agent Tower finds Claude Code's program.",
+            "Implement with Codex, while Agent Tower finds Codex's program.",
+            "Implement with OpenCode, while Agent Tower finds OpenCode's program."
+          ],
+          "default": "codex",
+          "markdownDescription": "Choose which agent's **Implement with ...** link appears above each TODO comment; selecting the link starts a conversation with that agent in **Agent Tower Chat** in the sidebar. The default is `codex`; use `off` to hide the link and stop Agent Tower from reading files to look for TODO comments."
         },
         "agentTower.chat.pinPrompt": {
           "type": "boolean",
