@@ -492,6 +492,9 @@ window.addEventListener('message', (ev) => { const m = ev.data; if (m && m.type 
 let chordSecond = false;
 const chords = EK.chordWatch();
 document.addEventListener('keydown', (e) => { chordSecond = chords(e); }, true);
+/* On a Mac Ctrl+F and Ctrl+P in the box move its caret and go no further, as on a conversation's page; Codex's home page
+   leaves them to VS Code, as Codex's own does. */
+document.addEventListener('keydown', (e) => { if (document.body.dataset.agent !== 'Codex' && EK.macFieldKey(e, MAC, document.activeElement)) e.stopPropagation(); });
 box.addEventListener('keydown', (e) => {
   const codex = document.body.dataset.agent === 'Codex';
   if (C.selectAllKey(e, MAC)) { e.preventDefault(); e.stopPropagation(); box.select(); return; }

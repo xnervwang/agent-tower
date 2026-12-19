@@ -1457,10 +1457,12 @@
     return e.key === ',' ? -1 : 1;
   }
   /* Whether `e` is Ctrl+O, the key that opens or closes every thinking row on the Claude Code panel's new look: Ctrl
-     alone on every system, as there, and not while the focus is in a text field. */
-  function thoughtsKey(e, active) {
+     alone on every system, as there, told by its key or, where a layout gives another character, its key code. With
+     `anywhere` (a Claude Code or an OpenCode page) the focus may be in a text field too, as the panel takes the key from
+     its message box and its other boxes; otherwise not while the focus `active` is in one. */
+  function thoughtsKey(e, active, anywhere = false) {
     if (!e || e.defaultPrevented || e.isComposing || !e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return false;
-    return String(e.key || '').toLowerCase() === 'o' && !inTextField(active);
+    return (String(e.key || '').toLowerCase() === 'o' || e.keyCode === 79) && (anywhere || !inTextField(active));
   }
   /* What Ctrl+O sets every thinking row to, given whether each is open: open while any of them is closed, closed once
      all are open. */
@@ -10086,6 +10088,8 @@
     send.addEventListener('click', (e) => { e.stopPropagation(); go(); });
     area.addEventListener('keydown', (e) => {
       e.stopPropagation();
+      /* Alt+Enter (Option+Enter on a Mac) starts a new line, as in the editor Codex's page edits a message in. */
+      if (EK.altEnterIn(e, area, document)) return;
       if (e.key === 'Escape') { e.preventDefault(); close(); }
       else if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); go(); }
     });
@@ -14297,10 +14301,15 @@
     }
     const step = P.stepKey(e, document.activeElement, partsOff());
     if (step) { e.preventDefault(); stepTo(step); return; }
-    /* Ctrl+O opens every thinking row, or closes them all once all are open, as on the Claude Code panel's new look. */
-    if (P.thoughtsKey(e, document.activeElement)) {
+    /* Ctrl+O opens every thinking row, or closes them all once all are open, as on the Claude Code panel's new look. On
+       a Claude Code or an OpenCode page the key is the page's wherever the focus is, as the panel takes it, with no row
+       yet too; on a Codex page only with a row to open and the focus out of a text field. Off a Mac it then goes no
+       further (EK.takenStaysHere, below). */
+    const thoughtsAnywhere = AGENT !== 'Codex';
+    if (P.thoughtsKey(e, document.activeElement, thoughtsAnywhere)) {
       const rows = [...log.querySelectorAll('details.reasoning:not(.aside):not(.other-raw)')];
-      if (rows.length) { e.preventDefault(); const open = P.thoughtsOpen(rows.map((r) => r.open)); for (const r of rows) r.open = open; }
+      if (rows.length || thoughtsAnywhere) e.preventDefault();
+      if (rows.length) { const open = P.thoughtsOpen(rows.map((r) => r.open)); for (const r of rows) r.open = open; }
       return;
     }
     /* Enter with the focus on a waiting request's card answers it with its first answer (P.enterAnswers); from the
@@ -14352,6 +14361,15 @@
       if (pick) { e.preventDefault(); if (pick.type === 'checkbox' || !pick.checked) pick.click(); }
     }
   });
+  /* Off a Mac a Ctrl+J or Ctrl+O the page took goes no further, where VS Code would toggle its panel or open a file,
+     unless it ends one of VS Code's chords (EK.takenStaysHere), as on Claude Code's panel. After the listener above, so
+     that it sees what that one took. */
+  const MAC_PAGE = /Mac/.test(navigator.platform || '');
+  document.addEventListener('keydown', (e) => { if (EK.takenStaysHere(e, MAC_PAGE, chordSecond)) e.stopPropagation(); });
+  /* On a Mac Ctrl+F and Ctrl+P in a field that takes typing move its caret a character on or a line up and go no further,
+     where VS Code's webview would take them as its Find and Print (EK.macFieldKey), as on Claude Code's panel; a Codex
+     page leaves them to VS Code, as Codex's own page does. */
+  if (AGENT !== 'Codex') document.addEventListener('keydown', (e) => { if (EK.macFieldKey(e, MAC_PAGE, document.activeElement)) e.stopPropagation(); });
 
   function renderStatus() {
     if (CX) CX.tickTimeline();

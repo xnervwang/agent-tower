@@ -11,14 +11,26 @@
  *                                       agentTower.chat.ctrlJInsertsNewline is on, as in Claude Code's panel; Codex's
  *                                       composer has no Ctrl+J and leaves it to VS Code
  *
+ * The page's other boxes of several lines (a textarea, or a box whose text is edited in place, contenteditable
+ * plaintext-only) take Alt+Enter as a new line too, as every such box of Claude Code's panel does, whatever the box does
+ * with Enter: altEnterIn() at the start of the box's keydown.
+ *
  * VS Code's webview hands every key a page lets through on to the window, where Ctrl+J is Toggle Panel on Windows and
  * Linux: a Ctrl+J the box took as a new line goes no further there, as Claude Code's panel stops it, unless it is the
  * second key of one of VS Code's two-key chords (a Ctrl+K, Ctrl+M or Ctrl+; less than CHORD_MS before), which VS Code
  * waits for. Alt+Enter does go on: VS Code binds nothing to it while a page has the keyboard, and an Alt let go with no
  * other key seen since it went down is VS Code's sign to put the keyboard in its menu bar.
  *
- * No DOM of its own, so the tests can require it. The chat page (chat.js) loads it as window.EnterKeys, and the side
- * bar's home page (src/host/chat-sidebar.js) embeds it.
+ * Two more keys the panel keeps from VS Code, which the pages keep from it in the same way:
+ *
+ *   Ctrl+O off a Mac   once the page has taken it (it opens or closes the thinking rows), as Ctrl+J: VS Code's would
+ *                      be Open File (takenStaysHere)
+ *   Ctrl+F, Ctrl+P     on a Mac, Control alone, with the focus in a field that takes typing: the field's own keys, a
+ *                      character on and a line up, which VS Code's webview would take as its Find and Print keys and
+ *                      do nothing with (macFieldKey); a Codex page leaves them to VS Code, as Codex's own page does
+ *
+ * No DOM of its own, so the tests can require it. The chat page (chat.js) loads it as window.EnterKeys, the side bar's
+ * home page (src/host/chat-sidebar.js) embeds it, and the plan's tab (src/host/plan-preview.js) loads it for its box.
  */
 (function (root, factory) {
   const api = factory();
@@ -31,6 +43,9 @@
   const MODIFIERS = Object.freeze(['Shift', 'Control', 'Alt', 'Meta', 'AltGraph']);
   /* The key code of ";" on a US keyboard, which Ctrl+; is matched by where `key` says another character. */
   const SEMICOLON_CODE = 186;
+  /* The key codes of F and P, by which Claude Code's panel tells a Mac's Ctrl+F and Ctrl+P whatever the layout. */
+  const F_CODE = 70;
+  const P_CODE = 80;
 
   const composing = (e) => !!e && (e.isComposing === true || e.keyCode === 229);
 
@@ -83,22 +98,58 @@
     return !!mac || !!second;
   }
 
+  /* Whether keydown `e`, which the page has taken (its default prevented), goes no further, off a Mac (`mac` false):
+     Ctrl+J or Ctrl+O, but as the second key of a chord (`second`, from chordWatch), as Claude Code's panel keeps them
+     from VS Code, whose Toggle Panel and Open File they are there. */
+  function takenStaysHere(e, mac, second) {
+    return !mac && !second && !!e && e.defaultPrevented === true && (ctrlOnly(e, 'j') || ctrlOnly(e, 'o'));
+  }
+
+  /* Whether `el` takes typing: an input, a textarea or an element whose text is edited in place. */
+  function takesTyping(el) {
+    if (!el) return false;
+    if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') return true;
+    return el.isContentEditable === true;
+  }
+
+  /* Whether keydown `e` is a Mac's Ctrl+F or Ctrl+P, Control and no other modifier, with the focus `active` in a field
+     that takes typing, which keeps it from VS Code (on a Mac, `mac`): there the field moves the caret a character on or
+     a line up, as Claude Code's panel lets it. Ctrl+Y goes on, as the panel lets it. */
+  function macFieldKey(e, mac, active) {
+    if (!mac || !e || !e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return false;
+    return (e.keyCode === F_CODE || e.keyCode === P_CODE) && takesTyping(active);
+  }
+
   /*
-   * Starts a new line at the caret of `box` (a textarea), the selection replaced, as typing it would: through the
-   * browser's editing, so that Undo takes it back, else (`doc` refusing the command) by putting the words in and
-   * telling the box's input listeners. The box keeps its place on the line typed: it scrolls by as much as it grew.
+   * Starts a new line at the caret of `box` (a textarea, or a box whose text is edited in place), the selection replaced,
+   * as typing it would: through the browser's editing, so that Undo takes it back, else (`doc` refusing the command) by
+   * putting the words in and telling the box's input listeners. The box keeps its place on the line typed: it scrolls
+   * by as much as it grew.
    */
   function newLineIn(box, doc) {
     if (!box) return false;
     const before = Number(box.scrollHeight) || 0;
     let done = false;
     try { done = !!(doc && typeof doc.execCommand === 'function' && doc.execCommand('insertLineBreak')); } catch (_) { done = false; }
-    if (!done) {
+    if (!done && typeof box.value === 'string') {
       const start = Number(box.selectionStart) || 0;
       const end = Number(box.selectionEnd) || start;
-      const v = String(box.value || '');
+      const v = box.value;
       box.value = `${v.slice(0, start)}\n${v.slice(end)}`;
       if (typeof box.setSelectionRange === 'function') box.setSelectionRange(start + 1, start + 1);
+      if (typeof box.dispatchEvent === 'function' && typeof Event === 'function') box.dispatchEvent(new Event('input', { bubbles: true }));
+    } else if (!done) {
+      const sel = doc && typeof doc.getSelection === 'function' ? doc.getSelection() : null;
+      if (!sel || !sel.rangeCount) return false;
+      const range = sel.getRangeAt(0);
+      if (typeof box.contains === 'function' && !box.contains(range.commonAncestorContainer)) return false;
+      range.deleteContents();
+      const line = doc.createTextNode('\n');
+      range.insertNode(line);
+      range.setStartAfter(line);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
       if (typeof box.dispatchEvent === 'function' && typeof Event === 'function') box.dispatchEvent(new Event('input', { bubbles: true }));
     }
     const grew = (Number(box.scrollHeight) || 0) - before;
@@ -106,5 +157,15 @@
     return true;
   }
 
-  return { CHORD_MS, altEnterKey, ctrlJKey, takesCtrlJ, startsChord, chordWatch, ctrlJGoesOn, newLineIn };
+  /* For the keydown of one of the page's other boxes of several lines, `box`: Alt+Enter (Option+Enter on a Mac) starts
+     a new line there, as in Claude Code's panel, and the box does nothing else with the key; it goes on to VS Code, as
+     the message box's does. Whether it was that key. */
+  function altEnterIn(e, box, doc) {
+    if (!box || !altEnterKey(e)) return false;
+    e.preventDefault();
+    newLineIn(box, doc);
+    return true;
+  }
+
+  return { CHORD_MS, altEnterKey, ctrlJKey, takesCtrlJ, startsChord, chordWatch, ctrlJGoesOn, takenStaysHere, takesTyping, macFieldKey, newLineIn, altEnterIn };
 }));

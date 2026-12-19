@@ -28,6 +28,9 @@
   const ASK = 'Ask a side question';
   const SEND = 'Send side question';
   const CLEAR = 'Clear side questions from this editor';
+  /* The keys that start a new line (enter-keys.js), looked up as a key comes, whichever of the two files the page loads
+     first. */
+  const enterKeys = () => (typeof module === 'object' && module.exports ? require('./enter-keys.js') : (typeof self !== 'undefined' && self.EnterKeys) || null);
 
   /* What the host's answer `r` to `question` is in the thread, as the panel sorts one: an answer (with what the program
      said when another model answered), a note the program wrote, no answer, an error, or a question withdrawn. */
@@ -178,6 +181,9 @@
     send.addEventListener('click', sendNow);
     area.addEventListener('input', () => { send.disabled = !area.value.trim(); });
     area.addEventListener('keydown', (e) => {
+      /* Alt+Enter (Option+Enter on a Mac) starts a new line and sends nothing, as in the panel's box. */
+      const keys = enterKeys();
+      if (keys && keys.altEnterIn(e, area, area.ownerDocument)) return;
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); hide(); return; }
       if (e.key !== 'Enter' || e.isComposing || e.shiftKey) return;
       const ctrl = e.ctrlKey || e.metaKey;

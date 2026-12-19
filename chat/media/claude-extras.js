@@ -35,6 +35,13 @@
   if (node) module.exports = api;
   else root.ClaudeExtras = api;
 }(typeof self !== 'undefined' ? self : this, (Signs) => {
+  /* The keys that start a new line (enter-keys.js), looked up as a key comes, whichever of the two files the page loads
+     first. */
+  const enterKeys = () => (typeof module === 'object' && module.exports ? require('./enter-keys.js') : (typeof self !== 'undefined' && self.EnterKeys) || null);
+  /* Starts a new line in the box of several lines `area` on Alt+Enter (Option+Enter on a Mac) and has it do nothing
+     else with the key, as every such box of Claude Code's panel does (EnterKeys.altEnterIn); whether it did. */
+  const altEnterIn = (e, area) => { const keys = enterKeys(); return !!keys && keys.altEnterIn(e, area, area.ownerDocument); };
+
   /* ---------- the prompt cache, as Claude Code's panel reads its record ---------- */
 
   const TTL_MS = Object.freeze({ '5m': 300000, '1h': 3600000 });
@@ -2449,6 +2456,7 @@
       area.disabled = f.busy;
       area.addEventListener('input', () => { f.text = area.value; });
       area.addEventListener('keydown', (e) => {
+        if (altEnterIn(e, area)) return;
         if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); sendFeedback(); }
       });
       const out = [area];
@@ -3590,6 +3598,7 @@
         area.setAttribute('aria-label', `${bidiSafe(m.row.name)} text`);
         area.disabled = !!m.busy;
         area.addEventListener('input', () => { m.editing = area.value; const save = dialog && dialog.content.querySelector('.cl-memory-save'); if (save) save.disabled = m.editing === m.file.content.replace(/\r\n/g, '\n') || !!m.busy; });
+        area.addEventListener('keydown', (e) => { altEnterIn(e, area); });
         out.push(area);
       } else if (m.file !== null) {
         const shown = memoryShown(m.file.content.replace(/\r\n/g, '\n'));
@@ -3778,6 +3787,7 @@
       if (spec.placeholder) input.placeholder = spec.required ? spec.placeholder : `For example ${spec.placeholder}`;
       input.spellcheck = false;
       input.addEventListener('input', () => onChange(input.value));
+      if (multi) input.addEventListener('keydown', (e) => { altEnterIn(e, input); });
       input.id = id;
       input.value = value;
       input.disabled = h.busy;
@@ -5017,6 +5027,7 @@
       };
       const keyed = (input, multi) => {
         input.addEventListener('keydown', (e) => {
+          if (multi && altEnterIn(e, input)) return;
           if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
           if (multi && !(e.metaKey || e.ctrlKey)) return;
           e.preventDefault();
