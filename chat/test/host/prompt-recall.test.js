@@ -1,0 +1,172 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/* The messages typed in Claude Code and OpenCode conversations, which Up brings back on a page of the same kind
+   (src/host/prompt-recall.js). */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const R = require('../../src/host/prompt-recall');
+const codex = require('../../src/host/codex-prompt-history');
+const supervisorLine = require('../../src/shared/supervisor-line');
+
+/* A global state that counts its writes. */
+const memoOf = (init = {}) => {
+  const m = new Map(Object.entries(init));
+  const memo = { updates: 0, get: (k, d) => (m.has(k) ? m.get(k) : d), update: async (k, v) => { memo.updates += 1; m.set(k, v); }, m };
+  return memo;
+};
+/* Timers run by hand: run() fires the ones set so far. */
+const timersOf = () => {
+  const set = [];
+  return { set, setTimeout: (fn, ms) => { const t = { fn, ms, off: false }; set.push(t); return t; }, clearTimeout: (t) => { if (t) t.off = true; },
+    run() { for (const t of set.splice(0)) if (!t.off) t.fn(); } };
+};
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'prompt-recall-'));
+const A = path.resolve('/work/a');
+const B = path.resolve('/work/b');
+
+test('each kind keeps its own list: a Claude Code page gets what was typed in its folder, an OpenCode page what was typed in any OpenCode conversation', async () => {
+  const memo = memoOf();
+  const r = R.createPromptRecall({ memo, file: '', timers: timersOf() });
+  r.record('claude', 'Fix the parser', A);
+  r.record('claude', 'Look at b', B);
+  r.record('opencode', '/init', A);
+  r.record('opencode', 'Add a test', B);
+  r.record('codex', 'not kept here', A);
+  assert.deepEqual(await r.list('claude', A), ['Fix the parser']);
+  assert.deepEqual(await r.list('claude', B), ['Look at b']);
+  assert.deepEqual(await r.list('opencode', A), ['/init', 'Add a test'], 'not the Claude Code messages, and for every folder');
+  assert.deepEqual(await r.list('codex', A), [], 'Codex keeps its own (codex-prompt-history.js)');
+  await r.flush();
+  assert.deepEqual([...memo.m.keys()].sort(), [R.KEYS.claude, R.KEYS.opencode].sort());
+  assert.equal(R.KEYS.claude, 'agentTower.chat.claudePromptHistory');
+  assert.equal(R.KEYS.opencode, 'agentTower.chat.openCodePromptHistory');
+  assert.notEqual(R.KEYS.claude, codex.KEY);
+});
+
+test('a message sent again moves to the latest place, and at most MAX of a kind are kept, SHOWN given to a page', async () => {
+  let list = [];
+  for (const t of ['one', 'two', 'one', '  ', 'three']) list = R.withEntry('opencode', list, t);
+  assert.deepEqual(list, ['two', 'one', 'three']);
+  let c = [];
+  for (const [t, f] of [['same', A], ['same', B], ['same', A]]) c = R.withEntry('claude', c, { text: t, folder: f });
+  assert.deepEqual(c, [{ text: 'same', folder: B }, { text: 'same', folder: A }], 'the same words in another folder are another entry');
+  let many = [];
+  for (let n = 0; n < R.MAX.opencode + 7; n++) many = R.withEntry('opencode', many, `m${n}`);
+  assert.deepEqual([many.length, many[0]], [R.MAX.opencode, 'm7']);
+  const memo = memoOf({ [R.KEYS.claude]: Array.from({ length: 150 }, (_, n) => ({ text: `c${n}`, folder: A })) });
+  const shown = await R.createPromptRecall({ memo, file: '' }).list('claude', A);
+  assert.deepEqual([shown.length, shown[0], shown[shown.length - 1]], [R.SHOWN, 'c50', 'c149']);
+  assert.deepEqual(R.MAX, { claude: 200, opencode: 100 });
+});
+
+test('only what the user typed is kept: not a message another conversation or a supervisor sent, a wake-up\'s or one the extension added', async () => {
+  const memo = memoOf();
+  const r = R.createPromptRecall({ memo, file: '', timers: timersOf() });
+  const sent = [
+    { type: 'userMessage', text: 'typed by hand', at: 1 },
+    { type: 'userMessage', text: 'added', at: 1, synthetic: true },
+    { type: 'userMessage', text: 'from another', at: 1, sender: { sessionId: 'x' } },
+    { type: 'userMessage', text: '[Wake-up set in this conversation: every hour]\nlook again', at: 1 },
+    { type: 'userMessage', text: `${supervisorLine.firstLine({ title: 'Lead', key: 'claude-code:11111111-2222-4333-8444-555555555555' })}\nRun the tests.`, at: 1 },
+    { type: 'assistantText', text: 'a reply', at: 1 },
+  ];
+  for (const ev of sent) r.recordEvent('claude', ev, A);
+  assert.deepEqual(await r.list('claude', A), ['typed by hand']);
+  assert.equal(R.ownWords({ type: 'userMessage', text: 'typed by hand', at: 1 }), 'typed by hand');
+  assert.equal(R.ownWords({ type: 'userMessage', text: '[Wake-up set in this conversation: every hour]\nlook again', at: 1 }), '');
+});
+
+test('the global state is written once for twenty messages sent in a row, after FLUSH_MS, with what another window wrote meanwhile kept', async () => {
+  const memo = memoOf();
+  const timers = timersOf();
+  const r = R.createPromptRecall({ memo, file: '', timers });
+  for (let n = 1; n <= 20; n++) r.record('claude', `message ${n}`, A);
+  assert.equal(memo.updates, 0, 'nothing is written as the messages come');
+  assert.equal(timers.set.length, 1, 'one timer for them all');
+  assert.equal(timers.set[0].ms, R.FLUSH_MS);
+  assert.equal((await r.list('claude', A)).length, 20, 'this window has them before they are written');
+  memo.m.set(R.KEYS.claude, [{ text: 'from another window', folder: A }]);
+  timers.run();
+  await new Promise((res) => setImmediate(res));
+  assert.equal(memo.updates, 1, 'twenty messages, one write');
+  assert.equal(r.writes(), 1);
+  assert.deepEqual(memo.m.get(R.KEYS.claude).map((e) => e.text), ['from another window', ...Array.from({ length: 20 }, (_, n) => `message ${n + 1}`)]);
+  await r.flush();
+  assert.equal(memo.updates, 1, 'nothing new, no write');
+  r.record('claude', 'message 1', A);
+  await r.flush();
+  assert.equal(memo.updates, 2, 'flush() writes what came since, as the window closes');
+  assert.equal(memo.m.get(R.KEYS.claude).slice(-1)[0].text, 'message 1');
+  /* Codex's list, for comparison, writes as each message comes (codex-prompt-history.js). */
+  const cm = memoOf();
+  const cx = codex.createPromptHistory({ memo: cm });
+  for (let n = 1; n <= 20; n++) cx.record(`message ${n}`);
+  await new Promise((res) => setImmediate(res));
+  assert.equal(cm.updates, 20);
+});
+
+test("an OpenCode page also gets the prompts of OpenCode's own prompt history, before the ones typed here, read when it asks and again only once the file changed", async () => {
+  const dir = tmp();
+  const file = path.join(dir, 'prompt-history.jsonl');
+  const line = (o) => JSON.stringify({ files: [], agents: [], skills: [], pasted: [], ...o });
+  fs.writeFileSync(file, [
+    line({ text: 'old in the terminal' }),
+    line({ text: 'ls -la', mode: 'shell' }),
+    line({ text: 'look at [Pasted ~3 lines] please', pasted: [{ text: 'a\nb\nc', source: { start: 8, end: 25, text: '[Pasted ~3 lines]' } }] }),
+    'not json',
+    JSON.stringify({ input: 'an older shape' }),
+    line({ text: 'Add a test' }),
+  ].join('\n') + '\n');
+  const memo = memoOf();
+  const r = R.createPromptRecall({ memo, file, timers: timersOf() });
+  r.record('opencode', 'Add a test', A);
+  r.record('opencode', 'typed here', A);
+  const reads = [];
+  const open = fs.promises.open;
+  fs.promises.open = (...a) => { reads.push(a[0]); return open.apply(fs.promises, a); };
+  try {
+    assert.deepEqual(await r.list('opencode', A), ['old in the terminal', 'look at a\nb\nc please', 'Add a test', 'typed here'],
+      'its terminal\'s shell commands left out, pasted blocks put back, the same text once');
+    await r.list('opencode', B);
+    assert.equal(reads.length, 1, 'read once while it is the same');
+    fs.appendFileSync(file, line({ text: 'newer in the terminal' }) + '\n');
+    assert.deepEqual(await r.list('opencode', A), ['old in the terminal', 'look at a\nb\nc please', 'newer in the terminal', 'Add a test', 'typed here']);
+    assert.equal(reads.length, 2);
+    await r.list('claude', A);
+    assert.equal(reads.length, 2, 'a Claude Code page does not read it');
+  } finally { fs.promises.open = open; }
+});
+
+test("of a big prompt history only its end is read, and only its last OPENCODE_KEPT prompts count, as OpenCode keeps", async () => {
+  const dir = tmp();
+  const file = path.join(dir, 'prompt-history.jsonl');
+  const pad = 'x'.repeat(4000);
+  const lines = [];
+  for (let n = 0; n < 200; n++) lines.push(JSON.stringify({ text: `p${n} ${pad}`, files: [], agents: [], pasted: [] }));
+  fs.writeFileSync(file, lines.join('\n') + '\n');
+  assert.ok(fs.statSync(file).size > R.TAIL);
+  const got = await R.createPromptRecall({ memo: memoOf(), file }).list('opencode', A);
+  assert.equal(got.length, R.OPENCODE_KEPT);
+  assert.equal(got[got.length - 1].split(' ')[0], 'p199');
+  assert.equal(got[0].split(' ')[0], `p${200 - R.OPENCODE_KEPT}`);
+  assert.deepEqual(await R.createPromptRecall({ memo: memoOf(), file: path.join(dir, 'none.jsonl') }).list('opencode', A), [], 'no file, no prompts');
+});
+
+test("OpenCode's prompt history is in its state folder: XDG_STATE_HOME, else ~/.local/state", () => {
+  assert.equal(R.openCodeFile({ XDG_STATE_HOME: '/s' }), path.join('/s', 'opencode', 'prompt-history.jsonl'));
+  assert.equal(R.openCodeFile({ HOME: '/h' }), path.join('/h', '.local', 'state', 'opencode', 'prompt-history.jsonl'));
+});
+
+test('the window records a Claude Code and an OpenCode conversation\'s typed messages, gives their pages the list and writes what is left as it closes', () => {
+  const index = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
+  assert.match(index, /if \(\['claude', 'opencode'\]\.includes\(inner\.engine \|\| 'opencode'\)\) \{ const kind = inner\.engine \|\| 'opencode'; conv\.on\(\(ev\) => recall\.recordEvent\(kind, ev, conv\.cwd\)\); \}/);
+  assert.match(index, /promptHistory: \['claude', 'opencode'\]\.includes\(conv\.engine \|\| 'opencode'\) \? \(\) => recall\.list\(conv\.engine \|\| 'opencode', conv\.cwd\) : undefined,/);
+  assert.match(index, /const kept = recall \? recall\.flush\(\)\.catch\(\(\) => \{\}\) : Promise\.resolve\(\);/);
+  assert.match(index, /return Promise\.all\(\[kept, backend\.dispose\(\)\]\)/);
+});

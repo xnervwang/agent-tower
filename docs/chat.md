@@ -134,7 +134,7 @@ When **New Conversation** starts OpenCode, **Chats** shows the three most recent
 
 ### Typing a message
 
-Type a message in the message box and press Enter to send it; if `agentTower.chat.useCtrlEnterToSend` is on, press Ctrl+Enter (Cmd+Enter on macOS) to send it and Enter to start a new line. Press Up or Down in an empty message box to recall messages you sent in this conversation. If you edit one and send it, it appears as a new message. Press Shift+Tab in the message box to move to the next permission mode in Claude Code or OpenCode, or to the next approval mode in Codex.
+Type a message in the message box and press Enter to send it; if `agentTower.chat.useCtrlEnterToSend` is on, press Ctrl+Enter (Cmd+Enter on macOS) to send it and Enter to start a new line. Press Up or Down in an empty message box to recall messages you sent in this conversation. If you edit one and send it, it appears as a new message. In a Claude Code or OpenCode conversation, Up then goes on to the messages you sent in other conversations of the same kind, the latest first, as each program's terminal UI does, and a new conversation starts with those: for Claude Code, the ones sent in the same folder; for OpenCode, the ones sent in any folder and the prompts you typed in OpenCode's own terminal UI. Press Shift+Tab in the message box to move to the next permission mode in Claude Code or OpenCode, or to the next approval mode in Codex.
 
 You can always start a new line with Shift+Enter or Alt+Enter (Option+Enter on macOS). In Claude Code and OpenCode conversations, Ctrl+J starts a new line when `agentTower.chat.ctrlJInsertsNewline` is on.
 

@@ -3979,6 +3979,8 @@ async function main() {
     if (!real && step('supervisor-model')) await require('./lib/supervisor-model').run({ page, call, ext, check, shot, until, sleep, frameWith });
     if (!real && step('palette')) await require('./lib/palette').run({ page, call, ext, check, shot, until, sleep, frameWith });
     if (!real && step('diff-answers')) await require('./lib/diff-answers').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
+    /* Review changes in an OpenCode conversation's header, read only when clicked (lib/oc-review-changes.js). */
+    if (!real && step('oc-review-changes')) await require('./lib/oc-review-changes').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('old-links')) await withStandIns(() => require('./lib/old-links').run({ page, call, check, shot, until, sleep, frameWith, home: p.agentHome, closeChat }));
     if (!real && step('agent-host')) await require('./lib/agent-host').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatUris, front, second });
     /* The block each agent's chat page shows while its conversation opens, in a tab, in the sidebar and after a reload
@@ -5202,6 +5204,9 @@ async function main() {
        three seconds to have the page draw it, the stand-in claude program slow to start, and words the box lost just
        before Enter are typed again and go once; the same words sent twice show twice (lib/claude-send-once.js). */
     if (!real && step('claude-send-once')) await require('./lib/claude-send-once').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* Up in a new Claude Code or OpenCode conversation brings back what was typed in another of its kind (lib/up-history.js). */
+    if (!real && step('claude-up-history')) await require('./lib/up-history').run({ page, call, check, shot, until, sleep, folder: p.folder, root }, 'claude');
+    if (!real && step('opencode-up-history')) await require('./lib/up-history').run({ page, call, check, shot, until, sleep, folder: p.folder, root }, 'opencode');
     /* The ring round the request card's box for other words and the question card's box for an answer of one's own
        while the focus is in them: the edge in the focus colour inside a 2px ring of it in both high contrast themes,
        the page's accent 1px in a dark and a light one, on the stand-in claude program, and an OpenCode page's request

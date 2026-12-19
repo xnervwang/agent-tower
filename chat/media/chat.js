@@ -3429,12 +3429,48 @@
     return userEntries.filter((u) => u.item && !u.item.sender && !u.item.supervisor && !u.item.wakeup && !u.item.synthetic)
       .map((u) => String(u.item.text || '')).concat(unsentTexts).filter((t) => t.trim()).slice(-200);
   }
+  /* On a Claude Code or OpenCode page, the messages typed in its kind's other conversations, which Up goes on to after
+     the conversation's own, as the claude and opencode programs' terminal UIs do (media/prompt-recall.js); asked for the
+     first time Up goes past the oldest message there is. */
+  const PR = (AGENT === 'Claude Code' || AGENT === 'OpenCode') && window.PromptRecall ? window.PromptRecall.create({ post: (m) => api.postMessage(m) }) : null;
+  /* Whether this page has slash command `name`: one of the agent's or the page's own (slashCommands). */
+  const slashKnown = (name) => {
+    const n = String(name || '').toLowerCase();
+    const named = (c) => !!c && typeof c.name === 'string' && (c.name.toLowerCase() === n || (Array.isArray(c.aliases) && c.aliases.some((a) => String(a).toLowerCase() === n)));
+    return commands.some(named) || hostCommands.some(named) || pageCommands().some(named);
+  };
   /* What Up and Down go through: a Codex conversation with no message of its own yet has the messages sent in any
-     Codex conversation before its own, as Codex's new chat page does (CH.prompts). */
+     Codex conversation before its own, as Codex's new chat page does (CH.prompts); a Claude Code or OpenCode
+     conversation has its kind's other conversations' messages before its own (PR). */
   function sentTexts() {
+    if (PR) return window.PromptRecall.history(ownTexts(), PR.list() || [], slashKnown);
     const none = !userEntries.some((u) => u.item && !u.item.sender && !u.item.supervisor && !u.item.wakeup && !u.item.synthetic);
     const before = none && AGENT === 'Codex' && CH && typeof CH.prompts === 'function' ? CH.prompts() : [];
     return before.length ? [...before, ...ownTexts()].slice(-200) : ownTexts();
+  }
+  /* Up (dir -1) or Down (1) in the message box through the messages sent before (C.historyStep); whether it brought one
+     back or the words typed before. */
+  function recallStep(dir) {
+    const history = sentTexts();
+    const step = C.historyStep({ history, at: recall.at < 0 ? history.length : recall.at, text: input.value, caret: input.selectionStart, dir, draft: recall.draft });
+    if (!step) return false;
+    if (recall.at < 0 || recall.at >= history.length) recall.draft = '';
+    recall.at = step.at;
+    input.value = step.text;
+    /* A Claude Code page puts the caret at the end of a message brought back, and its box at the bottom, as the
+       Claude Code panel's new look does, so that one Down empties the box again. */
+    const end = dir < 0 && AGENT !== 'Claude Code' ? 0 : step.text.length;
+    input.setSelectionRange(end, end);
+    input.dispatchEvent(new Event('input'));
+    if (AGENT === 'Claude Code') input.scrollTop = input.scrollHeight;
+    return true;
+  }
+  /* Whether Up would bring back an older message than any there is: the box is empty, or shows the oldest one brought
+     back with the caret on its first line. */
+  function recallGoesOn() {
+    const t = input.value;
+    if (t.slice(0, input.selectionStart).includes('\n')) return false;
+    return !t || (recall.at === 0 && sentTexts()[0] === t);
   }
   let attSeq = 0;
   /* The Pasted text cards Undo can take off (C.pasteMarks), each card's id mapped to the box's text right after its
@@ -3526,6 +3562,8 @@
   /* Codex's sign-in page, shown over a new Codex conversation's page in a tab while Codex wants a sign-in, as Codex's
      own page in a tab shows it (codex-signin.js; the host's part is src/host/codex-cmds.js page()). */
   const CSI = AGENT === 'Codex' && window.CodexSignIn ? window.CodexSignIn.create({ api }) : null;
+  /* An OpenCode page's Review changes in its header (opencode-changes.js). */
+  const OCC = AGENT === 'OpenCode' && window.OpenCodeChanges ? window.OpenCodeChanges.create({ api, el, tools: $('tools'), spacer: $('tools').querySelector('.spacer') }) : null;
   /* A Claude Code page's session changes, prompt cache clock, Status, Sandbox and Plugins dialogs and auto
      mode cards (claude-extras.js). */
   const CL = AGENT === 'Claude Code' && window.ClaudeExtras ? window.ClaudeExtras.create({ api, el, icon, tools: $('tools'), spacer: $('tools').querySelector('.spacer'),
@@ -18314,19 +18352,20 @@
     /* Up and Down in an empty box bring back the messages sent before (C.historyStep). */
     if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !composing && !(menu && menu.items.length)
       && input.selectionStart === input.selectionEnd) {
-      const history = sentTexts();
-      const step = C.historyStep({ history, at: recall.at < 0 ? history.length : recall.at, text: input.value, caret: input.selectionStart, dir: e.key === 'ArrowUp' ? -1 : 1, draft: recall.draft });
-      if (step) {
+      if (recallStep(e.key === 'ArrowUp' ? -1 : 1)) {
         e.preventDefault();
-        if (recall.at < 0 || recall.at >= history.length) recall.draft = '';
-        recall.at = step.at;
-        input.value = step.text;
-        /* A Claude Code page puts the caret at the end of a message brought back, and its box at the bottom, as the
-           Claude Code panel's new look does, so that one Down empties the box again. */
-        const end = e.key === 'ArrowUp' && AGENT !== 'Claude Code' ? 0 : step.text.length;
-        input.setSelectionRange(end, end);
-        input.dispatchEvent(new Event('input'));
-        if (AGENT === 'Claude Code') input.scrollTop = input.scrollHeight;
+        return;
+      }
+      /* Up past the oldest message on a Claude Code or OpenCode page before its kind's other conversations' messages
+         have come: they are asked for, and this Up is taken once they come if the box is still as it was. */
+      if (e.key === 'ArrowUp' && PR && !PR.list() && recallGoesOn()) {
+        e.preventDefault();
+        const was = { text: input.value, at: recall.at, count: sentTexts().length };
+        PR.ask(() => {
+          if (input.value !== was.text || recall.at !== was.at || document.activeElement !== input) return;
+          if (recall.at >= 0) recall.at += sentTexts().length - was.count;
+          recallStep(-1);
+        });
         return;
       }
     }
@@ -19246,6 +19285,7 @@
     if (PM && m.type === 'claudeAuto') PM.onAuto(m);
     if (CR && CR.handles(m.type)) { CR.onMessage(m); return; }
     if (CL && CL.handles(m.type)) { CL.onMessage(m); return; }
+    if (OCC && OCC.handles(m.type)) { OCC.onMessage(m); return; }
     if (BN && BN.handles(m.type)) { BN.onMessage(m); return; }
     if (EX && EX.handles(m.type)) { EX.onMessage(m); return; }
     if (SX && SX.handles(m.type)) { SX.onMessage(m); return; }
@@ -19545,6 +19585,8 @@
       acting.delete(String(m.key || ''));
       if (goalBar && m.key === 'goal') goalBar.done();
       if (agentMap) drawMap();
+    } else if (m.type === 'promptHistory') {
+      if (PR) PR.take(m);
     } else if (m.type === 'commands') {
       commands = Array.isArray(m.commands) ? m.commands : [];
       hostCommands = Array.isArray(m.page) ? m.page.filter((c) => c && typeof c.name === 'string') : [];

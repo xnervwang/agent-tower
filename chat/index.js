@@ -76,6 +76,7 @@ const { folderTest } = require('../src/folders');
 const { codexSettings, onDidChangeSettings: onDidChangeCodexSettings } = require('./src/host/codex-settings');
 const { codexContextMeter } = require('./src/host/codex-settings-panel');
 const { createPromptHistory, typed: typedPrompt } = require('./src/host/codex-prompt-history');
+const { createPromptRecall } = require('./src/host/prompt-recall');
 const { claudeSettings, onDidChangeSettings: onDidChangeClaudeSettings, noteChoice: noteClaudeChoice, MEMO: CLAUDE_MEMO } = require('./src/host/claude-settings');
 const { createSignIn } = require('./src/host/sign-in');
 const { createClaudeTerminal } = require('./src/host/claude-terminal');
@@ -621,6 +622,9 @@ function start(context, log, gate, channel, core) {
   const unseenRecord = createUnseenRecord({ memo: context.workspaceState });
   let manager = null;
   const codexPrompts = createPromptHistory({ memo: context.globalState });
+  /* The messages typed in Claude Code and OpenCode conversations, for Up on a page of the same kind
+     (src/host/prompt-recall.js); what it has not written yet is written as the window closes (deactivate). */
+  const recall = createPromptRecall({ memo: context.globalState });
   /* What each conversation's opening is waiting for, which the log names when a tab's conversation is slow to open
      (src/host/chat-editor.js slowOpen); left as it was by an opening that failed, until the next one. */
   const openingStages = new Map();
@@ -717,6 +721,9 @@ function start(context, log, gate, channel, core) {
       /* What the user types in a Codex conversation, the first message of one that waited for it among them, for Up on
          a new Codex conversation's page (src/host/codex-prompt-history.js). */
       if ((inner.engine || 'opencode') === 'codex') conv.on((ev) => { if (typedPrompt(ev)) codexPrompts.record(ev.text); });
+      /* What the user types in a Claude Code or OpenCode conversation, for Up on a page of the same kind
+         (src/host/prompt-recall.js). */
+      if (['claude', 'opencode'].includes(inner.engine || 'opencode')) { const kind = inner.engine || 'opencode'; conv.on((ev) => recall.recordEvent(kind, ev, conv.cwd)); }
       /* The messages it gets, and its background work with the Bash calls that may stop it, for the supervisors this
          window carries out (src/supervisors/window-events.js). */
       {
@@ -1174,6 +1181,10 @@ function start(context, log, gate, channel, core) {
        runs (src/host/opencode-store.js); the first three on OpenCode 2, which reads them in a private server. */
     const ocStore = (conv.engine || 'opencode') === 'opencode' ? require('./src/host/opencode-store').createOpenCodeStore({ vscode, backend, cwd: () => instructionsFolder(),
       twoHere: () => backend.canRename(entry.id) === true, log, fail, note: (text) => chat.post({ type: 'note', text }) }) : null;
+    /* An OpenCode page's Review changes, read only when the user opens them (src/host/opencode-changes.js). */
+    const ocChanges = (conv.engine || 'opencode') === 'opencode' ? require('./src/host/opencode-changes').createOpenCodeChanges({ vscode, conversation: conv, id: entry.id,
+      post: (m) => chat.post(m), title: () => chat.state.title, hasTurns: () => chat.hasRows(), log }) : null;
+    if (ocChanges) panel.onDidDispose(() => ocChanges.dispose());
     /* An OpenCode page's Recent models: the model and effort picked on it, kept for every OpenCode conversation. */
     const ocRecent = (conv.engine || 'opencode') === 'opencode' ? createRecentPicks({ memo, conversation: conv, post: (m) => chat.post(m), log }) : null;
     /* What the page is given once it is made (adopt or replay, below): another page's view of the conversation, else its
@@ -1360,6 +1371,9 @@ function start(context, log, gate, channel, core) {
       ideContext,
       codexComposer: cxComposer || undefined,
       claudeExtras: clExtras || undefined,
+      /* What Up goes through after the conversation's own messages on a Claude Code or OpenCode page. */
+      promptHistory: ['claude', 'opencode'].includes(conv.engine || 'opencode') ? () => recall.list(conv.engine || 'opencode', conv.cwd) : undefined,
+      ocChanges: ocChanges || undefined,
       recentPicks: ocRecent || undefined,
       sessionExport: ocExport || undefined,
       detached: codex ? codex.detached : detaching.supported() ? () => detachedOf(entry.id) : undefined,
@@ -4389,7 +4403,7 @@ function start(context, log, gate, channel, core) {
   subs.push(require('./src/host/claude-python').reportPythonEnvironments({ vscode, engine: () => backend.engine('claude'), section: brand.prefix, log }));
   /* The chat pages draw auto mode's Continue / Stop card: the Claude Code engine is told so, for the programs it starts. */
   subs.push(require('./src/host/claude-extras').announceDialogs({ engine: () => backend.engine('claude'), log }));
-  running = { manager, backend, registration: null, sourcesOff };
+  running = { manager, backend, registration: null, sourcesOff, recall };
   log(`activated ${context.extension ? context.extension.packageJSON.version : ''}`.trim());
   if (process.env.AGENT_TOWER_CHAT_TEST_CONTROL) {
     return { agentTower, registered, conversations: () => manager.list(), sessions: () => backend.listSessions().then((rows) => rows.map((r) => { const here = manager.snapshot(r.id); return { ...r, title: (here && here.title) || r.title }; })), isChild: (id) => backend.isChild(id),
@@ -4529,13 +4543,15 @@ function start(context, log, gate, channel, core) {
    one that runs no turn but has work going, such as a subagent in the background. */
 function deactivate() {
   if (!running) return undefined;
-  const { manager, backend, registration } = running;
+  const { manager, backend, registration, recall } = running;
   running = null;
+  /* The messages typed since the last write of the global state (src/host/prompt-recall.js). */
+  const kept = recall ? recall.flush().catch(() => {}) : Promise.resolve();
   /* In the conversation host they go on, and the next window shows them again. */
   const abort = backend.usesHost ? false : (id) => { try { return backend.engineOf(id) !== 'claude'; } catch (_) { return true; } };
   try { manager.disposeAll({ abort }); } catch (_) { /* the window is going anyway */ }
   try { if (registration) registration.dispose(); } catch (_) { /* Agent Tower is going too */ }
-  return backend.dispose();
+  return Promise.all([kept, backend.dispose()]).then(() => undefined);
 }
 
 module.exports = { activate, deactivate };

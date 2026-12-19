@@ -379,6 +379,8 @@ const STYLES = Object.freeze([
   /* The header of a Claude Code conversation in a tab, after chat.css and claude-row-look.css, whose rules for the
      header it replaces there. */
   ['media', 'claude-page-head.css'],
+  /* An OpenCode page's Review changes in that header, after claude-page-head.css, whose button it draws. */
+  ['media', 'opencode-changes.css'],
   /* The time line of a Claude Code reply's row and of a call's, after chat.css, whose rules for those lines it
      replaces there. */
   ['media', 'claude-time-line.css'],
@@ -572,6 +574,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'focus-view.js'],
   /* The one-line summary that a message not in the user's own words folds to (window.LineMsg), before chat.js. */
   ['media', 'line-msg.js'],
+  /* What Up goes through on a Claude Code or OpenCode page after the conversation's own messages, which chat.js reads as
+     window.PromptRecall. */
+  ['media', 'prompt-recall.js'],
   ['media', 'slash-match.js'],
   ['media', 'claude-request-card.js'],
   ['media', 'claude-name-breaks.js'],
@@ -742,6 +747,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'codex-turn.js'],
   ['media', 'asks.js'],
   ['media', 'plan-notes.js'],
+  /* An OpenCode page's Review changes, before chat.js, which makes it as window.OpenCodeChanges. */
+  ['media', 'opencode-changes.js'],
   ['media', 'chat.js'],
   ['rows', 'session-row.js'],
   ['media', 'history-list.js'],
