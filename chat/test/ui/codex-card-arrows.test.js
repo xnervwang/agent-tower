@@ -195,5 +195,5 @@ test('chat.js wires the card\'s arrows on a Codex page, lets them handle Left an
 test("Enter on one of a Codex question card's buttons presses that button, as on Codex's card; other pages keep their existing rule", () => {
   const block = PAGE.slice(PAGE.indexOf("const can = ask && (ask.ccTabs ? !ask.submit.disabled : !!ask.form.querySelector('input:checked'));"));
   assert.match(block, /^[^\n]*\n(?:\s*\/\*[\s\S]*?\*\/\n)\s*if \(AGENT === 'Codex' && !!ask && !!at && at\.tagName === 'BUTTON' && ask\.el\.contains\(at\)\) return;\n(?:\s*\/\*[\s\S]*?\*\/\n)\s*const ownButton = AGENT !== 'Codex' && !!ask && !!at && at\.tagName === 'BUTTON' && at !== ask\.submit;/,
-    'before the card answers: left without preventDefault, so that the button presses itself');
+    'checked before the card answers, and without preventDefault, so that the browser presses the button');
 });
