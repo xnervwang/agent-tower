@@ -249,6 +249,7 @@ const RELAUNCH_SETTLE_MS = 5000;
 const { versionOf, startFailure } = require('./program');
 const { userSetting } = require('./choices');
 const { createMapper, permissionOf, grantOffer, grantOf, commandsOf, errorOf, userText, syntheticOrigin, selectionSaid, PROVIDER, PLAN_TOOL, planOf } = require('./mapper');
+const notes = require('./program-notes');
 const { withFileChange } = require('./edit-preview');
 const { createJobs } = require('./background');
 const { stopWork } = require('./stop');
@@ -264,6 +265,9 @@ const { createLeftTurn } = require('./left-turn');
 const { programLayers, lookup, methodOfAccount } = require('./account');
 
 const INIT_TIMEOUT_MS = 60000;
+/* How long, at most, the time the program has to answer initialize stops counting while it says it runs its sign-in
+   command, as Claude Code's extension lets it (program-notes.js createStartClock()). */
+const SIGN_IN_GRACE_MS = 600000;
 /* The variable that has the program make prompt suggestions where it makes none by default. */
 const SUGGESTION_VAR = 'CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION';
 /* The variables with which the program uses a third-party provider, as Claude Code's extension lists them. */
@@ -828,12 +832,69 @@ function createConversation(opts) {
   /* The model the running program says it runs on in place of the one it was started with or switched to, which the
      organization's settings refused; '' while it runs the one it was given. */
   let ranOn = '';
+  /* The model the conversation had before the last pick made here or by a /model message, which a pick the program undid
+     (its model-pick-undone notice) goes back to ('' for the one the settings start it with); null with no pick to undo.
+     And how many picks are on their way, while which a pick undone is not gone back from, as Claude Code's panel does. */
+  let undoTo = null;
+  let picking = 0;
+  /* The program's sign-in command as the page was last told of it (authStatus()), and the clock of its answer to
+     initialize while it starts. */
+  let signIn = notes.NO_AUTH;
+  let startClock = null;
+  /* Fast mode turned off for want of usage credits, as Claude Code's panel follows it: whether that is under way or done
+     (`pending`, until fast mode is on again), whether its notification and the one of a failure were shown, and whether
+     the program has said its fast mode is off since. */
+  const fastOff = { pending: false, noticeShown: false, failureShown: false, offSeen: false };
   const ranOnNow = (m) => {
     const next = typeof m === 'string' ? m.trim() : '';
     if (!next || next === ranOn) return;
     ranOn = next;
     mapper.switchedTo(next);
     emit({ type: 'options', options: conv.options() });
+  };
+  /*
+   * What Claude Code's panel does with a notice of the program's queue (program-notes.js noticeOf()), then the
+   * notification it shows, as a `notify` event { level, text, id }: a model pick the program undid goes back to the
+   * model before it, unless another pick is on its way, and the applied model is read again; fast mode refused for want
+   * of usage credits is turned off in the user settings and in the program, once until fast mode is on again, saying
+   * whether that worked; a change of the hybrid connection is only said.
+   */
+  const actOnNotice = (n) => {
+    const say = (level, text) => { if (text) emit({ type: 'notify', level, text, id: n.id || `${n.key}:${now()}` }); };
+    if (n.key === notes.NOTICE_KEYS.pickUndone) {
+      if (!picking) { model = undoTo === null ? '' : undoTo; undoTo = null; ranOn = ''; mapper.switchedTo(model); }
+      readApplied().then(() => { readWindow(); emit({ type: 'options', options: conv.options() }); });
+      say('error', n.text);
+    } else if (n.key === notes.NOTICE_KEYS.fastOff) {
+      if (fastOff.pending) return;
+      fastOff.pending = true;
+      const p = proto;
+      Promise.resolve().then(() => {
+        notes.writeFastModeOff(sessions.homeOf(here()));
+        if (!p || p.closed) throw new Error('Claude Code is not running.');
+        return p.request('apply_flag_settings', { settings: { fastMode: false } }, { timeout: SETTINGS_WAIT_MS });
+      }).then(() => {
+        fastOff.failureShown = false;
+        if (fastState === 'off') fastOff.offSeen = true;
+        if (fastOff.noticeShown) return;
+        fastOff.noticeShown = true;
+        say('error', notes.fastOffWords(n.text));
+      }, (e) => {
+        fastOff.pending = false;
+        try { if (ctx.log) ctx.log(`fast mode could not be turned off: ${(e && e.message) || e}`); } catch (_) { /* not logged */ }
+        if (fastOff.failureShown) return;
+        fastOff.failureShown = true;
+        say('error', notes.FAST_STILL_ON);
+      });
+    } else if (n.key === notes.NOTICE_KEYS.hybrid) say('warning', notes.hybridWords(n.text));
+  };
+  /* Fast mode on again after it was turned off for want of credits: the next refusal turns it off again and says so. */
+  const noteFastBackOn = (msg) => {
+    const told = msg && ((msg.type === 'system' && msg.subtype === 'init') || (msg.type === 'result' && typeof msg.fast_mode_state === 'string'));
+    if (!told) return;
+    const st = msg.type === 'system' ? (typeof msg.fast_mode_state === 'string' && msg.fast_mode_state ? msg.fast_mode_state : 'off') : msg.fast_mode_state;
+    if (st === 'off' && (fastOff.noticeShown || fastOff.failureShown)) fastOff.offSeen = true;
+    else if (st === 'on' && fastOff.offSeen) Object.assign(fastOff, { pending: false, noticeShown: false, failureShown: false, offSeen: false });
   };
   /* The `/model` message whose turn runs, for the model it leaves, and the name it was given, as the program's line on
      it says. */
@@ -1122,6 +1183,16 @@ function createConversation(opts) {
     if (ev.type === 'background' || ev.type === 'pending') watchJobs();
     /* The permission mode the program says it runs in (mapper.js): the mode option follows it. */
     if (ev.type === 'permissionMode') { modeSeen(ev.mode); return; }
+    /* The program's sign-in command, kept for a page that opens while it runs (authStatus()). */
+    if (ev.type === 'authStatus') { const { type, ...st } = ev; signIn = st; }
+    /* A refusal the program ran again on a fallback model: the conversation runs on that model from now on, but for a
+       subagent's or a side question's answer (scope 'local'), which leaves the session's model as it was. */
+    if (ev.type === 'refusalFallback' && !replaying && !muted && ev.scope !== 'local') ranOnNow(ev.fallbackModel);
+    /* The band's words name the models as the program's list names them. */
+    if (ev.type === 'refusalFallback') ev.words = notes.refusalWords(ev, info && Array.isArray(info.models) ? info.models : []);
+    /* A notice of the program's queue that Claude Code's panel acts on: what it does, then the notification it shows
+       (`notify`). */
+    if (ev.type === 'programNotice') { if (!replaying && !muted) actOnNotice(ev); return; }
     /* What the program tells the user (`notice`, mapper.js) goes to the log, and its line, when it has one, to the page. */
     if (ev.type === 'notice') {
       try { if (ctx.log && !muted) ctx.log(`Claude Code: ${ev.text}`); } catch (_) { /* not logged */ }
@@ -1323,7 +1394,7 @@ function createConversation(opts) {
       if (!next) return;
       ranOn = '';
       mapper.switchedTo(next);
-      if (next !== model) { model = next; readWindow(); emit({ type: 'options', options: conv.options() }); }
+      if (next !== model) { undoTo = model; model = next; readWindow(); emit({ type: 'options', options: conv.options() }); }
       const typed = modelTyped;
       modelTyped = '';
       try { if (typeof opts.onModelCommand === 'function') opts.onModelCommand(next, typed); } catch (_) { /* the engine's own */ }
@@ -1606,6 +1677,8 @@ function createConversation(opts) {
       onMessage: (msg) => {
         if (typeof opts.onMessage === 'function') { try { opts.onMessage(msg); } catch (_) { /* the engine's own */ } }
         hear(msg);
+        if (msg.type === 'auth_status' && startClock) startClock.signingIn(msg.isAuthenticating === true);
+        noteFastBackOn(msg);
         /* The organization's settings refused the model: the program runs on the one it names instead. */
         const refused = msg.type === 'system' && msg.subtype === 'informational' && msg.model_restriction && typeof msg.model_restriction === 'object' ? msg.model_restriction : null;
         if (refused) ranOnNow(refused.effective_model);
@@ -1773,9 +1846,16 @@ function createConversation(opts) {
       });
       watch(child);
       const hooks = wire(child);
+      /* The time the program has to answer, which stops counting while it says it runs its sign-in command. */
+      const giveUp = new AbortController();
+      const clock = notes.createStartClock({ limitMs: INIT_TIMEOUT_MS, graceMs: SIGN_IN_GRACE_MS,
+        onExpire: () => giveUp.abort(new Error('Claude Code did not answer the initialize request in time.')) });
+      startClock = clock;
+      const clockDone = () => { clock.stop(); if (startClock === clock) startClock = null; };
       proto.request('initialize', { hooks, ...(trust && trust.workspaceTrust ? { workspaceTrust: trust.workspaceTrust } : {}),
         ...suggestionFields(),
-        ...(typeof opts.initialize === 'function' ? opts.initialize() : {}) }, { timeout: INIT_TIMEOUT_MS }).then((r) => {
+        ...(typeof opts.initialize === 'function' ? opts.initialize() : {}) }, { timeout: 0, signal: giveUp.signal }).then((r) => {
+        clockDone();
         info = r || {};
         tellSuggestions();
         if (Array.isArray(info.commands)) emit({ type: 'commands', commands: commandsOf(info.commands) });
@@ -1809,6 +1889,7 @@ function createConversation(opts) {
           resolve();
         });
       }, (e) => {
+        clockDone();
         if (failed) return;
         failed = true;
         /* A program that exits at once can close its output before its error output has been read: what it said is
@@ -2304,22 +2385,29 @@ function createConversation(opts) {
   conv.setModel = async (m) => {
     const next = modelName(m);
     if (!next) return;
-    if (proto && !proto.closed) {
-      await proto.request('set_model', { model: next }).catch((e) => {
-        /* A model the organization's settings refuse: the program goes on with the one its answer names. */
-        if (e && e.code === 'restricted_by_org') ranOnNow(e.model);
-        throw new Error(e.message);
-      });
-      /* A turn the program begins before its next init, such as a scheduled prompt's, runs on this model. */
-      mapper.switchedTo(next);
-    }
-    ranOn = '';
-    model = next;
-    /* Another model may have another effort of its own, and another window. */
-    await readApplied();
-    readWindow();
-    emit({ type: 'options', options: conv.options() });
+    picking += 1;
+    try {
+      if (proto && !proto.closed) {
+        await proto.request('set_model', { model: next }).catch((e) => {
+          /* A model the organization's settings refuse: the program goes on with the one its answer names. */
+          if (e && e.code === 'restricted_by_org') ranOnNow(e.model);
+          throw new Error(e.message);
+        });
+        /* A turn the program begins before its next init, such as a scheduled prompt's, runs on this model. */
+        mapper.switchedTo(next);
+      }
+      ranOn = '';
+      if (next !== model) undoTo = model;
+      model = next;
+      /* Another model may have another effort of its own, and another window. */
+      await readApplied();
+      readWindow();
+      emit({ type: 'options', options: conv.options() });
+    } finally { picking -= 1; }
   };
+  /* The program's sign-in command now (program-notes.js authStatusOf()): { state: 'running', output, error },
+     { state: 'failed', error, source } or { state: '' }. */
+  conv.authStatus = () => ({ ...signIn });
 
   conv.getModel = () => {
     const m = ranOn || model || mapper.state.model;

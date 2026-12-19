@@ -617,6 +617,19 @@ function activeBranch(records) {
   return out;
 }
 
+/* `records` without those a model_refusal_fallback record took back (its retracted_message_uuids): the reply the model
+   refused, which the program ran again on a fallback model, as Claude Code's panel leaves it out when it reads the
+   transcript again. A copy's record (neutralizedByFork, fork.js) takes nothing back: its uuids are the copy's own. */
+function withoutRetracted(records) {
+  const gone = new Set();
+  for (const { r } of records) {
+    if (!r || r.type !== 'system' || r.subtype !== 'model_refusal_fallback' || r.neutralizedByFork === true) continue;
+    const ids = Array.isArray(r.retracted_message_uuids) ? r.retracted_message_uuids : Array.isArray(r.retractedMessageUuids) ? r.retractedMessageUuids : [];
+    for (const id of ids) if (typeof id === 'string' && id) gone.add(id);
+  }
+  return gone.size ? records.filter((x) => !(x.r && typeof x.r.uuid === 'string' && gone.has(x.r.uuid))) : records;
+}
+
 /* `records` up to the one with uuid `upTo`, which is left out with everything after it, or up to and with the one with
    uuid `through`; all of them without either, or when the record is not among them. */
 function upToRecord(records, upTo, through = '') {
@@ -722,7 +735,7 @@ async function historyOf(file, { turns, before, windows = null, upTo = '', throu
       const tail = custom ? { custom, ai } : await tailTitles(fh, size);
       named = custom || tail.custom || require('./sessions').userTitleOf(file) || tail.ai || ai;
     }
-    const records = upToRecord(activeBranch(back.reverse()), upTo, through);
+    const records = upToRecord(withoutRetracted(activeBranch(back.reverse())), upTo, through);
     return await replay(file, records, { firstAt, cost, costAt, costFrom: from && typeof from.totalCostUSD === 'number' ? from.totalCostUSD : null, title: named, windows,
       carry: before === undefined, figures, onNewest, peerOf });
   } catch (_) {
@@ -971,6 +984,12 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
           ? String(r.content).replace(/<\/?local-command-stdout>/g, '').trim() : '';
         typedCommand = '';
         if (refused) { out.push({ type: 'text', delta: refused, at }); answered = true; } else localLine(localCommandOf(r.content, { command: run.command, args: run.args, form: run.form, outcome: r.commandOutcome, plugin: run.plugin, id: r.uuid, at }), offset);
+      } else if (r.subtype === 'model_refusal_fallback' && r.isSidechain !== true && typeof r.content === 'string' && r.content.trim()) {
+        /* The model refused and the program ran the turn again on a fallback model: its words, a warning line in the
+           turn, as mapper.js gives it live. */
+        flushCompaction();
+        const words = r.content.trim().slice(0, 4000);
+        out.push({ type: 'other', kind: 'localCommand', id: `refusal-fallback:${r.uuid || at}`, title: words, text: words, status: 'done', level: 'warning', at: Math.max(at, lastAt) });
       } else if (r.subtype === 'informational' && r.isSidechain !== true) {
         /* A message a hook stopped is not kept: its line is a turn of its own, as the turn begun for it ran live. */
         const ev = promptBlockedOf(r.content, r.promptSubmitEnding, { id: r.uuid, at });
@@ -1619,5 +1638,5 @@ async function recordOf(file, uuid) {
   return found;
 }
 
-module.exports = { historyOf, userMessagesOf, recordOf, lastRecordOf, effortOfRecord, replyEffortOf, activeBranch, costSoFar, originOf, shownText, imagesOf, documentsOf, baseModel, withMillionMark, restrictionOf, weightOf, pricesOf, windowOf, eachLineBack,
+module.exports = { historyOf, userMessagesOf, recordOf, lastRecordOf, effortOfRecord, replyEffortOf, activeBranch, withoutRetracted, costSoFar, originOf, shownText, imagesOf, documentsOf, baseModel, withMillionMark, restrictionOf, weightOf, pricesOf, windowOf, eachLineBack,
   TURNS, WHOLE_MAX, READ_MAX, EARLIER_MESSAGES, EARLIER_BYTES, EARLIER_MAX, CHUNK, LINE_MAX, HEAD_KEEP, WEIGHTS };

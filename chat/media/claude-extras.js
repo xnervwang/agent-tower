@@ -5251,6 +5251,8 @@
       openRewind: () => openDialog('rewind'),
       /* The MCP servers dialog /mcp and Customize's MCP servers open. */
       openMcp: () => openDialog('status', 'mcp'),
+      /* The Account and usage dialog the usage warning's View usage opens (media/claude-banners.js). */
+      openUsage: () => openDialog('usage'),
     };
   }
 

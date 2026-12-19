@@ -764,4 +764,4 @@ function execRun(command, args, { cwd, env, timeout }) {
 module.exports = { statusOf, mcpOf, settingsErrorsOf, skillsOf, sandboxOf, sandboxDialogOf, sandboxEditsOf, sandboxEditOf, sandboxRefusal, sandboxShows, skillHandlesOf, skillLockOf, runEdit, readUntil, settled,
   autoModeOf, modelRowOf, runsAuto, writeDefaultMode, dialogOf, listPlugins, detailsOf, cutOf, sourceOf, pluginServersOf, execRun, DIALOG_KINDS, FALLBACK_TEXT, ASK_MS, SANDBOX_MODES, SKILL_STATES, SOURCES, PENDING,
   UNCONFIRMED, SKILL_LOCKS, REDACTED_URL, PROGRAM_DIALOG_KINDS, SWITCHED_LINE, switchedOf, switchChoices, switchedWords, modeWords, pausedOf, modelWords, mcpFormOf, formContentOf, linkOf,
-  HELD_CHOICES, HELD_RESULTS, alwaysTargets, heldConfirmations, writeInboundAccept };
+  HELD_CHOICES, HELD_RESULTS, alwaysTargets, heldConfirmations, writeInboundAccept, servedWords, FLAGGED_WORDS };

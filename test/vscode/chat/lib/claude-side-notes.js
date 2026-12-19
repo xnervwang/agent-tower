@@ -1,0 +1,170 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * What a Claude Code conversation's program says beside the conversation, shown as Claude Code's panel shows it, for
+ * test/vscode/chat/run.js on the stand-in claude program (lib/t3-replies-common.js) with the turns of
+ * helper/stand-in-turns/claude-side-notes.js:
+ *   sign-in     the program runs its sign-in command (auth_status): a box over the message box says Authenticating…
+ *               with the command's output as it comes, and goes once the command ends; one that ends with an error
+ *               leaves "Sign-in command failed: <error>" until the model streams again
+ *   usage       a usage window near its limit (rate_limit_event): a warning banner on top of the message box with View
+ *               usage, which opens Account and usage; the dialog follows the next event's window while it is open, and
+ *               the banner goes once the window is allowed again
+ *   fallback    the model refuses and the program answers on a fallback model (model_refusal_fallback): the answer it
+ *               took back leaves the log, its words stay as a warning line, and a band over the message box says
+ *               "Switched to Sonnet 5.5" with Why?; the next message takes the band away
+ *   notices     model-pick-undone, fast-mode-overage-rejected and hybrid-connection-changed each show a VS Code
+ *               notification with the words the panel shows; a notice of another key shows none
+ */
+const common = require('./t3-replies-common');
+const { WORDS, NOTICE_WORDS } = require('../helper/stand-in-turns/claude-side-notes');
+
+const TAG = '[turn:claude-side-notes]';
+
+/* In the page: what the boxes over the message box show, and the log's words as they show (hidden rows left out). */
+function sideState() {
+  const shown = (n) => !!n && n.getClientRects().length > 0 && getComputedStyle(n).display !== 'none' && getComputedStyle(n).visibility !== 'hidden';
+  const flat = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+  const q = (sel) => document.querySelector(sel);
+  const auth = q('.cl-auth-box');
+  const banner = q('.cl-limit-banner');
+  const band = q('.cl-refusal-band');
+  const usage = q('.cl-usage-box');
+  const log = document.getElementById('log');
+  return {
+    status: document.body.dataset.status || '',
+    auth: shown(auth) ? { text: flat(auth.innerText), failed: auth.classList.contains('cl-auth-failed'), spinner: shown(auth.querySelector('.cl-auth-spin')),
+      help: !!auth.querySelector('a.cl-auth-help') } : null,
+    banner: shown(banner) ? { text: flat(banner.innerText), inForm: !!banner.closest('#composer'), buttons: [...banner.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') || flat(b.textContent)) } : null,
+    band: shown(band) ? { text: flat(band.innerText), why: (band.querySelector('.cl-refusal-why') || {}).textContent || '', expanded: (band.querySelector('.cl-refusal-why') || { getAttribute: () => '' }).getAttribute('aria-expanded') } : null,
+    usage: shown(usage) ? flat(usage.innerText) : null,
+    log: log ? flat(log.innerText) : '',
+    warningLines: [...document.querySelectorAll('#log .line-warning')].filter(shown).map((n) => flat(n.innerText)),
+  };
+}
+/* In the page: presses a button of the boxes over the message box by its words or its name. */
+function pressIn({ sel, words }) {
+  const box = document.querySelector(sel);
+  const b = box && [...box.querySelectorAll('button')].find((x) => x.textContent.trim() === words || x.getAttribute('aria-label') === words);
+  if (!b) return false;
+  b.click();
+  return true;
+}
+/* In the page: Esc, which closes a dialog. */
+function escape() {
+  const t = document.activeElement || document.body;
+  t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+}
+/* In the workbench: the words of the notifications shown. */
+function toasts() {
+  return [...document.querySelectorAll('.notifications-toasts .notification-toast')].filter((e) => e.getClientRects().length > 0)
+    .map((e) => (e.innerText || '').replace(/\s+/g, ' ').trim());
+}
+
+/* t: { page, call, check, shot, until, sleep, folder, root } */
+async function run(t) {
+  const { page, call, check, shot, until } = t;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const c = await common.open(t, 'side-notes', { CLAUDE_STAND_IN_PROFILE: 'claude-side-notes' });
+  if (!c) return;
+  const state = () => c.f.evaluate(sideState).catch(() => null);
+  const seen = (pred, ms = 20000) => until(async () => { const s = await state(); return s && pred(s) ? s : null; }, ms, 150);
+  const clearToasts = () => call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
+  const shownToasts = () => page.evaluate(toasts).catch(() => []);
+  try {
+    /* ── sign-in ── */
+    await c.send(`${TAG} auth-ok 3000`);
+    let s = await seen((x) => !!x.auth && x.auth.text.includes(WORDS.authFirst));
+    check(!!s && s.auth.text.startsWith('Authenticating\u2026') && s.auth.spinner && !s.auth.failed,
+      'while the sign-in command runs, a box over the message box says Authenticating… with a spinner and the command\'s output', s && s.auth);
+    await shot('claude-side-notes-01-signing-in', { features: ['claude-side-notes'], part: common.EDITOR,
+      expect: `A Claude Code chat tab with, over the message box, a framed box: a small spinner and "Authenticating…" in bold, under them a darker well with "${WORDS.authFirst}". Not: the words cut, the spinner missing, the box inside the message box.` });
+    s = await seen((x) => !!x.auth && x.auth.text.includes(WORDS.authSecond));
+    check(!!s && s.auth.text.includes(WORDS.authFirst), 'the box shows the output as it comes, the earlier line kept', s && s.auth);
+    s = await seen((x) => !x.auth && x.log.includes(WORDS.signedIn) && x.status === 'idle', 30000);
+    check(!!s, 'once the command ends without an error, the box goes and the reply comes', s);
+
+    await c.send(`${TAG} auth-fail 2500`);
+    s = await seen((x) => !!x.auth && x.auth.text.includes(WORDS.authError));
+    check(!!s && s.auth.help && s.auth.text.includes('Troubleshooting'), 'an error the command prints shows in the box, with Troubleshooting', s && s.auth);
+    s = await seen((x) => !!x.auth && x.auth.failed, 20000);
+    check(!!s && s.auth.text === `Sign-in command failed: ${WORDS.authFailed}`, 'once the command ends with its error, the box says "Sign-in command failed: <error>"', s && s.auth);
+    await shot('claude-side-notes-02-sign-in-failed', { features: ['claude-side-notes'], part: common.EDITOR,
+      expect: `A Claude Code chat tab with, over the message box, a red-framed line with a red error sign and "Sign-in command failed: ${WORDS.authFailed}" in red. Not: a spinner, "Authenticating…".` });
+    s = await state();
+    check(!!s && !!s.auth && s.auth.failed && s.status === 'idle', 'the failure stays once the turn is over', s && s.auth);
+    await c.send('Answer with the single word ready');
+    await c.ended('ready', 30000);
+    s = await state();
+    check(!!s && !s.auth, 'and goes once the model streams again', s && s.auth);
+
+    /* ── usage ── */
+    await c.send(`${TAG} limit 9000`);
+    s = await seen((x) => !!x.banner && x.banner.text.includes('82%'));
+    check(!!s && /^You've used 82% of your 5-hour limit \u00b7 resets (at |soon)/.test(s.banner.text) && s.banner.text.includes('View usage') && s.banner.inForm
+      && s.banner.buttons.includes('Dismiss warning'), 'a window near its limit has a warning banner on top of the message box: how much is used, when it resets, View usage and Dismiss warning', s && s.banner);
+    await shot('claude-side-notes-03-usage-warning', { features: ['claude-side-notes'], part: common.EDITOR,
+      expect: 'A Claude Code chat tab whose message box has, on top of it, a banner in a warning tint: a warning sign, "You\'ve used 82% of your 5-hour limit · resets at <time> · View usage" in bold, "View usage" underlined, and × at its right. Not: the words cut or running over ×.' });
+    await c.f.evaluate(pressIn, { sel: '.cl-limit-banner', words: 'View usage' });
+    s = await seen((x) => !!x.usage && x.usage.includes('82%'));
+    check(!!s && s.usage.includes('Session (5hr)'), 'View usage opens Account and usage, whose 5-hour bar shows the window the event gave', s && s.usage);
+    s = await seen((x) => !!x.usage && x.usage.includes('91%'), 20000);
+    check(!!s, 'while Account and usage is open, its bar follows the next event\'s window', s && s.usage);
+    await shot('claude-side-notes-04-usage-follows', { features: ['claude-side-notes'], part: common.EDITOR,
+      expect: 'The Account and usage dialog over a Claude Code chat tab, its "Session (5hr)" bar at 91% with when it resets under it.' });
+    await c.f.evaluate(escape).catch(() => {});
+    s = await seen((x) => !x.usage && !!x.banner && x.banner.text.includes('91%'), 20000);
+    check(!!s, 'the banner says the newer share too', s && s.banner);
+    await c.send(`${TAG} limit-off`);
+    s = await seen((x) => !x.banner && x.status === 'idle', 20000);
+    check(!!s, 'once the program says the window is allowed again, the banner goes', s);
+
+    /* ── fallback model ── */
+    await c.send(`${TAG} refuse 2500`);
+    s = await seen((x) => x.log.includes(WORDS.partial), 20000);
+    check(!!s, 'the first answer shows as it comes', s && s.log.slice(-300));
+    s = await seen((x) => !!x.band && x.log.includes(WORDS.fallbackReply) && x.status === 'idle', 30000);
+    check(!!s && !s.log.includes(WORDS.partial), 'the answer the program took back leaves the log', s && s.log.slice(-400));
+    check(!!s && s.warningLines.some((l) => l.includes(WORDS.fallbackSaid)), 'the program\'s words stay in the turn as a warning line', s && s.warningLines);
+    check(!!s && s.band.text.startsWith('Switched to Sonnet 5.5') && s.band.why === 'Why?' && s.band.expanded === 'false',
+      'a band over the message box says which model answers, with Why?', s && s.band);
+    await c.f.evaluate(pressIn, { sel: '.cl-refusal-band', words: 'Why?' });
+    s = await seen((x) => !!x.band && x.band.expanded === 'true');
+    check(!!s && s.band.text.includes('Opus 5.5\'s safeguards flagged this') && s.band.why === 'Hide', 'Why? opens what the band says of it, and turns into Hide', s && s.band);
+    await shot('claude-side-notes-05-fallback-band', { features: ['claude-side-notes'], part: common.EDITOR,
+      expect: `A Claude Code chat tab: in the log a warning sign and "${WORDS.fallbackSaid}", then "${WORDS.fallbackReply}"; on top of the message box a band in a quiet blue tint: an info sign, "Switched to Sonnet 5.5" in bold, "· Hide" underlined, × at the right, and under them a paragraph that begins "Opus 5.5's safeguards flagged this". Not: "${WORDS.partial}" anywhere.` });
+    await c.send('Answer with the single word after');
+    s = await seen((x) => !x.band, 10000);
+    check(!!s, 'the next message takes the band away', (await state() || {}).band);
+    await c.ended('after', 30000);
+
+    /* ── notices ── */
+    const want = { undo: NOTICE_WORDS.undo, fast: `${NOTICE_WORDS.fast}. Type /fast on in the message box to turn it back on once usage credits are available again.`,
+      hybrid: NOTICE_WORDS.hybrid.replace(/\]\(/g, '] (') };
+    for (const [what, words] of Object.entries(want)) {
+      await clearToasts();
+      await c.send(`${TAG} ${what}`);
+      const got = await until(async () => { const l = await shownToasts(); return l.some((x) => x.includes(words)) ? l : null; }, 20000, 200);
+      check(!!got, `the program's ${what} notice shows a notification with the words Claude Code's panel shows`, got || await shownToasts());
+      if (what === 'fast') {
+        await shot('claude-side-notes-06-notification', { features: ['claude-side-notes'],
+          expect: `A VS Code window with, at its bottom right, an error notification: "${words}". Not: the words cut short in the middle.` });
+      }
+    }
+    await clearToasts();
+    await c.send(`${TAG} other`);
+    await c.ended('', 20000);
+    await wait(2000);
+    const none = (await shownToasts()).filter((x) => x.includes(NOTICE_WORDS.other));
+    check(none.length === 0, 'a notice of a key the panel leaves alone shows no notification', none);
+    await clearToasts();
+    common.drewCleanly(check, await c.state(), 'what the program said beside the conversation');
+  } finally {
+    await c.close();
+  }
+}
+
+module.exports = { run, sideState, toasts, TAG };

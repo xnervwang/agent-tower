@@ -3396,6 +3396,11 @@
   /* A Claude Code page's Claude in Chrome: "+"'s Browse the web, the banner over the message box and the /chrome dialog
      (claude-chrome.js). */
   const CR = AGENT === 'Claude Code' && window.ClaudeChrome ? window.ClaudeChrome.create({ api, el, icon, dock, form, input }) : null;
+  /* A Claude Code page's box of the sign-in command the program runs, its usage warning and the band of the model that
+     answers after a refusal, over the message box (claude-banners.js). */
+  const BN = AGENT === 'Claude Code' && window.ClaudeBanners ? window.ClaudeBanners.create({ el, icon, dock, form, now: () => hostNow(),
+    render: (target, text) => renderMarkdown(target, text), openLink: (href) => api.postMessage({ type: 'openLink', href }),
+    openUsage: () => { if (CL && typeof CL.openUsage === 'function') CL.openUsage(); } }) : null;
   /* A Claude Code page's Export session dialog, from the page's rows (claude-export.js). */
   const EX = AGENT === 'Claude Code' && window.ClaudeExport ? window.ClaudeExport.create({ api, el, icon, input, items: () => ordered.map((e) => e.item), head: () => head }) : null;
   /* A Claude Code page's side question box (media/side-question.js), there while its conversation answers side questions
@@ -15393,6 +15398,7 @@
       models.selection = row.dataset.modelId;
       modelPicked = row.dataset.modelId;
       api.postMessage({ type: 'setModel', id: row.dataset.modelId });
+      if (BN) BN.modelPicked();
     }
   }
 
@@ -17438,6 +17444,7 @@
     const msg = { type: 'send', text };
     /* Sent under a card over the box, by whichever key sends (CS.sent). */
     if (CS) CS.sent();
+    if (BN) BN.sent();
     if (TIPS) TIPS.sent(tipStore);
     if (how && how.reverse === true) msg.reverse = true;
     const named = C.filesInText(text, picked);
@@ -18483,6 +18490,7 @@
     if (CSI && (m.type === 'homeCodex' || m.type === 'homeSignInState' || m.type === 'homeSignInKey')) { CSI.onMessage(m); return; }
     if (PM && m.type === 'claudeAuto') PM.onAuto(m);
     if (CR && CR.handles(m.type)) { CR.onMessage(m); return; }
+    if (BN && BN.handles(m.type)) { BN.onMessage(m); return; }
     if (CL && CL.handles(m.type)) { CL.onMessage(m); return; }
     if (EX && EX.handles(m.type)) { EX.onMessage(m); return; }
     if (TA && TA.handles(m.type)) { TA.onMessage(m); return; }

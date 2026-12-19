@@ -612,9 +612,9 @@ function createEngine(ctx = {}) {
       return rows.filter((m) => m && typeof m.value === 'string').map((m) => modelInfo(m, true));
     };
     /* The model its list checks (conversation.js modelSelection), the one its settings name (savedModel), the models
-       the account cannot use and the program its choice is held on (pickHeldBy), read with its other fields by a window
-       it is shown in. */
-    c.remoteFields = [...new Set([...(Array.isArray(c.remoteFields) ? c.remoteFields : []), 'modelSelection', 'savedModel', 'unavailableModels', 'pickHeldBy'])];
+       the account cannot use, the program its choice is held on (pickHeldBy) and the program's sign-in command
+       (authStatus), read with its other fields by a window it is shown in. */
+    c.remoteFields = [...new Set([...(Array.isArray(c.remoteFields) ? c.remoteFields : []), 'modelSelection', 'savedModel', 'unavailableModels', 'pickHeldBy', 'authStatus'])];
     /* A chat tab lets the conversation go with dispose(), which also drops the engine's own listeners; a tab that opens
        it again gets the same object back from conversationOf(), with them attached again. */
     const dispose = c.dispose;

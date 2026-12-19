@@ -124,6 +124,7 @@ const { createSubagentData, decorate } = require('./subagent-data');
 const { callReport, handedReport } = require('./subagent-report');
 const { callEnd, agentStopped, rowKind, heldWord, turnedDown, unansweredOf, checkFailureOf, removalRiskOf, ruleToolOf, createCallRuns, ruleDeclined, ROW_BLOCKED } = require('./call-end');
 const { resumeFailure } = require('./channel-pin');
+const notes = require('./program-notes');
 
 const PROVIDER = 'claude';
 const AGENT_TOOLS = new Set(['Task', 'Agent']);
@@ -166,6 +167,8 @@ const PLAN_TOOL = 'ExitPlanMode';
 const ENDED_TITLES = 200;
 /* How many threads (the main one and subagents) keep the reply they stream. */
 const THREADS_KEPT = 200;
+/* The wire uuids of the main thread's messages kept for a model_refusal_fallback to name (createMapper() wired). */
+const WIRED_KEPT = 4000;
 const STOP = Object.freeze({ end_turn: 'endTurn', stop_sequence: 'endTurn', tool_use: 'endTurn', pause_turn: 'endTurn', max_tokens: 'maxTokens', refusal: 'refused' });
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
@@ -1328,6 +1331,36 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     const id = streamReplies.get(msg.parent_tool_use_id || '') || (typeof msg.api_message_id === 'string' ? msg.api_message_id : '');
     return id ? { replyId: id } : {};
   };
+  /* What each message of the main thread the program sent stands for on the page, by its wire uuid: the reply (replyId)
+     an assistant message or a stream_event is part of, or the calls a user message answers (toolIds). A
+     model_refusal_fallback names the ones it takes back by these uuids. */
+  const wired = new Map();
+  const noteWired = (msg, what) => {
+    if (!msg || typeof msg.uuid !== 'string' || !msg.uuid || msg.parent_tool_use_id) return;
+    const was = wired.get(msg.uuid);
+    if (was) wired.delete(msg.uuid);
+    wired.set(msg.uuid, { ...(was || {}), ...what });
+    if (wired.size > WIRED_KEPT) wired.delete(wired.keys().next().value);
+  };
+  /* The replies and calls the uuids `ids` stand for: { replyIds, toolIds }. */
+  const retractedOf = (ids) => {
+    const replyIds = new Set(), toolIds = new Set();
+    for (const id of ids) {
+      const w = wired.get(id);
+      if (!w) continue;
+      if (w.replyId) replyIds.add(w.replyId);
+      for (const t of w.toolIds || []) toolIds.add(t);
+    }
+    return { replyIds: [...replyIds], toolIds: [...toolIds] };
+  };
+  /* The program's sign-in command (program-notes.js authStatusOf()), as the page was last told of it. */
+  let auth = notes.NO_AUTH;
+  const noteAuth = (msg, out) => {
+    const next = notes.authStatusOf(auth, msg);
+    if (notes.sameAuth(next, auth)) return;
+    auth = next;
+    out.push({ type: 'authStatus', ...auth });
+  };
   /* The tool of each call of the conversation's own, by its id, for what its result says (resultOutcome()). */
   const toolNames = new Map();
   /* Whether each refused call of the conversation's own ran, and the calls of each reply (call-end.js
@@ -1538,6 +1571,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
 
   const onStream = (msg, out, at) => {
     const ev = msg.event || {};
+    noteAuth(msg, out);
     const key = `${msg.parent_tool_use_id || ''}:${msg.api_message_id || ''}`;
     if (ev.type === 'message_start' && ev.message && typeof ev.message.model === 'string' && !msg.parent_tool_use_id && !state.model) state.model = ev.message.model;
     if (ev.type === 'message_start' && ev.message && typeof ev.message.model === 'string' && ev.message.model && !msg.parent_tool_use_id) callModel = ev.message.model;
@@ -1599,6 +1633,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     if (!msg.parent_tool_use_id && hidden && (Array.isArray(m.content) ? m.content : []).some((b) => b && (b.type === 'text' || b.type === 'tool_use'))) unhide(out);
     if (!msg.parent_tool_use_id && typeof m.model === 'string' && m.model && m.model !== '<synthetic>') callModel = m.model;
     const reply = typeof m.id === 'string' && m.id ? { replyId: m.id } : {};
+    if (reply.replyId) noteWired(msg, reply);
     const beside = msg.parent_tool_use_id ? {} : besideWordsOf(m.content);
     for (const b of Array.isArray(m.content) ? m.content : []) {
       if (!b) continue;
@@ -1710,6 +1745,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     }
     if (!Array.isArray(content)) return;
     const results = content.filter((b) => b && b.type === 'tool_result');
+    if (results.length) noteWired(msg, { toolIds: results.map((b) => String(b.tool_use_id || '')).filter(Boolean) });
     /* tool_use_result is the program's own account of the call, given for a message that answers one call. */
     const meta = results.length === 1 && msg.tool_use_result && typeof msg.tool_use_result === 'object' ? msg.tool_use_result : null;
     /* Whether each refused call of the conversation's own ran (createCallRuns()), every result of the message taken
@@ -2012,6 +2048,17 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       if (line) out.push(line);
     } else if (s === 'commands_changed' && Array.isArray(msg.commands)) {
       out.push({ type: 'commands', commands: commandsOf(msg.commands) });
+    } else if (s === 'model_refusal_fallback') {
+      /* The model refused and the program runs the turn again on a fallback model, as Claude Code's panel shows it:
+         what it took back leaves the page (`retracted`), the program's words stay as a warning line in the turn, and
+         a refusalFallback event has the band over the message box say which model answers now. */
+      const r = notes.refusalOf(msg);
+      if (!r) return;
+      const gone = retractedOf(r.retracted);
+      if (gone.replyIds.length || gone.toolIds.length) out.push({ type: 'retracted', ...gone, at });
+      const words = r.content.trim();
+      if (words) out.push({ type: 'other', kind: 'localCommand', id: `refusal-fallback:${r.id || at}`, title: words, text: words, status: 'done', level: 'warning', at });
+      out.push({ type: 'refusalFallback', ...r, at });
     } else if (s === 'status' && msg.status === 'compacting') {
       out.push({ type: 'compaction', status: 'running', at });
     } else if (s === 'status' && msg.compact_result === 'failed' && typeof msg.compact_error === 'string' && msg.compact_error.trim()) {
@@ -2044,6 +2091,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
 
   return {
     state,
+    /* The program's sign-in command as the page was last told of it (program-notes.js authStatusOf()). */
+    authStatus: () => auth,
     /* When the program said it started on something of its own while no turn runs (a message it took up, the notice of
        work that ended, a scheduled prompt), and has shown nothing of it yet: its turnStart comes with its first
        content. 0 when it has said no such thing, or while a turn runs. */
@@ -2108,6 +2157,20 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         if (summary !== null) return out;
       }
       if (failure && goesOn(msg)) letGo(out);
+      /* What the program says beside the conversation (program-notes.js): the sign-in command it runs, the plan's
+         usage windows, and the notices of its queue that Claude Code's panel acts on. None of it is the message a
+         compaction waits for, nor ends a reply. */
+      if (msg.type === 'auth_status') { noteAuth(msg, out); return out; }
+      if (msg.type === 'rate_limit_event') {
+        const r = notes.rateLimitOf(msg);
+        if (r) out.push({ type: 'rateLimit', ...r, at });
+        return out;
+      }
+      if (msg.type === 'system' && msg.subtype === 'notification') {
+        const n = notes.noticeOf(msg);
+        if (n) out.push({ type: 'programNotice', ...n, at });
+        return out;
+      }
       if (msg.type === 'stream_event') {
         onStream(msg, out, at);
         const u = msg.event && msg.event.type === 'message_delta' && !msg.parent_tool_use_id && msg.event.usage;
@@ -2148,6 +2211,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
        the transcript, background.js ended()). */
     processEnded({ keepSession = false } = {}) {
       const out = [];
+      /* A sign-in command still running ended with the program, as Claude Code's host takes the panel's box away. */
+      if (auth.state === 'running') { auth = notes.NO_AUTH; out.push({ type: 'authStatus', ...auth }); }
       unhide(out);
       letGo(out);
       if (compacted) { out.push(compacted); compacted = null; }
