@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * What a message the window sends to a Codex conversation waits for before it starts a turn, the
- * first moment the work plan hooks would run (codex-work-plan.js beforeTurn). A Codex conversation opens and starts
- * without waiting for anything of the work plan, and nothing asks about its hooks then. Before the message, the
- * window's first pass may still be under way, which after an update installs the new plugin and lists its hooks
- * (codex-work-plan.js checking()): the message waits for it, so that its turn runs the plugin installed, and then the
- * window's Codex pages ask to trust the hooks waiting for trust over their message boxes (codex-trust-ask.js) while the
- * message goes on, Codex running a turn without the hooks it does not trust. A trust changes which hooks a
+ * A message the window sends to a Codex conversation starts a turn, the first moment the work plan hooks would run
+ * (codex-work-plan.js beforeTurn), and this file has it wait first for what that turn needs. A Codex conversation
+ * opens and starts without waiting for anything of the work plan, and nothing asks about its hooks then. Before the
+ * message, the window's first pass may still be under way, which after an update installs the new plugin and lists
+ * its hooks (codex-work-plan.js checking()): the message waits for it, so that its turn runs the plugin installed,
+ * and then the window's Codex pages ask over their message boxes to trust the hooks that need it (codex-trust-ask.js)
+ * while the message goes on, Codex running a turn without the hooks it does not trust. A trust changes which hooks a
  * turn runs, and a trust given once a conversation is open takes effect from its next turn, after Codex has read
  * config.toml again (codex-config-reload.js): the next message waits for that reading, for at most RELOAD_MS.
  *
@@ -30,8 +30,8 @@
  *                              { run, settled }: run() starts reload() and keeps its promise; settled() resolves once
  *                              the latest one has settled, or after ms
  *   createTrustWait()          what the pages say while messages wait:
- *     from(plan)               takes whether a pass has yet to list the hooks from plan.checking() and
- *                              plan.onDidChangeChecking (codex-work-plan.js); returns a disposable
+ *     from(plan)               follows plan.checking() and plan.onDidChangeChecking (codex-work-plan.js) for whether
+ *                              a pass has yet to list the hooks; returns a disposable
  *     hold(conv)               a message to conv waits from now; returns the function that ends that wait
  *     state(conv)              what the page of conv is told: { checking }, true while a message to conv waits and a
  *                              pass has yet to list the hooks

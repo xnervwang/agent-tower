@@ -6,10 +6,10 @@
 /*
  * The channel button under the message box of a Codex conversation that stays open while
  * agentTower.chat.codex.channels changes, for test/vscode/chat/run.js, on the stand-in app-server
- * (test/fake-codex-app-server.js). The channels Work and Other both run the stand-in, each with a log of its own and a
- * log of which of its processes was asked what (test/fake-codex/process-log.js): the window may start a second
- * app-server of the first channel for the work plan's pass. A conversation opened while Work is the only channel
- * answers a message, with no channel button; then, with its tab still open and the window not reloaded:
+ * (test/fake-codex-app-server.js). The channels Work and Other are both set to run the stand-in, each with a log of
+ * its own and a log of the requests each of its processes got (test/fake-codex/process-log.js): the window may start
+ * a second app-server of the first channel for the work plan's pass. A conversation opened while Work is the only
+ * channel answers a message, with no channel button; then, with its tab still open and the window not reloaded:
  *   Work, Other   the button comes up, and no app-server is started for Other
  *   Work          the button goes; the next message is answered by the same Work process as the first
  * The channel setting is put back as it was, and the tab closes.
@@ -87,7 +87,7 @@ async function run(t) {
     await setting('agentTower.chat.codex.channels', [channel('Work'), channel('Other')]);
     const two = await until(async () => { const r = await chat.evaluate(readChannel, REPLY); return r.shown ? r : null; }, 15000);
     check(!!two && two.value === 'Work' && two.reads === 'Work' && JSON.stringify(two.names) === '["Work","Other"]' && two.width > 0 && !asked('Other').length,
-    'after Other is added, the open conversation\'s channel button shows, reads Work and lists Work and Other; Other gets no app-server of its own',
+    'after Other is added, the open conversation\'s channel button shows Work, with Work and Other in its list, and no app-server starts for Other',
     { page: two || await chat.evaluate(readChannel, REPLY), other: asked('Other') });
     await page.mouse.move(2, 450);
     await shot('cx-channel-options-01-two', { features: ['cx-channel-options'], part: EDITOR,
