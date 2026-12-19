@@ -4,9 +4,16 @@
 
 'use strict';
 /*
- * Keeps the tests on this machine from reaching the host names in test/netblock/hosts.txt; --remove lifts the block.
+ * Keeps the tests on a GitHub Actions runner from reaching the host names in .github/netblock/hosts.txt: --set puts
+ * the block in place, --remove lifts it.
  *
- *   node test/netblock/block.js [--remove] [--list <file>] [--hosts-file <file>] [--no-firewall] [--allow-bedrock]
+ *   node .github/netblock/block.js --set|--remove [--list <file>] [--hosts-file <file>] [--no-firewall]
+ *     [--allow-bedrock]
+ *
+ * It changes the system's hosts file and firewall only where GITHUB_ACTIONS is true, as on a GitHub runner. Anywhere
+ * else it refuses before it reads a file or calls sudo, and only --hosts-file <file> works. Without --set or --remove
+ * it does nothing. It lives outside test/ so that `node --test` with no file names does not find it, and when the Node
+ * test runner runs it anyway (NODE_TEST_CONTEXT is set) it exits at once.
  *
  * The hosts file (/etc/hosts; %SystemRoot%\System32\drivers\etc\hosts on Windows) gets a block between two marker
  * lines that maps each name of the groups openai, anthropic and provider, and bedrock's too unless AT_ALLOW_BEDROCK=1
@@ -23,9 +30,10 @@
  * does not fail the run; --remove takes the chain or the rule away as well.
  *
  * On Linux and macOS the hosts file and the firewall are root's: run by another user, the script runs itself again
- * through sudo -n. --hosts-file writes that file instead, with no lookups, firewall or sudo (the unit checks use it).
- * It prints one line on what it did, and under GitHub Actions a failure is also an error annotation. Exits 0 when the
- * block is in place (with --remove, out), 1 when it is not, 2 on a bad argument or a list with no names.
+ * through sudo -n, with GITHUB_ACTIONS passed on. --hosts-file writes that file instead, with no lookups, firewall or
+ * sudo (the unit checks use it). It prints one line on what it did, and under GitHub Actions a failure is also an error
+ * annotation. Exits 0 when the block is in place (with --remove, out) and when the test runner runs it, 1 when the
+ * block is not in place or the system's files were refused, 2 on a bad or missing argument or a list with no names.
  */
 const cp = require('child_process');
 const dns = require('dns');
@@ -35,7 +43,7 @@ const path = require('path');
 
 /* Names of their own: a test machine may also have a block that other scripts set up, and the two leave each other
    alone. */
-const BEGIN = '# BEGIN agent-test-model-block (test/netblock/block.js; rewritten on each run)';
+const BEGIN = '# BEGIN agent-test-model-block (.github/netblock/block.js; rewritten on each run)';
 const END = '# END agent-test-model-block';
 const RULE = 'agent-test-model-block';
 const CHAIN = 'AT-MODEL-BLOCK';
@@ -90,17 +98,19 @@ const systemHosts = () => (process.platform === 'win32'
   ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'drivers', 'etc', 'hosts') : '/etc/hosts');
 
 function parseArgs(argv) {
-  const o = { remove: false, list: LIST, hostsFile: '', firewall: true, allowBedrock: process.env.AT_ALLOW_BEDROCK === '1',
+  const o = { set: false, remove: false, list: LIST, hostsFile: '', firewall: true, allowBedrock: process.env.AT_ALLOW_BEDROCK === '1',
     annotate: process.env.GITHUB_ACTIONS === 'true' };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--remove') o.remove = true;
+    if (a === '--set') o.set = true;
+    else if (a === '--remove') o.remove = true;
     else if (a === '--no-firewall') o.firewall = false;
     else if (a === '--allow-bedrock') o.allowBedrock = true;
     else if (a === '--annotate') o.annotate = true;
     else if ((a === '--list' || a === '--hosts-file') && argv[i + 1]) o[a === '--list' ? 'list' : 'hostsFile'] = argv[++i];
     else throw new Error(`unknown argument ${a}`);
   }
+  if (o.set === o.remove) throw new Error('give one of --set and --remove');
   return o;
 }
 
@@ -227,6 +237,9 @@ async function main(argv) {
   try { o = parseArgs(argv); } catch (e) { return { code: 2, line: `netblock: ${e.message}` }; }
   const own = Boolean(o.hostsFile);
   const file = o.hostsFile || systemHosts();
+  if (!own && process.env.GITHUB_ACTIONS !== 'true') {
+    return { code: 1, line: `netblock: ${file} and the firewall are changed only on a GitHub Actions runner (GITHUB_ACTIONS is not true here); --hosts-file <file> writes a file of your own`, o };
+  }
   if (!own && process.platform !== 'win32' && process.getuid() !== 0) {
     const args = [__filename, ...argv, ...(o.allowBedrock && !argv.includes('--allow-bedrock') ? ['--allow-bedrock'] : []),
       ...(o.annotate && !argv.includes('--annotate') ? ['--annotate'] : [])];
@@ -236,7 +249,8 @@ async function main(argv) {
       const why = may.error ? may.error.message : String(may.stderr || '').trim().split('\n')[0] || `exit ${may.status}`;
       return { code: 1, line: `netblock: ${file} is owned by root, and sudo -n cannot run here (${why})`, o };
     }
-    const r = cp.spawnSync('sudo', ['-n', process.execPath, ...args], { stdio: 'inherit' });
+    /* sudo leaves the caller's environment behind; env hands GITHUB_ACTIONS to the run as root. */
+    const r = cp.spawnSync('sudo', ['-n', 'env', 'GITHUB_ACTIONS=true', process.execPath, ...args], { stdio: 'inherit' });
     return { code: r.status === null || r.error ? 1 : r.status, line: r.status === null || r.error ? `netblock: the block run through sudo did not finish (${r.error ? r.error.message : r.signal})` : '', o };
   }
   let groups;
@@ -296,7 +310,12 @@ function namesInBlock(text) {
   return [...new Set(lines.slice(a + 1, b).map((l) => /^(?:127\.0\.0\.1|::1)\s+(\S+)$/.exec(l)).filter(Boolean).map((m) => m[1]))];
 }
 
-if (require.main === module) {
+/* The Node test runner sets NODE_TEST_CONTEXT in each file it runs, and --test is among its own options. */
+const underTestRunner = () => Boolean(process.env.NODE_TEST_CONTEXT) || process.execArgv.some((a) => /^--test(?:$|=|-)/.test(a));
+
+if (require.main === module && underTestRunner()) {
+  console.error('netblock: not run under the Node test runner; nothing changed');
+} else if (require.main === module) {
   main(process.argv.slice(2)).then((r) => {
     if (r.line) (r.code ? console.error : console.log)(r.line);
     if (r.code && r.line && r.o && r.o.annotate) console.log(`::error title=network block::${r.line.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')}`);
