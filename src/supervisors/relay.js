@@ -309,8 +309,13 @@ function create(deps) {
     if (!yes) {
       /* A Claude Code supervisor asks with the script, whichever kind; the others with a tool. */
       const what = req.via === 'command' || !TOOL_OF[kind] ? (FLAGS[action] ? `${SCRIPT} ${FLAGS[action]}` : SCRIPT) : TOOL_OF[kind];
-      return { why: `${label} does not confirm that this conversation itself ran ${what} with these parameters in the 5 minutes before the request; `
-        + 'only its own call counts, and its extension has to be one that confirms requests' };
+      /* A command is read back from its words (the chat extension's shell-calls.js), and the usual reason one is not
+         found is a form it cannot read. */
+      const tail = req.via === 'command'
+        ? `no command it ran was recognized as that ${SCRIPT} call: one whose script path is a variable, or that runs the script `
+          + 'behind a wrapper it does not know, is not recognized, so run the script by its full path'
+        : 'only its own call counts, and its extension has to be one that confirms requests';
+      return { why: `${label} does not confirm that this conversation itself ran ${what} with these parameters in the 5 minutes before the request; ${tail}` };
     }
     return { call: { id: `request ${details.at} ${table.textHash(JSON.stringify(c))}` } };
   };

@@ -192,7 +192,7 @@ Only the lead can send a conversation messages, rename it, close or resume it, c
 
 ### How Agent Tower checks a request
 
-Before acting on a request, Agent Tower checks the supervisor conversation's own events for the call that made the request. It refuses the request if it finds no such call in the last 5 minutes.
+Before acting on a request, Agent Tower checks the supervisor conversation's own events for the call that made the request. It refuses the request if it finds no such call in the last 5 minutes. A Claude Code supervisor's call is read from the command it ran, so the command has to name `steward-relay.py` by its path rather than through a variable. Before the interpreter, the command may set variables and use `env`, `exec`, `command`, `nice` and `timeout` with their options, and nothing else.
 
 You must have typed in the supervisor's conversation in the last 30 minutes for it to change its own list, move conversations, change a model, archive conversations or rename a conversation at your request. The latest message typed there must be yours. Agent Tower refuses the request if it typed that message on someone else's behalf within the last day, for example an answer from the **Answer** view, a message passed on from another conversation or supervisor, or a handoff.
 

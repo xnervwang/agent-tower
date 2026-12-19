@@ -82,7 +82,8 @@ user has to give approval in the other conversation, follow this copy instead.
 
    Agent Tower delivers the message to that conversation; while a turn runs there, it waits as one the user sent
    mid-turn would. Agent Tower first checks that this conversation ran the script with the message in the command, so
-   keep the message in the here-document rather than in a file.
+   keep the message in the here-document rather than in a file. Write the script's full path in the command, not a
+   variable that holds it.
 
 === step7
 7. Tell the user in one line what you sent and to whom, without asking a question. If the script says it was not sent,
