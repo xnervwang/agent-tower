@@ -172,7 +172,7 @@ async function run(t) {
     const sign = await k.menuFor(f, '/sign', (x) => x.open && namesIn(x, 'Account').length > 0, 10000) || await f.evaluate(readMenu);
     const signRows = ((sign.sections || []).find((x) => x.title === 'Account') || { rows: [] }).rows;
     check(JSON.stringify(signRows.map((r) => r.name)) === JSON.stringify(['Sign out', 'Switch account', '/login', '/logout']) && signRows.every((r) => !r.note),
-      '"/sign": the Account section holds Sign out, Switch account, /login and /logout', signRows);
+      '"/sign" lists Sign out, Switch account, /login and /logout in the Account section', signRows);
     await shot('claude-menu-rows-05-sign-dark', { features: ['claude-menu-rows'], part: EDITOR,
       expect: 'A Claude Code chat tab in Dark Modern with "/sign" in the box and the command menu open over it: the "Account" heading over four rows, "Sign out", "Switch account", "/login" and "/logout", with no grey words beside any of them. No red error card.' });
     const btw = await k.menuFor(f, '/btw', (x) => x.open && namesIn(x, 'Slash commands').includes('/btw'), 10000) || await f.evaluate(readMenu);
@@ -183,7 +183,7 @@ async function run(t) {
       "Switch model shows Default at its right, and so does the model button, as the panel's does for a Default row whose model is of no known family", { row: modelRow, pill: all.pill });
     await f.fill('#input', '');
 
-    /* After a turn that says the organization refuses feedback. */
+    /* A turn whose result reports that the organization has turned feedback off (productFeedbackDisabled). */
     const sentTurn = sentIn(log).length;
     await f.fill('#input', 'Reply with the single word Done.');
     await f.press('#input', 'Enter');
@@ -201,7 +201,7 @@ async function run(t) {
     check(!!fbOff, '"/feedback" still lights /feedback', fbOff || await f.evaluate(readMenu));
     await f.press('#input', 'Enter');
     const offTold = await until(async () => ((await notices(page)).some((n) => n.includes(OFF)) ? true : null), 10000, 200);
-    check(!!offTold && sentIn(log).length === sentOff, '"/feedback" and Enter then show that feedback is turned off and send nothing to the program', { notices: await notices(page), sent: sentIn(log).slice(sentOff) });
+    check(!!offTold && sentIn(log).length === sentOff, '"/feedback" and Enter then say feedback is turned off, and nothing is sent to the program', { notices: await notices(page), sent: sentIn(log).slice(sentOff) });
     await clearNotices();
     await f.fill('#input', '');
 

@@ -9,9 +9,10 @@
  * the user settings until one is picked, as Claude Code does. The user settings' file is made a link to a file elsewhere
  * that only its owner reads, naming Haiku 5.5. The program lists Opus by the profile its Default resolves to, as Claude
  * Code does on Bedrock.
- * A pick is saved as Claude Code's own panel saves one picked in its model menu, whatever the setting
- * agentTower.chat.rememberModelPerConversation says: written as the file's `model`, Default taking `model` out, the
- * link and its permission bits staying and the file's other keys kept, and the next new conversation starts with it.
+ * A pick is saved the way Claude Code's own panel saves a choice from its model menu, whatever the setting
+ * agentTower.chat.rememberModelPerConversation says: it is written as the file's `model` (picking Default removes
+ * `model`), the link, its permission bits and the file's other keys stay as they were, and the next new conversation
+ * starts on it.
  *   The setting at its default, on: Sonnet picked is kept for its conversation too (the engine keeps it for the
  *     conversation) and is the file's `model`; the next conversation is on Sonnet and its list checks Sonnet.
  *   off: nothing is kept for the conversation; Haiku picked is the file's `model`, then Default picked takes it out;
@@ -147,7 +148,7 @@ async function run(t) {
     if (!c) return;
     const freshB = await when(c, (r) => r.current === SONNET && r.name === 'Sonnet 5.5');
     const listB = await openMenu(c);
-    check(!!freshB && JSON.stringify(checked(listB)) === JSON.stringify([SONNET]), 'the next new conversation starts on Sonnet 5.5, the model just picked, and its list checks Sonnet', { fresh: freshB, list: listB });
+    check(!!freshB && JSON.stringify(checked(listB)) === JSON.stringify([SONNET]), 'the next new conversation starts on Sonnet 5.5 and its list checks Sonnet', { fresh: freshB, list: listB });
     await picture(c, 'kept', 'A Claude Code chat tab in a dark theme with its model list open over the message box. The list\'s rows are Default, Opus 5.5, Sonnet 5.5 and Haiku 5.5, and only the Sonnet row has the check mark; the others have none. The model button under the box reads "Sonnet 5.5" followed by "Medium" in quieter words. No error line, no other menu.');
     await c.close();
     c = null;
@@ -165,7 +166,7 @@ async function run(t) {
     await until(() => (saved().model === bare(HAIKU) ? true : null), 15000, 200);
     const afterHaiku = saved();
     check(!!haiku && afterHaiku.model === bare(HAIKU) && afterHaiku.othersKept && afterHaiku.link && afterHaiku.mode === '600' && keptFor(c.id) === undefined,
-      `with rememberModelPerConversation off, Haiku picked is saved as the user settings' model, us.anthropic.claude-haiku-5-5, and nothing is kept for the conversation: the file's other keys kept and ${kind}`,
+      `with rememberModelPerConversation off, picking Haiku saves us.anthropic.claude-haiku-5-5 as the user settings' model and keeps nothing for the conversation, with the file's other keys kept and ${kind}`,
       { model: haiku, file: afterHaiku, kept: keptFor(c.id) });
     await openMenu(c);
     const back = await pick(c, DEFAULT, 'Opus 5.5');

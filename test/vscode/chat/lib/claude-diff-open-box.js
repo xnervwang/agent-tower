@@ -37,12 +37,12 @@ const { LONG, BEFORE, DONE } = require('../helper/stand-in-turns/claude-long-lin
 const { widthTo } = require('./editor-room');
 
 const WIDE = 393;
-/* Narrow enough that the Edit's box is under CUT_BOX wide, so that it cuts the Edit's 126-character lines, whatever the
-   page's margins and its scroll bar: macOS draws an overlay one that takes no room, and its window, zoomed out, makes a
-   page asked to be 320px wide 321px, its box 267px, whose lines then fill 5 rows and are not cut. */
+/* Narrow enough to keep the Edit's box under CUT_BOX, so that the box cuts the Edit's 126-character lines whatever the
+   page's margins and scroll bar. 320px is not enough on macOS: its scroll bar is an overlay that takes no room, and in
+   its zoomed-out window a page asked to be 320px wide is 321px, the box 267px, and the lines fit in 5 rows uncut. */
 const NARROW = 300;
-/* The widest box whose lines the page cuts at the size it draws them at with VS Code's own sizes: 126 characters over
-   more than 5 rows (claude-line-cut.js LONG, claude-diff-fold.js perLine). */
+/* The widest box in which the page cuts a 126-character line at VS Code's default font size, because the line takes
+   more than 5 rows there (claude-line-cut.js LONG, claude-diff-fold.js perLine). */
 const CUT_BOX = 264;
 const NEAR = 0.5;
 let PX = 1;
@@ -142,9 +142,9 @@ function stopIn(mark) {
     accent, head: { role: head.getAttribute('role'), tabindex: head.getAttribute('tabindex'), expanded: head.getAttribute('aria-expanded') },
   };
 }
-/* In the page, for a failure's evidence: what the box marked `mark` is drawn at (the page's and the box's widths, its
-   lines' size, the added line's characters and rows) and whether the page draws frames, as the box's following of its
-   width waits for one (claude-diff-fold.js redraw). */
+/* In the page, evidence for a failure: the widths of the page and of the box marked `mark`, the font of its lines, the
+   added line's length and row count, and whether the page is drawing frames at all, since the box only follows its
+   width on a frame (claude-diff-fold.js redraw). */
 async function cutState(mark) {
   const box = document.querySelector(`[data-test-open-box="${mark}"]`);
   const line = box && box.querySelector('.diff-row.d-add > .diff-text');
@@ -354,7 +354,7 @@ async function run(t) {
     got = await sizeTo(NARROW);
     check(Math.abs(got - NARROW) <= 2, `the chat's page is about ${NARROW} pixels wide`, got);
     const boxWide = await c.f.evaluate(() => { const b = [...document.querySelectorAll('#log .tool .tool-diff.cc-row')].find((d) => !d.hidden && d.textContent.includes('SUMMARY')); return b ? b.clientWidth : 0; });
-    check(boxWide > 0 && boxWide <= CUT_BOX, `there the Edit's box is at most ${CUT_BOX}px wide, narrow enough for its lines to be cut`, boxWide);
+    check(boxWide > 0 && boxWide <= CUT_BOX, `at ${NARROW}px the Edit's box is at most ${CUT_BOX}px wide`, boxWide);
     e = await boxIn('SUMMARY', 'edit', (x) => x.buttons.length === 1 && !!x.words);
     if (!(e && e.buttons.length === 1 && e.words)) console.log(`  note  claude-diff-open-box: at ${NARROW}px the Edit's lines are not cut; the box then: ${JSON.stringify(await c.f.evaluate(cutState, 'edit').catch((x) => x.message))}`);
     check(!!e && e.buttons[0] === 'Show more' && !!e.words && e.words.text === 'Open diff' && e.words.tag === 'SPAN' && e.words.hidden === 'true' && e.words.tabIndex === -1,

@@ -266,9 +266,9 @@ async function run(t) {
     await cf.press('#input', 'Enter');
     const plainLine = await until(waitLine, 10000, 50);
     const firstAfter = Date.now() - sentAt;
-    /* On a loaded machine the first look may come after the wait already: the notice then. */
+    /* On a loaded machine the first read may already come after the wait, and the line is then the notice. */
     check(!!plainLine && (plainLine.held ? firstAfter >= 2000 : plainLine.text === 'This conversation is open in a terminal. These messages go once you close it there.' && !plainLine.button),
-      'claude-other-process: a message in Release notes waits while the terminal has it open, its line saying so at once', { line: plainLine, ms: firstAfter });
+      'claude-other-process: a message in Release notes waits while the terminal has the conversation open, and its line says so straight away', { line: plainLine, ms: firstAfter });
     const heldLine = await until(async () => { const x = await waitLine(); return x && x.held && x.button ? x : null; }, 15000, 100);
     const heldAfter = Date.now() - sentAt;
     const none = programsOf(C).filter(alive);
@@ -282,7 +282,7 @@ async function run(t) {
     const started = await until(() => { const p = programsOf(C).filter(alive); return p.length ? p : null; }, 30000, 100);
     const played = await until(async () => ((await replied()) > before && !(await waitLine()) && (await cf.evaluate(() => document.body.dataset.status).catch(() => '')) === 'idle' ? true : null), 60000, 250);
     check(!!started && !!played && alive(term.pid),
-      'claude-other-process: Open here anyway starts Agent Tower\'s program though the terminal\'s claude still has the conversation open, the message goes and its turn plays, and the notice goes',
+      'claude-other-process: Open here anyway starts Agent Tower\'s program though the terminal\'s claude still has the conversation open; the message is sent, its turn plays, and the notice disappears',
       { started, played: !!played, line: await waitLine(), terminal: alive(term.pid) });
     await pointerAway(w.page, cf, until);
     await shot('claude-other-process-05-opened', { on: w.page, features: ['claude open here anyway'],

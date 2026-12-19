@@ -136,7 +136,7 @@ async function steps(t, reloaded) {
       // WL2. The wake-ups' boxes, the other conversation's line.
       check(!!long && long.head === 'Loop woke up' && !long.badge && long.folded && long.more && !all.some((x) => x.kind === 'wake'),
         `${tag}: a long wake-up prompt is drawn as a box, headed "Loop woke up" and folded under Show more, with no badge`, r && { long, boxes, lines: all });
-      check(!!short && short.head === 'Loop woke up' && !short.folded && !short.more, `${tag}: a short wake-up prompt shows in full in its box`, short || boxes);
+      check(!!short && short.head === 'Loop woke up' && !short.folded && !short.more, `${tag}: a short wake-up prompt is not folded and has no Show more`, short || boxes);
       check(!!cron && cron.head === 'Scheduled task started' && !cron.badge,
         `${tag}: a fired CronCreate task's prompt is also a box, headed "Scheduled task started"`, cron || boxes);
       check(!!peer && peer.label === `Message from ${LINES.peerName}` && peer.preview === LINES.peer && !peer.boxShown && peer.rowHeight <= r.lineHeight * 1.3 && peer.inColumn && clear(peer.fill) && clear(peer.headFill),

@@ -163,17 +163,17 @@ async function steps(t, reloaded) {
     await toggle();
     await when((r) => r.focus && laidOut(r, ASK, true).ok, 15000);
 
-    // FT3. A command run in the background that ends between the turns.
+    // FT3. A background command that ends between two turns.
     const NOTICE = 'notice gate=ft3-watch';
     const watchLine = (r) => { const x = turnRows(r, NOTICE); const l = x ? x.rows.find((y) => y.k === 'line') : null; return l ? l.text : ''; };
     await c.send(`[turn:claude-focus-text] ${NOTICE}`);
     const noticed = await until(async () => { const s = await c.state().catch(() => null); return s && s.status === 'idle' && s.log.includes(FOCUS.started) ? s : null; }, 30000, 300);
     check(!!noticed, 'the short turn before the notice ends', await c.state().catch(() => null));
     const going = await when((r) => /^Started a command/.test(watchLine(r)), 15000);
-    check(!!going, 'after that turn its command still runs in the background, and its line says a command was started', watchLine(going || await read()));
+    check(!!going, 'while the background command runs after the turn, its line starts "Started a command"', watchLine(going || await read()));
     fs.writeFileSync(path.join(gates, 'ft3-watch'), 'go');
     const told = await when((r) => /^Ran a command/.test(watchLine(r)), 15000);
-    check(!!told, 'once the command ends before the next message, its line says a command ran, as the Claude Code panel shows that end on the command\'s row', watchLine(told || await read()));
+    check(!!told, 'when the command ends before the next message, its line changes to "Ran a command", as on the Claude Code panel', watchLine(told || await read()));
     if (await turn('notice', ASK_AGAIN, 'go2')) await opens('notice', ASK_AGAIN);
 
     // FT4. After a reload.

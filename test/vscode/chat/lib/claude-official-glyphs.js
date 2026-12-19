@@ -141,7 +141,6 @@ async function look(t) {
   fs.writeFileSync(path.join(folder, FOLDER, FILE), 'A file for the @ list.\n');
   const c = await common.open(t, 'official-glyphs');
   if (!c) return;
-  /* The title of the conversation's tab. */
   const tabLabel = () => call(`const x = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((y) => y.input instanceof vscode.TabInputCustom && y.input.uri.path.split("/")[1] === arg);
       return x ? x.label : "";`, c.id);
   /* The image the tab row draws for the conversation's tab. */
@@ -247,7 +246,7 @@ async function look(t) {
         const plain = iconName('stopped', tag);
         const read = await readFocused(page, proc, isFocused, async () => { const v = await tabIcon(); return fileOf(v) === plain ? v : null; }, 25000);
         const before = read.value;
-        check(!!before, `${name}: once read, the stopped conversation's tab has its icon with no dot (${plain})`,
+        check(!!before, `${name}: after it is read, the stopped conversation's tab shows its plain icon with no dot (${plain})`,
           { icon: await tabIcon(), focused: (await isFocused().catch(() => null)) === true, fronted: read.fronted.length > 12 ? [...read.fronted.slice(0, 6), `… ${read.fronted.length - 12} more …`, ...read.fronted.slice(-6)] : read.fronted });
         await call('return vscode.commands.executeCommand("agentTower.chat.markUnread", arg);', c.id);
       }

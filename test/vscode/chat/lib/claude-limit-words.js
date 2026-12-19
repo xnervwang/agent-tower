@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The usage banner over a Claude Code page's message box in the words and the states Claude Code's panel gives it, for
+ * The usage banner over a Claude Code page's message box, with the wording and states of Claude Code's panel, for
  * test/vscode/chat/run.js on the stand-in claude program (lib/t3-replies-common.js) with the turns of
  * helper/stand-in-turns/claude-limit-words.js and a claude.ai account (helper/stand-in-profiles/claude-limit-words.js):
  *   offer       a window reached with a credit offer: its label, in green, before Get more usage
@@ -12,13 +12,13 @@
  *               the window it holds to once it is over, and × closes it
  *   reset       a window reached that resets while the conversation is quiet: "Your 5-hour limit has reset", in the
  *               quiet tint with a done sign, and × takes it away
- *   Fable       the Fable limit's warning that came while Fable was picked goes while Opus is picked and comes back with
- *               Fable; usage credits in use on Fable say so once in a warning notification
+ *   Fable       the Fable limit's warning, shown while Fable is picked, hides when Opus is picked and returns with
+ *               Fable; once usage credits are in use on Fable, a warning notification says so, once
  *   closed      a warning closed in one conversation does not show in another of the same account, and its later
  *               warning does
  *   admin       a window reached where the admin sets the usage (a Team plan): Request more asks to confirm, Send
- *               request sends the program admin_limit_request and says it is sending, and the program's next word says
- *               the request went
+ *               request sends admin_limit_request to the program and shows it is sending, and once the program
+ *               answers, the banner says "Request sent"
  */
 const fs = require('fs');
 const path = require('path');
@@ -28,7 +28,7 @@ const { OFFER_LABEL, ASK } = require('../helper/stand-in-turns/claude-limit-word
 
 const TAG = '[turn:claude-limit-words]';
 
-/* In the page: the banner on top of the message box, as it shows. */
+/* In the page: what the banner on top of the message box shows. */
 function limitState() {
   const shown = (n) => !!n && n.getClientRects().length > 0 && getComputedStyle(n).display !== 'none' && getComputedStyle(n).visibility !== 'hidden';
   const flat = (s) => String(s || '').replace(/\s+/g, ' ').trim();
@@ -43,7 +43,7 @@ function limitState() {
       buttons: [...b.querySelectorAll('button')].map((x) => x.getAttribute('aria-label') || flat(x.textContent)) } : null,
   };
 }
-/* In the page: presses a button of the banner by its words or its name. */
+/* In the page: presses the banner button whose text or aria-label is `words`. */
 function press(words) {
   const b = document.querySelector('.cl-limit-banner');
   const x = b && [...b.querySelectorAll('button')].find((y) => y.textContent.trim() === words || y.getAttribute('aria-label') === words);
@@ -110,10 +110,10 @@ async function run(t) {
     /* ── a window reached resets ── */
     await c.send(`${TAG} reset-soon 5000`);
     s = await seen((x) => !!x.banner && x.banner.text.startsWith("You've hit your 5-hour limit \u00b7 resets soon"));
-    check(!!s && !s.banner.over, 'a window reached that resets soon says so', s && s.banner);
+    check(!!s && !s.banner.over, 'a reached limit that resets soon says "resets soon"', s && s.banner);
     s = await seen((x) => !!x.banner && x.banner.over, 110000);
     check(!!s && s.banner.text === 'Your 5-hour limit has reset \u00b7 View usage' && s.banner.done && s.banner.close === 'Dismiss',
-      'a minute after it reset, with the conversation quiet, the banner says the 5-hour limit has reset, with a done sign and Dismiss', s && s.banner);
+      'a minute after the reset, in a quiet conversation, the banner reads "Your 5-hour limit has reset" with a done sign and Dismiss', s && s.banner);
     await shot('claude-limit-words-03-reset', { features: ['claude-limit-words'], part: common.EDITOR,
       expect: 'A Claude Code chat tab whose message box has, on top of it, a banner in a quiet blue tint (not the warning tint): a green check sign, "Your 5-hour limit has reset · View usage", × at the right.' });
     await c.f.evaluate(press, 'Dismiss');
@@ -144,11 +144,11 @@ async function run(t) {
     check(!!s, 'with Opus picked, the Fable limit\'s warning waits', await state());
     await pickModel(c.f, 'claude/claude-fable-5-2');
     s = await seen((x) => x.model.includes('Fable') && !!x.banner && x.banner.text.includes('Fable limit'), 15000);
-    check(!!s, 'and with Fable picked again it shows again', await state());
+    check(!!s, 'picking Fable again brings the warning back', await state());
     await clearToasts();
     await turn(`${TAG} credits`);
     const told = await until(async () => { const l = await shownToasts(); return l.some((x) => x.includes('Now using usage credits for Fable')) ? l : null; }, 20000, 200);
-    check(!!told, 'usage credits in use on Fable say so in a warning notification', told || await shownToasts());
+    check(!!told, 'a warning notification says usage credits are in use on Fable', told || await shownToasts());
     await clearToasts();
     await turn(`${TAG} credits`);
     await wait(2000);
@@ -173,7 +173,7 @@ async function run(t) {
     await c.send(`${TAG} admin`);
     let s = await seen((x) => !!x.banner && x.banner.text.includes(ASK.label));
     check(!!s && /^You've hit your spend limit \u00b7 your 5-hour limit resets (at |soon)/.test(s.banner.text) && s.banner.text.endsWith(`\u00b7 ${ASK.label} \u00b7 View usage`)
-      && !s.banner.text.includes('Get more usage'), 'a window reached where the admin sets the usage offers to ask them, with no Get more usage', s && s.banner);
+      && !s.banner.text.includes('Get more usage'), 'when the admin sets the usage, a reached limit offers Request more instead of Get more usage', s && s.banner);
     await c.f.evaluate(press, ASK.label);
     s = await seen((x) => !!x.banner && x.banner.text.includes(ASK.confirmPrompt));
     check(!!s && s.banner.text.includes(`${ASK.confirmPrompt} Send request \u00b7 Cancel \u00b7 View usage`), 'Request more asks to confirm first, with Send request and Cancel', s && s.banner);
@@ -182,12 +182,12 @@ async function run(t) {
     const before = asks().length;
     await c.f.evaluate(press, 'Send request');
     s = await seen((x) => !!x.banner && x.banner.text.includes('Sending request\u2026'), 5000);
-    check(!!s, 'Send request says it is sending', (await state() || {}).banner);
+    check(!!s, 'after Send request, the banner shows the request is being sent', (await state() || {}).banner);
     const sent = await until(() => (asks().length > before ? asks().slice(before) : null), 10000, 150);
     check(!!sent && sent.some((a) => a.server === 'claude-vscode' && a.method === 'admin_limit_request'), 'and sends the program admin_limit_request from the editor\'s MCP server', sent || asks());
     await c.send(`${TAG} admin-sent`);
     s = await seen((x) => !!x.banner && x.banner.pill === ASK.doneLabel);
-    check(!!s && s.banner.text.endsWith(`\u00b7 ${ASK.doneLabel} \u00b7 View usage`), 'once the program says the request went, the banner says so, in green', s && s.banner);
+    check(!!s && s.banner.text.endsWith(`\u00b7 ${ASK.doneLabel} \u00b7 View usage`), 'once the program confirms the request, the banner says "Request sent", in green', s && s.banner);
     await shot('claude-limit-words-06-admin-sent', { features: ['claude-limit-words'], part: common.EDITOR,
       expect: `A Claude Code chat tab whose message box has, on top of it, a banner in a warning tint: "You've hit your spend limit · your 5-hour limit resets at <time> · ${ASK.doneLabel} · View usage", "${ASK.doneLabel}" in green and bold.` });
     common.drewCleanly(check, await c.state(), 'the usage banner in a conversation of a Team plan');

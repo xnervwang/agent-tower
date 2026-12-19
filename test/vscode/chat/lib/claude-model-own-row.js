@@ -10,11 +10,11 @@
  * in its place after that. The page keeps the chosen model's row as the Claude Code panel does
  * (chat/src/host/claude-own-model-row.js, chat-panel.js postModels):
  *
- *   picked     Sonnet 4.6, picked from the first list, is the model in use
- *   kept       a program started for another conversation lists the second list, and this page then shows it: Opus
+ *   picked     Sonnet 4.6, chosen from the first list, is the model in use
+ *   kept       a program started for another conversation returns the second list, which this page then shows: Opus
  *              4.1 replaces Sonnet 4.6, and Sonnet 4.6 stays, checked, after the models on offer and before the locked
  *              one, with the model button still naming it
- *   another    Opus 5.5 picked: the menu lists the second list alone, Opus 5.5 checked
+ *   another    Opus 5.5 picked: the menu shows only the second list, Opus 5.5 checked
  *
  * Runs in Dark Modern. The channel setting is restored.
  */
@@ -81,7 +81,7 @@ async function run(t) {
         'Sonnet 4.6 stays in the menu, after the models on offer and before the locked one', names(kept));
       const s = kept.rows.find((r) => r.name === 'Sonnet 4.6');
       check(!!s && s.checked && s.check && !s.locked && !s.disabled, 'checked, as the model in use, and not locked', s);
-      check(kept.current === X, 'the model button still has it as the current model', kept.current);
+      check(kept.current === X, 'the model button still shows it as the current model', kept.current);
       const btn = await f.evaluate(() => String((document.getElementById('model') || {}).textContent || '').replace(/\s+/g, ' ').trim());
       check(/^Sonnet 4\.6\b/.test(btn), 'the model button reads Sonnet 4.6', btn);
       await shot('model-own-row-01-kept', { features: ['claude-model-own-row'], part: EDITOR,

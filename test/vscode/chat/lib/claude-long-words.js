@@ -262,18 +262,18 @@ async function run(t) {
       return (rows[2].lines[0].cutWords.length > 0) === cut ? { rows, longest: DF.longestOf(rows[0].box, words), words } : null;
     }, 20000, 200));
 
-    /* The narrowest and widest the rows' box has been since its lines were last surely drawn for its width, which they
-       are drawn for one within: a box follows a change of its width only past DF.FOLLOW_STEP, as the panel's does
-       (claude-long-words-columns.js drawnFor). */
+    /* The narrowest and widest the rows' box has been since its lines were last known to be drawn for its width. The
+       lines are drawn for some width in that range, because a box redraws for a new width only past DF.FOLLOW_STEP,
+       as the panel's box does (claude-long-words-columns.js drawnFor). */
     let low = 0, high = 0;
     const boxIs = (b) => { [low, high] = COL.drawnFor([low, high], b, DF.FOLLOW_STEP); };
     const boxNow = async () => { const r = await c.f.evaluate(readWords, ROWS[0]).catch(() => null); return r ? r.box : 0; };
-    /* Once the page has been moved a few pixels, or sized from a width within FOLLOW_STEP of this one, the box's lines
-       may still be drawn for another width, wider or narrower: the page `at` pixels wide is widened until the box is
-       more than FOLLOW_STEP wider than any width it has had since they were surely drawn, read off the box itself, as a
-       box does not widen with the page where a page past 400px takes back the rail's room beside its rows
-       (chat/media/rail-peek.js RAIL_NARROW), and moved back, so that they are drawn for about its width; each page
-       and box it is moved to put in `went`. The page's width after. */
+    /* After the page has moved a few pixels, or been sized from a width within FOLLOW_STEP of this one, the box's lines
+       may still be drawn for another width. This widens the page from `at` until the box is more than FOLLOW_STEP wider
+       than any width it has had since its lines were known to be drawn for it, then sizes the page back, so that the
+       lines are drawn for about its width. The box's width is read off the box, because past 400px the page takes back
+       the rail's room beside the rows and the box does not widen with the page (chat/media/rail-peek.js RAIL_NARROW).
+       Each page and box width it moves to is added to `went`. Returns the page's width afterwards. */
     const surely = async (at, went) => {
       let box = await boxNow();
       boxIs(box);
@@ -331,9 +331,9 @@ async function run(t) {
         }
       };
       await toColumns();
-      /* Those moves of a few pixels leave the lines drawn for the width before them (surely): drawn for this one, read
-         again, and moved on to those columns once more where coming back left it a pixel off (a move too small to draw
-         them again). */
+      /* Those few-pixel moves can leave the lines drawn for the previous width. Then redraw them for this one (surely),
+         read the rows again, and move to the columns once more in case coming back left the page a pixel off, which is
+         too small a move to redraw them. */
       if (seen && !(low === high && high === seen.rows[0].box)) {
         page = await surely(page, went);
         seen = await settled(tag);
