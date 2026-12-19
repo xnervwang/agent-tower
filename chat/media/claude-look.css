@@ -620,10 +620,30 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row:focus-wi
   color: var(--cc-quiet);
   pointer-events: none;
 }
-@container middle (width > 35em) {
-  body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row {
-    --cc-send: "Enter to send";
-    --cc-send-room: 6.5em;
+/* "A page wider than 35em" is read from the box's own width, so that no size container around the log is measured
+   (chat.css #middle): an open request is as wide as the message box, 32px narrower than the page (chat.css and
+   claude-row-look.css --ask-w), and inside it are the card's 1px edges and its sides, 8px, or 12px on a page 400px
+   wide or more (above), then the box's 1px edges and its 8px and 7px sides: the box's words are 67px or 75px narrower
+   than the page, up to a page of 1312px, where the request stops growing. The box is at the page's size. */
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row {
+  container: cc-deny / inline-size;
+}
+@media (width < 400px) {
+  @container cc-deny (width > calc(35em - 67px)) {
+    body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row .perm-deny,
+    body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row::after {
+      --cc-send: "Enter to send";
+      --cc-send-room: 6.5em;
+    }
+  }
+}
+@media (min-width: 400px) {
+  @container cc-deny (width > calc(35em - 75px)) {
+    body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row .perm-deny,
+    body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row::after {
+      --cc-send: "Enter to send";
+      --cc-send-room: 6.5em;
+    }
   }
 }
 body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row:focus-within:has(> .perm-deny:not(:placeholder-shown))::after {
