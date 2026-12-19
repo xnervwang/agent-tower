@@ -33,9 +33,12 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       ['budgetLimited', ['clear']], ['complete', ['clear']]],
     'an active goal can be paused, one the user paused or Codex stopped as blocked or at the usage limit can be resumed, and any can be cleared');
   eq(goals.actionsOf('somethingNew'), ['clear'], 'a status this engine does not know can still be cleared');
-  const entry = { readAt: 1000, updatedAt: 1797000100 };
+  const entry = { goal: goals.goalFrom({ objective: 'x', status: 'paused' }), readAt: 1000, updatedAt: 1797000100 };
+  const noGoalEntry = { goal: null, readAt: 1000, updatedAt: 1797000100 };
   eq([goals.isDue(undefined, 1797000100, 1000, 15000), goals.isDue(entry, 1797000100, 2000, 15000), goals.isDue(entry, 1797000101, 2000, 15000), goals.isDue(entry, 1797000100, 16000, 15000)],
     [true, false, true, true], 'a listed goal is read again when never read, when its conversation changed since, or when the last read is older than the fresh time');
+  eq([goals.isDue(noGoalEntry, 1797000100, 16000, 15000), goals.isDue(noGoalEntry, 1797000100, 3600000, 15000), goals.isDue(noGoalEntry, 1797000101, 2000, 15000)], [false, false, true],
+    'a conversation read as having no goal is read again only when it changes, however long ago it was read');
 
   const goalsFile = path.join(tmp('codex-goals'), 'goals.json');
   const log = path.join(tmp('codex-goals-log'), 'requests.jsonl');
@@ -130,7 +133,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     opened.dispose();
 
     /* ── a goal changed by another process, which sends this window nothing ── */
-    const eager = createEngine({ channels: () => [channel({})], env: process.env, goalFreshMs: 0 });
+    const eager = createEngine({ channels: () => [channel({})], env: process.env, goalFreshMs: 0, listReuseMs: 0, quietListMs: 0 });
     try {
       await eager.listSessions();
       await eager._goalReads();
@@ -140,6 +143,15 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       const told = nextChange(eager, listedId);
       await eager.listSessions();
       eq([await told, (await rowOf(eager, listedId)).goal.status], [{ sessionId: listedId }, 'budgetLimited'], 'a goal another process changed shows on a listing after the fresh time');
+      /* The folder /old-project lists oldId, which has no goal. */
+      const folders = { folders: ['/old-project', '/w'] };
+      await eager.listSessions(folders);
+      await eager._goalReads();
+      const readsBefore = [gets(oldId), gets(listedId)];
+      await eager.listSessions(folders);
+      await eager._goalReads();
+      eq(['goal' in (await rowOf(eager, oldId, folders)), gets(oldId), gets(listedId) > readsBefore[1]], [false, readsBefore[0], true],
+        'and a listing after the fresh time reads again the goal of a row that has one, but not of a row that had none, as Codex\'s panel reads none while the window is idle');
     } finally { await eager.dispose(); }
   } catch (e) {
     bad(`the goal checks failed: ${(e && e.stack) || e}`);
