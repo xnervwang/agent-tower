@@ -58,6 +58,9 @@
  * messages written to it wait, neither recorded nor played, until that file exists, as a program slow to take them.
  * CLAUDE_STAND_IN_HOLD, when set to <subtype>=<file>, has the control requests of that subtype wait, in the order
  * written, until that file exists, the others answered meanwhile, as a program slow to answer one kind of request.
+ * CLAUDE_STAND_IN_CHAIN=1 also has each record it keeps in the transcript under no uuid of its own get a random one, as
+ * the program's records do (keptUuid()), rather than one numbered from the start of the process, which the next process
+ * would give its own records again.
  *
  * A declined call's result, alone in its user message, goes with the program's word for why the call did not run
  * (withDenialKind), as the program sends it and writes it in the transcript, unless the turn gives its own.
@@ -69,6 +72,7 @@
  *
  * Required as a module it starts nothing and gives TURN and VERSION, which its checks read.
  */
+const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -148,6 +152,12 @@ function activityWords(name, input, cwd) {
 function transcriptOf(sessionId, cwd, env = process.env) {
   const root = env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
   return path.join(root, 'projects', String(cwd).replace(/[^a-zA-Z0-9]/g, '-'), `${sessionId}.jsonl`);
+}
+/* The uuid of the record numbered `n` that a process keeps in the transcript (`n` counted from its start), for one that
+   has none of its own: with CLAUDE_STAND_IN_CHAIN=1 a random one, as the program gives each record, so that the processes
+   that go on with one transcript never give two of its records the same uuid; else one made from `n`. */
+function keptUuid(n, env = process.env) {
+  return env.CLAUDE_STAND_IN_CHAIN === '1' ? crypto.randomUUID() : `00000000-0000-4000-9000-${String(n).padStart(12, '0')}`;
 }
 /* What each turn says and calls. The Read call reads README.md in the folder the program runs in. */
 const TURN = Object.freeze({
@@ -229,7 +239,7 @@ function main() {
   const keep = (given) => {
     if (!transcript) return;
     const rec = withDenialKind(given, true);
-    const uuid = typeof rec.uuid === 'string' && rec.uuid ? rec.uuid : `00000000-0000-4000-9000-${String(++seq).padStart(12, '0')}`;
+    const uuid = typeof rec.uuid === 'string' && rec.uuid ? rec.uuid : keptUuid(++seq);
     const line = { parentUuid, isSidechain: false, userType: 'external', cwd: process.cwd(), sessionId, version: VERSION, ...rec, uuid, timestamp: rec.timestamp || new Date().toISOString() };
     parentUuid = uuid;
     try { fs.mkdirSync(path.dirname(transcript), { recursive: true }); fs.appendFileSync(transcript, `${JSON.stringify(line)}\n`); } catch (_) { /* no transcript */ }
