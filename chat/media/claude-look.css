@@ -1380,6 +1380,41 @@ body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-stop::before {
     background: CanvasText;
   }
 }
+/* Loading usage data… while Claude Code's answer is awaited, as the panel's new look writes it in its dialogs: after a
+   ring open at its top, two pixels smaller than the panel's small icon, in Claude's orange (the deeper clay in a light
+   theme), turning once a second, and still where motion is reduced. */
+body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-loading {
+  --cl-usage-ring: calc(clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 16px) - 2px);
+  --cl-usage-ring-ink: #d97757;
+}
+body.vscode-light:not([data-agent="Codex"]) .cl-usage-box .cl-usage-loading,
+body.vscode-high-contrast-light:not([data-agent="Codex"]) .cl-usage-box .cl-usage-loading {
+  --cl-usage-ring-ink: #c6613f;
+}
+body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-loading::before {
+  content: "";
+  display: inline-block;
+  box-sizing: border-box;
+  width: var(--cl-usage-ring);
+  height: var(--cl-usage-ring);
+  margin-inline: 1px 8px;
+  vertical-align: calc(.5cap - var(--cl-usage-ring) / 2);
+  border: 1.5px solid var(--cl-usage-ring-ink);
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: cl-usage-turn 1s linear infinite;
+}
+@keyframes cl-usage-turn { to { rotate: 1turn; } }
+@media (prefers-reduced-motion: reduce) {
+  body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-loading::before {
+    animation: none;
+  }
+}
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-loading::before {
+    border-top-color: Canvas !important;
+  }
+}
 /* Status's facts 6px apart, as the panel's. */
 body:not([data-agent="Codex"]) .cl-cover .cl-status-box .cl-rows {
   row-gap: 6px;

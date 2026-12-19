@@ -32,6 +32,10 @@
  *             command asked with `waiting`, the list's accountWaiting(), the view's two messages and the page's
  *             usageDialog()
  *   spacing   drawn over the list, the dialog's bars stand 16px apart, as the panel's dialog spaces them
+ *   opening   on the chat page, while get_usage is awaited, the dialog shows the account the engine already knows and
+ *             Loading usage data… after a turning ring, as Claude Code 2.1.352's chat panel draws its Account section
+ *             from the sign-in it holds: the host's 'claudeDialog' answer with state 'loading' before its program
+ *             answers (chat/src/host/claude-extras.js), which Learn Claude Code's gate leaves to the answer itself
  * The windows are shaped like those of Claude Code 2.1.352's rate_limit_event and get_usage, with made-up times and
  * amounts.
  */
@@ -516,5 +520,95 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     eq([/const bars = el\('div', 'sl-usage-bars'\);/.test(fill), /bars\.append\(bar\);/.test(fill), /parts\.push\(bars\);/.test(fill),
       css.includes('.sl-usage-bars { display: flex; flex-direction: column; gap: 16px; }'), css.includes('.sl-usage-bar { display: flex; flex-direction: column; gap: 4px; }')],
     [true, true, true, true, true], 'spacing: drawn over the list, the dialog\'s bars stand 16px apart, as the panel\'s dialog spaces them, each one\'s name, track and words 4px apart');
+  }
+
+  /* ── opening ── */
+  {
+    const XH = require(path.join(root, 'chat', 'src', 'host', 'claude-extras.js'));
+    const { createFakeVscode } = require(path.join(root, 'chat', 'test', 'ui', 'fake-vscode.js'));
+    const kept = { sessionId: 'conv-open', title: '', signIn: { method: 'claudeAi', label: 'Claude.ai', plan: '' }, account: { email: 'meter@example.invalid', organization: '', subscriptionType: '' },
+      figures: null, models: [], subscription: 'max', limits: [], credits: null, known: [{ label: '5-hour limit', window: 'five_hour', percent: 30, resetsAt: NOW + 7200e3, level: 'normal' }],
+      at: NOW - 60e3, onboarding: true };
+    const fresh = { ...kept, limits: [{ label: '5-hour limit', window: 'five_hour', percent: 40, resetsAt: NOW + 7200e3, level: 'normal' }], at: NOW };
+    const hostWith = (engine) => {
+      const posted = [];
+      const conv = { id: 'conv-open', engine: 'claude', cwd: '/w', readSessionChanges: async () => ({ files: [] }), sessionChangeText: async () => null, commands: () => [], options: () => [] };
+      const x = XH.createClaudeExtras({ vscode: createFakeVscode(), conversation: conv, engine: () => engine, post: (m) => posted.push(m) });
+      return { x, said: () => posted.filter((m) => m.type === 'claudeDialog').map((m) => [m.seq, m.state, m.data ? m.data.limits.length : null, m.data ? m.data.account.email : null]) };
+    };
+    const held = () => {
+      let release = null;
+      const engine = { accountInfo: () => ({ rows: [], bars: [], links: [], details: kept }),
+        refreshUsage: () => new Promise((resolve) => { release = () => resolve({ rows: [], bars: [], links: [], details: fresh }); }) };
+      return { engine, release: () => release() };
+    };
+    {
+      const e = held();
+      const h = hostWith(e.engine);
+      h.x.onMessage({ type: 'claudeDialog', kind: 'usage', seq: 3 });
+      await tick();
+      eq(h.said(), [[3, 'loading', 0, 'meter@example.invalid']],
+        'opening: while the program is asked again, the host gives the dialog at once the account the engine already knows, as what it shows while it waits');
+      e.release();
+      await tick();
+      eq(h.said(), [[3, 'loading', 0, 'meter@example.invalid'], [3, 'ready', 1, 'meter@example.invalid']], 'opening: the answer\'s figures follow, to take its place');
+      h.x.dispose();
+    }
+    {
+      const h = hostWith({ accountInfo: () => ({ rows: [], bars: [], links: [], details: kept }) });
+      h.x.onMessage({ type: 'claudeDialog', kind: 'usage', seq: 4 });
+      await tick();
+      eq(h.said(), [[4, 'ready', 0, 'meter@example.invalid']], 'opening: an engine that cannot ask its program again gives the figures it keeps, with nothing to wait for');
+      h.x.dispose();
+      let release = null;
+      const none = hostWith({ accountInfo: () => null, refreshUsage: () => new Promise((resolve) => { release = () => resolve({ details: fresh }); }) });
+      none.x.onMessage({ type: 'claudeDialog', kind: 'usage', seq: 5 });
+      await tick();
+      const before = none.said();
+      release();
+      await tick();
+      eq([before, none.said()], [[], [[5, 'ready', 1, 'meter@example.invalid']]], 'opening: nothing while the engine knows no account for the conversation, then the answer');
+      none.x.dispose();
+    }
+
+    const X = require(path.join(root, 'chat', 'media', 'claude-extras.js'));
+    const w = X.waitingUsageView(kept, NOW, { windows: false });
+    eq([w.account, w.usage, w.manage, 'loading' in w], [[['Email', 'meter@example.invalid'], ['Plan', 'Claude Max']], { kind: 'loading', text: 'Loading usage data\u2026' }, true, false],
+      'opening: the chat page\'s dialog shows the account, Loading usage data… in place of the figures and no windows, as the panel\'s chat dialog is given none, and Manage usage on claude.ai');
+    eq(X.waitingUsageView(null, NOW, { windows: false }), { account: [], usage: { kind: 'loading', text: 'Loading usage data\u2026' }, manage: false },
+      'opening: before the host has said the account, Loading usage data… alone');
+    const extras = fs.readFileSync(path.join(root, 'chat', 'media', 'claude-extras.js'), 'utf8');
+    const look = fs.readFileSync(path.join(root, 'chat', 'media', 'claude-look.css'), 'utf8');
+    const ring = (/\.cl-usage-box \.cl-usage-loading::before \{([^}]*)\}/.exec(look) || ['', ''])[1];
+    eq([/el\('p', 'cl-help cl-usage-loading', v\.usage\.text\)/.test(extras), /border-top-color: transparent;/.test(ring), /border-radius: 50%;/.test(ring),
+      /animation: cl-usage-turn 1s linear infinite;/.test(ring), /@keyframes cl-usage-turn \{ to \{ rotate: 1turn; \} \}/.test(look),
+      /@media \(prefers-reduced-motion: reduce\) \{\s*body:not\(\[data-agent="Codex"\]\) \.cl-usage-box \.cl-usage-loading::before \{\s*animation: none;/.test(look)],
+    [true, true, true, true, true, true], 'opening: the chat page writes Loading usage data… after a ring that turns once a second, still where motion is reduced, as the panel\'s new look does');
+
+    const L = require(path.join(root, 'chat', 'media', 'learn.js'));
+    {
+      const fns = new Set();
+      const g = L.gate({ post: () => {}, listen: (fn) => fns.add(fn) });
+      const say = (m) => { for (const fn of [...fns]) fn(m); };
+      say({ type: 'claudeDialog', kind: 'usage', seq: L.GATE_SEQ, state: 'loading', data: { onboarding: true } });
+      const waiting = g.now();
+      say({ type: 'claudeDialog', kind: 'usage', seq: L.GATE_SEQ, state: 'ready', data: { onboarding: true } });
+      const answered = g.now();
+      say({ type: 'claudeDialog', kind: 'usage', seq: L.GATE_SEQ, state: 'loading', data: { onboarding: false } });
+      eq([waiting, answered, g.now()], [false, true, true], 'opening: Learn Claude Code shows by the host\'s answer, not by the account it gives while the answer is awaited');
+    }
+    {
+      const e = held();
+      const fns = new Set();
+      const x = XH.createClaudeExtras({ vscode: createFakeVscode(), conversation: { id: 'conv-open', engine: 'claude', cwd: '/w', readSessionChanges: async () => ({ files: [] }), sessionChangeText: async () => null,
+        commands: () => [], options: () => [] }, engine: () => e.engine, post: (m) => { for (const fn of [...fns]) fn(m); } });
+      const g = L.gate({ post: (m) => x.onMessage(m), listen: (fn) => fns.add(fn) });
+      await tick();
+      const waiting = g.now();
+      e.release();
+      await tick();
+      eq([waiting, g.now()], [false, true], 'opening: through the host, the checklist waits for the program\'s answer as before, and shows once it came');
+      x.dispose();
+    }
   }
 };

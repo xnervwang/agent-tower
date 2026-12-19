@@ -7,8 +7,9 @@
  * The Account and usage dialog of a Claude Code chat page asks the conversation's program for its figures each time it
  * opens, as Claude Code's own dialog asks get_usage on opening: the engine's account (src/engines/claude/account.js
  * refresh()) asks again and resolves once the answer is kept, the engine gives that as refreshUsage() among its
- * remoteCalls, and the page's host (chat/src/host/claude-extras.js) answers 'claudeDialog' { kind: 'usage' } only once
- * the new answer is there, so that Elapsed time is as of the opening and not of the last turn's end. The get_usage
+ * remoteCalls, and the page's host (chat/src/host/claude-extras.js) answers 'claudeDialog' { kind: 'usage' } with the
+ * figures only once the new answer is there, so that Elapsed time is as of the opening and not of the last turn's end;
+ * until then it gives what it kept with state 'loading', for the dialog to show the account while it waits. The get_usage
  * shapes are those of Claude Code 2.1.346, with made-up ids.
  */
 const fs = require('fs');
@@ -101,7 +102,7 @@ module.exports = async ({ eq, tmp, root }) => {
       const answered = new Promise((resolve) => { heard = resolve; });
       const conv = { id: 'conv-usage', engine: 'claude', cwd: '/w', readSessionChanges: async () => ({ files: [] }), sessionChangeText: async () => null, commands: () => [], options: () => [] };
       const x = X.createClaudeExtras({ vscode: createFakeVscode(), conversation: conv, engine: () => engine,
-        post: (m) => { posted.push(m); if (m.type === 'claudeDialog') heard(m); } });
+        post: (m) => { posted.push(m); if (m.type === 'claudeDialog' && m.state !== 'loading') heard(m); } });
       return { x, posted, answered };
     };
 
@@ -116,7 +117,8 @@ module.exports = async ({ eq, tmp, root }) => {
     const h = hostWith(engine);
     h.x.onMessage({ type: 'claudeDialog', kind: 'usage', seq: 5 });
     await reached;
-    eq([asked, h.posted.filter((m) => m.type === 'claudeDialog').length], [['conv-usage'], 0], 'usage refresh: the host asks the engine again for this conversation and answers nothing before it has');
+    eq([asked, h.posted.filter((m) => m.type === 'claudeDialog').map((m) => [m.state, m.data.figures.wallMs])], [['conv-usage'], [['loading', 3000]]],
+      'usage refresh: the host asks the engine again for this conversation, and until it has, gives only what it kept, to show while the dialog waits');
     release();
     const m = await h.answered;
     eq([m.seq, m.state, m.data.figures.wallMs], [5, 'ready', 307000], 'usage refresh: the dialog gets the figures of the new answer');

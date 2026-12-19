@@ -1697,11 +1697,14 @@
    * What the dialog shows while the program's get_usage answer is awaited, as the panel's new look draws it over its
    * session list: the account, then the 5-hour and weekly windows the usage meter holds (the engine's `details.known`,
    * account.js knownLimitsOf) with Loading usage data… at the dialog's foot (`loading`), or that alone, with
-   * { kind: 'loading', text }, when it holds none.
+   * { kind: 'loading', text }, when it holds none. With `windows` false, as the chat page's dialog asks for it, no
+   * windows: the panel gives its chat dialog none, so that it shows the account and Loading usage data… alone, and
+   * before the account is known (`d` null) Loading usage data… alone.
    */
-  function waitingUsageView(d, now) {
-    const known = d && Array.isArray(d.known) ? d.known : [];
-    const v = usageView({ ...(d && typeof d === 'object' ? d : {}), limits: known, credits: null }, now);
+  function waitingUsageView(d, now, { windows = true } = {}) {
+    if (!d || typeof d !== 'object') return { account: [], usage: { kind: 'loading', text: USAGE_LOADING }, manage: false };
+    const known = windows && Array.isArray(d.known) ? d.known : [];
+    const v = usageView({ ...d, limits: known, credits: null }, now);
     if (known.length && v.usage.kind === 'limits') return { ...v, loading: USAGE_LOADING };
     return { ...v, usage: { kind: 'loading', text: USAGE_LOADING } };
   }
@@ -2420,7 +2423,8 @@
         drawFeedback();
         return;
       }
-      if (kind === 'usage') box.classList.add('cl-usage-box');
+      /* Account and usage waits for Claude Code's answer in the place its figures take (drawUsage). */
+      if (kind === 'usage') { box.classList.add('cl-usage-box'); dialog.waiting = true; content.replaceChildren(...drawUsage(null, true)); }
       if (kind === 'status') box.classList.add('cl-status-box');
       if (dialog.mcp) box.classList.add('cl-mcp-box');
       /* While the servers load, Learn more about MCP shows under the loading message, as in the panel's dialog. */
@@ -2437,9 +2441,11 @@
        and changes by model, or why there are none; Manage usage on claude.ai with a claude.ai sign-in. The headings
        Account and Usage are there for a screen reader alone (cl-spoken), as the panel's new look has them. A bar near
        or at its limit carries its level (data-level, media/claude-look.css), and under a bar that resets, how long until
-       then follows when (cl-usage-left). Under the bars, the usage credits row (creditsRow). */
-    function drawUsage(d) {
-      const v = usageView(d, at());
+       then follows when (cl-usage-left). Under the bars, the usage credits row (creditsRow). While Claude Code's
+       answer is awaited (`waiting`), the account the host gave before it, if any, and Loading usage data… after a
+       turning ring (cl-usage-loading) in place of the figures, as the panel's chat dialog draws them then. */
+    function drawUsage(d, waiting = false) {
+      const v = waiting ? waitingUsageView(d, at(), { windows: false }) : usageView(d, at());
       const acct = section('Account');
       const acctRows = rowsOf(v.account.map(([label, value]) => ({ label, value })));
       acctRows.classList.add('cl-usage-account');
@@ -2496,12 +2502,13 @@
           }
           use.append(list);
         }
-      } else use.append(el('p', 'cl-help', v.usage.text));
+      } else if (v.usage.kind === 'loading') use.append(el('p', 'cl-help cl-usage-loading', v.usage.text));
+      else use.append(el('p', 'cl-help', v.usage.text));
       if (v.manage) {
         const a = webLink(el('a', 'cl-link', 'Manage usage on claude.ai'), MANAGE_USAGE);
         use.append(a);
       }
-      return [acct, use];
+      return waiting && !v.account.length ? [use] : [acct, use];
     }
     /* The usage credits row (usageView's `credits`) as the panel's new look draws it under the bars: its name and share
        over a bar graded as theirs are, or its name and what it says in place of one ("Unlimited", "$12.34 spent"); then
@@ -5209,6 +5216,7 @@
         parts = [f];
       } else if (error && dialog.mcp) parts = drawMcpUnread(error);
       else if (error) parts = [el('p', 'cl-dialog-message warn', kind === 'hooks' ? FAILED.hooks : [FAILED[kind], String(error).replace(/^(Error: )+/, '')].filter(Boolean).join(' '))];
+      else if (kind === 'usage' && dialog.waiting) parts = drawUsage(data, true);
       else if (!data) parts = dialog.mcp ? [el('p', 'cl-dialog-message', MCP_LOADING), mcpFoot()] : [el('p', 'cl-dialog-message', LOADING[kind])];
       else if (kind === 'status') parts = drawStatus(data);
       else if (kind === 'sandbox') parts = drawSandbox(data);
@@ -5251,12 +5259,18 @@
       if (m.state === 'more') {
         dialog.loadingMore = false;
         if (dialog.data && m.data && typeof m.data === 'object') dialog.data = { ...dialog.data, available: m.data.available || [], ...(m.data.error ? { availableError: m.data.error } : {}) };
+      } else if (m.state === 'loading') {
+        /* What the host kept before Claude Code's answer, shown while that is awaited; not once it came. */
+        if (!dialog.waiting) return;
+        dialog.error = '';
+        dialog.data = m.data && typeof m.data === 'object' ? m.data : null;
       } else if (m.again === true) {
         /* Read again after a change that failed: the data, keeping the line that says why. */
         if (m.data && typeof m.data === 'object' && !m.data.error) { dialog.data = m.data; if (dialog.plugins) { dialog.plugins.live = null; dialog.plugins.gen += 1; } }
       } else {
         dialog.error = m.error ? String(m.error) : (m.data && m.data.error && dialog.kind !== 'plugins' ? String(m.data.error) : '');
         dialog.data = m.data && typeof m.data === 'object' ? m.data : null;
+        dialog.waiting = false;
         /* Whether the host can add MCP servers; the host says so even when it could not read the servers. */
         if (dialog.mcp) dialog.mcpAdd = m.mcpAdd === true;
         dialog.loadingMore = dialog.kind === 'plugins' && m.more === true;
