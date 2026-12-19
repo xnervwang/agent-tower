@@ -242,8 +242,6 @@ function boxState() {
  *   inherited   the same through a custom property that is inherited, so that every row's style has it
  *   block       `after` with the log laid out as a block, not a column flex container
  *   hidden      `padding` with the log's rows content-visibility: auto, so that those out of sight are not laid out
- *   middle      `padding` with the log's part of the page (#middle) a size container, as it is only while a request is
- *               open (chat.css), and as it was always before: what the message box growing by a line cost then
  * With `rows`, the number of the log's children, `elements`, of its elements, and `container`, the log's container-type.
  * Nothing of it is left on the page.
  */
@@ -255,8 +253,7 @@ function relayoutCosts(n) {
     + ' #log.typing-lag-after::after { content: ""; display: block; flex: none; --typing-lag-room: inherit; height: var(--typing-lag-room); }'
     + ' #log.typing-lag-inherited::after { content: ""; display: block; flex: none; height: var(--typing-lag-open, 0px); }'
     + ' #log.typing-lag-block { display: block; }'
-    + ' #log.typing-lag-hidden > * { content-visibility: auto; contain-intrinsic-size: auto 40px; }'
-    + ' #middle.typing-lag-middle { container-type: inline-size; }';
+    + ' #log.typing-lag-hidden > * { content-visibility: auto; contain-intrinsic-size: auto 40px; }';
   document.head.appendChild(style);
   const median = (v) => { const s = v.slice().sort((a, b) => a - b); return Math.round(s[Math.floor(s.length / 2)] * 100) / 100; };
   const time = (change) => {
@@ -291,18 +288,9 @@ function relayoutCosts(n) {
   const hidden = time(padBy);
   log.style.paddingBottom = pad;
   log.classList.remove('typing-lag-hidden');
-  const mid = document.getElementById('middle');
-  let middle = null;
-  if (mid) {
-    mid.classList.add('typing-lag-middle');
-    void log.scrollHeight;
-    middle = time(padBy);
-    log.style.paddingBottom = pad;
-    mid.classList.remove('typing-lag-middle');
-  }
   style.remove();
   void log.scrollHeight;
-  return { padding, after, inherited, block, hidden, middle, rows: log.children.length, elements: log.getElementsByTagName('*').length, container: getComputedStyle(log).containerType };
+  return { padding, after, inherited, block, hidden, rows: log.children.length, elements: log.getElementsByTagName('*').length, container: getComputedStyle(log).containerType };
 }
 
 /*
@@ -686,7 +674,7 @@ async function cases(t, f, who, list, { id = '', dir, grow = false }) {
   const lay = await f.evaluate(relayoutCosts, 10).catch(() => null);
   if (lay) {
     out.relayout = lay;
-    console.log(`  note  typing-lag: ${who}: room under the log made again (median of 10, ${lay.rows} rows, ${lay.elements} elements, container-type ${lay.container}): log padding ${lay.padding} ms, a box after the last row by a property not inherited ${lay.after} ms, by an inherited one ${lay.inherited} ms, the box with the log a block ${lay.block} ms, the padding with the rows content-visibility: auto ${lay.hidden} ms, the padding with #middle a size container ${lay.middle} ms`);
+    console.log(`  note  typing-lag: ${who}: room under the log made again (median of 10, ${lay.rows} rows, ${lay.elements} elements, container-type ${lay.container}): log padding ${lay.padding} ms, a box after the last row by a property not inherited ${lay.after} ms, by an inherited one ${lay.inherited} ms, the box with the log a block ${lay.block} ms, the padding with the rows content-visibility: auto ${lay.hidden} ms`);
   }
   /* The same change of the room under the list of messages on any page, Claude Code's panel too (roomCosts()). */
   const room = await f.evaluate(roomCosts, 10).catch(() => null);
