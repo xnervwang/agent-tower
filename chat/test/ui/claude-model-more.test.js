@@ -159,7 +159,7 @@ test('a model the account cannot use is locked: disabled, with a lock where a ch
 });
 
 test('the keys stop on the More models row and on a locked row; picking More models opens or folds it, and picking a locked row does nothing', () => {
-  assert.match(PAGE, /const ROWS = MF \? '\.model-action, \.model-row, \.model-more, \.model-variant, \.model-effort-label, \.model-switch' : '\.model-action, \.model-row, \.model-more, \.model-variant';/);
+  assert.match(PAGE, /const ROWS = MF \? '\.model-action, \.model-recent-row, \.model-row, \.model-more, \.model-variant, \.model-effort-label, \.model-switch' : '\.model-action, \.model-recent-row, \.model-row, \.model-more, \.model-variant';/);
   assert.match(PAGE, /function activateModelRow\(row\) \{\n\s*if \(!row\) return;\n(\s*\/\*[^]*?\*\/\n)?\s*if \(row\.classList\.contains\('model-more'\)\) \{ toggleMore\(\); return; \}\n\s*if \(row\.classList\.contains\('model-locked'\)\) return;/);
   assert.match(PAGE, /if \(MM\) foldAgain\(\);\n\s*modelMenu\.hidden = false;/, 'the fold is worked out again as the menu opens');
   assert.match(PAGE, /modelMenu\.hidden = true;\n\s*if \(MM\) foldAgain\(\);/, 'and let go as it closes');

@@ -867,7 +867,7 @@
   }
   /*
    * The rows of Model's Recent models, from the host's 'cxChromeRecent' { rows: [{ model, name, effort, tier, tierName }] }
-   * (src/host/codex-recent-models.js recentRows): the model's name, the effort's name under it, the speed at its right
+   * (media/recent-models.js recentRows): the model's name, the effort's name under it, the speed at its right
    * and, as Codex's numbers its first three, the key that picks it.
    */
   function recentMenuRows(rows) {

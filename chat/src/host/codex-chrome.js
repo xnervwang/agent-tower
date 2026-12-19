@@ -26,7 +26,7 @@
  *   compact              a click on the meter: Codex compacts the conversation, and the page hears whether it started
  *   where                Work locally: whether the conversation's folder is in a git repository, and its branch
  *   Recent models        the slash menu's Model: the combinations the conversation's turns ran with
- *                        (src/host/codex-recent-models.js), kept as each turn starts
+ *                        (src/host/recent-models.js), kept as each turn starts
  *   the effort           the effort Codex runs the conversation with (its givenEffort()), which the model pill names for
  *                        a model Codex does not list: sent once the page has loaded (ready()), and again each time the
  *                        conversation's options, model or turn change it
@@ -61,7 +61,7 @@ const brand = require('../brand');
 const { GIVEN_EFFORTS, defaultSet } = require('../../media/codex-chrome.js');
 const { createGitInfo } = require('./git-info');
 const { inRepository } = require('../../../src/engines/codex/review-init');
-const { createRecentModels } = require('./codex-recent-models');
+const { createRecentModels } = require('./recent-models');
 const { createPromptHistory, typed: typedPrompt } = require('./codex-prompt-history');
 
 const MAX_PICKED = 50;

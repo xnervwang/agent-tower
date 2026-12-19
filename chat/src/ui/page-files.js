@@ -554,6 +554,8 @@ const SCRIPTS = Object.freeze([
   /* How long ago each row of an empty page's Recent sessions was, kept current; chat.js reads it as
      window.RecentAges. */
   ['media', 'recent-ages.js'],
+  /* Which rows an OpenCode page's Recent models shows, which chat.js reads as window.RecentModels. */
+  ['media', 'recent-models.js'],
   ['media', 'subagent-unread.js'],
   ['media', 'resume-failed.js'],
   ['media', 'early-send.js'],
