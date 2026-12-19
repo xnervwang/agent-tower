@@ -155,10 +155,14 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     const events = [];
     e.onDidChangeSessions((ev) => events.push(ev));
     const refused = await e.session(F, {}).then(() => null, (x) => x);
-    const given = await until(() => lines.some((l) => l.includes(F) && /cannot be followed/.test(l)));
+    const given = await until(() => lines.some((l) => l.includes(F) && /followed by its lock file/.test(l)));
+    await wait(200);
     eq([refused && refused.code, refused && refused.retryable, given, events.some((ev) => ev.sessionId === F && ev.released === true)],
       ['elsewhere', true, true, false],
-      'a conversation Codex refuses while the lock list here names no holder, as when another machine has it open, is not told released: its holder cannot be followed from here');
+      'a conversation Codex refuses while the lock list here names no holder, as when another machine has it open, is followed by its lock file and not told released while the file is there');
+    fs.unlinkSync(lock);
+    eq(await until(() => events.some((ev) => ev.sessionId === F && ev.released === true)), true,
+      'and it is told released once Codex there lets it go and removes the file');
   } catch (e) { bad(`a conversation held on another machine: ${(e && e.stack) || e}; log: ${lines.slice(-5).join(' | ')}`); }
   finally { await Promise.all(engines.map((x) => x.dispose().catch(() => {}))); }
 

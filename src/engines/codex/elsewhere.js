@@ -33,11 +33,17 @@
  *                      watched, and once nothing else holds it, onDidChangeSessions gets { sessionId: id, released:
  *                      true }, for a tab showing it to open it now. Watched every 2 seconds for the first 2 minutes,
  *                      then every 15, for at most 8 hours, and at once when Codex removes or makes its lock file.
- *                      Only a holder that was named can be followed: one in this machine's lock list, or, without a
- *                      lock list (off Linux), one a host record names, released
- *                      once that window has let it go for the minute Codex keeps the lock. A holder no lock list here
- *                      shows while Codex refuses the conversation runs where this machine cannot see, as on another
- *                      machine sharing CODEX_HOME, and its letting go cannot be seen either.
+ *                      A holder that was named is followed by name: one in this machine's lock list, or, without a
+ *                      lock list (off Linux), one a host record names, released once that window has let it go for
+ *                      the minute Codex keeps the lock. One that was not, as Codex's own panel off Linux or a process
+ *                      on another machine sharing CODEX_HOME, is followed by the conversation's lock file, which Codex
+ *                      removes once it lets the conversation go: released when the file seen at a look is gone at a
+ *                      later one. A conversation whose holder was not named and whose lock file is not there at the
+ *                      first look cannot be followed, and is not watched.
+ *                      While it is held, the holder writes the conversation's rollout as its turns run, and each look
+ *                      that finds the rollout changed (its size or time) tells onDidChangeSessions { sessionId: id },
+ *                      for a tab showing its history to read it again. The rollout's path comes from Codex, read
+ *                      quietly (no app-server is started or kept for it).
  *   listed rows        each listed conversation another process holds gets `elsewhere`, a list of places { kind, label,
  *                      detail, running } (docs/protocol.md Session), one for each process that holds it, PLACES_MAX at
  *                      most, with `processes` and `procs` as Claude Code's engine gives them (processesOf). A holder
@@ -91,6 +97,8 @@ const WATCH_RETRY_MS = 10000;
 /* How late this window's beat may come and still count as on time. A busy process runs a timer a little late; one later
    than this was most likely not running, and taking it so costs only a beat before a window that has gone is told. */
 const BEAT_LATE_MS = 5000;
+/* How long after Codex gave no rollout path for a held conversation it is asked again. */
+const PATH_AGAIN_MS = 10000;
 /* What thread/read answers for a conversation Codex has no record of: one of its own app-server's, or of another. */
 const NOT_KEPT = /no rollout found|thread not loaded/i;
 /* The protocol's limit on the places of one row (docs/protocol.md, Limits). */
@@ -212,6 +220,27 @@ function create(api) {
     watchTimer = setTimeout(() => { watchTimer = null; watchTick().catch((e) => log(`watching held conversations: ${e.message}`)).then(watchAgain); }, ms);
     if (watchTimer.unref) watchTimer.unref();
   };
+  /* Whether the rollout of `id`, which another process holds and writes, changed since the last look of watch `w`: its
+     size and time, its path read once from Codex (again at most every PATH_AGAIN_MS while Codex gives none, as before a
+     conversation's first turn). The first look only notes them. */
+  async function changedThere(id, w) {
+    if (!w.rollout) {
+      if (Date.now() - (w.pathAt || 0) < PATH_AGAIN_MS) return false;
+      w.pathAt = Date.now();
+      try {
+        const s = await api.quietly(() => api.server());
+        const r = await s.request('thread/read', { threadId: id, includeTurns: false });
+        w.rollout = (r && r.thread && typeof r.thread.path === 'string' && r.thread.path) || '';
+      } catch (_) { w.rollout = ''; }
+      if (!w.rollout) return false;
+    }
+    let sign = '';
+    try { const st = await fs.promises.stat(w.rollout); sign = `${st.size}:${st.mtimeMs}`; } catch (_) { sign = ''; }
+    const was = w.sign;
+    w.sign = sign;
+    return was !== undefined && sign !== was;
+  }
+  const lockFileOf = (id) => path.join(lockDir(), `${String(id).toLowerCase()}.lock`);
   async function watchTick() {
     let text = null;
     try { text = await fs.promises.readFile(path.join(proc, 'locks'), 'utf8'); } catch (_) { text = null; }
@@ -219,15 +248,25 @@ function create(api) {
       if (api.open.has(id)) { watched.delete(id); continue; }
       if (Date.now() - w.since > WATCH_FOR_MS) { watched.delete(id); log(`stopped watching ${id}: still held elsewhere after ${WATCH_FOR_MS / 3600000} hours`); continue; }
       const h = H.holderOfThread(id, optsFor(null, text === null ? {} : { text, locks: H.heldLocks(text) }));
-      if (h) { w.known = true; continue; }
-      watched.delete(id);
-      /* A holder that was never named stays unknown, and its letting go cannot be seen: without a lock list, one no
-         record names; with one, a holder it does not list, which Codex's refusal showed is there. */
-      if (!w.known) {
-        log(text === null ? `${id}: its holder cannot be followed on this system`
-          : `${id}: no process in this machine's lock list holds it, as when another machine sharing its Codex home has it open, so its holder cannot be followed from here`);
+      if (h) w.known = true;
+      /* A holder never named is followed by the lock file: without a lock list, one no record names; with one, a holder
+         it does not list, which Codex's refusal showed is there. */
+      let byFile = false;
+      if (!h && !w.known) {
+        byFile = fs.existsSync(lockFileOf(id));
+        if (byFile && !w.file) { w.file = true; log(`${id}: its holder is not named here, so it is followed by its lock file`); }
+        if (!byFile && !w.file) {
+          watched.delete(id);
+          log(text === null ? `${id}: its holder cannot be followed on this system: no lock file of it`
+            : `${id}: no process in this machine's lock list holds it, as when another machine sharing its Codex home has it open, and it has no lock file here to follow`);
+          continue;
+        }
+      }
+      if (h || byFile) {
+        if (await changedThere(id, w).catch(() => false) && !stopped && watched.get(id) === w) api.fireSessions({ sessionId: id });
         continue;
       }
+      watched.delete(id);
       log(`${id} is no longer held elsewhere: it can be opened here`);
       api.fireSessions({ sessionId: id, released: true });
     }

@@ -2755,6 +2755,8 @@ function start(context, log, gate, channel, core) {
     heldPage: (panel, held) => showHeld(panel, held),
     /* The engine says when another program lets go of a conversation it refused to open for that reason. */
     onReleased: (id, fn) => backend.onDidChangeSessions((e) => { if (e && e.sessionId === id && e.released === true) fn(); }),
+    /* And when that program changes it meanwhile, for the tab's history page to read it again. */
+    onHeldChanged: (id, fn) => backend.onDidChangeSessions((e) => { if (e && e.sessionId === id && e.released !== true) fn(); }),
     ...(hostLetGo ? { watchBackground: (id, on) => hostLetGo.watch(id, on), backgroundHistory: (id) => hostLetGo.history(id),
       backgroundAnswer: (id, method, params) => hostLetGo.answer(id, method, params), backgroundAct: (id, method, params) => hostLetGo.act(id, method, params),
       backgroundTakes: (id) => hostLetGo.takes(id), backgroundLater: (id, text, extra) => sendLater(id, text, extra) } : {}),

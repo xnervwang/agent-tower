@@ -317,6 +317,7 @@ function heldSetup({ error = { where: 'the terminal interface on pts/3 in ~/proj
   });
   const views = [], shown = [];
   const released = new Set();
+  const changed = new Set();
   const provider = new ChatEditorProvider({
     manager,
     show: (panel, entry) => { const v = { panel, entry, dispose() {} }; shown.push(v); return v; },
@@ -330,9 +331,12 @@ function heldSetup({ error = { where: 'the terminal interface on pts/3 in ~/proj
       return v;
     } : () => null,
     onReleased: (id, fn) => { const e = { id, fn }; released.add(e); return { dispose: () => released.delete(e) }; },
+    onHeldChanged: (id, fn) => { const e = { id, fn }; changed.add(e); return { dispose: () => changed.delete(e) }; },
+    heldReadMs: 30,
   });
   const release = (id) => Promise.all([...released].filter((e) => e.id === id).map((e) => e.fn()));
-  return { manager, provider, held, views, shown, released, release };
+  const change = (id) => { for (const e of [...changed]) if (e.id === id) e.fn(); };
+  return { manager, provider, held, views, shown, released, release, changed, change };
 }
 const tick = () => new Promise((r) => setImmediate(r));
 
@@ -359,6 +363,25 @@ test('a Codex conversation another program has open shows its history under Code
   assert.strictEqual(s.manager.panelOf(A), panel);
   assert.strictEqual(s.released.size, 0, 'and stops listening');
   assert.strictEqual(s.provider.reopen(A), false, 'nothing is left to open again');
+});
+
+test('the history page of a conversation another program has open reads it again as that program changes it, once for changes close together, and no more once its tab closes', async () => {
+  const s = heldSetup();
+  const panel = control.panel();
+  await open(s.provider, uriOf(A), panel);
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  assert.strictEqual(s.changed.size, 1, 'it listens for changes made there');
+  s.change(A); s.change(A); s.change(A);
+  await wait(120);
+  assert.strictEqual(s.views[0].refreshed, 1, 'three changes together read the history once');
+  s.change(A);
+  await wait(120);
+  assert.strictEqual(s.views[0].refreshed, 2, 'a later change reads it again');
+  s.change(A);
+  panel.dispose();
+  await wait(120);
+  assert.strictEqual(s.views[0].refreshed, 2, 'a change pending as the tab closes reads nothing');
+  assert.strictEqual(s.changed.size, 0, 'and the tab stops listening');
 });
 
 test("Retry while the conversation is still open elsewhere keeps the page, with the banner and history read again", async () => {

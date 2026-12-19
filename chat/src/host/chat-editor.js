@@ -12,8 +12,9 @@
  * the conversation is picked in a list again, or when reopenFailed() takes its reason, as once OpenCode has been
  * downloaded for a tab that found none. One that another program has open (an `elsewhere` error of
  * src/engines/contract.js) shows, where the conversation's engine can read it without opening it (heldPage), its
- * history under a banner that says where it is open, and opens it on its own once that program lets it go
- * (onReleased) or when the banner's Retry is pressed. One the Agent Tower background process has while it is busy there,
+ * history under a banner that says where it is open, reads that history again as the program there changes the
+ * conversation (onHeldChanged), and opens it on its own once that program lets it go (onReleased) or when the banner's
+ * Retry is pressed. One the Agent Tower background process has while it is busy there,
  * in a window that runs its conversations itself (src/host/host-let-go.js), shows its history as that process has it
  * under a banner that says what it does there, its icon's dot saying so too as it did while the conversation ran here,
  * answers there a prompt it puts meanwhile (backgroundAnswer), stops there the turn that runs, sends there a message
@@ -51,6 +52,9 @@ const OPENING = 'Opening this conversation here…';
    meanwhile the block is redrawn for a change in what it says (what the opening waits for, or the conversation's agent
    or title once the window learns them). */
 const SLOW_OPEN_MS = 3000;
+/* How often at most a history page of a conversation another program has open reads its history again as that
+   program changes it (onHeldChanged): the changes of a turn there come many a second. */
+const HELD_READ_MS = 1000;
 const SLOW_LOG_MS = 30000;
 const SPLASH_TICK_MS = 1000;
 const AGENTS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
@@ -158,6 +162,10 @@ const whereOf = (message) => { const m = ELSEWHERE.exec(String(message || '').tr
  *   onReleased(sessionId, fn)
  *                            optional: fn() once the program that had the conversation open lets it go; returns
  *                            something with dispose()
+ *   onHeldChanged(sessionId, fn)
+ *                            optional: fn() each time the engine says the conversation changed while another program
+ *                            has it open, as when a turn there writes it: the history page reads its history again
+ *                            (at most every HELD_READ_MS, or deps.heldReadMs); returns something with dispose()
  *   watchBackground(sessionId, { gone, changed })
  *                            optional: for a conversation the Agent Tower background process has while it is busy
  *                            there (an `elsewhere` failure with `background`, src/host/host-let-go.js): gone() once that
@@ -594,10 +602,26 @@ class ChatEditorProvider {
     }
     this.titleHeld(id, tab);
     this.log(`${id} is open elsewhere (${r.where || 'unnamed'}): its tab shows the history`);
-    if (!tab.released && this.deps.onReleased) {
-      try { tab.released = this.deps.onReleased(id, () => this.retry(id, tab)) || null; } catch (_) { tab.released = null; }
+    if (!tab.released) {
+      const subs = [];
+      try { const s = this.deps.onReleased ? this.deps.onReleased(id, () => this.retry(id, tab)) : null; if (s) subs.push(s); } catch (_) { /* tried again by hand */ }
+      try { const s = this.deps.onHeldChanged ? this.deps.onHeldChanged(id, () => this.heldChanged(tab)) : null; if (s) subs.push(s); } catch (_) { /* read again by hand */ }
+      subs.push({ dispose: () => { if (tab.heldRead) clearTimeout(tab.heldRead); tab.heldRead = null; } });
+      tab.released = { dispose: () => { for (const s of subs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } } } };
     }
     return true;
+  }
+
+  /* The program that has the conversation of `tab` open changed it: its history page reads it again, once within
+     HELD_READ_MS of the first change, while no attempt to open it here runs (which reads it anew either way). */
+  heldChanged(tab) {
+    if (tab.gone || tab.heldRead) return;
+    tab.heldRead = setTimeout(() => {
+      tab.heldRead = null;
+      if (tab.gone || tab.trying || !tab.view || typeof tab.view.refresh !== 'function') return;
+      try { tab.view.refresh(); } catch (e) { this.log(`reading again the history of a conversation open elsewhere failed: ${(e && e.message) || e}`); }
+    }, Number.isFinite(this.deps.heldReadMs) ? this.deps.heldReadMs : HELD_READ_MS);
+    if (tab.heldRead && typeof tab.heldRead.unref === 'function') tab.heldRead.unref();
   }
 
   /* Shows `id`, which the Agent Tower background process has while it is busy there (host-let-go.js): its history as
