@@ -4,14 +4,13 @@
 
 'use strict';
 /* The messages typed in Claude Code and OpenCode conversations, which Up brings back on a page of the same kind
-   (src/host/prompt-recall.js). */
+   (src/host/prompt-recall.js); Codex's list is in codex-prompt-recall.test.js. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const R = require('../../src/host/prompt-recall');
-const codex = require('../../src/host/codex-prompt-history');
 const supervisorLine = require('../../src/shared/supervisor-line');
 
 /* A global state that counts its writes. */
@@ -37,16 +36,16 @@ test('each kind keeps its own list: a Claude Code page gets what was typed in it
   r.record('claude', 'Look at b', B);
   r.record('opencode', '/init', A);
   r.record('opencode', 'Add a test', B);
-  r.record('codex', 'not kept here', A);
+  r.record('codex', 'a Codex one', A);
   assert.deepEqual(await r.list('claude', A), ['Fix the parser']);
   assert.deepEqual(await r.list('claude', B), ['Look at b']);
   assert.deepEqual(await r.list('opencode', A), ['/init', 'Add a test'], 'not the Claude Code messages, and for every folder');
-  assert.deepEqual(await r.list('codex', A), [], 'Codex keeps its own (codex-prompt-history.js)');
+  assert.deepEqual(await r.list('codex', A), ['a Codex one'], 'Codex keeps its own');
   await r.flush();
-  assert.deepEqual([...memo.m.keys()].sort(), [R.KEYS.claude, R.KEYS.opencode].sort());
+  assert.deepEqual([...memo.m.keys()].sort(), [R.KEYS.claude, R.KEYS.opencode, R.KEYS.codex].sort());
   assert.equal(R.KEYS.claude, 'agentTower.chat.claudePromptHistory');
   assert.equal(R.KEYS.opencode, 'agentTower.chat.openCodePromptHistory');
-  assert.notEqual(R.KEYS.claude, codex.KEY);
+  assert.equal(new Set(Object.values(R.KEYS)).size, 3);
 });
 
 test('a message sent again moves to the latest place, and at most MAX of a kind are kept, SHOWN given to a page', async () => {
@@ -62,7 +61,7 @@ test('a message sent again moves to the latest place, and at most MAX of a kind 
   const memo = memoOf({ [R.KEYS.claude]: Array.from({ length: 150 }, (_, n) => ({ text: `c${n}`, folder: A })) });
   const shown = await R.createPromptRecall({ memo, file: '' }).list('claude', A);
   assert.deepEqual([shown.length, shown[0], shown[shown.length - 1]], [R.SHOWN, 'c50', 'c149']);
-  assert.deepEqual(R.MAX, { claude: 200, opencode: 100 });
+  assert.deepEqual(R.MAX, { claude: 200, opencode: 100, codex: 100 });
 });
 
 test('only what the user typed is kept: not a message another conversation or a supervisor sent, a wake-up\'s or one the extension added', async () => {
@@ -103,12 +102,6 @@ test('the global state is written once for twenty messages sent in a row, after 
   await r.flush();
   assert.equal(memo.updates, 2, 'flush() writes what came since, as the window closes');
   assert.equal(memo.m.get(R.KEYS.claude).slice(-1)[0].text, 'message 1');
-  /* Codex's list, for comparison, writes as each message comes (codex-prompt-history.js). */
-  const cm = memoOf();
-  const cx = codex.createPromptHistory({ memo: cm });
-  for (let n = 1; n <= 20; n++) cx.record(`message ${n}`);
-  await new Promise((res) => setImmediate(res));
-  assert.equal(cm.updates, 20);
 });
 
 test("an OpenCode page also gets the prompts of OpenCode's own prompt history, before the ones typed here, read when it asks and again only once the file changed", async () => {
@@ -165,7 +158,7 @@ test("OpenCode's prompt history is in its state folder: XDG_STATE_HOME, else ~/.
 
 test('the window records a Claude Code and an OpenCode conversation\'s typed messages, gives their pages the list and writes what is left as it closes', () => {
   const index = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
-  assert.match(index, /if \(\['claude', 'opencode'\]\.includes\(inner\.engine \|\| 'opencode'\)\) \{ const kind = inner\.engine \|\| 'opencode'; conv\.on\(\(ev\) => recall\.recordEvent\(kind, ev, conv\.cwd\)\); \}/);
+  assert.match(index, /if \(\['claude', 'opencode', 'codex'\]\.includes\(inner\.engine \|\| 'opencode'\)\) \{ const kind = inner\.engine \|\| 'opencode'; conv\.on\(\(ev\) => recall\.recordEvent\(kind, ev, conv\.cwd\)\); \}/);
   assert.match(index, /promptHistory: \['claude', 'opencode'\]\.includes\(conv\.engine \|\| 'opencode'\) \? \(\) => recall\.list\(conv\.engine \|\| 'opencode', conv\.cwd\) : undefined,/);
   assert.match(index, /const kept = recall \? recall\.flush\(\)\.catch\(\(\) => \{\}\) : Promise\.resolve\(\);/);
   assert.match(index, /return Promise\.all\(\[kept, backend\.dispose\(\)\]\)/);

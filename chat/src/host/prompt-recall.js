@@ -4,10 +4,12 @@
 
 'use strict';
 /*
- * The messages typed in Claude Code and OpenCode conversations, which Up brings back in the message box of a conversation
- * of the same kind after the conversation's own (media/prompt-recall.js), as each program's terminal UI brings back the
- * prompts typed in its other sessions. Each kind keeps a list of its own in the extension's global state, so that a page
- * never brings back what a page of another kind took, such as a slash command only that kind has:
+ * The messages typed in Claude Code, OpenCode and Codex conversations, which Up brings back in the message box of a
+ * conversation of the same kind: on a Claude Code or OpenCode page after the conversation's own (media/prompt-recall.js),
+ * as each program's terminal UI brings back the prompts typed in its other sessions; on a Codex page while the
+ * conversation has no message of its own (src/host/codex-chrome.js, media/codex-chrome.js), as Codex's new chat page
+ * brings back the prompts sent in any of its chats. Each kind keeps a list of its own in the extension's global state, so
+ * that a page never brings back what a page of another kind took, such as a slash command only that kind has:
  *
  *   claude    under KEYS.claude, each { text, folder }: a page is given those typed in its conversation's folder, as the
  *             claude program's terminal UI gives the prompts of the project it runs in. The program writes them to its
@@ -16,6 +18,9 @@
  *   opencode  under KEYS.opencode, the texts, after the prompts of OpenCode's own prompt history (openCodeFile): the file
  *             its terminal UI keeps of what is typed there, for every folder. `opencode acp` does not add to it, and it is
  *             only read, as a page asks for the list.
+ *   codex     under KEYS.codex, the texts, for every folder. The list the extension kept before under OLD_KEYS.codex,
+ *             written as each message was sent and with the messages of wake-ups and supervisors among them, is taken
+ *             in without those whenever the list is read while that key is there, and the key removed (adopt).
  *
  * At most MAX of a kind are kept and SHOWN are given to a page; a message sent again is moved to the latest place rather
  * than kept twice. Only the user's own words are kept (ownWords): not a message another conversation or a supervisor
@@ -37,11 +42,11 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const brand = require('../brand');
-const { typed } = require('./codex-prompt-history');
-
-const KEYS = Object.freeze({ claude: `${brand.prefix}.claudePromptHistory`, opencode: `${brand.prefix}.openCodePromptHistory` });
+const KEYS = Object.freeze({ claude: `${brand.prefix}.claudePromptHistory`, opencode: `${brand.prefix}.openCodePromptHistory`,
+  codex: `${brand.prefix}.codexPromptRecall` });
+const OLD_KEYS = Object.freeze({ codex: `${brand.prefix}.codexPromptHistory` });
 /* More for Claude Code, whose list is shared out among folders. */
-const MAX = Object.freeze({ claude: 200, opencode: 100 });
+const MAX = Object.freeze({ claude: 200, opencode: 100, codex: 100 });
 const SHOWN = 100;
 const MAX_TEXT = 20000;
 const FLUSH_MS = 60000;
@@ -109,6 +114,11 @@ function withEntry(kind, list, entry) {
 /* The texts of `list` with only the last of those that are the same. */
 const lastOfEach = (list) => list.filter((t, i) => list.indexOf(t, i + 1) < 0);
 
+/* Whether event `ev` is a message sent in the conversation that no other conversation, supervisor or wake-up sent and the
+   extension did not add, as far as its fields tell: a supervisor's and a wake-up's are told by their first line
+   (ownWords). */
+const typed = (ev) => !!ev && ev.type === 'userMessage' && typeof ev.text === 'string' && !ev.synthetic && !ev.sender && !ev.supervisor && !ev.wakeup;
+
 /* The words of a message the user typed, as the conversation's page shows them, for event `ev`; '' for any other: one
    another conversation or a supervisor sent, a wake-up's, a background task's notice or one the extension added. */
 let viewModel = null;
@@ -125,15 +135,38 @@ function ownWords(ev) {
 }
 
 function createPromptRecall({ memo = null, file = openCodeFile(), timers = { setTimeout, clearTimeout }, flushMs = FLUSH_MS } = {}) {
-  const pending = { claude: [], opencode: [] };
+  const pending = { claude: [], opencode: [], codex: [] };
   let timer = null;
   let written = 0;
-  const read = (kind) => {
+  /* VS Code's global state holds a value written at once, and stores it in the background. */
+  const write = (key, value) => {
+    written += 1;
+    try { return Promise.resolve(memo.update(key, value)).then(() => undefined, () => undefined); } catch (_) { return Promise.resolve(); }
+  };
+  const stored = (kind) => {
     try {
       const v = memo && typeof memo.get === 'function' ? memo.get(KEYS[kind], []) : [];
       return (Array.isArray(v) ? v : []).map((x) => entryOf(kind, x)).filter(Boolean);
     } catch (_) { return []; }
   };
+  /* The list kept under OLD_KEYS[kind], while that key is there: its user's own words put before the list of KEYS[kind]
+     and written there, and the old key removed; the list then, or null while there is no such key. A window not yet
+     reloaded onto this version may write the old key again, so it is looked at on each read. */
+  const adopt = (kind) => {
+    const old = OLD_KEYS[kind];
+    if (!old || !memo || typeof memo.get !== 'function' || typeof memo.update !== 'function') return null;
+    let v;
+    try { v = memo.get(old, undefined); } catch (_) { return null; }
+    if (v === undefined) return null;
+    const kept = (Array.isArray(v) ? v : []).filter((t) => typeof t === 'string')
+      .map((t) => ownWords({ type: 'userMessage', text: t, at: 0 })).filter(Boolean);
+    const now = stored(kind);
+    const next = [...kept, ...now].reduce((l, e) => withEntry(kind, l, e), []);
+    if (JSON.stringify(next) !== JSON.stringify(now)) write(KEYS[kind], next);
+    write(old, undefined);
+    return next;
+  };
+  const read = (kind) => adopt(kind) || stored(kind);
   const all = (kind) => pending[kind].reduce((l, e) => withEntry(kind, l, e), read(kind));
 
   /* OpenCode's prompt history as last read, read again only when the file changed. */
@@ -172,8 +205,7 @@ function createPromptRecall({ memo = null, file = openCodeFile(), timers = { set
       const next = pending[kind].reduce((l, e) => withEntry(kind, l, e), before);
       pending[kind] = [];
       if (!memo || typeof memo.update !== 'function' || JSON.stringify(next) === JSON.stringify(before)) continue;
-      written += 1;
-      writes.push(Promise.resolve().then(() => memo.update(KEYS[kind], next)).catch(() => {}));
+      writes.push(write(KEYS[kind], next));
     }
     return Promise.all(writes).then(() => undefined);
   }
@@ -205,4 +237,4 @@ function createPromptRecall({ memo = null, file = openCodeFile(), timers = { set
   };
 }
 
-module.exports = { createPromptRecall, openCodeFile, openCodePrompts, promptOf, withEntry, ownWords, KEYS, MAX, SHOWN, FLUSH_MS, OPENCODE_KEPT, TAIL };
+module.exports = { createPromptRecall, openCodeFile, openCodePrompts, promptOf, withEntry, typed, ownWords, KEYS, OLD_KEYS, MAX, SHOWN, FLUSH_MS, OPENCODE_KEPT, TAIL };

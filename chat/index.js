@@ -78,7 +78,6 @@ const claudeLaunch = require('../src/engines/claude/launch');
 const { folderTest } = require('../src/folders');
 const { codexSettings, onDidChangeSettings: onDidChangeCodexSettings } = require('./src/host/codex-settings');
 const { codexContextMeter } = require('./src/host/codex-settings-panel');
-const { createPromptHistory, typed: typedPrompt } = require('./src/host/codex-prompt-history');
 const { createPromptRecall } = require('./src/host/prompt-recall');
 const { claudeSettings, onDidChangeSettings: onDidChangeClaudeSettings, noteChoice: noteClaudeChoice, MEMO: CLAUDE_MEMO } = require('./src/host/claude-settings');
 const { createSignIn } = require('./src/host/sign-in');
@@ -635,8 +634,7 @@ function start(context, log, gate, channel, core) {
   /* The conversations with a reply nobody here has looked at, so that a reload keeps their envelope (unseen-record.js). */
   const unseenRecord = createUnseenRecord({ memo: context.workspaceState });
   let manager = null;
-  const codexPrompts = createPromptHistory({ memo: context.globalState });
-  /* The messages typed in Claude Code and OpenCode conversations, for Up on a page of the same kind
+  /* The messages typed in Claude Code, OpenCode and Codex conversations, for Up on a page of the same kind
      (src/host/prompt-recall.js); what it has not written yet is written as the window closes (deactivate). */
   const recall = createPromptRecall({ memo: context.globalState });
   /* What each conversation's opening is waiting for, which the log names when a tab's conversation is slow to open
@@ -732,12 +730,9 @@ function start(context, log, gate, channel, core) {
          its pages draw in place of theirs (ChatPanel), is what a tab opened later shows. In the conversation host that
          is its reset (onDidReset above). */
       if ((inner.engine || 'opencode') === 'claude') conv.on((ev) => { if (ev && ev.type === 'historyReplaced' && Array.isArray(ev.events)) conv.saved = historyFor(ev.events); });
-      /* What the user types in a Codex conversation, the first message of one that waited for it among them, for Up on
-         a new Codex conversation's page (src/host/codex-prompt-history.js). */
-      if ((inner.engine || 'opencode') === 'codex') conv.on((ev) => { if (typedPrompt(ev)) codexPrompts.record(ev.text); });
-      /* What the user types in a Claude Code or OpenCode conversation, for Up on a page of the same kind
-         (src/host/prompt-recall.js). */
-      if (['claude', 'opencode'].includes(inner.engine || 'opencode')) { const kind = inner.engine || 'opencode'; conv.on((ev) => recall.recordEvent(kind, ev, conv.cwd)); }
+      /* What the user types in a Claude Code, OpenCode or Codex conversation, for Up on a page of the same kind
+         (src/host/prompt-recall.js); in a Codex conversation, the first message of one that waited for it among them. */
+      if (['claude', 'opencode', 'codex'].includes(inner.engine || 'opencode')) { const kind = inner.engine || 'opencode'; conv.on((ev) => recall.recordEvent(kind, ev, conv.cwd)); }
       /* The messages it gets, and its background work with the Bash calls that may stop it, for the supervisors this
          window carries out (src/supervisors/window-events.js). */
       {
@@ -1189,7 +1184,9 @@ function start(context, log, gate, channel, core) {
     /* Its model pill names the model /persistent puts it on at once (onModel), as after a pick in its model menu. */
     const cxComposer = conv.engine === 'codex' ? createCodexComposer({ conversation: conv, engine: () => backend.engine('codex'), post: (m) => chat.post(m), vscode, log,
       onModel: () => chat.showModel(conv.getModel()),
-      undo: codexUndo.createCodexUndo({ id: entry.id, backend, post: (m) => chat.post(m), log }), onCommands: () => chat.postCommands(), memo }) : null;
+      undo: codexUndo.createCodexUndo({ id: entry.id, backend, post: (m) => chat.post(m), log }), onCommands: () => chat.postCommands(), memo,
+      /* What Up goes through on its page while the conversation has no message of its own (src/host/prompt-recall.js). */
+      prompts: () => recall.list('codex', conv.cwd) }) : null;
     /* This conversation's message box as Codex's panel has it: the focus of Ctrl+N and the Enter behavior, and in a
        tab, before the first message, Codex's sign-in page while Codex wants one (src/host/codex-cmds.js). */
     if (cxComposer) codexCmds.page(cxComposer, { panel, post: (m) => chat.post(m), waiting: () => typeof conv.standsBy === 'function' && conv.standsBy() === true });
@@ -4587,6 +4584,11 @@ function start(context, log, gate, channel, core) {
         marked: context.workspaceState.get(officialTabs.MARK) === officialTabs.BUILD_MARK }),
       /* The keys this extension keeps in VS Code's global and workspace state, for the window tests' check of where each is kept. */
       storeKeys: () => ({ global: context.globalState.keys(), workspace: context.workspaceState.keys() }),
+      /* The messages Up goes through on a new page of `kind` here, and the write of those typed since the last one that
+         the window makes as it closes, which gives the number of writes so far (src/host/prompt-recall.js): for a window
+         step that looks for what another window typed without waiting for its next write. */
+      prompts: (kind, folder) => recall.list(String(kind || ''), folder),
+      flushPrompts: () => recall.flush().then(() => recall.writes()),
       /* Whether Keep manual approvals has been chosen for every Codex conversation (src/host/codex-composer.js
          NUDGE_OFF_KEY). A boolean `on` sets it first, so that a window step can turn it on and put the old value back
          when it is done. */

@@ -313,11 +313,12 @@ function feedbackOf(msg, kinds = FEEDBACK_KINDS) {
  * while it has not started); `undo` the Undo of a turn's change card (src/host/codex-undo.js), which hears the page's
  * messages first; `post(msg)` posts to the page; `vscode` gives the confirmation and the save dialog;
  * `memo` (the extension's global state) keeps the user's Keep manual approvals for every conversation; `onModel(model)`
- * hears the model Persistent mode put the conversation on, as Codex names it, for the tab's model pill.
+ * hears the model Persistent mode put the conversation on, as Codex names it, for the tab's model pill; `prompts()`
+ * gives the messages typed in Codex conversations for Up on the page (src/host/codex-chrome.js).
  * Returns { pageCommands(), runs(name), run(name), onMessage(msg), dispose() }.
  */
 function createCodexComposer({ conversation, engine, post, vscode, log = () => {}, now = Date.now, onCommands = () => {}, memo = null, undo = null,
-  onModel = () => {} } = {}) {
+  onModel = () => {}, prompts = null } = {}) {
   const sid = () => String((conversation && conversation.id) || '');
   const cwd = () => String((conversation && conversation.cwd) || '');
   const codex = () => { try { const e = engine(); return e && typeof e === 'object' ? e : null; } catch (_) { return null; } };
@@ -326,7 +327,7 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
   let disposed = false;
   /* The header's Copy deeplink and Keyboard shortcuts, the "+" menu's Files and folders, the slash menu's MCP
      submenu (src/host/codex-chrome.js). */
-  const chrome = createCodexChrome({ conversation, engine, post: say, vscode, log, memo, tiers: () => speedsForPage(speeds) });
+  const chrome = createCodexChrome({ conversation, engine, post: say, vscode, log, memo, prompts, tiers: () => speedsForPage(speeds) });
   /* The prompt to reconnect an MCP server whose sign-in expired (src/host/codex-mcp-reauth.js). */
   const reauth = createCodexMcpReauth({ conversation, engine, post: say, vscode, log });
   /* The banner over the message box while Codex's Windows sandbox is not set up (src/host/codex-winsandbox.js). */

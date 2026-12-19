@@ -142,7 +142,7 @@ The empty message box shows the same placeholder text as Codex's own page. When 
 
 With `agentTower.chat.codex.followUpQueueMode` at its default, `queue`, a message you send during a turn waits in Codex's queue. It appears at the end of the conversation with the label `Queued`. Hover over the queued message to see its buttons. **Delete queued message** removes it from the queue and leaves the message box as it is. As in the Codex extension, **Edit message** removes the message from the queue and adds its words and images after anything already in the message box. The edited message goes to Codex only when you send it again. **Submit without interrupting the model** sends the queued message into the turn in progress. The queued message's **...** menu has **Turn off queueing**.
 
-Before a new Codex conversation has a message of its own, pressing Up in its empty message box brings back the messages you sent in any Codex conversation, the latest first, as Codex's own new chat page does. Once it has messages, Up brings back its own.
+Before a new Codex conversation has a message of its own, pressing Up in its empty message box brings back the messages you sent in any Codex conversation, the latest first, as Codex's own new chat page does. A message you send again moves to the latest place; messages from a wake-up, a supervisor or another conversation are not included. A message sent in another VS Code window shows up within a minute, or as soon as that window closes. Once it has messages, Up brings back its own.
 
 The plan switch appears under the message box while [plan mode](#plan-mode) is on. If you have more than one [channel](#channels), you can see the conversation's channel in the message box and switch channels between turns.
 
