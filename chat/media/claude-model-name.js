@@ -353,7 +353,7 @@
 
   /* A price per million tokens in a row's line; a struck-out list price goes before it. */
   const PRICE = /\$[\d.]+\/\$[\d.]+ per Mtok/;
-  /* Splits line `text` into strings and a { struck } part, the list price `promo`, placed before the price. */
+  /* Splits line `text` into strings, with the list price `promo` as a { struck } part. */
   function priced(text, promo) {
     const t = String(text);
     const m = promo ? PRICE.exec(t) : null;

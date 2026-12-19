@@ -26,8 +26,8 @@
  *   139, Terminated · exit 143 or 144; one whose result opens on code 137 and the program's line for a stop says Stopped.
  * - A Bash command that did not fail (doneWord) says Failed, or Tests failed, where the program's account says it
  *   failed anyway (the engine's `runFailure`). A silent one shows the program's reading of its exit code (No matches
- *   found, Condition is false, Files differ: the engine's `exitWords`, `exitMeaning`) instead of No output, unless
- *   its command runs more than one (QuietWords).
+ *   found, Condition is false, Files differ: the engine's `exitWords`, `exitMeaning`) instead of No output, unless its
+ *   command line runs more than one command (QuietWords).
  *
  * The page loads it as window.ClaudeEndWords before chat.js; the tests require it.
  */

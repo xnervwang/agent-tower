@@ -111,9 +111,8 @@
 
   /*
    * The banner's words for the window the program warns of, `info` (program-notes.js rateLimitOf()), at `now` (epoch
-   * ms), on plan `plan` ('pro', 'max'...): '' while the window is allowed, as Claude Code's panel words them.
-   * `creditsFollow` says usage credits take over once a window of the plan runs out (creditsFollowOf()), which a
-   * warning then says too.
+   * ms), on plan `plan` ('pro', 'max'...): '' while the window is allowed. `creditsFollow` says usage credits take over
+   * once a window of the plan runs out (creditsFollowOf()), which a warning then says too.
    */
   function limitWords(info, now, plan = '', { creditsFollow = false } = {}) {
     const i = info && typeof info === 'object' ? info : null;
@@ -255,8 +254,8 @@
   /* Whether a 5-hour or weekly window is still nearly all used and resets later than `now`. */
   const stillFull = (windows, now) => ['five_hour', 'seven_day'].some((k) => !!windows && !!windows[k] && Number(windows[k].utilization) >= FULL && (Number(windows[k].resetsAt) || 0) * 1000 > now);
 
-  /* A limit state for createLimit(): the warning held and what it was of, the warnings closed, the grace period, and
-     what the events said of the plan and its windows. */
+  /* A limit state for createLimit(): the warning held and the event it came from, the warnings closed, the grace
+     period, and what the events said about the plan and its windows. */
   const newLimit = () => ({ frame: '', shown: null, reportedAt: 0, dismissed: new Set(), seen: new Map(), creditsPaidKey: '', creditsFollow: false,
     grace: null, claim: null, fableKey: '', windows: null, plan: '', signIn: '', closed: undefined, passedKey: '' });
 
@@ -652,8 +651,8 @@
       /* The model picked may have changed (the page's list came again): the Fable limit's warning is drawn again for
          it. */
       modelChanged() { paintLimit(); },
-      /* The conversation's status changed: a grace period that was finishing has stopped once no turn runs, and the line
-         that a window was reset may now come. */
+      /* The conversation's status changed: once no turn is running, a finishing grace period has stopped, and the line
+         saying a window was reset may now appear. */
       statusChanged() { if (ask('busy', false) !== true && limitIdle(st)) paintLimit(); else follow(now()); },
       /* A reset time shown as "at 3:00 PM" may need to read "soon" later on: the banner is drawn again. */
       repaint() { paintLimit(); },

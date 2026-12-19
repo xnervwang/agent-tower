@@ -39,7 +39,6 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ClaudeFocusAgents = api;
 }(typeof self !== 'undefined' ? self : this, () => {
-  /* Up to this many under a run get a row each; past it the first MOST_SHOWN do, and one row counts the rest. */
   const MOST_ALONE = 4;
   const MOST_SHOWN = 3;
   /* Shown after the time of a subagent that has a request waiting. */

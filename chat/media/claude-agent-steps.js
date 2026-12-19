@@ -132,9 +132,9 @@
     const sign = SHELLS[name];
     if (sign) {
       const command = typeof input.command === 'string' ? input.command : '';
-      /* A command that failed with an exit code (d.exit(e): { word, failed, out }) also has `exit`, what the row says at
-         its right in place of the word for how the call ended, and its box the output without that code's line, as
-         the panel writes the code at the row's end alone. */
+      /* A command that failed with an exit code also has `exit` (from d.exit(e): { word, failed, out }), what the row
+         says at its right in place of the word for how the call ended, and its box the output without that code's line,
+         as the panel writes the code at the row's end alone. */
       const code = failed && typeof d.exit === 'function' ? d.exit(e) : null;
       const exit = code && code.word ? { word: String(code.word), failed: code.failed !== false } : null;
       const out = exit && typeof code.out === 'string' ? code.out.replace(/\s+$/, '') : shownOf(e, d, result);
@@ -205,8 +205,8 @@
     if (e.kind === 'tool') {
       const state = `state-${e.state === 'error' ? 'error' : e.state === 'running' ? 'running' : 'done'}`;
       const h = typeof d.head === 'function' ? d.head(e) : null;
-      /* On a Claude Code page, where d.head gives the panel's heads, the row does not fold: its head, then its body at
-         its right or in a box under it (bodyOf()). */
+      /* On a Claude Code page, where d.head supplies the panel's row heads, the row does not fold: it shows the head,
+         then the body at its right or in a box under it (bodyOf()). */
       if (h) {
         const row = make('div', `agent-step step-call step-whole ${state}`);
         const head = make('div', 'step-head');

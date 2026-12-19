@@ -2494,10 +2494,10 @@
     /* The dialog as Claude Code's panel draws it: the account, then the plan's usage bars, or this session's cost, time
        and changes by model, or why there are none; Manage usage on claude.ai with a claude.ai sign-in. The headings
        Account and Usage are there for a screen reader alone (cl-spoken), as the panel's new look has them. A bar near
-       or at its limit carries its level (data-level, media/claude-look.css), and under a bar that resets, how long
-       until then follows when (cl-usage-left). The usage credits row (creditsRow) comes under the bars. While Claude
-       Code's answer is awaited (`waiting`), the account the host gave before it, if any, and Loading usage data… after
-       a turning ring (cl-usage-loading) in place of the figures, as the panel's chat dialog draws them then. */
+       or at its limit carries its level (data-level, media/claude-look.css), and under a bar that resets, the time left
+       follows the reset time (cl-usage-left). While Claude Code's answer is awaited (`waiting`), the account the host
+       gave before it, if any, and Loading usage data… after a turning ring (cl-usage-loading) in place of the figures,
+       as the panel's chat dialog draws them then. */
     function drawUsage(d, waiting = false) {
       const v = waiting ? waitingUsageView(d, at(), { windows: false }) : usageView(d, at());
       const acct = section('Account');

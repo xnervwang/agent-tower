@@ -1474,8 +1474,8 @@ body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] [data-w
 }
 /* While a dialog of a Claude Code page works on a change: the button doing the work is disabled until it is done but
    not faded and keeps its words in the text colour after the ring (a red button's in its error label, the agent map's
-   Stop in the text colour of a quiet button), a dialog's button on the fill of one that cannot be pressed (dashed with
-   no fill in a high contrast theme); Context usage's Compacting… is not faded either. */
+   Stop in the text colour of a quiet button), a dialog's button keeps the fill of a disabled button (dashed with no
+   fill in a high contrast theme); Context usage's Compacting… is not faded either. */
 body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] button[data-working]:disabled {
   opacity: 1;
   color: var(--cc-primary);
@@ -1537,9 +1537,9 @@ body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] .cl-rul
 body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] .cl-rule-panel:has(> .cl-rule-confirm) > .cl-rule-buttons[data-busy] > button:first-child {
   color: var(--ef-error-label);
 }
-/* A switch's label while the switch is saved has the ring at the end of its row, by the switch; an option being picked
-   has it centred where its check mark goes, and is not faded with the options it waits on; Exclude keeps 4px at its
-   sides while it works, 5px after the ring. */
+/* While a switch is saved, its label has the ring at the end of the row, next to the switch; an option being picked has
+   it centred where its check mark goes, and is not faded with the options it waits on; Exclude keeps 4px at its sides
+   while it works, 5px after the ring. */
 body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] :is(.cl-switch-label, .cl-memory-label)[data-working] {
   display: flex;
   align-items: center;
