@@ -482,6 +482,15 @@ body[data-opening~="title"] > :not(#atSplash) {
   flex: none;
   min-width: 0;
 }
+/* A row of the log out of sight is neither laid out nor painted (content-visibility: auto), and is as high as it was
+   when it was last drawn, 40px before that: so a key typed in the message box, and the bottom bar growing by a line,
+   lay out and paint the rows in sight alone, however long the conversation is. What sticks to an edge of the log or
+   stands over its end is left out (an open request or question and the figure on its card, the status row, the queued
+   messages, the notice of the next message), and with a screen reader on, as in Claude Code's panel, no row is. */
+body:not(.vscode-using-screen-reader) #log > :not(#status, #queued, .cc-perch, .next-notice, .permission:not(.settled), .question:not(.settled)) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 40px;
+}
 /* VS Code sets the standard scrollbar-color on the page, which would turn the thin, arrowless bar below off. The log
    is a container for the narrow layout further down. */
 #log {
