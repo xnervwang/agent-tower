@@ -39,8 +39,17 @@ function watch([t0, layer]) {
   const r = window.__muProbe = { t0, events: [], last: '' };
   const desc = (e) => (!e ? '-' : `${e.tagName}${e.id ? `#${e.id}` : ''}`);
   const push = (what) => r.events.push([Date.now() - r.t0, layer, what]);
-  const state = () => `${desc(document.activeElement)}${document.hasFocus() ? '+' : '-'}`;
+  /* In a page, the holding frame's hasFocus() as the page reads it: h true, - false, x when the page cannot reach it. */
+  const up = () => { if (layer !== 'P') return ''; try { return window.parent.document.hasFocus() ? 'h' : '-'; } catch (_) { return 'x'; } };
+  const state = () => `${desc(document.activeElement)}${document.hasFocus() ? '+' : '-'}${up()}`;
   window.addEventListener('focus', () => push('focus'));
+  /* In a page, the holding frame's own focus and blur, heard from the page. */
+  if (layer === 'P') {
+    try {
+      window.parent.addEventListener('focus', () => push('heard H focus'));
+      window.parent.addEventListener('blur', () => push('heard H blur'));
+    } catch (e) { push(`H out of reach: ${e && e.name}`); }
+  }
   window.addEventListener('blur', () => push('blur'));
   document.addEventListener('focusin', (e) => push(`in ${desc(e.target)}`), true);
   document.addEventListener('focusout', (e) => push(`out ${desc(e.target)}`), true);
