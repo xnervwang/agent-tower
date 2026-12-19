@@ -69,8 +69,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const ended = await end;
       await until(() => replyOf(evs).includes(`Got: ${WORDS}`));
       eq(ended && ended.reason, 'aborted', 'the denial ends the turn, interrupted, as Codex ends it for cancel');
-      const seen = order(from, ask.requestId);
-      eq([seen[0], seen[seen.length - 1], seen.filter((m) => m === 'turn/start').length], ['answer', 'turn/start', 1], 'the words go after the denial and start a turn of their own, once');
+      eq(order(from, ask.requestId), ['answer', 'turn/start'], 'the words go after the denial, once the turn it stops is over, and start a turn of their own; nothing is steered into the turn Codex is ending');
       eq(replyOf(evs).includes(`Got: ${WORDS}`), true, 'the model reads them in that turn');
       eq(shownOnce(evs), 1, 'shown once, as the user\'s message');
       conv.dispose();

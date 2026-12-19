@@ -14,7 +14,8 @@
  * open and the words kept; Enter in the box denies the request: the stand-in reads the denial (decline) first, then a
  * turn/steer that carries the words, and the page shows them as the user's message and the reply the model gave them.
  * A second message asks again, and Deny and stop the turn pressed with words in the box sends the denial (cancel) first
- * and then the words in a turn/start, once the turn it ended is over, and the page shows them and that turn's reply.
+ * and then, once the turn it stops is over, the words in a turn/start, with no turn/steer, and the page shows them and
+ * that turn's reply.
  */
 const fs = require('fs');
 const path = require('path');
@@ -117,8 +118,8 @@ async function run(t) {
     await page.keyboard.type(START_WORDS, { delay: 2 });
     await chat.click('.permission:not(.settled) .perm-actions button[data-decision="cancel"]', { timeout: 5000 }).catch(() => {});
     const started = await until(() => { const r = read(from, START_WORDS); return r.includes('turn/start') ? r : null; }, 20000, 200);
-    check(!!started && started[0] === 'answer:cancel' && started[started.length - 1] === 'turn/start' && started.filter((m) => m === 'turn/start').length === 1,
-      'Deny and stop the turn with words in the box: the denial (cancel) first, then the words in one turn/start, the turn they would have joined being over', read(from, START_WORDS));
+    check(!!started && JSON.stringify(started) === JSON.stringify(['answer:cancel', 'turn/start']),
+      'Deny and stop the turn with words in the box: the denial (cancel) first, then, once the turn it stops is over, the words in one turn/start', read(from, START_WORDS));
     const shown2 = await until(async () => { const l = await chat.evaluate(readLog); return l.users.some((u) => u.includes(START_WORDS)) && l.text.includes(`Got: ${START_WORDS}`) ? l : null; }, 20000, 200);
     check(!!shown2 && shown2.users.filter((u) => u.includes(START_WORDS)).length === 1 && shown2.open === 0, 'the page shows them once as the user\'s message, with that turn\'s reply, and no card is left',
       shown2 || await chat.evaluate(readLog));

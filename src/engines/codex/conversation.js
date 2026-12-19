@@ -2391,7 +2391,7 @@ function createConversation(opts) {
     emit(settled);
     saveAfter();
     const words = settled.decision === 'deny' && !p.from && p.tool ? insteadOf(opts) : '';
-    if (words) tellInstead(words);
+    if (words) tellInstead(words, (choice ? choice.answer : decision) === 'cancel');
     /* Codex's panel counts the approvals of commands, file changes and permission requests given by hand in the
        conversation itself, in its default mode only (nudgeCounts); those of MCP tools and of its sub-agents do not
        count. */
@@ -2415,13 +2415,19 @@ function createConversation(opts) {
   /* Sends the words a denial carries as the user's message, once the denial has gone: Codex is answered through
      promise callbacks alone (rpc.js answer), all of which have run by the next turn of the event loop, so the
      answer is written first. While the turn runs they are steered into it, whatever followUpQueueMode says; Codex
-     refusing that, as it does once the turn is over, has them start a turn (sendNow). */
-  function tellInstead(text) {
+     refusing that, as it does once the turn is over, has them start a turn (sendNow). After a denial that stops the
+     turn (`stops`, Codex's cancel) they wait for its end and start the next turn, rather than be steered into a turn
+     Codex is ending, which it would refuse. */
+  function tellInstead(text, stops) {
     setImmediate(() => {
       if (disposed) return;
-      send(text, { followUp: 'steer' }).then((ev) => {
-        if (ev && ev.reason === 'error') log(`codex could not send what to do instead to ${id}: ${(ev.error && ev.error.message) || 'unknown'}`);
-      });
+      const go = () => {
+        if (disposed) return;
+        send(text, { followUp: 'steer' }).then((ev) => {
+          if (ev && ev.reason === 'error') log(`codex could not send what to do instead to ${id}: ${(ev.error && ev.error.message) || 'unknown'}`);
+        });
+      };
+      if (stops && turnId) waitTurnEnd().promise.then(go); else go();
     });
   }
 

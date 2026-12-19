@@ -232,7 +232,7 @@ test('Enter: from the empty message box, with the box lit, a denial with its wor
   assert.equal(answerFirst(entry), true);
   assert.deepEqual(answered, ['allowSession'], 'otherwise the answer lit');
   /* A denial carries the box's words (answer), unless it is one by Esc. */
-  assert.match(PAGE, /const words = opts && opts\.withoutWords \? '' : entry\.denyBox\.value;\n\s*const message = decision === 'deny' && !entry\.denyBox\.hidden \? P\.planFeedback\(words, notes\) : '';/);
+  assert.match(PAGE, /const words = opts && opts\.withoutWords \? '' : entry\.denyBox\.value;\n\s*const denies = decision === 'deny' \|\| \(AGENT === 'Codex' && CODEX_DENIALS\.has\(decision\)\);\n\s*const message = denies && !entry\.denyBox\.hidden \? P\.planFeedback\(words, notes\) : '';/);
 });
 
 test('Esc in the box on a Claude Code page declines the request as No does with the box empty and leaves its words to the message box', () => {
@@ -261,7 +261,7 @@ test('Esc in the box on a Claude Code page declines the request as No does with 
     const r = run({ ...o, words: 'kept' });
     assert.deepEqual([r.took, r.calls, r.box], [false, [], 'kept'], `${why}: Esc only leaves the box`);
   }
-  assert.match(PAGE, /if \(act === 'leave'\) \{ if \(!escapeFromDeny\(entry\)\) input\.focus\(\); \}/, 'the box\'s Esc');
+  assert.match(PAGE, /if \(act === 'leave'\) \{ if \(!escapeFromDeny\(entry\)\) \{ if \(AGENT === 'Codex'\) entry\.el\.focus\(\{ preventScroll: true \}\); else input\.focus\(\); \} \}/, 'the box\'s Esc');
   assert.match(PAGE, /if \(no && \(NEW_LOOK \|\| AGENT === 'Codex'\)\) no\.dataset\.esc = 'Esc';/,
     "with the new look, a Claude Code card's No and an OpenCode card's Deny say Esc");
 });
