@@ -93,8 +93,8 @@ async function run(t) {
   const { buildOrder } = require(path.join(ROOT, 'src', 'build-order.js'));
   const base = path.join(t.home, '.agent-tower');
   const d = dirs(base);
-  /* No host of an earlier step on this home, nor the record (run/<host>/build.json) of a build an earlier window
-     claimed the host for. */
+  /* No host of an earlier step on this home, nor a build.json in d.run, the record of the build an earlier window asked
+     the host to run. */
   await askHost('stop', { d }).catch(() => null);
   await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
   for (const f of [path.join(d.run, 'build.json'), d.stopped]) { try { fs.rmSync(f, { force: true }); } catch (_) { /* none */ } }
