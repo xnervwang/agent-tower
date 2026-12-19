@@ -136,7 +136,7 @@ function shortReply(text) {
   return word ? word[1] : null;
 }
 
-/* The words the program's task_progress message gives a subagent's call as the call begins (2.1.352): "Reading",
+/* The text the program's task_progress message shows for a subagent's call when it begins (2.1.352): "Reading",
    "Writing" or "Editing" and the file (as a relative path when it lies inside the working folder); "Running" and a
    command's description, else the command; "Searching for" and a search's pattern; "Finding" and a glob's; '' for any
    other call, whose message then names the subagent's task instead. */

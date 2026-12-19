@@ -17,7 +17,7 @@
  *   grace-end    the grace period over: the window allowed again
  *   reset-soon   the 5-hour window reached, resetting `ms` (default 5000) after now
  *   fable        the Fable limit's window at 80% (allowed_warning)
- *   credits      usage credits in use (overageInUse) for the window warned of
+ *   credits      usage credits being drawn on (overageInUse) for the 5-hour window
  *   admin        the 5-hour window reached where the organization's admin sets the usage: the program offers to ask
  *                the admin for more, after a confirmation
  *   admin-sent   the same after the program reports the request as sent (DONE_LABEL)
@@ -29,7 +29,7 @@ const ASK = Object.freeze({ label: 'Request more', confirmPrompt: 'Ask your admi
 const warnReset = () => Number(process.env.CLAUDE_LIMIT_WORDS_RESET) > 0 ? Number(process.env.CLAUDE_LIMIT_WORDS_RESET) : Math.floor(Date.now() / 60000) * 60 + 3 * 3600;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/* The rate_limit_info for `what`; only reset-soon uses `ms`, as the time until its window resets. */
+/* The rate_limit_info for `what`; only reset-soon uses `ms`. */
 function infoOf(what, ms) {
   const now = Math.floor(Date.now() / 1000);
   const hours = (h) => now + h * 3600;

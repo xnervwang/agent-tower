@@ -89,8 +89,7 @@ async function run(t) {
       expect: `A Claude Code chat tab: three rows "Bash ${names.join('", "Bash ')}", the first with a green dot and nothing at its right, the second with a red dot and a red "Failed" pill, the third with a grey ring and a grey "Stopped" pill, each with "Started in the background" in its box; then the replies "${BGCMDS.started}", "${BGCMDS.answers[0]}" and "${BGCMDS.answers[1]}". Not: a line "Command “…” Finished" or "Command “…” Exit code 1", a line saying Claude Code started the turn on its own.` });
     await kit.clean(t, c, 'bg-ends live');
 
-    // B2. Reopened: each notice shows only its ending line, the subagent's duration comes from its notice, and the
-    // command with no recorded ending is grey.
+    // B2. Reopened.
     const prep = { home, folder, sources: {}, shapes: {} };
     writeBgReopen(prep);
     other = REOPEN_ID;
@@ -106,7 +105,7 @@ async function run(t) {
     const back = await until(async () => { const v = await read(f); return v.log.includes(REOPEN.answers[2]) && v.ends.length === 3 ? v : null; }, 30000, 300);
     const v2 = back || await read(f);
     check(!!back && JSON.stringify(v2.ends) === JSON.stringify([`Command“${names[0]}”Finished`, `Command“${names[1]}”Exit code 1`, `Agent“${REOPEN.agent.description}”Finished`]),
-      'bg-ends reopened: each notice in the transcript shows as its ending line, as in Claude Code\'s panel for a conversation it reads back', v2.ends);
+      'bg-ends reopened: each notice in the transcript shows as its ending line, as in Claude Code\'s panel', v2.ends);
     check(!!back && v2.senders.length === 0 && !v2.log.includes(REOPEN.report), 'bg-ends reopened: no message of the subagent\'s report', { senders: v2.senders });
     check(!!back && v2.agentEnd === `${Math.floor(REOPEN.usage.ms / 1000)}s`, `bg-ends reopened: the subagent's row shows the duration from its notice (${REOPEN.usage.ms} ms), not the 25 s between its call and the notice`, v2.agentEnd);
     const [r0, r1, r2] = v2.rows;

@@ -414,7 +414,7 @@ async function run(t) {
         { first: first && FR.shapeOf(first), last: last && FR.shapeOf(last), breaks: breaks.slice(0, 10), frames: got.shown.length });
     };
     const firstOpen = await openIt(STATES.first);
-    check(!!firstOpen.card && firstOpen.card.state === 'opened' && !firstOpen.box.shown, `at ${NARROW[0]}px the request is opened in the box's place and the box is hidden`, firstOpen.card);
+    check(!!firstOpen.card && firstOpen.card.state === 'opened' && !firstOpen.box.shown, `at ${NARROW[0]}px the request opens in the box's place and hides the box`, firstOpen.card);
     await sameFromFirst(await folds(), NARROW[0], 'folded to its title at the width the box left at');
     await openIt(STATES.first);
     await sameFromFirst(await answers(), NARROW[0], 'answered at the width the box left at');
@@ -422,7 +422,7 @@ async function run(t) {
     const nextOpen = await openIt(STATES.second);
     check(!!nextOpen.card && nextOpen.card.state === 'opened' && !nextOpen.box.shown, 'the next request is opened in the box\'s place', nextOpen.card);
     const widened = await widthTo({ page, call, until }, f, NARROW[1]);
-    check(!!widened.width && Math.abs(widened.width - NARROW[1]) <= 2, `the tab is made ${NARROW[1]}px wide while the box is hidden`, widened);
+    check(!!widened.width && Math.abs(widened.width - NARROW[1]) <= 2, `the tab is resized to ${NARROW[1]}px while the box is hidden`, widened);
     await sameFromFirst(await folds(), NARROW[1], `folded to its title after the tab was made ${NARROW[1]}px wide meanwhile`);
     if (modeWas) await f.selectOption(MODE, modeWas).catch(() => {});
   } finally {

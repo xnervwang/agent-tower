@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * Claude Code's Permission rules dialog while a change it requested is in progress, as the new look of the Claude Code
- * panel draws it. Measured in the window (getComputedStyle and the parts' boxes) for test/vscode/chat/run.js, with a
- * stand-in claude program channel whose profile (helper/stand-in-profiles/t1-menu-mcp.js) lists two allow rules. Once
+ * Claude Code's Permission rules dialog while a rule change made in it is in progress, as the new look of the Claude
+ * Code panel draws it. Measured in the window (getComputedStyle and the parts' boxes) for test/vscode/chat/run.js, with
+ * a stand-in claude program channel whose profile (helper/stand-in-profiles/t1-menu-mcp.js) lists two allow rules. Once
  * the dialog is open, the program holds back its answers to list_permission_rules (CLAUDE_STAND_IN_HOLD) until the
  * step releases them, so the in-progress state stays on screen. In the window's theme, Dark Modern:
  *

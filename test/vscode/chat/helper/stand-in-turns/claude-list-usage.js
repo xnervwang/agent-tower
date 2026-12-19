@@ -21,7 +21,6 @@ const CREDITS = Object.freeze({ is_enabled: true, monthly_limit: 5000, used_cred
 /* The windows reported so far: { <window>: { utilization, resetsAt }, meter }. */
 const held = {};
 
-/* The rate_limit_info of `what`. */
 function infoOf(what) {
   const now = Math.floor(Date.now() / 1000);
   const five = now + 2 * 3600 + 600, week = now + 3 * 86400;
