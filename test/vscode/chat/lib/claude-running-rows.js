@@ -19,8 +19,8 @@
  *                   line, no box; the title is the row's button, the keyboard's focus a
  *                   1px ring in the focus colour (2px in high contrast) 2px inside the button's edges; once it ended,
  *                   still nothing at the right and no times under it, the success mark's dot
- *   the task's end  "Command “…” Finished" 20px in from the column's left with a short line in front, its end at the
- *                   right, without the time
+ *   the task's end  no line of it, nor of the turn the program takes its notice up in, while the conversation runs, as
+ *                   on the panel; the command's row says Running no more and has the success mark's dot
  * Colours are compared with the page's own variables as it resolves them. Lengths are within 0.5px; where the window
  * is zoomed out, the widths of rings, frames and lines and the focus ring's offset are whole screen pixels
  * (screen-px.js). The channel setting and the theme are put back.
@@ -55,7 +55,7 @@ function readRows() {
   const theme = (document.body.className.match(/vscode-(high-contrast-light|high-contrast|dark|light)/) || [])[0] || '';
   const bash = [...document.querySelectorAll('#log > .tool[data-tool="Bash"]')].find((r) => r.querySelector('.tool-summary') && r.querySelector('.tool-summary').textContent.includes('fifteen minutes'));
   const agent = [...document.querySelectorAll('#log > .tool[data-tool="Agent"]')].pop();
-  /* The command's end; the subagent's has a line of its own too (Agent “…” Finished). */
+  /* A line of the command's end, which the page draws only for a conversation it read back (Command “…” Finished). */
   const end = [...document.querySelectorAll('#log > .notice.sys-line')].find((n) => { const k = n.querySelector('.task-line > .task-kind'); return !!k && k.textContent === 'Command'; });
   const out = { theme, status: document.body.dataset.status || '' };
   if (bash) {
@@ -120,6 +120,11 @@ function readRows() {
       name: s(q('.task-name')).color, endFloat: s(q('.task-end')).getPropertyValue('float'), endRight: box(q('.task-end')).right, right: box(end).right - parseFloat(ns.paddingRight),
       quiet: probe(end, 'color', 'var(--cc-quiet)'), primary: probe(end, 'color', 'var(--cc-primary)'), small: parseFloat(probe(end, 'font-size', 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)')) };
   }
+  /* The log's words, and whether it shows a line saying the agent began a turn of its own. */
+  out.log = String((document.getElementById('log') || {}).innerText || '');
+  out.own = [...document.querySelectorAll('#log > .notice')].some((n) => !n.hidden && n.getClientRects().length > 0 && /started this turn on its own/.test(n.textContent));
+  if (out.bash && bash) out.bash.dot = s(bash, '::before').backgroundColor;
+  if (out.bash && bash) out.bash.success = probe(bash, 'background-color', 'var(--cc-success-mark)');
   return out;
 }
 
@@ -204,20 +209,16 @@ async function run(t) {
       && ended.agent.times === '' && ended.agent.dot.fill === ended.agent.success && ended.agent.child === 'none',
       'after the subagent the turn waited for ended, its row still has nothing at its right and no icon, no times under it, its dot in the success mark and still no box', ended ? ended.agent : await read());
 
-    // RR8. The command's end: left in the column with a short line in front, its end at the right, no time; its row's pill gone.
+    // RR8. The command's end: no line of it in the conversation, nor a line that the agent began the turn the program
+    // took the notice up in, as Claude Code's panel draws none while the conversation runs; its row's pill gone.
     fs.writeFileSync(path.join(gates, RUN.commandEnd), 'completed');
-    const done = await until(async () => { const x = await read(); return x.end && x.bash && !x.bash.runs ? x : null; }, 30000, 200);
-    if (check(!!done, 'once the command\'s task ended the conversation says so in a line of its own', done || await read())) {
-      const e = done.end;
-      check(e.text === `Command“${RUN.command.description}”Finished` && e.padLeft === '20px' && e.padTop === '3px' && e.padBottom === '10px' && e.align === 'left' && near(e.size, e.small),
-        'the line "Command “…” Finished" is 20px in from the column\'s left, 3px under the row above and 10px over the next, in 12/13 of the chat\'s size', e);
-      check(e.dash.display === 'block' && near(e.dash.w, 7) && e.dash.style === 'solid' && SP.isEdge(e.dash.width, 1, PX) && e.dash.color === e.quiet && e.dash.left === '3px' && e.dash.top === '11.25px',
-        'a short line, 7px long, 1px in the quiet ink, stands in front of it where a row\'s dot is', e.dash);
-      check(e.time === 'none' && e.kind.weight === '500' && e.kind.color === e.quiet && e.name === e.primary && e.endFloat === 'right' && near(e.endRight, e.right),
-        'no time; Command at weight 500 in the quiet ink, the name in the primary ink, Finished at the line\'s right end', e);
-      check(!done.bash.pill.shown && done.bash.line === 'Started in the background', 'the command\'s row no longer says Running, and its box keeps its line', done.bash);
+    const done = await until(async () => { const x = await read(); return x.bash && !x.bash.runs && x.log.includes(RUN.noted) && x.status === 'idle' ? x : null; }, 30000, 200);
+    if (check(!!done, 'once the command\'s task ended the program answers its notice in a turn of its own', done || await read())) {
+      check(!done.end && !done.own, 'the conversation has no line of the command\'s end and no line saying the agent began that turn', { end: done.end || null, own: done.own });
+      check(!done.bash.pill.shown && done.bash.line === 'Started in the background' && done.bash.dot === done.bash.success,
+        'the command\'s row no longer says Running, its box keeps its line, and its dot is the success mark', done.bash);
       await shot('claude-running-rows-02-ended-dark', { features: ['claude-running-rows'], part: EDITOR,
-        expect: `The same tab in Dark 2026 once both ended: "Bash  ${RUN.command.description}" with a green dot and no "Running" pill, its box still "Started in the background"; "${RUN.agent.subagent_type} agent · ${RUN.agent.description}" on one line with nothing at its right, a green dot, and no times under it; further down a grey line "— Command “${RUN.command.description}” Finished" starting near the left edge, "Finished" at the right end. Not: a time in front of "Command" or under the Agent row, the line centred, a framed box under the Agent row.` });
+        expect: `The same tab in Dark 2026 once both ended: "Bash  ${RUN.command.description}" with a green dot and no "Running" pill, its box still "Started in the background"; "${RUN.agent.subagent_type} agent · ${RUN.agent.description}" on one line with nothing at its right, a green dot, and no times under it; then the reply "${RUN.noted}". Not: a line "Command “${RUN.command.description}” Finished", a line saying Claude Code started the turn on its own, a time under the Agent row, a framed box under the Agent row.` });
     }
   } finally {
     await theme(themeWas || 'Default Dark Modern').catch(() => {});

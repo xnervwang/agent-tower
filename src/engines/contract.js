@@ -763,9 +763,9 @@
  *                    message's own `messageId` comes after it in a userMessageRecorded, not in a second userMessage.
  *                    `command: true` (Claude Code, replayed) marks a message the program recorded as a slash command it
  *                    ran (`text` '/name args'), which the page draws as a command whether or not it knows the name yet.
- *                    `noLine: true` (Claude Code, live) marks the notice of a background subagent's end (`origin`
- *                    'task-notification'), of which Claude Code's panel draws neither the line nor the subagent's
- *                    report while the conversation runs: the page draws no row for it.
+ *                    `noLine: true` (Claude Code, live) marks the notice of the end of a task run in the background
+ *                    (`origin` 'task-notification'), of which Claude Code's panel draws neither the line nor a
+ *                    subagent's report while the conversation runs: the page draws no row for it.
  *                    A Codex subagent's report, its last answer when a wait call finds it completed, is a synthetic
  *                    userMessage of `origin` 'subagent-report', `from` the subagent's name as its subagent events name
  *                    it and `fromTool` the call that spawned it, once per completion, live and replayed.

@@ -1890,17 +1890,16 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   };
 
   /* A task_notification of a task that ran in the background (or one not seen starting): the program tells the model
-     of its end, and a notice waits for it to do so. None for a subagent's own task (ownedBySubagent()). The notice of
-     a subagent's end is marked noLine: Claude Code's panel draws no line of it, nor the subagent's report, while the
-     conversation runs, as the program gives its output no message for it (2.1.351); the subagent's row says it
-     ended. */
+     of its end, and a notice waits for it to do so. None for a subagent's own task (ownedBySubagent()). The notice is
+     marked noLine: Claude Code's panel draws no line of the end, nor a subagent's report, while the conversation runs,
+     as the program gives its output no message for the notice of any task it ran in the background (2.1.351: a
+     subagent, a command, a monitor); the row of the call that started the task says it ended. */
   const noteEnd = (msg, at) => {
     const task = tasks.get(msg.task_id);
     const toolId = typeof msg.tool_use_id === 'string' ? msg.tool_use_id : '';
     if (task && !task.background && !work.isBackground(toolId)) return;
     if (ownedBySubagent(msg)) return;
-    const agent = (task && task.type === 'local_agent') || !!msg.handback || msg.summary_is_report === true;
-    const ev = { type: 'userMessage', text: noticeText(msg, task), at, synthetic: true, origin: 'task-notification', ...(agent ? { noLine: true } : {}) };
+    const ev = { type: 'userMessage', text: noticeText(msg, task), at, synthetic: true, origin: 'task-notification', noLine: true };
     notices.push({ ev, during: turn ? turn.id : '', runId: typeof msg.run_id === 'string' ? msg.run_id : '', taskId: String(msg.task_id || '') });
     if (notices.length > 100) notices.shift();
   };
