@@ -2437,9 +2437,9 @@
   }
 
   /* The head of the box of a Claude Code scheduled prompt in `meta`, as the Claude Code panel draws it: a clock in front
-     of the row's `time` and `words`, what fired the prompt, after it. With `words` '' both go. Returns whether they are
-     there. */
-  function firedHead(meta, time, words) {
+     of the row's `time` and `words`, what fired the prompt, after it, which `tip` is the hover of when given. With
+     `words` '' both go. Returns whether they are there. */
+  function firedHead(meta, time, words, tip = '') {
     const kids = Array.from(meta.children || []);
     let clock = kids.find((c) => c.classList.contains('wake-clock')) || null;
     let label = kids.find((c) => c.classList.contains('wake-fired')) || null;
@@ -2461,6 +2461,7 @@
       time.after(label);
     }
     if (label.textContent !== words) label.textContent = words;
+    if (label.title !== tip) label.title = tip;
     return true;
   }
 
@@ -3364,7 +3365,9 @@
   const CL = AGENT === 'Claude Code' && window.ClaudeExtras ? window.ClaudeExtras.create({ api, el, icon, tools: $('tools'), spacer: $('tools').querySelector('.spacer'),
     dock, form, input, modelBtn: modelSel, now: () => hostNow(), mode: () => (optionSels.mode ? optionSels.mode.value : ''),
     openLink: (href) => api.postMessage({ type: 'openLink', href }), notice: (text) => showNote(text),
-    userMessages: () => userEntries.filter((u) => u.item && u.item.id).map((u) => ({ id: u.item.id, text: String(u.item.text || ''), at: u.item.at })),
+    userMessages: () => userEntries.filter((u) => u.item && u.item.id).map((u) => ({ id: u.item.id, text: String(u.item.text || ''), at: u.item.at,
+      wakeup: u.item.wakeup === true, origin: u.item.origin || '', sender: (u.item.sender && u.item.sender.kind) || '', sending: u.item.sending === true,
+      hidden: u.item.hidden === true })),
     rewindTo: (itemId) => api.postMessage({ type: 'rewind', itemId }),
     /* /tasks, /model and /effort, /context and /skills, as the Claude Code panel opens them. */
     openTasks: () => openAfterPick(openMap),
@@ -6250,7 +6253,16 @@
       blank += k;
       if (getComputedStyle(n).display === 'none') hidden += k;
     }
-    return { line: parseFloat(getComputedStyle(entry.body).lineHeight) || 19.5, height: entry.clip.scrollHeight, blank, hidden };
+    return { line: parseFloat(getComputedStyle(entry.body).lineHeight) || 19.5, height: entry.clip.scrollHeight, blank, hidden, head: firedRoom(entry) };
+  }
+  /* The height a Claude Code scheduled prompt's head takes above its words in the fold (chat.css .msg.user.fired .meta),
+     0 for any other message: such a prompt folds as the Claude Code panel folds it, past 60px of its words (FIRED_WORDS),
+     not by agentTower.chat.foldedMessageLines, which is for the messages you send. */
+  const FIRED_WORDS = 60;
+  function firedRoom(entry) {
+    if (AGENT !== 'Claude Code' || !entry.el.classList.contains('fired')) return 0;
+    const cs = getComputedStyle(entry.meta);
+    return entry.meta.getBoundingClientRect().height + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
   }
   function paintFold(entry) {
     const m = measureFold(entry);
@@ -6264,16 +6276,17 @@
   /* A message is long by all its lines, counting the blank ones its fold hides, so that hiding them does not unfold it,
      as the Claude Code panel's new look counts them; folded, one whose words all show without its blank lines does not
      fade out (`all-shown`). */
-  function applyFold(entry, { line, height, blank = 0, hidden = 0 }) {
+  function applyFold(entry, { line, height, blank = 0, hidden = 0, head = 0 }) {
     const full = height + hidden * line;
-    const long = P.folds(full, line, foldAt, line / 2);
+    const over = (h) => (head ? h - head > FIRED_WORDS + 1 : P.folds(h, line, foldAt, line / 2));
+    const long = over(full);
     const folded = long && !entry.unfolded;
     /* An opened fold first drops what it was scrolled by: the browser keeps it while the fold is open and gives it back
        when it folds again, where the message would then open again by itself (openScrolledFold). */
     if (!folded && entry.clip.classList.contains('folded') && entry.clip.scrollTop) entry.clip.scrollTop = 0;
     entry.clip.classList.toggle('folded', folded);
-    entry.clip.classList.toggle('all-shown', folded && blank > 0 && !P.folds(full - blank * line, line, foldAt, line / 2));
-    const max = folded ? `${foldAt * line}px` : '';
+    entry.clip.classList.toggle('all-shown', folded && blank > 0 && !over(full - blank * line));
+    const max = folded ? `${head ? Math.round(head + FIRED_WORDS) : foldAt * line}px` : '';
     if (entry.clip.style.maxHeight !== max) entry.clip.style.maxHeight = max;
     entry.more.hidden = !folded;
     entry.less.hidden = !(long && entry.unfolded);
@@ -7512,13 +7525,24 @@
     if (!entry.reviewMark) { entry.reviewMark = el('div', 'review-mark', 'Review mode'); entry.box.after(entry.reviewMark); }
   }
   function paintWakeup(entry, item) {
-    paintFired(entry, item.wakeup && typeof item.fired === 'string' ? item.fired : '');
+    const fired = item.wakeup && typeof item.fired === 'string' ? item.fired : '';
+    const zh = P.badgeLanguage('auto', supBadge.ui) === 'zh';
+    const tip = zh ? '这条消息由这个对话设下的定时唤醒发出，不是你发的' : 'Sent by the wake-up this conversation set, not by you';
+    /* A Claude Code page heads the box with what fired the prompt, in the badges' language, and no badge, as the Claude
+       Code panel heads such a box with those words alone; the head's hover says what fired it and who sent it. */
+    if (AGENT === 'Claude Code' && fired) {
+      paintFired(entry, zh ? '定时唤醒' : fired, `${fired} · ${tip}`);
+      const head = entry.meta.querySelector('.wake-fired');
+      if (head) head.lang = zh ? 'zh-CN' : 'en';
+      if (entry.wake) { entry.wake.remove(); entry.wake = null; }
+      return;
+    }
+    paintFired(entry, fired);
     if (!item.wakeup) {
       if (entry.wake) { entry.wake.remove(); entry.wake = null; }
       return;
     }
     if (!entry.wake) entry.wake = el('span', 'wake-badge');
-    const zh = P.badgeLanguage('auto', supBadge.ui) === 'zh';
     entry.wake.lang = zh ? 'zh-CN' : 'en';
     put(entry.wake, zh ? '定时唤醒' : 'Scheduled wake-up');
     /* A Codex page heads the message with it, on a line of its own (codex-messages.css); other pages put it after the
@@ -7531,19 +7555,22 @@
   }
   /* A message that is not your own words, a scheduled wake-up's prompt or one another conversation or a subagent sent,
      folded to one line that a click opens (media/line-msg.js), in the language of the page's badges; opened, the whole
-     message shows, never folded under Show more. On a Claude Code page a scheduled prompt the program fired without
-     giving its words is a line that says what fired it and opens nothing (`mark`), as the Claude Code panel heads such
-     a prompt's box with those words alone. */
+     message shows, never folded under Show more. On a Claude Code page a scheduled prompt keeps its box (`mark`,
+     paintWakeup()), and one the program fired without giving its words is a line that says what fired it and opens
+     nothing, as the Claude Code panel heads such a prompt's box with those words alone. On a Claude Code page a row
+     whose line goes, as such a prompt's does once its words come, folds again as a message does. */
   const LM = window.LineMsg || null;
   function paintLineMsg(entry, item) {
     if (!LM) return;
     const zh = P.badgeLanguage('auto', supBadge.ui) === 'zh';
+    const had = !!entry.lineHead;
     if (LM.paint(entry, item, { doc: document, zh, time: item.at ? stamp(item.at) : '', mark: AGENT === 'Claude Code' })) entry.unfolded = true;
+    else if (had && AGENT === 'Claude Code') entry.unfolded = false;
   }
   /* What fired a Claude Code scheduled prompt (`fired`), as the Claude Code panel heads its box: a clock, the time and
-     those words on a line of their own above the prompt (chat.css .msg.user.fired). */
-  function paintFired(entry, words) {
-    entry.el.classList.toggle('fired', P.firedHead(entry.meta, entry.time, words));
+     those words on a line of their own above the prompt (chat.css .msg.user.fired), `tip` their hover. */
+  function paintFired(entry, words, tip = '') {
+    entry.el.classList.toggle('fired', P.firedHead(entry.meta, entry.time, words, tip));
   }
 
   /* The answers a request offers beyond the common three, in the agent's order, each on a button of its own that the
@@ -8530,7 +8557,7 @@
   function paintSupervisors() {
     for (const entry of nodes.values()) if (entry.sup || (entry.item && entry.item.supervisor)) paintSupervisor(entry);
     for (const entry of userEntries) {
-      if (entry.wake) paintWakeup(entry, entry.item);
+      if (entry.wake || (entry.item && entry.item.wakeup === true)) paintWakeup(entry, entry.item);
       if (entry.lineHead) paintLineMsg(entry, entry.item);
     }
     paintSenders();
