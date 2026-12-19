@@ -24,9 +24,9 @@ const SLOW = 180;
 const TYPED = 'hello world';
 const KINDS = /^(?:composition|(?:Ctrl\+)?(?:Cmd\+)?(?:Alt\+)?(?:letter|Space|(?:Shift\+)?(?:Enter|Backspace|Delete|Tab|Escape|Arrow(?:Up|Down|Left|Right)|Home|End|PageUp|PageDown|Insert|other)))$/;
 
-/* The notifications on screen, by their message. */
+/* The notifications on screen, by their message, without the time Agent Tower puts before it ("[14:05] "). */
 const notices = (page) => page.evaluate(() => [...document.querySelectorAll('.notification-list-item')].filter((n) => n.offsetParent)
-  .map((n) => (n.querySelector('.notification-list-item-message') || n).textContent.trim())).catch(() => []);
+  .map((n) => (n.querySelector('.notification-list-item-message') || n).textContent.trim().replace(/^\[[^\]]+\] /, ''))).catch(() => []);
 
 /* In a page: makes the next input event keep the page busy for `ms`, as a slow page would. */
 function slowOnce(ms) {
@@ -88,7 +88,7 @@ async function run(t) {
         const shown = await until(async () => { const n = await notices(page); return n.find((x) => x.startsWith('Typing delay in the message box')) || null; }, 8000, 200);
         check(!!shown && shown.includes(String(fig && fig.count)), `key-times, ${agent}: the notification shows them`, shown);
         if (agent === 'Claude Code') await shot('key-times-01-shown', { features: ['key-times'],
-          expect: 'A Claude Code chat tab whose message box holds "hello world"; at the bottom right a notification "Typing delay in the message box of "…", key down to drawn, 14 keys: median … ms, 95th percentile … ms; slowest … ms (letter), …" and how many took longer than 50 ms.' });
+          expect: 'A Claude Code chat tab whose message box holds "hello worl"; at the bottom right a notification on one line, "[<time>] Typing delay in the message box of "New conversation…", cut short at the window\'s edge.' });
 
         /* One key made slow on the page goes into the log, once. */
         const before = slowLines(o.id).length;
