@@ -25,12 +25,11 @@ const { keyPart } = require('./sources');
 const titleMarks = require('./title-marks');
 
 /* The icon for each of the session list's dots (src/session-rules.js dotOf): red for a dialog or a question waiting for
-   the user, hollow red for a question asked while the agent still runs, green for a turn running, hollow green for
-   background work only. A conversation with no dot has a blank of the same size, so its title stays where the others'
-   are. The tooltip names the activity, for a reader who cannot tell the colours apart. */
+   the user, green for a turn running, hollow green for background work only. A conversation with no dot has a blank of
+   the same size, so its title stays where the others' are. The tooltip names the activity, for a reader who cannot tell
+   the colours apart. */
 const LOOK = {
   red: ['circle-filled', 'charts.red'],
-  redRing: ['circle', 'charts.red'],
   green: ['circle-filled', 'charts.green'],
   greenRing: ['circle', 'charts.green'],
   '': ['blank', ''],
