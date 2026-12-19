@@ -38,6 +38,8 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.opencode.path` | empty | User or Remote | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.opencode.askPermissions` | `true` | User or Remote | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.opencode.environment` | `{}` | User or Remote | [OpenCode](opencode.md#settings) |
+| `agentTower.chat.opencode.wakeUps` | `true` | User | [OpenCode](opencode.md#wake-ups), [Token costs](token-costs.md#what-each-feature-adds) |
+| `agentTower.chat.opencode.detachedEndNotices` | `true` | User | [OpenCode](opencode.md#when-a-detached-command-ends), [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.todoList` | `true` | User | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.bedrock.profile` | empty | User or Remote | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.bedrock.region` | empty | User or Remote | [OpenCode](opencode.md#settings) |

@@ -7,7 +7,8 @@
  * When the user last wrote in each OpenCode 2 conversation, from whichever program it was sent: the newest message of
  * type 'user' in OpenCode's own database that the user wrote. OpenCode records as such a message both what OpenCode
  * gives the model itself (the end of a background command, whose `metadata` names its source) and a notice an extension
- * sent (notices.js notTyped()); neither counts, and a message a supervisor relayed for the user does.
+ * sent (notices.js notTyped()), a wake-up's message or a notice of Agent Tower's (tower-turns.js); none of them counts,
+ * and a message a supervisor relayed for the user does.
  *
  * And when its last turn ended with a reply (replies()), as a conversation open here counts it: the time its last
  * reply was completed (`time.completed` of the newest message of type 'assistant') before the newest message of type
@@ -26,6 +27,7 @@
  */
 const fs = require('fs');
 const { notTyped } = require('../notices');
+const { isTowerTurn } = require('./tower-turns');
 
 /* How many of a conversation's newest user messages are looked at for one the user wrote. */
 const LOOK_BACK = 20;
@@ -139,7 +141,7 @@ function createUserTimes(opts = {}) {
       if (!v || typeof v !== 'object') continue;
       if (v.metadata && typeof v.metadata === 'object' && v.metadata.source) continue;
       const text = typeof v.text === 'string' ? v.text : '';
-      if (NOTE.test(text) || notTyped(text)) continue;
+      if (NOTE.test(text) || notTyped(text) || isTowerTurn(text)) continue;
       const at = Number(r.time_created) || Number(v.time && v.time.created) || 0;
       if (at > 0) return at;
     }

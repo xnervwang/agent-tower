@@ -74,10 +74,13 @@ const PLUGIN_NOTES = Object.freeze(['image note', 'supervisor note']);
 const SKILL_SEARCH_NAME = 'skill search';
 const skillSearchItem = (value) => (value === 'auto' ? `${SKILL_SEARCH_NAME} (auto)` : SKILL_SEARCH_NAME);
 
-/* Agent Tower's chat pages have a time-zone setting for each agent. Where they differ, each is named with its agent,
-   so the hover does not list Agent Tower both as adding the note and as leaving it out. */
+/* Agent Tower's chat pages have a time-zone setting for each agent, and wake-up and detached-command settings for some.
+   Where they differ, each is named with its agent, so the hover does not list Agent Tower both as adding a feature and
+   as leaving it out. */
 const CHAT_AGENT_OF = Object.freeze({ 'agentTower.chat.tellOpenCodeYourTimeZone': 'OpenCode', 'agentTower.chat.tellClaudeYourTimeZone': 'Claude Code',
-  'agentTower.chat.tellCodexYourTimeZone': 'Codex' });
+  'agentTower.chat.tellCodexYourTimeZone': 'Codex', 'agentTower.chat.codex.wakeUps': 'Codex', 'agentTower.chat.opencode.wakeUps': 'OpenCode',
+  'agentTower.chat.codex.detachedEndNotices': 'Codex', 'agentTower.chat.claude.detachedEndNotices': 'Claude Code',
+  'agentTower.chat.opencode.detachedEndNotices': 'OpenCode' });
 
 /*
  * What runs in `mode`, as [on, off] lists of feature names, for the extensions in `installed` (ids), or for all of them

@@ -6014,6 +6014,12 @@ async function main() {
     /* An OpenCode conversation's own row in its Agent map takes its tab's dot: ringed while only a command it left in
        the background runs, red while its subagent's request waits on you (lib/opencode-map-me-dot.js). */
     if (!real && step('opencode-map-me-dot')) await require('./lib/opencode-map-me-dot').run({ page, call, ext, check, shot, until });
+    /* An OpenCode conversation's wake-up: due, it goes once the conversation has settled after a turn, marked Scheduled
+       wake-up, and its Agent map lists it with Remove (lib/opencode-wakeup.js). */
+    if (!real && step('opencode-wakeup')) await require('./lib/opencode-wakeup').run({ page, call, check, shot, until, sleep });
+    /* On Linux, the notice that a command an OpenCode conversation left detached is no longer running, for the command its
+       own shell call started and not for one no call named (lib/opencode-detached-ends.js). */
+    if (!real && step('opencode-detached-ends')) await require('./lib/opencode-detached-ends').run({ page, call, ext, check, shot, until, sleep });
     if (!real && step('opencode-steady')) await require('./lib/opencode-steady').run({ page, call, check, shot, until, sleep });
     /* How an OpenCode page draws each kind of item: your messages and their cards, calls of every kind, requests,
        questions, errors, quiet turns, compactions and the model in the figures, live and opened again (lib/opencode-items.js). */

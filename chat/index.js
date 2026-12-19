@@ -40,6 +40,9 @@
  *   src/host/mentions.js          the @ references that editor commands put in a message box
  *   src/host/fix-actions.js       Fix with Agent Tower among the editor's quick fixes
  *   src/host/auto-edit.js         the Edit automatically permission mode of each conversation
+ *   src/host/idle-turns.js        the turns Agent Tower starts on its own in an OpenCode conversation a page here shows:
+ *                                 its wake-ups (src/host/wakeups.js) and the notices that a command it left detached
+ *                                 ended (src/host/detached-ends.js)
  *   src/host/detached.js          commands a conversation started that left OpenCode and are still running (Linux)
  *   src/host/agent-map.js         the chat tab's agent map: what a conversation started that still runs
  *   src/host/agent-stop.js        the agent map's Stop button for those processes (Linux)
@@ -164,6 +167,9 @@ const infoBoxRows = require('./src/host/info-rows');
 const { registerFixActions, COMMAND: FIX_COMMAND } = require('./src/host/fix-actions');
 const autoEditing = require('./src/host/auto-edit');
 const detaching = require('./src/host/detached');
+const { createIdleTurns } = require('./src/host/idle-turns');
+const { createWakeups } = require('./src/host/wakeups');
+const { createDetachedEnds } = require('./src/host/detached-ends');
 const agentStop = require('./src/host/agent-stop');
 const fs = require('fs');
 const childProcess = require('child_process');
@@ -877,6 +883,28 @@ function start(context, log, gate, channel, core) {
   writeZone(timeZone);
 
   const chats = new Set();
+  /* The turns Agent Tower starts on its own in an OpenCode conversation a page of this window shows: the wake-ups its
+     model sets and, on Linux, the notices that a command it left detached is no longer running. A page held while a
+     program outside Agent Tower writes the conversation sends neither. Only the window tests shorten the waits. */
+  const testWaits = (name) => { const n = Number(process.env.AGENT_TOWER_CHAT_TEST_CONTROL ? process.env[name] : NaN); return Number.isFinite(n) && n >= 0 ? n : undefined; };
+  const idleTurns = createIdleTurns({ log, settleMs: testWaits('AGENT_TOWER_CHAT_TEST_SETTLE_MS'),
+    canSend: (id) => ![...chats].some((c) => !c.disposed && c.conversation && c.conversation.id === id && c.readOnly && c.readOnly.outside) });
+  const openCodeOn = (key) => vscode.workspace.isTrusted !== false && tokenMode.effective(vscode, key) !== false;
+  const ocWakeups = createWakeups({ turns: idleTurns, dir: () => workplan.planDir(), enabled: () => openCodeOn(`${brand.prefix}.opencode.wakeUps`), log });
+  const ocEnds = detaching.supported() ? createDetachedEnds({ turns: idleTurns, enabled: () => openCodeOn(`${brand.prefix}.opencode.detachedEndNotices`), log,
+    quietMs: testWaits('AGENT_TOWER_CHAT_TEST_BATCH_MS'), maxMs: testWaits('AGENT_TOWER_CHAT_TEST_BATCH_MS') }) : null;
+  subs.push(ocWakeups, ...(ocEnds ? [ocEnds] : []), idleTurns);
+  subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
+    if (e.affectsConfiguration(tokenMode.SETTING) || e.affectsConfiguration(`${brand.prefix}.opencode.wakeUps`)) ocWakeups.refresh();
+  }));
+  if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(() => ocWakeups.refresh()));
+  /* What an OpenCode conversation's agent map shows of its wake-up, and its Remove (src/host/agent-map.js wakeupsOf). */
+  const openCodeMap = (id) => ({
+    engine: false,
+    wakeups: () => ocWakeups.list(id),
+    act: (entry, action) => (entry && entry.kind === 'wakeup' && action === 'remove' ? ocWakeups.remove(id) : Promise.reject(new Error('This cannot be done from here.'))),
+    onDidChange: (fn) => ocWakeups.onDidChange((ev) => { if (ev && ev.sessionId === id) fn(); }),
+  });
   /* Undo and Redo from VS Code's Edit menu and the Command Palette, while a chat tab is in front, go to the page that
      has the focus, which VS Code would give the tab's own history instead (src/host/menu-undo.js). */
   const menuUndo = require('./src/host/menu-undo').create({ vscode, viewType: ap.VIEW_TYPE, log });
@@ -1379,7 +1407,7 @@ function start(context, log, gate, channel, core) {
         : (work) => (work.stop === 'engine' ? stopEngineWork(entry.id, conv, work) : detaching.supported() ? stopWork(entry.id, work)
           : { ok: false, said: 'This cannot be stopped from here.' }),
       signals: !codex && detaching.supported(),
-      mapExtras: codex ? codex.mapExtras : undefined,
+      mapExtras: codex ? codex.mapExtras : (conv.engine || 'opencode') === 'opencode' ? openCodeMap(entry.id) : undefined,
       readRange: (file, from, to) => {
         const doc = (vscode.workspace.textDocuments || []).find((d) => d.uri.scheme === 'file' && d.uri.fsPath === file);
         return mentions.rangeText(file, from, to, { open: doc ? doc.getText() : null });
@@ -1397,6 +1425,8 @@ function start(context, log, gate, channel, core) {
       vscode,
     });
     chats.add(chat);
+    /* The conversation's gate for the turns Agent Tower starts in it, while a page of it is open here. */
+    if ((conv.engine || 'opencode') === 'opencode') { const turns = idleTurns.open(conv); panel.onDidDispose(() => turns.release()); }
     const keptDraft = followDrafts({ chat, panel, record: draftRecord, chats });
     /* While an OpenCode program outside Agent Tower writes the conversation, its page is held (followOutside). */
     const offOutside = (conv.engine || 'opencode') === 'opencode' ? followOutside(entry.id, conv, chat) : null;
@@ -3911,6 +3941,8 @@ function start(context, log, gate, channel, core) {
   subs.push(scanner);
   async function detachedOf(id) {
     const found = scanner.of(id, { rootPid: (backend.info() || {}).pid || 0 });
+    /* The same reading tells which of the commands it listed before have ended (src/host/detached-ends.js). */
+    if (ocEnds) ocEnds.saw(id, found.detached);
     if (!found.runs.length) return found.detached;
     const records = await sessionIndex.all().catch(() => []);
     const runs = found.runs.map((r) => {
@@ -3989,7 +4021,7 @@ function start(context, log, gate, channel, core) {
     };
     const f = outside.follow(id, {
       held: (place) => chat.hold({ text: require('./src/host/chat-editor').heldText(place.label, 'opencode'), retry: true }, () => f.check()),
-      released: () => { chat.release(); readAgain(); },
+      released: () => { chat.release(); readAgain(); idleTurns.kick(id); },
       behind: () => readAgain(),
       shownUpTo: () => upTo,
     });
@@ -4384,7 +4416,7 @@ function start(context, log, gate, channel, core) {
   subs.push(require('./src/host/claude-python').reportPythonEnvironments({ vscode, engine: () => backend.engine('claude'), section: brand.prefix, log }));
   /* The chat pages draw auto mode's Continue / Stop card: the Claude Code engine is told so, for the programs it starts. */
   subs.push(require('./src/host/claude-extras').announceDialogs({ engine: () => backend.engine('claude'), log }));
-  running = { manager, backend, registration: null, sourcesOff, recall };
+  running = { manager, backend, registration: null, sourcesOff, recall, idleTurns };
   log(`activated ${context.extension ? context.extension.packageJSON.version : ''}`.trim());
   if (process.env.AGENT_TOWER_CHAT_TEST_CONTROL) {
     return { agentTower, registered, conversations: () => manager.list(), sessions: () => backend.listSessions().then((rows) => rows.map((r) => { const here = manager.snapshot(r.id); return { ...r, title: (here && here.title) || r.title }; })), isChild: (id) => backend.isChild(id),
@@ -4524,10 +4556,12 @@ function start(context, log, gate, channel, core) {
    one that runs no turn but has work going, such as a subagent in the background. */
 function deactivate() {
   if (!running) return undefined;
-  const { manager, backend, registration, recall } = running;
+  const { manager, backend, registration, recall, idleTurns } = running;
   running = null;
   /* The messages typed since the last write of the global state (src/host/prompt-recall.js). */
   const kept = recall ? recall.flush().catch(() => {}) : Promise.resolve();
+  /* Before the turns stop below: a stop that the window's closing makes is not the user's, and pauses no wake-up. */
+  try { if (idleTurns) idleTurns.dispose(); } catch (_) { /* the window is going anyway */ }
   /* In the conversation host they go on, and the next window shows them again. */
   const abort = backend.usesHost ? false : (id) => { try { return backend.engineOf(id) !== 'claude'; } catch (_) { return true; } };
   try { manager.disposeAll({ abort }); } catch (_) { /* the window is going anyway */ }

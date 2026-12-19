@@ -422,7 +422,7 @@ Each card for work left running has a dot, a title, and a line showing the item'
 | --- | --- | --- |
 | Claude Code | Background commands and Monitors, background subagents, `claude -p` workers, `claude --bg` sessions, scheduled prompts, and commands that left Claude Code | [Background work](claude.md#background-work) |
 | Codex | Background terminals, commands it detached, `codex exec` runs, `claude -p` workers, `claude --bg` sessions, its wake-up and its goal | [Wake-ups](codex.md#wake-ups), [Goals](codex.md#goals) |
-| OpenCode | Commands OpenCode moved to the background, commands that left OpenCode, and `opencode run`s | [OpenCode](opencode.md) |
+| OpenCode | Commands OpenCode moved to the background, commands that left OpenCode, `opencode run`s, and its wake-up | [OpenCode](opencode.md), [Wake-ups](opencode.md#wake-ups) |
 
 #### Selections, links, images and the page menu
 

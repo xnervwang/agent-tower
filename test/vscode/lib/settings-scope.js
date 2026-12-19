@@ -31,6 +31,8 @@ const APPLICATION = Object.freeze([
   'agentTower.chat.codex.wakeUps',
   'agentTower.chat.codex.detachedEndNotices',
   'agentTower.chat.claude.detachedEndNotices',
+  'agentTower.chat.opencode.wakeUps',
+  'agentTower.chat.opencode.detachedEndNotices',
   'agentTower.chat.workPlan',
   'agentTower.chat.replyImages',
   'agentTower.chat.focusView',

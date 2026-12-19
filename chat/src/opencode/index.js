@@ -62,6 +62,7 @@ const quietWrites = require('./quiet-writes');
 const times = require('./times');
 const { createUserTimes } = require('./user-times');
 const { notTyped } = require('../notices');
+const { isTowerTurn } = require('./tower-turns');
 const { stopSession } = require('../host/agent-stop');
 const turnPages = require('../host/turn-pages');
 const compactionPoints = require('./compaction-point');
@@ -1351,7 +1352,8 @@ function createOpenCode(opts = {}) {
       const turnId = `t${now().toString(36)}-${++turnSeq}`;
       const sentAt = now();
       Object.assign(item, { turnId, sentAt, model: h.model || undefined, effort: effortNow() || undefined });
-      if (!notTyped(item.text)) h.lastUserAt = sentAt;
+      /* A wake-up's message and a notice of Agent Tower's are not the user's either (tower-turns.js). */
+      if (!notTyped(item.text) && !isTowerTurn(item.text)) h.lastUserAt = sentAt;
       setStatus('working');
       const began = m.begin(turnId, item.text, sentAt, item.model, item.effort, item.attachments);
       /* A message held behind the turn before this one is taken up: it takes its held row's place. Either way the
@@ -2096,7 +2098,7 @@ function createOpenCode(opts = {}) {
       /* Only the export has the times of the last message and reply, which the conversation lists show. */
       if (look) {
         for (const e of h.events) {
-          if (e.type === 'userMessage' && e.synthetic !== true && !notTyped(e.text) && e.at > h.lastUserAt) h.lastUserAt = e.at;
+          if (e.type === 'userMessage' && e.synthetic !== true && !notTyped(e.text) && !isTowerTurn(e.text) && e.at > h.lastUserAt) h.lastUserAt = e.at;
           if (e.type === 'turnEnd' && e.reason !== 'aborted' && e.at > h.lastReplyAt) h.lastReplyAt = e.at;
         }
       }
