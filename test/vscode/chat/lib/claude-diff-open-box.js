@@ -16,7 +16,7 @@
  *       Edit's row reaches its file's name, a link with the accent's ring on its own edge, then its count, the row's
  *       button, then the box, never the head, and Shift+Tab goes back the same way; Enter on the name opens the file and
  *       leaves the row as it was; a click on the new file's line opens its text in an editor tab.
- *   OB2 a page 320px wide, dark   the long lines cut, under them Show more and "Open diff", words hidden from a screen
+ *   OB2 a page 300px wide, dark   the long lines cut, under them Show more and "Open diff", words hidden from a screen
  *       reader and out of the tab order, in the quiet ink; with the box focused from the keyboard they take the read
  *       ink and the row's Open diff stays hidden; the next Tab goes to Show more; a click on those words opens the
  *       change, one on Show more does not.
@@ -37,8 +37,13 @@ const { LONG, BEFORE, DONE } = require('../helper/stand-in-turns/claude-long-lin
 const { widthTo } = require('./editor-room');
 
 const WIDE = 393;
-/* Narrow enough that a box under 264px cuts the Edit's 126-character lines, whatever the box's margins. */
-const NARROW = 320;
+/* Narrow enough that the Edit's box is under CUT_BOX wide, so that it cuts the Edit's 126-character lines, whatever the
+   page's margins and its scroll bar: macOS draws an overlay one that takes no room, and its window, zoomed out, makes a
+   page asked to be 320px wide 321px, its box 267px, whose lines then fill 5 rows and are not cut. */
+const NARROW = 300;
+/* The widest box whose lines the page cuts at the size it draws them at with VS Code's own sizes: 126 characters over
+   more than 5 rows (claude-line-cut.js LONG, claude-diff-fold.js perLine). */
+const CUT_BOX = 264;
 const NEAR = 0.5;
 let PX = 1;
 const near = (a, b, d = NEAR) => SP.near(a, b, PX, d);
@@ -344,10 +349,12 @@ async function run(t) {
     await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.label.startsWith(arg))); return true;', `Write ${path.basename(LONG.write)}`).catch(() => {});
     await back();
 
-    // OB2. 320px: the words under the cut lines are no control of their own; focused, the box gives them the read ink.
+    // OB2. 300px: the words under the cut lines are no control of their own; focused, the box gives them the read ink.
     width = NARROW;
     got = await sizeTo(NARROW);
     check(Math.abs(got - NARROW) <= 2, `the chat's page is about ${NARROW} pixels wide`, got);
+    const boxWide = await c.f.evaluate(() => { const b = [...document.querySelectorAll('#log .tool .tool-diff.cc-row')].find((d) => !d.hidden && d.textContent.includes('SUMMARY')); return b ? b.clientWidth : 0; });
+    check(boxWide > 0 && boxWide <= CUT_BOX, `there the Edit's box is at most ${CUT_BOX}px wide, narrow enough for its lines to be cut`, boxWide);
     e = await boxIn('SUMMARY', 'edit', (x) => x.buttons.length === 1 && !!x.words);
     if (!(e && e.buttons.length === 1 && e.words)) console.log(`  note  claude-diff-open-box: at ${NARROW}px the Edit's lines are not cut; the box then: ${JSON.stringify(await c.f.evaluate(cutState, 'edit').catch((x) => x.message))}`);
     check(!!e && e.buttons[0] === 'Show more' && !!e.words && e.words.text === 'Open diff' && e.words.tag === 'SPAN' && e.words.hidden === 'true' && e.words.tabIndex === -1,
@@ -358,8 +365,8 @@ async function run(t) {
     e = await boxOf('SUMMARY', 'edit');
     check(on === 'box' && !!e && !!e.ring && !!e.words && e.words.color === e.primary, 'with the box focused from the keyboard the words take the read ink', e && { on, words: e.words, primary: e.primary });
     check(!!e && !!e.head && e.head.display === 'none', 'and the row\'s own Open diff stays hidden, the words standing in for it', e && e.head);
-    await shot('claude-diff-open-box-02-focus-320', { features: ['claude-diff-open-box'], part: common.EDITOR,
-      expect: 'The page about 320 pixels wide in a dark theme. The row "Edit long_line.py": its two long lines cut to three rows each with "… N more characters" after them; a thin blue ring just inside the box of those lines; under the lines, small, "Show more" with a chevron at the left in grey and "Open diff" underlined at the right in the brighter text colour. Not: no ring, "Open diff" in the same grey as "Show more", or an Open diff icon at the row\'s top right.' });
+    await shot('claude-diff-open-box-02-focus-300', { features: ['claude-diff-open-box'], part: common.EDITOR,
+      expect: `The page about ${NARROW} pixels wide in a dark theme. The row "Edit long_line.py": its two long lines cut to three rows each with "… N more characters" after them; a thin blue ring just inside the box of those lines; under the lines, small, "Show more" with a chevron at the left in grey and "Open diff" underlined at the right in the brighter text colour. Not: no ring, "Open diff" in the same grey as "Show more", or an Open diff icon at the row's top right.` });
     await page.keyboard.press('Tab');
     const next = await c.f.evaluate(focusIs, 'edit');
     check(next === 'in box: Show more', 'the next Tab goes to Show more', next);
@@ -391,7 +398,7 @@ async function run(t) {
         const h = await boxIn('SUMMARY', 'edit', (v) => !v.ring && v.edge.style === 'dashed');
         check(!!h && !h.ring && h.edge.style === 'dashed' && h.edge.color === h.accent, 'high contrast: under the pointer the box\'s edge is dashed, in the accent', h && { edge: h.edge, accent: h.accent, ring: h.ring });
         await shot('claude-diff-open-box-03-hover-hc', { features: ['claude-diff-open-box'], part: common.EDITOR,
-          expect: 'The page about 320 pixels wide in the high contrast theme, black with white text. The row "Edit long_line.py" with the pointer over its lines: the edge of the box round its lines drawn dashed in orange, the theme\'s focus colour; no ring inside it. Not: a solid edge, or the edge in the theme\'s usual blue.' });
+          expect: `The page about ${NARROW} pixels wide in the high contrast theme, black with white text. The row "Edit long_line.py" with the pointer over its lines: the edge of the box round its lines drawn dashed in orange, the theme's focus colour; no ring inside it. Not: a solid edge, or the edge in the theme's usual blue.` });
         await away();
       }
     }
