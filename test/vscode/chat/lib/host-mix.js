@@ -15,13 +15,13 @@
  * window is only reloaded. Every chat tab then has its page with its history, and the page loads the installed
  * package's own files (judged by the size the page's resource timing gives and what the webview's cache holds for each
  * address) at addresses that carry this install's stamp (src/page-mark.js); the older host goes on with the
- * conversations' work while the new build is claimed, and the idle Claude Code, Codex and OpenCode conversations each
- * answer a message there. Putting the released package back the same way leaves every page whole. Installing the
- * package under test once more, at the same version, makes each page load its files at addresses that differ from the
- * first install's and carry the new install's stamp.
+ * conversations' work while the new build is claimed (run/<host>/build.json, src/agent-host/handoff.js), and the idle
+ * Claude Code, Codex and OpenCode conversations each answer a message through the older host. Putting the released
+ * package back the same way leaves every page whole. Installing the package under test once more, at the same version,
+ * makes each page load its files at addresses that differ from the first install's and carry the new install's stamp.
  *
- * The released package is AGENT_TOWER_OLD_VSIX when that names a file, else Agent Tower OLD_VERSION from Open VSX (the
- * release whose host does this when a later build comes), downloaded into the run's folder.
+ * The released package is AGENT_TOWER_OLD_VSIX when that names a file, else Agent Tower OLD_VERSION from Open VSX (a
+ * release whose host goes on with the work while a later build is claimed), downloaded into the run's folder.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -77,7 +77,8 @@ async function loaded() {
     rows: log ? log.children.length : -1, text: (document.body.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 400), files };
 }
 
-/* The addresses of each page after the two installs of the package under test, into <out>/host-mix-addresses.json. */
+/* The addresses each page loaded its files from after the two installs of the package under test, into
+   <out>/host-mix-addresses.json. */
 function report(out, data) {
   try { fs.writeFileSync(path.join(out, 'host-mix-addresses.json'), JSON.stringify(data, null, 2)); } catch (_) { /* not kept */ }
 }
@@ -91,7 +92,7 @@ async function run(t) {
   const { buildOrder } = require(path.join(ROOT, 'src', 'build-order.js'));
   const base = path.join(t.home, '.agent-tower');
   const d = dirs(base);
-  /* No host of an earlier step on this home, nor a claim of its build. */
+  /* No host of an earlier step on this home, nor a claim of its build (run/<host>/build.json). */
   await askHost('stop', { d }).catch(() => null);
   await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
   for (const f of [path.join(d.run, 'build.json'), d.stopped]) { try { fs.rmSync(f, { force: true }); } catch (_) { /* none */ } }
@@ -105,7 +106,7 @@ async function run(t) {
     'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [FAKE_CODEX], env: { FAKE_CODEX_LOG: codexLog } }] }, 'hm', { vsix: older });
   /* The folder of the Agent Tower that VS Code has installed now, as its extensions.json names it. When the released
      package is of another version than the package under test, both folders are there until VS Code clears the one it
-     lists in .obsolete; without extensions.json, the newest folder that list leaves. */
+     lists in .obsolete; without extensions.json, the newest folder not listed in .obsolete. */
   const installed = () => {
     try {
       const list = JSON.parse(fs.readFileSync(path.join(exts, 'extensions.json'), 'utf8'));
@@ -225,7 +226,7 @@ async function run(t) {
     const fb = await front(busy.id);
     const fa = await front(ask.id);
     check(!!fb && !!(await fb.evaluate(() => document.body.dataset.status === 'working').catch(() => false)) && !!fa && !!(await fa.$(ALLOW)),
-      'host-mix: on their pages, the command still runs and the permission still waits');
+      'host-mix: on their pages, the command still runs and the Claude Code permission still waits');
     check(!!(await say(idle.id, 'Say the single word idleswapped')) && !!(await answered(idle.id, 'idleswapped', 2)), 'host-mix: the idle Claude Code conversation answers a message through the released host');
     check(!!(await say(cx, 'Hello again after the swap')) && !!(await answered(cx, 'Running it.', 2)), 'host-mix: so does the Codex one');
     check(!!(await say(oc, 'Say: after the swap')) && !!(await answered(oc, 'after the swap', 2)), 'host-mix: and the OpenCode one');

@@ -10,7 +10,7 @@ const assert = require('node:assert');
 const L = require('./lib/typing-lag');
 
 /* Records of `n` keys, each drawn `ms(i)` after its keydown and split into parts in fixed shares: the input listeners
-   take the share `input`, and style and layout take half of the frame's work. */
+   take the share `input`, and style and layout (`raf` to `laid`) take half of the frame's work (`raf` to `done`). */
 function keys(n, ms, input = 0.2) {
   return Array.from({ length: n }, (_, i) => {
     const kd = i * 40, d = ms(i);

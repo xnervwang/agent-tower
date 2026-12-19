@@ -6,11 +6,12 @@
 /*
  * When a window sends a message to a conversation in the conversation host (src/agent-host/remote.js send()), the
  * window keeps the message until a host confirms it has it (`received`). While the message is on its way, unsent()
- * returns it with its operation id; if its tab closes, the message is kept for the next page (options.keepUnsent) and
- * is still sent. Reaching the conversation and getting the host's `received` each have a time limit; past it the
- * message is sent once more under the same id, and past that it comes back as not sent (code 'unsent'). With a host
- * that does not send `received` (an older build), the window just waits for the answer. The host here is a stand-in
- * client (remote.js makeClient); ids and words are made up.
+ * returns it with its operation id; if the conversation's tab closes, the message is kept for the next page
+ * (options.keepUnsent) and is still sent. Reaching the conversation and getting the host's `received` each have a time
+ * limit; when either runs out, the message is sent once more under the same id, and when one runs out again it comes
+ * back as not sent (code 'unsent'). With a host that does not list `received` among its capabilities (an older build),
+ * the window just waits for the answer. The host here is a stand-in client (remote.js makeClient); ids and words are
+ * made up.
  */
 const path = require('path');
 
@@ -72,20 +73,21 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await w.window.dispose();
   }
 
-  // An older host, which does not send `received`: the window waits for its answer.
+  // An older host, which does not list `received` among its capabilities: the window waits for its answer.
   {
     const w = await windowWith('older', { received: false, onSend: () => new Promise((r) => setTimeout(() => r({ end }), 500)) });
-    eq([await w.conv.send('Slow but there.'), w.sends.length], [end, 1], 'older: with a host that does not send received, the window waits for the answer and sends the message once');
+    eq([await w.conv.send('Slow but there.'), w.sends.length], [end, 1], 'older: with a host that does not list received, the window waits for the answer and sends the message once');
     await w.window.dispose();
   }
 
-  // The tab closes while the files are being saved: the message is kept for the next page and is still sent.
+  // The tab closes while the page saves its edited files (the send's `before` step): the message is kept for the next
+  // page and is still sent.
   {
     let saved = null;
     const w = await windowWith('closed', { onSend: (p, tell) => { tell('received', { key: p.key, op: p.op }); return Promise.resolve({ end }); } });
     const r = w.conv.send('Sent as the tab closed.', {}, { op: '0123456789abcdef', before: () => new Promise((res) => { saved = res; }) });
     await until(() => saved);
-    eq(w.conv.unsent(), [{ text: 'Sent as the tab closed.', extra: {}, op: '0123456789abcdef' }], 'closed: while the files are saved the message is kept, under the id it was given');
+    eq(w.conv.unsent(), [{ text: 'Sent as the tab closed.', extra: {}, op: '0123456789abcdef' }], 'closed: while the page saves its files the message is kept, under the id it was given');
     w.conv.dispose();
     eq(w.kept, [[w.rec.id, [{ text: 'Sent as the tab closed.', extra: {}, op: '0123456789abcdef' }]]], 'closed: when its tab closes, the message is kept for the conversation\'s next page');
     saved();

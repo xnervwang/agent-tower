@@ -4,18 +4,18 @@
 
 'use strict';
 /*
- * Messages nobody typed, which fold to one line, opened on a Claude Code, a Codex and an OpenCode page
+ * Messages nobody typed, most of which fold to one line, opened on a Claude Code, a Codex and an OpenCode page
  * (lib/tower-notice-look.js agentPages), for test/vscode/chat/run.js: a supervisor's conversation, as the view model
  * gives it for that agent, with Agent Tower's notice that a conversation finished its turn, a hand-off another
- * conversation passed on (a line of the program's), a hand-off the supervisor got itself and a message from another
+ * conversation passed on (a line of Agent Tower's), a hand-off the supervisor got itself and a message from another
  * conversation. In Dark Modern, Light Modern and Dark High Contrast:
  * - folded, the notice's line and the passed-on hand-off's line each say what the message is about;
  * - a click on either line opens it in place to one block with the message as it came: no line left that holds what the
  *   folded line said, the message's first line at the top of the block's text, one box in the block, Agent Tower's mark
  *   beside the notice's block as when it was folded, and the chevron that folds it at the block's top right corner, on
  *   the text's first line; a click on that chevron folds it back to its line;
- * - the hand-off the supervisor got shows the words its conversation wrote, in one bubble, with no folded line over
- *   them;
+ * - the hand-off the supervisor got shows the words the sending conversation wrote, in one bubble, with no folded line
+ *   over them;
  * - the other conversation's message, opened, says who sent it, without repeating its first words above the whole
  *   message.
  * The theme and the tabs are put back as they were.
@@ -133,7 +133,8 @@ async function run(t) {
   const { page, call, check, shot, until, frameWith } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
-  /* Takes the picture of each opened page, named by its agent and theme. */
+  /* Takes the picture of an opened page, named by its agent and theme: each agent's in Dark Modern, and the Claude Code
+     page's in the other two themes. */
   const picture = (engine, tag, opts) => {
     if (tag === 'light') return shot('notice-fold-claude-light', opts);
     if (tag === 'high-contrast') return shot('notice-fold-claude-high-contrast', opts);
@@ -163,7 +164,7 @@ async function run(t) {
           check(!!r && !r.handoff.open && r.handoff.lineShown && /^Handoff from "Release checks": The docs need the new flag/.test(r.handoff.line) && !r.handoff.bodyShown,
             `${what('the hand-off another conversation passed on')}, ${tag}: folded, its line names the hand-off and what it is about`, r && r.handoff);
           check(!!r && !r.handed.folded && r.handed.bubbles === 1 && r.handed.words === HANDED,
-            `${what('the hand-off the supervisor got')}, ${tag}: it shows the words its conversation wrote, in one bubble, with no folded line over them`, r && r.handed);
+            `${what('the hand-off the supervisor got')}, ${tag}: it shows the words the sending conversation wrote, in one bubble, with no folded line over them`, r && r.handed);
           await chat.evaluate(click, { which: 'tower' });
           const tower = (await when((v) => v.tower.open && v.tower.bodyShown)) || await read();
           openChecks(check, tower && tower.tower, what("Agent Tower's notice"), NOTICE, tag);

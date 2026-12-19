@@ -7,14 +7,14 @@
  * How long a key typed into a chat page's message box takes to show, for test/vscode/chat/run.js. For each key the
  * page itself notes (startLag()): when the key went down, when its `input` event came, when the page's listeners were
  * done with it, the next animation frame, and the end of that frame's work (a message posted from the frame's callback,
- * which runs once the frame's style, layout and paint are done). For each case these give the median, the 95th
+ * whose handler runs once the frame's style, layout and paint are done). For each case these give the median, the 95th
  * percentile and the longest of two spans: input to the next frame (`frame`), and key down to the end of that frame
  * (`drawn`), with `drawn`'s parts: the key's own listeners, the input listeners, the wait for the frame, and the
  * frame's work, split into its style and layout (forced at the start of the frame's callback, where the frame would do
  * them next) and the rest (paint and the frame's other callbacks). Chrome's own event timing (keys of 16 ms or more,
  * from the key's hardware time to the frame it was presented in) and its long animation frames (50 ms or more, with the
  * scripts that ran in them) are recorded alongside, as is how many messages the host posted to the page meanwhile; what
- * those cost the page is in the profile, since the page takes them up after their event.
+ * those cost the page shows in the profiling pass described below, since the page takes them up after their event.
  *
  * The cases, each typing TYPED (120 keys, DELAY ms apart):
  *   short   into an empty box
@@ -37,10 +37,10 @@
  * a line does.
  *
  * Step typing-lag-official: Claude Code's own panel and Agent Tower's Claude Code page, on the stand-in claude
- * program, prepared as for lib/cc-compare.js, each in an editor tab about 700px wide, on the conversations of its
- * states OFFICIAL_STATES (history: a conversation of a few turns; long: the corpus's long one), the short and long
- * cases on both and the push case on Agent Tower's page (the panel has no host posts of that kind to stand in for). It
- * judges nothing but that the keys went in; the numbers are for the comparison.
+ * program, prepared as for lib/cc-compare.js, each in an editor tab about 700px wide, on the conversations of the
+ * step's states OFFICIAL_STATES (history: a conversation of a few turns; long: the corpus's long one), the short and
+ * long cases on both and the push case on Agent Tower's page (the panel has no host posts of that kind to stand in
+ * for). It judges nothing but that the keys went in; the numbers are for the comparison.
  *
  * Everything goes to <out>/typing-lag/<step>.json, and each page's profiles to <out>/typing-lag/<page>-<case>.cpuprofile.gz
  * (open in Chrome DevTools' Performance panel after gunzip).
@@ -459,7 +459,7 @@ async function typeCase(t, f, name, { id = '', prof = null } = {}) {
   return { ...figures, ready, ...(pushed ? { pushed } : {}), ...(profile ? { profile } : {}) };
 }
 
-/* Times and then profiles each of `cases` on page `f` of `who`; resolves to { <case>: figures, with `top`, the
+/* Times and then profiles each case in `list` on page `f` of `who`; resolves to { <case>: figures, with `top`, the
    profile's topOf() }, the profiles written to <dir>/<who>-<case>.cpuprofile.gz. */
 async function cases(t, f, who, list, { id = '', dir }) {
   const out = {};

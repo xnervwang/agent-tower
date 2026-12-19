@@ -11,23 +11,24 @@
  * not ended, one waiting for a permission, one idle), an OpenCode conversation waiting for a permission, and an idle
  * OpenCode and an idle Codex conversation.
  *
- * host-handover: the package under test is installed over it with --force, in the same folders, and the window is only
- * reloaded, as an update from the marketplace does. The OpenCode permission is answered first, while the Claude Code
- * command runs and its permission waits: a host may hand over then, leaving those two programs running for the next
- * host, which takes them on. Then the command ends and the Claude Code permission is answered, on whichever host has
- * them: each turn ends with its reply, the command's page shows the whole turn, and the host runs the new build. No
- * host stops a program it took on because of something that program wrote to its own transcript.
+ * host-handover: the package under test is installed over it with --force, in the same extensions and user data
+ * folders, and the window is only reloaded, as an update from the marketplace does. The OpenCode permission is answered
+ * first, while one Claude Code conversation's command runs and another's permission waits: a host may hand over then,
+ * leaving those two programs running for the next host, which takes them on. Then the command ends and the Claude Code
+ * permission is answered, on whichever host has them: each turn ends with its reply, the command's page shows the whole
+ * turn, and the host runs the new build. No host stops a program it took on because of something that program wrote to
+ * its own transcript.
  *
  * host-handover-mix: the same work, the package under test installed, then the released package put back and the
- * package under test installed once more, each with the window reloaded only, before any of it ends; then all of it
- * ends at once.
+ * package under test installed once more, each with the window reloaded only, while the command still runs and both
+ * permissions still wait; then the command is released and both permissions are answered at once.
  *
  * The stand-in claude writes each conversation's transcript, as Claude Code does, from which a host that did not run a
  * conversation's program shows its history.
  *
- * AGENT_TOWER_HANDOVER_ROUNDS runs it that many times over (1 by default), each round with a window and folders of its
- * own. Each round prints a timeline of what the step did and what the host logged, and copies the host's log and the
- * window's logs into the run's folder.
+ * AGENT_TOWER_HANDOVER_ROUNDS runs the step that many times over (1 by default), each round with a window and folders
+ * of its own. Each round prints a timeline of what the step did and what the host logged, and copies the host's log
+ * and the window's logs into the run's folder.
  */
 const fs = require('fs');
 const path = require('path');
@@ -49,7 +50,8 @@ const WATCH_MS = 20000;
 
 /* For finding out why a release hands over as it does: a copy of `pkg` in `dir` whose host logs, as "trace" lines, what
    holds the hand-over each time that changes, each request to hand over, and what each Claude Code conversation has
-   going as the host hands over. The code is otherwise the release's own. With python3 only (it rewrites the zip). */
+   going as the host hands over. The code is otherwise the release's own. Used only with AGENT_TOWER_HANDOVER_TRACE=1,
+   and needs python3 (it rewrites the zip). */
 const TRACE_PY = String.raw`
 import sys, zipfile
 src, dst = sys.argv[1], sys.argv[2]
@@ -122,7 +124,7 @@ async function round(t, n, mix) {
   const base = path.join(t.home, '.agent-tower');
   const d = dirs(base);
   const hostLog = path.join(d.run, 'host.log');
-  /* No host of an earlier step or round on this home, nor a claim of its build. */
+  /* No host of an earlier step or round on this home, nor a claim of its build (run/<host>/build.json). */
   await askHost('stop', { d }).catch(() => null);
   await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
   for (const f of [path.join(d.run, 'build.json'), d.stopped]) { try { fs.rmSync(f, { force: true }); } catch (_) { /* none */ } }
@@ -261,8 +263,9 @@ async function round(t, n, mix) {
       check(s3.running && s3.asking && s3.ocAsking, `${label}: ${WATCH_MS / 1000} s on the command still runs and both permissions still wait`, s3);
     }
 
-    // H3. host-handover: the OpenCode permission answered first, which an older host may wait for, while the Claude Code
-    // command runs and its permission waits; the host may hand over then, leaving those programs to the next one.
+    // H3. host-handover: the OpenCode permission answered first, which an older host may wait for, while one Claude
+    // Code conversation's command runs and another's permission waits; the host may hand over then, leaving those
+    // programs to the next one.
     let allow2 = null;
     let movedEarly = null;
     const newBuildOf = () => (readClaim(d) || {}).build || '';
@@ -330,7 +333,7 @@ async function round(t, n, mix) {
     }
     const t0 = marks.length ? Math.min(...marks.map((m) => m.at)) : 0;
     for (const m of marks.sort((a, b) => a.at - b.at)) console.log(`  note  ${label} ${new Date(m.at).toISOString().slice(11, 23)} (+${((m.at - t0) / 1000).toFixed(1)} s) ${m.what}`);
-    if (out) console.log(`  note  ${label} result: ${out.handedOver ? `handed over ${out.early ? `${((out.released - out.at) / 1000).toFixed(1)} s before the work was released` : 'after the work was released'}, programs left running ${out.kept} (${out.leftLive} as they run, ${out.leftClosed} finishing), stopped ${out.stopped}, stopped finishing ${out.finishing}, taken on by the next host ${out.tookOn}` : 'no hand-over in the log'}`);
+    if (out) console.log(`  note  ${label} result: ${out.handedOver ? `handed over ${out.early ? `${((out.released - out.at) / 1000).toFixed(1)} s before the work was released` : 'after the work was released'}, programs left running ${out.kept} (${out.leftLive} as they run, ${out.leftClosed} finishing), stopped ${out.stopped}, stopped but not killed ${out.finishing}, taken on by the next host ${out.tookOn}` : 'no hand-over in the log'}`);
     if (w && w.page) await w.page.screenshot({ path: path.join(t.out, `${name}-last.png`) }).catch(() => {});
     try { fs.writeFileSync(path.join(t.out, `${name}-host.log`), fs.readFileSync(hostLog).subarray(logFrom)); } catch (_) { /* none */ }
     for (const c of opened) await c.close().catch(() => {});
@@ -351,7 +354,7 @@ async function run(t, { mix = false } = {}) {
   if (rounds > 1) {
     const got = results.filter(Boolean);
     console.log(`  note  ${mix ? 'host-handover-mix' : 'host-handover'}: ${got.length} of ${rounds} round(s) ran to the end; the host handed over before the work was released in ${got.filter((r) => r.early).length}, `
-      + `and stopped a program with work going in ${got.filter((r) => r.early && r.leftLive + r.leftClosed < 2).length}`);
+      + `and left fewer than two programs running for the next host in ${got.filter((r) => r.early && r.leftLive + r.leftClosed < 2).length}`);
   }
 }
 

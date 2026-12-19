@@ -7,17 +7,17 @@
  * The message box's keys around Enter, for test/vscode/chat/run.js on the fake backend: on a Claude Code page (the
  * stand-in claude program), a Codex page (the stand-in app-server), an OpenCode page and the side bar's home page
  * (chat/media/enter-keys.js, chat/media/chat.js, chat/src/host/chat-sidebar.js). Each key is pressed with the shortcut
- * that system uses (keysOf). The box is read back, and the step notes whether the key reached the page's window, where
- * VS Code's webview hands it on to VS Code's own keys (a Ctrl+J that does not get there does not toggle VS Code's
- * panel):
+ * the test machine's system uses (keysOf). The box is read back, and the step notes whether the key reached the page's
+ * window, where VS Code's webview hands it on to VS Code's own keys (a Ctrl+J that does not get there does not toggle
+ * VS Code's panel):
  *   Shift+Enter, Alt+Enter   a new line on every page; Alt+Enter (Option+Enter on a Mac) goes on to VS Code, and the
  *                            keyboard stays in the page, out of VS Code's menu bar, once Alt is let go
  *   Ctrl+J                   a new line on the Claude Code and OpenCode pages, kept from VS Code off a Mac; on the Codex
- *                            page nothing in the box, and it goes on to VS Code; with agentTower.chat.ctrlJInsertsNewline
- *                            off, the same on the Claude Code page
+ *                            page it puts nothing in the box and goes on to VS Code; with
+ *                            agentTower.chat.ctrlJInsertsNewline off, the same on the Claude Code page
  *   Enter, Ctrl+Enter        each sends (Cmd+Enter on a Mac)
- *   the @ list open          on the Claude Code and OpenCode pages, Ctrl+Enter takes the list's row, Alt+Enter and Ctrl+J
- *                            start a new line
+ *   the @ list open          on the Claude Code and OpenCode pages, Ctrl+Enter picks the selected file, Alt+Enter and
+ *                            Ctrl+J start a new line
  *   useCtrlEnterToSend on    Enter a new line, Ctrl+Enter sends, on every page
  *   the home page            with a chat tab in front: Select All, Undo of words typed, Shift+Enter, Alt+Enter and Ctrl+J
  *                            new lines, Enter a new line while useCtrlEnterToSend is on, and sending with it off

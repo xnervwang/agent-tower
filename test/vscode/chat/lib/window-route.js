@@ -11,7 +11,8 @@
  *   A   the run's window, on its folder, with conversation Y open in a tab
  *   B   a second window of the same VS Code on another folder, where conversation X was started
  *
- * In A, with X in no tab there, the step clicks a link to X under Claude Code Plus's id on Y's page:
+ * In A, with X in no tab there, the step clicks a link to X with Claude Code Plus's id
+ * (vscode://xnervwang.claude-code-plus) on Y's page:
  *   shown        X open in B: B brings it to the front
  *   project      B open, X in no tab (with the host on, X working in the host): X opens in B, and A's status bar says
  *                "Opened in <B's project>"
@@ -20,7 +21,7 @@
  * Each time B or the new window comes to the front, no second VS Code starts: the command line that brings it forward is
  * given the run's user data folder (src/window-open.js bringToFront).
  * window-route also opens, from A's Find Conversation, a conversation of a worktree of A's folder (.claude/worktrees/wt)
- * whose own window is open: it opens there (src/session-list.js opening).
+ * while a window on that worktree is open: it opens in that window (src/session-list.js opening).
  */
 const fs = require('fs');
 const path = require('path');
@@ -73,7 +74,8 @@ async function run(t) {
     const d = path.join(es.planDirFor(es.AGENTS.find((q) => q.engine === "claude")), "windows");
     try { return fs.readdirSync(d).map((n) => { try { const v = JSON.parse(fs.readFileSync(path.join(d, n), "utf8")); return { pid: v.pid, at: v.at, folders: v.folders || [], sessions: v.sessions || [] }; } catch (_) { return {}; } }); } catch (_) { return []; }`).catch(() => []);
   const shownNowhere = (id) => until(async () => { const e = await entries(); return Array.isArray(e) && !e.some((r) => r.sessions.includes(id) && Date.now() - r.at < 120000) ? true : null; }, 30000, 1000);
-  /* Whether window `pid`'s session list shows conversation `id`, read from the shared folder. */
+  /* Whether window `pid`'s session list shows conversation `id`, read from session-list/windows/<pid>.json in the
+     agent-work-plan home. */
   const listedBy = (pid, id) => until(() => call(`const fs = require("fs"), path = require("path"), os = require("os");
     const home = process.env.AGENT_WORK_PLAN_HOME || path.join(os.homedir(), ".agent-work-plan");
     try { const v = JSON.parse(fs.readFileSync(path.join(home, "session-list", "windows", arg.pid + ".json"), "utf8")); return v.keys.some((k) => k[1] === arg.id) ? v.label : null; } catch (_) { return null; }`, { pid, id }).catch(() => null), 120000, 2000);
@@ -215,7 +217,7 @@ async function run(t) {
     await clickOnY(href);
     const got = await until(toast, 20000);
     check(!!got && got.buttons.join('|') === [text.OPEN_HERE, text.OPEN_NEW].join('|') && !(await hasIn(a, x.id)),
-      `${name}: with no window of its project open, window A says which project it belongs to and offers ${text.OPEN_HERE} and ${text.OPEN_NEW}, opening nothing`, got || await toasts());
+      `${name}: with no window of X's project open, window A says which project X belongs to and offers ${text.OPEN_HERE} and ${text.OPEN_NEW}, opening nothing`, got || await toasts());
     if (got) {
       const look = { part: '.notifications-toasts', features: ['open-in-its-window'],
         expect: `A notification at the bottom right of window A: "${want}", with the buttons "${text.OPEN_HERE}" and "${text.OPEN_NEW}" under it, both whole and readable; no tab of the conversation opened.` };
@@ -235,8 +237,8 @@ async function run(t) {
     fresh = await until(() => t.browser.contexts().flatMap((c) => c.pages()).find((p) => !had.has(p) && !p.isClosed() && /workbench\.html/.test(p.url())), 60000);
     const opened = fresh ? await until(async () => { const e = await entries(); return (e || []).find((r) => r.folders.some((f) => same(path.resolve(f), path.resolve(folderB))) && r.sessions.includes(x.id)) || null; }, 180000, 2000) : null;
     check(!!fresh && !!opened, `${name}: ${text.OPEN_NEW} opens a window on its folder, which opens the conversation`, { window: !!fresh, entry: opened });
-    /* Read from window A's entry, found by its process: as in the worktree case above, the new window may answer A's
-       calls. */
+    /* Read from window A's entry, found by its process: as the note before the worktree case says, the new window may
+       answer A's calls. */
     const inA = (await entries()).find((r) => r.pid === pidA) || null;
     check(!!inA && !inA.sessions.includes(x.id), `${name}: and window A does not open it too`, inA);
     if (fresh) {

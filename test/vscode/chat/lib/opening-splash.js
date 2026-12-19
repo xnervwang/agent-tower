@@ -10,17 +10,17 @@
  * its first stage (chat/index.js), so that the step can read what a tab shows meanwhile.
  *
  *   OS1  New Claude Code, Codex and OpenCode Conversation: the tab shows the block over the whole page from the start:
- *        its agent's official logo at 40px, the agent's name and Opening…, on the editor's background in the theme's ink,
- *        and no spinner; after a few seconds a line under it says what the opening is waiting for. Once released, the
- *        conversation's page shows and the block is gone; the HTML the page was given has the block first in its body,
- *        so that it shows before any of the page's files have loaded.
+ *        its agent's official logo at 40 by 40 px, the agent's name and Opening…, on the editor's background in the
+ *        theme's ink, and no spinner; after a few seconds a line under Opening… says what the opening is waiting for.
+ *        Once released, the conversation's page shows and the block is gone; the HTML the page was given has the block
+ *        first in its body, so that it shows before any of the page's files have loaded.
  *   OS2  A conversation with a title opened from the list: the block names the agent and the title. In a light theme
- *        it takes the light theme's colours and logo.
+ *        the block takes the light theme's colours and the agent's light-theme logo.
  *   OS3  A new conversation in the sidebar shows the block on the side bar's background.
  *   OS4  The window reloaded: the restored tab of the Claude Code conversation shows Claude Code's block until its page
  *        is built.
- * Afterwards the step puts the channels and the theme back, closes the tabs it opened, and leaves the secondary side
- * bar as it found it (lib/editor-room.js).
+ * Afterwards the step puts agentTower.chat.claude.channels, agentTower.chat.codex.channels and the theme back, closes
+ * the tabs it opened, and leaves the secondary side bar as it found it (lib/editor-room.js).
  */
 const fs = require('fs');
 const path = require('path');
@@ -164,7 +164,7 @@ async function run(t) {
       /* Read within a few seconds of the command, before the line is due. */
       if (first && Date.now() - fired < 2500) check(first.why === '', `${label}: at first no line under it`, first.why);
       const late = first ? await splashWhen('tab', id, (s) => /^(Waiting for .+|Taking longer than usual)$/.test(s.why), 10000) : null;
-      check(!!late, `${label}: after a few seconds a line under it says what the opening is waiting for`, late && late.why);
+      check(!!late, `${label}: after a few seconds a line under Opening… says what the opening is waiting for`, late && late.why);
       if (late) {
         const o = { part: EDITOR, features: ['opening block'], settle: 300,
           expect: `A chat tab in a dark theme whose page is the opening block alone, on the editor's dark background: in the middle ${{ claude: "Claude Code's orange starburst logo", codex: "Codex's logo, a knot of interlaced loops, in white", opencode: "OpenCode's logo, an upright rectangular frame, near white" }[agent]}, 40px, a little faded or not as it breathes; under it "${NAMES[agent]}", then "Opening…" in a quieter grey, then "${late.why}" in the same grey, slightly smaller. No spinner, no other part of the page.` };

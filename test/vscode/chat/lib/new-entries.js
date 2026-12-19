@@ -12,17 +12,17 @@
  * way is used once:
  *
  *   NE1  the bar's two halves, and the list's title bar + after each (the half used last), by clicks
- *   NE2  the list's + run while the list is hidden, which the host starts itself
- *   NE3  New Conversation, New Conversation in the Sidebar, the Agent Tower Chat view's + (a click), Ctrl+Shift+Esc's
- *        command with no chat tab, Open in Primary Editor, and with no chat tab the editor title bar's Open and the
- *        status bar's (clicks), Add to Conversation of a file and Insert @-Mention: these four start a conversation in a
- *        tab, also while the empty Agent Tower Chat view holds a page for a new conversation (with Claude Code or Codex
- *        on the bar), which stays as it was
+ *   NE2  the list's + command run while the list is hidden, which starts the conversation in a tab
+ *   NE3  New Conversation, New Conversation in the Sidebar, the Agent Tower Chat view's + (a click), the command bound
+ *        to Ctrl+Shift+Esc (New Conversation with the Agent Shown) with no chat tab, and Open in Primary Editor; then,
+ *        with no chat tab, the editor title bar's Open and the status bar's (clicks), Add to Conversation of a file
+ *        and Insert @-Mention, each of which starts a conversation in a tab, also while the empty Agent Tower Chat
+ *        view holds a page for a new conversation (with Claude Code or Codex on the bar), and that page stays as it was
  *   NE4  the empty Agent Tower Chat view: Claude Code's or Codex's page for a new conversation, or OpenCode's Chats
  *
  * and a command that names its agent still starts that agent. Last, the list's + run right after a reload, with the
  * list in front and with it hidden, starts the bar's agent. Runs in a window of its own with stand-ins for Claude Code
- * and Codex as their channels (lib/agent-logos.js settings) and the fake OpenCode backend.
+ * and Codex as their channels (the settings lib/agent-logos.js gives) and the fake OpenCode backend.
  */
 const fs = require('fs');
 const path = require('path');
@@ -158,8 +158,8 @@ async function run(t) {
   let plusPart = AUX;
   /* Uses `act`, one of the entries that start a conversation in a tab when no chat tab is open: also while the empty
      Agent Tower Chat view holds its page for a new conversation of the bar's agent, which it does with Claude Code or
-     Codex on the bar once it has made it. That page stays: the same conversation, still waiting for its first
-     message. */
+     Codex on the bar once the view has made that page. That page stays: the same conversation, still waiting for its
+     first message. */
   const noStandby = async (name, ctx, act, { agent }) => {
     const standby = agent === 'opencode' ? '' : await until(async () => (await sidebarNow()).standby || null, 15000, 300);
     if (!standby) return tryEntry(name, ctx, act, { agent, where: 'tab' });
@@ -308,7 +308,7 @@ function prepare(dir) {
   return { folder: dir, file };
 }
 
-/* The secondary side bar left as the step found it (lib/editor-room.js), which reads the window's page and call at the
-   top of `t`. */
+/* The secondary side bar left as the step found it (lib/editor-room.js). sideLeftAsFound reads `page` and `call` at the
+   top of `t`, so they are passed from t.window. */
 const left = sideLeftAsFound(run);
 module.exports = { run: (t) => left({ ...t, page: t.window.page, call: t.window.call }), prepare };

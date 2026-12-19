@@ -7,8 +7,9 @@
    temporary conversation closed while its program has a wake-up set (lib/temp-close.js): the model says it will look
    again and ends the turn; <ms> milliseconds later (4000 when not given) the program begins a turn of its own, the
    way a ScheduleWakeup prompt does when it fires (a command_lifecycle message with a wakeup_source). That turn runs 15
-   seconds unless an interrupt request (stand-in-profiles/tempclose.js) ends it first. What becomes of that turn goes into
-   CLAUDE_STAND_IN_LOG as { tempcloseWake: 'started' | 'stopped' | 'ran' }. */
+   seconds unless an interrupt request, handled by stand-in-profiles/tempclose.js, ends it first. CLAUDE_STAND_IN_LOG
+   gets { tempcloseWake: 'started' } when that turn begins, then 'stopped' if an interrupt ends it or 'ran' once its 15
+   seconds are up. */
 const fs = require('fs');
 
 const RUN_MS = 15000;

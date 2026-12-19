@@ -9,15 +9,16 @@
  *     on the Claude Code panel's Stop does: on a Claude Code page (the stand-in claude program's stoppable turn,
  *     helper/stand-in-turns/cc-probe.js), an OpenCode page (a turn of the fake backend that waits) and a Codex page
  *     (the stand-in app-server's turn "wait", which runs until it is stopped);
- *   - Cmd+Esc (Ctrl+Esc on Linux, Alt+Y on Windows) on an OpenCode and a Codex conversation, with a chat tab and the
- *     chat sidebar both open and the tab brought to the front after the sidebar showed: pressed in the sidebar's
- *     message box once it is clicked into, the key goes to the file editor, and pressed there it goes back to the
- *     sidebar's message box, the page that took the keyboard last; then the same from the tab's box and back to it.
- *     No conversation opens on the way. With Codex the empty sidebar first shows a page of its own for a new
- *     conversation, which New Conversation in Sidebar replaces with its conversation's page: the step finds the
- *     sidebar's page by the id of the conversation it holds and clicks into it.
- * The channels, the engine setting, the editors and the sidebar's conversation are put back; the secondary side bar is
- * left shown or closed as the step found it (lib/editor-room.js).
+ *   - Cmd+Esc (Ctrl+Esc on Linux, Alt+Y on Windows) for OpenCode and for Codex, each with a conversation in a chat tab,
+ *     a text file beside it, another conversation in the chat sidebar, and the tab brought to the front after the
+ *     sidebar showed: pressed in the sidebar's message box once it is clicked into, the key goes to the file editor,
+ *     and pressed there it goes back to the sidebar's message box, the page that took the keyboard last; then the same
+ *     from the tab's box and back to it. No conversation opens on the way. With Codex the empty sidebar first shows a
+ *     page of its own for a new conversation, which New Conversation in Sidebar replaces with the page of the
+ *     conversation it starts: the step finds the sidebar's page by the id of the conversation it holds and clicks into
+ *     it.
+ * agentTower.chat.claude.channels, the engine setting, the editors and the sidebar's conversation are put back; the
+ * secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
  */
 const fs = require('fs');
 const path = require('path');
@@ -130,10 +131,11 @@ async function run(t) {
     const tabsBefore = (await chatTabs()).length;
     /* With Codex for new conversations, as with Claude Code, the empty chat sidebar makes a page of its own for a new
        conversation (chat/index.js sidebarStandby), and New Conversation in Sidebar shows its own conversation's page in
-       place of that one; OpenCode's empty sidebar shows the home page, which has no message box. The step waits for
-       that page first, so that it is replaced on every run, and then takes the sidebar's page by the conversation the
-       sidebar holds: a page found by its agent and place alone can be the one being replaced, whose frame VS Code
-       removes once the next page has loaded, and a click into it would then reach nothing. */
+       place of that one; OpenCode's empty sidebar shows the home page, which has no message box. With Codex the step
+       waits for the new-conversation page first, so that it is replaced on every run, and then takes the sidebar's
+       page by the conversation the sidebar holds: a page found by its agent and place alone can be the one being
+       replaced, whose frame VS Code removes once the next page has loaded, and a click into it would then reach
+       nothing. */
     let own = null;
     if (engineId !== 'opencode') {
       const empty = await until(async () => { const s = await sidebarNow(); return s && s.standby ? s : null; }, 30000, 200);

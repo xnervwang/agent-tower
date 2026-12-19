@@ -5,26 +5,28 @@
 'use strict';
 /*
  * The message box's editing keys, for test/vscode/chat/run.js on the fake backend: on a Claude Code page (the stand-in
- * claude program), a Codex page (the stand-in app-server) and an OpenCode page (chat/media/chat.js, the box's keys,
- * putBox, undoPaste). Each key is pressed with the shortcut that system uses (keysOf), and the box is read back:
+ * claude program), a Codex page (the stand-in app-server) and an OpenCode page; the code under test is
+ * chat/media/chat.js (the box's keys, putBox, undoPaste). Each key is pressed with the shortcut the test machine's
+ * system uses (keysOf), and the box is read back:
  *   Select All          every word of the box selected
  *   caret and deletion  a word back and forward, the line's start and end, the box's start and end, a word deleted
- *                       back, and on a Mac the line deleted back to its start; each with Shift too, selecting as it goes
- *   Emacs keys          on a Mac: Ctrl+A, E, B, N, D, H and K (Ctrl+F, P and Y VS Code's webview keeps from every
- *                       page there, as its Find, Print and Redo keys, the panels' too)
+ *                       back, and on a Mac the line deleted back to its start; the caret moves each with Shift too,
+ *                       selecting as they go
+ *   Emacs keys          on a Mac: Ctrl+A, E, B, N, D, H and K (VS Code's webview keeps Ctrl+F, P and Y from every page
+ *                       there, in tabs and panels alike, as its Find, Print and Redo keys)
  *   Undo and Redo       words typed and undone, then redone, also with Ctrl+Y off a Mac, and with Cmd+Y on a Codex
  *                       page on a Mac
  *   cut, copy, paste    a selection cut and pasted at the start, then copied and pasted at the end
- *   a pick, undone      "@READ" typed, the list's README.md taken with Enter, and Undo bringing back "@READ" with the
- *                       caret after it, and Undo again taking back words typed
+ *   a pick, undone      "@READ" typed, README.md taken from the @ list with Enter, and Undo bringing back "@READ" with
+ *                       the caret after it, and Undo again taking back words typed
  *   a long paste, undone  on the Claude Code page, a paste longer than a message can hold goes in as a Pasted text card
  *                       in place of the selection; Undo takes the card off and leaves the box's words, and Undo again
  *                       brings the selection back (the OpenCode page's paste is the same code, and the fake model's
  *                       message limit is shorter than a paste must be to become a card)
  * On a Mac the keys VS Code does the work of (Select All, Undo, Redo, cut, copy and paste) are sent as the window
  * delivers them to a webview, with no editing command of their own for the page's browser (pressRaw): the browser
- * leaves them to the window, where Playwright's own Meta keys would have it select, undo or paste by itself and hide
- * a box that leaves the key unhandled. Afterwards the step puts the channel settings back.
+ * leaves them to the window, where Playwright's own Meta keys would have the browser select, undo or paste by itself
+ * and hide a box that leaves the key unhandled. Afterwards the step puts agentTower.chat.codex.channels back.
  */
 const path = require('path');
 const claude = require('./t6-asks-claude');

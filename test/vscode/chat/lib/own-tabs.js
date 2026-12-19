@@ -6,12 +6,12 @@
 /*
  * The chat tabs a window step of test/vscode/chat/run.js opens, closed by their ids however the step ends. A chat
  * tab's resource path starts with the id of the conversation it opened with (chat/src/host/agenttower-source.js uriOf),
- * and keeps that id when the first message of a new conversation starts a conversation that takes over its page
+ * and keeps that id when the first message of a new conversation starts a conversation that takes over the tab's page
  * (chat/src/host/chat-editor.js handOver): the tabs a step opened are those whose id was not among the window's chat
  * tabs as it began, whichever conversation each shows by the end. A tab left open is the page a later step may find
  * first, and the conversation in it keeps the id of its stand-in's thread; a later step's stand-in, counting from the
- * same first id (test/fake-codex-app-server.js uuid()), gives that id to a conversation of its own too. Closing a tab
- * by its place among the tabs may close one an earlier step left and leave the step's own open.
+ * same first id (test/fake-codex-app-server.js uuid()), gives that same thread id to a conversation of its own.
+ * Closing a tab by its place among the tabs may close one an earlier step left and leave the step's own open.
  */
 
 /* The window's chat tabs: those of a conversation's resource (agenttower-source.js SCHEME), not another editor's of
@@ -35,7 +35,7 @@ async function closeChatTabs(call, ids) {
 }
 
 /* Closes the chat tabs named by an id not in `had`, those of the window's chat tabs as a step began; resolves to the
-   ids of those that stay open. */
+   ids of those new tabs that stay open. */
 async function closeNew(call, had) {
   const was = new Set(had || []);
   const own = (await chatTabs(call)).filter((x) => !was.has(x));
@@ -46,7 +46,7 @@ async function closeNew(call, had) {
  * Step `run` (t => ...), made to close the chat tabs it opens however it ends: finished, returned early after a failed
  * check, or thrown out of; any other arguments the step is called with besides `t` are passed on to `run`.
  * `extra(call)` first closes what else the step opens beside them, such as a plan's tab. The editor area is then one
- * group again, and a check says that none of the tabs is left open.
+ * group again, and a check says that none of the chat tabs the step opened is left open.
  */
 function ownTabsClosed(run, extra) {
   return async (t, ...rest) => {

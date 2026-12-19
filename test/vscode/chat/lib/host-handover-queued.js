@@ -6,18 +6,20 @@
 /*
  * A message queued behind a Codex turn when the turn ends just as the conversation host may hand over to a newer
  * build, for test/vscode/chat/run.js (step host-handover-queued) on the fake backend and the stand-in Codex app-server
- * (test/fake-codex/release-file.js over conv.js). A window of its own, with agentTower.chat.runInBackground on, runs a
- * its own build of the package under test (lib/own-build.js).
+ * (test/fake-codex/conv.js, with release-file.js letting the step release its held turns through a file). A window of
+ * its own, with agentTower.chat.runInBackground on, runs a build of the package under test with a build id of its own
+ * (lib/own-build.js).
  *
  * In its host a Codex conversation runs a turn held until the step releases it, and a second message, sent while it
- * runs, waits in Codex's queue. The package under test is then installed over it with --force, in the same folders,
- * and the window is only reloaded: that build is newer, and the older host waits for the Codex turn, which it cannot
- * leave to the next host. The step releases the turn. Codex starts the queued message as a turn of its own a moment
- * after the turn before it has completed, which is the first moment the host could hand over; that turn too is held,
- * and the step releases it a few seconds later. The queued message has to be answered once, on its page and in Codex's
- * record, and the host has to run the newer build.
+ * runs, waits in Codex's queue. The package under test is then installed over that build with --force, in the same
+ * extensions and user data folders, and the window is only reloaded: the package under test is the newer build, and
+ * the older host waits for the Codex turn, which it cannot leave to the next host. The step releases the turn. Codex
+ * starts the queued message as a turn of its own a moment after the turn before it has completed; that completion is
+ * the first moment the host could hand over. The queued turn is held too, and the step releases it a few seconds
+ * later. The queued message has to be answered once, on its page and in Codex's record (the stand-in's saved state),
+ * and the host has to run the newer build.
  *
- * It takes the picture hq1-after-handover of the Codex page once the host runs the newer build.
+ * The step takes the picture hq1-after-handover of the Codex page once the host runs the newer build.
  *
  * The step prints a timeline of what it did and what the host logged, and copies the host's log and the window's logs
  * into the run's folder.
@@ -55,7 +57,7 @@ async function run(t) {
   const base = path.join(t.home, '.agent-tower');
   const d = dirs(base);
   const hostLog = path.join(d.run, 'host.log');
-  /* No host of an earlier step on this home, nor a claim of its build. */
+  /* No host of an earlier step on this home, nor a claim of its build (run/<host>/build.json). */
   await askHost('stop', { d }).catch(() => null);
   await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
   for (const f of [path.join(d.run, 'build.json'), d.stopped]) { try { fs.rmSync(f, { force: true }); } catch (_) { /* none */ } }

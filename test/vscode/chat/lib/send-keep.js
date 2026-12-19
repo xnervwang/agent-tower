@@ -7,9 +7,10 @@
  * The window's side of sending a message, the part the three chat pages share, tested on a Codex page (step
  * cx-send-keep) and an OpenCode page (step send-keep) whose conversations run in the conversation host, for
  * test/vscode/chat/run.js: the message kept by the window until the host has it (src/agent-host/remote.js outbox), and
- * the save of the edited files before it goes, which waits SAVE_MS at most (chat/src/ui/chat-panel.js saveFirst()). A
- * window of its own on the run's home, with agentTower.chat.runInBackground on; Codex runs on the stand-in app-server
- * (test/fake-codex/release-file.js over conv.js), OpenCode on the fake backend.
+ * the save of the edited files before it goes, for which the window waits SAVE_MS at most (chat/src/ui/chat-panel.js
+ * saveFirst()). Each step runs in a window of its own on the run's home, with agentTower.chat.runInBackground on;
+ * Codex runs on the stand-in app-server (test/fake-codex/conv.js, with release-file.js letting the step release its
+ * held turn through a file), OpenCode on the fake backend.
  *
  *   SK1  the window's conversations run in the host;
  *   SK2  a turn starts and keeps running (Codex's held until the step releases it, OpenCode's waiting a while), and a
@@ -18,8 +19,8 @@
  *   SK4  once the turn ends the message is answered exactly once;
  *   SK5  while saving the edited files hangs (an edited file whose file system never finishes writing it, HANG), a
  *        message is still answered exactly once;
- *   SK6  a message sent while the save hangs, so that it has not reached the host yet, and its tab closed at once: the
- *        window keeps it, and once its tab opens again it is answered exactly once;
+ *   SK6  a message sent while the save hangs, so that it has not reached the host yet, and the conversation's tab
+ *        closed at once: the window keeps it, and once its tab opens again it is answered exactly once;
  *   SK7  a message sent while the save takes a few seconds, and the window reloaded at once (a reload waits for the
  *        saves under way, so this one ends): the reloaded window sends the message the window kept, the old window's
  *        send may still reach the host while it closes, and the message is answered exactly once.

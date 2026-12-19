@@ -10,23 +10,23 @@
  *
  *   empty      closed with no message sent: deleted at once, with no notification
  *   idle       closed once its turn ended: the notification within a second, with Keep, Delete Now and Open, and its
- *              countdown in the store; a message for it is refused, saying it is closed; Keep makes it ordinary and
- *              sets nothing running
+ *              countdown in the session list's store; a message for it is refused, saying it is closed; Keep makes it
+ *              ordinary and sets nothing running
  *   running    closed while a turn runs: the notification within a second, and the turn stops
  *   perm, question  closed while it waits for a permission or an answer: the notification within a second, and the
  *              wait ends
- *   wake       (Claude Code) closed while its program has a wake-up set: the turn the program begins on its own once
- *              closed is stopped as it starts
+ *   wake       (Claude Code) closed while its program has a wake-up set: once the tab is closed, the turn the program
+ *              begins on its own is stopped as it starts
  *   moved      (Claude Code) its tab moved into a new window (Move into New Window) while a turn runs: not closed, the
- *              turn runs on and no countdown starts; closed there, it is
+ *              turn runs on and no countdown starts; when its tab is closed there, it is
  *   sidebar    (Codex) one in the sidebar, closed by starting another conversation there: the notification
- *   line       (Claude Code) the countdown's line at the top of the Conversations list, there again after a reload; its
- *              Delete Now deletes it at once
+ *   line       (Claude Code) the countdown's line at the top of the Conversations list, there again after the window
+ *              reloads; the line's Delete Now deletes the conversation at once
  *
- * In the window's extension host it wraps two members of Agent Tower's own modules, as they are looked up at each call:
- * notice-time's info and infoAt, to keep the time and words of each notification Agent Tower shows, and sources.get, to
- * keep the activity of the watched conversations from each listSessions call the session list makes; nothing else is
- * changed.
+ * In the window's extension host the step wraps three functions of two of Agent Tower's own modules, as they are
+ * looked up at each call: notice-time's info and infoAt, to keep the time and words of each notification Agent Tower
+ * shows, and sources.get, to keep the activity of the conversations the step opens from each listSessions call the
+ * session list makes; nothing else is changed.
  */
 const fs = require('fs');
 const path = require('path');
@@ -90,8 +90,9 @@ async function run(t) {
       } catch (_) { /* not written yet */ }
       return undefined;
     };
-    /* [id, activity] of conversation `id` from the session list's latest listing after `since`, or null. */
+    /* Adds conversation `id` to those whose activity the wrapped sources.get keeps. */
     const watch = (id) => call('globalThis.__tcl.watch.add(arg); return true;', id).catch(() => false);
+    /* [id, activity] of conversation `id` from the session list's latest listing after `since`, or null. */
     const listed = async (src, id, since = 0) => {
       const r = await call('return globalThis.__tcl.rows[arg] || null;', id).catch(() => null);
       return r && r.at >= since ? [id, r.activity] : null;
