@@ -214,8 +214,8 @@ const ALIASES = Object.freeze([
 /* `efforts`: the levels the model takes, as the conversation's Effort option offers them (conversation.js options()).
    `resolvedModel`: the model the program runs for the entry, as its initialize answer names it (its Default's).
    `promoListPrice`: the list price the program gives an entry offered for less, which the model menu strikes out.
-   `overflow` and `disabled`, where the program marks an entry so: one the model menu folds into its More models row,
-   and one that does not count towards the rows each side of that fold keeps. */
+   `overflow` and `disabled`, where the program sets them on an entry: one the model menu folds into its More models
+   row, and one that does not count towards how many rows the menu keeps on each side of that fold. */
 function modelInfo(m, known) {
   const value = String(m.value);
   const levels = Array.isArray(m.supportedEffortLevels) ? m.supportedEffortLevels.filter((e) => EFFORTS.includes(e)) : [];
@@ -366,9 +366,9 @@ function createEngine(ctx = {}) {
 
   const modelsFile = dataDir ? path.join(dataDir, MODELS_FILE) : '';
   const readModels = () => { try { return JSON.parse(fs.readFileSync(modelsFile, 'utf8')); } catch (_) { return {}; } };
-  /* The models each channel's program listed last as ones the account cannot use, kept marked `unavailable` after the
-     others (keepModels), read from the file once and then kept here, since a conversation's window reads them with its
-     other fields after each event (unavailableModels). */
+  /* The models each channel's program listed last as locked, which the account cannot use, kept marked `unavailable`
+     after the others (keepModels), read from the file once and then kept here, since a conversation's window reads them
+     with its other fields after each event (unavailableModels). */
   let lockedKept = null;
   const lockedOf = (channelName) => {
     if (!lockedKept) {
@@ -378,14 +378,14 @@ function createEngine(ctx = {}) {
     return lockedKept.get(channelName) || [];
   };
   const offeredOf = (list) => (Array.isArray(list) ? list.filter((m) => m && m.unavailable !== true) : []);
-  /* The account each channel's program last listed its models for, as JSON of its initialize answer's account ('' for
-     none), by the channel's name: listModels() gives it with each model (listedFor), so that a page's model list keeps
-     the row of a conversation's choice only while the list is that same account's, as Claude Code's panel keeps it
-     (chat/src/host/claude-own-model-row.js). Known for the lists this engine has had since it started. */
+  /* By channel name, the account the channel's program last listed models for (its initialize answer's `account` as
+     JSON, '' for none): listModels() gives it with each model (listedFor), so that a page's model list keeps the
+     row of a conversation's choice only while the list is for the account the choice was made under, as Claude Code's
+     panel does (chat/src/host/claude-own-model-row.js). Known for the lists this engine has had since it started. */
   const listAccounts = new Map();
-  /* Keeps the models a channel's program listed, and after them those it listed as ones the account cannot use
-     (`locked`, its unavailable_models), marked `unavailable`, and the account it listed them for; true when that
-     changes the list listModels() gives or the models the model menu draws locked. */
+  /* Keeps the models a channel's program listed, and after them the locked ones (`locked`, its unavailable_models),
+     marked `unavailable`, and the account it listed them for; true when that changes what listModels() returns or which
+     models the model menu draws locked. */
   const keepModels = (channelName, models, locked = [], account) => {
     listAccounts.set(channelName, account === undefined ? '' : JSON.stringify(account));
     if (!modelsFile) return false;
@@ -603,17 +603,16 @@ function createEngine(ctx = {}) {
     c.trustFolder = () => folders.engine.trustFolder(c.cwd, c.channel());
     /* switchNow: the page's Switch now over messages that wait for a stale program (conversation.js). */
     c.remoteCalls = [...new Set([...(Array.isArray(c.remoteCalls) ? c.remoteCalls : []), ...folders.callNames, 'switchNow'])];
-    /* The models its program lists as ones the account cannot use (its initialize answer's unavailable_models), which
-       a Claude Code page's model menu draws locked after the others; before the program answered, those its channel's
-       program listed last. */
+    /* The locked models its program lists (its initialize answer's unavailable_models), which a Claude Code page's
+       model menu draws after the others; before the program answered, those its channel's program listed last. */
     c.unavailableModels = () => {
       const info = typeof c.programInfo === 'function' ? c.programInfo() : null;
       const rows = info ? (Array.isArray(info.unavailable_models) ? info.unavailable_models : []) : lockedOf(c.channel());
       return rows.filter((m) => m && typeof m.value === 'string').map((m) => modelInfo(m, true));
     };
-    /* The model its list checks (conversation.js modelSelection), the one its settings name (savedModel), the models
-       the account cannot use and the program its choice is held on (pickHeldBy), read with its other fields by a window
-       it is shown in. */
+    /* modelSelection, the model its list checks (conversation.js); savedModel, the one its settings name;
+       unavailableModels, the models the account cannot use; and pickHeldBy, the run of the program its choice is held
+       on. */
     c.remoteFields = [...new Set([...(Array.isArray(c.remoteFields) ? c.remoteFields : []), 'modelSelection', 'savedModel', 'unavailableModels', 'pickHeldBy'])];
     /* A chat tab lets the conversation go with dispose(), which also drops the engine's own listeners; a tab that opens
        it again gets the same object back from conversationOf(), with them attached again. */
@@ -1598,8 +1597,7 @@ function createEngine(ctx = {}) {
     listModels: async () => {
       const kept = readModels();
       const ch = pick(channels(), '');
-      /* Not the models the account cannot use: only a Claude Code page's model menu lists them, locked
-         (unavailableModels). */
+      /* Not the locked models: only a Claude Code page's model menu lists them (unavailableModels). */
       const offered = offeredOf(kept[ch.name]);
       const list = offered.length ? offered : null;
       /* Each with the account its program listed it for, where this engine has had the list (listAccounts). */
