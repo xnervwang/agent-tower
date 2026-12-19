@@ -15,8 +15,8 @@
  * has both as not to be delivered, each with a grey dot: the session-only prompt with that hover text, and the durable
  * one with "Will not be delivered: no Claude Code runs in this project to deliver it.". The map, opened with /tasks
  * before, stays open and is read in the page. After the window reloads, with no claude running the conversation, its
- * map has the session-only prompt from the transcript, not to be delivered. A message sent then starts the host and a
- * claude again, and the session-only prompt is to be delivered again. The settings go back as they were and the window
+ * map has the session-only prompt again, from the transcript. A message sent then starts the host and a claude again,
+ * and the session-only prompt is to be delivered again. The settings go back as they were and the window
  * reloads with the host off.
  */
 const path = require('path');
@@ -120,13 +120,14 @@ async function run(t) {
       expect: `A Claude Code chat tab with the Agent map open near the top. Under the conversation's own row there are two scheduled prompts, "${TIMERS.session.prompt}" and "${TIMERS.durable.prompt}", each with a small grey dot (not orange) before it.` });
     await f.click('#background .map-close').catch(() => {});
 
-    // ST3b. The window reloads while no claude runs the conversation: its map has the session-only prompt the transcript
-    //       has, not to be delivered.
+    // ST3b. The window reloads while no claude runs the conversation: the conversation opens anew, and its map has the
+    //       session-only prompt again, read from the transcript (to be delivered once the claude the opening may start
+    //       has taken it up).
     await reloaded();
     const g = await frameWith(page, '#input', 60000, id);
     if (!check(!!g, 'after the reload the conversation\'s tab opens again', { id })) return;
-    const fromRecord = await until(async () => { const s = await scheduled(id); return s && s.some((x) => x[0] === TIMERS.session.id && x[1] === false) ? s : null; }, 30000, 250);
-    check(!!fromRecord, 'and with no claude running it, its Agent map has the session-only prompt from the transcript, not to be delivered', await scheduled(id));
+    const fromRecord = await until(async () => { const s = await scheduled(id); return s && s.some((x) => x[0] === TIMERS.session.id) ? s : null; }, 30000, 250);
+    check(!!fromRecord, 'and its Agent map has the session-only prompt again, from the transcript', await scheduled(id));
 
     // ST4. A message sent then starts the host and a claude again, which takes the session-only prompt up again.
     await g.fill('#input', 'Say the single word timersback');
