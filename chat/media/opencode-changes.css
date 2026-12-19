@@ -1,0 +1,20 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* An OpenCode page's Review changes (media/opencode-changes.js), the button of a Claude Code page's header
+   (claude-page-head.css) with two states of its own: before its changes are first counted, or when none were found,
+   the Changes mark alone with no frame, as the header shows it on a narrow page; and figures counted before the latest
+   turn, in a paler ink. */
+#pageHead.cc-head .cl-review.oc-unread > .cl-review-mark {
+  display: block;
+}
+body[data-agent] #pageHead.cc-head .page-acts > .cl-review.oc-unread:not(:hover, :focus-visible) {
+  border-color: transparent;
+}
+#pageHead.cc-head .cl-review.oc-stale > .cl-review-stats {
+  opacity: 0.6;
+}
+.cl-review.oc-review[aria-busy="true"] {
+  cursor: progress;
+}

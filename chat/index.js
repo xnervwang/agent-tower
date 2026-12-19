@@ -1159,6 +1159,10 @@ function start(context, log, gate, channel, core) {
     /* Its Claude in Chrome beside them: /chrome, the dialog's data and changes, and the offer to install the extension
        (src/host/claude-chrome.js). */
     if (clExtras) require('./src/host/claude-chrome').addChrome(clExtras, { vscode, conversation: conv, post: (m) => chat.post(m), log, memo });
+    /* An OpenCode page's Review changes, read only when the user opens them (src/host/opencode-changes.js). */
+    const ocChanges = (conv.engine || 'opencode') === 'opencode' ? require('./src/host/opencode-changes').createOpenCodeChanges({ vscode, conversation: conv, id: entry.id,
+      post: (m) => chat.post(m), title: () => chat.state.title, hasTurns: () => chat.hasRows(), log }) : null;
+    if (ocChanges) panel.onDidDispose(() => ocChanges.dispose());
     /* What the page is given once it is made (adopt or replay, below): another page's view of the conversation, else its
        saved history. With messages in it, the page is built for them. */
     const twinFirst = [...chats].find((c) => !c.disposed && c.conversation === conv);
@@ -1339,6 +1343,7 @@ function start(context, log, gate, channel, core) {
       ideContext,
       codexComposer: cxComposer || undefined,
       claudeExtras: clExtras || undefined,
+      ocChanges: ocChanges || undefined,
       detached: codex ? codex.detached : detaching.supported() ? () => detachedOf(entry.id) : undefined,
       recheck: false,
       onDetached: (count) => { manager.setDetached(entry.id, count); if (!codex) scanner.noted(entry.id, count); },

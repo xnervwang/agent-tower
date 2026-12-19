@@ -3974,6 +3974,8 @@ async function main() {
     if (!real && step('supervisor-model')) await require('./lib/supervisor-model').run({ page, call, ext, check, shot, until, sleep, frameWith });
     if (!real && step('palette')) await require('./lib/palette').run({ page, call, ext, check, shot, until, sleep, frameWith });
     if (!real && step('diff-answers')) await require('./lib/diff-answers').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
+    /* Review changes in an OpenCode conversation's header, read only when clicked (lib/oc-review-changes.js). */
+    if (!real && step('oc-review-changes')) await require('./lib/oc-review-changes').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('old-links')) await withStandIns(() => require('./lib/old-links').run({ page, call, check, shot, until, sleep, frameWith, home: p.agentHome, closeChat }));
     if (!real && step('agent-host')) await require('./lib/agent-host').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatUris, front, second });
     /* The block each agent's chat page shows while its conversation opens, in a tab, in the sidebar and after a reload

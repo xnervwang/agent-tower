@@ -110,6 +110,18 @@ The test can also report `OpenCode <version> lists N models, none on Amazon Bedr
 
 Agent Tower restarts OpenCode when you change `agentTower.chat.opencode.path`, `agentTower.chat.opencode.environment`, `agentTower.chat.todoList`, `agentTower.chat.bedrock.profile`, `agentTower.chat.bedrock.region` or the stored Bedrock API key. It waits until no OpenCode conversation is running a turn, a command in the background or a subagent; messages you send meanwhile go to the old OpenCode process.
 
+## Changed files
+
+Once the conversation has had a turn, **Review changes** appears as the first button at the top right of the chat tab's header. Before you click it, the button shows only an icon.
+
+Click **Review changes** to open a multi-file diff named `Changes: <title>`. The diff compares each file as it is now with the version just before the conversation first changed it. The button then shows `+N −M`, the lines added and removed. Agent Tower asks OpenCode for the changes only when you click the button. Each click starts a separate OpenCode process that runs for about a second.
+
+OpenCode takes snapshots of the conversation's folder at the start and end of each step in a reply. The diff includes files changed by shell commands and excludes files outside the conversation's folder. If you click while a turn is running, the count includes only the finished steps of that turn along with changes from earlier turns.
+
+After a later turn ends, the button keeps the figures in a paler color. Its tooltip says they were counted before the latest turn. Click **Review changes** to count the changes again.
+
+OpenCode takes snapshots only if the conversation's folder is in a Git repository and OpenCode's `snapshot` setting is not `false`. Otherwise, clicking **Review changes** opens a notification that says why the changes can't be shown.
+
 ## Settings
 
 | Setting | Default | What it does |
@@ -144,6 +156,7 @@ In the **Command Palette**, each command title starts with `Agent Tower: `.
 - With OpenCode 2, **Stop agent** in a subagent's details in the [Agent map](chat.md#agent-map) stops that subagent, also while it waits for you to answer a request, which then ends unanswered. Stopping the turn leaves its subagents running. With OpenCode 1, a subagent stops only when you stop its turn.
 - OpenCode 1 conversations have no work plan or plan bar, [conversation brief](conversations-panel.md#see-where-a-conversation-stands), time-zone note, todo list, notices while OpenCode retries a request, messages to and from other conversations, [supervising](supervisor.md) or [skill search](skill-search.md). You cannot rename a conversation, fork it from a message or rewind it and the files it changed to before one of your messages. The **Work plan** view shows a `Work plans need OpenCode 2` row, and a notice says the same once per workspace and OpenCode version.
 - Work plans also require Python 3.7 or later on the machine where OpenCode runs.
+- **Review changes** requires OpenCode 2.0.10 or later. The button does not appear with OpenCode 1 or with OpenCode 2 before 2.0.10.
 - Agent Tower can list conversations with OpenCode 1.19.6 or later. With OpenCode 2.4.1 or later, the model can ask you questions that appear as forms.
 - **Download OpenCode 2.4.1** is available only for macOS, Linux and Windows on x64 or arm64.
 - OpenCode marks its rewind interface as experimental, so rewinding may stop working after an OpenCode update. The confirmation says `Rewinding is experimental in OpenCode.`

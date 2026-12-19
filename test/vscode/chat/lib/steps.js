@@ -57,6 +57,7 @@ const NEEDS = {
   'supervisor-model': [],
   palette: [],
   'diff-answers': [],
+  'oc-review-changes': [],
   'old-links': [],
   'agent-host': [],
   'opening-splash': [],

@@ -1027,6 +1027,8 @@ class ChatPanel {
     /* A Claude Code page's session changes, prompt cache, Status, Sandbox, Skills and Plugins dialogs and auto mode cards
        (src/host/claude-extras.js): the page messages it takes, and the conversation's events it hears first. */
     this.claudeExtras = opts.claudeExtras && typeof opts.claudeExtras.onMessage === 'function' ? opts.claudeExtras : null;
+    /* An OpenCode page's Review changes (src/host/opencode-changes.js): the page messages it takes. */
+    this.ocChanges = opts.ocChanges && typeof opts.ocChanges.onMessage === 'function' ? opts.ocChanges : null;
     /* Messages for the page held until it has loaded: compose, prefill and focus. */
     this.waiting = [];
     this.prefills = new Map();
@@ -3771,6 +3773,7 @@ ${files.scripts}
       default:
         if (this.codexComposer) this.codexComposer.onMessage(msg);
         if (this.claudeExtras) this.claudeExtras.onMessage(msg);
+        if (this.ocChanges) this.ocChanges.onMessage(msg);
         break;
     }
   }
