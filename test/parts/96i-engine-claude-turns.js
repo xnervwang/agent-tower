@@ -91,7 +91,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const ends = evs.map((e, i) => (e.type === 'turnEnd' ? i : -1)).filter((i) => i >= 0);
     eq([page(evs.slice(ends[0] + 1, ends[1] + 1)), page(evs.slice(ends[1] + 1))],
       [['message from Count to three: three', 'took 2s'], ['took 2s']],
-      'the page draws what began each turn in place of the line saying the agent began it, no line for the command\'s notice nor for the subagent\'s, as Claude Code\'s panel draws no line of a background task\'s end while the conversation runs, and the length of each reply');
+      'the page draws what began each turn instead of a line saying the agent began it, and the length of each reply; it draws no line for the command\'s notice or the subagent\'s, as Claude Code\'s panel draws no line for a background task\'s end while the conversation runs');
   }
 
   /* Another conversation's message, from a process Claude Code's sessions/ records still name */

@@ -277,7 +277,8 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     eq([there === elsewhere, here === names.stageDir(aph)], [true, true],
       'a marketplace of this name registered from another folder is registered again from the Agent Tower folder');
 
-    /* The build that staged the marketplace is noted beside it, and an older build's install leaves a newer build's copy. */
+    /* A note beside the staged marketplace names the build that staged it; an older build's install leaves a newer
+       build's copy in place. */
     const stage = names.stageDir(aph);
     const ownStamp = (await engine.pluginStatus({ source: tree })).stagedBy;
     const later = { version: '999.0.0', installed: 0 };
@@ -289,8 +290,8 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     eq([ownStamp && ownStamp.version, plugin.stagedBy(stage), left.newer, left.loaded, loadedAgain.newer, loadedAgain.loaded,
       plugin.installedDigest(home, '1.0.0') === plugin.sourceDigest(laterTree), fs.existsSync(path.join(names.cacheDir(home), '1.0.0', plugin.STAGED_BY))],
     [JSON.parse(read(path.join(root, 'package.json'))).version, later, later, false, later, true, true, false],
-    'the stage notes the build that staged it, outside the plugin Codex copies; an older build\'s start-up install leaves the newer one\'s copy as it is, and its Install command only has Codex load it');
-    /* As a build that notes nothing leaves the stage. */
+    'the stage notes the build that staged it, outside the plugin Codex copies; the install an older build runs at start-up leaves the newer build\'s copy as it is, and the older build\'s Install command only has Codex load that copy');
+    /* Leave the stage as a build that writes no note leaves it. */
     fs.rmSync(path.join(stage, plugin.STAGED_BY));
     await engine.installPlugin({ source: tree, python: S });
     eq([plugin.installedDigest(home, '1.0.0') === plugin.sourceDigest(tree), (plugin.stagedBy(stage) || {}).version],

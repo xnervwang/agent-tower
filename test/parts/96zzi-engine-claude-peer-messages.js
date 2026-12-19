@@ -121,11 +121,12 @@ module.exports = async ({ eq, tmp, root }) => {
       { ...agentOrigin('afake0002', '[Subagent hand-back] REPORT-2'), handback: true, handbackReportText: 'REPORT-2', handbackToolUseId: 'tu_hb2' }),
     say(172000, 'mt6', 'Got the second.'), result(172100),
   ]);
-  /* The subagent the turn waited for finished with its call's result, and no line of a task's end follows it: Claude Code's
-     panel draws that line only for a notice the program gives the model, which it gives only for a task in the background. */
+  /* The subagent the turn waited for finished with its call's result, and no task-end line follows it: Claude Code's
+     panel draws that line only for a notice the program gives the model, and the program gives one only for a task in
+     the background. */
   eq(shape(ran), ['result tu_b1', `peer from nightly-check session ${BG} at 12000: PEER-MID`, 'result tu_ag1',
     'subagent-message from Check the build agent tu_ag1 at 50000: SUB-MID', 'text All done.', 'end'],
-  'messages taken up while a turn runs go into it where the model read them, after the results they came with, at the time they came, each once, and the end of a subagent the turn waited for has no line of its own');
+  'messages that arrive while a turn runs are placed in it where the model read them, after the results they came with and at the time they came, each once; the end of a subagent the turn waited for has no line of its own');
   eq(messages(ran)[0], { type: 'userMessage', text: envelope('PEER-MID'), at: T0 + 12000, synthetic: true, origin: 'peer', messageId: 'q-peer-1', from: 'nightly-check', fromSession: BG },
     'another conversation\'s message is its whole text with its envelope, who sent it, the claude --bg session it came from and its own id');
   eq(shape([...idle, ...later]), ['start by peer', `peer from nightly-check session ${BG} at 100000: PEER-IDLE`, 'text Noted.', 'end',

@@ -5,10 +5,10 @@
 'use strict';
 /*
  * Tests for the thinking rows a Claude Code or OpenCode page draws after a Ctrl+O, kept as the Claude Code panel's new
- * look keeps them for a conversation (useOpenThoughts): a row drawn later, as it comes in or as the page draws the
- * conversation again, is open or folded as the key last set every row, also when there was no row to set; a row the
- * user opened or folded since stays as they left it; and once they open the last row while its turn runs, the rows
- * after it come open too, until they fold it again or press the key. A Codex page's rows do not follow it.
+ * look keeps them for a conversation (useOpenThoughts). A row drawn later, while it comes in or when the page draws the
+ * conversation again, is open or folded as the last Ctrl+O left every row, even when there was no row for it to set. A
+ * row the user opened or folded since stays as they left it. Once they open the last row while its turn runs, the rows
+ * after it come open too, until they fold it again or press the key. Rows on a Codex page do not follow Ctrl+O.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -28,7 +28,7 @@ test('a row is folded until Ctrl+O opens the rows; one drawn after a Ctrl+O is o
   s = P.thoughtsAfterKey(s, [true, true, true]);
   assert.equal(s.all, false, 'all open: every row folds');
   assert.equal(P.thoughtShownOpen(s, row('i11', 60)), false, 'and one drawn after it comes folded');
-  /* With no row on the page the key still sets what the rows to come take, as the panel turns its state over. */
+  /* With no row on the page, the key still sets how the next rows are drawn, as the panel flips its state. */
   let none = P.thoughtsAfterKey(P.thoughtsShown(), []);
   assert.equal(P.thoughtShownOpen(none, row('i2')), true, 'no row: the next comes open');
   none = P.thoughtsAfterKey(none, []);
@@ -125,7 +125,7 @@ test('the page draws a row open or folded as Ctrl+O left the rows, before and af
   p.flush();
   assert.equal(b.el.open, true, 'a row drawn after the key comes open');
   p.click(a);
-  assert.equal(p.part.seen().byKey.get('i2').open, false, 'the user folding a row is kept');
+  assert.equal(p.part.seen().byKey.get('i2').open, false, 'a row the user folded is kept folded');
   const c = p.draw({ id: 'i6', kind: 'reasoning', text: 'Third.', at: 30 });
   p.flush();
   assert.equal(c.el.open, true, 'the next row still follows the key');
@@ -165,8 +165,8 @@ test('on a Claude Code or OpenCode page each thinking row is drawn from the stat
   assert.match(PAGE, /entry\.el\.append\(summary, entry\.body\);\n\s*if \(AGENT !== 'Codex'\) followThoughts\(entry, item\);\n\s*break;/,
     'a reasoning row of a page other than Codex\'s is drawn from the state as it is made, replayed or live');
   assert.match(PAGE, /if \(P\.thoughtsKey\(e, document\.activeElement, thoughtsAnywhere\)\) \{\n\s*const rows = \[\.\.\.log\.querySelectorAll\(THOUGHT_ROWS\)\];\n\s*if \(thoughtsAnywhere\) \{ e\.preventDefault\(\); keyThoughts\(rows\); return; \}\n\s*if \(rows\.length\) \{ e\.preventDefault\(\); const open = P\.thoughtsOpen\(rows\.map\(\(r\) => r\.open\)\); for \(const r of rows\) r\.open = open; \}\n\s*return;/,
-    'Ctrl+O sets the state on a Claude Code or OpenCode page; a Codex page opens or folds the rows it has, as before');
+    'Ctrl+O sets the state on a Claude Code or OpenCode page; a Codex page opens or folds the rows it has');
   assert.match(PAGE, /if \(shift\) thoughtsSeen = P\.thoughtsShifted\(thoughtsSeen, shift\);\n[\s\S]{0,900}nodes\.clear\(\);/, 'earlier turns move the rows the user set, before the rows are made again');
-  assert.equal((PAGE.match(/thoughtsSeen = P\.thoughtsShown\(\)/g) || []).length, 1, 'the state is made once for the page, not again when the page draws the conversation again');
-  assert.ok(!/function liveThought[\s\S]{0,900}thoughtsSeen/.test(PAGE), 'a Codex page\'s rows open while they stream and fold after, as before');
+  assert.equal((PAGE.match(/thoughtsSeen = P\.thoughtsShown\(\)/g) || []).length, 1, 'the state is made once for the page, not each time the page draws the conversation again');
+  assert.ok(!/function liveThought[\s\S]{0,900}thoughtsSeen/.test(PAGE), 'a Codex page\'s rows open while they stream and fold after');
 });

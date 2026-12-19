@@ -4,19 +4,21 @@
 
 'use strict';
 /*
- * The prompts of its session that a Claude Code program took up as it started, as its answer to initialize lists them
- * (work_in_flight.session_cron_list, Claude Code 2.1.351 and later), which the conversation's pending list takes as
- * they are while that program runs (background.js listedJobs(), listed(); mapper.js programStarted()):
+ * When a Claude Code program starts, its answer to initialize lists the session's scheduled prompts it took up
+ * (work_in_flight.session_cron_list, Claude Code 2.1.351 and later). While that program runs, the conversation's
+ * pending list takes them as listed (background.js listedJobs(), listed(); mapper.js programStarted()):
  *   - the list as the program gives it: [{ id, schedule, recurring, prompt, next_fire_at }], `schedule` the cron
  *     expression and `next_fire_at` when it fires next; an empty list is a list too;
- *   - a list is what the pending list has of the session's prompts, the transcript not read: an empty one leaves none;
- *     a durable prompt and the wake-up are left as they are, and one pending from before keeps the end learnt of it;
- *   - an answer without the field (an older program), or with one this does not know (not a list, an entry without one
- *     of its keys), has the transcript read as before, and the conversation says in its log what it did not know;
- *   - while that program runs, a prompt it schedules or cancels, and a one-shot one that fires, change the list as
- *     before, and the init message of its first turn does not read the transcript over it;
- *   - in a conversation opened while no program runs it, the transcript's prompts are pending until a program starts,
- *     whose list they then are.
+ *   - the pending list holds the session's prompts from the list alone, without reading the transcript, so an empty
+ *     list leaves none; a durable prompt and the wake-up are left as they are, and a prompt already pending keeps the
+ *     end already known for it;
+ *   - for an answer without the field (an older program), or with a field this code does not understand (not a list, or
+ *     an entry missing one of its keys), the transcript is read instead, and the conversation's log says what it did
+ *     not understand;
+ *   - while that program runs, a prompt it schedules or cancels, and a one-shot prompt that fires, still change the
+ *     list, and the init message of its first turn does not read the transcript over it;
+ *   - in a conversation opened while no program runs it, the transcript's prompts are pending until a program starts
+ *     and its list takes their place.
  * The answers are shaped as Claude Code 2.1.352 gives them and the transcripts as it writes them, with made-up ids and
  * words; the programs are stand-ins in this process.
  */
@@ -63,10 +65,11 @@ function programs(extra = () => ({})) {
 }
 
 /*
- * A program a conversation host hands over as it runs, as a runner keeps it: say(m) writes a line of its output, kept
- * (`bytes`) as the runner keeps it; spawn() gives the child the first host starts, with checkpoint() and detach();
- * taken() the child a later host gets, whose follow(from) writes the output kept from `from` on and then what the
- * program says after. Each child answers the control requests written to it, initialize with `extra()`'s fields too.
+ * A stand-in for a program that a conversation host hands over while it runs, kept the way a runner keeps one. say(m)
+ * writes a line of its output, which is kept in `bytes` as the runner keeps it. spawn() gives the child the first host
+ * starts, with checkpoint() and detach(). taken() gives the child a later host gets; its follow(from) writes the output
+ * kept from `from` on, then what the program says after that. Each child answers the control requests written to it,
+ * and its answer to initialize also carries the fields `extra()` returns.
  */
 function keptProgram(extra = () => ({})) {
   const st = { bytes: Buffer.alloc(0), kids: [], kept: [], detached: false };
@@ -191,7 +194,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     listed(listOf([A2]));
     const named = items().map((x) => x[0]);
     clock += 120000;
-    eq([named, items().map((x) => x[0])], [['d0000001', A2.id, 'wakeUp'], ['d0000001', 'wakeUp']], 'a prompt pending from before that the list names keeps the end learnt of it, and goes then');
+    eq([named, items().map((x) => x[0])], [['d0000001', A2.id, 'wakeUp'], ['d0000001', 'wakeUp']], 'a prompt pending from before that the list names keeps the end already known for it, and then leaves the list');
     work.resumed([{ id: 'c0000002', cron: '*/30 * * * *', prompt: 'From the transcript', recurring: true, until: clock + 120000, createdAt: clock - 60000 }]);
     listed(null);
     eq(items().map((x) => x[0]), ['c0000002', 'd0000001', 'wakeUp'], 'no list changes nothing');
@@ -228,11 +231,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     reads = 0;
     const o = mapper();
     o.programStarted(SID, cwd, { listed: null });
-    eq([items(o), reads > 0], [[['f0000001', true]], true], 'a program without a list (an older one, or a list not known here): the transcript is read, as before');
+    eq([items(o), reads > 0], [[['f0000001', true]], true], 'a program without a list (an older one, or a list not known here): the transcript is read instead');
     const f = mapper();
     f.feed({ type: 'system', subtype: 'init', session_id: SID, cwd, model: MODEL, tools: [] });
     f.programStarted(SID, cwd, { listed: listOf([A1]) });
-    eq(items(f), [[A1.id, true]], 'an init message read before the answer to initialize was: the transcript read then gives way to the list');
+    eq(items(f), [[A1.id, true]], 'an init message read before the answer to initialize arrived: the transcript read then gives way to the list');
     const n = mapper();
     n.programStarted(SID, cwd, { listed: listOf([A1]) });
     n.processEnded();
@@ -289,13 +292,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const empty = await opened('empty', () => answer([]));
     eq([empty.before, empty.after, empty.atEnd], [[['g0000001', false]], [], []], 'a program that lists none: none is pending once it has started');
     const older = await opened('older', () => ({ work_in_flight: { background_tasks: 0, session_crons: 1, busy: false } }));
-    eq([older.before, older.after], [[['g0000001', false]], [['g0000001', true]]], 'an older program, whose answer has no list: the transcript\'s prompt is taken up, as before');
+    eq([older.before, older.after], [[['g0000001', false]], [['g0000001', true]]], 'an older program, whose answer has no list: the transcript\'s prompt is taken up');
     const strange = await opened('strange', () => answer({ id: A2.id }));
     eq([strange.after, strange.logs.filter((l) => /session_cron_list/.test(l)).length], [[['g0000001', true]], 1],
       'a list in a form not known here: the transcript\'s prompt is taken up, and the log says once that the list was not known');
   }
 
-  // 5. A program a conversation host hands over as it runs, and the next host's conversation that takes it on.
+  // 5. A conversation host hands over a running program, and the next host's conversation takes it on.
   {
     const C = require(path.join(root, 'src', 'engines', 'claude', 'conversation.js'));
     const S = require(path.join(root, 'src', 'engines', 'claude', 'sessions.js'));

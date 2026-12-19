@@ -4,10 +4,11 @@
 
 'use strict';
 /*
- * Two notices a lead supervisor gets (src/supervisors/notices.js): the top-level rows a conversation closed, whoever
- * started the turn, once it has stopped, each row once; and a claude --bg session or claude -p worker it started that
- * ended without finishing, as its row's `work` says, each once, named in the line that says its background work ended
- * and no turn ran since, once UNWOKEN_GRACE_MS has passed with no turn of its own.
+ * Two notices a lead supervisor gets (src/supervisors/notices.js). The first lists the top-level rows a conversation
+ * closed, whoever started the turn; it comes once the conversation has stopped and names each row one time. The second
+ * names a claude --bg session or claude -p worker the conversation started that ended without finishing, as its row's
+ * `work` says. It names each one time, in the line saying its background work ended and no turn ran since, and only
+ * after UNWOKEN_GRACE_MS has passed with no turn of its own.
  */
 const fs = require('fs');
 const path = require('path');
@@ -50,13 +51,13 @@ module.exports = async ({ eq, tmp, root }) => {
     row.activity = 'stopped'; await step(3000); await step(3000); await step(61000);
     const again = notices().filter((t) => /closed a top-level row/.test(t));
     eq([again.length, /2 "Docs" \(done\)/.test(again[1] || ''), /Ship it/.test(again[1] || '')], [2, true, false],
-      'a row closed in a turn the user started is told too, and the row told before is not told again');
+      'a row closed in a turn the user started is told too, and no row is told twice');
 
     row.work = [{ key: 'job:7', running: false, why: 'claude --bg session "Rebuild" stopped before it finished' }];
     await step(61000); await step(61000);
     const of = () => notices().filter((t) => /no turn has run since[^\n]*Of that work, its claude --bg session "Rebuild" stopped before it finished/.test(t));
-    eq(of().length, 0, 'a claude --bg session that ended without finishing is not told while the conversation may still start a turn to look');
+    eq(of().length, 0, 'a claude --bg session that ended without finishing is not told while the conversation may still start a turn to look at it');
     await step(4 * 61000); await step(61000);
-    eq(of().length, 1, 'and is told to the lead once, as background work that ended with no turn since, once the grace has passed');
+    eq(of().length, 1, 'and is told to the lead a single time once the grace has passed, as background work that ended with no turn since');
   } finally { svc.dispose(); }
 };

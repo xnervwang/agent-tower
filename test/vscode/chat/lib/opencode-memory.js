@@ -8,11 +8,11 @@
  * applies to, for test/vscode/chat/run.js on the run's fake backend (lib/opencode-turns.js). Each part changes one
  * thing in one conversation, or one setting, and reads it back in another conversation, in the settings, after the tab
  * is shown again, after a reload of the page or the window, or after the tab is closed and the conversation reopened:
- *   LM1  the model menu: agentTower.chat.openCodeModels (application scope) set to show lists OpenCode's own free model,
- *        auto leaves it out; a model picked in one conversation applies to it only, and agentTower.chat.model and
- *        another conversation's model are unchanged; the combinations of model and effort picked are listed under
- *        Recent models, the latest first, as Codex's page lists its own, one whose model the list no longer has is
- *        left out until the list has it again, and the / list has none of them
+ *   LM1  the model menu: agentTower.chat.openCodeModels (application scope) set to show lists OpenCode's own free
+ *        model, and set to auto leaves it out; a model picked in one conversation applies to it only, and
+ *        agentTower.chat.model and another conversation's model stay as they were; the pairs of model and effort picked
+ *        are listed under Recent models, the latest first, as Codex's page lists its own, leaving out a pair whose
+ *        model the list no longer has until the list has it again; the / list has none of them
  *   LM2  agentTower.chat.opencode.askPermissions (machine scope) off turns the page's mode into Bypass permissions, on
  *        brings Ask before edits and Edit automatically back
  *   LM3  the settings of the OpenCode program and of Amazon Bedrock are of machine scope, and no setting holds the
@@ -196,8 +196,8 @@ async function run(t) {
         { picked: xModel, setting: [setBefore, setAfter], other: [yModel, yAfter] });
       await show(X);
       x.f = await pageOf(X);
-      /* Recent models over the list (chat/media/recent-models.js): a combination is kept once nothing else has been picked
-         for a moment (chat/src/host/recent-models.js PICK_QUIET_MS), and the page is told the entries then. */
+      /* Recent models over the list (chat/media/recent-models.js): a combination is kept once nothing else has been
+         picked for a moment (chat/src/host/recent-models.js PICK_QUIET_MS), and only then is the page sent them. */
       const recentOf = (f) => f.evaluate(() => {
         const box = document.querySelector('#modelMenu .model-recent');
         const label = box && !box.hidden ? box.querySelector('.model-group-label') : null;
@@ -219,7 +219,7 @@ async function run(t) {
         && two.rows.some((z) => is(z, 'fake/fake-large', 'high') && z.name === 'Fake Large' && /^High · /.test(z.desc)),
         'with two combinations of model and effort picked, the model menu lists them under Recent models, the latest first, each by its model\'s name with its effort',
         { first: one, second: two, now: await recentOf(x.f).catch(() => null) });
-      /* Fake Large gone from the fake backend's list, which Reload the model list reads again. */
+      /* Fake Large is removed from the fake backend's list, which Reload the model list reads again. */
       const dropped = await backendList('const i = fb.MODELS.findIndex((m) => m.id === arg); return i < 0 ? null : { i, m: fb.MODELS.splice(i, 1)[0] };', 'fake/fake-large').catch(() => null);
       let without = null;
       let again = null;
@@ -235,7 +235,7 @@ async function run(t) {
         await pickModel(x.f, 'reload').catch(() => {});
         again = await recentUntil(x.f, (r) => r.some((z) => is(z, 'fake/fake-large', 'high')));
       }
-      check(!!dropped && !!without && !!again, 'a combination whose model the list no longer has is left out of Recent models, and is there again once the list has the model again',
+      check(!!dropped && !!without && !!again, 'a combination whose model the list no longer has is left out of Recent models, and comes back once the list has the model again',
         { dropped: dropped && dropped.m ? dropped.m.id : null, without, again, now: await recentOf(x.f).catch(() => null) });
       await effortTo(x.f, 'default').catch(() => {});
       await page.keyboard.press('Escape').catch(() => {});

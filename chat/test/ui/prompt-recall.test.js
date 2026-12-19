@@ -31,7 +31,7 @@ test("the other conversations' messages come before the conversation's own, with
   assert.equal(P.history([], many, known).length, P.MAX);
 });
 
-test('the list is asked for once, the Up that waits for it is taken when it comes, and an answer to an older ask is not', () => {
+test('the list is asked for once, an Up pressed while it is on its way is acted on when it arrives, and an answer to an older ask is not', () => {
   const posted = [];
   const later = [];
   const r = P.create({ post: (m) => posted.push(m), later: (fn, ms) => later.push({ fn, ms }) });
@@ -47,7 +47,7 @@ test('the list is asked for once, the Up that waits for it is taken when it come
   assert.deepEqual(r.list(), ['one', 'two']);
   assert.deepEqual(got, [['first', ['one', 'two']], ['second', ['one', 'two']]]);
   later[0].fn();
-  assert.deepEqual(r.list(), ['one', 'two'], 'its time running out after it came changes nothing');
+  assert.deepEqual(r.list(), ['one', 'two'], 'the wait timing out after the list came changes nothing');
   r.ask((t) => got.push(['third', t]));
   assert.equal(posted.length, 1, 'asked once a page');
   assert.equal(got.length, 3);
@@ -66,7 +66,7 @@ test('only a Claude Code or OpenCode page goes on to them; Up past the oldest me
   assert.match(PAGE, /if \(recallStep\(e\.key === 'ArrowUp' \? -1 : 1\)\) \{\n\s*e\.preventDefault\(\);\n\s*return;\n\s*\}/);
   assert.match(PAGE, /if \(e\.key === 'ArrowUp' && PR && !PR\.list\(\) && recallGoesOn\(\)\) \{/);
   assert.match(PAGE, /if \(recall\.at >= 0\) recall\.at \+= sentTexts\(\)\.length - was\.count;\n\s*recallStep\(-1\);/,
-    'the place of the message shown moves with the messages put before it');
+    'the position of the message shown shifts by the messages put before it');
   assert.match(PAGE, /\} else if \(m\.type === 'promptHistory'\) \{\n\s*if \(PR\) PR\.take\(m\);/);
   const order = files.SCRIPTS.map((f) => f[1]);
   assert.ok(order.indexOf('prompt-recall.js') >= 0 && order.indexOf('prompt-recall.js') < order.indexOf('chat.js'), 'loaded before chat.js');
