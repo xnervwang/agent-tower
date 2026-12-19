@@ -16,7 +16,8 @@
  *            block
  *   full     the window at its limit: the bar in the error colour; View details, folded, opens the Account and usage
  *            dialog over the list at once, with the meter's 5-hour and weekly windows and Loading usage data… at its
- *            foot while the program's answer is awaited; once it comes, the dialog's bars, named as the panel's new
+ *            foot while the program's answer is awaited, after the turning ring of the panel's dialogs, open at its top
+ *            and in Claude's orange (the deeper clay in a light theme); once it comes, the dialog's bars, named as the panel's new
  *            look names them, the one at its limit in the error colour, each with when it resets and how long until
  *            then, 16px apart as the panel spaces them, and under them the usage credits row: its share and
  *            "$12.34 / $50.00 spent"; and the section's head opens the whole section
@@ -73,7 +74,10 @@ function accountState() {
     /* Loading usage data… at the dialog's foot, as it shows. */
     dialogFoot: (() => {
       const f = document.querySelector('.sl-usage-box .sl-usage-foot');
-      return shown(f) ? { text: flat(f.textContent), opacity: Number(getComputedStyle(f).opacity), last: !f.nextElementSibling } : null;
+      const r = f ? getComputedStyle(f, '::before') : null;
+      return shown(f) ? { text: flat(f.textContent), opacity: Number(getComputedStyle(f).opacity), last: !f.nextElementSibling,
+        ring: { content: r.content, width: parseFloat(r.width), height: parseFloat(r.height), ink: rgb(r.borderRightColor).join(), top: r.borderTopColor, animation: r.animationName },
+        light: document.body.classList.contains('vscode-light') } : null;
     })(),
   };
 }
@@ -146,8 +150,12 @@ async function run(t) {
     check(!!s && s.dialogFoot.text === 'Loading usage data\u2026' && s.dialogFoot.last && !!w5 && !!wWeek && s.dialogBars.length === 2
       && /^5-hour limit 100% Resets at \d{1,2}:\d{2} [AP]M in 2h \d{1,2}m$/.test(w5.text) && w5.level === 'full' && /^Weekly limit 12% Resets /.test(wWeek.text) && !/Usage credits/.test(s.dialog),
     'while the program\'s answer is awaited, the dialog shows the meter\'s 5-hour and weekly windows, and Loading usage data… at its foot', s && { bars: s.dialogBars, foot: s.dialogFoot, dialog: s.dialog });
+    const ring = s && s.dialogFoot.ring;
+    check(!!ring && ring.content === '""' && ring.width >= 8 && ring.width === ring.height && /^rgba\(0, 0, 0, 0\)$|^transparent$/.test(ring.top) && ring.animation === 'sl-usage-turn'
+      && ((s.dark && ring.ink === '217,119,87') || (s.dialogFoot.light && ring.ink === '198,97,63') || (!s.dark && !s.dialogFoot.light)),
+    'the words come after the turning ring of the panel\'s dialogs, open at its top, in Claude\'s orange (the deeper clay in a light theme), not VS Code\'s progress blue', ring);
     await shot('claude-list-usage-04-waiting', { features: ['claude-list-usage'], part: SIDEBAR,
-      expect: 'The Conversations side bar with the Account and usage dialog open over the list: the account lines, a "5-hour limit" bar at 100% in red with when it resets under it, a "Weekly limit" bar at 12% with its day, "Manage usage on claude.ai", and last a small turning ring with "Loading usage data…". Not: "Usage credits".' });
+      expect: 'The Conversations side bar with the Account and usage dialog open over the list: the account lines, a "5-hour limit" bar at 100% in red with when it resets under it, a "Weekly limit" bar at 12% with its day, "Manage usage on claude.ai", and last a small orange turning ring, open at its top, with "Loading usage data…". Not: "Usage credits", a blue ring.' });
     fs.writeFileSync(letGo, '');
     s = await seen((x) => /Usage credits/.test(x.dialog) && !x.dialogFoot, 15000);
     check(!!s, 'once the program answers, its figures take the place of the waiting ones in the same dialog', s && s.dialog);
