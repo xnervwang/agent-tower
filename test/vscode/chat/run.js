@@ -3942,6 +3942,9 @@ async function main() {
        only: no turn is cut off, and the host hands over to the new build (lib/host-handover.js). */
     if (!real && step('host-handover')) await require('./lib/host-handover').run({ check, shot, until, sleep, frameWith, second, root, folder: p.folder, home: p.home, vsix, code, env, out: OUT });
     if (!real && step('host-handover-mix')) await require('./lib/host-handover').run({ check, shot, until, sleep, frameWith, second, root, folder: p.folder, home: p.home, vsix, code, env, out: OUT }, { mix: true });
+    /* A message queued behind a Codex turn that ends just as the host may hand over to a newer build: answered once, on
+       the host of either build (lib/host-handover-queued.js). */
+    if (!real && step('host-handover-queued')) await require('./lib/host-handover-queued').run({ check, shot, until, sleep, frameWith, second, root, home: p.home, vsix, code, env, out: OUT });
     if (!real && step('host-behind')) await require('./lib/host-behind').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatUris, front });
     if (!real && step('host-alive')) await require('./lib/host-alive').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatHome: p.agentHome, chatUris });
     if (!real && step('host-supervisor')) await require('./lib/host-supervisor').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, front, folder: p.folder, home: p.agentHome, standIns: withStandIns });
