@@ -248,8 +248,8 @@ function stop() {
 }
 
 /* In every page of a webview: tells the binding __fwOpening each time the page starts or stops showing the opening
-   block (#atSplash), with the time, the webview's origin, the conversation the block or the page names and whether the
-   page is a chat page, until `cfg.until`. */
+   block (#atSplash), with the time, the webview (the id its frames' addresses carry: every webview of a window has the
+   same origin), the conversation the block or the page names and whether the page is a chat page, until `cfg.until`. */
 function openingWatch(cfg) {
   if (typeof window === 'undefined' || typeof document === 'undefined' || location.protocol === 'vscode-file:') return false;
   if (cfg.until && Date.now() > cfg.until) return false;
@@ -261,7 +261,10 @@ function openingWatch(cfg) {
     if (on === was) return;
     was = on;
     const conv = (sp && sp.dataset.conversation) || (document.body && document.body.dataset.conversation) || '';
-    try { if (typeof window.__fwOpening === 'function') window.__fwOpening({ t: epoch(), origin: location.origin, splash: on, conv, chat: !!document.getElementById('log') }); } catch (_) { /* gone */ }
+    /* Every webview of the window has the same origin; its frames' addresses name the webview (id=). */
+    let view = '';
+    try { view = new URLSearchParams(location.search).get('id') || ''; } catch (_) { view = ''; }
+    try { if (typeof window.__fwOpening === 'function') window.__fwOpening({ t: epoch(), view: view || location.href.slice(0, 160), href: location.href.slice(0, 160), splash: on, conv, chat: !!document.getElementById('log') }); } catch (_) { /* gone */ }
   };
   const end = Date.now() + (cfg.maxMs || 120000);
   const look = () => { if (Date.now() > end) return; tell(); setTimeout(look, 8); };
@@ -288,23 +291,24 @@ async function install(page, { ms = 20 * 60000, maxMs = 10 * 60000, log = '#log'
   }
 }
 /* What the webviews of window `page` told of the opening block of conversation `conv` between wall-clock times `from`
-   and `to`: { ok, tabs } with, for each webview (one origin, one tab) that showed it, when it first showed it and when
-   it last stopped showing it; `err` where the window could not be told. */
+   and `to`: { ok, tabs } with, for each webview (one tab) that showed it, when it first showed it and when it last
+   stopped showing it, and every event in the stretch (`seen`); `err` where the window could not be told. */
 function openings(page, conv, from, to) {
   if (!page.__fwOpenOk) return { ok: false, err: page.__fwOpenErr || 'not installed', tabs: [] };
   const evs = page.__fwOpen.filter((e) => e.t >= from && e.t <= to);
   const tabs = new Map();
   for (const e of evs) {
     if (!e.splash || (conv && e.conv && e.conv !== conv)) continue;
-    const x = tabs.get(e.origin) || { origin: e.origin, first: e.t, shows: 0 };
+    const x = tabs.get(e.view) || { view: e.view, first: e.t, shows: 0 };
     x.shows++;
-    tabs.set(e.origin, x);
+    tabs.set(e.view, x);
   }
   for (const x of tabs.values()) {
-    const offs = evs.filter((e) => e.origin === x.origin && !e.splash && e.t >= x.first);
+    const offs = evs.filter((e) => e.view === x.view && !e.splash && e.t >= x.first);
     x.last = offs.length ? offs[offs.length - 1].t : null;
   }
-  return { ok: true, tabs: [...tabs.values()].sort((a, b) => a.first - b.first), events: evs.length };
+  return { ok: true, tabs: [...tabs.values()].sort((a, b) => a.first - b.first), events: evs.length,
+    seen: evs.map((e) => ({ t: Math.round(e.t - from), view: String(e.view).slice(0, 12), splash: e.splash, conv: String(e.conv).slice(0, 8), chat: e.chat })) };
 }
 const begin = (f, opts = {}) => f.evaluate(watch, { log: '#log', maxMs: 10 * 60000, ...opts });
 

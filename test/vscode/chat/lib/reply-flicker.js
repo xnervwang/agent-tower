@@ -157,7 +157,11 @@ function verdict(check, label, name, m, { first = false } = {}) {
     check(!j.back.length && !j.behind.length, `${label}, ${name}: the log, at its end, stays at its end as the reply comes in, never scrolled up nor left behind`,
       { back: j.back.slice(0, 4), behind: j.behind.slice(0, 4) });
   }
-  if (first) check(!j.bareBox.length, `${label}, ${name}: the page never shows its message box without the box's row of buttons`, j.bareBox.slice(0, 4));
+  if (first) {
+    /* From the page's first frame, which may come before the moment: the page shows as the side bar opens it. */
+    const bare = (m.got.seen || []).filter((x) => !x.hid && !x.cover && x.bare).map((x) => ({ at: Math.round(x.t - m.from), m: x.m }));
+    check(!bare.length, `${label}, ${name}: from its first frame the page never shows its message box without the box's row of buttons`, { bare: bare.slice(0, 4), seen: (m.got.seen || []).slice(0, 8) });
+  }
 }
 
 /* The check of a window's reload, moment `m` of conversation `id`: the opening block shows in one tab only. */
@@ -184,7 +188,7 @@ async function windowReload(t, S, label, d) {
   }, { after: 3000 });
   verdict(t.check, label, 'winreload', m);
   oneOpening(t, label, 'winreload', id, m);
-  console.log(`  note  ${label}, winreload: after the reload the tab is ${JSON.stringify((await chatTabs(t.call)).find((x) => x.id === id) || null)}`);
+  console.log(`  note  ${label}, winreload: after the reload the tab is ${JSON.stringify((await chatTabs(t.call)).find((x) => x.id === id) || null)}; the chat tabs: ${JSON.stringify(await chatTabs(t.call))}`);
   return m;
 }
 
