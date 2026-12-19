@@ -62,13 +62,13 @@ async function steps(t) {
     const s = id && id !== standbyId ? await snap(id) : null;
     return s && s.activity !== 'working' && s.activity !== 'waiting' && Number(s.lastReplyAt) > 0 ? { id, s } : null;
   }, 40000);
-  if (!check(!!done, 'cx-hostreopen: the message starts a conversation, which answers it', done)) return;
+  if (!check(!!done, 'cx-hostreopen: the message starts a conversation and gets a reply', done)) return;
   const id = done.id;
   await sleep(1500);
   const before = await snap(id);
   const last = Math.max(Number(before && before.lastUserAt) || 0, Number(before && before.lastReplyAt) || 0);
-  /* Its last message or reply, give or take a second for the events that close its turn; without the host, at most a
-     second after it (see the top of this file). */
+  /* Matches the time of its last message or reply, give or take a second for the events that close its turn; without
+     the host, up to a second after it (see the top of this file). */
   const near = (at) => Number(at) > 0 && (inHost ? Math.abs(Number(at) - last) <= 1000 : Number(at) <= last + 1000);
 
   /* Its tab closed, by the id it opened with, which it keeps once the conversation the message starts takes its page
@@ -87,7 +87,7 @@ async function steps(t) {
       { lastActiveAt: first && first.lastActiveAt, listed: row && row.lastActiveAt, want: last, opened });
     await sleep(5000);
     const later = await snap(id);
-    check(!!later && near(later.lastActiveAt), `cx-hostreopen: ${how}, its last activity is still its last reply a few seconds later`, { lastActiveAt: later && later.lastActiveAt, want: last });
+    check(!!later && near(later.lastActiveAt), `cx-hostreopen: ${how}, a few seconds later its last activity is still the time of its last reply`, { lastActiveAt: later && later.lastActiveAt, want: last });
   };
   /* From its id, as the session list opens its row. */
   await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', id).catch(() => {});

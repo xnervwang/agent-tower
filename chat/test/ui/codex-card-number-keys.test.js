@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * On a Codex page the keys 1 to 9 answer a request only with the focus in its card, as Codex's own page takes them on
- * the card of its question alone, and the card takes the focus as it comes in and from a press on it where it has no
- * control: the cards chat.js draws (media/chat.js numberInCard, keepFocusOnPress), Implement this plan?
+ * On a Codex page the keys 1 to 9 answer a request only while the focus is in its card, as on Codex's own page, where
+ * only the card of its question takes them. The card takes the focus when it appears and when it is pressed outside its
+ * controls. This holds for the cards chat.js draws (media/chat.js numberInCard, keepFocusOnPress), Implement this plan?
  * (media/codex-timeline.js) and the model's questions (media/codex-ask.js). The Claude Code and OpenCode pages keep
  * their own rule (keysAnswer).
  */
@@ -23,7 +23,7 @@ const { el, icon, findIn, fire, fakeDocument } = require('./codex-fake-page');
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 
-test('numberInCard: a number answers with the focus on the card or in it, out of its text fields and the words that say what it asks, and nowhere else', () => {
+test('numberInCard: a number answers only with the focus on the card or inside it, and not in its text fields or on the text that describes the request', () => {
   const log = el('div', 'log');
   const card = el('div', 'permission');
   const answer = el('button', 'primary');
@@ -48,23 +48,23 @@ test('numberInCard: a number answers with the focus on the card or in it, out of
   assert.equal(P.numberInCard(answer, card), true, 'words outside the card do not count');
   assert.equal(P.numberInCard(answer, card), true, 'on one of its answers');
   assert.equal(P.numberInCard(card, card), true, 'on the card itself');
-  assert.equal(P.numberInCard(words, card), false, 'in its box for other words, where the key is typed');
+  assert.equal(P.numberInCard(words, card), false, 'in its text field, where the key is typed');
   assert.equal(P.numberInCard(log, card), false, 'on the log');
   assert.equal(P.numberInCard(box, card), false, 'in the message box');
   assert.equal(P.numberInCard(null, card), false, 'with nothing focused');
   assert.equal(P.numberInCard(answer, null), false, 'with no card');
 });
 
-test("on a Codex page the keydown that answers with a number gives it up unless the focus is in the request's card; other pages' rule is the one it was", () => {
+test("on a Codex page the keydown that answers with a number gives it up unless the focus is in the request's card; other pages keep their own rule", () => {
   const guard = "if (AGENT === 'Codex' && /^[1-9]$/.test(e.key) && (!P.numberInCard(document.activeElement, (openPermission() || dockedAsk() || {}).el) || (!openPermission() && !!dockedAsk() && cxCovered(dockedAsk().el)))) return;";
   const at = PAGE.indexOf(guard);
   assert.ok(at > 0, 'the guard is there');
   const block = PAGE.indexOf("    if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && (CS && CS.numberAnswers(document.activeElement, !!menu) !== null ? CS.numberAnswers(document.activeElement, !!menu) : P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu))) {\n      const entry = openPermission();", at);
-  assert.ok(block > at, 'right before the block that answers, which is as it was');
+  assert.ok(block > at, 'right before the block that answers, found by its full text');
   assert.equal(PAGE.slice(at + guard.length, block).replace(/\/\*[\s\S]*?\*\//g, '').trim(), '', 'nothing between them');
 });
 
-test('on a Codex page a press on a waiting card where it has no control keeps the focus in the card: where it was when that is in the card, else on the card itself', () => {
+test('on a Codex page a press on a waiting card outside its controls keeps the focus in the card: where it was if it was already in the card, otherwise on the card itself', () => {
   const start = PAGE.indexOf('  function keepFocusOnPress(entry) {');
   const body = PAGE.slice(start, PAGE.indexOf('\n  }\n', start));
   assert.match(body, /if \(e\.button !== 0 \|\| !entry\.item \|\| entry\.item\.decision \|\| entry\.sent \|\| !P\.pressKeepsFocus\(e\.target, card\)\) return;\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*if \(AGENT === 'Codex' && !card\.contains\(document\.activeElement\)\) return;\n\s*from = document\.activeElement;\n\s*kept = card\.tabIndex;/,
@@ -84,7 +84,7 @@ test("a Codex request's card is in the Tab order, as the card of Codex's own que
     'an approval\'s card too');
 });
 
-test("a Codex question's card takes the focus from a press on it, as the card of Codex's own question does", () => {
+test("a Codex question's card takes the focus when pressed, like the card of Codex's own question", () => {
   const entry = { el: el('div', 'question'), cancel: el('button', 'q-cancel'), actions: el('div', 'perm-actions') };
   entry.el.tabIndex = 0;
   const item = vm.reduceAll([{ type: 'turnStart', turnId: 't1', at: 1 }, { type: 'question', requestId: 'q1', schema: { type: 'object', properties: { a: { type: 'string', title: 'A' } } }, message: 'Q', at: 2 }],
@@ -121,7 +121,7 @@ function implement() {
   return { box, wrap, counts, doc, pg, press, yes: findIn(box, /\bcx-impl-yes\b/), words: findIn(box, /\bcx-impl-words\b/) };
 }
 
-test('Implement this plan? answers 1 and 2 with the focus in its card, out of its box for words, and not with the focus elsewhere', () => {
+test('Implement this plan? answers 1 and 2 with the focus in its card outside its text field, and not with the focus elsewhere', () => {
   const m = implement();
   assert.equal(m.wrap.tabIndex, 0, 'the card takes the focus, and is in the Tab order');
   let focused = 0;
@@ -137,7 +137,7 @@ test('Implement this plan? answers 1 and 2 with the focus in its card, out of it
   assert.equal(m.counts.yes, 1, '1 on the card picks Yes, implement this plan');
   assert.equal(m.press('2', m.yes).prevented, true);
   assert.equal(focused, 1, '2 goes to the box for what to do instead');
-  /* In the box the key is typed; on the question it is not the card's. */
+  /* In the text field the key is typed; on the question's text the card does not take it. */
   assert.equal(m.press('1', m.words).prevented, false);
   assert.equal(m.press('1', findIn(m.box, /\bcx-impl-q\b/)).prevented, false);
   assert.equal(m.counts.yes, 1);
@@ -158,7 +158,7 @@ test('Implement this plan? takes the focus on its card as it comes in, and Enter
     assert.equal(m.doc.activeElement, m.doc.body);
     m.box.hidden = false;
     assert.equal(m.pg.focusImplement(), true);
-    assert.equal(m.doc.activeElement, m.wrap, 'on the card itself, as Codex puts it on the card of its question');
+    assert.equal(m.doc.activeElement, m.wrap, 'on the card itself, as on the card of Codex\'s own question');
   } finally { global.document = saved; }
   const enter = fire(m.wrap, 'keydown', { key: 'Enter' });
   assert.deepEqual([enter.prevented, m.counts.yes], [true, 1]);
@@ -201,14 +201,14 @@ test("the model's questions take the focus on their card as it first comes in, n
   const log = el('div', 'log');
   const a = asking(log);
   assert.ok(a.card, 'the card is drawn');
-  assert.equal(a.card.tabIndex, 0, 'a press on it where it has no control leaves the focus on it, and it is in the Tab order');
-  assert.deepEqual(a.focusedOn, [a.card], 'on the card itself, as Codex puts it on the card of its question');
+  assert.equal(a.card.tabIndex, 0, 'a press outside its controls leaves the focus on the card, which is in the Tab order');
+  assert.deepEqual(a.focusedOn, [a.card], 'on the card itself');
   a.doc.activeElement = log;
   a.paint();
   assert.deepEqual(a.focusedOn, [a.card], 'once for its questions');
   assert.deepEqual(asking('input').focusedOn, [], 'the message box being typed in keeps it');
   assert.deepEqual(asking(log, false).focusedOn, [], 'nor while the page has not the focus');
-  /* Its numbers are the card's own keys, heard on the card alone. */
+  /* Its number keys are heard on the card alone. */
   assert.equal(fire(a.card, 'keydown', { key: '2', target: findIn(a.card, /\bcx-ask-title\b/) }).prevented, false, 'on its question\'s words a number is not its');
   assert.equal(fire(a.card, 'keydown', { key: '2' }).prevented, true, '2 picks the second answer on the card');
   const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-ask.js'), 'utf8');

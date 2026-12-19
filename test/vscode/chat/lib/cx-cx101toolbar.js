@@ -22,7 +22,7 @@
  *   Work locally             alone over the box, Codex's rail with its one row: as far in from the box's left side as
  *                            from its right, its words whole, running on under the box's corners so that no notch
  *                            shows there, the box drawn over it
- * However it ends, its two tabs close by the ids they are named by (lib/own-tabs.js).
+ * However it ends, its two tabs are closed by their ids (lib/own-tabs.js).
  */
 const ICONS = require('./cx-icons');
 const C = require('./cx-composer');
@@ -40,7 +40,7 @@ function plain(b) {
     && b.cell.right <= b.wordsAt.left + 0.5 && Math.abs(b.cell.mid - b.wordsAt.mid) <= d && (b.level === null || b.level <= d);
 }
 
-/* The ids (or classes) of the row's shown parts, line by line from the top. A part starts a new
+/* The ids (or classes) of the row's visible parts, line by line from the top. A part starts a new
    line where its middle is more than 6px below the middle of the line before it. */
 function rowLines() {
   const row = document.getElementById('tools');
@@ -146,13 +146,13 @@ async function run(t) {
     await width(786);
     const ide = await until(async () => { const b = await chat.evaluate(readButton, '#ideCtx'); return b && b.words ? b : null; }, 3000) || await chat.evaluate(readButton, '#ideCtx');
     check(plain(ide) && ide.words === 'IDE context',
-      'on a page 786 pixels wide, with room for every word, IDE context\'s icon and then its whole words sit inside the button on one level, and the button lines up with the row\'s other buttons', { ...ide, lines: await chat.evaluate(rowLines) });
+      'on a page 786 pixels wide, with room for every word, IDE context\'s icon and then its full label sit inside the button at the same height, and the button lines up with the row\'s other buttons', { ...ide, lines: await chat.evaluate(rowLines) });
     check(!!ide && ICONS.against(ide.icon, 'ideContext').same && ide.ownShown === 'visible' && ide.xShown === 'hidden',
       'IDE context\'s icon is Codex\'s pointer with the rays of a click, and the round × is hidden', ide && { ...ide, icon: ICONS.against(ide.icon, 'ideContext') });
     await chat.hover('#ideCtx', { timeout: 5000 }).catch(() => {});
     const hot = await until(async () => { const b = await chat.evaluate(readButton, '#ideCtx'); return b && b.xShown === 'visible' ? b : null; }, 3000) || await chat.evaluate(readButton, '#ideCtx');
     check(!!hot && !!ide && hot.ownShown === 'hidden' && hot.xShown === 'visible' && hot.background !== ide.background && !/^rgba\(\d+, \d+, \d+, 0\)$/.test(hot.background) && Math.abs(hot.width - ide.width) < 0.5,
-      'under the pointer IDE context shows the round × in its icon\'s place and a visible fill unlike the one at rest, and keeps its width', { rest: ide && ide.background, hot });
+      'under the pointer IDE context shows the round × in place of its icon and a visible fill different from its resting fill, without changing width', { rest: ide && ide.background, hot });
     await shot('cxtb-ide-hover', { part: EDITOR, expect: 'A Codex conversation 786 pixels wide, the pointer on IDE context in the row under the message box: the button has a faint round fill and a round × in place of its icon, then the words "IDE context".' });
     await off();
     await width(541);

@@ -53,10 +53,10 @@
  * servers: [{ name, state, how }], error? }, 'cxChromeCompacted' { seq, outcome: 'started' | 'failed', reason },
  * 'cxChromeRecent' { seq, rows: [{ model, name, effort, tier, tierName }] }, 'cxChromeWhere' { git, branch, started? },
  * 'cxChromeEffort' { effort } ('' for none), 'cxChromeModel' { model: { id, name, efforts, defaultEffort } | null } and
- * 'cxChromeDefault' { set: ['model:effort'], model, effort, names: { model: name } } and 'cxChromePrompts' { texts }: the messages
- * typed in Codex conversations, oldest first, which Up brings back while the conversation has no message of its own,
- * from `prompts()` (src/host/prompt-recall.js list('codex')), once the page has loaded and again after each message
- * typed in its conversation.
+ * 'cxChromeDefault' { set: ['model:effort'], model, effort, names: { model: name } } and 'cxChromePrompts' { texts }:
+ * the messages typed in any Codex conversation, oldest first, from `prompts()` (src/host/prompt-recall.js
+ * list('codex')), sent once the page has loaded and again after each message typed in its conversation; Up recalls them
+ * while the conversation has none of its own.
  */
 const fs = require('fs');
 const path = require('path');
@@ -177,8 +177,8 @@ function whereOf(conversation) {
  * { onMessage(msg), ready(), dispose() }: onMessage is true for a message of this part's, ready() is called once the
  * page has loaded.
  */
-/* The warning toasts given to a page of this window, keyed by conversation and the warning's words, which name the
-   model. Codex's page shows its warning that a model has no metadata once for each model of a conversation in view. */
+/* The warning toasts given to pages of this window, keyed by conversation and the warning's words (which name the
+   model). Codex's page shows a model's no-metadata warning once per model for the conversation in view. */
 const warningsShown = new Set();
 
 function createCodexChrome({ conversation, engine, post, vscode, log = () => {}, memo = null, prompts = null, tiers = () => null, git = null } = {}) {
@@ -316,9 +316,8 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
 
   /* Recent models: kept as each turn starts, the rows sent when the page opens them. */
   const speedsOf = () => { try { const t = tiers(); return t && typeof t === 'object' ? t : null; } catch (_) { return null; } };
-  /* The messages the user typed in any Codex conversation, for the Up key in the message box of a conversation that has
-     none of its own yet: the window's list, which has those typed in this window before they are written to the global
-     state. */
+  /* The messages for Up ('cxChromePrompts' above) come from the window's list, which also has the messages typed in
+     this window that are not yet written to the global state. */
   async function sendPrompts() {
     let texts = [];
     try { const l = typeof prompts === 'function' ? await prompts() : []; texts = Array.isArray(l) ? l : []; } catch (err) { log(`the messages for Up: ${messageOf(err)}`); }

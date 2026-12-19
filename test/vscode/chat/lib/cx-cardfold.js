@@ -68,8 +68,8 @@ function readCard() {
 async function run(t) {
   const { page, call, check, shot, until } = t;
   const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
-  /* An earlier step can leave the secondary side bar open, which narrows the editor area below the widths here, so it
-     is closed for this step and opened again after it. */
+  /* An earlier step can leave the secondary side bar open, which narrows the editor area below the widths here. This
+     step closes it and opens it again when done. */
   const putSide = await sideBarAway(t);
   try {
     const opened = await cx.codexPage(t);
@@ -109,7 +109,7 @@ async function run(t) {
       if (width === 262) {
         await cx.pointerAway(chat);
         await shot('cx-cardfold-01-262', { features: ['codex own rows'], part: EDITOR,
-          expect: 'A Codex conversation in a narrow tab at the left of the editor area. At the foot of the page, right above Work locally, where the message box is hidden while it waits, is the open request "Allow this command?" in bold, with the fold arrow at the right end of that line; under it "$ touch approval-test.txt" in a box, the reason "Create the approval test file", and the numbered answers "Allow once", "Deny" and "Deny and stop the turn".' });
+          expect: 'A Codex conversation in a narrow tab at the left of the editor area. The open request "Allow this command?" is at the foot of the page in bold, in place of the hidden message box and right above Work locally, with the fold arrow at the right end of its line. Under it are "$ touch approval-test.txt" in a box, the reason "Create the approval test file", and the numbered answers "Allow once", "Deny" and "Deny and stop the turn".' });
       }
       console.log(`    measured ${at}: ${JSON.stringify({ card: Math.round(got.card.height * 10) / 10, title: got.title.height, line: got.line, lines: got.lineCount, foldTop: Math.round((got.fold.top - got.title.top) * 10) / 10, foldRightGap: Math.round((got.title.right - got.fold.right) * 10) / 10 })}`);
     }

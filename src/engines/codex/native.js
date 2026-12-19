@@ -398,8 +398,8 @@ function createTracker() {
         const blocked = run.status === 'blocked';
         /* A message blocked by a UserPromptSubmit hook: Codex adds no item for it to the thread, and the page shows it
            as sent. It gets the row it would have in a Claude Code conversation (kind 'promptBlocked',
-           src/engines/claude/mapper.js promptBlockedOf), with the run's feedback as its reason; Codex's own page marks
-           the message "Hook blocked this message" with that feedback. */
+           src/engines/claude/mapper.js promptBlockedOf), with the run's feedback as its reason, as on Codex's own
+           page, which marks the message "Hook blocked this message" and shows that feedback. */
         if (blocked && run.eventName === 'userPromptSubmit') {
           const said = (Array.isArray(run.entries) ? run.entries : []).filter((e) => e && e.kind === 'feedback' && e.text).map((e) => e.text);
           const reason = lineOf(said[said.length - 1] || run.statusMessage || '');
@@ -452,7 +452,7 @@ function createTracker() {
       }
       /* Of the warnings Codex sends about a conversation, its panel shows one: that the model has no metadata in Codex's
          catalog (as for a config.toml model that Codex does not list), shown as a warning toast in Codex's words
-         (openai.chatgpt 26.1215) each time Codex sends it here; a page shows it once for each model of the conversation
+         (openai.chatgpt 26.1215) each time Codex sends it. A page here shows it once for each model of the conversation
          (src/host/codex-chrome.js). The panel draws nothing for the others, such as the one about under-development
          features turned on in config.toml, or the one sent with a rerouted request, whose row says it already. */
       case 'warning':
@@ -675,7 +675,7 @@ function choiceOf(d) {
   return null;
 }
 
-/* Codex's warning that a model has no metadata in its catalog, as Codex's panel matches it; the group is the model. */
+/* The pattern Codex's panel matches that warning with; its group captures the model. */
 const METADATA_MISSING = /^Model metadata for `([^`\r\n]+)` not found\. Defaulting to fallback metadata; this can degrade performance and cause issues\.$/;
 
 /* Warnings an app-server gives about itself, with no conversation named: they go to Show Status, not into a

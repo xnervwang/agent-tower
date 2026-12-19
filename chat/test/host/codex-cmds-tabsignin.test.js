@@ -100,7 +100,7 @@ test('a new Codex conversation\'s page in a tab shows Codex\'s sign-in page whil
   const before = engine.asked.length;
   p.onMessage({ type: 'homeSignIn', how: 'chatgpt' });
   await settle();
-  assert.equal(engine.asked.length, before, 'back on the conversation, the page cannot start a sign-in');
+  assert.equal(engine.asked.length, before, 'once the page shows the conversation again, it cannot start a sign-in');
   p.dispose();
   c.dispose();
 });

@@ -153,7 +153,7 @@ test('a message the window sends by itself also shows the ask and is not held; t
   t.end();
 });
 
-test('the ask sent to a page has its text cut to a set length, and no ask, an empty one or a failing work plan sends nothing', () => {
+test('the ask sent to a page is cut to a set length, and nothing is sent when there is no ask, the ask is empty, or the work plan fails', () => {
   assert.equal(trustAsk.shape(null), null);
   assert.equal(trustAsk.shape({ title: '' }), null);
   assert.deepEqual(trustAsk.shape({ title: QUESTION, detail: 'x'.repeat(700), busy: 'yes' }), { title: QUESTION, detail: 'x'.repeat(600), busy: false });

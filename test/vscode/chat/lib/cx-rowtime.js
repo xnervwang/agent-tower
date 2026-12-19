@@ -79,9 +79,9 @@ async function run(t) {
       return now2.find((u) => u && !before.has(u)) || null;
     }, 30000) || '';
 
-    // RT1. The empty page ranks the folder's conversations by the listing, which dates the conversation at its last
-    // turn's end, and Recent sessions, the three newest, places it by that date: its row ends with 4d, or, when three
-    // conversations of the folder are newer, it is not among the rows and every row shown is newer.
+    // RT1. The empty page ranks the folder's conversations by the listing, which dates each at its last turn's end.
+    // Recent sessions shows the three newest by that date: this conversation's row ends with 4d, or, when three of the
+    // folder's conversations are newer, it has no row and every row shown is newer.
     const empty = await frameWith(page, '#recent .recent-row', 30000);
     if (!check(!!empty, 'cx-rowtime: a new Codex conversation\'s empty page lists the folder\'s recent conversations')) return;
     const dated = async () => {

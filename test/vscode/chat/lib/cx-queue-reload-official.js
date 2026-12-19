@@ -242,7 +242,7 @@ async function run(t) {
       return null;
     }, 60000);
     /* Close every editor first. An earlier step may have left a file with unsaved changes open; closeAllEditors would
-       then ask in a dialog whether to save it and keep every tab open, so such a file is closed without saving. */
+       then ask in a dialog whether to save it and leave every tab open, so this step closes such files without saving them. */
     await dismissDialogs(page).catch(() => 0);
     const left = await call(`const docs = vscode.workspace.textDocuments.filter((d) => d.isDirty);
       for (const d of docs) { await vscode.window.showTextDocument(d, { preview: false }); await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor"); }

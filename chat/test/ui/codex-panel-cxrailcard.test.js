@@ -145,7 +145,7 @@ const timeline = () => {
   return CT.create({ el, icon: () => el(), entries: () => [], head: () => null, now: () => 0 });
 };
 
-test("an open request sets the rail's top, again as it grows, and both take rail-by once the rail has no room above it", () => {
+test("an open request sets the rail's top and updates it as the request grows; both get rail-by once there is no room for the rail above the request", () => {
   const s = stage([{ top: 460, height: 240 }]);
   try {
     const t = timeline();

@@ -193,7 +193,7 @@ test("codex-chrome.css: the approval mode's button has the size of Codex's permi
 
 /* ---- one line, or the line under it ---- */
 
-test("codex-chrome.js: the row shows every word on one line only while its groups keep the official panel's 8px between them", () => {
+test("codex-chrome.js: the row keeps all its labels on one line only while its groups can stay 8px apart, as in the official panel", () => {
   assert.equal(CH.ROW_KEEP, 8, "the official panel's ROW_KEEP");
   assert.match(OWN, /const rowFits = \(oneLine, keep = 0\) => \{\n\s*const spacer = keep > 0 \? row\.querySelector\(':scope > \.spacer'\) : null;\n\s*if \(spacer && spacer\.getBoundingClientRect\(\)\.width < keep - GRAIN\) return false;/,
     'the room between the groups is the row\'s spacer, which takes what the parts leave');
@@ -204,8 +204,8 @@ test("codex-chrome.js: the row shows every word on one line only while its group
   /* Widths cx-tl-plan measures for a new conversation's row, with the approval mode's words in a 111.9px button like
      Codex's: 522.8px of parts on one line (a 741px row less the 218.2px between its groups); 67.9px less when IDE
      context drops its words and 81.9px less when the approval mode drops its; 410.7px when the row uses the line under
-     it. `lay(row, narrower)` is the layout for a row `row` px wide whose approval mode button is `narrower` px under
-     Codex's 111.9px. */
+     it. `lay(row, narrower)` is the layout at a row width of `row` px, with the approval mode button `narrower` px
+     under Codex's 111.9px. */
   const oneLine = (narrower, off) => 522.8 - narrower - (off.includes('ide') ? 67.9 : 0) - (off.includes('mode') ? 81.9 : 0);
   const lay = (row, narrower = 0) => CH.rowLayout((line, off) => (line ? 410.7 - narrower <= row : row - oneLine(narrower, off) >= CH.ROW_KEEP), (w) => w !== 'plan');
   assert.deepEqual(lay(521), { line: false, off: ['ide'] }, 'a page 566 pixels wide in an editor tab (a 521px row): one line, IDE context its icon');
@@ -216,7 +216,7 @@ test("codex-chrome.js: the row shows every word on one line only while its group
   /* With the button 5.9px narrower (its words in the row's smaller type, with the row's padding), a 566px page has
      4.1px to spare with every word, under the 8px. */
   assert.deepEqual(lay(521, 5.9), { line: false, off: ['ide'] }, 'a narrower button does not keep every word on the 566px page');
-  assert.deepEqual(lay(360), { line: true, off: ['ide', 'mode'] }, 'a row of 360px has no room on one line even for the icons: it wraps');
+  assert.deepEqual(lay(360), { line: true, off: ['ide', 'mode'] }, 'at 360px even the icons do not fit on one line, so the row wraps');
 });
 
 /* ---- the narrow side bar ---- */

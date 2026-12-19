@@ -8,15 +8,16 @@
  * takes only while the focus is in the request's card (media/chat.js numberInCard). VS Code gives a tab's page the focus
  * in two steps, the frame around the page first and the page a moment later, and after a tab in front of it closes the
  * second step at times does not come: the key then goes to the frame around the page and nothing answers. The step's
- * pressInPage puts the focus on the card first, as the user's click does, where the card has nothing to press, and
- * presses the key only once the card has it with no text field holding it. These checks run it over stand-ins for the window and the page that start as VS Code leaves them then. And the
+ * pressInPage first clicks a spot of the card that has nothing to press, as the user would, and presses the key only
+ * once the card has the focus and no text field holds it. These checks run pressInPage against
+ * stand-ins for the window and the page, set up in the state VS Code leaves them in after such a close. And the
  * plan's tab the step opens beside the conversation can be there a moment before it is in front, so the step reads the
  * tabs until it is; before it clicks the plan's title, keyboardFound puts the keyboard in the page with VS Code having
  * found it there, which VS Code does only some time after the page has it, and a finding that comes after the plan's tab
  * opened would make the conversation's group active again. Both click the log where nothing is on it: the message
- * pinned over the log's top is not in the log and takes a click there. Then groupBack makes the conversation's group
- * active itself, with a click on the conversation's tab, a moment after the plan's tab took the keyboard, as VS Code does
- * when it finds the page's keyboard late, and the step checks that the tab comes to the front again
+ * pinned over the log's top is not in the log and takes a click there. Then groupBack clicks the conversation's tab a
+ * moment after the plan's tab took the keyboard, making the conversation's group active the way VS Code does when it
+ * registers the page's focus late, and the step checks that the plan's tab comes to the front again
  * (src/host/plan-preview.js frontAgain).
  */
 const test = require('node:test');
@@ -31,7 +32,7 @@ const STEP = require(STEP_FILE);
 
 /* The window and the page of a conversation tab as the step drives them. The page's document reports `focused` and
    its focused element; a click of the pointer on the waiting request's card gives the page the focus, on the card,
-   unless `clickable` is false (something covers the page), and there is no card with `card` false. The card's top
+   unless `clickable` is false (something covers the page), and with `card` false there is no card. The card's top
    left is its fold button, which a click there would press. The window's keyboard sends a key to the page while the
    page has the focus, else to the frame around it, and records where each went and what held the focus then. */
 function standIns({ focused = false, active = 'BODY', clickable = true, card = true } = {}) {
@@ -63,7 +64,7 @@ function standIns({ focused = false, active = 'BODY', clickable = true, card = t
   return { t: { page, until }, chat, keys, state, clicks };
 }
 
-test('with the frame around the page holding the focus, as VS Code leaves it, a click on the card where it has nothing to press gives the card the focus, and the key goes to it', async () => {
+test('with the frame around the page holding the focus, as VS Code leaves it, a click on an empty spot of the card focuses the card, and the key goes there', async () => {
   assert.equal(typeof STEP.pressInPage, 'function', 'codex-own.js exports pressInPage');
   assert.equal(STEP.CARD, '.permission:not(.settled)');
   const s = standIns({ focused: false, active: 'BODY' });
@@ -78,7 +79,7 @@ test('with the focus in the page\'s message box, the key is pressed once the car
   assert.deepEqual(s.keys, [{ key: '3', to: 'page', held: 'CARD' }]);
 });
 
-test('a card that does not get the focus, or no card, gets no key: false, and nothing pressed', async () => {
+test('with no card, or a card that cannot get the focus, pressInPage returns false and presses nothing', async () => {
   const covered = standIns({ focused: false, clickable: false });
   assert.equal(await STEP.pressInPage(covered.t, covered.chat, '3'), false);
   assert.deepEqual(covered.keys, []);
@@ -94,12 +95,12 @@ test('the step presses its number key through pressInPage, and no key straight t
   assert.doesNotMatch(run, /page\.keyboard\.press\(/);
 });
 
-test('the plan\'s tab is checked once it is in front again after the conversation\'s group came forward, as it comes there a moment after it opens, not as soon as it is there', () => {
+test('the plan\'s tab is checked once it is in front again after the conversation\'s group came forward; it reaches the front a moment after it opens, so it is not checked as soon as it exists', () => {
   const src = fs.readFileSync(STEP_FILE, 'utf8');
   assert.match(src, /const tab = await until\(async \(\) => \{ planTabs = await call\(PLAN_TABS\); fronts = await call\(FRONTS_READ\)\.catch\(\(\) => \[\]\);\n\s*return planTabs\.length === 1 && planTabs\[0\]\.active && order\(fronts\)\.again > 0 \? planTabs : null; \}, 10000\);/);
   assert.match(src, /check\(back\.taken && back\.clicked && made\.chat > 0 && fronts\[made\.chat\]\.at - fronts\[made\.plan\]\.at < REFRONT_MS,/,
     'the step checks that it made the conversation\'s group active again within the time the host waits for it');
-  assert.match(src, /check\(!!tab && tab\[0\]\.label === 'Fix x\.js', "a click on the plan's title opens the plan's tab, Fix x\.js, in front, and brings it to the front again when the conversation's group is made active a moment later",/);
+  assert.match(src, /check\(!!tab && tab\[0\]\.label === 'Fix x\.js', "a click on the plan's title opens the plan's tab, Fix x\.js, in front, and the tab is back in front after the conversation's group is made active a moment later",/);
   const run = src.slice(src.indexOf('async function run('));
   const click = run.indexOf("await chat.click('#log .plan-row .plan-link'");
   const back = run.indexOf('const back = await groupBack(t, chat, convTab);');
@@ -108,9 +109,9 @@ test('the plan\'s tab is checked once it is in front again after the conversatio
   assert.ok(run.indexOf('const convTab = await call(FRONTS, uri)') < run.indexOf('await keyboardFound(t, chat, uri, '), 'what comes to the front is read from before keyboardFound');
 });
 
-/* The page and the window as groupBack drives them: the page holds the keyboard for `held` reads, then the plan's tab
-   has it; the tab bar has the conversation's tab `tab` in front of its group (none when null). The clicks of the pointer
-   are recorded with whether the page held the keyboard then, and the wait's bounds. */
+/* Stand-ins for the page and the window in groupBack: the page holds the keyboard for `held` reads, then the plan's tab
+   has it; the tab bar has the conversation's tab `tab` in front of its group (none when null). Each pointer click is
+   recorded with whether the page held the keyboard at that moment, and so are the bounds of each wait. */
 function backStandIns({ held = 3, tab = 'Codex' } = {}) {
   const st = { reads: 0 };
   const clicks = [];
@@ -133,11 +134,11 @@ function backStandIns({ held = 3, tab = 'Codex' } = {}) {
   return { t: { page, until }, chat, clicks, waits };
 }
 
-test("groupBack clicks the conversation's tab in front of its group once the plan's tab has taken the keyboard, read often, and clicks nothing when it never does", async () => {
+test("groupBack polls until the plan's tab has the keyboard, then clicks the conversation's tab in front of its group, and clicks nothing if the plan's tab never gets it", async () => {
   assert.equal(typeof STEP.groupBack, 'function', 'codex-own.js exports groupBack');
   const s = backStandIns({ held: 3 });
   assert.deepEqual(await STEP.groupBack(s.t, s.chat, 'Codex'), { taken: true, clicked: true });
-  assert.deepEqual(s.clicks, [{ x: 340, y: 55, pageHeld: false }], 'the middle of the tab, after the page gave up the keyboard');
+  assert.deepEqual(s.clicks, [{ x: 340, y: 55, pageHeld: false }], 'the middle of the tab, after the page lost the keyboard');
   assert.deepEqual(s.waits, [[5000, 10]], 'read every 10 ms, so that the click comes well within the time the host waits');
   const never = backStandIns({ held: 1000 });
   assert.deepEqual(await STEP.groupBack(never.t, never.chat, 'Codex'), { taken: false, clicked: false });
@@ -194,7 +195,7 @@ function groupsStandIns({ lag = 2, late = 0 } = {}) {
   return { t: { call, until }, chat, log, st };
 }
 
-test('keyboardFound clicks the page after the file beside it takes the keyboard, and returns when VS Code finds the keyboard in the page', async () => {
+test('keyboardFound clicks the page once the file beside it has the keyboard, and returns when VS Code registers the keyboard in the page', async () => {
   assert.equal(typeof STEP.keyboardFound, 'function', 'codex-own.js exports keyboardFound');
   const g = groupsStandIns({ lag: 3 });
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ownkey-')), 'beside.txt');
@@ -206,7 +207,7 @@ test('keyboardFound clicks the page after the file beside it takes the keyboard,
   assert.equal(fs.readFileSync(file, 'utf8'), '');
 });
 
-test('keyboardFound gives the file the keyboard again when VS Code reports the page\'s earlier keyboard late, and only then clicks', async () => {
+test('keyboardFound gives the file the keyboard again when VS Code belatedly reports the keyboard the page held before, and only then clicks', async () => {
   const g = groupsStandIns({ lag: 2, late: 1 });
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ownkey-')), 'beside.txt');
   const r = await STEP.keyboardFound(g.t, g.chat, 'agenttowerchat-session:/x', file);
@@ -228,6 +229,6 @@ test('the step clicks the plan\'s title only after keyboardFound, and checks its
   const found = run.indexOf('await keyboardFound(t, chat, uri, ');
   const click = run.indexOf("await chat.click('#log .plan-row .plan-link'");
   assert.ok(found > 0 && click > found, 'keyboardFound comes before the click on the plan\'s title');
-  assert.match(run.slice(found, click), /check\(keys\.found, "VS Code has found the keyboard in the conversation's page before the plan's title is clicked", keys\);/);
+  assert.match(run.slice(found, click), /check\(keys\.found, "VS Code has noticed the focus in the conversation's page before the plan's title is clicked", keys\);/);
   assert.equal(run.slice(found, click).split('await ').length - 1, 1, 'nothing else is awaited between keyboardFound and the click');
 });
