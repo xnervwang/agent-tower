@@ -2422,6 +2422,29 @@
         "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary')"
       },
       {
+        "command": "agentTower.chat.newConversationFromPage",
+        "args": {
+          "where": "tab",
+          "setsPreferredLocation": true
+        },
+        "key": "cmd+shift+escape",
+        "mac": "cmd+shift+escape",
+        "linux": "ctrl+shift+escape",
+        "win": "shift+alt+y",
+        "when": "isWorkspaceTrusted && (activeCustomEditorId == 'agentTower.chat.chat' || !agentTower.chat.otherChatLast)"
+      },
+      {
+        "command": "runCommands",
+        "args": {
+          "commands": [{ "command": "agentTower.chat.newConversationFromPage", "args": { "where": "tab", "setsPreferredLocation": true } }]
+        },
+        "key": "cmd+shift+escape",
+        "mac": "cmd+shift+escape",
+        "linux": "ctrl+shift+escape",
+        "win": "shift+alt+y",
+        "when": "isWorkspaceTrusted && !agentTower.chat.otherChatLast && terminalFocus && !isMac"
+      },
+      {
         "command": "agentTower.chat.focusInput",
         "args": "editor",
         "key": "cmd+escape",
@@ -2495,29 +2518,6 @@
         "key": "alt+k",
         "mac": "alt+k",
         "when": "isWorkspaceTrusted && editorTextFocus && !agentTower.chat.otherChatLast"
-      },
-      {
-        "command": "agentTower.chat.newConversationFromPage",
-        "args": {
-          "where": "tab",
-          "setsPreferredLocation": true
-        },
-        "key": "cmd+shift+escape",
-        "mac": "cmd+shift+escape",
-        "linux": "ctrl+shift+escape",
-        "win": "shift+alt+y",
-        "when": "isWorkspaceTrusted && (activeCustomEditorId == 'agentTower.chat.chat' || !agentTower.chat.otherChatLast)"
-      },
-      {
-        "command": "runCommands",
-        "args": {
-          "commands": [{ "command": "agentTower.chat.newConversationFromPage", "args": { "where": "tab", "setsPreferredLocation": true } }]
-        },
-        "key": "cmd+shift+escape",
-        "mac": "cmd+shift+escape",
-        "linux": "ctrl+shift+escape",
-        "win": "shift+alt+y",
-        "when": "isWorkspaceTrusted && !agentTower.chat.otherChatLast && terminalFocus && !isMac"
       }
     ],
     "customEditors": [
