@@ -23,19 +23,20 @@
  * between them with the model holding its answer; `again`, one command allowed with Enter, then Enter pressed once
  * more as soon as the keyboard is back in the box, the model still holding its answer, and what came of it read: the
  * box's words kept or gone, and whether they reached the model as a message of their own once the turn was over;
- * `escape-again`, one command declined with Esc, then Esc pressed once more as soon as the keyboard is back in the box,
- * the model still holding its answer; `escape-twice`, one command, Esc pressed twice in one go, the second before the
- * page has had a moment of its own to give the keyboard back; `escape-thrice`, as escape-again with the Esc after the
- * decline pressed twice in one go. For those three, what came of the second Esc (and the third) is read: where it
- * landed (as it went down and as it came up), whether a stop button shows "Esc", armed for a second press (looked for
- * within one and a half seconds of the two it is armed for; only read, as Codex's own page shows no stop button while
- * words are in the box, its arming showing only in what a further Esc does), whether the turn was stopped (the codex
- * program then drops the request the model stand-in holds; waited for three seconds) or went on to its end once the
- * model answered, where the keyboard is, what the box holds and where its caret is, and whether a card or a notice came
- * (an approval, an element with the role of a dialog, a menu, a list, a tooltip or an alert, and the lines of text new
- * in the page). And `escape-typing`, Esc pressed twice in one go while the turn waits for the model with the words
- * typed in the box, before any approval, the same read of what came of it; when the turn goes on, its command is
- * allowed with Enter.
+ * `escape-again`, one command declined with Esc, then Esc pressed once more as soon as the keyboard is back in the box
+ * and the page shows the decline (within five seconds; on Agent Tower's page the host has then said the request is
+ * over), the model still holding its answer; `escape-twice`, one command, Esc pressed twice in one go, the second
+ * before the page has had a moment of its own to give the keyboard back; `escape-thrice`, as escape-again with the Esc
+ * after the decline pressed twice in one go. For those three, what came of the second Esc (and the third) is read:
+ * where it landed (as it went down and as it came up), whether a stop button shows "Esc", armed for a second press
+ * (looked for within one and a half seconds of the two it is armed for; only read, as Codex's own page shows no stop
+ * button while words are in the box, its arming showing only in what a further Esc does), whether the turn was stopped
+ * (the codex program then drops the request the model stand-in holds; waited for three seconds) or went on to its end
+ * once the model answered, where the keyboard is, what the box holds and where its caret is, and whether a card or a
+ * notice came (an approval, an element with the role of a dialog, a menu, a list, a tooltip or an alert, and the lines
+ * of text new in the page). And `escape-typing`, Esc pressed twice in one go while the turn waits for the model with
+ * the words typed in the box, before any approval, the same read of what came of it; when the turn goes on, its command
+ * is allowed with Enter.
  * Each page is also read the moment the key that answers an approval has been handled (armAnswerRead): in the same
  * task as the answer, so before anything the host sends about the request, its end among it, can come in.
  * Agent Tower's suggestion of Approve for me, which would take the box's place after the third approval allowed by
@@ -235,7 +236,8 @@ function escMarkOf() {
   }
   return null;
 }
-/* The page's text, and the lines of `now` that `was` did not have, each once. */
+/* The page's text, and the lines of `now` that `was` did not have, each once; how many times the page says declined. */
+const declinedIn = (f) => f.evaluate(() => ((document.body ? document.body.innerText : '').match(/declined/gi) || []).length).catch(() => 0);
 const pageText = (f) => f.evaluate(() => (document.body ? document.body.innerText : '')).catch(() => '');
 const newLines = (was, now) => {
   const old = new Set(String(was).split('\n').map((x) => x.trim()));
@@ -402,6 +404,7 @@ async function turn(t, { f, read, side, r, asked, snap }) {
     const cutWas = model.dropped();
     model.hold();
     let was = r.escAgain === 'together' ? await pageText(f) : '';
+    const declinedWas = r.escAgain === 'after' ? await declinedIn(f) : 0;
     one.armed = await armAnswerRead(f, side, key, r.escAgain === 'together' ? 2 : 1);
     await page.keyboard.press(key);
     if (r.escAgain === 'together') await page.keyboard.press(key);
@@ -413,12 +416,13 @@ async function turn(t, { f, read, side, r, asked, snap }) {
     if (r.key === 'allow') await snap(side, 'enter', `${PAGES[side]} with the short conversation, after Enter was pressed with the approval of "${COMMAND}" waiting and "${TYPED}" typed, the model holding its next answer: the approval answered, the turn going on, the message box back with the words or not yet.`);
     else if (r.key === 'escape') await snap(side, 'escape', `${PAGES[side]} with the short conversation, after Esc was pressed with the approval of "${r.commands[k]}" waiting and "${TYPED}" typed, the model holding its next answer: the approval declined or the turn stopped, the message box back with the words or not yet.`);
     else if (r.key === 'chain' && k === 0) await snap(side, 'between', `${PAGES[side]} with the short conversation, between the two approvals of one turn: the first, of "${r.commands[0]}", allowed with Enter and the model holding its next answer, which asks for "${r.commands[1]}"; the message box back with the words "${TYPED}" or not.`);
-    /* Esc once more as soon as the keyboard is back in the box (escape-again), the model still holding its answer, or
-       the second of the two pressed in one go (escape-twice); then what came of it: the stop button it armed, looked
-       for within one and a half seconds (it is armed for two) and pictured then, whether the codex program dropped
-       the request the model stand-in holds, as it does when the turn is stopped, waited for three seconds, and the
-       page then, with the lines of text new in it. */
+    /* Esc once more (twice on escape-thrice) as soon as the keyboard is back in the box and the page shows the
+       decline, the model still holding its answer, or the second of the two pressed in one go (escape-twice); then
+       what came of it: a stop button showing "Esc", looked for within one and a half seconds (it is armed for two)
+       and pictured then, whether the codex program dropped the request the model stand-in holds, as it does when the
+       turn is stopped, waited for three seconds, and the page then, with the lines of text new in it. */
     if (r.escAgain === 'after' && one.heard) {
+      one.declinedShown = !!(await until(async () => ((await declinedIn(f)) > declinedWas ? true : null), 5000));
       await until(async () => { const x = await read(); return x.inBox ? x : null; }, 3000);
       one.escAt = await read(true);
       was = await pageText(f);
