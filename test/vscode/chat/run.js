@@ -5475,6 +5475,11 @@ async function main() {
        one conversation staying closed in another of the account, and the offer to ask the admin, on the stand-in
        claude program (lib/claude-limit-words.js). */
     if (!real && step('claude-limit-words')) await require('./lib/claude-limit-words').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The usage meter of Claude Code's session list in the Claude Code block of Account & usage: a bar for each of the
+       plan's windows, the ones near or at their limit shown while the section is folded, in a Claude Code page's
+       colours, and View details and the section's head from there, on the stand-in claude program
+       (lib/claude-list-usage.js). */
+    if (!real && step('claude-list-usage')) await require('./lib/claude-list-usage').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The web address in a turn's error is a link on an OpenCode, a Claude Code and a Codex page, on the stand-in programs
        (lib/error-links.js). */
     if (!real && step('error-links')) await require('./lib/error-links').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });

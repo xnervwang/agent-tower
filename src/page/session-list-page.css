@@ -7,8 +7,9 @@
    band of the theme's section header colour with a line above and below, to set the sections apart at a glance. Colours
    come from VS Code theme variables, except the four status dots, which keep fixed colours so that they look the same
    in every theme, and the blue of a conversation open in this window (--sl-here): one shade for each kind of theme.
-   The row in front is tinted with it, so it stands out from the grey section bands. The rows' own styles are in
-   session-row.css, which the page loads after this one. */
+   The row in front is tinted with it, so it stands out from the grey section bands. A usage bar its agent grades has a
+   Claude Code page's colours (.sl-bar[data-level]). The rows' own styles are in session-row.css, which the page loads
+   after this one. */
 html, body { margin: 0; padding: 0; height: 100%; }
 /* VS Code's style for a webview gives html a scrollbar-color, and with one set Chromium draws its own scroll bar,
    arrows and all, instead of the thin bar of that style's ::-webkit-scrollbar rules. */
@@ -160,6 +161,33 @@ svg.sl-icon { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: cur
 .sl-fill { height: 100%; background: var(--vscode-progressBar-background); }
 .sl-fill.sl-high { background: #d97757; }
 .sl-reset { margin-left: 22px; text-align: right; font-size: .8em; opacity: .7; font-variant-numeric: tabular-nums; }
+/* A bar its source grades itself (`level`), as Claude Code grades its usage meter: from the program's warning share in
+   the warning colour of a Claude Code page, at the limit in its error colour, the share in bold and in that colour's
+   ink, as the panel's new look draws them (chat/media/command-odd.css, claude-look.css, claude-error-ink.css). */
+.sl-bar[data-level] .sl-kv-v { font-weight: 600; color: var(--sl-meter-ink); }
+.sl-bar[data-level] .sl-fill { background: var(--sl-meter-bar); }
+.sl-bar[data-level] {
+  --sl-meter-error: oklch(from var(--vscode-errorForeground) max(l, .5 * round(up, .07 - c, 1)) max(c, .17 * round(up, .07 - c, 1)) calc(h + (25 - h) * round(up, .07 - c, 1)));
+}
+body.vscode-dark .sl-bar[data-level] {
+  --sl-meter-error: oklch(from var(--vscode-errorForeground) l max(c, .17) max(h - max(0, h - 20) * clamp(round(up, .07 - c, 1), 61 - h, 1), 17 * round(up, .07 - c, 1)) / 1);
+}
+body.vscode-high-contrast:not(.vscode-high-contrast-light) .sl-bar[data-level] {
+  --sl-meter-error: oklch(from var(--vscode-errorForeground) calc(l + .01) max(c, .17) max(h - max(0, h - 20) * clamp(round(up, .07 - c, 1), 61 - h, 1), 17 * round(up, .07 - c, 1)) / 1);
+}
+.sl-bar[data-level="high"] { --sl-meter-bar: #e5a54b; --sl-meter-ink: #e5a54b; }
+body.vscode-light .sl-bar[data-level="high"], body.vscode-high-contrast-light .sl-bar[data-level="high"] { --sl-meter-bar: oklch(from #e5a54b .56 .13 h); --sl-meter-ink: #a87a00; }
+body.vscode-high-contrast-light .sl-bar[data-level="high"] { --sl-meter-ink: #8a6408; }
+body.vscode-high-contrast:not(.vscode-high-contrast-light) .sl-bar[data-level="high"] { --sl-meter-ink: #e1c08d; }
+.sl-bar[data-level="full"] { --sl-meter-bar: oklch(from var(--sl-meter-error) clamp(.7, l, .78) max(c, .14) h / 1); --sl-meter-ink: oklch(from var(--sl-meter-error) clamp(.76, l, .82) max(c, .12) h / 1); }
+body.vscode-dark .sl-bar[data-level="full"] { --sl-meter-bar: oklch(from var(--sl-meter-error) clamp(.65, l, .68) max(c, .19) h / 1); --sl-meter-ink: oklch(from var(--sl-meter-error) clamp(.74, l, .78) min(c, .16) h / 1); }
+body.vscode-light .sl-bar[data-level="full"], body.vscode-high-contrast-light .sl-bar[data-level="full"] { --sl-meter-bar: oklab(from var(--sl-meter-error) min(l, .55) a b / 1); --sl-meter-ink: oklab(from var(--sl-meter-error) min(l, .47) a b / 1); }
+/* Folded, Account & usage still shows the bars near or at their limit, under the section's head, as Claude Code's
+   session list opens its usage meter by itself for one and shows only those bars while it is folded: the head of the
+   agent they are of, with its links, and those bars, the rest of the section staying folded. */
+.sl-section.sl-near:not(.sl-open) > .sl-accounts { display: flex; flex-direction: column; gap: 10px; padding: 6px 12px 10px; }
+.sl-section.sl-near:not(.sl-open) .sl-acct:not(.sl-acct-near) { display: none; }
+.sl-section.sl-near:not(.sl-open) .sl-acct-near > :not(.sl-acct-head):not(.sl-bar[data-level]) { display: none; }
 
 .sl-drag {
   position: fixed; top: -1000px; left: 0; max-width: 240px; padding: 2px 8px; border-radius: 6px; pointer-events: none; white-space: nowrap; overflow: hidden;

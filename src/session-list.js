@@ -95,6 +95,9 @@ const agentRank = (id) => { const i = NEW_ORDER.indexOf(id); return i < 0 ? NEW_
 const byAgent = (list) => list.map((x, i) => [x, i]).sort((a, b) => agentRank(a[0].id) - agentRank(b[0].id) || a[1] - b[1]).map(([x]) => x);
 /* Sources whose conversations the chat pages can also open. */
 const CHAT_SOURCES = ['claude-code', 'codex'];
+/* The levels a source may grade an Account & usage bar at (docs/protocol.md): below its warning, from it, and at its
+   limit. */
+const BAR_LEVELS = Object.freeze(['normal', 'high', 'full']);
 /* Account & usage links whose dialog the list draws in place: the link's command, and the one that gives the dialog's
    figures (chat/src/host/claude-account.js). */
 const IN_PLACE = Object.freeze({ 'agentTower.chat.openClaudeAccountUsage': 'agentTower.chat.claudeAccountUsageView' });
@@ -1875,8 +1878,10 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const rowsOf = (v) => (Array.isArray(v) ? v : []).slice(0, 12).map((r) => ({ label: str(sources.get(r, 'label'), 60), value: str(String(sources.get(r, 'value') ?? ''), 120), tooltip: str(sources.get(r, 'tooltip'), ROW_TIP_MAX) })).filter((r) => r.label);
     return {
       rows: rowsOf(sources.get(info, 'rows')),
-      bars: (Array.isArray(sources.get(info, 'bars')) ? sources.get(info, 'bars') : []).slice(0, 4).map((b) => ({ label: str(sources.get(b, 'label'), 60),
-        percent: Math.max(0, Math.min(100, Number(sources.get(b, 'percent')) || 0)), resetsAt: moment(sources.get(b, 'resetsAt')), tooltip: str(sources.get(b, 'tooltip'), 300) })).filter((b) => b.label),
+      bars: (Array.isArray(sources.get(info, 'bars')) ? sources.get(info, 'bars') : []).slice(0, 4).map((b) => Object.assign({ label: str(sources.get(b, 'label'), 60),
+        percent: Math.max(0, Math.min(100, Number(sources.get(b, 'percent')) || 0)), resetsAt: moment(sources.get(b, 'resetsAt')), tooltip: str(sources.get(b, 'tooltip'), 300) },
+        /* A bar its source grades itself, as Claude Code grades its usage meter: kept only for a level the page draws. */
+        BAR_LEVELS.includes(sources.get(b, 'level')) ? { level: sources.get(b, 'level') } : {})).filter((b) => b.label),
       links: (Array.isArray(sources.get(info, 'links')) ? sources.get(info, 'links') : []).slice(0, 3).map((l, i) => ({ i, label: str(sources.get(l, 'label'), 60) })).filter((l) => l.label),
       conversation: sources.get(info, 'conversation') ? { title: str(sources.get(sources.get(info, 'conversation'), 'title'), 120), rows: rowsOf(sources.get(sources.get(info, 'conversation'), 'rows')) } : null,
     };
