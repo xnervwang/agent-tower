@@ -106,6 +106,8 @@ const NEEDS = {
   't1-menu-picks': [],
   't1-menu-account': [],
   't1-menu-session': [],
+  'opencode-terminal': [],
+  'cx-terminal': [],
   't1-menu-mcp': [],
   'cards-mode': [],
   'cards-file': [],

@@ -695,6 +695,8 @@ function eventsBefore(s, messageId) {
 /* opts.spawn is there in the conversation host (src/engines/opencode/index.js gives it the host's runners). */
 function createOpenCode(opts = {}) {
   const inHost = typeof (opts && opts.spawn) === 'function';
+  /* The program agentTower.chat.opencode.path names, as the extension starts it and restart() changes it. */
+  let binaryPath = opts && typeof opts.binaryPath === 'string' ? opts.binaryPath : '';
   const file = path.join(chatHome(), 'fake-backend.json');
   const read = () => { try { return JSON.parse(retried(() => fs.readFileSync(file, 'utf8'))); } catch (_) { return { sessions: {} }; } };
   const write = (db) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(`${file}.tmp`, JSON.stringify(db)); retried(() => fs.renameSync(`${file}.tmp`, file)); };
@@ -1023,8 +1025,9 @@ function createOpenCode(opts = {}) {
   };
 
   return {
-    /* Reports an OpenCode 2, so the extension does not say the work plan needs a newer one. */
-    detect: () => ({ path: '/fake/opencode', version: { major: 2, minor: 0, patch: 0, text: '2.0.0-fake' }, line: 2 }),
+    /* Reports an OpenCode 2, so the extension does not say the work plan needs a newer one; at the path the settings name,
+       as OpenCode is found, else at one of its own. */
+    detect: () => ({ path: binaryPath || '/fake/opencode', version: { major: 2, minor: 0, patch: 0, text: '2.0.0-fake' }, line: 2 }),
     listSessions: async () => Object.values(read().sessions).filter((s) => !s.parent).map(row).sort((a, b) => b.lastActiveAt - a.lastActiveAt),
     isChild: (id) => !!(read().sessions[id] || {}).parent,
     /* In a window: where a session the conversation host's program still holds is open, else ''. */
@@ -1153,7 +1156,7 @@ function createOpenCode(opts = {}) {
     listModels: () => MODELS,
     defaultModel: () => MODELS[0],
     bedrockStatus: () => ({ state: 'notListed', models: 0, opencodeMajor: 1, help: 'The fake backend has no Bedrock.' }),
-    restart: async () => {},
+    restart: async (o) => { if (o && typeof o.binaryPath === 'string') binaryPath = o.binaryPath; },
     async dispose() { for (const c of [...live.values()]) c.dispose(); listeners.clear(); },
   };
 }

@@ -136,6 +136,7 @@ In the **Command Palette**, each command title starts with `Agent Tower: `.
 | **Test OpenCode Connection** | Reports how many models OpenCode lists, and how many of them are on Amazon Bedrock |
 | **Download OpenCode 2.4.1** | Downloads OpenCode 2.4.1 from OpenCode's GitHub releases |
 | **Set Amazon Bedrock API Key**, **Clear Amazon Bedrock API Key** | Stores a Bedrock API key for OpenCode in VS Code's secret storage, or removes it |
+| **Open a New opencode Session in Terminal** (also **Open new opencode session in Terminal** in a conversation's `/` menu, and `/terminal`) | Starts a new `opencode` session in a terminal named `opencode` beside the editor, as OpenCode's own extension does. From a conversation it starts in the conversation's folder. It is a session of its own, not this conversation. It runs the OpenCode of `agentTower.chat.opencode.path` with the variables of `agentTower.chat.opencode.environment` and the Bedrock settings. OpenCode 2 gets `--standalone`, so the session has its own server, which has those variables and stops with it. The terminal closes when `opencode` exits with code 0 |
 
 ## Limits
 

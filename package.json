@@ -554,6 +554,16 @@
         "category": "Agent Tower"
       },
       {
+        "command": "agentTower.chat.openOpenCodeInTerminal",
+        "title": "Open a New opencode Session in Terminal",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.openCodexInTerminal",
+        "title": "Open a New Codex Session in Terminal",
+        "category": "Agent Tower"
+      },
+      {
         "command": "agentTower.chat.cycleCodexSpeed",
         "title": "Cycle Codex Speed",
         "category": "Agent Tower"
@@ -1275,6 +1285,14 @@
         },
         {
           "command": "agentTower.chat.openClaudeInTerminal",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.openOpenCodeInTerminal",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.openCodexInTerminal",
           "when": "isWorkspaceTrusted"
         },
         {
