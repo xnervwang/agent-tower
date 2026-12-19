@@ -354,7 +354,7 @@ test('answer() on a Codex page redraws its card as answered, which hides it when
   const j = PAGE.indexOf('  function answerApproval(entry, decision) {');
   assert.ok(j > 0);
   assert.match(PAGE.slice(j, PAGE.indexOf('\n  }\n', j)), /entry\.sent = true;[\s\S]*?api\.postMessage\(\{ type: 'question'[^\n]*\n\s*noteAsks\(true\);$/, 'an MCP tool\'s approval too');
-  assert.match(PAGE, /if \(CH && here === true\) \{ refocusBox\(\); return; \}\n\s*refocusTimer = setTimeout\(\(\) => \{\n\s*refocusTimer = 0;\n\s*refocusBox\(\);\n\s*\}, 100\);/,
+  assert.match(PAGE, /if \(CH && here === true\) \{ refocusBox\(\); return; \}\n\s*const from = document\.activeElement;\n\s*refocusTimer = setTimeout\(\(\) => \{\n\s*refocusTimer = 0;\n[^\n]*\n[^\n]*\n\s*refocusBox\(\);\n\s*\}, 100\);/,
     'at once on a Codex page, after 100 ms otherwise');
   /* fill: an answered request leaves no row once the host says so; on a Codex page one answered here goes at once when
      its call has a row. */
