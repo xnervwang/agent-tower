@@ -166,11 +166,11 @@ async function run(t) {
     const at = (title) => titles(pl).indexOf(title);
     check(at('Slash commands') >= 0 && at('Slash commands') < at('Customize') && JSON.stringify(namesIn(pl, 'Slash commands').slice(0, 2)) === JSON.stringify(['/plan', '/plugin'])
       && namesIn(pl, 'Customize').includes('Plugins'),
-    '"/pl": Slash commands with /plan and /plugin before Customize with Plugins, which the panel finds by its other name, Manage plugins', { sections: titles(pl), slash: namesIn(pl, 'Slash commands') });
+    '"/pl": Slash commands with /plan and /plugin before Customize with Plugins', { sections: titles(pl), slash: namesIn(pl, 'Slash commands') });
     const sign = await k.menuFor(f, '/sign', (x) => x.open && namesIn(x, 'Account').length > 0, 10000) || await f.evaluate(readMenu);
     const signRows = ((sign.sections || []).find((x) => x.title === 'Account') || { rows: [] }).rows;
     check(JSON.stringify(signRows.map((r) => r.name)) === JSON.stringify(['Sign out', 'Switch account', '/login', '/logout']) && signRows.every((r) => !r.note),
-      '"/sign": the Account section holds Sign out, Switch account, /login and /logout with no note beside them', signRows);
+      '"/sign": the Account section holds Sign out, Switch account, /login and /logout', signRows);
     await shot('claude-menu-rows-05-sign-dark', { features: ['claude-menu-rows'], part: EDITOR,
       expect: 'A Claude Code chat tab in Dark Modern with "/sign" in the box and the command menu open over it: the "Account" heading over four rows, "Sign out", "Switch account", "/login" and "/logout", with no grey words beside any of them. No red error card.' });
     const btw = await k.menuFor(f, '/btw', (x) => x.open && namesIn(x, 'Slash commands').includes('/btw'), 10000) || await f.evaluate(readMenu);
@@ -196,7 +196,7 @@ async function run(t) {
     await clearNotices();
     const sentOff = sentIn(log).length;
     const fbOff = await k.menuFor(f, '/feedback', (x) => x.open && (litRow(x) || {}).name === '/feedback', 10000);
-    check(!!fbOff, '"/feedback" lights /feedback then too', fbOff || await f.evaluate(readMenu));
+    check(!!fbOff, '"/feedback" still lights /feedback', fbOff || await f.evaluate(readMenu));
     await f.press('#input', 'Enter');
     const offTold = await until(async () => ((await notices(page)).some((n) => n.includes(OFF)) ? true : null), 10000, 200);
     check(!!offTold && sentIn(log).length === sentOff, '"/feedback" and Enter then says feedback is turned off, nothing sent to the program', { notices: await notices(page), sent: sentIn(log).slice(sentOff) });

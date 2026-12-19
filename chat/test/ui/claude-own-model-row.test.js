@@ -74,13 +74,13 @@ test('nothing is given back after the program restarts or exits, or for another 
   assert.equal(now({ heldBy: '52:2' }).kept, null, 'which forgets it');
   assert.equal(now({ heldBy: '' }).add, null, 'the program gone');
   assert.equal(now({ selection: 'claude/claude-mystery-9' }).add, null, 'another choice the list has no row for');
-  assert.equal(now({ selection: 'claude/claude-mystery-9' }).kept.row.id, X, 'which leaves the row remembered');
+  assert.equal(now({ selection: 'claude/claude-mystery-9' }).kept.row.id, X, 'the row stays remembered');
   assert.equal(now({ selection: 'claude/opus' }).kept.row.id, 'claude/opus', 'a listed choice is remembered in its place');
   assert.equal(now({ account: '{"a":2}' }).add, null, 'a list for another account');
   assert.equal(now({ account: '{"a":2}' }).kept.row.id, X, 'which does not forget it');
   assert.equal(now({}).add.row.id, X, 'the same run, choice and account: given back');
   assert.equal(own.keep(k, { offered: [...SECOND, row('sonnet46', 'S', { resolvedModel: 'claude-sonnet-4-6' })], selection: X, heldBy: '41:1', account: '{"a":1}' }).add, null,
-    'a list with a row of the model it runs has the choice already');
+    'a list that has a row running the same model already offers the choice');
 });
 
 /* The host's list for the page of a conversation of `engine`, its program giving `locked` as the models the account
@@ -101,7 +101,7 @@ test('the host gives the page\'s list the row of the choice after the models on 
   h.post();
   const m = h.sent[1].models;
   assert.deepEqual(ids(m), ['claude/default', 'claude/opus', 'claude/claude-opus-4-1', 'claude/opusplan', X, 'claude/fable'],
-    'after the models on offer (the page lists aliases after it, as the panel), before the locked ones');
+    'after the models on offer and before the locked ones; the page puts aliases after it, as the panel does');
   const x = m.find((r) => r.id === X);
   assert.deepEqual([x.name, x.description, x.resolvedModel, !!x.overflow, !!x.unavailable], ['Sonnet 4.6', 'Sonnet 4.6 \u00b7 Legacy', 'claude-sonnet-4-6', true, false]);
   assert.equal('listedFor' in x, false, 'the account stays in the host');
@@ -151,7 +151,7 @@ test('the host resolves the choice with that row, passes on a pick of it, and ke
   h.self.conversation.setModel = async (m) => { asked.push(m.id); if (fail) throw new Error('refused'); };
   ChatPanel.prototype.onMessage.call(h.self, { type: 'setModel', id: X });
   await new Promise((r) => setTimeout(r, 0));
-  assert.deepEqual(asked, [X], 'a pick of it is passed on as any other');
+  assert.deepEqual(asked, [X], 'the pick reaches the conversation\'s setModel');
   const before = h.self.claudeOwnRow;
   fail = true;
   h.self.conversation.modelSelection = () => 'claude/opus';

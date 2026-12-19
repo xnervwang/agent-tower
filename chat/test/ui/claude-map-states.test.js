@@ -6,8 +6,8 @@
 /*
  * A Claude Code conversation's states as the Claude Code panel draws them (media/claude-map-states.js and its sheet):
  * the pill's hover once nothing runs, the dot of the conversation's own row, and the rules for a slash command's name
- * in a message, for the compaction line and the plan bar under the pointer, for the map's running marks and for the
- * red of a wait for you on the pill and in the map.
+ * in a message, for the compaction line and the plan bar under the pointer, for the map's running marks, and for the
+ * red the pill and the map show while the conversation waits for you.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -31,7 +31,7 @@ test('the pill says no agent works once nothing of the map runs', () => {
   assert.equal(S.idleTip(null), 'No agents are working · Click to open the agent map');
 });
 
-test('the conversation row is drawn as its tab: red while it waits, working while its turn runs, a ring only once the turn has ended', () => {
+test('the conversation row takes its tab\'s dot, and a ring only once the turn has ended', () => {
   assert.equal(S.meDot({ dot: 'working' }, []), 'working');
   assert.equal(S.meDot({ dot: 'waiting' }, [{ ended: true }]), 'waiting');
   assert.equal(S.meDot({ dot: 'waiting' }, [{ dot: 'working' }]), 'waiting');
