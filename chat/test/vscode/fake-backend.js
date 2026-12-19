@@ -39,7 +39,8 @@
  * Code's engine does (the totals, the modes commit can take, a link listed as skipped): the files go back when the
  * rewind is committed, in the mode commit names, and the conversation then gets the engine's codeRewind line. A file
  * written with `backupFailed` is neither listed nor put back, and counted as the engine's skippedForFailedBackup. It can
- * also fork from before a message, with the files or without.
+ * also fork from before a message, with the files or without. With DEMO, a session's sessionChanges() gives the files its
+ * turns wrote, as the real backend does (changesOf).
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -686,6 +687,35 @@ function failedBackups(s, messageId) {
   return new Set((s.writes || []).filter((w) => later.has(w.msg) && w.backupFailed).map((w) => w.file)).size;
 }
 
+/* A whole-file unified patch of `rel` from `before` to `after` (null for a file that is not there), as OpenCode 2's
+   session.diff gives one without context: every line of the old text removed, every line of the new one added. */
+function wholePatch(rel, before, after) {
+  const lines = (t) => (t ? t.replace(/\n$/, '').split('\n') : []);
+  const a = lines(before);
+  const b = lines(after);
+  const bare = (t) => (t && !t.endsWith('\n') ? ['\\ No newline at end of file'] : []);
+  return [`diff --git a/${rel} b/${rel}`, `--- ${before === null ? '/dev/null' : `a/${rel}`}`, `+++ ${after === null ? '/dev/null' : `b/${rel}`}`,
+    `@@ -${a.length ? 1 : 0},${a.length} +${b.length ? 1 : 0},${b.length} @@`, ...a.map((l) => `-${l}`), ...bare(before), ...b.map((l) => `+${l}`), ...bare(after), ''].join('\n');
+}
+/* What session `s` changed, as the real backend's sessionChanges() gives it (src/opencode/index.js): each file it wrote,
+   from its text before the first write to its text now. With AGENT_TOWER_CHAT_FAKE_SNAPSHOTS=off, as OpenCode with its
+   snapshot setting false: no files, and no snapshots. */
+function changesOf(s) {
+  if (process.env.AGENT_TOWER_CHAT_FAKE_SNAPSHOTS === 'off') return { files: [], root: s.cwd, repository: true, snapshots: false };
+  const first = new Map();
+  for (const w of s.writes || []) if (!first.has(w.file)) first.set(w.file, w.before);
+  const files = [];
+  for (const [file, before] of first) {
+    const after = readText(file);
+    if (after === before) continue;
+    const rel = path.relative(s.cwd, file).split(path.sep).join('/');
+    const patch = wholePatch(rel, before, after);
+    const count = (t) => (t ? t.replace(/\n$/, '').split('\n').length : 0);
+    files.push({ file: rel, status: before === null ? 'added' : after === null ? 'deleted' : 'modified', additions: count(after), deletions: count(before), patch });
+  }
+  return { files, root: s.cwd, repository: true, snapshots: true };
+}
+
 /* The events of `s` before the turn of its user message `messageId`. */
 function eventsBefore(s, messageId) {
   const at = s.events.findIndex((e) => e.type === 'userMessage' && e.messageId === messageId);
@@ -957,6 +987,14 @@ function createOpenCode(opts = {}) {
         options: () => Object.entries(OPTION_VALUES).map(([id, o]) => ({ id, name: o.name, value: picked[id], values: o.values })),
         /* OpenCode answers a change with the options as they are now. */
         setOption: (id, value) => { if (OPTION_VALUES[id]) { picked[id] = value; c.emit({ type: 'options', options: c.options() }); } },
+        /* The conversation's changes, as OpenCode 2 gives them (changesOf). */
+        showsChanges: () => true,
+        sessionChanges: async () => {
+          /* How often the changes were read, for a window test that checks nothing reads them between clicks. */
+          const n = globalThis.__agentTowerChatFakeChanges || (globalThis.__agentTowerChatFakeChanges = { count: 0 });
+          n.count++;
+          return changesOf(read().sessions[saved.id] || saved);
+        },
       });
     }
     /* A stop ends a call's wait in the foreground, as it ends any other wait of the turn. */

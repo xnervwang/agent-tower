@@ -66,6 +66,7 @@ const { isTowerTurn } = require('./tower-turns');
 const { stopSession } = require('../host/agent-stop');
 const turnPages = require('../host/turn-pages');
 const compactionPoints = require('./compaction-point');
+const sessionChanges = require('./session-changes');
 
 const PROTOCOL_VERSION = 1;
 /* The checkpoint's format (adopt()), and how far past the last request id it saw a host that takes OpenCode on numbers
@@ -1707,8 +1708,47 @@ function createOpenCode(opts = {}) {
         for (let waited = 0; c.status === 'running' && waited < STOP_WAIT_MS; waited += 100) await new Promise((r) => setTimeout(r, 100));
         return c.status === 'running' ? { ok: false, said: 'OpenCode answered, but it still runs.' } : { ok: true, said: '' };
       },
-      remoteCalls: ['stopSubagent'],
-      remoteFields: ['stopsSubagents', 'programVersion'],
+      /* Whether this OpenCode can give the conversation's changes (sessionChanges()): OpenCode 2 from
+         session-changes.js FIRST on; false when none is found. */
+      showsChanges() {
+        try { return sessionChanges.gives(foundNow().version); } catch (_) { return false; }
+      },
+      /*
+       * What the conversation changed in its folder from its first turn to its last, as OpenCode's snapshots of the
+       * folder have it (session-changes.js): `opencode api session.diff` in a private server, from its first user
+       * message to its last, which come from OpenCode's database (or its export, where that cannot be read). Resolves
+       * { files: [{ file, status, additions, deletions, patch }], root, repository, snapshots }: `file` relative to
+       * `root`, the Git repository the folder is in (the folder itself when it is in none, `repository` false);
+       * `snapshots` whether any reply has a snapshot, null when not known. A turn that runs counts up to its last
+       * finished step.
+       */
+      async sessionChanges() {
+        const found = foundNow();
+        if (!sessionChanges.gives(found.version)) throw new server.OpenCodeError('unsupported', `Showing a conversation's changes needs OpenCode ${sessionChanges.FIRST.text} or later.`);
+        const where = sessionChanges.repositoryOf(h.cwd);
+        const out = { files: [], root: where.root, repository: where.repository, snapshots: null };
+        let turns = null;
+        try { turns = sessionChanges.turnsOf(await databaseFile(), id, { open: opts.openDatabase }); } catch (e) { log(`reading the turns of ${id} from OpenCode's database failed: ${(e && e.message) || e}`); }
+        let first = turns ? turns.first : '';
+        let last = turns ? turns.last : '';
+        if (turns) out.snapshots = turns.snapshots;
+        else {
+          const look = times.lookupOf(await exportOf(found, id));
+          const users = look && Array.isArray(look.users) ? look.users.filter((u) => u && typeof u.id === 'string' && u.id) : [];
+          first = users.length ? users[0].id : '';
+          last = users.length ? users[users.length - 1].id : '';
+        }
+        if (!first) return out;
+        const r = await runSub(found, ['api', 'session.diff', '--param', `sessionID=${id}`, '--param', `from=${first}`, '--param', `to=${last || first}`], 'changesFailed',
+          { timeout: 60000, maxBuffer: EXPORT_BUFFER });
+        let v;
+        try { v = JSON.parse(r.stdout); } catch (_) { throw new server.OpenCodeError('changesFailed', 'OpenCode\'s list of the conversation\'s changes could not be read.'); }
+        if (!v || !Array.isArray(v.data)) throw new server.OpenCodeError('changesFailed', (v && typeof v.message === 'string' && v.message) || 'OpenCode did not list the conversation\'s changes.');
+        out.files = sessionChanges.filesOf(v);
+        return out;
+      },
+      remoteCalls: ['stopSubagent', 'sessionChanges'],
+      remoteFields: ['stopsSubagents', 'programVersion', 'showsChanges'],
       /* Loads the conversation again from OpenCode (after a rewind) and resolves with its history, as history() gives
          it. Refused while a turn runs. */
       async reload() {

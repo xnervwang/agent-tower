@@ -1205,6 +1205,10 @@ function start(context, log, gate, channel, core) {
     /* Its Claude in Chrome beside them: /chrome, the dialog's data and changes, and the offer to install the extension
        (src/host/claude-chrome.js). */
     if (clExtras) require('./src/host/claude-chrome').addChrome(clExtras, { vscode, conversation: conv, post: (m) => chat.post(m), log, memo });
+    /* An OpenCode page's Review changes, read only when the user opens them (src/host/opencode-changes.js). */
+    const ocChanges = (conv.engine || 'opencode') === 'opencode' ? require('./src/host/opencode-changes').createOpenCodeChanges({ vscode, conversation: conv, id: entry.id,
+      post: (m) => chat.post(m), title: () => chat.state.title, hasTurns: () => chat.hasRows(), log }) : null;
+    if (ocChanges) panel.onDidDispose(() => ocChanges.dispose());
     /* An OpenCode page's Recent models: the model and effort picked on it, kept for every OpenCode conversation. */
     const ocRecent = (conv.engine || 'opencode') === 'opencode' ? createRecentPicks({ memo, conversation: conv, post: (m) => chat.post(m), log }) : null;
     /* What the page is given once it is made (adopt or replay, below): another page's view of the conversation, else its
@@ -1391,6 +1395,7 @@ function start(context, log, gate, channel, core) {
       claudeExtras: clExtras || undefined,
       /* What Up goes through after the conversation's own messages on a Claude Code or OpenCode page. */
       promptHistory: ['claude', 'opencode'].includes(conv.engine || 'opencode') ? () => recall.list(conv.engine || 'opencode', conv.cwd) : undefined,
+      ocChanges: ocChanges || undefined,
       recentPicks: ocRecent || undefined,
       sessionExport: ocExport || undefined,
       detached: codex ? codex.detached : detaching.supported() ? () => detachedOf(entry.id) : undefined,
