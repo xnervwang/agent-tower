@@ -1738,10 +1738,11 @@ const PROBES = {
     P.note('subagent row opened', { opened, shown: await P.waitText(M.sub, 10000) });
     await P.settle();
     for (const width of [300, 520]) {
-      const side = await I.sideWidth(P.t, width);
+      /* The side bar's width as dragged; a note's own `side` names the page. */
+      const bar = await I.sideWidth(P.t, width);
       await sleep(600);
       await P.settle();
-      P.note(`w${width} room`, { side, ...(await P.frame.evaluate(replyRoom, Object.values(M)).catch((e) => ({ error: e.message }))) });
+      P.note(`w${width} room`, { bar, ...(await P.frame.evaluate(replyRoom, Object.values(M)).catch((e) => ({ error: e.message }))) });
       for (const [label, mark] of [['plain', M.one], ['call', M.lead], ['think', M.thought], ['sub', M.sub]]) {
         await P.scrollTo(mark);
         await P.t.page.mouse.move(2, 2);
