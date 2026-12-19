@@ -1,11 +1,20 @@
 # Changelog
 
+## 1.4.1 - 2026-12-19
+
+### Fixes
+
+- On the Codex page, adding a line with `Shift+Enter` or removing one with `Backspace` was slow in long conversations: when the message box changed height, the page rewrote a whole style sheet to keep its scrollbar track above the bottom bar, making the browser restyle the page. The Codex page now changes one attribute instead. In a 10,000-message conversation on a Linux test machine, `Shift+Enter` fell from about 220 ms to about 115 ms and `Backspace` from about 210 ms to about 100 ms; typing a character is unchanged.
+- On the **Sketch** canvas, drawing the canvas larger or smaller than its own units also scaled how far the arrow keys moved a selected item, for example when the canvas reopened at a different size. At any scale, an arrow key now moves the selected item one screen pixel, and `Shift` with an arrow key moves it ten screen pixels.
+- When an older Agent Tower window was still running on the same machine, it and a newer window took turns reinstalling the work plan plugin into Codex's configuration about every five seconds; this could happen with a disconnected remote window that VS Code kept for its reconnection period. An older build no longer overwrites a plugin installed by a newer build, and a newer window that finds an older build has written the plugin back now waits 1, 2, 4, 8, 16, then 30 minutes between tries instead of rewriting it immediately. In a 180-second test with a real 1.1.0 window and this build sharing one home folder, writes to Codex's `config.toml` fell from 69 to 3.
+- On the Codex page, keyboard focus returned to the message box 100 ms after a request, such as a permission request, went away, even if another control had taken focus in the meantime. Pressing `Esc` in a reply's **Auto-review stats** box could therefore leave focus in the message box instead of on the button that opened it. The page now leaves focus where it was put; the message box still gets focus when nothing else has taken it.
+
 ## 1.4.0 - 2026-12-19
 
 ### Fixes
 
 - Adding a line with `Shift+Enter` or removing one with `Backspace` no longer makes the page lay out every message again when the message box changes height. In a 600-message conversation on a Linux test machine, time per key fell from about 120 ms (Codex), 170 ms (Claude Code) and 230 ms (OpenCode) to about 20 ms on all three.
-- In long conversations, Claude Code, Codex and OpenCode pages no longer lay out or paint most rows outside the visible area. On a Linux test machine with a 10,000-message conversation fully drawn, time per typed character fell from about 840 ms to about 320 ms on Claude Code and from about 140 ms to about 70 ms on OpenCode. On those two pages, adding a line with `Shift+Enter` or removing one with `Backspace` is about a third faster, and a long conversation takes about half as long to draw when you open it.
+- In long conversations, Claude Code, Codex and OpenCode pages no longer lay out or paint most rows outside the visible area. On a Linux test machine with a 10,000-message conversation fully drawn, time per typed character fell from about 120 ms to about 60 ms on Claude Code, from about 130 ms to about 70 ms on OpenCode and from about 80 ms to about 30 ms on Codex. On all three pages, adding a line with `Shift+Enter` or removing one with `Backspace` is about a third faster, and a long conversation takes about half as long to draw when you open it.
 - In the active chat tab, **Undo** and **Redo** from VS Code's **Edit** menu or Command Palette now edit the message box instead of the tab's own undo history. VS Code handles both as usual when no chat page has focus.
 - With `agentTower.chat.runInBackground` off, closing or reloading the window used to leave `claude` waiting indefinitely for approval, an answer or an MCP server's form. The turn now stops without running the tool call it was waiting on, and Agent Tower cancels any open form. With no turn running, `claude`, its background commands and its subagents stop within two seconds of the window closing.
 - When Agent Tower's background process restarts or hands over to another process:
