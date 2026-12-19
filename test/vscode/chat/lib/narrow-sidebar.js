@@ -37,15 +37,15 @@
  * rough at any width on the way, apart from the selection pill cut short on the squeezed line. A file in the editor
  * with nothing selected, from 786 pixels down to 240: the row is not rough at any width, and the file's pill shows the
  * file's whole name, cut short only when it has a line to itself that is still too narrow for the name. An OpenCode
- * page 346 pixels wide with nothing selected, in its mode Ask before edits: the ring after the model's name where the
- * mode's words would be cut with it on the buttons' line, as the panel's footer takes its readings step for a mode that
- * long, and on the buttons' line where they fit; then as many of the page's own buttons go up as the mode needs, the
- * leftmost first, so that the mode stays whole. At 262 pixels wide the same holds on two lines, with more of them gone
- * up, the rest in the … button's menu, and + and / at the bottom beside the whole mode and the send button. 289 pixels
- * wide, its stop and send buttons both shown, as they are while a turn runs with words typed, the mode whole; and a
- * turn that starts a subagent, whose filter's pill comes onto the model's line, last there, leaves the buttons' line as
- * it was; with that pill saying "Agents · 1", 400, 300, 262 and 240 pixels wide no part of the row is cut short or over
- * another and the mode is whole.
+ * page 346 pixels wide with nothing selected, in its mode Ask before edits: the row is not rough and the mode and the
+ * model's name are whole; which part goes on which line is left to the row. At 262 pixels wide the ring and as many of
+ * the page's own buttons as the mode needs go up, the leftmost first, the rest in the … button's menu, and + and / at
+ * the bottom beside the whole mode and the send button. 289 pixels wide, its stop and send buttons both shown, as they
+ * are while a turn runs with words typed, the mode whole; and a turn that starts a subagent, whose filter's pill comes
+ * onto the model's line, last there, leaves the buttons' line as it was; with that pill saying "Agents · 1", 400, 300, 262 and 240 pixels wide no part of the row is cut short or over
+ * another and the mode is whole, the / button on the buttons' line or, where the row has no room left for it, in the …
+ * button's menu. A select's words counted as cut by less than CUT_EASE are not: that is a canvas's measure rounding
+ * against the select's drawn width, and the page draws them whole.
  * 286 and 289 pixels wide, the model's name as narrow as "Fake Large Low" or as wide as "Fake Small Default", as when
  * the side bar goes to another conversation: the row takes as many lines either way, the buttons' line the same. Its
  * model menu, opened there as wide as the box, keeps its left edge on the model button's as the side bar is dragged to
@@ -75,6 +75,9 @@ const OPENCODE_WIDE = 346;
 /* A side bar width at which the buttons' line cuts OpenCode's mode, and the panel's own Manual as well, by more than
    the mode still shows. */
 const OPENCODE_NARROW = 262;
+/* How far past its drawn width roughNow may count a select's words, as a canvas measures them, before they count as cut:
+   0.02px over shows no ellipsis on the page; the words a step cuts are several pixels over. */
+const CUT_EASE = 0.5;
 
 /* Where the parts of the row under the message box are: its shown parts by line, top to bottom, each line's parts
    left to right by id (or class), and whether the model's name, the pill's words and the mode's words are cut short. */
@@ -569,18 +572,16 @@ async function run(t) {
     await unselect();
     const wide = await widthTo(OPENCODE_WIDE);
     check(Math.abs(wide - OPENCODE_WIDE) <= 1, `the secondary side bar is dragged to ${OPENCODE_WIDE} pixels`, wide);
-    /* Whether the mode's words would be cut with the ring on the buttons' line: the room the spacer has left given back
-       to the ring first. */
-    const wouldCut = (r) => r.modeNeed - (r.modeShown - Math.max(0, r.ringTakes - r.spacer)) - 1 > 0;
-    const ocWide = (r) => !!r && r.count === 2 && r.model === 0 && r.buttons === 1 && r.first === 'attach' && r.last === 'send-group' && r.pillLine < 0
-      && !r.modelCut && r.modeCut === 0 && r.slashLine === r.buttons && ordered(r)
-      && (r.lowered === '' ? r.ringLine === r.buttons : /^readings( icon[1-4])*$/.test(r.lowered) && r.lines[0][0] === 'model' && r.lines[0][1] === 'ring' && (r.lowered !== 'readings' || wouldCut(r)));
-    const r11 = (await row(ocWide)) || await f.evaluate(rowNow);
+    /* Not rough: every part whole, none over another or out of the row, each line's parts on one centre line and
+       starting where the row starts; the mode and the model's name whole. Which part goes on which line is the row's:
+       the panel's own steps leave it more than one way to fit there. */
+    const ocSmooth = (r) => !!r && !!r.rough && !r.rough.problems.length && !r.rough.cut.some((c) => c.by > CUT_EASE) && r.modeCut === 0 && !r.modelCut;
+    const r11 = (await until(async () => { const r = await readRough(); return ocSmooth(r) ? r : null; }, 10000)) || await readRough();
     console.log(`  note  narrow side bar: an OpenCode page ${r11.composer}px wide in "${r11.mode}": data-lowered "${r11.lowered}", lines ${JSON.stringify(r11.lines)}, the mode's words ${r11.modeNeed}px in ${r11.modeShown}px, the ring takes ${r11.ringTakes}px, the spacer ${r11.spacer}px`);
-    check(ocWide(r11),
-      `an OpenCode page ${OPENCODE_WIDE} pixels wide with nothing selected has two lines, the model's name and every button whole: the ring right after the model's name where the mode's words "${r11.mode}" would be cut with it on the buttons' line, as the panel's footer takes its readings step, and on the buttons' line where they fit; then the page's own buttons the mode needs, the leftmost first; +, / and the rest of the buttons, the mode, whole, and the send button under the name`, r11);
+    check(ocSmooth(r11),
+      `an OpenCode page ${OPENCODE_WIDE} pixels wide with nothing selected is not rough: no part cut short or over another or out of the row, each line's parts on one centre line and starting where the row starts, the model's name and the mode "${r11.mode}" whole`, r11);
     await picture('ns11-opencode-side-346-dark', { features: ['narrow side bar message box'],
-      expect: `The secondary side bar, ${OPENCODE_WIDE} pixels wide, with an OpenCode page and nothing selected. Under the message box's field two lines: on the upper one the model's name and its variant, whole, with the round context ring right after it (or, where the mode's words fit beside it, the ring on the lower line after the / button) and maybe the information button after the ring; on the lower one +, the / button, the rest of the information, Focus view and sound buttons, and at the right end the mode Ask before edits, its words whole, and the send button. No third line.` });
+      expect: `The secondary side bar, ${OPENCODE_WIDE} pixels wide, with an OpenCode page and nothing selected. Under the message box's field: the model's name and its variant, whole; the round context ring; +, the / button and the information, Focus view and sound buttons, some of them on the line with the name; and at the right end of the bottom line the mode Ask before edits, its words whole, and the send button. No part cut short, none over another, each line's parts level with each other.` });
 
     // NS12. 262 pixels wide: the ring goes up, then the page's own buttons where the model's line has room for them, the
     // rest into the … button's menu.
@@ -679,11 +680,12 @@ async function run(t) {
       const r = (await row((x) => x.subLine >= 0 && x.modeCut === 0)) || await f.evaluate(rowNow);
       const rough = await f.evaluate(roughNow).catch(() => null);
       const label = await f.evaluate(() => { const b = document.getElementById('subBtn'); return b && !b.hidden ? b.textContent.replace(/\s+/g, ' ').trim() : ''; });
-      withAgents.push({ side: got, label, lines: r.lines, modeCut: r.modeCut, ordered: ordered(r), problems: rough ? rough.problems : null, cut: rough ? rough.cut : null });
+      withAgents.push({ side: got, label, lines: r.lines, modeCut: r.modeCut, ordered: ordered(r), lowered: r.lowered,
+        slash: r.slashLine >= 0 ? 'row' : r.folded.includes('slashBtn') && r.moreLine >= 0 ? 'menu' : 'none', problems: rough ? rough.problems : null, cut: rough ? rough.cut : null });
     }
     await widthTo(SIDE);
-    check(withAgents.every((x) => /^Agents · 1$/.test(x.label) && x.modeCut === 0 && x.ordered && x.problems && !x.problems.length && x.cut && !x.cut.length),
-      'with the subagent filter\'s pill saying "Agents · 1", 400, 300, 262 and 240 pixels wide no part of the row is cut short or overlaps another, the mode is whole, and + and / come first on the buttons\' line', withAgents);
+    check(withAgents.every((x) => /^Agents · 1$/.test(x.label) && x.modeCut === 0 && x.ordered && x.slash !== 'none' && x.problems && !x.problems.length && x.cut && !x.cut.some((c) => c.by > CUT_EASE)),
+      'with the subagent filter\'s pill saying "Agents · 1", 400, 300, 262 and 240 pixels wide no part of the row is cut short or overlaps another, the mode is whole, + comes first on the buttons\' line, and / after it there or, where the row has no room left for it, in the … button\'s menu', withAgents);
   }
 
   // NS7. The history list over the side bar's page, with words that match none of its rows.

@@ -11187,8 +11187,8 @@ body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
   }
 }
 /* The … button (composer-fit.js), on every agent's page: shown while its menu lists any of this extension's own buttons,
-   those the row has no room for (data-folded) being left out of the row; in their place on the buttons' line, or once
-   it goes up, after what went up before it (data-up). */
+   or the / button, those the row has no room for (data-folded) being left out of the row; in their place on the
+   buttons' line, or once it goes up, after what went up before it (data-up). */
 #tools > #toolsMore {
   display: none;
 }
