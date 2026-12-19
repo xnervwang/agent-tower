@@ -53,7 +53,10 @@ function viewFor(engine) {
 /* In the page: the notice's block ('tower'), the passed-on hand-off's ('handoff'), the hand-off the supervisor got
    ('handed') and the other conversation's message ('peer'). */
 function readFold() {
-  const shown = (n) => !!n && n.getClientRects().length > 0 && getComputedStyle(n).display !== 'none' && getComputedStyle(n).visibility !== 'hidden';
+  /* What a folded <details> holds keeps its boxes, under a part the page skips drawing (content-visibility), so that
+     having rects does not say it shows. */
+  const shown = (n) => !!n && n.getClientRects().length > 0 && getComputedStyle(n).display !== 'none' && getComputedStyle(n).visibility !== 'hidden'
+    && (typeof n.checkVisibility !== 'function' || n.checkVisibility({ checkVisibilityCSS: true }));
   const clear = (c) => !c || c === 'transparent' || /rgba\(\d+, \d+, \d+, 0\)/.test(c);
   const said = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   /* The elements of `root` drawn as a box: a fill, or an edge that shows. */

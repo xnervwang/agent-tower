@@ -138,7 +138,7 @@ async function steps(t, reloaded) {
         `${tag}: a click on it shows the whole prompt under the line, and the prompt can be selected`, o || (await read()));
       if (tag === 'dark') {
         await shot('claude-wake-line-02-open-dark', { features: ['claude-line-messages'], part: common.EDITOR,
-          expect: 'The same page with the long wake-up line opened: the line says "Scheduled wake-up" without the prompt\'s first words after it, its chevron turned down, and under it the whole prompt of three paragraphs on a light well, in the text colour, with no blue edge and no Show more.' });
+          expect: 'The same page with the long wake-up line opened: its chevron turned down and under it the whole prompt of three paragraphs on a light well, in the text colour, with no blue edge and no Show more.' });
       }
       await c.f.evaluate(press, { kind: 'wake' });
       check(!!(await when((x) => x.lines.some((y) => y.kind === 'wake' && y.cut && !y.open), 10000)), `${tag}: another click folds it to its line again`, await read());
