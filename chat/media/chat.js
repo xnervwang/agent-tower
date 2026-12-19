@@ -12861,8 +12861,10 @@
       times: child && child.since ? `${stamp(child.since)}${child.ended ? `→${clock(child.ended)}` : ''}` : '',
       show: sub ? () => { bgEl.open = true; showDetail(sub.key); } : null,
       /* What it is at while it works, from the program's progress as the agent map has it (SPROG.rowEnd), as the
-         panel's row says it: nothing before any came. */
+         panel's row says it: nothing before any came, and nothing while the call has no result yet, a subagent in the
+         foreground, whose row the panel words only once the call has one. */
       step: SPROG ? SPROG.rowEnd(sub ? sub.progress : null, String((sub && sub.title) || (child && child.title) || ''), TN) : null,
+      held: !!SPROG && !!item && item.state === 'running',
     });
     /* What the subagent does, under the row, unless it runs in the background, as the agent map or its call says; each
        of its calls headed as the panel heads that call's row (CALLHEAD.head) and drawn whole, with the fields of a tool

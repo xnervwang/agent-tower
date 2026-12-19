@@ -9,8 +9,9 @@
  *
  *   - its row on the agent map's list says its summary, else its latest step in the panel's words ("Bash · …" for a
  *     command), never a listed subagent's description, with a path after a verb in a bdi (chat.js subStep, subStepNode);
- *   - the right of its Agent call's row says that step, a verb then a file's name alone, or nothing before any came
- *     (claude-running-rows.js agentEnd with `step`);
+ *   - the right of its Agent call's row says that step, a verb then a file's name alone, or nothing before any came,
+ *     and nothing while the call has no result yet, a subagent the turn waits for (claude-running-rows.js agentEnd
+ *     with `step` and `held`);
  *   - its details say Last only once as many calls have come as the progress has counted, and with no call to name
  *     they say its latest step (chat.js subActivity);
  *   - the agent map's list of its calls heads each call without its folder (chat.js subDetail).
@@ -89,6 +90,10 @@ test('the right of the Agent call\'s row says the step, a verb then a file\'s na
   assert.equal(CLR.agentEnd(running, false, false, '', { verb: '', words: '', tip: '' }), null, 'and says nothing for none');
   assert.equal(CLR.agentEnd(running, true, false, '', { verb: '', words: 'x', tip: 'x' }).words, 'Needs input', 'Needs input still first');
   assert.equal(CLR.agentEnd(running).words, 'Bash \u00b7 old words', 'without a step, as before: its last call');
+  const step = { verb: 'Reading ', words: 'a.js', tip: 'Reading src/a.js' };
+  assert.equal(CLR.agentEnd(running, false, false, '', step, true), null, 'nothing while the call has no result yet, a subagent the turn waits for');
+  assert.equal(CLR.agentEnd(running, true, false, '', step, true), null, 'not even Needs input, as the panel\'s row says nothing at its right then');
+  assert.equal(CLR.agentEnd({ status: 'done', since: 1000, ended: 6000 }, false, false, '', step, true).words, '5s', 'once it ended, how long it took');
 });
 
 /* chat.js callHeadInto and subActivity on a Claude Code page. */
@@ -133,7 +138,8 @@ test('the page wires the progress\'s words into the list row, the call\'s row an
   assert.match(PAGE, /function subStep\(e\) \{\n\s*if \(SPROG\) \{ const s = listedStep\(e\); return s \? s\.text : ''; \}/, 'the list row\'s step from the progress');
   assert.match(PAGE, /const node = SPROG && !subWaiting\(e\) \? subStepNode\(e\) : null;\n\s*if \(node\) parts\[0\] = node;/, 'drawn with its path apart');
   assert.match(PAGE, /node\.append\(el\('span', 'map-step-verb', s\.verb\)\);[\s\S]{0,120}where\.append\(el\('bdi', '', s\.path\)\);/, 'the path in a bdi');
-  assert.match(PAGE, /step: SPROG \? SPROG\.rowEnd\(sub \? sub\.progress : null, String\(\(sub && sub\.title\) \|\| \(child && child\.title\) \|\| ''\), TN\) : null,/, 'the call\'s row');
+  assert.match(PAGE, /step: SPROG \? SPROG\.rowEnd\(sub \? sub\.progress : null, String\(\(sub && sub\.title\) \|\| \(child && child\.title\) \|\| ''\), TN\) : null,\n\s*held: !!SPROG && !!item && item\.state === 'running',/,
+    'the call\'s row, which says nothing while the call has no result');
   assert.match(PAGE, /li\.append\(el\('span', 'map-tool-dot'\), callHeadInto\(words, h, false\)\);/, 'the list of calls heads each without its folder, as the panel\'s header() does');
   assert.match(FILES, /\['media', 'claude-subagent-progress\.js'\],/, 'the page loads the module');
   assert.ok(FILES.indexOf("'claude-subagent-progress.js'") < FILES.indexOf("['media', 'chat.js']"), 'before chat.js');

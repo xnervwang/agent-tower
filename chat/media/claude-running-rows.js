@@ -14,7 +14,8 @@
  *                         "agent" ("Explore agent", kindName(), a dot then before the title), and the task's title,
  *                         which is the row's button, with an arrow after it; at the line's right what the subagent is
  *                         at (agentEnd(): while it works, the step the program's progress gives on a Claude Code
- *                         page, a verb then a file's name ("Reading a.js") or the whole step, else its last call,
+ *                         page, a verb then a file's name ("Reading a.js") or the whole step, and nothing there
+ *                         while the call has no result yet (a subagent in the foreground), else its last call,
  *                         Waiting while it waits on work of its own,
  *                         Needs input while one of its requests waits, how long it took once it finished, a pill for
  *                         one that failed or was stopped, nothing where the call's own row says how it ended: Declined,
@@ -105,11 +106,14 @@
      (Declined, Interrupted, Stopped); with one, the subagent gets no words of its own, as the Claude Code panel writes
      no Failed beside a declined Agent call. `step`, where given ({ verb, words, tip }, a Claude Code page's
      claude-subagent-progress.js rowEnd), is what it is at while it works, from the program's progress, and with its
-     words '' the row says nothing there, as the panel's does; without it, its latest call (activity()), or Working. */
-  function agentEnd(child, waits, parked, said = '', step = null) {
+     words '' the row says nothing there, as the panel's does; without it, its latest call (activity()), or Working.
+     `held`, the call having no result yet (a subagent in the foreground), leaves the row saying nothing while the
+     subagent runs, as the panel's row says nothing at its right until the call has a result. */
+  function agentEnd(child, waits, parked, said = '', step = null, held = false) {
     if (!child || typeof child !== 'object' || said) return null;
     const status = child.status;
     if (status === 'running') {
+      if (held) return null;
       if (waits) return { words: 'Needs input', pill: true, failed: false, tip: '' };
       if (parked) return { words: 'Waiting', pill: false, failed: false, tip: '' };
       if (step && typeof step === 'object') {
@@ -203,10 +207,10 @@
    * its start and end times as the row writes them, `show` what its icon does, null where the agent map does not list
    * it, `said` the word the row shows for how the call ended (agentEnd()), `ended` whether the call ended so even
    * where that word is none (a result that is only the program's line for a stop): the row then shows nothing of what
-   * the subagent was at; `step` what it is at while it works (agentEnd()). The title takes over the row's button from
-   * its head, along with whether the row is open.
+   * the subagent was at; `step` what it is at while it works and `held` whether the call has no result yet
+   * (agentEnd()). The title takes over the row's button from its head, along with whether the row is open.
    */
-  function paintAgent(entry, item, { waits = false, parked = false, times = '', show = null, said = '', ended = false, step = null } = {}) {
+  function paintAgent(entry, item, { waits = false, parked = false, times = '', show = null, said = '', ended = false, step = null, held = false } = {}) {
     if (!entry || !entry.el || !entry.head || !entry.summary) return false;
     const on = !!item && !!item.child && SUBAGENT_CALL.test(String(item.name || ''));
     const had = parts.get(entry);
@@ -223,7 +227,7 @@
     const p = partsOf(entry);
     const child = item.child;
     entry.el.classList.toggle(RUNS, child.status === 'running' || (item.state === 'running' && !child.status));
-    const end = ended && !said ? null : agentEnd(child, waits, parked, said, step);
+    const end = ended && !said ? null : agentEnd(child, waits, parked, said, step, held);
     const words = end ? end.words : '';
     const verb = end && end.verb ? end.verb : '';
     if (p.words.textContent !== words) p.words.textContent = words;
