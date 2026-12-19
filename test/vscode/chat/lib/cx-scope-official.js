@@ -134,4 +134,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run };
+module.exports = { run, CONFIG };

@@ -5673,6 +5673,9 @@ async function main() {
        an OpenCode or a Codex conversation in a chat tab and another in the chat sidebar, Cmd+Esc goes back to the page
        that had the keyboard last (lib/page-focus-keys.js). */
     if (!real && step('page-focus-keys')) await require('./lib/page-focus-keys').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The chat sidebar's + on the empty sidebar's own page for a new conversation, with Codex and with Claude Code, and
+       on its home page with OpenCode (lib/side-plus.js). */
+    if (!real && step('side-plus')) await require('./lib/side-plus').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root, out: OUT });
     /* What a failed command printed, line by line on a Claude Code page about 742 pixels wide, as the new look draws
        it: its errors in the panel's error ink, a PowerShell record's message among them, the lines of a long output
        held to six, four, two or eight rows, Show more under them and every line whole after it, in a dark, a light
@@ -6404,6 +6407,10 @@ async function main() {
     /* What Codex's own page shows of a few of its switches, in a VS Code of its own with only that extension, for the
        comparison with Agent Tower's Codex pages (lib/cx-scope-official.js). */
     if (!real && step('cx-scope-official')) await require('./lib/cx-scope-official').run(corpusT);
+    /* The New Session of Claude Code's own side bar and the New chat of Codex's, each in a VS Code of its own with only
+       that extension, on a new conversation that has had no message, for the comparison with the chat sidebar's +
+       (lib/side-plus-official.js). */
+    if (!real && step('side-plus-official')) await require('./lib/side-plus-official').run(corpusT);
     /* A follow-up queued while a turn runs, through a window reload, on Codex's own page and on Agent Tower's Codex page,
        both on the codex of Codex's extension (lib/cx-queue-reload-official.js). */
     if (!real && step('cx-queue-reload-official')) await require('./lib/cx-queue-reload-official').run({ ...corpusT, page, call, win: w });

@@ -23,7 +23,7 @@ Until you pick an agent, the bar uses `agentTower.chat.engine`. The default, `au
 Other ways to start a conversation use the same agent:
 
 - **+** (**New Session**) in the **Conversations** title bar, **Open in New Window** and **Open in Primary Editor**
-- **New Conversation in the Sidebar** and **+** in the **Agent Tower Chat** title bar, which open the conversation in that view
+- **New Conversation in the Sidebar** and **+** in the **Agent Tower Chat** title bar, which open the conversation in that view. On the view's own page for a new Claude Code or Codex conversation, **+** keeps that page and puts the cursor in its message box. As in the Codex extension, a Codex page keeps what you typed; as in the Claude Code extension, a Claude Code page empties the box
 - The new-conversation page in the empty **Agent Tower Chat** view
 - With no chat tab open, **Open** in the editor title bar, **Agent Tower** in the status bar, **Insert @-Mention Reference** and **Add to Conversation**
 
@@ -526,7 +526,7 @@ In the **Command Palette**, look for titles starting with `Agent Tower: `, such 
 | **New Conversation with the Agent Shown** (Ctrl+N, Cmd+N on macOS, in a chat tab or the Agent Tower Chat view other than a Codex one, while `agentTower.chat.enableNewConversationShortcut` is on; Ctrl+Shift+Esc, Cmd+Shift+Esc on macOS, Shift+Alt+Y on Windows) | Starts a conversation with the agent of the conversation in front. With a chat tab in front, Ctrl+N opens a new tab, also while the keyboard is in the Explorer or the bottom panel, as in Claude Code's panel; from the Agent Tower Chat view, it starts the conversation in the view. Ctrl+Shift+Esc always opens a new tab; with Claude Code's own extension installed too, the key stays Agent Tower's in a chat tab, and elsewhere is left to Claude Code's panel when you used that panel more recently. With no chat tab in front it starts the agent **New Conversation** would |
 | **Open in New Window** | Starts a conversation as **New Conversation** does, in a tab moved into a VS Code window of its own |
 | **Open in Primary Editor** | Starts a conversation as **New Conversation** does, in the editor group of chat tabs or else the active one, without adding or locking a group |
-| **New Conversation in the Sidebar** (also `+` in the Agent Tower Chat view's title bar) | Starts a conversation in the [chat sidebar](#open-a-conversation-in-the-sidebar) with the agent **New Conversation** would start |
+| **New Conversation in the Sidebar** (also `+` in the Agent Tower Chat view's title bar) | Starts a conversation in the [chat sidebar](#open-a-conversation-in-the-sidebar) with the agent **New Conversation** would start. On the view's own page for a new Claude Code or Codex conversation, `+` keeps that page instead |
 | **Open the Chat Sidebar** (also the Agent Tower button in an editor's title bar while `agentTower.chat.tabBarButton` is `sidebar`, drawn as the Work plan view's icon) | Shows the chat sidebar with its conversation, and sets `agentTower.chat.preferredLocation` to `sidebar` |
 | **Close the Sidebar's Conversation** (also the close button in the Agent Tower Chat view's title bar, while the view is at least 400 pixels wide) | Closes the conversation the sidebar shows |
 | **Session History** (also the history button in the Agent Tower Chat view's title bar) | Shows the Agent Tower Chat view with the list of your conversations open; the one you pick opens there |
