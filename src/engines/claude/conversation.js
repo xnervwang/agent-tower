@@ -1916,7 +1916,7 @@ function createConversation(opts) {
    * Why the messages not yet written are held, as the sendWait event gives it to a page: reason 'stale' while a program
    * that does not know the whole transcript has to go first, with `waitsFor` 'turn', 'answer' (a
    * prompt or question waits for the user) or '' (the program is already on its way out), and `canSwitch` while
-   * switchNow() can have it go now; reason 'elsewhere' while the conversation is open in another process, `where`
+   * switchNow() can let it go at once; reason 'elsewhere' while the conversation is open in another process, `where`
    * naming it, until it is closed there; reason '' once none waits. Each change is given once; whole histories end with
    * the one in force (heldTail()).
    */

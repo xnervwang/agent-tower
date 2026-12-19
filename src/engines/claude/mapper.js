@@ -296,7 +296,7 @@ const UNRECORDED_ENDS = new Set(['[Request interrupted by user for tool use]', S
   '[Tool call not completed: your task was stopped. The call may have run in part or in full. Run it again only if a later message tells you to continue.]',
   '[Tool call skipped: your task was stopped before this call ran. Run it only if a later message tells you to continue.]']);
 
-/* The calls whose rows say how they ended in words of their own: a question and a plan. */
+/* The tools whose rows have their own wording for how a call ended: a question and a plan. */
 const OWN_WORDS = new Set([ASK_TOOL, PLAN_TOOL]);
 
 /*
@@ -438,7 +438,7 @@ function forClaudeOf(entry, { tool = '', isError = false } = {}) {
  *                 (call-end.js turnedDown())
  *   longSleep     a shell call refused as a long wait (remedy long_sleep)
  *   checkFailure  why auto mode could not check a call that did not run (call-end.js checkFailureOf())
- *   removalRisk   what a delete the safety check refused could have done (call-end.js removalRiskOf())
+ *   removalRisk   the risk the safety check named when it refused a delete (call-end.js removalRiskOf())
  *   ruleTool      for a call auto mode refused, the tool of the permission rule that would let it run
  *                 (call-end.js ruleToolOf())
  *   rewritten     a plugin rewrote the failed call's result (rewritten_by_plugin)

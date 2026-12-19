@@ -44,8 +44,8 @@
  * (handleTaskProgress): { step, tool, summary, toolUses }, each only once known. `step` comes from the latest message
  * without a summary that gives one: its description where that differs from the task's own, else its last_tool_name;
  * `tool` is that message's last_tool_name; `summary` the latest summary any message gave; `toolUses` the latest count.
- * Bidirectional control characters in them are escaped as \uXXXX, as the panel does. A page words them
- * (chat/media/claude-subagent-progress.js).
+ * Bidirectional control characters in them are escaped as \uXXXX, as the panel does. A page writes them
+ * out (chat/media/claude-subagent-progress.js).
  */
 const path = require('path');
 
@@ -59,7 +59,7 @@ const str = (v) => (typeof v === 'string' ? v.trim() : '');
 const MAX_WORDS = 2000;
 /* The bidirectional control characters the panel escapes (its We()). */
 const BIDI = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
-/* Words of a progress message as the panel keeps them: the string as it came, its bidirectional controls written out,
+/* A progress message's text as the panel stores it: the string as it came, with its bidirectional controls escaped,
    cut to MAX_WORDS; '' for anything else. */
 const said = (v) => (typeof v === 'string' ? v.replace(BIDI, (c) => `\\u${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`).slice(0, MAX_WORDS) : '');
 
