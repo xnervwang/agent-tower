@@ -47,14 +47,15 @@ const CALL = 'Check the rows';
 const COMMAND = 'rowcheck.js';
 const OUTPUT = 'Rows passed:';
 /* A word of its own, which the page's highlighting and its breaks keep in one run of text. */
-const CODE = 'rowcheck';
+const CODE = 'qzcheck';
+/* Each part: the words it starts with, and the box of the log it is read in, the part itself. */
 const PARTS_READ = [
-  { mark: MINE, what: 'your message' },
-  { mark: REPLY, what: 'the reply' },
-  { mark: CALL, what: 'the words of a shell call\'s row' },
-  { mark: COMMAND, what: 'a shell call\'s command' },
-  { mark: OUTPUT, what: 'a shell call\'s output' },
-  { mark: CODE, what: 'the block of code' },
+  { mark: MINE, within: '.msg.user', what: 'your message' },
+  { mark: REPLY, within: '.md p', what: 'the reply' },
+  { mark: CALL, within: '.tool-head', what: 'the words of a shell call\'s row' },
+  { mark: COMMAND, within: '.tool-in', what: 'a shell call\'s command' },
+  { mark: OUTPUT, within: '.tool-out', what: 'a shell call\'s output' },
+  { mark: CODE, within: '.md pre', what: 'the block of code' },
 ];
 
 /* The conversation posted to a page of `engine`: turns with long replies that make the log scroll, the parts, and
@@ -86,9 +87,10 @@ function viewFor(engine) {
   return vm.toView(vm.reduceAll(events, vm.initialState(), at + 30000));
 }
 
-/* In the page: the log scrolled so that the first line of the part whose words start with `mark` is a few pixels under
-   the top of the rail's buttons, measured the same way as readRail(). Returns whether the part was found. */
-function alignPart(mark) {
+/* In the page: the log scrolled so that the first line of the part whose words start with `mark`, in a box of the log
+   that `within` matches, is a few pixels under the top of the rail's buttons, measured the same way as readRail().
+   Returns whether the part was found. */
+function alignPart({ mark, within }) {
   const log = document.getElementById('log');
   const rail = document.getElementById('rail');
   if (!log || !rail) return false;
@@ -98,7 +100,7 @@ function alignPart(mark) {
   const walk = document.createTreeWalker(log, NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
     const i = n.data.indexOf(mark);
-    if (i < 0) continue;
+    if (i < 0 || !n.parentElement || !n.parentElement.closest(within)) continue;
     const r = document.createRange();
     r.setStart(n, i);
     r.setEnd(n, i + mark.length);
@@ -111,10 +113,11 @@ function alignPart(mark) {
 }
 
 /* In the page: the rail, whether it is drawn and takes clicks and the box of its buttons; the log's column; the words of
-   the log, each cut to its letters and to the boxes that clip it; those that meet the rail's buttons; and with `mark`,
-   the part whose words start with it, its words in the rail's height and how far the rightmost of them ends from the
-   column's right end. */
-function readRail(mark) {
+   the log, each cut to its letters and to the boxes that clip it; those that meet the rail's buttons; and given
+   { mark, within }, the part whose words start with `mark` in a box of the log that `within` matches, its words in the
+   rail's height and how far the rightmost of them ends from the column's right end. */
+function readRail(arg) {
+  const { mark, within } = arg || {};
   const log = document.getElementById('log');
   const rail = document.getElementById('rail');
   if (!log || !rail) return null;
@@ -154,18 +157,14 @@ function readRail(mark) {
   const cut = (x, clips) => clips.reduce((a, c) => ({ left: Math.max(a.left, c.left), right: Math.min(a.right, c.right), top: Math.max(a.top, c.top), bottom: Math.min(a.bottom, c.bottom) }), x);
   const meets = (a, b) => !!a && !!b && a.right > b.left + 0.5 && a.left < b.right - 0.5 && a.bottom > b.top + 0.5 && a.top < b.bottom - 0.5;
   const pen = document.createElement('canvas').getContext('2d');
-  /* The part's first text node holding `mark`, and its row of the log. */
+  /* The box of the part: the one `within` matches around its first text node holding `mark`. */
   let partRow = null;
   const words = [];
   const walk = document.createTreeWalker(log, NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
     const host = n.parentElement;
     if (!host || !n.data.trim()) continue;
-    if (mark && !partRow && n.data.includes(mark)) {
-      let row = host;
-      while (row && row.parentElement && row.parentElement !== log) row = row.parentElement;
-      partRow = row && row.parentElement === log ? row : null;
-    }
+    if (mark && !partRow && n.data.includes(mark) && host.closest(within)) partRow = host.closest(within);
     const clips = clipsOf(host);
     if (!clips) continue;
     const hb = host.getBoundingClientRect();
@@ -326,8 +325,8 @@ async function run(t) {
           await listTo(false);
           await page.mouse.move(2, 450).catch(() => {});
           // RN1.
-          const rest = await until(async () => { const x = await chat.evaluate(readRail, MINE).catch(() => null); return x && !x.listOpen && !x.drawn ? x : null; }, 5000, 200)
-            || await chat.evaluate(readRail, MINE).catch(() => null);
+          const rest = await until(async () => { const x = await chat.evaluate(readRail, PARTS_READ[0]).catch(() => null); return x && !x.listOpen && !x.drawn ? x : null; }, 5000, 200)
+            || await chat.evaluate(readRail, PARTS_READ[0]).catch(() => null);
           if (!check(!!rest && !rest.listOpen && rest.railOn, `${at}: with the list closed the page lays out its rail`, rest)) continue;
           check(!rest.drawn && !rest.clicks, `${at}: with the list closed and the pointer away, the rail is not drawn and takes no clicks`, { drawn: rest.drawn, clicks: rest.clicks, rail: rest.rail });
           // RN2.
@@ -335,10 +334,11 @@ async function run(t) {
           await page.mouse.move(2, 450).catch(() => {});
           for (const part of PARTS_READ) {
             const tag = `${at}, the list of your messages open, ${part.what} in the rail's height`;
-            const aligned = await chat.evaluate(alignPart, part.mark).catch(() => false);
+            const aligned = await chat.evaluate(alignPart, { mark: part.mark, within: part.within }).catch(() => false);
             await sleep(300);
-            const r = await until(async () => { const x = await chat.evaluate(readRail, part.mark).catch(() => null); return x && x.listOpen && x.drawn && x.part && x.part.inRail > 0 ? x : null; }, 5000, 200)
-              || await chat.evaluate(readRail, part.mark).catch(() => null);
+            const which = { mark: part.mark, within: part.within };
+            const r = await until(async () => { const x = await chat.evaluate(readRail, which).catch(() => null); return x && x.listOpen && x.drawn && x.part && x.part.inRail > 0 ? x : null; }, 5000, 200)
+              || await chat.evaluate(readRail, which).catch(() => null);
             readings.push({ page: p.name, want, part: part.what, r: r && { width: r.width, sb: r.sb, rail: r.rail, column: r.column, list: r.list, part: r.part, under: r.under, underCount: r.underCount } });
             if (!check(aligned && !!r && r.listOpen && !!r.part && r.part.found && r.part.inRail > 0, `${tag}: the list is open and ${part.what} is brought level with the rail`, r)) continue;
             check(r.drawn && r.clicks, `${tag}: the rail is drawn and takes clicks while the list is open`, { drawn: r.drawn, clicks: r.clicks });
@@ -350,15 +350,15 @@ async function run(t) {
             const key = `${p.engine} ${want} ${part.mark === MINE ? 'mine' : part.mark === CODE ? 'code' : ''}`;
             if ((want === 300 && (part.mark === MINE || part.mark === CODE)) || (want === 400 && part.mark === MINE)) {
               await picture(key, { features: ['rail list narrow'], part: PART,
-                expect: `The chat side bar with a${p.engine === 'opencode' ? 'n OpenCode' : ' Claude Code'} conversation, the page ${want} pixels wide, the list of your messages open at the top of the log and the strip of five buttons (to the top, up, a tall one with a chevron, down, to the bottom) at the right edge, just left of the scrollbar. Level with the buttons, ${part.mark === MINE ? 'your message "Check these rows one by one: a b c d …" in its box' : 'a block of code starting "// rowcheck a b c …"'}; its lines end short of the buttons, so the buttons cover none of its letters. Not: a letter or a part of one hidden under the buttons, or the buttons gone.` });
+                expect: `The chat side bar with a${p.engine === 'opencode' ? 'n OpenCode' : ' Claude Code'} conversation, the page ${want} pixels wide, the list of your messages open at the top of the log and the strip of five buttons (to the top, up, a tall one with a chevron, down, to the bottom) at the right edge, just left of the scrollbar. Level with the buttons, ${part.mark === MINE ? 'your message "Check these rows one by one: a b c d …" in its box' : 'a block of code starting "// qzcheck a b c …"'}; its lines end short of the buttons, so the buttons cover none of its letters. Not: a letter or a part of one hidden under the buttons, or the buttons gone.` });
             }
           }
           /* Closed by a click in the log, left of its column. */
-          const before = await chat.evaluate(readRail, MINE).catch(() => null);
+          const before = await chat.evaluate(readRail, PARTS_READ[0]).catch(() => null);
           await chat.locator('#log').click({ position: { x: 4, y: 200 }, timeout: 5000 }).catch(() => {});
           await page.mouse.move(2, 450).catch(() => {});
-          const closed = await until(async () => { const x = await chat.evaluate(readRail, MINE).catch(() => null); return x && !x.listOpen && !x.drawn ? x : null; }, 5000, 200)
-            || await chat.evaluate(readRail, MINE).catch(() => null);
+          const closed = await until(async () => { const x = await chat.evaluate(readRail, PARTS_READ[0]).catch(() => null); return x && !x.listOpen && !x.drawn ? x : null; }, 5000, 200)
+            || await chat.evaluate(readRail, PARTS_READ[0]).catch(() => null);
           // RN5.
           if (check(!!closed && !closed.listOpen, `${at}: a click in the log closes the list`, closed && { listOpen: closed.listOpen })) {
             check(Math.abs(closed.column.left - rest.column.left) <= 0.5 && Math.abs(closed.column.right - rest.column.right) <= 0.5,
