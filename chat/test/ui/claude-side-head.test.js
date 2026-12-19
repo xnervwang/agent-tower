@@ -78,6 +78,15 @@ test('in the sidebar the header is not shown before the conversation has a title
   assert.doesNotMatch(CSS, /#pageHead[^{]*\{[^}]*display: none/, 'no rule takes it out of the layout');
 });
 
+test("a Codex page's own header in the sidebar keeps its room too before the first message, not shown", () => {
+  const CX_CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.css'), 'utf8');
+  const CX = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.js'), 'utf8');
+  assert.match(CX_CSS, /\n\.cx-head\[data-fresh\] \{\n {2}visibility: hidden;\n\}/);
+  const paint = CX.slice(CX.indexOf('function paintTitle() {'), CX.indexOf('function paintTitle() {') + 1200);
+  assert.match(paint, /const fresh = [^\n]+\n\s*if \(bar\.hasAttribute\('data-fresh'\) !== fresh\)/, 'a new conversation marks it fresh');
+  assert.doesNotMatch(paint, /bar\.hidden = fresh/, 'rather than taking it out of the layout');
+});
+
 test('the open title box ends 8px before the buttons where it does not reach its 480px: the panel\'s 4px spacer and a second 2px gap', () => {
   const TAB = fs.readFileSync(path.join(ROOT, 'media', 'claude-page-head.css'), 'utf8');
   const at = TAB.indexOf('\n#pageHead.cc-head .title-group.editing {\n');

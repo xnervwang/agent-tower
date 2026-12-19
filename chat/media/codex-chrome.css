@@ -41,6 +41,10 @@ body.cx-chrome #pageHead .cx-page-child[hidden], body.cx-chrome.cx-child-head #p
 .cx-head[hidden] {
   display: none;
 }
+/* A new conversation's, before its first message: not shown, its room kept (codex-chrome.js paintTitle). */
+.cx-head[data-fresh] {
+  visibility: hidden;
+}
 .cx-head-back {
   flex: none;
   width: 18px;
