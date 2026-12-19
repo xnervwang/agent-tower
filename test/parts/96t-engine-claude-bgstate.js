@@ -178,8 +178,8 @@ module.exports = async ({ eq, note, tmp, wait, root }) => {
         + rec({ type: 'assistant', uuid: '00000000-1111-4111-8111-000000000005', parentUuid: '00000000-1111-4111-8111-000000000004',
           message: { role: 'assistant', model: 'claude-fake-1', content: [{ type: 'text', text: 'TERMINAL' }], stop_reason: 'end_turn' } }));
       await c.catchUp();
-      await wait(600);
-      eq(c.running(), true, 'the program, which does not know about a turn another process added, is stopped only after the work it runs (its subagent) has ended');
+      const stopped = await until(() => !c.running());
+      eq(!!stopped, true, 'the program, which does not know about a turn another process added, is stopped though its subagent still runs: no turn runs in it and nothing waits for the user');
     }
 
     /* ---------- whether Claude Code trusts a folder ---------- */

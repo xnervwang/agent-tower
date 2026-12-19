@@ -19,10 +19,10 @@
  *   CS5  with the program at work of its own as another process adds a turn (a message another conversation sent it,
  *        which it said it started on), a message waits for that work's turn: its row says Queued, a line over it says
  *        what it waits for, and Switch now stops the old program and has a new one answer;
- *   CS6  with the conversation open in another process (Claude Code's panel, as its session record says), a message
- *        waits, and the line says why and what to do; the row and the line are still there after the tab is closed
- *        and opened again and after the window reloads, and once that process lets the conversation go the message is
- *        answered, once;
+ *   CS6  with the conversation open in another process (Claude Code's panel, as its session record says) that adds a
+ *        turn and keeps it open, a message waits, and the line says why and what to do; the row and the line are
+ *        still there after the tab is closed and opened again and after the window reloads, and once that process
+ *        lets the conversation go its turn shows and the message is answered, once;
  *   CS7  while saving the edited files hangs (a save participant that never ends), a message still reaches the program.
  *
  * The settings go back as they were and the window reloads with the host off. Ids and words are made up.
@@ -97,7 +97,9 @@ async function run(t) {
     const rec = path.join(sessionsDir, `${c.pid}.json`);
     fs.writeFileSync(rec, JSON.stringify({ pid: c.pid, sessionId: id, cwd, startedAt: Date.now(), kind: 'interactive', entrypoint: 'claude-vscode', procStart: startOf(c.pid),
       pidDomain: pidDomain(), version: '2.1.351', status: 'idle' }));
-    return { gone: () => { try { fs.unlinkSync(rec); } catch (_) { /* gone */ } try { c.kill(); } catch (_) { /* gone */ } } };
+    /* The record written again with another status, as Claude Code's process rewrites it, which the engine notices. */
+    const status = (st) => fs.writeFileSync(rec, JSON.stringify({ ...JSON.parse(fs.readFileSync(rec, 'utf8')), status: st, statusUpdatedAt: Date.now() }));
+    return { status, gone: () => { try { fs.unlinkSync(rec); } catch (_) { /* gone */ } try { c.kill(); } catch (_) { /* gone */ } } };
   };
   /* Another process takes the conversation up for a moment and adds a turn: the engine sees the process come and go. */
   const otherTurn = async (n) => {
@@ -166,8 +168,14 @@ async function run(t) {
     check(!!two && programs(id).length > before5.length, 'claude-stale-send: Switch now stops the old program and a new one answers the message', { page: await state(), programs: programs(id) });
     fs.writeFileSync(release, '1');
 
-    // CS6.
+    // CS6. Claude Code's panel takes the conversation up and adds a turn, and keeps it open.
     const panel = await opened();
+    await sleep(4000);
+    appendOther('From the panel: three.', 'Answered there: three.');
+    panel.status('busy');
+    await sleep(4000);
+    panel.status('idle');
+    await sleep(4000);
     await say('Say the single word stalethree');
     const held = async () => { const s = await state(); return s && s.queued.some((q) => q.includes('stalethree')) && /Claude Code.s panel/.test(s.wait) && /close it there/i.test(s.wait) ? s : null; };
     check(!!await until(held, 15000, 300), 'claude-stale-send: with the conversation open in Claude Code\'s panel the message waits, under a line that says so and to close it there', await state());
@@ -184,7 +192,8 @@ async function run(t) {
     panel.gone();
     const three = await answered('stalethree', 40000);
     const told = lines().filter((l) => typeof l.received === 'string' && l.received.includes('stalethree')).length;
-    check(!!three && told === 1, 'claude-stale-send: once that process lets the conversation go the message is answered, sent once', { page: await state(), received: told });
+    check(!!three && told === 1 && three.log.indexOf('Answered there: three.') >= 0 && three.log.indexOf('Answered there: three.') < three.log.lastIndexOf('stalethree'),
+      'claude-stale-send: once that process lets the conversation go its turn shows, and the message is answered after it, sent once', { page: await state(), received: told });
 
     // CS7.
     const readme = path.join(folder, 'README.md');

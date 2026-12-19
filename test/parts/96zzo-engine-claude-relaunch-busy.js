@@ -247,17 +247,15 @@ async function stalePart(h) {
       + rec({ type: 'assistant', uuid: '00000000-2222-4222-8222-000000000003', parentUuid: '00000000-2222-4222-8222-000000000002',
         message: { role: 'assistant', model: 'claude-fake-1', content: [{ type: 'text', text: 'TERMINAL' }], stop_reason: 'end_turn' } }));
     await c.catchUp();
-    await wait(500);
-    eq([!!bg, c.running(), c.pid() === pid, lines.some((l) => /another process added to its transcript; it goes once the work it runs has ended/.test(l))], [true, true, true, true],
-      'a program with a command running in the background keeps running when another process adds to the conversation\'s transcript, and the log says it will stop once the command has ended');
+    const gone = await until(() => !c.running());
+    eq([!!bg, !!gone, lines.some((l) => /the engine stops it: another process added to its transcript/.test(l))], [true, true, true],
+      'a program with a command running in the background is stopped when another process adds to the conversation\'s transcript: no turn runs in it and nothing waits for the user');
+    eq(!!await until(() => evs.some((e) => e.type === 'background' && e.id === bg.id && e.status === 'done')), true, 'and the command that ran in it ends with it');
     const next = c.send('after the terminal');
-    await wait(600);
-    eq(ran().filter((r) => r.pid === pid).map((r) => r.ran), ['fgkeep'], 'a message sent meanwhile is not written to the program that does not know the terminal\'s turn');
-    await c.stopBackground(bg.id);
     const end = await Promise.race([next, wait(10000).then(() => null)]);
     const after = ran().filter((r) => r.ran === 'after the terminal');
-    eq([!!end && end.type === 'turnEnd', after.length === 1 && after[0].pid !== pid], [true, true],
-      'after the command ends, a new program takes over and runs the message');
+    eq([!!end && end.type === 'turnEnd', after.length === 1 && after[0].pid !== pid, ran().filter((r) => r.pid === pid).map((r) => r.ran)], [true, true, ['fgkeep']],
+      'a new program takes the next message and runs it; the old one never had it');
   } finally {
     c.dispose();
   }

@@ -1945,10 +1945,11 @@ function createConversation(opts) {
     noteWait();
   };
   /*
-   * Waits while message `e` cannot be written: while a stale program has not gone (staleQuiet()), and while another
-   * process has the conversation open, which would otherwise refuse the program's start or have two programs write the
-   * transcript. Once that process has let it go, the turns it added are given before the message goes. False when the
-   * message was withdrawn, or the conversation left running, meanwhile.
+   * Waits while message `e` cannot be written: while a stale program has not gone (staleQuiet()), and, when no program
+   * runs here, while another process has the conversation open, which would refuse the program's start. A program that
+   * runs here goes stale once that process writes to the transcript (catchUp()), even while it keeps the conversation
+   * open, so the two never both write it. Once that process has let it go, the turns it added are given before the
+   * message goes. False when the message was withdrawn, or the conversation left running, meanwhile.
    */
   const waitToWrite = async (e) => {
     let away = false;
@@ -1969,8 +1970,11 @@ function createConversation(opts) {
         await new Promise((resolve) => stale.waiters.push(resolve));
         continue;
       }
+      /* Another process that has the conversation open matters when the message would start a program here: the start
+         would be refused. A program that runs here and knows the whole transcript takes it as it is. */
+      const starts = !proc || proc === ending || !proto || proto.closed;
       let other = null;
-      try { other = elsewhere(id); } catch (_) { other = null; }
+      if (starts) { try { other = elsewhere(id); } catch (_) { other = null; } }
       if (other) {
         const where = whereOf(other);
         if (e.away !== where) { e.away = where; noteWait(); }
@@ -2891,7 +2895,6 @@ function createConversation(opts) {
       const running = !!proc && proc !== ending;
       const added = messagesAfter(file, known, { ownWork: running });
       if (!added.size) { known = size; return 0; }
-      if (elsewhere(id)) return 0;
       /* The program is stopped only for what another process wrote after it started: what was there before (the turns
          an earlier window's program finished before this one went on from the transcript), it read as it started. */
       if (running && messagesAfter(file, Math.max(known, procKnows), { ownWork: true }).size) {
@@ -2902,6 +2905,9 @@ function createConversation(opts) {
           reviewRelaunch();
         }
       }
+      /* While that process still has the conversation open, its turns are given once it lets the conversation go; the
+         messages sent meanwhile wait for that (waitToWrite()). */
+      if (elsewhere(id)) return 0;
       /* The next process carries the session's cost on from the transcript as it is now. */
       mapper.state.costSoFar = null;
       const events = await sessions.historyOf(file, { ...ends(), figures: keptFigures(), onNewest: keepNewest });

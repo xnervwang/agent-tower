@@ -80,25 +80,27 @@ test('the panel shows why messages wait and takes Switch now to the agent', asyn
   } finally { chat.dispose(); }
 });
 
-test('the save before a message is limited: one that hangs does not hold the message back', async () => {
-  const c = createFakeConversation({ turns: [] });
-  c.engine = 'claude';
-  const sent = [];
-  c.send = (text) => { sent.push(text); return new Promise(() => {}); };
-  const { panel, chat } = setup(c, { beforeSend: () => new Promise(() => {}), saveMs: 60 });
-  try {
-    await settle();
-    panel.fromPage({ type: 'send', text: 'despite the save' });
-    await settle(30);
-    assert.deepEqual(sent, [], 'it waits for the save a while');
-    await settle(80);
-    assert.deepEqual(sent, ['despite the save'], 'then goes on');
-  } finally { chat.dispose(); }
-});
+for (const engine of ['claude', 'codex', 'opencode']) {
+  test(`the save before a message is limited: one that hangs does not hold the message back (${engine})`, async () => {
+    const c = createFakeConversation({ turns: [] });
+    c.engine = engine;
+    const sent = [];
+    c.send = (text) => { sent.push(text); return new Promise(() => {}); };
+    const { panel, chat } = setup(c, { beforeSend: () => new Promise(() => {}), saveMs: 60 });
+    try {
+      await settle();
+      panel.fromPage({ type: 'send', text: 'despite the save' });
+      await settle(30);
+      assert.deepEqual(sent, [], 'it waits for the save a while');
+      await settle(80);
+      assert.deepEqual(sent, ['despite the save'], 'then goes on');
+    } finally { chat.dispose(); }
+  });
+}
 
-test('a conversation that keeps its sends gets the operation id and the save, and a message that never reached the host comes back', async () => {
+for (const engine of ['claude', 'codex', 'opencode']) test(`a conversation that keeps its sends gets the operation id and the save, and a message that never reached the host comes back (${engine})`, async () => {
   const c = createFakeConversation({ turns: [] });
-  c.engine = 'claude';
+  c.engine = engine;
   Object.defineProperty(c, 'keepsSends', { value: true });
   const got = [];
   let saves = 0;

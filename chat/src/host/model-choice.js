@@ -63,6 +63,8 @@ function withModelChoice(inner, deps) {
     /* Whether a message that begins a turn has a userMessageTaken once its program takes it (Claude Code's and
        OpenCode's), so that the same receipt waits for the program to take the message. */
     get takenSignal() { return inner.takenSignal === true; },
+    /* Whether send() takes { op, before } and keeps the message until the conversation host has it (src/agent-host/remote.js). */
+    get keepsSends() { return inner.keepsSends === true; },
     get lastUserAt() { return inner.lastUserAt; },
     get lastReplyAt() { return inner.lastReplyAt; },
     /* When the conversation last had a message, where its engine knows: the session manager starts from it instead of
@@ -90,14 +92,14 @@ function withModelChoice(inner, deps) {
     },
     /* Null when no model was picked: a message not taken (src/delivery-receipt.js), whose words the page puts back in
        the box. */
-    async send(text, extra) {
+    async send(text, extra, how) {
       let ok;
       try { ok = await ensureModel(); } catch (e) {
         deps.tell(`Couldn't send the message: listing the models failed (${(e && e.message) || e}).`);
         return null;
       }
       if (!ok) { deps.tell("Couldn't send the message: choose a model first."); return null; }
-      return inner.send(text, extra);
+      return how !== undefined && inner.keepsSends === true ? inner.send(text, extra, how) : inner.send(text, extra);
     },
     abort: pass('abort'),
     unsent: () => (typeof inner.unsent === 'function' ? inner.unsent() : []),
@@ -154,7 +156,7 @@ function withModelChoice(inner, deps) {
      their own, the Marketplaces tab's adding and removing, restarting its program, auto mode's offer and cards, the
      messages from other sessions it holds, turning an MCP server on, off or connecting it again, the switch back to
      Bypass permissions, its plan, spend tags and output styles, Report a problem (src/engines/claude/extras.js), and
-     handing it over to the window that takes it over; its taking a queued message back or sending it at once; OpenCode's stopping one
+     handing it over to the window that takes it over, and Switch now over the messages that wait for its program to go; its taking a queued message back or sending it at once; OpenCode's stopping one
      subagent; the version of the agent's program, for the foot of the command menu. Absent when the engine's
      conversation has none. Every call and field an engine's conversation names for
      the conversation host (its remoteCalls and remoteFields) is here: test/parts/97j-forwarded-calls.js fails on one
@@ -278,6 +280,7 @@ function withModelChoice(inner, deps) {
     'stopsSubagents',
     'subagents',
     'submitFeedback',
+    'switchNow',
     'takeBack',
     'trustFolder',
     'unqueue',

@@ -98,6 +98,18 @@ module.exports = async ({ eq, tmp, wait, root }) => {
     const e = createEngine({ env, storageDir: store, channels: () => [chan], log: (l) => logged.push(l) });
     engines.push(e);
     const row = async (id) => (await e.listSessions({ folders: [cwd] })).find((r) => r.id === id) || {};
+    /* Sends `words` to conversation `c` and resolves with the sendWait event that says why it waits elsewhere, or null. */
+    const waitsElsewhere = async (c, words) => {
+      const seen = [];
+      c.on((ev) => seen.push(ev));
+      c.send(words);
+      for (const end = Date.now() + 10000; Date.now() < end;) {
+        const w = seen.find((ev) => ev.type === 'sendWait' && ev.reason === 'elsewhere');
+        if (w) return w;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      return null;
+    };
     const where = async (id) => {
       const r = await row(id);
       return [(r.elsewhere || []).map((p) => [p.kind, p.label, p.detail[0]]), (r.procs || []).map((p) => [p.pid, p.kind, p.label]), await e.runningElsewhere(id)];
@@ -113,10 +125,9 @@ module.exports = async ({ eq, tmp, wait, root }) => {
     {
       const c = await e.session(id, { cwd });
       const was = starts().length;
-      const end = await withTimeout(c.send('hi'), 20000, 'the refused start');
-      eq([end.reason, end.error && end.error.kind, /open in a Claude Code process on another machine that shares this home folder/.test((end.error && end.error.message) || ''), starts().length - was, c.running()],
-        ['error', 'permission', true, 0, false],
-        'and it is not started here: the turn ends saying it is open on another machine that shares the home folder, and no process starts');
+      const w = await waitsElsewhere(c, 'hi');
+      eq([w && w.where, starts().length - was, c.running()], ['a Claude Code process on another machine that shares this home folder', 0, false],
+        'and it is not started here: the message waits, under a line that says it is open on another machine that shares the home folder, and no process starts');
       c.dispose();
     }
     drop(gone(0));
@@ -128,8 +139,8 @@ module.exports = async ({ eq, tmp, wait, root }) => {
     {
       const c = await e.session(id, { cwd });
       const was = starts().length;
-      const end = await withTimeout(c.send('hi'), 20000, 'the refused start');
-      eq([end.reason, /another machine that shares this home folder/.test((end.error && end.error.message) || ''), starts().length - was], ['error', true, 0],
+      const w = await waitsElsewhere(c, 'hi');
+      eq([/another machine that shares this home folder/.test((w && w.where) || ''), starts().length - was], [true, 0],
         'nor is it started here then');
       c.dispose();
     }

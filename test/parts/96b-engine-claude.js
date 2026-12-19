@@ -1648,9 +1648,13 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
     eq(refusals, ['elsewhere', 'elsewhere', 'elsewhere'], 'and it is not renamed, deleted or copied here');
     const before = starts().length;
     const d = await e2.session(other, { cwd });
-    const end = await withTimeout(d.send('hi'), 10000, 'the refused start');
-    eq([end.reason, end.error && end.error.kind, /open in Claude Code's panel/.test(end.error && end.error.message), starts().length - before], ['error', 'permission', true, 0],
-      'and a Conversation of it that the engine hands out does not start the program; its turn says why');
+    const seen = [];
+    d.on((ev) => seen.push(ev));
+    d.send('hi');
+    let waits = null;
+    for (const end = Date.now() + 10000; !waits && Date.now() < end;) { waits = seen.find((ev) => ev.type === 'sendWait' && ev.reason === 'elsewhere'); if (!waits) await new Promise((r) => setTimeout(r, 50)); }
+    eq([waits && waits.where, seen.some((ev) => ev.type === 'userMessage' && ev.held === true && ev.waiting === true && ev.text === 'hi'), starts().length - before], ["Claude Code's panel", true, 0],
+      'and a Conversation of it that the engine hands out does not start the program: the message waits, held, under a line that says where it is open');
     await e2.dispose();
   }
 

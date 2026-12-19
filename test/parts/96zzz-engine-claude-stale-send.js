@@ -15,7 +15,10 @@
  *   - while another process has the conversation open the message waits, `where` naming that process, and the whole
  *     history ends with it held and with the wait; once that process lets the conversation go the message goes, once;
  *   - a message whose program could not start because another process took the conversation up meanwhile waits again
- *     rather than being refused.
+ *     rather than being refused;
+ *   - a process that has the conversation open and writes to it has the program here go, and the next message waits
+ *     for that process to let the conversation go, then goes after its turn is given; one that only has it open does
+ *     not hold a message for the program here.
  * The programs are stand-ins in this process; ids and words are made up.
  */
 const fs = require('fs');
@@ -207,6 +210,44 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       eq([t.prog.kids[0].input.filter((m) => m.type === 'user').length, await got.done], [1, { taken: true, how: 'taken' }],
         'elsewhere: the message is written once, and the receipt counts it taken once it is');
     }
+  }
+
+  // 5. Another process that has the conversation open writes to it while the program here runs: the program goes, and
+  //    the next message waits while that process has it, then goes after its turn is given.
+  {
+    let open = null;
+    const t = setup('open-writes', { elsewhere: () => open });
+    const k = await schedule(t);
+    open = { pid: 4244, kind: 'interactive', entrypoint: 'claude-vscode' };
+    t.other('five');
+    await t.conv.catchUp();
+    eq(!!await until(() => k.gone, 2000), true, 'open-writes: the program here goes once the other process wrote, though that process keeps the conversation open');
+    const sent = t.conv.send('After the panel wrote.');
+    await until(() => t.waits().some((w) => w[0] === 'elsewhere'), 2000);
+    eq([t.held('After the panel wrote.'), t.waits().pop(), t.prog.kids.length], [true, ['elsewhere', '', false, "Claude Code's panel"], 1],
+      'open-writes: the next message waits, held, while the panel has the conversation, and no program starts');
+    eq(t.events.some((e) => e.type === 'userMessage' && String(e.text).includes('From elsewhere: five')), false, 'open-writes: the panel\'s turn is not given while the panel has the conversation');
+    open = null;
+    await t.conv.catchUp();
+    const next = await until(() => t.prog.kids[1] && t.wrote(t.prog.kids[1], 'After the panel wrote.') && t.prog.kids[1], 3000);
+    const theirs = t.events.findIndex((e) => e.type === 'userMessage' && String(e.text).includes('From elsewhere: five'));
+    const ours = t.events.findIndex((e) => e.type === 'userMessage' && !e.held && String(e.text).includes('After the panel wrote.'));
+    eq([!!next, theirs >= 0, theirs < ours], [true, true, true], 'open-writes: once the panel lets it go, its turn is given, then the message goes to a new program');
+    if (next) { t.answer(next, 'Answered.'); await sent; }
+  }
+
+  // 6. A program that runs here, with another process that has the conversation open and writes nothing: the message
+  //    goes to the program here as before.
+  {
+    let open = null;
+    const t = setup('open-quiet', { elsewhere: () => open });
+    const k = await schedule(t);
+    open = { pid: 4245, kind: 'interactive', entrypoint: 'cli' };
+    await t.conv.catchUp();
+    const sent = t.conv.send('With a quiet terminal open.');
+    const took = await until(() => t.wrote(k, 'With a quiet terminal open.'), 2000);
+    eq([!!took, t.prog.kids.length, t.waits().length], [true, 1, 0], 'open-quiet: a terminal that only has the conversation open does not hold a message for the program here');
+    if (took) { t.answer(k, 'Answered.'); await sent; }
   }
 
   // 4. Another process takes the conversation up while the program starts: the message waits again.

@@ -44,6 +44,18 @@ To open an existing conversation in a chat tab, right-click its Claude Code row 
 
 If you have the conversation open in Agent Tower in another VS Code window, the chat tab offers to take it over. The tab shows `This conversation is open in <where>. Close it there to continue it here.` when the conversation is open in Claude Code's panel or a terminal running `claude`. To retry, select the conversation again from a list or use **Open Conversation**.
 
+### When another program adds turns to an open conversation
+
+If Claude Code's panel, a terminal running `claude`, or another program adds turns, you see them in your open chat tab. Agent Tower's running `claude` process doesn't know about them. It stops as soon as no turn is running and no permission request, question or dialog needs your answer. Your next message starts a new `claude` process that reads the whole conversation.
+
+Scheduled prompts and background work don't delay the switch. The new process runs the prompts scheduled for the session. Background commands, monitors and subagents inside the old process stop with it. A conversation line names them, and Claude Code records that they stopped so the new process knows. `claude --bg` sessions and detached commands run outside the old process and keep running.
+
+Messages you send before the switch wait at the end of the conversation, marked `Queued`. During a turn, the line above them reads `Claude Code takes these messages in a new process once the turn it is running ends: another process added to this conversation, which this process does not know.` Select **Switch now** to stop the current turn and shut down the old process so a new process can take the queued messages.
+
+If Claude Code has the conversation open elsewhere, the line names where: `This conversation is open in Claude Code's panel. These messages go once you close it there.` Messages stay `Queued` until Agent Tower sees that you have closed the conversation there; it checks every few seconds.
+
+While the conversation runs in Agent Tower's background process (the default), queued messages and their line stay in the conversation when you close the tab or reload the window. If a message hadn't reached Agent Tower's background process, it sends once when you reopen the conversation.
+
 ### Before your first message
 
 You may see **Learn Claude Code**, a checklist of five things to try. As in the panel, the checklist appears only when Claude Code uses its saved claude.ai account to sign in and analytics are on. Either the `DISABLE_TELEMETRY` or the `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` environment variable turns analytics off. The checklist does not appear with Amazon Bedrock, Google Vertex AI, Microsoft Foundry or an API key.
