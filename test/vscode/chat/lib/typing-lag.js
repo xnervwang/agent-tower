@@ -33,8 +33,12 @@
  * ('reset'), since what a key costs can grow with the log; the step checks that every key went into the box, and that
  * the page keeps under ceilings no machine should come near (LIMITS): a short draft's median key down to drawn, its
  * 95th percentile, and how much slower a long draft and the host's posts may make the median than a short draft's.
- * After the cases each page notes what making room under its log costs three ways (relayoutCosts()), as the box
- * growing by a line does.
+ * Then the box grows by a line and back (the grow case, growCase()): GROW times Shift+Enter, which puts a new line in
+ * the box and so makes the bottom bar a line higher, and Backspace, which takes it out, GROW_GAP ms apart, each key
+ * timed as above; its figures are those of the keys after which the bar's height had changed. The case is typed a
+ * second time under a trace of the browser (devtools.timeline), from which come the page's Layout and style
+ * (UpdateLayoutTree) events, of the renderer that spent the most time laying out. After the cases each page notes what
+ * making room under its log costs several ways (relayoutCosts()), as the box growing by a line does.
  *
  * Step typing-lag-official: Claude Code's own panel and Agent Tower's Claude Code page, on the stand-in claude
  * program, prepared as for lib/cc-compare.js, each in an editor tab about 700px wide, on the conversations of its
@@ -77,6 +81,11 @@ const LISTED = 600;
 const LIST_EVERY = 250;
 const PLAN_EVERY = 500;
 const CASES = ['short', 'long', 'push'];
+/* The grow case (growCase()): what is typed first, how many times the box grows by a line and back, and how far apart
+   the keys are, enough for a long log's relayout to end before the next. */
+const GROW_WORD = 'grow';
+const GROW = 12;
+const GROW_GAP = 400;
 /* The rows of the long conversation step typing-lag gives each page (lib/big-history-events.js), about as many as a
    Claude Code or OpenCode page draws of a long one at first (chat/src/host/turn-pages.js). */
 const LOG_ROWS = 600;
@@ -116,7 +125,7 @@ function startLag() {
   const onDown = (e) => { if (e.isTrusted) down = { key: e.key, ts: e.timeStamp, kd: now() }; };
   const onInput = (e) => {
     if (!e.isTrusted) return;
-    const k = { key: down ? down.key : '', ts: down ? down.ts : null, kd: down ? down.kd : null, in: now(), end: null, raf: null, laid: null, done: null };
+    const k = { key: down ? down.key : '', ts: down ? down.ts : null, kd: down ? down.kd : null, in: now(), end: null, raf: null, laid: null, done: null, bar: null, box: null };
     down = null;
     rec.keys.push(k);
     requestAnimationFrame(() => {
@@ -124,7 +133,15 @@ function startLag() {
       void document.body.offsetHeight;
       k.laid = now();
       const ch = new MessageChannel();
-      ch.port1.onmessage = () => { k.done = now(); ch.port1.close(); };
+      ch.port1.onmessage = () => {
+        k.done = now();
+        ch.port1.close();
+        /* The bottom bar's and the box's heights once the frame is drawn, when the page's layout is clean. */
+        const bar = document.getElementById('bottom');
+        const box = document.querySelector('[data-typing-box]');
+        k.bar = bar ? bar.offsetHeight : null;
+        k.box = box ? box.offsetHeight : null;
+      };
       ch.port2.postMessage(0);
     });
   };
@@ -205,19 +222,26 @@ function boxState() {
 }
 
 /*
- * In a page: what it costs to lay the page out again after each of three changes that make room under a long log's last
- * row, as the message box growing by a line does (chat.js floatH()): the log's own padding-bottom 1px more; the height
- * of a box after its last row (a ::after of the log) through a custom property that is not inherited; and the same
- * through one that is. Each is made and taken back `n` times, the layout forced after each; { padding, after, inherited }
- * in milliseconds, the median of each. Nothing of it is left on the page.
+ * In a page: what it costs to lay the page out again after each of several changes that make room under a long log's
+ * last row, as the message box growing by a line does (chat.js floatH()), each made and taken back `n` times, the
+ * layout forced after each; the median of each, in milliseconds:
+ *   padding     the log's own padding-bottom 1px more
+ *   after       the height of a box after its last row (the log's ::after) through a custom property that is not
+ *               inherited, which the box takes from the log by an explicit inherit
+ *   inherited   the same through a custom property that is inherited, so that every row's style has it
+ *   block       `after` with the log laid out as a block, not a column flex container
+ *   hidden      `padding` with the log's rows content-visibility: auto, so that those out of sight are not laid out
+ * With `rows`, the number of the log's children, and `elements`, of its elements. Nothing of it is left on the page.
  */
 function relayoutCosts(n) {
   const log = document.getElementById('log');
   if (!log) return null;
   const style = document.createElement('style');
   style.textContent = '@property --typing-lag-room { syntax: "<length>"; inherits: false; initial-value: 0px; }'
-    + ' #log.typing-lag-after::after { content: ""; display: block; flex: none; height: var(--typing-lag-room); }'
-    + ' #log.typing-lag-inherited::after { content: ""; display: block; flex: none; height: var(--typing-lag-open, 0px); }';
+    + ' #log.typing-lag-after::after { content: ""; display: block; flex: none; --typing-lag-room: inherit; height: var(--typing-lag-room); }'
+    + ' #log.typing-lag-inherited::after { content: ""; display: block; flex: none; height: var(--typing-lag-open, 0px); }'
+    + ' #log.typing-lag-block { display: block; }'
+    + ' #log.typing-lag-hidden > * { content-visibility: auto; contain-intrinsic-size: auto 40px; }';
   document.head.appendChild(style);
   const median = (v) => { const s = v.slice().sort((a, b) => a - b); return Math.round(s[Math.floor(s.length / 2)] * 100) / 100; };
   const time = (change) => {
@@ -234,19 +258,27 @@ function relayoutCosts(n) {
   };
   const pad = log.style.paddingBottom;
   const base = parseFloat(getComputedStyle(log).paddingBottom) || 0;
-  const padding = time((up) => { log.style.paddingBottom = `${base + (up ? 1 : 0)}px`; });
+  const padBy = (up) => { log.style.paddingBottom = `${base + (up ? 1 : 0)}px`; };
+  const roomBy = (up) => { log.style.setProperty('--typing-lag-room', `${up ? 21 : 20}px`); };
+  const padding = time(padBy);
   log.style.paddingBottom = pad;
   log.classList.add('typing-lag-after');
-  const after = time((up) => { log.style.setProperty('--typing-lag-room', `${up ? 21 : 20}px`); });
-  log.classList.remove('typing-lag-after');
+  const after = time(roomBy);
+  log.classList.add('typing-lag-block');
+  const block = time(roomBy);
+  log.classList.remove('typing-lag-block', 'typing-lag-after');
   log.style.removeProperty('--typing-lag-room');
   log.classList.add('typing-lag-inherited');
   const inherited = time((up) => { log.style.setProperty('--typing-lag-open', `${up ? 21 : 20}px`); });
   log.classList.remove('typing-lag-inherited');
   log.style.removeProperty('--typing-lag-open');
+  log.classList.add('typing-lag-hidden');
+  const hidden = time(padBy);
+  log.style.paddingBottom = pad;
+  log.classList.remove('typing-lag-hidden');
   style.remove();
   void log.scrollHeight;
-  return { padding, after, inherited, rows: log.children.length, elements: log.getElementsByTagName('*').length };
+  return { padding, after, inherited, block, hidden, rows: log.children.length, elements: log.getElementsByTagName('*').length };
 }
 
 /* ---------- reading the numbers ---------- */
@@ -327,6 +359,51 @@ function topOf(profile, n = 25) {
   }
   const list = (m) => [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map(([fn, ms]) => ({ fn, ms: Math.round(ms * 10) / 10 }));
   return { busy: Math.round(busy * 10) / 10, idle: Math.round(idle * 10) / 10, self: list(self), total: list(total) };
+}
+
+/* Of the keys startLag() noted (`keys`), those after which the bottom bar's height (or, on a page without one, the
+   box's) was not what it was after the key before, the first key compared with `start`, the height before them. */
+function grownKeys(keys, start = null) {
+  const out = [];
+  let was = start;
+  for (const k of keys || []) {
+    const h = k.bar !== null && k.bar !== undefined ? k.bar : k.box;
+    if (h !== null && h !== undefined && was !== null && was !== undefined && h !== was) out.push(k);
+    if (h !== null && h !== undefined) was = h;
+  }
+  return out;
+}
+
+/* The page's layout and style recalculation from a trace's events (`events`, Chrome's trace event format): the Layout
+   and UpdateLayoutTree events of the renderer (pid) that spent the most time in Layout, as { pid, layout, style }, each
+   stats() of the events' durations in milliseconds with their `total`; null when the trace has no Layout events. Both
+   complete events (ph X, with dur) and begin and end pairs (ph B and E, on one thread) are read. */
+function traceLayouts(events) {
+  const NAMES = new Set(['Layout', 'UpdateLayoutTree']);
+  const by = new Map();
+  const open = new Map();
+  const put = (pid, name, us) => {
+    if (!by.has(pid)) by.set(pid, { Layout: [], UpdateLayoutTree: [] });
+    by.get(pid)[name].push(us / 1000);
+  };
+  for (const e of events || []) {
+    if (!e || !NAMES.has(e.name)) continue;
+    if (e.ph === 'X' && typeof e.dur === 'number') put(e.pid, e.name, e.dur);
+    else if (e.ph === 'B') {
+      const k = `${e.pid}/${e.tid}/${e.name}`;
+      if (!open.has(k)) open.set(k, []);
+      open.get(k).push(e.ts);
+    } else if (e.ph === 'E') {
+      const st = open.get(`${e.pid}/${e.tid}/${e.name}`);
+      if (st && st.length) put(e.pid, e.name, e.ts - st.pop());
+    }
+  }
+  const sum = (v) => Math.round(v.reduce((a, b) => a + b, 0) * 10) / 10;
+  let best = null;
+  for (const [pid, x] of by) if (!best || sum(x.Layout) > sum(by.get(best).Layout)) best = pid;
+  if (best === null || !by.get(best).Layout.length) return null;
+  const x = by.get(best);
+  return { pid: best, layout: { ...stats(x.Layout), total: sum(x.Layout) }, style: { ...stats(x.UpdateLayoutTree), total: sum(x.UpdateLayoutTree) } };
 }
 
 /* What of LIMITS a page's three cases (`r`: { short, long, push }, each summarize()'s) break: a list of sentences, empty
@@ -458,9 +535,55 @@ async function typeCase(t, f, name, { id = '', prof = null } = {}) {
   return { ...figures, ready, ...(pushed ? { pushed } : {}), ...(profile ? { profile } : {}) };
 }
 
+/* A trace of the browser for the grow case: { start(), stop() -> events }, or null where the browser has none. */
+function tracerOf(page) {
+  const browser = page.context().browser();
+  if (!browser || typeof browser.startTracing !== 'function') return null;
+  return {
+    start: () => browser.startTracing(undefined, { categories: ['devtools.timeline'] }),
+    stop: async () => {
+      const buf = await browser.stopTracing();
+      const data = JSON.parse(buf.toString('utf8'));
+      return Array.isArray(data) ? data : (data.traceEvents || []);
+    },
+  };
+}
+
+/* The grow case on page `f` (its box marked by markBox()) once: GROW times Shift+Enter and Backspace in the box after
+   GROW_WORD, GROW_GAP ms apart. Resolves to summarize()'s figures of the keys after which the bar's height changed
+   (grownKeys()), with `keys` all the keys, `grew` those, `heights` the bar's heights seen, and `text`, whether the box
+   held GROW_WORD alone after it; with `tracer` (tracerOf()), also `trace`, traceLayouts() of a trace taken meanwhile. */
+async function growCase(t, f, { tracer = null } = {}) {
+  const { page, sleep } = t;
+  const ready = await clearBox(t, f);
+  await page.keyboard.type(GROW_WORD, { delay: DELAY });
+  await sleep(600);
+  const start = await f.evaluate(() => { const b = document.getElementById('bottom'); const x = document.querySelector('[data-typing-box]'); return b ? b.offsetHeight : x ? x.offsetHeight : null; }).catch(() => null);
+  await f.evaluate(startLag);
+  let traced = null;
+  if (tracer) traced = await tracer.start().then(() => true, (e) => String(e && e.message || e));
+  for (let i = 0; i < GROW; i++) {
+    await page.keyboard.press('Shift+Enter');
+    await sleep(GROW_GAP);
+    await page.keyboard.press('Backspace');
+    await sleep(GROW_GAP);
+  }
+  await sleep(600);
+  let trace = null;
+  if (traced === true) trace = await tracer.stop().then((ev) => traceLayouts(ev) || { why: 'no Layout events' }, (e) => ({ why: String(e && e.message || e) }));
+  else if (traced) trace = { why: traced };
+  const rec = await f.evaluate(stopLag).catch(() => null);
+  const box = await f.evaluate(boxState).catch(() => null);
+  const all = (rec && rec.keys) || [];
+  const grown = grownKeys(all, start);
+  const figures = summarize({ ...rec, keys: grown }, { text: box ? box.text : '', typed: GROW_WORD });
+  const heights = [...new Set(all.map((k) => (k.bar !== null && k.bar !== undefined ? k.bar : k.box)).filter((h) => h !== null && h !== undefined))].sort((a, b) => a - b);
+  return { ...figures, keys: all.length, grew: grown.length, start, heights, text: !!box && box.text.trim() === GROW_WORD, ready, ...(trace ? { trace } : {}) };
+}
+
 /* Each of `cases` on page `f` of `who`, timed and then profiled: { <case>: figures, with `top`, the profile's
    topOf() }, the profiles written to <dir>/<who>-<case>.cpuprofile.gz. */
-async function cases(t, f, who, list, { id = '', dir }) {
+async function cases(t, f, who, list, { id = '', dir, grow = false }) {
   const out = {};
   const box = await f.evaluate(markBox).catch(() => null);
   if (!t.check(!!box, `${who}: the page has a message box to type into`)) return out;
@@ -480,12 +603,24 @@ async function cases(t, f, who, list, { id = '', dir }) {
     console.log(`  note  typing-lag: ${line(who, name, r)}`);
     if (r.top) console.log(`  note  typing-lag: ${who} ${name}: profile ${r.top.busy} ms busy over ${r.profiledKeys} keys; most own time: ${r.top.self.slice(0, 6).map((x) => `${x.fn} ${x.ms}`).join('; ')}`);
   }
+  if (grow) {
+    const g = await growCase(t, f);
+    const tracer = tracerOf(t.page);
+    const traced = tracer ? await growCase(t, f, { tracer }) : null;
+    if (traced && traced.trace) g.trace = traced.trace;
+    out.grow = g;
+    const d = g.drawn, p = g.parts;
+    console.log(`  note  typing-lag: ${who} grow: ${g.grew} of ${g.keys} keys changed the bar's height (${g.heights.join(', ')} px); those keys drawn median ${d.median} p95 ${d.p95} max ${d.max} ms; parts (median) input ${p.input.median}, wait ${p.wait.median}, style and layout at the frame ${p.layout.median}, the rest ${p.rest.median}`);
+    const tr = g.trace;
+    if (tr && tr.layout) console.log(`  note  typing-lag: ${who} grow, traced: Layout ${tr.layout.n} events, median ${tr.layout.median} p95 ${tr.layout.p95} max ${tr.layout.max} ms, ${tr.layout.total} ms in all; UpdateLayoutTree median ${tr.style.median} max ${tr.style.max} ms, ${tr.style.total} ms in all`);
+    else if (tr) console.log(`  note  typing-lag: ${who} grow: no trace (${tr.why})`);
+  }
   await clearBox(t, f);
   /* What making room under the log costs on this page (relayoutCosts()). */
   const lay = await f.evaluate(relayoutCosts, 10).catch(() => null);
   if (lay) {
     out.relayout = lay;
-    console.log(`  note  typing-lag: ${who}: room under the log made again (median of 10, ${lay.rows} rows, ${lay.elements} elements): log padding ${lay.padding} ms, a box after the last row by a property not inherited ${lay.after} ms, by an inherited one ${lay.inherited} ms`);
+    console.log(`  note  typing-lag: ${who}: room under the log made again (median of 10, ${lay.rows} rows, ${lay.elements} elements): log padding ${lay.padding} ms, a box after the last row by a property not inherited ${lay.after} ms, by an inherited one ${lay.inherited} ms, the box with the log a block ${lay.block} ms, the padding with the rows content-visibility: auto ${lay.hidden} ms`);
   }
   return out;
 }
@@ -585,8 +720,10 @@ async function runOwn(t) {
     if (!o) continue;
     try {
       if (!(await longLog(t, o, agent))) continue;
-      const r = await cases(t, o.f, agent, CASES, { id: o.id, dir });
+      const r = await cases(t, o.f, agent, CASES, { id: o.id, dir, grow: true });
       all.pages[agent] = lean(r);
+      check(!!r.grow && r.grow.grew === 2 * GROW && r.grow.text, `typing-lag, ${agent}: each Shift+Enter makes the bottom bar higher and each Backspace takes it back, and the box holds "${GROW_WORD}" after`,
+        r.grow && { keys: r.grow.keys, grew: r.grow.grew, heights: r.grow.heights, text: r.grow.text });
       const landed = CASES.filter((c) => r[c] && r[c].keys >= TYPED.length && r[c].landed);
       check(landed.length === CASES.length, `typing-lag, ${agent}: in each case every key typed reaches the box and the box holds the words`,
         CASES.map((c) => ({ case: c, keys: r[c] && r[c].keys, landed: r[c] && r[c].landed })));
@@ -663,4 +800,4 @@ async function runOfficial(t) {
 /* Step typing-lag, or with `official` step typing-lag-official; one run() so that lib/step-guard.js guards both. */
 const run = (t) => (t && t.official ? runOfficial(t) : runOwn(t));
 
-module.exports = { run, stats, summarize, topOf, overLimits, LIMITS, TYPED, LONG, CASES };
+module.exports = { run, stats, summarize, topOf, overLimits, grownKeys, traceLayouts, LIMITS, TYPED, LONG, CASES, GROW };

@@ -86,3 +86,32 @@ test('the words typed are letters and spaces only, so that no menu of the box op
   assert.ok(L.LONG.length > 4000 && L.LONG.split('\n').length > 40);
   assert.deepStrictEqual(L.CASES, ['short', 'long', 'push']);
 });
+
+test('the grow case counts the keys after which the bottom bar\'s height changed, or the box\'s on a page without a bar', () => {
+  const k = (bar, box = null) => ({ bar, box });
+  const bars = [k(80), k(60), k(80), k(80), k(null), k(60)];
+  assert.deepStrictEqual(L.grownKeys(bars, 60), [bars[0], bars[1], bars[2], bars[5]], 'each change from the key before, the first from the height before them');
+  assert.deepStrictEqual(L.grownKeys([k(80)], null), [], 'nothing to compare the first key with');
+  const boxes = [k(null, 40), k(null, 20)];
+  assert.deepStrictEqual(L.grownKeys(boxes, 20), boxes);
+  assert.deepStrictEqual(L.grownKeys([], 20), []);
+});
+
+test('a trace gives the Layout and UpdateLayoutTree events of the renderer that laid out the longest, complete or begun and ended', () => {
+  const events = [
+    { name: 'Layout', ph: 'X', pid: 1, tid: 1, ts: 0, dur: 2000 },
+    { name: 'Layout', ph: 'X', pid: 2, tid: 5, ts: 0, dur: 100000 },
+    { name: 'Layout', ph: 'B', pid: 2, tid: 5, ts: 200000 },
+    { name: 'Layout', ph: 'E', pid: 2, tid: 5, ts: 250000 },
+    { name: 'UpdateLayoutTree', ph: 'X', pid: 2, tid: 5, ts: 300000, dur: 4000 },
+    { name: 'UpdateLayoutTree', ph: 'X', pid: 1, tid: 1, ts: 0, dur: 9000 },
+    { name: 'Paint', ph: 'X', pid: 2, tid: 5, ts: 0, dur: 500000 },
+  ];
+  assert.deepStrictEqual(L.traceLayouts(events), {
+    pid: 2,
+    layout: { n: 2, median: 50, p95: 100, max: 100, total: 150 },
+    style: { n: 1, median: 4, p95: 4, max: 4, total: 4 },
+  });
+  assert.strictEqual(L.traceLayouts([{ name: 'Paint', ph: 'X', pid: 1, dur: 5 }]), null, 'no Layout events');
+  assert.strictEqual(L.traceLayouts(undefined), null);
+});
