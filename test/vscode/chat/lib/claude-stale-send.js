@@ -13,9 +13,10 @@
  * one (src/engines/claude/conversation.js catchUp(), relaunchNow()):
  *
  *   CS1  the stand-in's channel, the folder trusted, the conversation host on;
- *   CS2  a turn schedules the prompt;
+ *   CS2  a turn schedules the prompt and starts a command in the background;
  *   CS3  another process adds a turn, which the page shows;
- *   CS4  the next message is answered by a new program, though the old one has a prompt scheduled;
+ *   CS4  the next message is answered by a new program, though the old one has a prompt scheduled and a command running
+ *        in the background, and a line names that command as stopped with the old program;
  *   CS5  with the program at work of its own as another process adds a turn (a message another conversation sent it,
  *        which it said it started on), a message waits for that work's turn: its row says Queued, a line over it says
  *        what it waits for, and Switch now stops the old program and has a new one answer;
@@ -123,7 +124,7 @@ async function run(t) {
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return vscode.commands.executeCommand("agentTower.chat.newClaudeConversation");');
     id = await until(async () => { const x = ((await tabs()) || []).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000) || '';
     if (!check(!!id && !!await find(), 'claude-stale-send: a Claude Code conversation opens in a tab', { id })) return;
-    await say('[turn:claude-stale-loop] schedule the check');
+    await say('[turn:claude-stale-loop] schedule the check bg=yes');
     const looped = await until(async () => { const s = await state(); const l = await scheduled(id); return s && s.status === 'idle' && s.log.includes(LOOP.closing) && l && l.includes(LOOP.id) ? l : null; }, 30000, 300);
     if (!check(!!looped, 'claude-stale-send: the turn ends with a recurring prompt of its session scheduled', { scheduled: await scheduled(id), page: await state() })) return;
     const first = programs(id);
@@ -145,6 +146,9 @@ async function run(t) {
       check(false, 'claude-stale-send: (after the tab opened again) the message that waits is still on the page', await state());
       return;
     }
+    const stopped = `Stopped with the old one: ${LOOP.command} (command)`;
+    check(!!await until(async () => { const s = await state(); return s && s.log.includes(stopped) ? s : null; }, 10000, 300),
+      'claude-stale-send: a line says a new process took the conversation up and names the command that ran in the old one\'s background', { want: stopped, page: await state() });
 
     // CS5. Another conversation's message reaches the new program, which says it started on it (work of its own)
     //      before another process adds a turn; then that work's turn shows, and a message sent waits for it.

@@ -1,0 +1,221 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The window's side of sending a message, which the three chat pages share, on a Codex page (step cx-send-keep) and an
+ * OpenCode page (step send-keep) whose conversations run in the conversation host, for test/vscode/chat/run.js: the
+ * message kept by the window until the host has it (src/agent-host/remote.js outbox), and the save of the edited files
+ * before it goes, which waits SAVE_MS at most (chat/src/ui/chat-panel.js saveFirst()). A window of its own on the run's
+ * home, with agentTower.chat.runInBackground on; Codex runs on the stand-in app-server (test/fake-codex/release-file.js
+ * over conv.js), OpenCode on the fake backend.
+ *
+ *   SK1  the window's conversations run in the host;
+ *   SK2  a turn runs that does not end yet (Codex's held until the step releases it, OpenCode's waiting a while), and a
+ *        message sent meanwhile shows Queued;
+ *   SK3  after its tab is closed and opened again, and after the window reloads, the message still shows Queued;
+ *   SK4  once the turn ends the message is answered, once;
+ *   SK5  while saving the edited files hangs (a save participant that never ends), a message is still answered;
+ *   SK6  a message sent while the save hangs, so that it has not reached the host yet, and its tab closed at once and
+ *        opened again: the window sends it again under the same id, and it is answered once;
+ *   SK7  the same with the window reloaded in place of the tab.
+ *
+ * The window, its host and the save participant are gone at the end, and the edited file is put back. Words are made
+ * up.
+ */
+const fs = require('fs');
+const path = require('path');
+const { hostProcesses } = require('./agent-host');
+
+const ROOT = path.join(__dirname, '..', '..', '..', '..');
+const FAKE_CODEX = path.join(ROOT, 'test', 'fake-codex-app-server.js');
+const RELEASE_FILE = path.join(ROOT, 'test', 'fake-codex', 'release-file.js');
+const EDITOR = '#workbench\\.parts\\.editor';
+/* The words of each part of the step, as each page's agent answers them: Codex's stand-in answers "Done: <words>", the
+   fake backend "Reply with only the word <word>." with the word, and waits as told. `first` is a turn that runs until
+   released (Codex) or for a while (OpenCode). Each `<part>` names what the page shows twice once answered: in the
+   message and in its reply. */
+const WORDS = {
+  codex: { first: 'hold', queued: 'Keep check queued behind the turn', saved: 'Keep check sent while saving hangs', closed: 'Keep check sent as its tab closes',
+    reloaded: 'Keep check sent as the window reloads' },
+  opencode: { first: 'Wait 90 seconds, then reply with only the word keepfirst.', queued: 'keepqueued', saved: 'keepsaved', closed: 'keepclosed', reloaded: 'keepreload' },
+};
+const MESSAGE = { codex: (w) => w, opencode: (w) => `Reply with only the word ${w}.` };
+/* How long the turn of `first` may still run once it was released, or waited out. */
+const FIRST_ENDS_MS = { codex: 30000, opencode: 110000 };
+
+/* In the page: its status, its queued rows, and how many of its messages and replies hold `w`. */
+function readPage(w) {
+  const rows = (sel) => [...document.querySelectorAll(sel)].map((r) => r.innerText.replace(/\s+/g, ' ').trim());
+  const users = rows('#log .msg.user').filter((t) => t.includes(w)).length;
+  const replies = rows('#log .msg.reply').filter((t) => t.includes(w)).length;
+  return { status: document.body.dataset.status || '', queued: rows('#queued .queued-msg'), users, replies };
+}
+
+/* The lines of the window's chat logs, every log folder of its user data: the window logs a message it sends again
+   from what an earlier tab or window kept (remote.js send()). */
+function chatLogLines(user) {
+  const out = [];
+  const walk = (dir, depth) => {
+    let names = [];
+    try { names = fs.readdirSync(dir, { withFileTypes: true }); } catch (_) { return; }
+    for (const d of names) {
+      const p = path.join(dir, d.name);
+      if (d.isDirectory() && depth < 6) walk(p, depth + 1);
+      else if (d.isFile() && d.name === 'Agent Tower Chat.log') { try { out.push(...fs.readFileSync(p, 'utf8').split('\n').filter(Boolean)); } catch (_) { /* not read */ } }
+    }
+  };
+  walk(path.join(user, 'logs'), 0);
+  return out;
+}
+const KEPT = /^.*sending [0-9a-f]+ to \S+ \(kept by an earlier tab or window\)/;
+
+/* t: { check, shot, until, sleep, frameWith, second, root, home, folder, out }; `engine` 'codex' or 'opencode'. */
+async function run(t, engine) {
+  const { check, until, sleep } = t;
+  const label = engine === 'codex' ? 'cx-send-keep' : 'send-keep';
+  const W = WORDS[engine];
+  const { dirs } = require(path.join(ROOT, 'src', 'agent-host', 'dirs.js'));
+  const { askHost } = require(path.join(ROOT, 'src', 'agent-host', 'remote.js'));
+  const base = path.join(t.home, '.agent-tower');
+  const d = dirs(base);
+  /* No host of an earlier step on this home. */
+  await askHost('stop', { d }).catch(() => null);
+  await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
+  for (const f of [d.stopped]) { try { fs.rmSync(f, { force: true }); } catch (_) { /* none */ } }
+
+  const name = engine === 'codex' ? 'skc' : 'sko';
+  const user = path.join(t.root, `user-${name}`);
+  const codexLog = path.join(t.root, `${name}-codex.jsonl`);
+  const state = path.join(t.root, `${name}-codex-state.json`);
+  const release = path.join(t.root, `${name}-release`);
+  const settings = engine === 'codex' ? { 'agentTower.chat.runInBackground': true, 'agentTower.chat.engine': 'codex',
+    'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [FAKE_CODEX],
+      env: { FAKE_CODEX_LOG: codexLog, FAKE_CODEX_EXTRA: RELEASE_FILE, FAKE_CONV_STATE: state, FAKE_CODEX_RELEASE: release } }] }
+    : { 'agentTower.chat.runInBackground': true };
+  const w = await t.second(settings, name);
+  const readme = path.join(t.folder, 'README.md');
+  const hadReadme = fs.existsSync(readme) ? fs.readFileSync(readme) : null;
+  if (!hadReadme) fs.writeFileSync(readme, '# Demo project\n');
+  const reloaded = async () => { await w.reload(); return until(() => w.ext('return !!(api && api.test);').catch(() => false), 60000); };
+  const tabs = () => w.call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
+    .map((x) => x.input.uri.path.split("/")[1]);`).catch(() => []);
+  const closeTabs = (ids) => w.call('const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && arg.includes(x.input.uri.path.split("/")[1])); if (t.length) await vscode.window.tabGroups.close(t); return t.length;', ids).catch(() => 0);
+  const openConv = (id) => w.call('await vscode.commands.executeCommand("agentTower.chat.openConversation", arg); return true;', id).catch(() => false);
+  const page = (id, ms = 30000) => t.frameWith(w.page, '#input', ms, id);
+  /* The conversation's tab brought to the front, named by the id it opened with or by the conversation's; opened from
+     the conversation's id when no tab has it. */
+  const front = async () => {
+    const there = await w.call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && arg.includes(x.input.uri.path.split("/")[1]));
+      if (t) await vscode.commands.executeCommand("vscode.openWith", t.input.uri, "agentTower.chat.chat", { viewColumn: t.group.viewColumn, preview: false }); return !!t;`, [start, id].filter(Boolean)).catch(() => false);
+    if (!there && id) await openConv(id);
+  };
+  const look = async (id, words) => { const f = await page(id, 3000).catch(() => null); return f ? f.evaluate(readPage, words).catch(() => null) : null; };
+  const say = async (id, words) => {
+    for (let k = 0; k < 2; k++) {
+      await front();
+      const f = await page(id);
+      const ready = f ? await until(() => f.evaluate(() => { const i = document.getElementById('input'); return !!i && !i.disabled && !i.readOnly || null; }).catch(() => null), 20000) : null;
+      if (!ready) continue;
+      try { await f.fill('#input', words, { timeout: 10000 }); await f.press('#input', 'Enter'); return f; } catch (_) { await sleep(1000); }
+    }
+    return null;
+  };
+  /* Once the page of `id` is idle with `words` in one message and one reply, what it shows; null until then. */
+  const answeredOnce = (id, words, ms) => until(async () => { const s = await look(id, words); return s && s.status === 'idle' && s.replies >= 1 ? s : null; }, ms, 300)
+    .then(async (s) => { if (!s) return { ok: false, page: await look(id, words) }; await sleep(2000); const again = await look(id, words); return { ok: !!again && again.users === 1 && again.replies === 1, page: again }; });
+  const queuedNow = async (id) => { const s = await look(id, W.queued); return s && s.queued.some((q) => q.includes(W.queued)) ? s : null; };
+  /* The README edited and its save made to hang: a save participant that never ends. */
+  const hangSave = () => w.call(`const d = await vscode.workspace.openTextDocument(arg); const ed = await vscode.window.showTextDocument(d, { preview: false, preserveFocus: true });
+    await ed.edit((b) => b.insert(new vscode.Position(0, 0), "keep check edit\\n"));
+    if (!globalThis.__keepSave) globalThis.__keepSave = vscode.workspace.onWillSaveTextDocument((e) => e.waitUntil(new Promise((r) => setTimeout(r, 120000))));
+    return d.isDirty;`, readme).catch(() => false);
+  const stopHang = () => w.call(`if (globalThis.__keepSave) globalThis.__keepSave.dispose(); globalThis.__keepSave = null;
+    const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === arg); if (d && d.isDirty) { await vscode.window.showTextDocument(d); await vscode.commands.executeCommand("workbench.action.files.revert"); }
+    return true;`, readme).catch(() => false);
+  let id = '';
+  let start = '';
+  try {
+    // SK1.
+    if (!check(await w.ext('return api.test.usesHost();').catch(() => null) === true, `${label}: the window runs its conversations in the conversation host`)) return;
+
+    // SK2. A turn that does not end yet, and a message queued behind it.
+    const known = (await tabs()) || [];
+    await w.call(engine === 'codex' ? 'await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");'
+      : 'await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
+    start = await until(async () => ((await tabs()) || []).find((x) => !known.includes(x)) || null, 20000) || '';
+    const f0 = start ? await page(start) : null;
+    if (f0) { await f0.fill('#input', W.first); await f0.press('#input', 'Enter'); }
+    /* The conversation a Codex page's first message starts takes the page over, which names it (lib/cx-firstsend.js). */
+    id = f0 ? (engine === 'codex' ? await until(async () => { const x = await f0.evaluate(() => document.body.dataset.conversation || '').catch(() => ''); return x && x !== start ? x : null; }, 30000) || start : start) : '';
+    const working = !!id && !!(await until(async () => { const s = await look(id, W.queued); return s && s.status === 'working' ? s : null; }, 30000, 300));
+    if (!check(working, `${label}: a conversation runs a turn that does not end yet`, { start, id })) return;
+    await say(id, MESSAGE[engine](W.queued));
+    check(!!await until(() => queuedNow(id), 20000, 300), `${label}: a message sent while the turn runs shows Queued`, await look(id, W.queued));
+
+    // SK3.
+    await closeTabs([start, id]);
+    await sleep(1500);
+    await openConv(id);
+    await page(id);
+    check(!!await until(() => queuedNow(id), 20000, 300), `${label}: after its tab is closed and opened again the message still shows Queued`, await look(id, W.queued));
+    await reloaded();
+    await front();
+    await page(id, 60000);
+    check(!!await until(() => queuedNow(id), 30000, 300), `${label}: after the window reloads the message still shows Queued`, await look(id, W.queued));
+    await w.page.mouse.move(2, 450);
+    const picture = { on: w.page, part: EDITOR, features: [label],
+      expect: `A ${engine === 'codex' ? 'Codex' : 'OpenCode'} chat tab after the window reloaded, its turn still running: at the end of the log the message "${MESSAGE[engine](W.queued)}" in a dashed box marked Queued, over the message box.` };
+    if (engine === 'codex') await t.shot('sk1-codex-queued', picture); else await t.shot('sk1-opencode-queued', picture);
+
+    // SK4.
+    if (engine === 'codex') fs.writeFileSync(release, '1');
+    const q = await answeredOnce(id, W.queued, FIRST_ENDS_MS[engine]);
+    check(q.ok, `${label}: once the turn ends the queued message is answered, once`, q.page);
+
+    // SK5.
+    check(await hangSave() === true, `${label}: the README is edited and its save hangs`);
+    const at5 = Date.now();
+    await say(id, MESSAGE[engine](W.saved));
+    const s5 = await answeredOnce(id, W.saved, 40000);
+    check(s5.ok, `${label}: while saving the edited files hangs, the message is still answered, once`, { ms: Date.now() - at5, page: s5.page });
+
+    // SK6. Sent with the save hanging, its tab closed at once and opened again.
+    const kept6 = chatLogLines(user).filter((l) => KEPT.test(l)).length;
+    await hangSave();
+    await say(id, MESSAGE[engine](W.closed));
+    await sleep(1000);
+    await closeTabs([start, id]);
+    await sleep(1500);
+    await openConv(id);
+    await page(id);
+    const s6 = await answeredOnce(id, W.closed, 40000);
+    const again6 = chatLogLines(user).filter((l) => KEPT.test(l)).length - kept6;
+    check(s6.ok && again6 >= 1, `${label}: a message whose tab closed before the host had it is sent again as its tab opens, and answered once`, { page: s6.page, sentAgain: again6 });
+
+    // SK7. The same, the window reloaded.
+    const kept7 = chatLogLines(user).filter((l) => KEPT.test(l)).length;
+    await hangSave();
+    await say(id, MESSAGE[engine](W.reloaded));
+    await sleep(1000);
+    await reloaded();
+    await front();
+    await page(id, 60000);
+    const s7 = await answeredOnce(id, W.reloaded, 60000);
+    const again7 = chatLogLines(user).filter((l) => KEPT.test(l)).length - kept7;
+    check(s7.ok && again7 >= 1, `${label}: a message sent just before the window reloads, before the host had it, is sent again after the reload, and answered once`, { page: s7.page, sentAgain: again7 });
+  } finally {
+    await stopHang();
+    if (w && w.page) await w.page.screenshot({ path: path.join(t.out, `${label}-last.png`) }).catch(() => {});
+    if (engine === 'codex') { try { fs.copyFileSync(codexLog, path.join(t.out, `${label}-codex.jsonl`)); } catch (_) { /* none */ } }
+    try { fs.writeFileSync(path.join(t.out, `${label}-chat.log`), `${chatLogLines(user).join('\n')}\n`); } catch (_) { /* none */ }
+    if (id || start) await closeTabs([start, id]);
+    await w.close().catch(() => {});
+    await askHost('stop', { d }).catch(() => null);
+    await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
+    try { if (hadReadme) fs.writeFileSync(readme, hadReadme); else fs.rmSync(readme, { force: true }); } catch (_) { /* as it is */ }
+  }
+}
+
+module.exports = { run, readPage };
