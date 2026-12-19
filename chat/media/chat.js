@@ -17212,10 +17212,12 @@
        elsewhere it comes back as a second select all that takes in the next key typed. */
     if (C.selectAllKey(e, MAC_KEYS)) { e.preventDefault(); e.stopPropagation(); input.select(); return; }
     /* Ctrl+Z or Cmd+Z right after a paste that went in as a Pasted text card takes the card off, as on Claude Code's
-       panel (undoPaste); otherwise it goes on to VS Code, which undoes in the box. */
+       panel (undoPaste). */
     if (C.undoPasteKey(e) && undoPaste()) { e.preventDefault(); e.stopPropagation(); return; }
-    /* Cmd+Y redoes in a Codex conversation's box on a Mac, as in Codex's composer (C.macRedoKey). */
-    if (AGENT === 'Codex' && MAC_KEYS && C.macRedoKey(e)) { e.preventDefault(); e.stopPropagation(); document.execCommand('redo'); return; }
+    /* Undo and Redo work in the box itself and go no further (C.historyKey): in a chat tab VS Code gives them to the
+       tab's own history, which holds nothing, instead of to the page as it does for the panels' webviews. */
+    const history = C.historyKey(e, MAC_KEYS, AGENT === 'Codex');
+    if (history) { e.preventDefault(); e.stopPropagation(); document.execCommand(history); return; }
     /* Only Esc counts toward the two that open the list of /rewind (rewindsOnEsc). */
     if (e.key === 'Escape' && !composing && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.repeat && !goalMode) {
       const twice = C.escTwice({ last: escAt, now: Date.now(), closes: !nothingOpen(), counts: rewindsOnEsc() });

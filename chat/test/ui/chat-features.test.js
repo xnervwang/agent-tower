@@ -387,7 +387,7 @@ test('the message box takes the focus back once nothing waits for an answer, and
   assert.equal(P.keysAnswer({ tagName: 'INPUT' }, box, Infinity, false), false, 'another text field, such as the list filter, keeps them');
   assert.equal(P.TYPING_MS, 1500);
   assert.match(PAGE, /P\.keysAnswer\(document\.activeElement, input, performance\.now\(\) - typedAt, !!menu\)\)\)? \{\n\s*const entry = openPermission\(\);/, 'the number keys');
-  assert.match(PAGE, /input\.addEventListener\('input', \(\) => \{\n\s*saveDraftSoon\(\);\n\s*typedAt = performance\.now\(\);/, 'typing in the box sets typedAt');
+  assert.match(PAGE, /input\.addEventListener\('input', \(e\) => \{\n(?:.*\n){3}\s*saveDraftSoon\(\);\n\s*typedAt = performance\.now\(\);/, 'typing in the box sets typedAt');
   const note = /function noteAsks\(here\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(note, /\(e\.item\.kind === 'permission' \|\| e\.item\.kind === 'question' \|\| e\.item\.kind === 'dialog'\) && !e\.item\.decision && !e\.sent\) asksWaiting\+\+;/, 'counted: undecided and not answered here yet');
   assert.match(note, /if \(!was \|\| asksWaiting\) return;/, 'only when the count falls to none');

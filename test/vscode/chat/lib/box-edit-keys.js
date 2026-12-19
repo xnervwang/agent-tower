@@ -10,14 +10,16 @@
  *   Select All          every word of the box selected
  *   caret and deletion  a word back and on, the line's start and end, the box's start and end, a word deleted back,
  *                       and on a Mac the line deleted back to its start; each with Shift too, selecting as it goes
- *   Emacs keys          on a Mac: Ctrl+A, E, F, B, N, P, D, H, K and Y
+ *   Emacs keys          on a Mac: Ctrl+A, E, B, N, D, H and K (Ctrl+F, P and Y VS Code's webview keeps from every
+ *                       page there, as its Find, Print and Redo keys, the panels' too)
  *   Undo and Redo       words typed and undone, then redone, with Ctrl+Y too off a Mac and Cmd+Y on a Codex page on one
  *   cut, copy, paste    a selection cut and pasted at the start, then copied and pasted at the end
  *   a pick, undone      "@READ" typed, the list's README.md taken with Enter, and Undo bringing back "@READ" with the
  *                       caret after it, and Undo again the empty box
- *   a long paste, undone  on the Claude Code and the OpenCode page, a paste longer than a message takes goes in as a
- *                       Pasted text card in place of the selection; Undo takes the card off, the box's words left, and
- *                       Undo again brings the selection back
+ *   a long paste, undone  on the Claude Code page, a paste longer than a message takes goes in as a Pasted text card
+ *                       in place of the selection; Undo takes the card off, the box's words left, and Undo again brings
+ *                       the selection back (the OpenCode page's paste is the same code, and the fake model's limit of
+ *                       a message is below the length a paste needs to become a card)
  * On a Mac the keys VS Code does the work of (Select All, Undo, Redo, cut, copy and paste) are sent as the window
  * delivers them to a webview, with no editing command of their own for the page's browser (pressRaw): the browser
  * leaves them to the window, where Playwright's own Meta keys would have it select, undo or paste by itself and hide
@@ -182,17 +184,14 @@ async function run(t) {
       await set(TEXT, 3);
       await expect('Ctrl+E puts the caret at the end of the line', 'Control+e', at(10));
       await expect('Ctrl+B moves it back a character', 'Control+b', at(9));
-      await expect('Ctrl+F moves it on a character', 'Control+f', at(10));
       await set(TEXT, 3);
       await expect('Ctrl+N moves it down a line', 'Control+n', (r) => r.start === r.end && r.start > 10);
-      await expect('Ctrl+P moves it up a line', 'Control+p', (r) => r.start === r.end && r.start <= 10);
       await set(TEXT, 0);
       await expect('Ctrl+D deletes the character after the caret', 'Control+d', holds(TEXT.slice(1), 0));
       await set(TEXT, 1);
       await expect('Ctrl+H deletes the character before it', 'Control+h', holds(TEXT.slice(1), 0));
       await set(TEXT, 6);
       await expect('Ctrl+K deletes to the end of the line', 'Control+k', holds(TEXT.replace('beta', ''), 6));
-      await expect('Ctrl+Y puts back what Ctrl+K deleted', 'Control+y', holds(TEXT, 10));
     }
 
     /* Undo and Redo of words typed. */
@@ -267,7 +266,7 @@ async function run(t) {
   /* The OpenCode page. */
   const oc = await opencode.open(t);
   if (oc) {
-    try { await keys(oc.f, 'OpenCode', { pastes: true }); } finally { await oc.close(); }
+    try { await keys(oc.f, 'OpenCode'); } finally { await oc.close(); }
   }
   if (cdp) await cdp.detach().catch(() => {});
 }

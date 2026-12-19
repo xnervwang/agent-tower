@@ -53,7 +53,7 @@ test('the step presses its keys through keysOf, and on a Mac the raw ones throug
   /* The Ctrl keys written in place are a Mac's Emacs keys, pressed only there. */
   const emacs = body.slice(body.indexOf('if (KEYS.mac) {'), body.indexOf('/* Undo and Redo of words typed. */'));
   const ctrl = chords.filter((c) => c.startsWith('Control+'));
-  assert.equal(ctrl.length, 10, ctrl.join(', '));
+  assert.deepEqual(ctrl, ['Control+a', 'Control+e', 'Control+b', 'Control+n', 'Control+d', 'Control+h', 'Control+k'], 'Ctrl+F, P and Y are VS Code\'s webview\'s own on a Mac');
   assert.ok(ctrl.every((c) => emacs.includes(`'${c}'`)), ctrl.join(', '));
   assert.match(STEP, /const press = async \(combo\) => \{ if \(cdp && KEYS\.raw\.includes\(combo\)\) await pressRaw\(cdp, combo\); else await page\.keyboard\.press\(combo\); \};/);
   assert.match(STEP, /const expect = async \(what, key, want, ms\) => \{\n {6}await press\(key\);/, 'every key the step checks goes through press');

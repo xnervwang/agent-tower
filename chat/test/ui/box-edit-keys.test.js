@@ -7,11 +7,13 @@
  * The message box's editing keys on every agent's page (media/composer.js, media/chat.js), as Claude Code's panel and
  * Codex's composer have them:
  *   Select All     the box selects its own words, on a Mac too, where the browser leaves Cmd+A to the window
- *   Undo           a pick from the box's menus goes in through the browser's editing (putBox), so that Undo takes it
- *                  back and then what was typed before it; Ctrl+Z or Cmd+Z right after a paste that went in as a
- *                  Pasted text card takes the card off (undoPaste); the selection such a paste replaces is deleted as
- *                  the browser deletes it, for Undo to bring back
- *   Redo           Cmd+Y in a Codex conversation's box on a Mac, as Codex's composer has it
+ *   Undo, Redo     the box undoes and redoes itself (C.historyKey) and keeps the keys from VS Code, which in a chat
+ *                  tab gives them to the tab's own history instead of to the page: Cmd+Z and Cmd+Shift+Z on a Mac,
+ *                  Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y elsewhere, and Cmd+Y on a Codex page on a Mac as Codex's composer
+ *                  has it; a pick from the box's menus goes in through the browser's editing (putBox), so that Undo
+ *                  takes it back and then what was typed before it; Ctrl+Z or Cmd+Z right after a paste that went in as
+ *                  a Pasted text card takes the card off (undoPaste); the selection such a paste replaces is deleted
+ *                  as the browser deletes it, for Undo to bring back
  * The window step box-edit-keys presses them on a Claude Code, a Codex and an OpenCode page.
  */
 const test = require('node:test');
@@ -50,16 +52,29 @@ test('the Undo that takes a Pasted text card off is the Z key with Ctrl or Cmd a
   assert.equal(C.undoPasteKey(null), false);
 });
 
-test("Cmd+Y alone is Codex's other Redo on a Mac", () => {
+test('Undo and Redo are the Cmd keys on a Mac and the Ctrl keys elsewhere, with Cmd+Y on a Codex page on a Mac', () => {
   const y = (o) => key({ key: 'y', keyCode: 89, ...o });
-  assert.equal(C.macRedoKey(y({ metaKey: true })), true);
-  assert.equal(C.macRedoKey(y({ metaKey: true, key: 'Y' })), true, 'with Caps Lock on');
-  assert.equal(C.macRedoKey(y({ ctrlKey: true })), false);
-  assert.equal(C.macRedoKey(y({ metaKey: true, shiftKey: true })), false);
-  assert.equal(C.macRedoKey(y({ metaKey: true, altKey: true })), false);
-  assert.equal(C.macRedoKey(y({ metaKey: true, isComposing: true })), false);
-  assert.equal(C.macRedoKey(key({ metaKey: true })), false, 'Cmd+Z undoes');
-  assert.equal(C.macRedoKey(null), false);
+  assert.equal(C.historyKey(key({ metaKey: true }), true), 'undo');
+  assert.equal(C.historyKey(key({ metaKey: true, shiftKey: true, key: 'Z' }), true), 'redo');
+  assert.equal(C.historyKey(key({ ctrlKey: true }), false), 'undo');
+  assert.equal(C.historyKey(key({ ctrlKey: true, shiftKey: true, key: 'Z' }), false), 'redo');
+  assert.equal(C.historyKey(y({ ctrlKey: true }), false), 'redo', 'Ctrl+Y off a Mac');
+  assert.equal(C.historyKey(y({ ctrlKey: true }), false, true), 'redo');
+  assert.equal(C.historyKey(y({ metaKey: true }), true), '', 'Cmd+Y is no Redo on a Claude Code or OpenCode page on a Mac');
+  assert.equal(C.historyKey(y({ metaKey: true }), true, true), 'redo', 'but is on a Codex page');
+  assert.equal(C.historyKey(key({ ctrlKey: true }), true), '', 'Ctrl+Z on a Mac is VS Code\'s');
+  assert.equal(C.historyKey(y({ ctrlKey: true }), true, true), '', 'Ctrl+Y on a Mac is VS Code\'s');
+  assert.equal(C.historyKey(key({ metaKey: true }), false), '');
+  assert.equal(C.historyKey(key({ ctrlKey: true, metaKey: true }), false), '');
+  assert.equal(C.historyKey(key({ ctrlKey: true, altKey: true }), false), '');
+  assert.equal(C.historyKey(y({ ctrlKey: true, shiftKey: true }), false), '');
+  assert.equal(C.historyKey(key({ ctrlKey: true, isComposing: true }), false), '', 'not while an input method composes');
+  assert.equal(C.historyKey(key({ ctrlKey: true, keyCode: 229 }), false), '');
+  assert.equal(C.historyKey(key({ ctrlKey: true, key: 'Z' }), false), 'undo', 'with Caps Lock on');
+  assert.equal(C.historyKey(key({ ctrlKey: true, keyCode: 0, key: 'z' }), false), 'undo', 'by its key where the code is missing');
+  assert.equal(C.historyKey(key({ ctrlKey: true, keyCode: 65, key: 'a' }), false), '');
+  assert.equal(C.historyKey(key({}), false), '', 'a plain z is typed');
+  assert.equal(C.historyKey(null, false), '');
 });
 
 test('a Pasted text card stays for Undo while the box keeps its words and nothing is attached after it', () => {
@@ -115,8 +130,10 @@ test('Ctrl+Z or Cmd+Z takes the last Pasted text card off before VS Code undoes 
   assert.match(fn('renderAttachments'), /^\n {2}function renderAttachments\(\) \{\n {4}prunePasteHeld\(\);/);
 });
 
-test('Cmd+Y redoes in a Codex conversation\'s box on a Mac, and nowhere else', () => {
-  assert.match(boxKeys(), /if \(AGENT === 'Codex' && MAC_KEYS && C\.macRedoKey\(e\)\) \{ e\.preventDefault\(\); e\.stopPropagation\(\); document\.execCommand\('redo'\); return; \}/);
+test('the box undoes and redoes itself and keeps the keys from VS Code, after a Pasted text card is taken off', () => {
+  const keys = boxKeys();
+  assert.match(keys, /const history = C\.historyKey\(e, MAC_KEYS, AGENT === 'Codex'\);\n {4}if \(history\) \{ e\.preventDefault\(\); e\.stopPropagation\(\); document\.execCommand\(history\); return; \}/);
+  assert.ok(keys.indexOf('C.undoPasteKey(e) && undoPaste()') < keys.indexOf('C.historyKey('), 'a card goes before the box undoes');
 });
 
 test('a pick from the box\'s menus goes in through the browser\'s editing, which Undo takes back', () => {

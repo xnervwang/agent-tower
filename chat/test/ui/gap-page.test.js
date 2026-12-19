@@ -201,7 +201,7 @@ test('a path that turns out to be a file is linked without drawing the reply aga
 test('the message box grows with its text by its style alone; a key saves the draft a moment later, and hiding the page saves it at once', () => {
   assert.match(CSS, /#input \{[^}]*field-sizing: content;\s*min-height: 40px;\s*max-height: 200px;/);
   assert.doesNotMatch(PAGE, /autosize|input\.style\.height/, 'no measuring of the box on every key');
-  assert.match(PAGE, /input\.addEventListener\('input', \(\) => \{\n\s*saveDraftSoon\(\);/);
+  assert.match(PAGE, /input\.addEventListener\('input', \(e\) => \{\n(?:.*\n){3}\s*saveDraftSoon\(\);/);
   assert.match(PAGE, /draftTimer = setTimeout\(saveDraft, 300\);/);
   assert.match(PAGE, /addEventListener\('visibilitychange', \(\) => \{ if \(document\.hidden\) draftNow\(\); \}\);/);
   assert.match(PAGE, /function submit\(how\) \{[\s\S]*?input\.value = '';[\s\S]*?saveDraft\(\);/, 'sending clears the kept draft at once');
