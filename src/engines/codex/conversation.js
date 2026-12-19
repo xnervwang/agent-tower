@@ -595,9 +595,13 @@ function createConversation(opts) {
   let lastUserAt = 0;
   /* When it last said something or called a tool. A turn whose reply after its last tool call is a dash or [[quiet]]
      (chat/src/host/quiet-turn.js) leaves nothing to read: while the running turn is one, lastReplyAt is what it was
-     before that turn began (replyBefore), so a turn that ends so has not moved it. */
+     before that turn began (replyBefore), so a turn that ends so has not moved it. A reply whose pieces so far spell
+     the start of [[quiet]] is held the same way (heldAt, when its latest piece came), so that a session list read
+     between its pieces does not mark the conversation unread for a moment; should the turn end on such a start, the
+     reply is words after all and lastReplyAt takes heldAt. */
   let lastReplyAt = 0;
   let replyBefore = 0;
+  let heldAt = 0;
   const quietTurn = createQuietTurn();
   let turnId = '';
   let waiters = [];
@@ -817,8 +821,13 @@ function createConversation(opts) {
       ev = { ...ev, outcome: 'declined' };
     }
     quietTurn.event(ev);
-    if (ev.type === 'turnStart') replyBefore = lastReplyAt;
-    if (ev.type === 'text' || ev.type === 'toolCall') lastReplyAt = quietTurn.quiet() ? replyBefore : now();
+    if (ev.type === 'turnStart') { replyBefore = lastReplyAt; heldAt = 0; }
+    if (ev.type === 'text' || ev.type === 'toolCall') {
+      const held = quietTurn.mayBeQuiet();
+      lastReplyAt = held ? replyBefore : now();
+      heldAt = held && !quietTurn.quiet() ? now() : 0;
+    }
+    if (ev.type === 'turnEnd' && heldAt) { lastReplyAt = heldAt; heldAt = 0; }
     /* A conversation Codex has not named is titled with its first message's first line, which is the preview Codex
        gives it when it is opened again; of a message another conversation or a supervisor sent, the first line of its
        words, as a Claude Code conversation is titled (mapper.js wordsOf). */
