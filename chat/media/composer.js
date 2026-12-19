@@ -1534,18 +1534,20 @@
    * variants of one model across geographies share a row, named without its geography.
    */
   /* `ordered`: the groups and the models in each keep the order the agent lists them in, as Claude Code's model menu
-     lists them; otherwise both go by name. */
-  function modelFamilies(models, groupOf, { ordered = false } = {}) {
+     lists them; otherwise both go by name. `apart`: each model a row of its own by its own name, one of another
+     geography too, as Claude Code's model menu lists them. */
+  function modelFamilies(models, groupOf, { ordered = false, apart = false } = {}) {
     const groups = new Map();
     for (const m of Array.isArray(models) ? models : []) {
       if (!m || typeof m.id !== 'string') continue;
       const label = groupOf(m);
       if (!groups.has(label)) groups.set(label, new Map());
       const v = modelVariant(m.id);
+      const key = apart ? m.id : v.base;
       const fams = groups.get(label);
-      if (!fams.has(v.base)) fams.set(v.base, { key: v.base, name: '', variants: [] });
+      if (!fams.has(key)) fams.set(key, { key, name: '', variants: [] });
       const name = String(m.name || m.id);
-      fams.get(v.base).variants.push({ id: m.id, name, geo: v.geo, label: v.label, ...(typeof m.description === 'string' && m.description ? { description: m.description } : {}) });
+      fams.get(key).variants.push({ id: m.id, name, geo: v.geo, label: v.label, ...(typeof m.description === 'string' && m.description ? { description: m.description } : {}) });
     }
     const rank = (v) => (v.geo ? GEO_ORDER.indexOf(v.geo) : GEO_ORDER.length);
     const byName = (a, b) => (ordered ? 0 : a.name.localeCompare(b.name));
@@ -1555,7 +1557,7 @@
         f.variants.sort((a, b) => rank(a) - rank(b));
         const plain = f.variants.find((v) => !v.geo);
         /* Only a parenthesized geography is dropped: "Sonnet 4.6 (1M context)" is a model of its own. */
-        f.name = plain ? plain.name : f.variants[0].name.replace(GEO_SUFFIX, '') || f.variants[0].name;
+        f.name = apart || plain ? (plain || f.variants[0]).name : f.variants[0].name.replace(GEO_SUFFIX, '') || f.variants[0].name;
         return f;
       }).sort(byName),
     })).sort((a, b) => (ordered ? 0 : a.label.localeCompare(b.label)));

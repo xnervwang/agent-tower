@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The name a Claude Code page's model button gives a model of the program's list, as the Claude Code panel's button
- * gives it. The list's Default is named by the model the program resolves it to (its initialize answer's
+ * gives it, and the words its model menu gives each row. The list's Default is named by the model the program resolves it to (its initialize answer's
  * resolvedModel), so the button reads "Opus 5.5" and not "Default", whether no model was picked or Default was picked
  * from the menu. A model whose name is its family alone ("Sonnet", "Opus (1M context)") is named the same way. Any
  * other model, and one whose resolved model is not a Claude model of a known family, keeps the name the page gives it.
@@ -40,6 +40,27 @@
  *                          the row's (`served` and `current` as servedName takes them), the name of that model; with no
  *                          row, the name of the model the conversation is on by its id, '' for an id that names no
  *                          Claude model
+ *   menuRow(model)         the name, line and tooltip ({ name, description, address }) the model menu gives row
+ *                          `model`, before menuWords() splits them, as the panel's menu gives them: a row whose model
+ *                          is a Bedrock profile's ARN is named as the button names it with no other row and no reply
+ *                          counted (its family, "Opus", for a family's own row whose name is the ARN, else the
+ *                          profile's id), its line has the profile's id for the ARN, or the id after it in brackets
+ *                          when a row so named by its family has no ARN in its line, and `address` is its model in
+ *                          full; any other row, and a profile's row that none of that changes, keeps its name and line
+ *                          with '' for `address`
+ *   menuWords(value, name, description, { shared, promo })
+ *                          the row's name and line as the panel's menu splits a line "<head> · <details>": { name, head,
+ *                          parts }. A head that is the name, with at most a version after it, goes into the name
+ *                          ("Sonnet 5.5"), leaving the details; Default's line, when another row has the same line
+ *                          (`shared`), is its head alone; any other head is `head`, which the menu draws in its ink
+ *                          before the rest, its " select opus for opus …" said once ("select opus …"). A line with no
+ *                          head, or one whose head has a price, is the line as it is. `parts` are strings, with the list
+ *                          price `promo` the program gives the row, where there is one, as { struck } before the price
+ *                          per million tokens
+ *   unlisted(list, id)     whether the conversation runs model `id` (a page list's id) that no row of `list` names, by
+ *                          its value or the model it resolves to, the same model by another id included, once the list
+ *                          is the program's (its Default resolves to a model): the panel's model menu then checks no
+ *                          row. Not for an id with a family's name in it that names no model of that family
  *   servedKey(served)      `served` as one string, '' for none, for the page to tell when it changed and which reply a
  *                          pick left out: a pick, of the row in use too, leaves the reply before it out of the name
  *                          until the next one, as the panel's pick does
@@ -319,6 +340,51 @@
     return profile === undefined ? rowName(row, '', '') : profile;
   }
 
+  /* A model's id with a profile's ARN cut to the profile's own id. */
+  const profileId = (s) => s.replace(PROFILE_ARN, '');
+  function menuRow(model) {
+    const row = rowOf(model), description = String((model && model.description) || '');
+    const plain = { name: row.displayName, description, address: '' };
+    const to = row.resolvedModel || row.value;
+    if (profileId(to) === to) return plain;
+    /* Named as the button names the row with no other row and no reply counted. */
+    const name = profileName(row, [], '');
+    const arn = unmarked(to);
+    const line = description.split(arn).join(profileId(arn));
+    const said = name === cap(row.value) && line === description ? `${line} (${profileId(arn)})`.trim() : line;
+    if (name === undefined && said === description) return plain;
+    return { name: name === undefined ? row.displayName : name, description: said, address: to };
+  }
+
+  /* A price per million tokens in a row's line, the one a list price goes before. */
+  const PRICE = /\$[\d.]+\/\$[\d.]+ per Mtok/;
+  /* Line `text` as parts, with the list price `promo` struck out before its price: strings and { struck }. */
+  function priced(text, promo) {
+    const t = String(text);
+    const m = promo ? PRICE.exec(t) : null;
+    return m ? [t.slice(0, m.index), { struck: String(promo) }, ` ${m[0]}${t.slice(m.index + m[0].length)}`] : [t];
+  }
+  const LONG_TAIL = / (?:\(1M context\)|with 1M context)$/;
+  function menuWords(value, name, description, { shared = false, promo } = {}) {
+    const n = String(name || ''), d = String(description || '');
+    const at = d.indexOf(' \u00b7 ');
+    if (at < 0 || d.slice(0, at).includes('$')) return { name: n, head: '', parts: priced(d, promo) };
+    const head = d.slice(0, at), rest = d.slice(at), base = n.replace(LONG_TAIL, ''), h = head.replace(LONG_TAIL, '');
+    if (h.startsWith(base) && /^(?: [\d.]+)?$/.test(h.slice(base.length))) return { name: n.replace(base, () => h), head: '', parts: priced(rest.slice(3), promo) };
+    if (value === 'default' && shared) return { name: n, head: '', parts: priced(head, promo) };
+    return { name: n, head, parts: priced(rest.replace(/ select (\S+) for (?=\1 )/, ' select '), promo) };
+  }
+
+  function unlisted(list, id) {
+    const now = String(id || '').replace(/^claude\//, '');
+    const rows = (Array.isArray(list) ? list : []).filter((m) => m && typeof m.id === 'string').map(rowOf);
+    const def = rows.find((r) => r.value === 'default');
+    /* Not before the list is the program's, nor for an id of a family's name that names no model of it. */
+    if (!now || !def || !def.resolvedModel || (familyIn(now) && !headOf(now))) return false;
+    const names = (s) => !!s && (unmarked(s) === unmarked(now) || sameModel(s, now));
+    return !rows.some((r) => names(r.value) || names(r.resolvedModel));
+  }
+
   /* `served` of servedName() as one string, to tell when it changed: another reply (its count `n`) changes it. */
   const servedKey = (served) => (served && typeof served.model === 'string' && served.model ? `${served.model}\n${served.on || ''}\n${served.n || 0}` : '');
 
@@ -339,5 +405,5 @@
     return set ? fromId(set[2] || '', '') || fromId(set[1], '') : '';
   }
 
-  return { pillName, servedName, buttonName, cardName, menuName, servedKey, fromId, defaultFor, switchName, setName, OTHER };
+  return { pillName, servedName, buttonName, cardName, menuName, menuRow, menuWords, unlisted, servedKey, fromId, defaultFor, switchName, setName, OTHER };
 }));
