@@ -21,8 +21,8 @@
  *   SK6  a message sent while the save hangs, so that it has not reached the host yet, and its tab closed at once: the
  *        window keeps it, and once its tab opens again it is answered, once;
  *   SK7  a message sent while the save takes a few seconds, and the window reloaded at once (a reload waits for the
- *        saves under way, so this one ends): the reloaded window sends what the window kept, and the message is
- *        answered, once.
+ *        saves under way, so this one ends): the reloaded window sends what the window kept, the old window's send
+ *        may still reach the host as it goes, and the message is answered, once.
  * A message is answered once when the page has it once, with a reply after it: what the reply says depends on what
  * went with the message, such as the file the user's editor has open.
  *
@@ -234,7 +234,7 @@ async function run(t, engine) {
     await page(id, 60000);
     const s7 = await answeredOnce(id, W.reloaded, 60000);
     const again7 = resent() - kept7;
-    check(s7.ok && again7 >= 1, `${label}: a message sent just before the window reloads, before the host had it, is sent by the reloaded window, and answered once`,
+    check(s7.ok && again7 >= 1, `${label}: a message sent just before the window reloads is sent again by the reloaded window, and answered once`,
       { page: s7.page, sentAgain: again7, log: await logTail(id), sends: chatLogLines(user).filter((l) => /sending |message [0-9a-f]+:/.test(l)).slice(-12) });
   } finally {
     await hangSave('release');
