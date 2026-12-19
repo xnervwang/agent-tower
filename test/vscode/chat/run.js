@@ -5439,6 +5439,11 @@ async function main() {
        lines, Enter and Ctrl+Enter sending, with the @ list open and with useCtrlEnterToSend on, on a Claude Code, a Codex
        and an OpenCode page and the side bar's home page (lib/box-enter-keys.js). */
     if (!real && step('box-enter-keys')) await require('./lib/box-enter-keys').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
+    /* The keys of the pages' other boxes and three keys kept from VS Code: Alt+Enter a new line in each box of several
+       lines, Ctrl+O opening the thinking rows and kept from VS Code once a page takes it, and a Mac's Ctrl+F and Ctrl+P
+       in a field, on a Claude Code, a Codex and an OpenCode page, a plan's tab and the side bar's home page
+       (lib/box-other-keys.js). */
+    if (!real && step('box-other-keys')) await require('./lib/box-other-keys').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
     /* A Claude Code reply's markdown as the Claude Code panel's new look draws it: its inks, headings, bold, the room
        between its blocks, its lists, code in a line, links and code blocks with their copy button, in Dark Modern, Light
        Modern and Default High Contrast, on the stand-in claude program (lib/claude-reply-prose.js). */

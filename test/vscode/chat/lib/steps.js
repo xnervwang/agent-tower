@@ -431,6 +431,7 @@ const NEEDS = {
   'box-select-all': [],
   'box-edit-keys': [],
   'box-enter-keys': [],
+  'box-other-keys': [],
   'claude-reply-prose': [],
   'claude-menu-look': [],
   'claude-usage-dialogs': [],

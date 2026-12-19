@@ -10,8 +10,10 @@
  *   Select All          every word of the box selected
  *   caret and deletion  a word back and on, the line's start and end, the box's start and end, a word deleted back,
  *                       and on a Mac the line deleted back to its start; each with Shift too, selecting as it goes
- *   Emacs keys          on a Mac: Ctrl+A, E, B, N, D, H and K (Ctrl+F, P and Y VS Code's webview keeps from every
- *                       page there, as its Find, Print and Redo keys, the panels' too)
+ *   Emacs keys          on a Mac: Ctrl+A, E, B, N, D, H and K; Ctrl+F and P on the Claude Code and OpenCode pages,
+ *                       which keep them from VS Code's webview as Claude Code's panel does, while on the Codex page the
+ *                       webview takes them as its Find and Print and they move nothing, as on Codex's own page (Ctrl+Y,
+ *                       its Redo, every page leaves to it)
  *   Undo and Redo       words typed and undone, then redone, with Ctrl+Y too off a Mac and Cmd+Y on a Codex page on one
  *   cut, copy, paste    a selection cut and pasted at the start, then copied and pasted at the end
  *   a pick, undone      "@READ" typed, the list's README.md taken with Enter, and Undo bringing back "@READ" with the
@@ -192,6 +194,18 @@ async function run(t) {
       await expect('Ctrl+H deletes the character before it', 'Control+h', holds(TEXT.slice(1), 0));
       await set(TEXT, 6);
       await expect('Ctrl+K deletes to the end of the line', 'Control+k', holds(TEXT.replace('beta', ''), 6));
+      /* Ctrl+F and Ctrl+P, a character on and a line up: the box's own on the Claude Code and OpenCode pages, which
+         keep them from VS Code's webview as Claude Code's panel does; the Codex page leaves them to the webview, which
+         takes them as its Find and Print and moves nothing, as on Codex's own page. */
+      for (const [combo, label, from, moved] of [['Control+f', 'Ctrl+F moves the caret a character on', 3, at(4)],
+        ['Control+p', 'Ctrl+P moves it up a line', 14, (r) => r.start === r.end && r.start < 11]]) {
+        await set(TEXT, from);
+        if (!codex) { await expect(label, combo, moved); continue; }
+        await press(combo);
+        await sleep(600);
+        const r = await read(f);
+        check(r.start === from && r.end === from && r.focused, `${name}: ${label.split(' ')[0]} moves nothing, as on Codex's own page`, r);
+      }
     }
 
     /* Undo and Redo of words typed. */
