@@ -10,11 +10,11 @@
  *                   gives no time; Enter in the empty message box answers it with its first answer; asked while the
  *                   keyboard is in no field, it takes the focus on its first answer, and Enter there answers with it
  *   Review hooks    its dialog takes the focus inside it and keeps it there, Tab and Shift+Tab going round its
- *                   controls; Esc with none of them focused closes it and gives the message box the focus back
+ *                   controls; Esc closes it with the focus outside it and gives the message box the focus back
  *   Full access     Shift+Tab in the message box, moving the approval mode on to Full access, asks in the page's own
  *                   dialog, as the approval menu's Full access does, not in VS Code's; Shift+Tab and Tab there go round
  *                   Learn more, Cancel and Confirm, the focus staying in the dialog and the mode unchanged; Esc with
- *                   none of its controls focused leaves the mode as it was and gives the message box the focus back
+ *                   the focus outside it leaves the mode as it was and gives the message box the focus back
  *   /status         a card over the message box, not a dialog over the page; Context the last call's whole count
  *   the menu        with the approval mode menu open, a command left running in a background terminal, every other
  *                   dialog laid out in the page either shows words or sits in content the page skips, which a screen
@@ -25,7 +25,7 @@
  *   the plan card   its box to say what to do instead names Codex and is cut with an ellipsis in a narrow page
  *   the other       dialogs of the page, as Codex's dialogs take the keys: a reply's Auto-review stats, Chat memories
  *   dialogs         and the refusal of an Undo keep the focus among their controls, Tab and Shift+Tab going round them,
- *                   and Esc with none of them focused closes each; Share feedback, which is not modal, goes round
+ *                   and Esc closes each with the focus outside it; Share feedback, which is not modal, goes round
  *                   its controls while the focus is in it and leaves Esc to the message box once the focus is there
  */
 const fs = require('fs');
@@ -147,10 +147,10 @@ const hear = (chat, m) => chat.evaluate((x) => window.postMessage(x, '*'), m);
 /*
  * The other dialogs of a Codex page `chat`, Auto-review stats opened from its button and the others by the host's
  * message that opens them, with the keys Codex's dialogs take: a reply's Auto-review stats, Chat memories and an
- * Undo's refusal keep the focus among their controls (Tab and Shift+Tab four times each) and close on Esc with none of
- * them focused. Share feedback is not modal: Tab moves round
- * its controls while the focus is inside it, Esc pressed there closes it, and once the focus is back in the message
- * box Esc is the box's. `post` draws a made-up conversation, `at` and `now` its times.
+ * Undo's refusal keep the focus among their controls (Tab and Shift+Tab four times each) and close on Esc with the
+ * focus outside them. Share feedback is not modal: Tab moves round its controls while the focus is inside it, Esc
+ * pressed there closes it, and once the focus is back in the message box Esc is the box's. `post` draws a made-up
+ * conversation, `at` and `now` its times.
  */
 async function otherDialogs(t, chat, post, at, now) {
   const { page, check, until } = t;
@@ -179,7 +179,7 @@ async function otherDialogs(t, chat, post, at, now) {
       await blurEsc();
       const shut = await gone(TURN);
       const back = await chat.evaluate(() => { const a = document.activeElement; return !!a && a.classList.contains('cx-review-btn'); });
-      check(!!shut && back, 'with none of its controls focused, Esc closes it and the focus goes back to the button', { shut, back });
+      check(!!shut && back, 'Esc closes it with the focus outside it and gives the focus back to the button', { shut, back });
     }
   }
 
@@ -191,7 +191,7 @@ async function otherDialogs(t, chat, post, at, now) {
     check(FA.wentRound(k.on) && FA.wentRound(k.back), 'in it Tab and Shift+Tab go round its two switches and Done without leaving the dialog, as in Codex\'s dialog', k);
     await blurEsc();
     const shut = await gone(MEM);
-    check(!!shut && await chat.evaluate(focusOnBox), 'with none of its controls focused, Esc closes it and the message box has the focus', { shut });
+    check(!!shut && await chat.evaluate(focusOnBox), 'Esc closes it with the focus outside it, and the message box has the focus', { shut });
   }
 
   /* An Undo Codex refused, as its host says it. */
@@ -203,7 +203,7 @@ async function otherDialogs(t, chat, post, at, now) {
     const k = await keys(UNDO);
     check(FA.wentRound(k.on) && FA.wentRound(k.back), 'in it Tab and Shift+Tab go round ×, the file and Close without leaving the dialog, as in Codex\'s dialog', k);
     await blurEsc();
-    check(!!(await gone(UNDO)), 'with none of its controls focused, Esc closes it');
+    check(!!(await gone(UNDO)), 'Esc closes it with the focus outside it');
   }
 
   /* Share feedback, opened by /feedback. Like Codex's, it is not modal. */
@@ -287,7 +287,7 @@ async function run(t) {
       await chat.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });
       await page.keyboard.press('Escape');
       const shut = await until(() => chat.evaluate(readHooks).then((r) => (!r.open ? r : null)), 3000) || await chat.evaluate(readHooks);
-      check(!shut.open && shut.box, 'with none of its controls focused, Esc closes it and the message box has the focus', shut);
+      check(!shut.open && shut.box, 'Esc closes it with the focus outside it, and the message box has the focus', shut);
       if (shut.open) await chat.evaluate(() => { const b = [...document.querySelectorAll('.cx-hk button')].find((x) => x.textContent === 'Not now'); if (b) b.click(); });
     }
 
@@ -315,11 +315,11 @@ async function run(t) {
         const held = await chat.evaluate(readMode);
         check(FA.wentRound(round) && FA.wentRound(onward) && !!held.dialog && held.mode === asked.mode,
           'in it Shift+Tab and Tab go round Learn more, Cancel and Confirm without leaving the dialog, and the mode stays as it was', { round, onward, mode: held.mode, asked: asked.mode });
-        /* Esc with none of its controls focused, as after a click on its words. */
+        /* Esc with the focus outside it, as after a click on its words. */
         await chat.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });
         await page.keyboard.press('Escape');
         const back = await until(() => chat.evaluate(readMode).then((r) => (!r.dialog ? r : null)), 3000) || await chat.evaluate(readMode);
-        check(!back.dialog && back.box && !/Full access/i.test(back.mode), 'with none of its controls focused, Esc cancels it: the mode is not Full access and the message box has the focus again', back);
+        check(!back.dialog && back.box && !/Full access/i.test(back.mode), 'with the focus outside it, Esc cancels it: the mode is not Full access and the message box has the focus again', back);
       } else if (asked.vs) await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^Cancel$/ }).first().click({ timeout: 5000 }).catch(() => {});
     }
 

@@ -48,7 +48,7 @@
  *                    sight, folded once it is done, with no seconds after the message beside "Thought for"; a web search
  *                    Codex started before it had its query named by the query, not its input as JSON; an MCP call's
  *                    result with no empty band under it, its raw output a dialog that keeps the focus, closes on Esc
- *                    with none of its controls focused and gives the focus back to its button; two messages in a
+ *                    with the focus outside it and gives the focus back to its button; two messages in a
  *                    row two replies; a link to a file whose
  *                    icon stays on the line of the file's name at every width; the turn's change card in a side bar's
  *                    width with its title and both buttons inside it, and a file of it opening the diff of the turn's
@@ -2043,7 +2043,7 @@ async function live(t) {
   }
   const mcp = await until(() => chat.evaluate(readMcpRoom), 5000, 200);
   check(!!mcp && mcp.room <= 6 && mcp.rawInside, 'an MCP call\'s result has no empty band under its last block (the raw output\'s button takes no line of its own)', mcp);
-  /* Its raw output, a dialog as Codex's: the focus kept on its controls, Esc with none of them focused closing it, and
+  /* Its raw output, a dialog as Codex's: the focus kept on its controls, Esc with the focus outside it closing it, and
      the focus back on the button that opened it (lib/cx-cx101menu.js boxKeys). */
   const FA = require('./cx-cx101menu');
   const RAW = '.cx-raw[role="dialog"]';
@@ -2057,7 +2057,7 @@ async function live(t) {
       await page.keyboard.press('Escape');
       const shut = await until(() => chat.evaluate((s) => { const d = document.querySelector(s); return !d || d.hidden ? true : null; }, RAW), 3000);
       const onButton = await chat.evaluate(() => { const a = document.activeElement; return !!a && a.classList.contains('cx-mcp-raw'); });
-      check(!!shut && onButton, 'with none of its controls focused, Esc closes it and the focus goes back to the button that opened it, as on Codex\'s page', { shut, onButton });
+      check(!!shut && onButton, 'Esc closes it with the focus outside it and gives the focus back to the button that opened it, as on Codex\'s page', { shut, onButton });
     }
   } else check(false, 'the MCP call\'s result has its raw output\'s button to press');
   const link = await chat.evaluate(readLinkLines);

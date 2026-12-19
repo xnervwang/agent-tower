@@ -1822,12 +1822,12 @@
   /*
    * The keys of a dialog over a Codex page while it is open, as Codex's dialogs take them: the focus stays among its
    * controls, Tab from the last going on to the first and Shift+Tab from the first back to the last, and Esc dismisses
-   * it wherever the focus is; a focus that comes to rest outside it some other way is brought back to the control
-   * that had it last. holdDialog(doc, box, { controls, dismiss, modal }): `controls()` gives the dialog's controls in
-   * their order (by default what in `box` takes the focus, focusables), `dismiss()` is run for Esc. With `modal` false,
-   * as Codex's Share feedback dialog, which leaves the page under it usable, Tab, Shift+Tab and Esc are the dialog's only
-   * while the focus is in it, and the focus may leave it. Returns the function that lets the keys and
-   * the focus go, to run as it closes.
+   * it wherever the focus is; focus moved outside it some other way goes back to the control that had it last.
+   * holdDialog(doc, box, { controls, dismiss, modal }): `controls()` gives the dialog's controls in their order (by
+   * default what in `box` takes the focus, focusables), `dismiss()` is run for Esc. With `modal` false, as Codex's
+   * Share feedback dialog, which leaves the page under it usable, Tab, Shift+Tab and Esc are the dialog's only while
+   * the focus is in it, and the focus may leave it. Returns the function that lets the keys and the focus go, to run as
+   * it closes.
    */
   function holdDialog(doc, box, { controls, dismiss, modal = true } = {}) {
     if (!doc || typeof doc.addEventListener !== 'function') return () => {};
