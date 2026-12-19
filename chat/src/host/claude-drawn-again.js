@@ -16,8 +16,8 @@
 /* Whether event `ev` ends a call cut off by a stop while its permission request was still waiting. */
 const stoppedBeforeRun = (ev) => !!ev && (ev.type === 'toolResult' || ev.type === 'toolEnd') && ev.outcome === 'interrupted' && ev.beforeRun === true;
 
-/* `events` as a page draws them again: each such end declined, without `beforeRun` and `cut`; the others as they are.
-   With no such end it returns `events` itself. */
+/* `events` as a page draws them again: each such end becomes declined, without `beforeRun` and `cut`, and the other
+   events stay as they are. With no such end it returns `events` itself. */
 function drawnAgain(events) {
   const list = Array.isArray(events) ? events : [];
   if (!list.some(stoppedBeforeRun)) return list;

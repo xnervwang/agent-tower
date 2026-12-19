@@ -168,7 +168,7 @@ function linkedRoot(d, fsx = HOST_FS, P = path) {
 
 /*
  * The key the Windows program reads trust under when it is started in folder `cwd` as given (2.1.353, as its
- * workspace-trust reports and finds it): the folder with its links and junctions resolved and the rest as given, then
+ * workspace-trust reports and finds it): `cwd` with its links and junctions resolved and nothing else changed, then
  * the root up from there as repositoryRoot() finds it. A linked work tree's root is the repository its git records
  * name, with the drive letter cased as in the started path; a work tree whose records spell its .git differently from
  * the started path, other than in the drive letter's case and the separators, counts as a repository of its own.
@@ -263,7 +263,8 @@ function trustFolder(cwd, { env = process.env, platform = process.platform, fsx 
  * which each conversation has too (callNames), and startOf(conv): how conversation `conv` starts its program now,
  * { sources, env, workspaceTrust? }, the setting sources to pass, the variables to add, and the initialize field for a
  * home folder a page trusted. `log(line)` gets a line for each program stopped once its folder is trusted, and for
- * the keys recorded before a program starts. `platform` and `fsx` are a check's (folderTrust()).
+ * the keys recorded before a program starts. `platform` and `fsx` let a check stand in for the system and its files, as
+ * for folderTrust().
  */
 const SETTLE_MS = 5000;
 

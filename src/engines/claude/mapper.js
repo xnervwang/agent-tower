@@ -434,12 +434,13 @@ function forClaudeOf(entry, { tool = '', isError = false } = {}) {
  * claude-refusal-words.js):
  *   endWord       Not run, Blocked, Withheld or Stopped for an error the user's answer did not end (`decided` false:
  *                 call-end.js heldWord())
- *   turnedDown    the settings or auto mode turned the call down, which the row may say in its refuser's sentence
+ *   turnedDown    the settings or auto mode turned the call down, so the row may show a sentence naming which
  *                 (call-end.js turnedDown())
  *   longSleep     a shell call refused as a long wait (remedy long_sleep)
  *   checkFailure  why auto mode could not check a call that did not run (call-end.js checkFailureOf())
  *   removalRisk   what a delete the safety check refused could have done (call-end.js removalRiskOf())
- *   ruleTool      the tool a permission rule would let run a call auto mode refused (call-end.js ruleToolOf())
+ *   ruleTool      for a call auto mode refused, the tool of the permission rule that would let it run
+ *                 (call-end.js ruleToolOf())
  *   rewritten     a plugin rewrote the failed call's result (rewritten_by_plugin)
  *   runFailure    the program's word for a Bash call that ended without an error but failed (hiddenRunFailure: 'tests'
  *                 for tests that failed)
@@ -857,11 +858,13 @@ function firedWords(rec) {
  * In `buf`, the transcript's bytes from `start` on, the record the program wrote of the scheduled prompt that fired as
  * `source` (a command_lifecycle's wakeup_source) when the transcript was `from` bytes long: a meta user record of the
  * conversation's own (no origin, not a subagent's) that marks a scheduled prompt (syntheticOrigin()) and says what the
- * program kept of it (`wakeupText`), as the Claude Code panel's host takes such a record up. The one under `uuid` (the
- * command's) when it is there; else one written before `from` that nothing answered before the prompt fired at `at`,
- * as the program writes the record as it starts on the prompt, its reply possibly before the engine reads that it
- * fired; else the first written after `from` of `source`. One in `taken` (shown for an earlier prompt) or written more
- * than a minute before `at` does not count. null when there is none.
+ * program kept of it (`wakeupText`), as the Claude Code panel's host reads such a record. In order of preference:
+ *   1. the one under `uuid` (the command's), when it is there;
+ *   2. one written before `from` that nothing answered before the prompt fired at `at` (the program writes the record
+ *      as it starts on the prompt, and its reply may come before the engine reads that the prompt fired);
+ *   3. the first one of `source` written after `from`.
+ * One in `taken` (shown for an earlier prompt) or written more than a minute before `at` does not count. null when
+ * there is none.
  */
 function firedRecordIn(buf, start, { from, source, uuid, at, taken }) {
   let before = null;
@@ -880,7 +883,8 @@ function firedRecordIn(buf, start, { from, source, uuid, at, taken }) {
     const fired = r.type === 'user' && r.isMeta === true && r.origin == null && r.wakeupText !== undefined && syntheticOrigin(r) === 'scheduled';
     if (fired && uuid && r.uuid === uuid) return r;
     if (here < from) {
-      /* A record answered, or followed by a message of the user's, before the prompt fired is an earlier prompt's. */
+      /* A record that was answered, or followed by a user message, before the prompt fired belongs to an earlier
+         prompt. */
       const when = Date.parse(r.timestamp || '');
       if ((r.type === 'assistant' || (r.type === 'user' && !r.isMeta && !syntheticOrigin(r))) && !(when >= at)) before = null;
       if (!fired) continue;
@@ -1477,7 +1481,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     return gone.length ? String(gone[0].label || '') : '';
   };
 
-  /* The scheduled prompts that fired whose record the transcript did not hold yet: { ev, from, tries, size }, `ev` the
+  /* The fired scheduled prompts whose record is not in the transcript yet: { ev, from, tries, size }, `ev` the
      userMessage given for the prompt and `from` the transcript's length when it fired; and the uuids of the records whose
      words were given for a prompt. */
   let unread = [];
@@ -1497,9 +1501,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     } catch (_) { return null; } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch (_) { /* closed */ } }
   };
   /* The words of fired prompt `p` from its record, once the transcript holds it: the prompt's userMessage again, under
-     the same id, replacing the one sent earlier when its words differ. Each prompt is looked for
-     again only once the transcript has grown, at most FIRED_TRIES times, and not after the turn it began has ended
-     (`last`). Returns whether it is done with. */
+     the same id, replacing the one sent earlier when its words differ. Each prompt is looked for again only once the
+     transcript has grown, at most FIRED_TRIES times, and not after the turn it began has ended (`last`). Returns true
+     once the prompt needs no more looks. */
   const refill = (p, out, last = false) => {
     const file = ownTranscript();
     let size = -1;
@@ -1810,8 +1814,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       } else out.push(wrap(msg, ev));
       take(work.result(id, { meta, text: ev.content, isError: ev.isError }), out);
     }
-    /* A call of the same reply whose result came before and whose end these results change (a call of its reply that
-       ran, or one that came first): a toolEnd with the outcome it has now. */
+    /* For each earlier call of the same reply whose end these results change (a call of its reply that ran, or one that
+       came first), a toolEnd with the outcome it has now. */
     const rechecked = new Set(ownIds);
     for (const id of ownIds) {
       for (const other of runs.siblings(id)) {
@@ -1916,11 +1920,11 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   };
 
   /*
-   * The program starts on something it was sent or scheduled. A scheduled prompt that fires (`wakeup_source`) begins
-   * a turn of its own, with the prompt the program does not repeat here as its message. Its words are those of the
-   * record the program writes of it in the transcript as it starts on it (firedRecord()), as the Claude Code panel's
-   * are; until the transcript holds it, those of the call that scheduled it, when this process saw it (firedPrompt()),
-   * and once it does, the userMessage again under the command's id (refill()).
+   * The program starts on something it was sent or scheduled. A scheduled prompt that fires (`wakeup_source`) begins a
+   * turn of its own, with the prompt the program does not repeat here as its message. Its words are those of the record
+   * the program writes to the transcript when it starts on the prompt (firedRecord()), as the Claude Code panel's are;
+   * until the transcript holds it, those of the call that scheduled it, when this process saw it (firedPrompt()), and
+   * once it does, the userMessage again under the command's id (refill()).
    */
   const onStarted = (msg, out, at) => {
     if (!turn && !opening) opening = at;

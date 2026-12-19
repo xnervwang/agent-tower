@@ -41,11 +41,11 @@
  * which the agent map has to tell how long it ran.
  *
  * And `progress`, what its task_progress messages said, as Claude Code's panel keeps it for the subagent
- * (handleTaskProgress): { step, tool, summary, toolUses }, each only once known. `step` is the latest message's
- * description where it differs from the task's own, else its last_tool_name, from the latest message that had one and
- * no summary; `tool` that message's last_tool_name; `summary` the latest summary any message gave; `toolUses` the
- * latest count. Bidirectional control characters in them are escaped as \uXXXX, as the panel does. A page words
- * them (chat/media/claude-subagent-progress.js).
+ * (handleTaskProgress): { step, tool, summary, toolUses }, each only once known. `step` comes from the latest message
+ * without a summary that gives one: its description where that differs from the task's own, else its last_tool_name;
+ * `tool` is that message's last_tool_name; `summary` the latest summary any message gave; `toolUses` the latest count.
+ * Bidirectional control characters in them are escaped as \uXXXX, as the panel does. A page words them
+ * (chat/media/claude-subagent-progress.js).
  */
 const path = require('path');
 
@@ -57,7 +57,7 @@ const count = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v :
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
 /* How many characters of a progress message's words are kept; a page shows only their first line, cut far shorter. */
 const MAX_WORDS = 2000;
-/* Bidirectional control characters, which Claude Code's panel writes as \uXXXX in a subagent's words (its We()). */
+/* The bidirectional control characters the panel escapes (its We()). */
 const BIDI = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
 /* Words of a progress message as the panel keeps them: the string as it came, its bidirectional controls written out,
    cut to MAX_WORDS; '' for anything else. */

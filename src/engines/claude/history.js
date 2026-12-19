@@ -1197,8 +1197,8 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
           runs.result(id, { text: ev.content, entry });
           if (runs.tracked(id)) refusedResults.push({ ev, tool: tools.get(id) || '', entry });
         }
-        /* What its row says at its end beyond the user's answer, as while it ran (mapper.js rowEndOf), the call's account
-           taken only where the panel trusts the transcript's (trustedAccount). */
+        /* The words at its row's end beyond the user's answer, as while it ran (mapper.js rowEndOf), with the call's
+           account taken only where the panel trusts the transcript's (trustedAccount). */
         Object.assign(ev, rowEndOf({ tool: tools.get(id) || '', text: ev.content, isError: ev.isError, entry, account: single ? trustedAccount(r) : null, decided: !!how }));
         /* A failed call whose words are for the model, as while it ran (mapper.js forClaudeOf), from what the transcript keeps of
            the program's tool_result_meta. */
@@ -1402,10 +1402,10 @@ function settle(out, ended, { total, newest, lead, from = null, until = null, fi
 }
 
 /*
- * The program's entry for the result a subagent's transcript record `r` holds alone, as Claude Code's host gives it for
- * a subagent's transcript (its getSubagentTranscript with the declined calls asked for): what the record says of the
- * call (transcriptResultMeta()), with the refusing decision only where the settings refused a call the user turned
- * down (permission_decision { decision 'reject', source 'config' }), and before_run only where `lastRefused`
+ * For a subagent's transcript record `r` that holds a single result, the program's entry for it, as Claude Code's host
+ * gives it for a subagent's transcript (its getSubagentTranscript with the declined calls asked for): what the record
+ * says of the call (transcriptResultMeta()), with the refusing decision only where the settings refused a call the user
+ * turned down (permission_decision { decision 'reject', source 'config' }), and before_run only where `lastRefused`
  * says it (subagentLastRefused()). null for none.
  */
 function subagentResultMeta(r, lastRefused = '') {

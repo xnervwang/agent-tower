@@ -19,7 +19,7 @@
  *                        check_failure } for one auto mode could not check (checkFailureOf())
  * A call the user turned down (kind user-rejected, from the entry or, for a message answering that call alone, from an
  * account that is the program's "User rejected tool use") ends
- *   Blocked    where the settings refused it (a decision by the settings with no reason type), or, with no decision,
+ *   Blocked    where the settings refused it (a decision with no reason type), or, with no decision,
  *              where the program's words say it needs an approval that was not given
  *   Declined   where the user said no to it on the page (`saidNo`), or where its entry says it never ran and its kind
  *              is not one made from the account
@@ -29,8 +29,8 @@
  * A result that is not an error still ends Failed when the program's own words in it say the call failed (callEnd()'s
  * `failed`, which the engine sets for a WebSearch whose result ends "Web search error: <code>", web-search-hits.js), as
  * the panel's agent map does. mapper.js uses callEnd() for each result of a subagent's call while the conversation runs,
- * and history.js for each one its transcript keeps (its `end`, which the page draws); mapper.js and history.js use
- * agentStopped() for the result of the Agent call that starts a subagent.
+ * and history.js for each one its transcript keeps, as the `end` the page draws; both use agentStopped() for the result
+ * of the Agent call that starts a subagent.
  *
  * The panel reads a call of the conversation itself (not a subagent's) differently (rowKind(), heldWord()):
  * the reason it did not run comes from the entry's non_execution_kind together with its permission_decision
@@ -63,8 +63,8 @@ const REJECTED_ACCOUNT = 'User rejected tool use';
    with no decision is Blocked for; the panel reads the result's first NEEDS_APPROVAL_CHARS characters. */
 const NEEDS_APPROVAL = /requires? approval|haven't granted it yet/;
 const NEEDS_APPROVAL_CHARS = 300;
-/* What the program writes after the refusal sentence when it stopped a call while it ran, correcting that sentence. One
-   of two endings follows: the changes it may have written, or the files it may have sent. */
+/* What the program writes after the refusal sentence when it stopped a call while it ran. One of two endings follows:
+   the changes it may have written, or the files it may have sent. */
 const RAN_CORRECTION = `${STOP_HEAD} and wait for the user to tell you how to proceed. Correction to the text above: this call was stopped while running, not refused before it ran. It may have run in part or in full, and `;
 const CORRECTED = /Correction to the text|stopped while running/;
 /* The result of a call whose request was withdrawn before anyone answered it. */
@@ -100,9 +100,8 @@ function ruleDeclined(text) {
  *   'interrupted'   interrupted, cancelled, or its permission rule's request was withdrawn (source user_abort)
  *   'blocked'       a hook refused it, or the decision refused it with a reason type of its own
  * For one the user turned down (see the head of this file) it is 'blocked', 'user-rejected' (Declined) or 'interrupted'
- * (Stopped); for any other, the kind the program gives. `account` is the program's account of the call where the
- * message answers it alone, `text` its result, and `saidNo` whether the user said no to it on the page before its
- * result came.
+ * (Stopped); for any other, the kind the program gives. `account` is tool_use_result where the message answers the
+ * call alone, `text` its result, and `saidNo` whether the user said no to it on the page before its result came.
  */
 function subCallKind(entry, { text = '', account = undefined, saidNo = false, unanswered = false } = {}) {
   const e = entry && typeof entry === 'object' ? entry : {};
@@ -182,10 +181,13 @@ function unansweredOf(m) {
 /*
  * Why a call of the conversation itself did not run, as the panel works it out from the program's `entry` for its
  * result: its non_execution_kind (stop_kind 'user-rejected' where that is missing) and its permission_decision.
- * 'unanswered' as the entry has it (callers set that kind when unansweredOf() is true of the message); 'interrupted'
- * for a call interrupted or cancelled, and for one whose request was withdrawn (permission-rule, source user_abort);
- * 'blocked' for one a hook refused, or one a rule, a mode or the settings turned down by the decision, and for a
- * refusal the decision gives with no kind by a rule; else the kind the program gives; '' for none.
+ *   'unanswered'    as the entry has it (callers set that kind when unansweredOf() is true of the message)
+ *   'interrupted'   a call interrupted or cancelled, or one whose request was withdrawn (permission-rule, source
+ *                   user_abort)
+ *   'blocked'       one a hook refused, one a rule, a mode or the settings turned down by the decision, or one with no
+ *                   kind whose decision says a rule refused it
+ *   ''              none
+ * Any other kind is the one the program gives.
  */
 function rowKind(entry) {
   const e = entry && typeof entry === 'object' ? entry : {};
@@ -216,7 +218,8 @@ function removalRiskOf(entry) {
   return e.non_execution_kind === 'permission-rule' && r.kind === 'removal_refused' && REMOVAL_RISKS.has(r.removal_risk) ? r.removal_risk : '';
 }
 
-/* The tool a permission rule would let run a call auto mode refused, by `entry`'s remedy (allow_rule); '' for none. */
+/* For a call auto mode refused, the tool of the permission rule that would let it run, by `entry`'s remedy
+   (allow_rule); '' for none. */
 function ruleToolOf(entry) {
   const e = entry && typeof entry === 'object' ? entry : {};
   const r = e.remedy && typeof e.remedy === 'object' ? e.remedy : {};

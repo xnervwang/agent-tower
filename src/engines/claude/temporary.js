@@ -13,9 +13,9 @@
  *   refused   while it is still open here with a turn or background work running, or another process has it open
  *             (index.js elsewhereNow: a terminal, Claude Code's panel, another window of this extension)
  *   deleted   as deleteSession() deletes a conversation (index.js): the program this engine runs it in is stopped first,
- *             with the commands and background subagents it still runs, also one that is still finishing after the
- *             conversation was let go of, which deleteSession() waits for; then its transcript and the folder beside
- *             it (its subagents' transcripts and saved tool output), what Claude Code keeps for it besides
+ *             with the commands and background subagents it still runs, even one still finishing after the
+ *             conversation was let go of (deleteSession() waits for it to exit); then its transcript and the folder
+ *             beside it (its subagents' transcripts and saved tool output), what Claude Code keeps for it besides
  *             (sessions.js sessionFilesOf: its file checkpoints, session environment, todo lists and debug log), the
  *             work plan plugin's files for it (sessions.js planFilesOf), and what this engine kept for it; one with no
  *             transcript, never sent a message or deleted already, counts as deleted

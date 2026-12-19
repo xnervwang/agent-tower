@@ -214,8 +214,8 @@ const ALIASES = Object.freeze([
 /* `efforts`: the levels the model takes, as the conversation's Effort option offers them (conversation.js options()).
    `resolvedModel`: the model the program runs for the entry, as its initialize answer names it (its Default's).
    `promoListPrice`: the list price the program gives an entry offered for less, which the model menu strikes out.
-   `overflow` and `disabled`, where the program marks an entry so: one the model menu folds into its More models row,
-   and one that does not count towards how many rows the menu keeps on each side of that fold. */
+   `overflow` and `disabled`, where the program sets them on an entry: one the model menu folds into its More models
+   row, and one that does not count towards how many rows the menu keeps on each side of that fold. */
 function modelInfo(m, known) {
   const value = String(m.value);
   const levels = Array.isArray(m.supportedEffortLevels) ? m.supportedEffortLevels.filter((e) => EFFORTS.includes(e)) : [];
@@ -379,9 +379,9 @@ function createEngine(ctx = {}) {
   };
   const offeredOf = (list) => (Array.isArray(list) ? list.filter((m) => m && m.unavailable !== true) : []);
   /* By channel name, the account the channel's program last listed models for (its initialize answer's `account` as
-     JSON, '' for none): listModels() gives it with each model (listedFor), so that a page's model list keeps
-     the row of a conversation's choice only while the list is that same account's, as Claude Code's panel keeps it
-     (chat/src/host/claude-own-model-row.js). Known for the lists this engine has had since it started. */
+     JSON, '' for none): listModels() gives it with each model (listedFor), so that a page's model list keeps the
+     row of a conversation's choice only while the list is for the account the choice was made under, as Claude Code's
+     panel does (chat/src/host/claude-own-model-row.js). Known for the lists this engine has had since it started. */
   const listAccounts = new Map();
   /* Keeps the models a channel's program listed, and after them the locked ones (`locked`, its unavailable_models),
      marked `unavailable`, and the account it listed them for; true when that changes what listModels() returns or which

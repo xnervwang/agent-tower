@@ -21,7 +21,7 @@
  *                             or null.
  *                             `kept` is what keep() last gave, or null
  *
- * Pure, so the host and its tests use it alike.
+ * It is pure, so the host and its tests call it the same way.
  */
 const PROVIDER = 'claude/';
 

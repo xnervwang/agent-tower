@@ -1914,7 +1914,7 @@ function createConversation(opts) {
   let switching = null;
   /*
    * Why the messages not yet written are held, as the sendWait event gives it to a page: reason 'stale' while a program
-   * that does not know the whole transcript has to go first, with `waitsFor` 'turn' (a turn runs in it), 'answer' (a
+   * that does not know the whole transcript has to go first, with `waitsFor` 'turn', 'answer' (a
    * prompt or question waits for the user) or '' (the program is already on its way out), and `canSwitch` while
    * switchNow() can have it go now; reason 'elsewhere' while the conversation is open in another process, `where`
    * naming it, until it is closed there; reason '' once none waits. Each change is given once; whole histories end with
@@ -1959,14 +1959,14 @@ function createConversation(opts) {
    * runs here, while another process has the conversation open, which would refuse the program's start. A program that
    * runs here goes stale once that process writes to the transcript (catchUp()), even while it keeps the conversation
    * open, so the two never both write it. Once that process has let it go, the turns it added are given before the
-   * message goes. False when the message was withdrawn, or the conversation left running, meanwhile.
+   * message goes. False when, meanwhile, the message was withdrawn or the conversation was closed or suspended.
    */
   const waitToWrite = async (e) => {
     let away = false;
     for (;;) {
       if (e.withdrawn || suspended || disposed) { waiting.delete(e); noteWait(); return false; }
-      /* Its program's start was refused because another process has the conversation open: it waits for the next look
-         (lookAgain()) before it tries again. */
+      /* Its program's start was refused for another process: it waits for the next look (lookAgain()) before it tries
+         again. */
       if (e.refused) {
         e.away = e.refused;
         e.refused = '';
@@ -2652,8 +2652,8 @@ function createConversation(opts) {
     declinedHere(ask);
     return settle(requestId, 'deny', { ...wordless(ask, DENIED), ...escaped(opts), ...USER_REJECT });
   };
-  /* A denial without words is the user's own refusal of the request's call, as Claude Code's panel records its own No
-     (mapper.js declinedHere()), a subagent's too. */
+  /* A denial without words records that the user turned down the call that asked, as Claude Code's panel records its
+     own No (mapper.js declinedHere()), a subagent's call included. */
   const declinedHere = (ask) => { if (ask && ask.req && ask.req.tool_use_id) mapper.declinedHere(String(ask.req.tool_use_id)); };
   /* Whether a request is a subagent's: the program names the subagent that asks (agent_id), as Claude Code's panel
      tells one apart. */
