@@ -1307,4 +1307,24 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'one open in a terminal is said to be open there, its source not asked');
     list.dispose();
   }
+
+  /* ── The rows inside the page's view, told to the sources that ask ── */
+  {
+    const t = setup();
+    const cc = source('claude-code', [conv('a'), conv('b')]);
+    const cx = source('codex', [conv('x'), conv('y'), conv('z')]);
+    const told = [];
+    cx.sessionsInView = (ids) => told.push(ids);
+    t.entries.push({ id: 'claude-code', source: cc }, { id: 'codex', source: cx });
+    const list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+    await list.refresh();
+    const key = (src, id) => (list.row(src, id) || {}).key;
+    list.inView([key('codex', 'x'), key('claude-code', 'a'), key('codex', 'y'), key('codex', 'x'), 'no such key']);
+    list.inView([key('codex', 'y'), key('codex', 'x'), key('claude-code', 'b')]);
+    list.inView([key('codex', 'z')]);
+    list.inView([]);
+    eq(told, [['x', 'y'], ['z'], []],
+      'a source with sessionsInView is told its own rows in the view, each once, only when they differ from what it was told last, and none once there are none; a source without it is not asked');
+    list.dispose();
+  }
 };
