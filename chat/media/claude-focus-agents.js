@@ -29,7 +29,7 @@
  *   rows({ doc, step, waits, now }) the rows themselves: paint(groups) builds them and fills in their words;
  *   under(key), the rows of a
  *                                  run, which media/focus-view.js puts under its line; tail(), the rows after the log;
- *                                  tick() writes their times again; clear() takes them out
+ *                                  tick() updates their times; clear() removes them
  *
  * The parts without a DOM can be required by the tests; the page loads the file as window.ClaudeFocusAgents before
  * chat.js.

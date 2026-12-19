@@ -16,13 +16,13 @@
  *     of the message box (createLimit(), limitView()), "You've used 82% of your 5-hour limit · resets at 3:00 PM · View
  *     usage" in a warning tint. On a claude.ai plan that its usage credits do not cover, the banner has Get more usage,
  *     after the label of a credit offer the program makes; a window reached where the organization's admin can give
- *     more has the program's offer to ask them (Request more, with its confirmation and how the request stands); a
- *     grace period the program grants at the limit says so ("Usage limit reached · wrapping up") with Learn more. ×
- *     (Dismiss warning) keeps that warning away until the window, its state or its reset time changes, and a warning of
- *     the plan's windows closed here stays away in the account's other conversations too (`closed`, the host's record);
- *     it goes once the program says the window is allowed again, or the windows say it was reset well after that time.
- *     A window reached that resets while the conversation is quiet turns into "Your 5-hour limit has reset" in the
- *     quiet tint; a Fable limit warning that came while Fable was picked is held back while another model is picked;
+ *     more has the program's offer to ask them (Request more, its confirmation step and the request's status); a grace
+ *     period the program grants at the limit says so ("Usage limit reached · wrapping up") with Learn more. × (Dismiss
+ *     warning) keeps that warning away until the window, its state or its reset time changes, and a warning of the
+ *     plan's windows closed here stays away in the account's other conversations too (`closed`, the host's record); it
+ *     goes once the program says the window is allowed again, or the windows say it was reset well after that time. A
+ *     window reached that resets while the conversation is quiet turns into "Your 5-hour limit has reset" in the quiet
+ *     tint; a Fable limit warning that came while Fable was picked is held back while another model is picked;
  *   - the model refused and the program answers on a fallback model, claudeRefusal { id, headline, why }: a band on top
  *     of the message box, "Switched to <model>" with Why?, which opens the band's explanation, and ×; the next message
  *     sent, a model picked and × take it away, and it waits, unseen, while the usage banner shows.
@@ -72,8 +72,8 @@
   /* When the windows give a window a reset time this much later than the warning's, the window has been reset since the
      warning. */
   const RESET_SINCE_S = 1800;
-  /* The line that a window was reset comes this long after its reset time, once the conversation is quiet, as the page
-     looks every RESET_LINE_EVERY_MS; not while a window of the plan is still nearly all used (FULL). */
+  /* The line saying a window was reset appears this long after its reset time, once the conversation is quiet (the page
+     checks every RESET_LINE_EVERY_MS), but not while a window of the plan is still nearly all used (FULL). */
   const RESET_LINE_AFTER_MS = 60000;
   const RESET_LINE_EVERY_MS = 5000;
   const FULL = 0.99;
@@ -103,7 +103,7 @@
   const creditsCover = (i) => !!i && (i.overageStatus === 'allowed' || i.overageStatus === 'allowed_warning');
   const plain = (plan) => String(plan || '').toLowerCase();
 
-  /* When a moment `at` (epoch seconds) is, as the panel says it: soon, at 3:00 PM, or with its day (`withDay`). */
+  /* Moment `at` (epoch seconds) in the panel's words: soon, at 3:00 PM, or with its day (`withDay`). */
   const whenOf = (at, withDay, now) => (Number(at) > 0 && Extras && typeof Extras.resetText === 'function' ? Extras.resetText(Number(at) * 1000, withDay, now) : '');
   /* When a window resets, in whenOf's words, with the day for a window longer than five hours; '' when the program
      gives no time. */
@@ -154,7 +154,7 @@
   const timed = (key) => !!key && !key.endsWith(':');
 
   /* Whether `windows` (the windows merged from the events so far) show that the warned window was reset well after the
-     reset time the warning names, so that the warning no longer holds, as the panel drops it then. */
+     reset time the warning names, so that the warning no longer holds and the panel drops it. */
   function resetSince(info, windows) {
     if (!info || !windows || !(Number(info.resetsAt) > 0)) return false;
     const w = ['five_hour', 'seven_day', 'seven_day_overage_included'].includes(info.rateLimitType) ? windows[info.rateLimitType] : null;
@@ -202,8 +202,8 @@
   const closedIn = (key, closed) => !!key && Array.isArray(closed) && (closed.includes(key) || closed.includes(key.replace(/early$/, 'late')));
 
   /* The window a grace period at the limit holds the conversation to, { rateLimitType, resetsAt }: the 5-hour or weekly
-     window the event's windows say is nearly all used (rateLimitType null for both, with the later reset), else the
-     window it warns of; null for none. */
+     window that the event's windows show as nearly all used (rateLimitType null for both, with the later reset), else
+     the window it warns of; null for none. */
   function graceClaimOf(i, windows) {
     let claim = null;
     for (const k of ['five_hour', 'seven_day']) {
@@ -219,7 +219,8 @@
    * The grace period after event `i` (with windows `windows`), from `grace` (null, 'finishing', 'covered', 'stopped' or
    * 'dismissed') and `claim`, as the panel follows it: none once the program says no grace is active; 'covered' while
    * usage credits cover it; 'finishing' while the turn it came in runs, 'stopped' after; one × closed stays closed
-   * while it lasts. A window reached ends a covered grace, and a stopped one of a plan window.
+   * while it lasts. Reaching a window ends a grace period that credits cover, and also a stopped grace period of a plan
+   * window.
    */
   function graceAfter(grace, claim, i, windows, busy) {
     if (i.rateLimitGraceActive !== true) return { grace: null, claim: null };
@@ -588,8 +589,8 @@
       if (limitPass(st, { now: now(), family: family(), quiet: ask('quiet', true) !== false && !onBanner })) { paintLimit(); return; }
       if (limitPassAt(st, { family: family() }) !== undefined) passTimer = setTimeout(look, RESET_LINE_EVERY_MS);
     }
-    /* Whether a turn runs as the event comes: as the engine says it came (`busy`), the page's status otherwise, which
-       can lag behind the event. */
+    /* Whether a turn is running when the event arrives: the engine's `busy` flag if it sent one, else the page's
+       status, which can lag behind the event. */
     function takeLimit(m) {
       limitTake(st, m, { now: now(), busy: typeof m.busy === 'boolean' ? m.busy : ask('busy', false) === true, family: family() });
       paintLimit();
@@ -607,7 +608,7 @@
         band.dataset.testid = 'refusal-fallback-band';
         onTop(band);
       }
-      /* It waits under the usage banner, as the panel shows it only while no other banner shows. */
+      /* It stays hidden under the usage banner: the panel shows it only when no other banner is showing. */
       band.hidden = !!banner;
       const row = el('div', 'cl-refusal-row');
       const lead = el('span', 'cl-refusal-lead');

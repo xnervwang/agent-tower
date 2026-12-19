@@ -47,7 +47,7 @@
  *                   label: 'Now', step } for a call that has no result yet; else { label: 'Last', step } for its last
  *                   call, unless that call ran a command with no description or fewer calls are known (the calls among
  *                   the steps plus `dropped`, the number of steps dropped from the start of the list) than the
- *                   program's progress has counted (`toolUses`); else null.
+ *                   program's progress has counted (`toolUses`); otherwise null.
  *
  * The functions read their arguments alone, so the tests can require this file; the page loads it as
  * window.ClaudeCallHead before chat.js.

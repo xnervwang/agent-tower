@@ -1332,8 +1332,8 @@ body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-models-title {
   color: var(--at-ink-read);
   font-weight: 600;
 }
-/* A plan's bar as the panel's new look writes it: when it resets and, after a dot a screen reader skips, how long until
-   then, on one line while they fit and the second part on a line of its own when not. A bar near its limit (its
+/* A plan's bar as the panel's new look writes it: when it resets, then a dot (skipped by screen readers) and how long
+   until then, on one line while they fit and the second part on a line of its own when not. A bar near its limit (its
    data-level, src/engines/claude/account.js limitsOf) is in the warning colour with its share in bold in the warning
    ink. In a light theme the bar is a deeper amber and the text takes the caution colour, as it does in a dark high
    contrast theme. A bar at its limit is in the error colour, its share in bold in the error ink. */
@@ -1400,9 +1400,9 @@ body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-stop::before {
     background: CanvasText;
   }
 }
-/* Loading usage data… while Claude Code's answer is awaited, as the panel's new look writes it in its dialogs: after a
-   ring open at its top, two pixels smaller than the panel's small icon, in Claude's orange (the deeper clay in a light
-   theme), turning once a second, and still where motion is reduced. */
+/* Loading usage data… while Claude Code's answer is awaited, as in the panel's dialogs: after a ring open at its top,
+   two pixels smaller than the panel's small icon, in Claude's orange (the deeper clay in a light theme), turning once a
+   second, and still where motion is reduced. */
 body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-loading {
   --cl-usage-ring: calc(clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px) - 2px);
   --cl-usage-ring-ink: #d97757;
@@ -1438,7 +1438,7 @@ body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-loading::before {
 /* What a dialog of a Claude Code page marks as working (data-working: its loading text, such as Loading status… or
    Loading context usage…), after the same ring that the panel's new look draws before every working mark in its dialogs
    ([role=dialog] [data-working]::before). On a Claude Code page alone: the Context usage dialog of an OpenCode page
-   marks its words too and writes them as before. */
+   also marks its loading text, but shows it as it did before. */
 body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] [data-working] {
   --cl-working-ring: calc(clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px) - 2px);
   --cl-working-ink: #d97757;
@@ -1472,10 +1472,10 @@ body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] [data-w
     border-top-color: Canvas !important;
   }
 }
-/* While a dialog of a Claude Code page works on a change, as in the panel's new look: the button doing the work is
-   disabled until it is done but not faded, its words in the text colour after the ring (a red button's in its error
-   label, the agent map's Stop in the text colour of a quiet button), a dialog's button on the fill of one that cannot
-   be pressed (dashed with no fill in a high contrast theme); Context usage's Compacting… is not faded either. */
+/* While a dialog of a Claude Code page works on a change: the button doing the work is disabled until it is done but
+   not faded and keeps its words in the text colour after the ring (a red button's in its error label, the agent map's
+   Stop in the text colour of a quiet button), a dialog's button on the fill of one that cannot be pressed (dashed with
+   no fill in a high contrast theme); Context usage's Compacting… is not faded either. */
 body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] button[data-working]:disabled {
   opacity: 1;
   color: var(--cc-primary);

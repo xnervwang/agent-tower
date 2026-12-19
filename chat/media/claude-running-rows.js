@@ -245,8 +245,8 @@
     const had = parts.get(entry);
     entry.el.classList.toggle(ROW, on);
     entry.el.classList.toggle(DECLINED, on && said === 'Declined');
-    /* When the row has its own word (`said`), that word ends its line, before the icon (claude-running-rows.css);
-       where the call ended without one (`ended`), an empty place ends it instead, so the icon stays at the right. */
+    /* When the row has its own word (`said`), that word ends its line, before the icon (claude-running-rows.css); where
+       the call ended without one (`ended`), an empty slot takes that place, so the icon stays at the right. */
     entry.el.classList.toggle(SAID, on && (!!said || ended));
     entry.el.classList.toggle(FORE, on && fore);
     if (!on) {

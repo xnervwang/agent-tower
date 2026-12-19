@@ -288,8 +288,7 @@
     return named !== undefined ? named : fromId(value, '');
   }
 
-  /* The button's name for a model the program runs but the list does not have, when its id names no Claude model of
-     a known family. */
+  /* What the button shows for a model that is not in the list and whose id is not a Claude model of a known family. */
   const OTHER = 'Other model';
   /* A Bedrock application inference profile's or provisioned model's ARN, up to the profile's own id. */
   const PROFILE_ARN = /^arn:aws[a-z-]*:bedrock:[a-z0-9-]+:\d{12}:(?:application-inference-profile|provisioned-model)\/(?=[a-z0-9]{1,64}(?:\[1[mM]\])?$)/;

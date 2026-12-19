@@ -1669,8 +1669,8 @@
   const USAGE_LOADING = 'Loading usage data\u2026';
   const MANAGE_USAGE = 'https://claude.ai/settings/usage';
   /* The usage credits row of the engine's `details` (account.js creditsOf) as the dialog draws it: { label, percent,
-     value, notes: [{ text, stop }], level }, `percent` null where the row has no bar and `level` as a bar's; null for
-     none. */
+     value, notes: [{ text, stop }], level }, `percent` is null where the row has no bar, and `level` is as for a bar;
+     null for none. */
   function creditsView(c) {
     if (!c || typeof c !== 'object' || typeof c.label !== 'string' || !c.label) return null;
     const p = c.percent === undefined || c.percent === null ? NaN : Number(c.percent);
@@ -2494,10 +2494,10 @@
     /* The dialog as Claude Code's panel draws it: the account, then the plan's usage bars, or this session's cost, time
        and changes by model, or why there are none; Manage usage on claude.ai with a claude.ai sign-in. The headings
        Account and Usage are there for a screen reader alone (cl-spoken), as the panel's new look has them. A bar near
-       or at its limit carries its level (data-level, media/claude-look.css), and under a bar that resets, how long until
-       then follows when (cl-usage-left). Under the bars, the usage credits row (creditsRow). While Claude Code's
-       answer is awaited (`waiting`), the account the host gave before it, if any, and Loading usage data… after a
-       turning ring (cl-usage-loading) in place of the figures, as the panel's chat dialog draws them then. */
+       or at its limit carries its level (data-level, media/claude-look.css), and under a bar that resets, how long
+       until then follows when (cl-usage-left). The usage credits row (creditsRow) comes under the bars. While Claude
+       Code's answer is awaited (`waiting`), the account the host gave before it, if any, and Loading usage data… after
+       a turning ring (cl-usage-loading) in place of the figures, as the panel's chat dialog draws them then. */
     function drawUsage(d, waiting = false) {
       const v = waiting ? waitingUsageView(d, at(), { windows: false }) : usageView(d, at());
       const acct = section('Account');
@@ -3840,7 +3840,7 @@
           else b.setAttribute('aria-disabled', 'true');
           const words = el('span', 'cl-memory-words');
           const label = el('span', 'cl-memory-label', item.label);
-          /* While its switch is saved, its label has the ring at the end of its row, as the panel's new look marks it. */
+          /* While its switch is saved, its label has the ring at the end of its row. */
           if (m.setting === item.setting) working(label);
           words.append(label);
           if (item.toggleable) {
@@ -5427,7 +5427,8 @@
       openRewind: () => openDialog('rewind'),
       /* The MCP servers dialog /mcp and Customize's MCP servers open. */
       openMcp: () => openDialog('status', 'mcp'),
-      /* The Account and usage dialog the usage warning's View usage opens (media/claude-banners.js). */
+      /* Opens the Account and usage dialog; the usage warning's View usage button calls it
+         (media/claude-banners.js). */
       openUsage: () => openDialog('usage'),
     };
   }

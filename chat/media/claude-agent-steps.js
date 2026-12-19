@@ -43,7 +43,7 @@
  *                              the same for the steps of several subagents together (merged()), `members` being
  *                              [{ child, background }]; with none to draw the box is hidden.
  *   merged(members)            the steps merged into one list: { entries, dropped }, or null for none.
- *   bodyOf(step, d)            what a call step's row has besides its head: { end, exit, box }.
+ *   bodyOf(step, d)            the parts of a call step's row other than its head: { end, exit, box }.
  *   readWords(result, input)   the text at the right of a Read's row.
  *
  * The parts without a DOM can be required by the tests; the page loads the file as window.ClaudeAgentSteps before
@@ -88,7 +88,7 @@
   const lineCount = (s) => s.split('\n').filter((l) => l.trim() !== '').length;
 
   /* The text at the right of a Read's row, as the panel's ReadLineCount: Empty file where the program notes the file is
-     empty, the range read ("lines 10-14") where the read returned as many lines as its `limit` asked for, else ''. */
+     empty, the range read ("lines 10-14") when the read returned the full `limit` of lines, else ''. */
   function readWords(result, input) {
     if (EMPTY_FILE.test(result)) return 'Empty file';
     const first = Number((NUMBERED.exec(result) || [])[1]);

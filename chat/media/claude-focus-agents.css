@@ -68,8 +68,8 @@ body[data-agent="Claude Code"] #log .focus-sub > .focus-sub-numbers {
 body[data-agent="Claude Code"] #log .focus-sub > .focus-sub-numbers > i {
   font-style: normal;
 }
-/* The line down a turn's steps runs on beside these rows and Run in background's where it goes on to a step after them
-   (chat.js markLines() marks them `through`), at the line's place in a step's row. */
+/* Where the line down a turn's steps continues to a later step, it also runs past these rows and past Run in
+   background's row (chat.js markLines() marks them `through`), in the same place as in a step's row. */
 body[data-agent="Claude Code"] #log .focus-sub[data-steps="through"]::after,
 body[data-agent="Claude Code"] #log .focus-bg.tl[data-steps="through"]::after {
   content: '';

@@ -13,7 +13,7 @@
  *   unnamed error (declinedWord). An Edit, Write or NotebookEdit row says Not applied, or Stopped where the result is
  *   the stop line or the program's correction that the change was stopped while it ran (STOP_LEADS), in the pill of a
  *   declined call, before the arrow that folds its change; an MCP call's row says Failed; the rows of a question and of
- *   a plan keep their own words; any other call's row says nothing, its dot that of a call that failed. A call whose
+ *   a plan keep their own words; any other call's row shows no word, and its dot is that of a failed call. A call whose
  *   decline the program recorded keeps Declined, as in the panel.
  * - A failed call with no answer from the user (no `outcome`) says the word the engine gives it (heldWord, the
  *   engine's `endWord`: mapper.js rowEndOf): Blocked, drawn as a call auto mode refused; Not run, Withheld, or Stopped

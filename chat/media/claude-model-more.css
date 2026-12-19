@@ -40,8 +40,8 @@ body[data-agent="Claude Code"] #modelMenu .menu-item.model-more[data-more-models
 }
 
 /* A model the account cannot use: the default cursor over it; its name, the head of its line and its lock (or the
-   check, while it is the model in use) in the menu's quiet ink at normal weight, with the name in the page's quiet ink
-   in a high contrast theme. Highlighted, it stays on the menu's fill, and its text and line turn a step lighter (a step
+   check, while it is the model in use) in the menu's quiet ink at normal weight (the name takes the page's quiet ink in
+   a high contrast theme). Highlighted, it stays on the menu's fill, and its text and line turn a step lighter (a step
    darker in a light theme). */
 body[data-agent="Claude Code"] #modelMenu .menu-item.model-row.model-locked {
   cursor: default;
