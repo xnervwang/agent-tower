@@ -751,6 +751,15 @@ function createEngineSource(agent, deps) {
       await paged(sessionId);
       return settled(() => messages.draft(sessionId, String(text), Date.now() + DRAFT_MS), DRAFT_MS);
     }
+    /* A Claude Code conversation another process has open, with no program of its own here, keeps what its page sends
+       until that process lets it go (src/engines/claude/conversation.js wouldWait()); what is handed on from elsewhere
+       is not taken then, so that its sender reaches that process another way (an inbox socket). */
+    if (agent.engine === 'claude') {
+      const e = typeof deps.manager.get === 'function' ? deps.manager.get(sessionId) : null;
+      let away = null;
+      try { away = e && e.conversation && typeof e.conversation.wouldWait === 'function' ? e.conversation.wouldWait() : null; } catch (_) { away = null; }
+      if (away && away.reason === 'elsewhere') return { outcome: 'notReceived', reason: `it is open in ${away.where}, which has to let it go first`, waiting: true };
+    }
     let taking;
     try {
       /* A Codex conversation takes what is handed to it into the turn that runs, as Codex's own extension hands it. */

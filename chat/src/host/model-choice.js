@@ -287,6 +287,7 @@ function withModelChoice(inner, deps) {
     'usePersistent',
     'wakeup',
     'workLeft',
+    'wouldWait',
     'writeMemoryFile',
   ]) {
     if (typeof inner[name] === 'function') facade[name] = (...a) => inner[name](...a);
