@@ -12,7 +12,8 @@
  *     line; the stopped one's command says Stopped in the outcome pill, its box the command alone, without the
  *     program's sentence for the stop;
  *   - a subagent in the foreground opened, one that finished and the one stopped, shows its prompt and what came back,
- *     and no box of the subagent, nor does the failed one that opens of itself;
+ *     and no box of the subagent, nor does the failed one that opens of itself, which writes no OUT before what came
+ *     back;
  *   - in Focus view the run's row counts the stopped subagent and its stopped command as stopped: 2 failed, 2 stopped.
  * Once the background one has ended and the program has answered the notice of its end in a turn of its own, there is
  * no line of its end and no message of its report in the conversation; its row says at its right how long the program
@@ -27,8 +28,8 @@ const REBUILD = SUBROWS.rebuild.description;
 const AWAY = SUBROWS.agents[1].description;
 
 /* What the page shows of the turn's subagents `titles`: each Agent call's row and whether it is open with a box of its
-   subagent, the steps of the subagents' commands, the lines of task ends, the log's rows that hold `report`, Focus
-   view's last run line and the log's words. */
+   subagent, the steps of the subagents' commands, the lines of task ends, whether the log shows `report`, Focus view's
+   last run line and the log's words. */
 function readEnds({ titles, report }) {
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   const shown = (n) => !!n && !n.hidden && getComputedStyle(n).display !== 'none' && n.getClientRects().length > 0;
@@ -37,8 +38,10 @@ function readEnds({ titles, report }) {
     if (!row || !shown(row)) return { title, shown: false };
     const end = row.querySelector(':scope > .tool-head > .agent-end');
     const line = row.querySelector(':scope > .agent-line');
+    /* Whether the OUT word before what came back is drawn (a label kept for a screen reader is 1px wide). */
+    const label = row.querySelector(':scope > .tool-body > .tool-out > .tool-row-label');
     return { title, shown: true, open: row.classList.contains('open'), box: shown(row.querySelector(':scope > .child')), end: shown(end) ? text(end) : '',
-      line: line && !line.hidden ? text(line) : '' };
+      line: line && !line.hidden ? text(line) : '', outWord: shown(label) && label.getBoundingClientRect().width > 1 };
   });
   const steps = [...document.querySelectorAll('#log .agent-steps > .step-call')].filter(shown).map((s) => {
     const head = s.querySelector('.step-head');
@@ -52,7 +55,9 @@ function readEnds({ titles, report }) {
   const line = lines[lines.length - 1] || null;
   return { on: document.body.classList.contains('focus-view'), status: document.body.dataset.status || '', cards, steps,
     ends: [...document.querySelectorAll('#log .task-line')].filter(shown).map(text),
-    reports: [...document.querySelectorAll('#log > *')].filter(shown).map(text).filter((x) => x.includes(report)),
+    /* The report as the log shows it to the eye (innerText leaves out what is hidden, such as the background
+       subagent's own box under its shut row). */
+    reports: String((document.getElementById('log') || {}).innerText || '').includes(report) ? [report] : [],
     rest: line ? text(line.querySelector('.focus-rest')) : '', log: text(document.getElementById('log')) };
 }
 
@@ -85,7 +90,8 @@ async function run(t) {
 
     // S2. The foreground rows opened: no box of the subagent.
     const failedRow = card(v1, SUBROWS.endings[0].description);
-    check(!!ended && failedRow.open && !failedRow.box, 'the failed subagent\'s row opens of itself on its prompt and what came back, with no box of the subagent', failedRow);
+    check(!!ended && failedRow.open && !failedRow.box && !failedRow.outWord,
+      'the failed subagent\'s row opens of itself on its prompt and what came back, with no OUT before it and no box of the subagent', failedRow);
     for (const title of [SUBROWS.agents[2].description, SUBROWS.endings[1].description]) {
       await c.f.evaluate((x) => { const r = [...document.querySelectorAll('#log .tool.agent-row')].find((y) => (y.querySelector('.tool-summary') || {}).textContent === x); if (r) r.querySelector('.tool-summary').click(); }, title);
       await sleep(400);

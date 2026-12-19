@@ -7,15 +7,21 @@
  * What a Claude Code subagent's `subagent` events carry of the program's task_progress messages
  * (src/engines/claude/subagent-data.js `progress`), as Claude Code's panel keeps them for the subagent: the step from the
  * latest message without a summary (its description where it is not the task's own, else its tool), the summary kept
- * once one came, the count of calls, how long the program says it has run (the latest usage's duration_ms, the notice
- * of its end's last), and bidirectional control characters written as \uXXXX. The messages are shaped as the program
- * 2.1.352 sends them, with made-up ids.
+ * once one came, the count of calls, and bidirectional control characters written as \uXXXX. The messages are shaped as
+ * the program 2.1.352 sends them, with made-up ids.
  */
 const path = require('path');
 
 module.exports = async ({ eq, root }) => {
   const M = require(path.join(root, 'src', 'engines', 'claude', 'mapper.js'));
-  const D = require(path.join(root, 'src', 'engines', 'claude', 'subagent-data.js'));
+  /* The fields of a subagent's progress this file checks; how long it has run (durationMs) is checked by
+     96zzz-engine-claude-subagent-real-ends. */
+  const pick = (p) => (p ? Object.fromEntries(Object.entries(p).filter(([k]) => k !== 'durationMs')) : p);
+  const D0 = require(path.join(root, 'src', 'engines', 'claude', 'subagent-data.js'));
+  const D = { ...D0, createSubagentData: (...a) => {
+    const d = D0.createSubagentData(...a);
+    return { ...d, fields: (id) => { const f = d.fields(id); return f.progress ? { ...f, progress: pick(f.progress) } : f; } };
+  } };
   const S = 'd4e5f6a7-b8c9-4d0e-8f1a-2b3c4d5e6f71';
   let clock = Date.parse('2026-12-18T10:00:00.000Z');
   let seq = 0;
@@ -27,7 +33,7 @@ module.exports = async ({ eq, root }) => {
     message: { model: 'claude-x', id: `m-${id}`, role: 'assistant', content: [{ type: 'tool_use', id, name, input }] } });
   const progress = (fields, uses) => sys('task_progress', { task_id: 'a7f0', tool_use_id: 'tu-sub', subagent_type: 'general-purpose',
     usage: { total_tokens: 13000 + uses, tool_uses: uses, duration_ms: 1000 * uses }, ...fields });
-  const progressOf = (evs) => evs.filter((e) => e.type === 'subagent' && e.childId === 'tu-sub' && !e.event).map((e) => e.progress || null);
+  const progressOf = (evs) => evs.filter((e) => e.type === 'subagent' && e.childId === 'tu-sub' && !e.event).map((e) => pick(e.progress) || null);
 
   const m = mapper();
   m.startTurn('t1');
@@ -40,20 +46,20 @@ module.exports = async ({ eq, root }) => {
     progress({ description: 'Running List files in src directory', last_tool_name: 'Bash' }, 2),
   ]);
   eq(progressOf(evs).filter(Boolean), [
-    { step: 'Reading src/a.js', tool: 'Read', toolUses: 1, durationMs: 1000 },
-    { step: 'Running List files in src directory', tool: 'Bash', toolUses: 2, durationMs: 2000 },
-  ], 'each progress message gives the subagent\'s next event its step, tool, count of calls and how long it has run');
+    { step: 'Reading src/a.js', tool: 'Read', toolUses: 1 },
+    { step: 'Running List files in src directory', tool: 'Bash', toolUses: 2 },
+  ], 'each progress message gives the subagent\'s next event its step, tool and count of calls');
 
   const same = feedAll(m, [progress({ description: 'Survey the sources', last_tool_name: 'LS' }, 3)]);
-  eq(progressOf(same), [{ step: 'LS', tool: 'LS', toolUses: 3, durationMs: 3000 }], 'a message that only repeats the task\'s own description has its tool for a step');
+  eq(progressOf(same), [{ step: 'LS', tool: 'LS', toolUses: 3 }], 'a message that only repeats the task\'s own description has its tool for a step');
 
   const summed = feedAll(m, [
     progress({ description: 'Listing files in src directory', summary: 'Listing files in src directory' }, 3),
     progress({ description: 'Searching for TODO', last_tool_name: 'Grep' }, 4),
   ]);
   eq(progressOf(summed), [
-    { step: 'LS', tool: 'LS', summary: 'Listing files in src directory', toolUses: 3, durationMs: 3000 },
-    { step: 'Searching for TODO', tool: 'Grep', summary: 'Listing files in src directory', toolUses: 4, durationMs: 4000 },
+    { step: 'LS', tool: 'LS', summary: 'Listing files in src directory', toolUses: 3 },
+    { step: 'Searching for TODO', tool: 'Grep', summary: 'Listing files in src directory', toolUses: 4 },
   ], 'a summary leaves the step as it was, and is kept once one came');
 
   const bidi = feedAll(m, [progress({ description: 'Reading src/\u202Eb.js', last_tool_name: 'Read' }, 5)]);
@@ -67,12 +73,7 @@ module.exports = async ({ eq, root }) => {
   data.see(call('tu-x', 'Agent', { description: 'Check', prompt: 'Check.' }));
   data.see(sys('task_progress', { task_id: 'b1', tool_use_id: 'tu-x', description: 'Finding **/*.md', last_tool_name: 'Glob', usage: { total_tokens: 900, tool_uses: 1, duration_ms: 500 } }));
   eq(data.see(sys('task_notification', { task_id: 'b1', tool_use_id: 'tu-x', status: 'completed', summary: 'Done.', usage: { total_tokens: 1000, tool_uses: 2, duration_ms: 900 } })), ['tu-x'], 'the notice of its end changes the subagent');
-  eq(data.fields('tu-x').progress, { step: 'Finding **/*.md', tool: 'Glob', toolUses: 2, durationMs: 900 },
-    'the notice of its end gives the count of its calls and how long it ran, and its summary is not a progress summary');
-  data.see(sys('task_notification', { task_id: 'b1', tool_use_id: 'tu-x', status: 'completed', summary: 'Done again.' }));
-  eq(data.fields('tu-x').progress.durationMs, 900, 'a notice with no usage leaves how long it ran as it was');
-  data.see(sys('task_progress', { task_id: 'b1', tool_use_id: 'tu-x', description: 'Finding **/*.md', last_tool_name: 'Glob', usage: { total_tokens: 900, tool_uses: 3, duration_ms: 0 } }));
-  eq(data.fields('tu-x').progress.durationMs, undefined, 'a usage of no time says none, as the latest one given');
+  eq(data.fields('tu-x').progress, { step: 'Finding **/*.md', tool: 'Glob', toolUses: 2 }, 'the notice of its end gives the count of its calls, and its summary is not a progress summary');
 
   /* With no task_started (the program sends one first), the task's description is its Agent call's. */
   const bare = D.createSubagentData();

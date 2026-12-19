@@ -114,8 +114,8 @@
   /*
    * The body of call step `e`'s row, as the Claude Code panel's new look draws the row of the same call in a
    * subagent's messages, which it draws as it draws the main conversation's rows, open: { end, exit, box }. `end` is
-   * what the row says at its right ('' for nothing); `exit`, for a command that failed with an exit code, what it says
-   * there in place of the word for how the call ended, as d.exit(e) gives it ({ word, failed }, null for none); `box`,
+   * what the row says at its right ('' for nothing); `exit`, only for a command that failed with an exit code, what it
+   * says there in place of the word for how the call ended, as d.exit(e) gives it ({ word, failed }); `box`,
    * null for none, what the box under the row holds: `command` ({ sign, text }) a shell's command after its sign,
    * `fields` ([name, value] pairs) the input of a tool Claude Code does not have but its subject (d.unknown(e):
    * claude-call-head.js unknownCall's), and `out` the result. By tool:
@@ -140,11 +140,11 @@
       const code = failed && typeof d.exit === 'function' ? d.exit(e) : null;
       const exit = code && code.word ? { word: String(code.word), failed: code.failed !== false } : null;
       const out = exit && typeof code.out === 'string' ? code.out.replace(/\s+$/, '') : shownOf(e, d, result);
-      return { end: '', exit, box: command || out ? { command: command ? { sign, text: command } : null, fields: null, out } : null };
+      return { end: '', ...(exit ? { exit } : {}), box: command || out ? { command: command ? { sign, text: command } : null, fields: null, out } : null };
     }
     if (failed) {
       const out = shownOf(e, d, result);
-      return { end: '', exit: null, box: out ? { command: null, fields: null, out } : null };
+      return { end: '', box: out ? { command: null, fields: null, out } : null };
     }
     if (name === 'Grep' || name === 'Glob') {
       if (!result) return { end: '', box: null };

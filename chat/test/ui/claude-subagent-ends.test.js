@@ -12,7 +12,8 @@
  *     `exit`, media/chat.js stepExit); a step that ended otherwise has the outcome pill, and its box leaves out the
  *     program's own sentence for a call the user stopped or declined (bodyOf `shown`);
  *   - the row of a subagent in the foreground has no subagent box when it is opened, unless the subagent filter shows
- *     that subagent alone (media/claude-running-rows.js agent-fore, paintAgent);
+ *     that subagent alone (media/claude-running-rows.js agent-fore, paintAgent), and no OUT word before what came back
+ *     (claude-sub-rows.css);
  *   - a background subagent that finished says at its row's right how long its program says it ran, not the time the
  *     page measured (src/ui/view-model.js childView `tookMs`, media/claude-running-rows.js agentEnd), and the line
  *     under its row that a screen reader hears says Finished (bgLine);
@@ -104,10 +105,10 @@ test('a subagent\'s command that failed with an exit code says that code at its 
   assert.deepEqual(AS.bodyOf(FAILED, { exit: EXIT }), { end: '', exit: { word: 'Exit code 1', failed: true },
     box: { command: { sign: '$', text: 'npm run lint:docs' }, fields: null, out: 'docs/guide.md: 3 warnings' } });
   const plain = AS.bodyOf(FAILED, {});
-  assert.deepEqual([plain.exit, plain.box.out], [null, FAILED.result], 'without the page\'s exit() the row keeps the whole output');
+  assert.deepEqual([plain.exit, plain.box.out], [undefined, FAILED.result], 'without the page\'s exit() the row keeps the whole output');
   const silent = AS.bodyOf({ ...FAILED, result: 'Exit code 2' }, { exit: EXIT });
   assert.deepEqual([silent.exit.word, silent.box.out], ['Exit code 2', ''], 'an output that was the line of the code alone leaves the command');
-  assert.equal(AS.bodyOf({ ...FAILED, state: 'done', result: 'ok' }, { exit: EXIT }).exit, null, 'one that ran is not touched');
+  assert.equal(AS.bodyOf({ ...FAILED, state: 'done', result: 'ok' }, { exit: EXIT }).exit, undefined, 'one that ran is not touched');
 });
 
 test('the row of that step ends with the exit code in the pill of the main conversation\'s command rows, in place of Failed', () => {
@@ -202,6 +203,14 @@ test('the line under a background subagent\'s row says how it is, heard and not 
   assert.equal(line.hidden, true, 'one in the foreground has none');
   assert.match(ROWS_CSS, /body\[data-agent="Claude Code"\] \.tool\.agent-row > \.agent-line \{\n {2}position: absolute;\n {2}width: 1px;\n {2}height: 1px;\n {2}overflow: hidden;\n {2}clip-path: inset\(50%\);/,
     'the page does not draw it');
+});
+
+test('an opened subagent row writes no OUT before what came back, its label kept for a screen reader, as the panel writes no word there', () => {
+  const css = fs.readFileSync(path.join(MEDIA, 'claude-sub-rows.css'), 'utf8');
+  const sel = 'body[data-agent="Claude Code"] .tool.agent-prompt > .tool-body > .tool-out > .tool-row-label {';
+  const at = css.indexOf(sel);
+  assert.ok(at >= 0, 'a rule for the OUT label of an Agent row with its prompt');
+  assert.match(css.slice(at, css.indexOf('}', at)), /position: absolute;\n {2}overflow: hidden;\n {2}clip-path: inset\(50%\);[\s\S]*width: 1px;[\s\S]*height: 1px;/);
 });
 
 test('a background subagent that finished says how long its program says it ran, else the time between its start and its end', () => {

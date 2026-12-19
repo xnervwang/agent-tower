@@ -15,7 +15,10 @@
  *     carries as how long it ran; the program starts again on the notice with no message for it on its output, and
  *     the notice the engine makes of it is marked noLine, so that the page draws neither a line of its end nor its
  *     report, nor a line saying the agent started the turn, as the panel draws none while the conversation runs;
- *   - a background command's notice is not marked: its line is drawn as before.
+ *   - a background command's notice is not marked: its line is drawn as before;
+ *   - how long a subagent has run is the duration_ms of the latest usage the program gave (a task_progress or the
+ *     notice of its end), kept when a message gives none, and none while the latest says 0
+ *     (src/engines/claude/subagent-data.js `progress.durationMs`).
  */
 const path = require('path');
 
@@ -123,6 +126,24 @@ module.exports = async ({ eq, root }) => {
     eq(second.filter((it) => it.kind === 'text').map((it) => it.text), ['The background agent has finished.'], 'only the model\'s answer');
     const row = s.items.find((it) => it.kind === 'tool' && it.toolId === 'toolu_fake_ag3');
     eq([row.child.status, row.child.tookMs], ['done', 3087], 'the page\'s subagent took as long as its program says');
+  }
+
+  /* ---------- how long it ran, from the program's usage ---------- */
+  {
+    const D = require(path.join(root, 'src', 'engines', 'claude', 'subagent-data.js'));
+    const data = D.createSubagentData();
+    const took = () => (data.fields('toolu_fake_ag5').progress || {}).durationMs;
+    data.see(call('toolu_fake_ag5', 'Agent', { ...AGENT, description: 'Check the links' }));
+    data.see(sys('task_progress', { task_id: 'a0fakeuse00005', tool_use_id: 'toolu_fake_ag5', description: 'Running Check the links', last_tool_name: 'Bash',
+      usage: { total_tokens: 900, tool_uses: 1, duration_ms: 1500 } }));
+    eq(took(), 1500, 'a progress message gives how long it has run');
+    data.see(sys('task_notification', { task_id: 'a0fakeuse00005', tool_use_id: 'toolu_fake_ag5', status: 'completed', summary: 'Done.', usage: { total_tokens: 1000, tool_uses: 2, duration_ms: 3087 } }));
+    eq(took(), 3087, 'the notice of its end gives how long it ran');
+    data.see(sys('task_notification', { task_id: 'a0fakeuse00005', tool_use_id: 'toolu_fake_ag5', status: 'completed', summary: 'Done again.' }));
+    eq(took(), 3087, 'a notice with no usage leaves it as it was');
+    data.see(sys('task_progress', { task_id: 'a0fakeuse00005', tool_use_id: 'toolu_fake_ag5', description: 'Running Check the links', last_tool_name: 'Bash',
+      usage: { total_tokens: 900, tool_uses: 3, duration_ms: 0 } }));
+    eq(took(), undefined, 'a usage of no time says none, as the latest one given');
   }
 
   /* ---------- a background command ---------- */
