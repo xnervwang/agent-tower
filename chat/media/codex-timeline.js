@@ -2654,7 +2654,7 @@
     }
     /* The keys Codex gives a request of its own beyond those chat.js gives every agent's (its numbers, and Enter on an
        answer picked of a question); none while a list is open over the message box. Esc declines a permission request,
-       as Codex's own does, rather than stopping the turn; it cancels an MCP server's form and dismisses a question, and
+       as Codex's own does, rather than stopping the turn, but not from the box for what to do instead, which it leaves; it cancels an MCP server's form and dismisses a question, and
        Enter, not in a box of several lines or on a button, sends a form. On Codex's suggestion of settings Esc cancels
        it. */
     if (typeof window !== 'undefined') {
@@ -2686,6 +2686,8 @@
           if (close && !close.disabled) { e.preventDefault(); close.click(); }
           return;
         }
+        /* Esc in the box for what to do instead only leaves it, for the card (chat.js). */
+        if (entry.denyBox && e.target === entry.denyBox) return;
         const no = (entry.decide || []).find((b) => b && b.dataset && b.dataset.decision === 'decline' && !b.hidden && !b.disabled);
         if (no) { e.preventDefault(); no.click(); }
       }, true);

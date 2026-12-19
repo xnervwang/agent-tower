@@ -176,10 +176,10 @@ test('the parts a Codex card never has keep rules for the other pages only, and 
   assert.match(js, /const more = places\.length > 1 && RC \? el\('span', 'perm-more opens-places'\)/);
   /* Claude Code's request card, which opens the menu of places, on a Claude Code page alone. */
   assert.match(js, /const RC = AGENT === 'Claude Code' && window\.ClaudeRequestCard/);
-  /* The deny message box, shown only for an agent that takes a deny message (Codex does not). */
+  /* The deny message box, shown only for an agent that takes a deny message, Codex among them. */
   assert.match(js, /entry\.denyBox\.hidden = !open \|\| !caps\.denyMessage;/);
   const panel = fs.readFileSync(path.join(SRC, 'ui', 'chat-panel.js'), 'utf8');
-  assert.match(panel, /const DENY_MESSAGE_ENGINES = new Set\(\['claude'(?:, 'opencode')?\]\);/);
+  assert.match(panel, /const DENY_MESSAGE_ENGINES = new Set\(\['claude', 'opencode', 'codex'\]\);/);
 });
 
 test('a Codex card\'s Deny shows Esc at its right, drawn by the shared rule', () => {

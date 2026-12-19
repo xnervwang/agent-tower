@@ -24,8 +24,8 @@
  * more as soon as the keyboard is back in the box, the model still holding its answer, after which the step reads
  * whether the box's words stayed and whether they reached the model as a message of their own once the turn was over;
  * `escape-again`, one command declined with Esc, then Esc pressed once more as soon as the keyboard is back in the box
- * and the page shows the decline (within five seconds; on Agent Tower's page the host has by then said the request is
- * over), the model still holding its answer; `escape-twice`, one command with Esc pressed twice in one go, the second
+ * and the page shows the decline (within five seconds) and, on Agent Tower's page, the host has said the request is over
+ * (its card marked settled, within three seconds), the model still holding its answer; `escape-twice`, one command with Esc pressed twice in one go, the second
  * press coming before the page can give the keyboard back; `escape-thrice`, as escape-again but with two presses after
  * the decline. For those three the step reads what the second Esc (and the third) did: which element it went down and
  * came up on; whether a stop button shows "Esc", armed for a second press (looked for within one and a half of the two
@@ -427,6 +427,11 @@ async function turn(t, { f, read, side, r, asked, snap }) {
        three seconds, as it does when the turn is stopped; and the page, with the lines of text new in it. */
     if (r.escAgain === 'after' && one.heard) {
       one.declinedShown = !!(await until(async () => ((await declinedIn(f)) > declinedWas ? true : null), 5000));
+      /* The count of "declined" in the page's text also moves as the rows of earlier turns fold and unfold, so on Agent
+         Tower's page the presses wait for the host to say the request is over: its card (the last one) settled. Until
+         then the page holds an Esc on purpose (codex-chrome.js escapeStep's `settling`), which is not what the step
+         compares; Codex's own page has no such card. */
+      one.settledFirst = !!(await until(() => f.evaluate(() => { const c = [...document.querySelectorAll('.permission')].pop(); return !c || c.classList.contains('settled') ? true : null; }).catch(() => null), 3000));
       await until(async () => { const x = await read(); return x.inBox ? x : null; }, 3000);
       one.escAt = await read(true);
       was = await pageText(f);
@@ -597,6 +602,7 @@ function compareSides(check, o, w) {
       check(y.armed === true && !!n && n.boxShown && n.inBox && n.boxText === TYPED && !!n.caret && n.caret.start === TYPED.length - BACK && n.caret.end === TYPED.length - BACK && !n.asking,
         `${at}: and already the moment ${y.key} answers it, before the host says the request is over: the box back with the keyboard in it, the words and the caret as they were, the card put away`, { armed: y.armed, now: n });
       if (r.escAgain === 'after') check(!!y.escAt && y.escAt.inBox, `${at}: the keyboard is back in the box for the second Esc`, y.escAt || null);
+      if (r.escAgain === 'after') check(y.settledFirst === true, `${at}: and the host has said the request is over by then, its card settled`, { settledFirst: y.settledFirst });
       const q = y.escAfter;
       if (r.escAgain) {
         check(!!q && q.boxShown && q.inBox && q.boxText === TYPED && !!q.caret && q.caret.start === TYPED.length - BACK && q.caret.end === TYPED.length - BACK && !q.asking,
