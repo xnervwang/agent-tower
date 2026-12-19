@@ -25,6 +25,8 @@
   const ADDED = 'button, .code-lang, .plan-note-mark, .image-link, .image-off';
   /* The highlight the comments' words are lit with (chat.css and plan-preview.css ::highlight). */
   const HIGHLIGHT = 'plan-notes';
+  /* The keys that start a new line (enter-keys.js), looked up as a key comes: the chat page and the plan's tab load it. */
+  const enterKeys = () => (typeof module === 'object' && module.exports ? require('./enter-keys.js') : (typeof self !== 'undefined' && self.EnterKeys) || null);
 
   /* A comment's number as it appears in the list of what was sent: ①, ② and on, then (21) and on. */
   const noteNumber = (i) => (i < 20 ? String.fromCharCode(0x2460 + i) : `(${i + 1})`);
@@ -181,7 +183,7 @@
    *   onAdd     ({ selectedText, comment, start, end }) => void, once a comment is added
    *   onClose   () => void, once the box closes
    *   button, placeholder, add   the words of the button by the selection, the box and its button
-   *   multiline a box of several lines (Enter adds, Shift+Enter breaks the line) rather than one line
+   *   multiline a box of several lines (Enter adds, Shift+Enter and Alt+Enter break the line) rather than one line
    *   max       the most characters a comment takes, 0 for no limit
    * Returns { close, refresh }: refresh() closes what shows when comments are no longer taken, unless the box holds
    * words and `keep` is true.
@@ -274,6 +276,10 @@
     cancel.addEventListener('click', (e) => { e.stopPropagation(); close(); });
     field.addEventListener('keydown', (e) => {
       if (e.isComposing || e.keyCode === 229) return;
+      /* In the box of several lines Alt+Enter (Option+Enter on a Mac) starts a new line and adds nothing, as in Claude
+         Code's plan preview. */
+      const keys = o.multiline ? enterKeys() : null;
+      if (keys && keys.altEnterIn(e, field, doc)) return;
       if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); add(); }
       else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
     });

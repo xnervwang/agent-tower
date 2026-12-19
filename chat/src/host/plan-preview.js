@@ -205,6 +205,7 @@ ${look.fonts}</head>
 <div id="holder"><div id="content" class="md plan-md"></div></div>
 ${md ? `<script src="${md}"></script>\n` : ''}${hl ? `<script src="${hl}"></script>\n` : ''}<script src="${media('composer.js')}"></script>
 <script src="${media('chat.js')}"></script>
+<script src="${media('enter-keys.js')}"></script>
 <script src="${media('plan-notes.js')}"></script>
 <script src="${media('plan-preview.js')}"></script>
 </body>

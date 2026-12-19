@@ -117,6 +117,8 @@ Type a message in the message box and press Enter to send it; if `agentTower.cha
 
 You can always start a new line with Shift+Enter or Alt+Enter (Option+Enter on macOS). In Claude Code and OpenCode conversations, Ctrl+J starts a new line when `agentTower.chat.ctrlJInsertsNewline` is on.
 
+Alt+Enter (Option+Enter on macOS) also starts a new line in the page's other text boxes, such as the side question box, a plan comment, an edit of your message and the text boxes of a dialog. On macOS, Ctrl+F and Ctrl+P in a text box move the caret forward a character and up a line, except in Codex conversations, which leave them to VS Code as Codex's own panel does.
+
 Type `/` to list commands. Enter takes the row you moved to with the arrow keys, or else the first row if it is highlighted; Tab puts that command in the message box. In Claude Code and OpenCode, you can use Ctrl+Enter (Cmd+Enter on macOS) to choose the same command you would choose with Enter.
 
 In Claude Code and OpenCode, the first row is highlighted by default only while the text you type matches the start of its name or of any word in it. With no row highlighted, Enter sends what you typed; with only `/` in the box, it does nothing.
@@ -211,7 +213,7 @@ In **Focus view**, a single line takes the place of each run of hidden tool call
 
 While a command is running, select **Run in background** under the line to move the command to the background. The button appears for commands that support this. If the move fails, you'll see the reason above the button.
 
-On a Claude Code or OpenCode page, a thinking row shows `Thinking…`, then how long the model thought, such as `Thought for 12s`. Click the row to read the reasoning. With focus outside a text field, press Ctrl+O (also on macOS) to open all thinking rows, or to close them if they're all open.
+On a Claude Code or OpenCode page, a thinking row shows `Thinking…`, then how long the model thought, such as `Thought for 12s`. Click the row to read the reasoning. Press Ctrl+O (also on macOS), in the message box too, to open all thinking rows, or to close them if they're all open.
 
 Use the subagent filter under the message box to show all rows, just the main agent's rows (**Main**), or one subagent's rows. When both the main agent and its subagents are visible, the filter shows **Agents** followed by the subagent count, as in `Agents · 2`.
 

@@ -29,12 +29,15 @@ test('a thinking row says Thinking… while it runs, then Thought for Ns when ho
   assert.equal(P.thoughtLabel(false, NaN), 'Thought');
 });
 
-test('Ctrl+O, with no other key and the focus out of a text field, opens every thinking row, or closes them once all are open', () => {
+test('Ctrl+O, with no other key, opens every thinking row, or closes them once all are open: anywhere on a Claude Code or OpenCode page, with the focus out of a text field on a Codex page', () => {
   const body = { tagName: 'BODY' };
   assert.equal(P.thoughtsKey({ ctrlKey: true, key: 'o' }, body), true);
   assert.equal(P.thoughtsKey({ ctrlKey: true, key: 'O' }, body), true);
-  assert.equal(P.thoughtsKey({ ctrlKey: true, key: 'o' }, { tagName: 'TEXTAREA' }), false, 'typing in the message box');
+  assert.equal(P.thoughtsKey({ ctrlKey: true, key: 'щ', keyCode: 79 }, body), true, 'by its key code where the layout gives another character, as the panel tells it');
+  assert.equal(P.thoughtsKey({ ctrlKey: true, key: 'o' }, { tagName: 'TEXTAREA' }), false, 'typing in a Codex page\'s message box');
   assert.equal(P.thoughtsKey({ ctrlKey: true, key: 'o' }, { tagName: 'DIV', isContentEditable: true }), false);
+  assert.equal(P.thoughtsKey({ ctrlKey: true, key: 'o' }, { tagName: 'TEXTAREA' }, true), true, 'typing in the message box of a Claude Code or OpenCode page, as the panel takes it there');
+  assert.equal(P.thoughtsKey({ ctrlKey: true, key: 'o' }, { tagName: 'DIV', isContentEditable: true }, true), true);
   assert.equal(P.thoughtsKey({ metaKey: true, key: 'o' }, body), false, 'Ctrl alone, on macOS too, as the panel checks');
   assert.equal(P.thoughtsKey({ ctrlKey: true, shiftKey: true, key: 'o' }, body), false);
   assert.equal(P.thoughtsKey({ ctrlKey: true, altKey: true, key: 'o' }, body), false);
@@ -43,8 +46,8 @@ test('Ctrl+O, with no other key and the focus out of a text field, opens every t
   assert.equal(P.thoughtsOpen([true, false, true]), true, 'one is closed: all open');
   assert.equal(P.thoughtsOpen([false, false]), true);
   assert.equal(P.thoughtsOpen([true, true]), false, 'all are open: all close');
-  assert.match(PAGE, /if \(P\.thoughtsKey\(e, document\.activeElement\)\) \{\n\s*const rows = \[\.\.\.log\.querySelectorAll\('details\.reasoning:not\(\.aside\):not\(\.other-raw\)'\)\];\n\s*if \(rows\.length\) \{ e\.preventDefault\(\); const open = P\.thoughtsOpen\(rows\.map\(\(r\) => r\.open\)\); for \(const r of rows\) r\.open = open; \}/,
-    'the page sets every thinking row, and only those, from it, on every agent\'s page');
+  assert.match(PAGE, /const thoughtsAnywhere = AGENT !== 'Codex';\n\s*if \(P\.thoughtsKey\(e, document\.activeElement, thoughtsAnywhere\)\) \{\n\s*const rows = \[\.\.\.log\.querySelectorAll\('details\.reasoning:not\(\.aside\):not\(\.other-raw\)'\)\];\n\s*if \(rows\.length \|\| thoughtsAnywhere\) e\.preventDefault\(\);\n\s*if \(rows\.length\) \{ const open = P\.thoughtsOpen\(rows\.map\(\(r\) => r\.open\)\); for \(const r of rows\) r\.open = open; \}/,
+    'the page sets every thinking row, and only those, from it, on every agent\'s page; a Claude Code or OpenCode page takes the key with no row too, as the panel does');
   assert.match(PAGE, /\n\s*summary\.title = 'Ctrl\+O opens or closes all thoughts\.';/, 'each row names the key over it');
 });
 
