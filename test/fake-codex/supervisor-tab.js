@@ -4,16 +4,16 @@
 
 'use strict';
 /*
- * test/fake-codex/conv.js with Codex's list of the threads it keeps, for the window step of a supervisor's resume of a
- * Codex conversation that another window lists (test/vscode/chat/lib/supervisor-tab.js). Loaded through
- * FAKE_CODEX_EXTRA in place of conv.js. The threads are those conv.js keeps in FAKE_CONV_STATE, so that every window's
+ * test/fake-codex/conv.js plus Codex's thread list, for the window step in which a supervisor resumes
+ * a Codex conversation that another window lists (test/vscode/chat/lib/supervisor-tab.js). Loaded through
+ * FAKE_CODEX_EXTRA in place of conv.js. It lists the threads conv.js keeps in FAKE_CONV_STATE, so that every window's
  * stand-in lists the same ones, as every app-server reads Codex's records:
  *
- *   thread/list   the threads a turn was started in (Codex lists a thread once its first turn has written it down),
- *                 under the name thread/name/set gave them, newest turn first: those whose folder is one of the folders
- *                 asked for (a link and its target match each other), or every one when none is asked for; those named
- *                 by includedThreadIds when it is given. None for a descendants' listing, an archived one, or source
- *                 kinds that leave out appServer, the source the stand-in gives its threads.
+ *   thread/list   threads that have had a turn started (Codex lists a thread only after its first turn is written
+ *                 down), under the name thread/name/set gave them, newest turn first. When folders are asked for, only
+ *                 threads in one of them (a link and its target count as the same folder); when includedThreadIds is
+ *                 given, only the threads it names. Every thread of the stand-in has the source appServer, so a
+ *                 listing whose source kinds leave it out gets none.
  *
  * Every other method goes to conv.js.
  */

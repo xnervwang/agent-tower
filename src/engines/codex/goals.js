@@ -63,14 +63,14 @@
  * (epoch ms), actions }. `status` is one of STATUSES; `actions` is what the user can do to it now: 'pause' while it is
  * active, 'resume' when the user paused it or Codex stopped it as blocked or at the usage limit, and 'clear' always.
  *
- * Codex's thread/list does not carry goals, and a listing reads none: a listed row carries the goal last known for it,
- * and none before one is. The session list says which rows the user can see (goalsOnScreen(), through the source's
- * sessionsInView, chat/src/host/engine-source.js), and only those are read: each once when it first comes into view,
- * then again when it is in view and due (isDue: its conversation changed since, or it has a goal read longer ago than
- * FRESH_MS), whether it came into view again or a listing found it changed while in view. When one comes back
- * different, the list is told to read again, and the row gets its badge then. Codex's panel reads a goal only for a
- * conversation it resumes and its list shows none; reading every listed row sent Codex one request per conversation
- * each time a window opened, and every few minutes before that. A row read as having none is not read again until its
+ * Codex's thread/list does not carry goals, and listing conversations reads none, so each row shows the goal last read
+ * for it, or none before the first read. The session list says which rows the user can see (goalsOnScreen(), through
+ * the source's sessionsInView, chat/src/host/engine-source.js), and only those are read: each when it first comes into
+ * view, and again when it is due and either comes back into view or shows up in a listing while in view. A row is due
+ * when its conversation changed since the last read, or when it has a goal read at least FRESH_MS ago (isDue). When one
+ * comes back different, the list is told to read again, and the row gets its badge then. Codex's panel reads a goal
+ * only for a conversation it resumes, and its list shows none; reading every listed row would send Codex one request
+ * per conversation each time a window opens. A row whose last read found no goal is not read again until its
  * conversation changes. Changes made through this window's app-servers, by a command, by the model or by Codex itself,
  * come with their notifications. A Codex without goals is asked once.
  */
@@ -95,10 +95,9 @@ const OBJECTIVE_LISTED = 240;
 const READ_AT_ONCE = 50;
 /* Conversations whose goal is remembered; the oldest are forgotten first. */
 const KEPT = 5000;
-/* The windows whose rows on the screen are kept (goalsOnScreen `from`), the one heard from last kept longest: the
-   conversation host's engine serves every window on the machine. */
+/* How many windows' on-screen rows are kept (goalsOnScreen `from`); the window heard from least recently is dropped
+   first. The conversation host's engine serves every window on the machine. */
 const SCREENS_KEPT = 8;
-/* The most rows of one window taken as on the screen. */
 const ON_SCREEN_MAX = 200;
 /* How an app-server without goals answers thread/goal/*: Codex's own, and the stand-in's for any method it lacks. */
 const NO_GOALS = /unknown variant `thread\/goal\/|unknown method thread\/goal\/|method not found/i;
@@ -132,7 +131,7 @@ function goalFrom(raw) {
 }
 
 /* Whether a listed conversation's goal is read again: never read, its conversation changed since (`updatedAt` is the
-   listed thread's), or it has a goal read longer ago than `freshMs`. */
+   listed thread's), or it has a goal that was read at least `freshMs` ago. */
 function isDue(entry, updatedAt, now, freshMs) {
   if (!entry) return true;
   if (updatedAt !== undefined && entry.updatedAt !== updatedAt) return true;
@@ -254,7 +253,7 @@ function create(api) {
   }
 
   const onScreen = (id) => { for (const ids of screens.values()) if (ids.has(id)) return true; return false; };
-  /* Reads `id`'s goal behind the listing when it is due; `updatedAt` is its listed thread's. */
+  /* Queues a background read of `id`'s goal when it is due; `updatedAt` comes from its thread in the listing. */
   function wantIfDue(id, updatedAt) {
     if (!isDue(known.get(id), updatedAt, Date.now(), freshMs)) return false;
     wanted.set(id, updatedAt);
@@ -347,9 +346,9 @@ function create(api) {
       noteAndTell(String(id), null);
       return !!(r && r.cleared);
     },
-    /* The session list of window `from` shows the rows of conversations `ids` on the screen now, and no others: the goal
-       of each that is due is read, and from then on, while it stays there, it is read again when a listing finds it
-       due. Resolves with how many reads that asked for. */
+    /* Records that window `from` now shows exactly the rows of conversations `ids`. Each one that is due has its goal
+       read, and while it stays on the screen, a listing that finds it due reads it again. Resolves with the number of
+       reads this call queued. */
     async goalsOnScreen(ids, from = '') {
       const list = [...new Set((Array.isArray(ids) ? ids : []).map((x) => String(x || '')).filter(Boolean))].slice(0, ON_SCREEN_MAX);
       const key = String(from || '');
@@ -359,7 +358,7 @@ function create(api) {
       if (disposed) return 0;
       return list.filter((id) => wantIfDue(id, listedAt.get(id))).length;
     },
-    /* Resolves once the goals that listings and the rows on the screen asked for have been read; for the checks. */
+    /* For the checks: resolves once every goal read queued by listings or by goalsOnScreen() is done. */
     async _goalReads() {
       let c;
       do { c = chain; await c; } while (c !== chain || scheduled);
@@ -431,8 +430,8 @@ function create(api) {
       } else if (method === 'thread/goal/cleared') noteAndTell(id, null);
       else if (method === 'thread/deleted') { known.delete(id); listeners.delete(id); achieved.delete(id); }
     },
-    /* A row is listed with the goal last known for it, at once. One on the screen is read again behind the listing when
-       it is due; the others are not read here. */
+    /* Lists a row at once with the goal last known for it. A row on the screen also gets a background read when it is
+       due; the others are not read here. */
     sessionInfo(info, t) {
       const id = String(info.id);
       const updatedAt = t && t.updatedAt !== undefined ? t.updatedAt : undefined;
