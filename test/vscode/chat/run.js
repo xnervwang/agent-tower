@@ -5200,6 +5200,9 @@ async function main() {
        three seconds to have the page draw it, the stand-in claude program slow to start, and words the box lost just
        before Enter are typed again and go once; the same words sent twice show twice (lib/claude-send-once.js). */
     if (!real && step('claude-send-once')) await require('./lib/claude-send-once').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* Up in a new Claude Code or OpenCode conversation brings back what was typed in another of its kind (lib/up-history.js). */
+    if (!real && step('claude-up-history')) await require('./lib/up-history').run({ page, call, check, shot, until, sleep, folder: p.folder, root }, 'claude');
+    if (!real && step('opencode-up-history')) await require('./lib/up-history').run({ page, call, check, shot, until, sleep, folder: p.folder, root }, 'opencode');
     /* The ring round the request card's box for other words and the question card's box for an answer of one's own
        while the focus is in them: the edge in the focus colour inside a 2px ring of it in both high contrast themes,
        the page's accent 1px in a dark and a light one, on the stand-in claude program, and an OpenCode page's request

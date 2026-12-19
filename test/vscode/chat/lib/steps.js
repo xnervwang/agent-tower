@@ -357,6 +357,8 @@ const NEEDS = {
   'claude-ask-picked-fill': [],
   'claude-ask-always': [],
   'claude-send-once': [],
+  'claude-up-history': [],
+  'opencode-up-history': [],
   'claude-hc-box-ring': [],
   'claude-card-folder-runs': [],
   'claude-grant-hidden': [],
