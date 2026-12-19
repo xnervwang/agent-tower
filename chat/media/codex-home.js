@@ -10,7 +10,8 @@
  * sidebar has around its message box:
  *
  *   the settings button   at the top: Codex settings, Keyboard shortcuts
- *   "+" and "@"            one menu, as on a conversation's page: Add (Files and folders, Goal, Plan mode), Plugins
+ *   "+" and "@"            one menu, as on a conversation's page: Add (Files and folders, Goal, Plan mode, and Sketch
+ *                          while it is offered, which opens the editor of media/sketch.js, deps.sketch), Plugins
  *                          (Codex's for the window's folder, asked of the host the first time, homePlugins), and Files,
  *                          whose row puts an @ in the box; with words after an @, the rows whose name holds them and the
  *                          files found for them (homeFiles, or why they could not be searched), a file picked going in
@@ -50,7 +51,8 @@
  *                          Init where the host says the folder takes one, no goal is set and the box holds no more than
  *                          its "/" command (homeInit: the host says AGENTS.md is there already, or starts a
  *                          conversation with Codex's request to write it, with what the page picked), MCP (the servers'
- *                          list, homeMcp, which the words typed after its "/" filter), Plan mode and Status (Codex's
+ *                          list, homeMcp, which the words typed after its "/" filter), Plan mode, Sketch while it is
+ *                          offered (draw and drawing find it too, as Codex's search aliases) and Status (Codex's
  *                          /status box without a conversation, homeStatus); a note the host gives shows at the top of
  *                          the page (homeToast) for TOAST_MS, held while the pointer is on it
  *   the information and    after the approval mode, as on a conversation's page: the information button opens a box
@@ -152,9 +154,10 @@
   /* A model Codex treats as a Cyber one, whose Full access dialog warns of more: its id names cyber or daybreak. */
   const cyberModel = (id) => { const s = String(id || '').toLowerCase(); return s.includes('cyber') || s.includes('daybreak'); };
 
-  /* The "+" menu's rows: Add's three, the plugins, then Files. No Sketch: what the home page sends takes no pictures. */
-  function plusRows({ plan = false, plugins = [] } = {}) {
-    return composerOf().plusItems({ plugins, adds: { files: true, goal: true, plan: true, planOn: plan, sketch: false } });
+  /* The "+" menu's rows: Add's three and Sketch's row (media/sketch.js plusRow) while Sketch is offered, the plugins,
+     then Files. */
+  function plusRows({ plan = false, plugins = [], sketch = false } = {}) {
+    return composerOf().plusItems({ plugins, adds: { files: true, goal: true, plan: true, planOn: plan, sketch: sketch && typeof sketch === 'object' ? sketch : false } });
   }
   /* The "@" being typed: at the start or after a space, then no space up to the caret. */
   function atToken(text, caret) {
@@ -183,7 +186,7 @@
   const slashMatcher = (words) => matchOf().codexMatcher(words);
   /* A row's own reading of the words, as Codex's command reads its query (getSearchQuery), before they are scored. */
   function slashScore(words, row) {
-    return matchOf().codexScore(typeof row.query === 'function' ? row.query(String(words || '')) : words, [row.name, row.match || row.id]);
+    return matchOf().codexScore(typeof row.query === 'function' ? row.query(String(words || '')) : words, [row.name, row.match || row.id, ...(row.aliases || [])]);
   }
   /* Goal's reading of the words: any run of o after the g is one, so that "goo" and "gooal" find it (Codex's s4). */
   const goalQuery = (q) => q.replace(/^go+(?=a?l?$)/i, 'go');
@@ -195,9 +198,10 @@
    * them by name with none, else those that answer the words (slashScore), the best first and then by name, as Codex's
    * menu orders its one group. Init only where Codex's home page offers it: in a folder of a project (`init`, as the
    * host says), without a goal, and while the box (`whole`, its text when given) holds no more than its "/" command.
-   * MCP opens a list of its own.
+   * MCP opens a list of its own. Sketch where it is offered (`sketch`, media/sketch.js's row, whose mark the row shows
+   * and whose search aliases find it too).
    */
-  function slashRows(query, { ide = true, plan = false, goal = false, init = false, whole } = {}) {
+  function slashRows(query, { ide = true, plan = false, goal = false, init = false, whole, sketch = false } = {}) {
     const q = String(query || '').trim();
     const rows = [
       { id: 'feedback', name: 'Feedback', description: 'Send feedback about this chat', icon: 'feedback' },
@@ -206,11 +210,12 @@
       ...(init && !goal && !(typeof whole === 'string' && beyondCommand(whole)) ? [{ id: 'init', name: 'Init', description: 'Create an AGENTS.md file with instructions for Codex', icon: 'doc' }] : []),
       { id: 'mcp', name: 'MCP', description: 'Show MCP server status', icon: 'server', submenu: true },
       { id: 'plan', match: 'plan-mode', name: 'Plan mode', description: plan ? 'Turn plan mode off' : 'Turn plan mode on', icon: 'bulb' },
+      ...(sketch && typeof sketch === 'object' ? [{ id: 'sketch', name: sketch.name, description: sketch.description, iconImage: sketch.iconImage, aliases: Array.isArray(sketch.keywords) ? sketch.keywords.slice() : [] }] : []),
       { id: 'status', name: 'Status', description: 'Show chat ID, context usage, and rate limits', icon: 'status' },
     ];
     const picked = !q ? rows : rows.map((r) => ({ r, s: slashScore(q, r) })).filter((x) => x.s > 0)
       .sort((a, b) => b.s - a.s || (a.r.name < b.r.name ? -1 : a.r.name > b.r.name ? 1 : 0)).map((x) => x.r);
-    return picked.map(({ match, query: _q, ...r }) => ({ ...r, kind: 'slash', group: '' }));
+    return picked.map(({ match, query: _q, aliases: _a, ...r }) => ({ ...r, kind: 'slash', group: '' }));
   }
   /* The MCP list's rows, as Codex's home page lists its servers: each by name, on or off, and how it signs in, none to
      pick; a row saying it is loading, could not load or there are none. With words typed after the "/" while it is
@@ -304,8 +309,9 @@
 
   /* ---------- the page ---------- */
 
-  /* deps: { api, box, icons, kit(), put?(text, caret) }; put, when given, inserts the text a menu picks
-     into the box so that Undo can take it back, and returns false where it could not. */
+  /* deps: { api, box, icons, kit(), put?(text, caret), sketch? }; put, when given, inserts the text a menu picks
+     into the box so that Undo can take it back, and returns false where it could not; sketch, when given, is the page's
+     Sketch (media/home-attach.js): { row(), Sketch's row of "+" while it is offered or false, offered(), open() }. */
   function create(deps) {
     const { api, box } = deps;
     if (typeof document !== 'object' || !document) return null;
@@ -823,7 +829,9 @@
       if (H.plugins === null && menu.kind !== 'slash') pop.append(node('div', 'home-group', 'Plugins'), node('div', 'home-hint', 'Loading plugins…'));
       place(menu.kind === 'plus' ? addBtn : form, true);
     }
-    const rowsNow = () => plusRows({ plan: H.plan, plugins: H.plugins || [] });
+    const SKETCH = deps.sketch && typeof deps.sketch === 'object' ? deps.sketch : null;
+    const sketchRow = () => { try { return SKETCH && typeof SKETCH.row === 'function' ? SKETCH.row() : false; } catch (_) { return false; } };
+    const rowsNow = () => plusRows({ plan: H.plan, plugins: H.plugins || [], sketch: sketchRow() });
     function openPlus() {
       const again = popFor === addBtn;
       closePop(false);
@@ -845,7 +853,7 @@
       drawMenu();
     }
     function openSlash(token) {
-      const items = slashRows(token.query, { ide: H.ide === true, plan: H.plan, goal: H.goal, init: !!(H.codex && H.codex.init), whole: box.value });
+      const items = slashRows(token.query, { ide: H.ide === true, plan: H.plan, goal: H.goal, init: !!(H.codex && H.codex.init), whole: box.value, sketch: sketchRow() });
       if (!items.length) { if (menu) closePop(false); return; }
       const index = menu && menu.kind === 'slash' ? Math.min(menu.index, items.length - 1) : 0;
       if (!menu || menu.kind !== 'slash') { closePop(false); show(null, 'home-menu', true, false); }
@@ -873,6 +881,8 @@
         else if (it.id === 'status') api.postMessage({ type: 'homeStatus', model: H.model });
         else if (it.id === 'mcp') { openMcp(null); api.postMessage({ type: 'homeMcp', seq: ++mcpSeq }); return; }
         else if (it.id === 'init') { const { goal, ...picked } = picksOf(H, box.value); api.postMessage({ type: 'homeInit', ...picked }); }
+        /* Sketch opens its editor, which takes the focus. */
+        else if (it.id === 'sketch') { if (SKETCH) SKETCH.open(); return; }
         box.focus();
         return;
       }
@@ -898,6 +908,7 @@
         put({ text: `${head}${lead}@${box.value.slice(at)}`, caret: at + lead.length + 1 });
         onInput();
       } else if (it.id === 'files') api.postMessage({ type: 'homePick' });
+      else if (it.id === 'sketch') { if (SKETCH) SKETCH.open(); }
       else if (it.id === 'goal') { H.plan = false; H.goal = true; paint(); box.focus(); }
       else if (it.id === 'plan') { H.plan = !H.plan; paint(); box.focus(); }
     }
@@ -1423,6 +1434,10 @@
       },
       /* Whether a key the message box hears is the menu's. */
       menuOpen: () => !pop.hidden && !!menu,
+      /* A note at the top of the page, as Codex's home page gives one (a picture left out, media/home-attach.js). */
+      toast: (text) => toast(text),
+      /* Whether the words of the message are the new conversation's goal, when Codex offers no Sketch. */
+      goalOn: () => !!H.codex && H.goal === true,
     };
   }
 

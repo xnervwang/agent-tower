@@ -56,6 +56,6 @@ test('the page without a conversation loads the history list from its parts and 
 test('without the history list the page is the plain one', () => {
   const { s, view } = make(null);
   s.provider.resolveWebviewView(view);
-  assert.match(view.webview.html, /default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-[^']+';">/);
+  assert.match(view.webview.html, /default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-[^']+'; img-src data:;">/, 'its pictures\' thumbnails as data: addresses');
   assert.strictEqual(view.webview.options.localResourceRoots, undefined);
 });

@@ -313,7 +313,9 @@ function createCodexCmds(deps) {
   /*
    * A new conversation in the sidebar, of `engine` ('' for the agent New Conversation starts), in `folder` when given,
    * sent `text` once it is open. From the home page also: `mode`, the approval mode, and `plan`, plan mode, set before the
-   * message; `files`, absolute paths that go with it, which send it with no text. `source`, as Codex names what started a
+   * message; `files`, absolute paths that go with it, and `images`, the pictures the page attached ({ mediaType, data,
+   * name }, at most MAX_IMAGES with the images of `files`), either of which sends it with no text, the pictures left
+   * out where the conversation takes none (its attachments()). `source`, as Codex names what started a
    * conversation (implement_todo), is the conversation's threadSource and its first turn's turnTrigger. From the page of
    * the sidebar's conversation that waited for this one's first message: `channel`, the channel picked there,
    * `extra`, what goes with the message as that page made it (images, files, mentions, the IDE's state), in place of
@@ -322,7 +324,7 @@ function createCodexCmds(deps) {
    * that conversation's id; and, for that page in a tab, `where` 'tab' and `viewColumn`, its group, where this one opens
    * in place of the sidebar.
    */
-  async function startInSidebar({ engine = '', text = '', folder = '', mode = '', plan = false, files = [], model = '', effort = '', goal = false, ide = null, mentions = [], source = '',
+  async function startInSidebar({ engine = '', text = '', folder = '', mode = '', plan = false, files = [], images = [], model = '', effort = '', goal = false, ide = null, mentions = [], source = '',
     channel = '', extra: given = null, name = '', replaces = '', where = 'sidebar', viewColumn = 0 } = {}) {
     const asked = typeof model === 'string' && /^codex\/\S+$/.test(model) ? { model, ...(typeof effort === 'string' && effort ? { effort } : {}) } : {};
     const calledAs = typeof name === 'string' ? name.trim() : '';
@@ -333,15 +335,18 @@ function createCodexCmds(deps) {
     const words = String(text || '');
     const paths = (Array.isArray(files) ? files : []).filter((p) => typeof p === 'string' && path.isAbsolute(p)).slice(0, MAX_FILES);
     const made = given && typeof given === 'object' && Object.keys(given).length ? { ...given } : null;
+    let pics = made ? [] : (Array.isArray(images) ? images : []).filter((i) => i && typeof i.data === 'string' && i.data && typeof i.mediaType === 'string').slice(0, MAX_IMAGES);
     const settings = { mode: typeof mode === 'string' ? mode : '', plan: plan === true };
-    if (!words.trim() && !paths.length && !made && !settings.mode && !settings.plan) return id;
+    if (!words.trim() && !paths.length && !made && !pics.length && !settings.mode && !settings.plan) return id;
     if (!(await whenOpen(id))) return id;
     if (settings.mode || settings.plan) await setUp(id, settings);
     /* With Goal the words are the conversation's goal, which Codex then works toward: as Codex's page starts a
        conversation with a goal, its first message is "/goal <the goal>", and the goal is set after it. */
     const asGoal = goal === true && !!words.trim();
-    if (!words.trim() && !paths.length && !made) return id;
+    if (pics.length && !takesImages(id)) { log(`codex commands: ${id} takes no images, so the ${pics.length} picture(s) of its first message were left out`); pics = []; }
+    if (!words.trim() && !paths.length && !made && !pics.length) return id;
     const extra = made || { ...(attachmentsOf(paths) || {}) };
+    if (pics.length) extra.images = [...(extra.images || []), ...pics.map((i) => ({ mediaType: i.mediaType, data: i.data, name: String(i.name || 'image') }))].slice(0, MAX_IMAGES);
     const named = made ? [] : mentionsOf(mentions);
     if (named.length) extra.mentions = named;
     const context = !made && ide === true ? ideText(folder) : '';
@@ -357,6 +362,13 @@ function createCodexCmds(deps) {
       } catch (e) { log(`codex commands: setting the goal of ${id} failed: ${(e && e.message) || e}`); }
     }
     return id;
+  }
+  /* Whether conversation `id` takes images, as its page offers them (its attachments()); true where it does not say. */
+  function takesImages(id) {
+    let conv = null;
+    try { conv = typeof deps.conversationOf === 'function' ? deps.conversationOf(id) : null; } catch (_) { conv = null; }
+    if (!conv || typeof conv.attachments !== 'function') return true;
+    try { const a = conv.attachments(); return !a || a.images !== false; } catch (_) { return true; }
   }
   /* The editor's state as Codex is told it, for a message from the home page while IDE context is on. */
   function ideText(folder) {

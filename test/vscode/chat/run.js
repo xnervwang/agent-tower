@@ -5754,6 +5754,10 @@ async function main() {
     /* The chat sidebar's + on the empty sidebar's own page for a new conversation, with Codex and with Claude Code, and
        on its home page with OpenCode (lib/side-plus.js). */
     if (!real && step('side-plus')) await require('./lib/side-plus').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root, out: OUT });
+    /* Sketch on the empty chat sidebar with each agent for new conversations, drawn there and sent with the message that
+       starts the conversation: OpenCode's home page, with a picture pasted beside it, and Claude Code's and Codex's own
+       pages for a new conversation (lib/side-sketch.js). */
+    if (!real && step('side-sketch')) await require('./lib/side-sketch').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
     /* What a failed command printed, line by line on a Claude Code page about 742 pixels wide, as the new look draws
        it: its errors in the panel's error ink, a PowerShell record's message among them, the lines of a long output
        held to six, four, two or eight rows, Show more under them and every line whole after it, in a dark, a light
@@ -6502,6 +6506,9 @@ async function main() {
        that extension, on a new conversation that has had no message, for the comparison with the chat sidebar's +
        (lib/side-plus-official.js). */
     if (!real && step('side-plus-official')) await require('./lib/side-plus-official').run(corpusT);
+    /* The "+" and "/" of Codex's own side bar on a new chat's page, with Sketch in them, in a VS Code of its own with only
+       that extension, for the comparison with the chat sidebar's Sketch (lib/side-plus-official.js runSketch). */
+    if (!real && step('side-sketch-official')) await require('./lib/side-plus-official').runSketch(corpusT);
     /* A follow-up queued while a turn runs, through a window reload, on Codex's own page and on Agent Tower's Codex page,
        both on the codex of Codex's extension (lib/cx-queue-reload-official.js). */
     if (!real && step('cx-queue-reload-official')) await require('./lib/cx-queue-reload-official').run({ ...corpusT, page, call, win: w });

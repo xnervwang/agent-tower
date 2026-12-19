@@ -320,7 +320,7 @@ test('the home page embeds the scripts its box keys use ahead of its own script,
   const pos = (s) => html.indexOf(s);
   assert.ok(pos('root.ChatComposer = api') > 0 && pos('root.EnterKeys = api') > 0 && pos('root.CodexCmds = api') > 0);
   assert.ok(pos('root.EnterKeys = api') < pos('const putIn = '), 'before the page\'s own script');
-  assert.match(html, /window\.CodexHome\.create\(\{ api: vscode, box, put: putIn, icons: .*, kit: \(\) => window\.agentTowerKit \}\)/);
+  assert.match(html, /window\.CodexHome\.create\(\{ api: vscode, box, put: putIn, icons: .*, kit: \(\) => window\.agentTowerKit,\n/);
   /* putIn applies the difference between the old and new words through the browser's editing. */
   const at = html.indexOf('const putIn = ');
   const end = html.indexOf('\n/* Codex\'s part of the page', at);

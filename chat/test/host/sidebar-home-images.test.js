@@ -1,0 +1,159 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The host's side of the pictures of the chat sidebar's home page (src/host/chat-sidebar.js, src/host/codex-cmds.js
+ * startInSidebar): the pictures a message from the page carries go to the conversation it starts, as many and as large
+ * as a conversation's page sends, on every agent's home page; Attach file and Codex's Files and folders read the images
+ * picked; and the page loads the Sketch editor's files from the chat pages' folder, its policy letting them in.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const sidebarMod = require('../../src/host/chat-sidebar');
+const cmds = require('../../src/host/codex-cmds');
+const pageFiles = require('../../src/ui/page-files');
+
+const settle = () => new Promise((r) => setTimeout(r, 30));
+class Emitter {
+  constructor() { this.fns = new Set(); this.event = (fn) => { this.fns.add(fn); return { dispose: () => this.fns.delete(fn) }; }; }
+  fire(v) { for (const fn of [...this.fns]) fn(v); }
+  dispose() { this.fns.clear(); }
+}
+const Uri = { joinPath: (u, ...p) => ({ fsPath: path.join(u.fsPath, ...p), scheme: 'file' }), parse: (s) => s };
+const CHAT = path.join(__dirname, '..', '..');
+
+/* A sidebar whose view is built at once, on the home page; `info` what home() answers (null for another agent's). */
+function make({ info = null, picked = [], chatUri = null } = {}) {
+  const started = [], posts = [], dialogs = [];
+  const vscode = {
+    version: '1.110.0', EventEmitter: Emitter, Uri,
+    commands: { executeCommand: async () => {} },
+    env: { openExternal: async () => {} },
+    window: { showOpenDialog: async (o) => { dialogs.push(o); return picked.map((p) => ({ fsPath: p })); } },
+    workspace: { workspaceFolders: [{ uri: { fsPath: '/w' } }], onDidChangeConfiguration: () => ({ dispose() {} }) },
+  };
+  const heard = new Set();
+  const webview = { options: {}, html: '', cspSource: 'https://res.test', asWebviewUri: (u) => `https://res.test${u.fsPath}`,
+    postMessage: async (m) => { posts.push(m); return true; }, onDidReceiveMessage: (fn) => { heard.add(fn); return { dispose: () => heard.delete(fn) }; } };
+  const view = { visible: true, description: '', webview, onDidChangeVisibility: () => ({ dispose() {} }), onDidDispose: () => ({ dispose() {} }), show() {} };
+  const s = sidebarMod.createChatSidebar({ vscode, editor: { resolveCustomEditor: async () => {} }, uriOf: (id) => ({ id }), tabOf: () => null, chatUri,
+    start: (o) => { started.push(o); }, home: async () => info });
+  s.provider.resolveWebviewView(view);
+  const say = (m) => { for (const fn of heard) fn(m); };
+  return { s, view, webview, say, posts, started, dialogs };
+}
+const PIC = { mediaType: 'image/png', data: 'iVBORw0KGgo=', name: 'Sketch.png' };
+const MODES = [{ value: 'ask', name: 'Ask for approval', description: '' }];
+
+test('a message from the home page takes its pictures to the conversation it starts, on every agent\'s home page, as a chat page sends them', async () => {
+  for (const info of [null, { modes: MODES, mode: 'ask', title: 'q', learn: '' }]) {
+    const h = make({ info });
+    await settle();
+    h.say({ type: 'start', text: 'Look', images: [PIC, { mediaType: 'text/html', data: 'AAAA', name: 'x.html' }, ...Array.from({ length: 9 }, () => PIC)] });
+    h.say({ type: 'start', text: 'Plain' });
+    await settle();
+    assert.equal(h.started[0].text, 'Look');
+    assert.equal(h.started[0].images.length, 8, 'no more than a conversation\'s page sends');
+    assert.deepEqual(h.started[0].images[0], PIC);
+    assert.ok(h.started[0].images.every((i) => i.mediaType === 'image/png'), 'and only images of the types it attaches');
+    assert.deepEqual(h.started[1], { text: 'Plain' }, 'a message with none carries none');
+    h.s.dispose();
+  }
+});
+
+test('Attach file reads the images picked in VS Code\'s dialog and names the rest; Codex\'s Files and folders gives its images as pictures', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'home-images-'));
+  const png = path.join(dir, 'shot.png'), empty = path.join(dir, 'empty.png'), md = path.join(dir, 'notes.md');
+  fs.writeFileSync(png, Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+  fs.writeFileSync(empty, '');
+  fs.writeFileSync(md, '# notes\n');
+  const h = make({ picked: [png, empty, md] });
+  await settle();
+  h.say({ type: 'homeAttachPick' });
+  await settle();
+  assert.deepEqual(h.dialogs[0], { canSelectFiles: true, canSelectFolders: false, canSelectMany: true, openLabel: 'Attach', title: 'Attach files from your computer' }, 'the dialog of a Claude Code or OpenCode page\'s Attach file');
+  assert.deepEqual(h.posts.find((m) => m.type === 'homeAttachPicked'), { type: 'homeAttachPicked', images: [{ name: 'shot.png', dataUrl: 'data:image/png;base64,iVBORw==' }],
+    refused: { empty: ['empty.png'], unsupported: ['notes.md'] } });
+  h.s.dispose();
+  const cx = make({ info: { modes: MODES, mode: 'ask', title: 'q', learn: '' }, picked: [png, empty, md] });
+  await settle();
+  cx.say({ type: 'homePick' });
+  await settle();
+  assert.deepEqual(cx.posts.find((m) => m.type === 'homePicked'), { type: 'homePicked', items: [{ path: empty, name: 'empty.png' }, { path: md, name: 'notes.md' }],
+    images: [{ name: 'shot.png', dataUrl: 'data:image/png;base64,iVBORw==' }] }, 'as a Codex page\'s Files and folders: the image a picture, the rest as files in their order');
+  cx.s.dispose();
+});
+
+test('with the chat pages\' folder the home page loads the Sketch editor\'s files from it, as a conversation\'s page does, and its policy lets them in', async () => {
+  const chatUri = { fsPath: CHAT, scheme: 'file' };
+  const h = make({ chatUri });
+  await settle();
+  const parts = sidebarMod.sketchParts({ Uri }, h.webview, chatUri);
+  const bundled = pageFiles.bundled(CHAT);
+  const want = pageFiles.sketchFiles({ uri: (k, f) => `https://res.test${path.join(CHAT, ...pageFiles.FOLDERS[k], f)}`, has: (k, f) => fs.existsSync(path.join(CHAT, ...pageFiles.FOLDERS[k], f)), withBundle: bundled });
+  assert.equal(parts.files.replace(/[?&]b=[^ ]*/g, ''), want);
+  assert.ok(h.webview.html.includes(`data-sketch="${parts.files.replace(/&/g, '&amp;')}"`), 'sketch.js reads them from its own tag');
+  assert.match(h.webview.html, /script-src https:\/\/res\.test 'nonce-/);
+  assert.match(h.webview.html, /style-src https:\/\/res\.test 'unsafe-inline'; .*img-src https:\/\/res\.test data:;/);
+  assert.deepEqual(h.webview.options.localResourceRoots.map((u) => u.fsPath), [path.join(CHAT, bundled ? 'bundle' : 'media'), path.join(CHAT, ...pageFiles.FOLDERS['polygon-clipping'])]);
+  h.s.dispose();
+  const none = make();
+  await settle();
+  assert.doesNotMatch(none.webview.html, /data-sketch=/, 'without the folder, no Sketch to load');
+  assert.match(none.webview.html, /img-src data:;/, 'the cards\' thumbnails still show');
+  /* The "+" of a home page other than Codex's as a Claude Code or OpenCode page draws its own (chat.css .tool-btn). */
+  assert.match(none.webview.html, /#homeAttach \{ position: absolute; left: 8px; bottom: 9px; width: 26px; height: 26px; min-width: 26px; padding: 0; border: none; border-radius: 6px; color: var\(--vscode-foreground\); \}/);
+  assert.match(none.webview.html, /<button id="homeAttach" class="home-tool" type="button" title="Add" aria-label="Add" aria-haspopup="menu" hidden>/);
+  none.s.dispose();
+});
+
+/* codex-cmds' startInSidebar() with what the home page sends; `conv` the conversation it opens. */
+function cmdsWith(conv = null) {
+  const made = [], delivered = [];
+  const open = new Set();
+  const opened = new Emitter();
+  const vscode = {
+    EventEmitter: Emitter, Uri: { file: (p) => ({ fsPath: p }) },
+    commands: { registerCommand: () => ({ dispose() {} }), executeCommand: async () => {} },
+    window: { tabGroups: { activeTabGroup: { activeTab: undefined }, onDidChangeTabs: () => ({ dispose() {} }) } },
+    workspace: { isTrusted: true, workspaceFolders: [{ uri: { fsPath: '/w' } }], getConfiguration: () => ({ get: (k, d) => d }), onDidChangeConfiguration: () => ({ dispose() {} }) },
+  };
+  const c = cmds.createCodexCmds({
+    vscode, log: () => {}, sidebar: { current: () => '', onDidChangeLook: () => ({ dispose() {} }) },
+    newConversationId: async (o) => { made.push(o); return 'c-1'; },
+    manager: { has: (id) => open.has(id), onDidChange: opened.event },
+    deliver: (...a) => delivered.push(a), toFrontChat: async () => true, refsOfFiles: () => ({ refs: [], note: '' }),
+    isChatTab: () => false, sessionOfUri: () => '', engineOf: () => 'opencode', codexFound: () => true,
+    newEngine: () => 'opencode', codexEngine: () => null, conversationOf: () => conv,
+  });
+  return { c, made, delivered, openNow: (id) => { open.add(id); opened.fire(); } };
+}
+
+test('the conversation the home page starts is sent its pictures with the first message, a message of pictures alone too; none to one that takes none', async () => {
+  const h = cmdsWith({ attachments: () => ({ images: true }) });
+  const run = h.c.startInSidebar({ text: 'What is this?', images: [PIC] });
+  await settle();
+  h.openNow('c-1');
+  await run;
+  assert.deepEqual(h.delivered, [['c-1', 'What is this?', { images: [PIC] }]]);
+  h.c.dispose();
+  const alone = cmdsWith(null);
+  const run2 = alone.c.startInSidebar({ text: '', images: [PIC, PIC] });
+  await settle();
+  alone.openNow('c-1');
+  await run2;
+  assert.deepEqual(alone.delivered, [['c-1', '', { images: [PIC, PIC] }]], 'the pictures alone send it');
+  alone.c.dispose();
+  const blind = cmdsWith({ attachments: () => ({ images: false }) });
+  const run3 = blind.c.startInSidebar({ text: 'Hi', images: [PIC] });
+  await settle();
+  blind.openNow('c-1');
+  await run3;
+  assert.deepEqual(blind.delivered, [['c-1', 'Hi']], 'left out where the conversation takes no images');
+  blind.c.dispose();
+});

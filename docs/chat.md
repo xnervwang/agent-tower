@@ -121,6 +121,14 @@ With Codex, **Chats** lists only Codex conversations. Conversations that are run
 
 When **New Conversation** starts OpenCode, **Chats** shows the three most recently active conversations across all agents, each with how long ago it was active. For either agent, click **View all** to open the whole list. Send a message in the box under **Chats** to start a conversation in the view.
 
+#### Pictures and sketches under Chats
+
+You can send up to 8 PNG, JPG, GIF or WebP pictures with your first message, up to 5 MB each, as on a chat page. Paste a picture into the message box under **Chats**, drop image files from your computer anywhere on the view, or use **+**. When **Chats** is for an agent other than Codex, use **+** at the bottom left of the box and choose **Attach file** ("From your computer") to open VS Code's file dialog or **Sketch** ("Draw a sketch") to start a drawing.
+
+On Codex's **Chats**, choose **Files and folders** from **+** to add images as pictures and other files as files, as on a Codex chat page. To draw, choose **Sketch** below **Plan mode** in the **Add** group of **+**, or type `@` or `/` and choose **Sketch** (in the `/` menu, `draw` and `drawing` also find it). Setting a goal hides **Sketch**, as on a Codex chat page.
+
+Each picture has a named thumbnail in the message box with an **x** to remove it; click a sketch's thumbnail to [reopen the drawing](#edit-an-attached-sketch), but other thumbnails have no viewer before the conversation starts. A [notice](#files-left-out) at the top of the box (the top of the view on Codex's **Chats**) names each file left out, says why, and has an **x** to dismiss it. If you switch conversations or VS Code reloads before you send, you lose the pictures, as a chat page's draft keeps only its text.
+
 
 ## On the chat page
 
@@ -188,7 +196,7 @@ You can draw on a canvas that opens over the chat page and attach your sketch to
 
 #### Open the editor
 
-The **+**, `@` and `/` menus offer **Sketch** only in conversations that accept images. The menus hide **Sketch** while a permission request or question waits for your answer. [Goal mode](codex.md#goals) on a Codex page also hides **Sketch**. You can't attach images to messages you send from the sidebar's new-conversation page, so that page has no **Sketch**.
+The **+**, `@` and `/` menus offer **Sketch** only in conversations that accept images. The menus hide **Sketch** while a permission request or question waits for your answer. [Goal mode](codex.md#goals) on a Codex page also hides **Sketch**. The message box under [**Chats**](#pictures-and-sketches-under-chats) also offers **Sketch**.
 
 Select **+**, then **Sketch** ("Draw a sketch"). Look below **Attach file** and **Mention file** on Claude Code and OpenCode pages. A Codex page has it in the **Add** group, below **Goal** and **Plan mode**.
 

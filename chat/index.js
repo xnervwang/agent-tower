@@ -3048,6 +3048,8 @@ function start(context, log, gate, channel, core) {
     /* A message from the sidebar's home page is a chat page's first message as well, for the ask for a token mode. */
     start: (o) => { raiseTokenAsk(o && o.text); return codexCmds.startInSidebar({ ...(o || {}), text: (o && o.text) || '' }); }, home: () => codexCmds.home(), ask: (m) => codexCmds.homeAsk(m), log,
     standby: sidebarStandby,
+    /* The home page's Sketch editor loads its files from the chat pages' folder, as their pages do. */
+    chatUri: context.extensionUri,
     history: { parts: (webview) => historyList.pageParts(vscode, webview, context.extensionUri), attach: (webview, o) => history.attach(webview, { where: () => 'sidebar', always: !!(o && o.always) }) } });
   subs.push(sidebar);
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {

@@ -36,7 +36,7 @@ test('the home page\'s "/" has Codex\'s home page\'s rows, in its order and word
   assert.deepEqual(HOME.slashRows('', {}).filter((r) => r.submenu).map((r) => r.id), ['mcp'], 'MCP opens a list of its own');
   assert.deepEqual(HOME.slashRows('st', {}).map((r) => r.name), ['Status']);
   const own = read('media', 'codex-home.js');
-  assert.match(own, /const items = slashRows\(token\.query, \{ ide: H\.ide === true, plan: H\.plan, goal: H\.goal, init: !!\(H\.codex && H\.codex\.init\), whole: box\.value \}\);/);
+  assert.match(own, /const items = slashRows\(token\.query, \{ ide: H\.ide === true, plan: H\.plan, goal: H\.goal, init: !!\(H\.codex && H\.codex\.init\), whole: box\.value, sketch: sketchRow\(\) \}\);/);
   assert.match(own, /init: m\.init === true, modelState: \['loading', 'failed'\]\.includes\(m\.modelState\) \? m\.modelState : '' \} : null;/, 'the host says whether the folder takes Init');
 });
 
