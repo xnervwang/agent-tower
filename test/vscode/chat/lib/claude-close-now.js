@@ -31,7 +31,7 @@ function readBox() {
   return { open: !!area, cover: !!cover, words: area ? area.value : '', buttons: cover ? [...cover.querySelectorAll('.cl-action')].map((b) => b.textContent.trim()) : [],
     sending: [...document.querySelectorAll('button')].some((b) => /^(Sending|Saving)\u2026$/.test(b.textContent.trim())) };
 }
-/* In the workbench: the notifications on screen, by their words. */
+/* In the workbench: the notifications on screen, by their words, each after the time the host puts before it. */
 const notices = (page) => page.evaluate(() => [...document.querySelectorAll('.notification-list-item')].filter((n) => n.offsetParent)
   .map((n) => (n.querySelector('.notification-list-item-message') || n).textContent.trim())).catch(() => []);
 
@@ -82,10 +82,10 @@ async function run(t) {
     await shot('claude-close-now-02-closed', { features: ['claude-close-now'],
       expect: 'The VS Code window with the Claude Code chat tab and no dialog over it: the conversation with its one short reply "ready" and the empty message box. No Feedback dialog, no "Sending…", no notification in the bottom right.' });
     fs.writeFileSync(letGo, '');
-    const told = await until(async () => ((await notices(page)).includes(REFUSED) ? true : null), 15000, 200);
+    const told = await until(async () => ((await notices(page)).some((n) => n.endsWith(REFUSED)) ? true : null), 15000, 100);
     b = await box();
     check(!!told && !!b && !b.cover, 'the program refusing the report, an error notification says why in the panel\'s words, with the words sent, and no box opens', { notices: await notices(page), box: b });
-    await shot('claude-close-now-03-refused', { features: ['claude-close-now'],
+    await shot('claude-close-now-03-refused', { features: ['claude-close-now'], settle: 100,
       expect: `The VS Code window with the Claude Code chat tab, no dialog over it, and in the bottom right an error notification (a red mark) that reads "${REFUSED}".` });
     await clearNotices();
     b = await openBox();
@@ -96,7 +96,7 @@ async function run(t) {
     await send();
     b = await gone();
     check(!!b && !b.sending, 'Send feedback closes the box at once again', b || await box());
-    const thanked = await until(async () => ((await notices(page)).includes(THANKS) ? true : null), 15000, 200);
+    const thanked = await until(async () => ((await notices(page)).some((n) => n.endsWith(THANKS)) ? true : null), 15000, 100);
     check(!!thanked, 'a report taken is thanked in a notification with its id, as the panel says it', await notices(page));
     await clearNotices();
     b = await openBox();
