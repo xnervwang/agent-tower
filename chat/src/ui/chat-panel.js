@@ -159,6 +159,12 @@
  * resolves with the page's answer ('prefill' { id, text } out, 'prefilled' { id, ok, noBox? } back). draftMessage(text, ms)
  * puts a message from another conversation in an empty box without taking the focus.
  *
+ * The page times each key typed into its message box while agentTower.chat.typingDelay is on (media/key-times.js; the
+ * settings go with the box's others, 'composer'). A key slower than agentTower.chat.typingDelayLogAbove comes back as
+ * 'slowKey' { kind, ms, rows }, a line of the log (src/host/typing-delay.js slowLine). keyTimes(ms) resolves with the
+ * figures of the latest keys ('keyTimes' { id } out and back, typingDelay.answerOf), or null when the page does not
+ * answer within `ms`.
+ *
  * The plan bar's fragment brings its own style element, so the page's policy lets inline styles in. A diff opened from
  * an OpenCode or Codex permission card gets Allow Once, Allow in This Project and Deny in its editor's title bar, the
  * words of the card (see answerFromDiff), and a Claude Code request's Accept Proposed Changes and Reject Proposed
@@ -202,6 +208,8 @@ const monitorStarted = require('../../media/claude-monitor-started.js');
 /* The round × on the buttons of a row on a Codex page (media/codex-chrome.js swapMark). */
 const { CLEAR_MARK: CODEX_CLEAR_MARK } = require('../../media/codex-home.js');
 const { placeholderOf: codexPlaceholder } = require('../../media/codex-chrome.js');
+const keyTiming = require('../../media/key-times.js');
+const typingDelay = require('../host/typing-delay');
 const { PlanPreview, FROM_PAGE: PLAN_TAB_SAYS } = require('../host/plan-preview');
 /* The most comments one plan request keeps, and the longest words of one, as a denial takes them. */
 const MAX_PLAN_NOTES = 50;
@@ -2172,8 +2180,9 @@ ${files.scripts}
     let c = {};
     try { c = this.composer ? this.composer() || {} : {}; } catch (_) { c = {}; }
     const threshold = Math.max(0, Math.min(100, Number(c.contextThreshold) || 0));
+    /* With the timing of the keys typed into the box (media/key-times.js). */
     this.post({ type: 'composer', ctrlEnter: c.ctrlEnter === true, ctrlJ: c.ctrlJ !== false, escapeStops: c.escapeStops !== false, contextThreshold: threshold, attachFile: c.attachFile !== false, attachSelection: c.attachSelection !== false,
-      hideOnboarding: c.hideOnboarding === true, ...(this.takesQueue() ? { followUp: this.followUpMode() } : {}) });
+      typingDelay: c.typingDelay !== false, typingDelayLogAbove: keyTiming.thresholdOf(c.typingDelayLogAbove), hideOnboarding: c.hideOnboarding === true, ...(this.takesQueue() ? { followUp: this.followUpMode() } : {}) });
   }
 
   /* Called when a message box setting changes: sends the page the new settings and selection. */
@@ -2363,6 +2372,18 @@ ${files.scripts}
       const wake = (ok) => { clearTimeout(timer); this.readyWaiters = this.readyWaiters.filter((f) => f !== wake); resolve(ok); };
       timer = setTimeout(() => wake(false), Math.max(0, ms));
       this.readyWaiters.push(wake);
+    });
+  }
+
+  /* The figures of the keys typed lately into the page's message box (typingDelay.answerOf), or null when the page does
+     not answer within `ms`. */
+  keyTimes(ms) {
+    if (this.disposed || !this.ready) return Promise.resolve(null);
+    const id = `k${++this.prefillSeq}`;
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => { this.prefills.delete(id); resolve(null); }, Math.max(0, ms));
+      this.prefills.set(id, (msg) => { clearTimeout(timer); this.prefills.delete(id); resolve(typingDelay.answerOf(msg)); });
+      this.post({ type: 'keyTimes', id });
     });
   }
 
@@ -3018,6 +3039,17 @@ ${files.scripts}
       case 'draftText': {
         const done = typeof msg.id === 'string' ? this.prefills.get(msg.id) : null;
         if (done) done(msg.text);
+        break;
+      }
+      case 'keyTimes': {
+        const done = typeof msg.id === 'string' && msg.id.startsWith('k') ? this.prefills.get(msg.id) : null;
+        if (done) done(msg);
+        break;
+      }
+      /* A key the page took longer than agentTower.chat.typingDelayLogAbove to show (media/key-times.js). */
+      case 'slowKey': {
+        const line = typingDelay.slowLine(msg, this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '');
+        if (line) this.logLine(line);
         break;
       }
       case 'fullAccessAnswer': {

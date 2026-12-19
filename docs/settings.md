@@ -96,6 +96,8 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.lockEditorGroups` | `true` | User or Workspace | [Chat pages](chat.md#open-a-conversation) |
 | `agentTower.chat.openSessionsInActiveGroup` | `false` | User or Workspace | [Chat pages](chat.md#open-a-conversation) |
 | `agentTower.chat.scrollToBottomOnSend` | `true` | User | [Chat pages](chat.md#settings) |
+| `agentTower.chat.typingDelay` | `true` | User | [Chat pages](chat.md#settings) |
+| `agentTower.chat.typingDelayLogAbove` | `50` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.spinnerVerbs` | `{"mode": "append", "verbs": []}` | User or Workspace | [Chat pages](chat.md#settings) |
 | `agentTower.chat.chime` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
 | `agentTower.chat.chimeButton` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
@@ -200,6 +202,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **Look for Python Again for Work Plans** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Show MCP Servers** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands), [Codex](codex.md#commands) |
 | **Show Logs** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
+| **Show Typing Delay** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Stop Background Conversations** | yes, in a trusted workspace |  | [Conversations in the background](background.md#commands) |
 | **Restart Background Host** | yes, in a trusted workspace |  | [Conversations in the background](background.md#commands) |
 | **Move Conversations from Claude Code's Panel and Codex's Page** | yes, in a trusted workspace |  | [Coming from another extension](migrate.md#coming-from-the-claude-code-and-codex-extensions) |

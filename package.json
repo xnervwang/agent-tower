@@ -494,6 +494,11 @@
         "category": "Agent Tower"
       },
       {
+        "command": "agentTower.chat.showTypingDelay",
+        "title": "Show Typing Delay",
+        "category": "Agent Tower"
+      },
+      {
         "command": "agentTower.chat.stopBackgroundConversations",
         "title": "Stop Background Conversations",
         "category": "Agent Tower"
@@ -1173,6 +1178,10 @@
         },
         {
           "command": "agentTower.chat.showLogs",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.showTypingDelay",
           "when": "isWorkspaceTrusted"
         },
         {
@@ -2267,6 +2276,20 @@
           "default": true,
           "scope": "application",
           "markdownDescription": "Scroll the chat page to its end when you send a message. Off, the page stays where you are reading. Changes take effect at once."
+        },
+        "agentTower.chat.typingDelay": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Time each key you type into a chat page's message box, from the key going down to the end of the frame that shows it. A key slower than `#agentTower.chat.typingDelayLogAbove#` goes into the Agent Tower Chat log with its conversation, how many rows the page's log has and the kind of key, never what you typed; **Show Typing Delay** shows the figures of the latest 300 keys. Off, no key is timed. Changes take effect at once."
+        },
+        "agentTower.chat.typingDelayLogAbove": {
+          "type": "number",
+          "default": 50,
+          "minimum": 1,
+          "maximum": 10000,
+          "scope": "application",
+          "markdownDescription": "How many milliseconds a key may take to show before it goes into the Agent Tower Chat log, while `#agentTower.chat.typingDelay#` is on. Changes take effect at once."
         },
         "agentTower.chat.lowContextOutline": {
           "type": "boolean",

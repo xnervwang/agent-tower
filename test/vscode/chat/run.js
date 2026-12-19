@@ -5650,6 +5650,10 @@ async function main() {
        in a field, on a Claude Code, a Codex and an OpenCode page, a plan's tab and the side bar's home page
        (lib/box-other-keys.js). */
     if (!real && step('box-other-keys')) await require('./lib/box-other-keys').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
+    /* The timing of the keys typed into the message box: Show Typing Delay with no page open and on a Codex, a Claude
+       Code and an OpenCode page, a key made slow written to the extension's log, and agentTower.chat.typingDelay and
+       agentTower.chat.typingDelayLogAbove (lib/key-times.js). */
+    if (!real && step('key-times')) await require('./lib/key-times').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT, logs: path.join(p.user, 'logs'), id: ID });
     /* A Claude Code reply's markdown as the Claude Code panel's new look draws it: its inks, headings, bold, the room
        between its blocks, its lists, code in a line, links and code blocks with their copy button, in Dark Modern, Light
        Modern and Default High Contrast, on the stand-in claude program (lib/claude-reply-prose.js). */
