@@ -1,5 +1,57 @@
 # Changelog
 
+## 1.4.0 - 2026-12-19
+
+### Fixes
+
+- Adding a line with `Shift+Enter` or removing one with `Backspace` no longer makes the page lay out every message again when the message box changes height. In a 600-message conversation on a Linux test machine, time per key fell from about 120 ms (Codex), 170 ms (Claude Code) and 230 ms (OpenCode) to about 20 ms on all three.
+- In long conversations, Claude Code, Codex and OpenCode pages no longer lay out or paint most rows outside the visible area. On a Linux test machine with a 10,000-message conversation fully drawn, time per typed character fell from about 840 ms to about 320 ms on Claude Code and from about 140 ms to about 70 ms on OpenCode. On those two pages, adding a line with `Shift+Enter` or removing one with `Backspace` is about a third faster, and a long conversation takes about half as long to draw when you open it.
+- In the active chat tab, **Undo** and **Redo** from VS Code's **Edit** menu or Command Palette now edit the message box instead of the tab's own undo history. VS Code handles both as usual when no chat page has focus.
+- With `agentTower.chat.runInBackground` off, closing or reloading the window used to leave `claude` waiting indefinitely for approval, an answer or an MCP server's form. The turn now stops without running the tool call it was waiting on, and Agent Tower cancels any open form. With no turn running, `claude`, its background commands and its subagents stop within two seconds of the window closing.
+- When Agent Tower's background process restarts or hands over to another process:
+  - Answering a permission request or question while no process was reachable used to make the request reappear unanswered; Agent Tower now keeps your answer and delivers it once to the next process.
+  - Messages already received in the conversation no longer appear as unsent or return to the message box. If you send a message just as handover begins, the next process receives it without cutting the turn short.
+  - If the process is killed, open windows start a new one and reconnect without waiting for your next action.
+- When a conversation is open in both Agent Tower and the agent's own extension:
+  - An Agent Tower Codex tab shows turns from Codex's page as they happen, within about a second. It used to keep the history it opened with and could show a finished turn as still running.
+  - On macOS and Windows, the tab opens the conversation when Codex releases it, without waiting for you to choose **Retry** on the banner above the log.
+  - If Claude Code's panel and Agent Tower write to a conversation at the same time, Agent Tower shows only the branch that `claude` resumes from. The page used to mix in messages from the other branch.
+- Agent Tower no longer refuses a Claude Code supervisor's request when its command runs `steward-relay.py` through `timeout` or `nice` with options. A refusal now says to run the script by its full path instead of through a variable.
+- On Codex pages and the Codex home page in the chat sidebar, tooltips disappear with their buttons, including when `Backspace` hides the **Plan** pill or the log redraws the buttons under a reply.
+- Clicking a plan's title brings its tab to the front instead of sometimes leaving it behind the conversation.
+- A narrow chat sidebar could cut off the mode name and send button, for example at 240 pixels with OpenCode in **Ask before edits** and the subagent filter shown. The **/** button now moves into **More actions** (**…**) to make room.
+- A Codex reply containing only `[[quiet]]` no longer marks the conversation unread if the **Conversations** list refreshes while the reply streams in.
+
+### New
+
+- In Claude Code, Codex and OpenCode conversations that accept images, **Sketch** opens a drawing canvas over the page. Choose **Sketch** (`Draw a sketch`) from the **+** or `@` menu, or type `/sketch`.
+  - Choose **Pen**, **Shapes** or **Eraser**; stylus pressure sets the pen's width. **Shapes** draws lines, arrows, rectangles, ellipses, triangles, diamonds, stars and hearts. The canvas also has a width slider, **Undo**, **Redo**, 13 preset colours and the system colour picker. On pages at least 640 pixels wide, **Text** adds text and **Select** lets you move, resize, copy or delete items.
+  - **Attach sketch** adds `Sketch.png` to your message. Click its thumbnail to edit it until you send the message. If you close the canvas with unattached changes, choose **Keep editing** or **Discard changes** at the `Discard changes?` prompt.
+- Claude Code pages now show these notices from Claude Code's panel:
+  - The usage band above the message box shows `You've used N% of your <limit>` with **View usage** and, if your plan allows, **Get more usage**. It shows `Usage limit reached · wrapping up` during a grace period and `Your 5-hour limit has reset`. Closing a 5-hour or weekly warning hides it across conversations until its window resets.
+  - `Authenticating…` shows the output of `awsAuthRefresh` while the command runs. If it fails, the page shows `Sign-in command failed: <error>`.
+  - When a model refuses a message and Claude Code answers with a fallback model, `Switched to <model>` offers **Why?**. Notices also show when Claude Code reverses your model choice, disables fast mode for lack of usage credits or changes its hybrid connection.
+
+### Changes
+
+- A supervisor gets one notice when the first turn after its message ends. Neither turns you start directly nor conversations merely named in its plan trigger notices. Background work is reported only after 5 minutes without a follow-up turn from the conversation. Closing a top-level plan row is reported whoever started the turn. Managed conversations return finished work to their lead in one message.
+- On a supervisor's page, consecutive notice turns answered only with `-` or `[[quiet]]` fold into one line with Agent Tower's mark and `N updates`. Click the line to expand it in place.
+- Once the background process runs this release, Codex turns keep running when that process restarts, crashes or updates. The tab shows the running turn from its start and restores open requests with their countdowns still running. **Agent Tower: Restart Background Host** no longer asks for confirmation because a Codex turn is running. An update waits only for a message queued behind an OpenCode turn.
+- If **Agent Tower Chat** already shows a new Claude Code or Codex conversation with no messages yet, starting another for the same agent keeps that page open and focuses its message box. Choose **+** in the title bar, **New Conversation in the Sidebar** or **New in sidebar** on the **Conversations** view's **New** bar, or press `Ctrl+N` (`Cmd+N` on macOS) on a Claude Code page in the chat view. As in their own extensions, Codex keeps your draft and Claude Code clears it.
+- `Alt+Enter` (`Option+Enter` on macOS) inserts a new line outside the message box too: in side questions, plan comments, message edits, dialog text boxes, the **Answer** view's box and the **Work plan** answer box.
+- On Claude Code and OpenCode pages, `Ctrl+O` opens or closes thinking rows even when the message box has focus. New thinking rows open or stay closed according to your last `Ctrl+O`. A row you open or close yourself stays that way. Opening the last thinking row while the model works also opens the rows that follow.
+- On macOS, `Ctrl+F` moves the caret forward one character and `Ctrl+P` moves it up one line in text boxes, except on Codex pages.
+- On Claude Code pages:
+  - **Focus view** shows each running subagent's current activity, tokens, tool calls and elapsed time, with `+N more agents` past four. The folded line includes subagents' calls and failures in its counts.
+  - A failed background command shows `Failed` on its row, while a subagent's failed command shows its exit code, such as `Exit code 1`. A stopped, declined or interrupted subagent call has a grey ring instead of a red dot. A finished background subagent shows the run time Claude Code reports.
+  - If another process added to the conversation and your message is held as `Queued`, choose **Remove from queue** to take it back.
+  - Session-only scheduled prompts stay on the **Agent map** with a grey dot while no `claude` process runs the conversation.
+- On Codex pages:
+  - A question card or `Implement this plan?` replaces the message box and the row beneath it while an answer is pending. The box returns with your text, attachments and cursor position.
+  - A new card takes focus even while you type in the message box, unless you're typing in another field such as **Find**. Number keys answer only when the card has focus. With no turn running, `Esc` focuses the message box.
+  - `Implement this plan?` shows Codex's up and down arrows beside the selected answer. The model's question cards now offer **Dismiss**.
+- On Claude Code and OpenCode pages 400 pixels wide or narrower, the rail for your message list stays visible while the list is open. The conversation, pinned message and **Find** bar narrow so the rail covers no text. Opening or closing the list keeps the message you're reading in place.
+
 ## 1.3.0 - 2026-12-19
 
 ### Fixes
