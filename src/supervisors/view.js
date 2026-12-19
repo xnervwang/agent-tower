@@ -347,9 +347,10 @@ const DASH = 'M5 8.5C5 8.22386 5.22386 8 5.5 8H10.5C10.7761 8 11 8.22386 11 8.5C
    where they wrap among themselves; so the title is cut only where the panel is narrower than its words.
    What a ticked row says after its title (its state or plan) keeps its width while the title has room to wrap: the
    title gives way first, down to its 4em, and only then is the state cut, with an ellipsis. The title's flex-shrink is
-   the larger one (100 to the state's 1) rather than the state's the smaller: once the title is down to 4em the state is
-   the only one left to shrink, and a flex item whose factor is below 1 takes only that share of what is left, so the
-   row would run past the panel's edge. A supervisor's row is the
+   the larger one (100000 to the state's 1) rather than the state's the smaller: once the title is down to 4em the state
+   is the only one left to shrink, and a flex item whose factor is below 1 takes only that share of what is left, so the
+   row would run past the panel's edge. It is that large because the state's share while the title gives way must stay
+   well under a pixel: a fraction of a pixel taken from it already draws the ellipsis. A supervisor's row is the
    other way round: its "a supervisor" gives way first, down to 4em, so that a title that has room on its line with its
    crown keeps them there. It takes the room the line leaves after the title (a flex basis of 0, grown up to its own
    width), so the title is not shrunk at all, by however little, while the words still have 4em; any shrinking would
@@ -390,7 +391,7 @@ body.vscode-light .role.lead,body.vscode-high-contrast-light .role.lead{color:co
 background:var(--vscode-editorHoverWidget-background,var(--vscode-editorWidget-background,#252526));border:1px solid var(--vscode-editorHoverWidget-border,var(--vscode-widget-border,#454545));color:var(--vscode-editorHoverWidget-foreground,var(--vscode-foreground,#ccc))}
 .eyes:hover .pop,.eyes:focus-within .pop{display:flex}.eyes .pop .tag{margin-left:6px;font-size:.85em;font-weight:600}.eyes .pop .popsub{margin-top:4px;opacity:.75;font-size:.85em}
 .row{display:flex;align-items:center;gap:6px;padding:2px 0;white-space:nowrap}.row:not(.managed)>:not(input):not(.box){opacity:.7}
-.name{color:var(--vscode-textLink-foreground);text-decoration:none;flex:0 100 auto;min-width:4em;white-space:normal;overflow-wrap:anywhere}
+.name{color:var(--vscode-textLink-foreground);text-decoration:none;flex:0 100000 auto;min-width:4em;white-space:normal;overflow-wrap:anywhere}
 .name.sup{padding-right:19px}.name .crown{margin-right:-19px}
 .by{flex:1 1 0;min-width:4em;max-width:max-content;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.8}
 .doing{overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0;opacity:.85}.questions{color:var(--vscode-editorWarning-foreground,#cca700)}
