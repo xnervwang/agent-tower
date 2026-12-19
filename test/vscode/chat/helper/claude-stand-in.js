@@ -122,17 +122,18 @@ function shortReply(text) {
   return word ? word[1] : null;
 }
 
-/* The words the program's task_progress message gives a subagent's call as the call begins (2.1.352): "Reading" and
-   the file, relative to the folder it runs in where it is inside it; "Running" and a command's description, else the
-   command; "Searching for" and a search's pattern; "Finding" and a glob's; '' for any other call, whose message then
-   names the subagent's task instead. */
+/* The words the program's task_progress message gives a subagent's call as the call begins (2.1.352): "Reading",
+   "Writing" or "Editing" and the file, relative to the folder it runs in where it is inside it; "Running" and a
+   command's description, else the command; "Searching for" and a search's pattern; "Finding" and a glob's; '' for any
+   other call, whose message then names the subagent's task instead. */
 function activityWords(name, input, cwd) {
   const i = input && typeof input === 'object' ? input : {};
   const at = (p) => {
     const r = path.relative(cwd, String(p));
     return r && !r.startsWith('..') && !path.isAbsolute(r) ? r : String(p);
   };
-  if (name === 'Read' && typeof i.file_path === 'string' && i.file_path) return `Reading ${at(i.file_path)}`;
+  const verb = { Read: 'Reading', Write: 'Writing', Edit: 'Editing' }[name];
+  if (verb && typeof i.file_path === 'string' && i.file_path) return `${verb} ${at(i.file_path)}`;
   if ((name === 'Bash' || name === 'PowerShell') && (i.description || i.command)) return `Running ${String(i.description || i.command)}`;
   if (name === 'Grep' && typeof i.pattern === 'string' && i.pattern) return `Searching for ${i.pattern}`;
   if (name === 'Glob' && typeof i.pattern === 'string' && i.pattern) return `Finding ${i.pattern}`;

@@ -4,10 +4,10 @@
 
 'use strict';
 /* Checks that the stand-in claude program (helper/claude-stand-in.js) sends, before each call a subagent makes, the
-   task_progress message the program 2.1.352 sends as the call begins: the program's words for the call ("Reading" and
-   the file relative to its folder, "Running" and a command's description or else the command, "Searching for" and a
-   pattern, "Finding" and a glob, else the task's own description), its tool and the count of calls so far; and that
-   the Claude Code engine gives them to the subagent's events as its `progress`. */
+   task_progress message the program 2.1.352 sends as the call begins: the program's words for the call ("Reading",
+   "Writing" or "Editing" and the file relative to its folder, "Running" and a command's description or else the
+   command, "Searching for" and a pattern, "Finding" and a glob, else the task's own description), its tool and the
+   count of calls so far; and that the Claude Code engine gives them to the subagent's events as its `progress`. */
 const test = require('node:test');
 const assert = require('node:assert');
 const cp = require('child_process');
@@ -21,7 +21,7 @@ const TURN = require(path.join(__dirname, 'helper', 'stand-in-turns', 'claude-su
 const { createEngine } = require(path.join(ROOT, 'src', 'engines', 'claude', 'index.js'));
 
 const tmp = (name) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `claude-stand-in-${name}-`)));
-const WORDS = ['Reading src/a.js', 'Running List files in src directory', 'Running wc -l src/b.js', 'Searching for TODO', 'Finding **/*.md', TURN.AGENT.description];
+const WORDS = ['Reading src/a.js', 'Writing notes.txt', 'Editing notes.txt', 'Running List files in src directory', 'Running wc -l src/b.js', 'Searching for TODO', 'Finding **/*.md', TURN.AGENT.description];
 
 test('each call of a subagent comes after the program\'s task_progress message for it', () => {
   const cwd = tmp('progress');

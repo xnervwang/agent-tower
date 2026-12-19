@@ -5,9 +5,10 @@
 'use strict';
 /*
  * The turn `[turn:claude-sub-progress]` of the stand-in claude program: the model starts a subagent in the foreground,
- * which reads a file, runs a command with a description and one without, searches with Grep and with Glob, and calls
- * a tool Claude Code does not have, each done at once, then hands back; the turn ends. For claude-stand-in-progress.test.js,
- * which reads the task_progress message the stand-in sends before each of the subagent's calls, as the program does.
+ * which reads a file, writes one and edits it, runs a command with a description and one without, searches with Grep
+ * and with Glob, and calls a tool Claude Code does not have, each done at once, then hands back; the turn ends. For
+ * claude-stand-in-progress.test.js, which reads the task_progress message the stand-in sends before each of the
+ * subagent's calls, as the program does.
  */
 const path = require('path');
 
@@ -15,6 +16,8 @@ const AGENT = Object.freeze({ description: 'Survey the sources', prompt: 'Look a
 /* The subagent's calls, given its folder: [name, input]. */
 const CALLS = (cwd) => [
   ['Read', { file_path: path.join(cwd, 'src', 'a.js') }],
+  ['Write', { file_path: path.join(cwd, 'notes.txt'), content: 'first\n' }],
+  ['Edit', { file_path: path.join(cwd, 'notes.txt'), old_string: 'first', new_string: 'second' }],
   ['Bash', { command: 'ls -la src', description: 'List files in src directory' }],
   ['Bash', { command: 'wc -l src/b.js' }],
   ['Grep', { pattern: 'TODO', path: path.join(cwd, 'src') }],
