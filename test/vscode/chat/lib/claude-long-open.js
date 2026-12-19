@@ -9,11 +9,11 @@
  * (helper/claude-stand-in.js) as the conversation's program, opened in a tab of its own with
  * agentTower.chat.openConversation. Claude Code's panel shows such a conversation about a second after it is asked for;
  * the step passes when the extension's page shows the conversation's last reply within OPEN_MS of the command (2 s, on
- * Windows 2.5 s). Three such conversations, each of its own, are opened one after the other, each for the first time,
- * and the quickest is the one checked: the first conversation the window opens in a step pays for what the window does
- * once (the engine's code loaded, the first chat page of the run), more or less of it as the steps before it did, which
- * made one open take from 1.7 to 3.1 s on the same Windows test machine. Each time, the limit and the transcripts'
- * size are written to <out>/claude-long-open.json.
+ * Windows 2.5 s). Three separate conversations are opened one after another, each for the first time, and the quickest
+ * is the one checked: the first conversation the window opens in a step pays for the window's one-time work (loading
+ * the engine's code, the run's first chat page), more or less of it depending on what the steps before it already did,
+ * and that made a single open take from 1.7 to 3.1 s on the same Windows test machine. Each time, the limit and the
+ * transcripts' size are written to <out>/claude-long-open.json.
  */
 const fs = require('fs');
 const path = require('path');
@@ -28,9 +28,9 @@ const TURNS = 300;
    quickest of the three opens took 1.2 s on the Linux test machine (c7a.2xlarge) and 1.4 s on the Windows one (Windows
    Server 2025 on an m7a.2xlarge), where one open alone had taken up to 1.8 and 3.1 s; each limit is under twice its
    machine's quickest, so that a page that opens a long conversation twice as slowly fails on either. An arm64 Linux
-   machine (r7g.2xlarge) is slower still: its quickest took 1.95 s. Claude Code's panel,
-   which shows such a conversation in about a second, is not timed beside it: a window has Claude Code's extension
-   only when it runs the cc-compare steps (run.js), which the batches this step runs in do not. */
+   machine (r7g.2xlarge) is slower still: its quickest took 1.95 s. Claude Code's panel, which shows such a conversation
+   in about a second, is not timed beside it: a window has Claude Code's extension only in a run of the cc-compare steps
+   (run.js), and this step never runs in the same batch as those. */
 const OPEN_MS_ON = Object.freeze({ win32: 2500 });
 const openMs = (platform = process.platform) => OPEN_MS_ON[platform] || 2000;
 const OPEN_MS = openMs();

@@ -4,15 +4,15 @@
 
 'use strict';
 /*
- * How a Claude Code page ends the row of a call the user's answer did not end, and what its box says, as the Claude
- * Code panel's new look words them by what the program says of the call, for test/vscode/chat/run.js, on the stand-in
- * claude program (helper/stand-in-turns/claude-row-ends.js, on the background profile of lib/t7-bg-kit.js, with its
- * transcript; chat/media/claude-end-words.js, claude-refusal-words.js), in Dark 2026, while the conversation runs and
- * again once its tab is closed and opened from the transcript:
+ * How a Claude Code page ends the row of a call that did not end because of the user's answer, and what its box says,
+ * in the words the Claude Code panel's new look uses for what the program reports, for test/vscode/chat/run.js, on the
+ * stand-in claude program (helper/stand-in-turns/claude-row-ends.js, on the background profile of lib/t7-bg-kit.js,
+ * with its transcript; chat/media/claude-end-words.js, claude-refusal-words.js), in Dark 2026, while the conversation
+ * runs and again once its tab is closed and opened from the transcript:
  *   a call whose request the stop interrupted   Stopped, in a declined call's pill
  *   a command killed, one that timed out         "Killed · exit 137", "Timed out · exit 124" in place of the exit code
  *   a PowerShell that failed                     its exit code at its end
- *   a Bash whose tests failed, ending with 0     Tests failed, as a failed call's
+ *   a Bash whose tests failed, ending with 0     Tests failed, styled as a failed call's word
  *   a grep that found nothing                    No matches found
  *   a long wait the program refused              Not run; its box "Claude Code: This long wait was refused…"
  *   a command whose result ends in a note for the model   that note not in its output
@@ -70,15 +70,15 @@ async function run(t) {
     if (!check(!!r, `${tag}: the turn of eleven calls ends with each drawn`, r || await now())) return false;
     const row = (k, tool) => rowOf(r, ROWS[k].description || ROWS[k].file_path, tool);
     const stop = row('stop');
-    check(!!stop && stop.end === 'Stopped' && stop.endClasses.includes('declined'), `${tag}: a call whose request the stop interrupted says Stopped in a declined call's pill, not Declined`, stop);
+    check(!!stop && stop.end === 'Stopped' && stop.endClasses.includes('declined'), `${tag}: a call whose permission request was cut off by the stop says Stopped in a declined call's pill, not Declined`, stop);
     const killed = row('killed');
     check(!!killed && killed.exit === 'Killed \u00b7 exit 137' && killed.end === '', `${tag}: a command killed says "Killed \u00b7 exit 137" in place of its exit code`, killed);
     const slow = row('slow');
-    check(!!slow && slow.exit === 'Timed out \u00b7 exit 124', `${tag}: one run under timeout that timed out says "Timed out \u00b7 exit 124"`, slow);
+    check(!!slow && slow.exit === 'Timed out \u00b7 exit 124', `${tag}: a command run under timeout that ran out of time says "Timed out \u00b7 exit 124"`, slow);
     const ps = row('ps', 'PowerShell');
     check(!!ps && ps.exit === 'Exit code 1', `${tag}: a PowerShell that failed says "Exit code 1" at its end`, ps);
     const tests = row('tests');
-    check(!!tests && tests.end === 'Tests failed' && tests.endClasses.includes('ef-word'), `${tag}: a Bash whose tests failed though it ended with 0 says Tests failed, as a failed call's`, tests);
+    check(!!tests && tests.end === 'Tests failed' && tests.endClasses.includes('ef-word'), `${tag}: a Bash whose tests failed though it ended with 0 says Tests failed, styled as a failed call's word`, tests);
     const grep = row('grep');
     check(!!grep && grep.end === 'No matches found', `${tag}: a grep that found nothing says No matches found, not No output`, grep);
     const sleep = row('sleep');
@@ -95,7 +95,7 @@ async function run(t) {
     check(!!hook && !!rule && !/mono/i.test(hook.font) && hook.font === rule.font, `${tag}: the sentence is in the page's font, not the code's`, { hook: hook && hook.font, rule: rule && rule.font });
     check(!!rule && rule.end === 'Blocked' && rule.out.startsWith('Deny rule: Matches this command.'), `${tag}: a command a deny rule refused says Blocked, its box "Deny rule: Matches this command."`, rule);
     const cancel = row('cancel');
-    check(!!cancel && cancel.end === 'Stopped', `${tag}: a call cancelled because a call made beside it failed says Stopped`, cancel);
+    check(!!cancel && cancel.end === 'Stopped', `${tag}: a call cancelled because a parallel call failed says Stopped`, cancel);
     /* A press on the hook's sentence shows the program's words under it, and a second folds them again. */
     if (hook && !hook.open) await c.f.evaluate((f) => { const x = [...document.querySelectorAll('#log .tool.tl[data-tool="Read"]')].find((y) => y.textContent.includes(f)); if (x) x.querySelector('.tool-summary').click(); }, ROWS.hook.file_path);
     await c.f.evaluate((f) => { const x = [...document.querySelectorAll('#log .tool.tl[data-tool="Read"]')].find((y) => y.textContent.includes(f)); const p = x && x.querySelector('.tool-out .out-wrap > pre.rw-folds'); if (p) p.click(); }, ROWS.hook.file_path);

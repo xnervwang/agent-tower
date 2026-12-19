@@ -8,8 +8,8 @@
  * test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-sub-deny.js, on the profile of
  * lib/t7-bg-kit.js, with its log of the answers it got): a subagent in the foreground reads a file, then asks to run a
  * command and, after that, to edit a file, each request naming the subagent.
- *   - No on the command's card: the program is told the call was denied in its words for a subagent's refused call,
- *     not asked to interrupt, and the subagent goes on: the edit's card comes;
+ *   - No on the command's card: the program gets the panel's words for a subagent's refused call and is not asked to
+ *     interrupt, and the subagent goes on to the edit's card;
  *   - Esc on the edit's card: the same, with byEscape; the subagent hands back its report and the turn ends with the
  *     model's reply, with no Interrupted row;
  *   - in the agent map, the subagent's tool calls: the command and the edit each end Declined, each named as the
@@ -63,8 +63,8 @@ async function run(t) {
     const edit = await when((r) => r.cards.length === 1 && /config\.js/.test(r.cards[0]), 20000);
     const no = answers();
     check(no.length >= 1 && no[0].behavior === 'deny' && no[0].message === REFUSED && no[0].interrupt === false && no[0].decisionClassification === 'user_reject' && no[0].byEscape === undefined,
-      'No on a subagent\'s card: the program is told the call was denied in its words for a subagent\'s refused call, and not to interrupt', no[0]);
-    check(!!edit, 'after No the subagent goes on: the turn does not stop, and its edit\'s card comes', await now());
+      'No on a subagent\'s card: the program gets the panel\'s words for a subagent\'s refused call and is not told to interrupt', no[0]);
+    check(!!edit, 'after No the turn does not stop: the subagent goes on and its edit\'s card comes', await now());
     if (!edit) return;
 
     // SD2. Esc in the edit's card: the same answer, with byEscape; the subagent hands back and the turn ends normally.

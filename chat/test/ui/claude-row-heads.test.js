@@ -4,8 +4,7 @@
 
 'use strict';
 /*
- * On a Claude Code page, calls headed as Claude Code's panel heads their rows (media/claude-call-head.js), where the
- * page named them otherwise before:
+ * On a Claude Code page, the rows of these calls are headed as in Claude Code's panel (media/claude-call-head.js):
  *
  *   - a Bash or PowerShell command with no description in the main conversation: the panel's words for what it does,
  *     or the tool's name alone, never the command (chat.js rowPlainHead);
@@ -13,10 +12,10 @@
  *     short line, or its name alone, and the rest of its input listed in its box;
  *   - a subagent's steps under its Agent call's row: the same head the agent map's details give each call
  *     (claude-agent-steps.js with `head`);
- *   - the line of a running subagent's details: "Now" and the head of its call that has no result yet, else "Last" and
- *     the head of its last call, but not of one that ran a command it gave no description of; else the latest step the
- *     program's progress gives, or nothing; while a request of its own waits, that it waits for the user's permission
- *     (chat.js subActivity).
+ *   - the line of a running subagent's details: "Now" and the head of its call that has no result yet; else "Last" and
+ *     the head of its last call, unless that call ran a command with no description; else the latest step the
+ *     program's progress gives, or nothing; and while a request of its own waits, a line saying it waits for the user's
+ *     permission (chat.js subActivity).
  *
  * And the words the user gives with a refusal, which the page reads back from the call's result in either of the
  * program's forms: one space after the colon, as Agent Tower sent them before, or two, as the panel sends them.
@@ -137,7 +136,7 @@ test('a command with no description has the panel\'s words for what it does afte
     assert.equal(h.unknown, false);
   }
   assert.equal(plainHead(call('Bash', { command: 'ls src', description: 'List the sources' })), null, 'a command with a description keeps it');
-  assert.equal(plainHead(call('Bash', '{"command":"ls -la sr", "description":"List the sour')), null, 'and so does one cut short that names one');
+  assert.equal(plainHead(call('Bash', '{"command":"ls -la sr", "description":"List the sour')), null, 'and so does a command cut short whose input already has a description');
   assert.equal(plainHeadOf(false)(call('Bash', { command: 'ls -la src' })), null, 'on another agent\'s page the row keeps its own words');
   assert.match(PAGE, /const plain = !asking \? rowPlainHead\(item\) : null;\n(?:.*\n){0,2}\s*const said = inFolder\(\(plain \? plain\.words : named \? named\.summary : item\.summary\) \|\| ''\);/,
     'the row writes those words after its name');
@@ -148,7 +147,7 @@ test('a tool Claude Code does not have is named with its subject, or alone, and 
   assert.deepEqual(plainHead(call('LS', { path: `${CWD}/src` })), { words: '', fields: { path: `${CWD}/src` }, unknown: true }, 'LS: the name alone, its path listed below');
   assert.deepEqual(plainHead(call('FetchRows', { description: 'Fetch the rows', table: 'items', limit: 3 })),
     { words: 'Fetch the rows', fields: { table: 'items', limit: 3 }, unknown: true }, 'the description is the subject');
-  assert.equal(plainHead(call('PushNotification', { message: 'Build done' })), null, 'a tool Claude Code has is not one');
+  assert.equal(plainHead(call('PushNotification', { message: 'Build done' })), null, 'a tool Claude Code has keeps its own row');
   assert.deepEqual(plainHead(call('Notify', { subject: 'Build done', summary: 'All green' })), { words: 'Build done', fields: { summary: 'All green' }, unknown: true },
     'one named as the panel names a tool it has is (its row is "[Notify]", TN.rowName)');
   assert.deepEqual(plainHead(call('Ping', { message: 'hello' })), { words: 'hello', fields: null, unknown: true }, 'nothing left for its box');
@@ -195,10 +194,10 @@ test('a subagent\'s steps under its Agent call\'s row are headed as the agent ma
   assert.ok(file.classes.has('file-link') && file.classes.has('step-file'), 'a file\'s name is a link the log opens');
   assert.equal(file.dataset.path, `${CWD}/src/lib/deep/c.js`, 'to the whole path');
   assert.deepEqual(heads[0].children.map((c) => c.className), ['step-name', 'step-words step-file file-link', 'step-after', 'step-dir']);
-  assert.deepEqual(heads[3].children.map((c) => c.className), ['step-name'], 'a command the panel puts in no words is its name alone');
+  assert.deepEqual(heads[3].children.map((c) => c.className), ['step-name'], 'a command the panel has no words for is headed by its name alone');
   assert.deepEqual(heads[4].children.map((c) => c.className), ['step-name step-mcp', 'step-words'], 'an MCP call\'s server and words have the panel\'s dot between them');
   assert.match(STEPS_CSS, /\.agent-steps \.step-name\.step-mcp::after \{\s*content: '\\00a0\\00b7' \/ ':';/, 'drawn after the server\'s name, read as a colon');
-  assert.match(PAGE, /head: CALLHEAD \? \(step\) => CALLHEAD\.head\(step, callHeadOf\) : null,/, 'the page gives the steps the heads the details use');
+  assert.match(PAGE, /head: CALLHEAD \? \(step\) => CALLHEAD\.head\(step, callHeadOf\) : null,/, 'the page gives the steps the same heads as the details');
   assert.match(STEPS_CSS, /\.agent-steps \.step-file \{[^}]*color: var\(--cm-link, var\(--vscode-textLink-foreground\)\)/, 'the file\'s name in the colour of links');
   assert.match(STEPS_CSS, /\.agent-steps :is\(\.step-after, \.step-dir\) \{[^}]*color: var\(--cc-quiet, var\(--muted\)\)/, 'what follows it and its folder in the quiet ink');
   const plainDoc = fakeDoc();
@@ -261,7 +260,7 @@ test('a running subagent\'s details say Now and its running call, else Last and 
   assert.match(MAP_CSS, /\.map-sub-call \.map-tool-after \{\s*color: var\(--cc-dialog-quiet, var\(--cc-quiet\)\);/, 'the lines after the name in the quiet ink');
 });
 
-test('chat.js declares each of its functions once, so that none of those cut out above is another\'s in the page', () => {
+test('chat.js declares each of its functions once, so the functions cut out above are the ones the page runs', () => {
   /* A second declaration of a name in the same scope takes the first one's place everywhere, unseen by a check that runs
      the first one alone: the page then draws every call row with the other function. */
   const names = [...PAGE.matchAll(/^ {2}function ([\w$]+)\(/gm)].map((m) => m[1]);
@@ -270,7 +269,7 @@ test('chat.js declares each of its functions once, so that none of those cut out
   for (const n of ['rowPlainHead', 'callHeadInto', 'subActivity']) assert.equal(names.filter((x) => x === n).length, 1, n);
 });
 
-test('the words given with a refusal are read back in either form the result holds them in: one space after the colon or two', () => {
+test('the reason given with a refusal is read back whether the result has one space or two after the colon', () => {
   const REFUSED = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file).";
   const LEAD = `${REFUSED} The user provided the following reason for the rejection:`;
   for (const said of [`${LEAD} use tabs`, `${LEAD}  use tabs`]) {

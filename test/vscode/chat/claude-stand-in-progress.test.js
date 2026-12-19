@@ -7,7 +7,8 @@
    task_progress message the program 2.1.352 sends as the call begins: the program's words for the call ("Reading",
    "Writing" or "Editing" and the file relative to its folder, "Running" and a command's description or else the
    command, "Searching for" and a pattern, "Finding" and a glob, else the task's own description), its tool and the
-   count of calls so far; and that the Claude Code engine gives them to the subagent's events as its `progress`. */
+   count of calls so far. Also checks that the Claude Code engine passes them to the subagent's events as its
+   `progress`. */
 const test = require('node:test');
 const assert = require('node:assert');
 const cp = require('child_process');

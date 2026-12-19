@@ -9,7 +9,7 @@
  * line over the held rows, with Switch now while the old program's turn keeps them, which the panel takes to the
  * agent's switchNow(). And the panel's send: it saves the edited files first for a limited time, and a conversation
  * that keeps its sends (the conversation host's) is given the message's operation id and the save to run once it has
- * kept the message; one that comes back as never having reached the host returns to the box. Events are made up.
+ * kept the message; a message reported as never having reached the host goes back to the box. Events are made up.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -39,7 +39,7 @@ test('a sendWait event is kept in head().sendWait until one with no reason clear
   assert.equal(vm.head(s).sendWait, null, 'an unknown reason says nothing');
 });
 
-test('the page draws the line over the held rows, as the queue-paused line, with Switch now only while it can switch', () => {
+test('the page draws the line over the held rows in the queue-paused line\'s style, with Switch now only while the agent can switch', () => {
   const at = PAGE.indexOf('function sendWaitLine(w)');
   assert.ok(at > 0);
   const fn = PAGE.slice(at, PAGE.indexOf('\n  }\n', at));
@@ -76,7 +76,7 @@ test('the panel shows why messages wait and takes Switch now to the agent', asyn
     c.switchNow = () => false;
     panel.fromPage({ type: 'switchNow' });
     await settle(20);
-    assert.match(posted(panel, 'note').pop().text, /no process to switch from now/, 'nothing to switch from says so');
+    assert.match(posted(panel, 'note').pop().text, /no process to switch from now/, 'with no process to switch from, the panel says so');
   } finally { chat.dispose(); }
 });
 

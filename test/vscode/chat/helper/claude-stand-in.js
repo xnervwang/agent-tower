@@ -33,8 +33,8 @@
  * `ask(request)`, which sends a control request to the engine and resolves with the
  * `response` of its control_response (a can_use_tool request, as the program asks the engine to approve a call, with
  * what it suggests keeping as withSuggestions() gives it), or with { cancelled: true } once an interrupt request (not
- * one that sends a queued message now) withdraws it, as the program withdraws a waiting request with a
- * control_cancel_request when its turn is interrupted, and
+ * one that sends a queued message now) withdraws it with a control_cancel_request, as the program does when its turn
+ * is interrupted, and
  * `end(text, extra)`, which ends the turn with its result;
  * and `takeWaiting()`, which hands the turn the messages sent while it ran, as the program does after a call's result,
  * and returns their texts.
@@ -105,8 +105,8 @@ function declinedAlone(message) {
 /* User message `m` of the conversation's own (not a subagent's) as the program sends it: a declined call's result with
    the program's entry saying why the call did not run (tool_result_meta, non_execution_kind 'user-rejected'), unless
    the turn gives entries of its own. `transcript` for the record the transcript keeps of it, where the program writes
-   that as toolDenialKind, with the decision the user's refusal made (permissionDecision), by which Claude Code's panel
-   reads from the transcript that the call never ran. */
+   that as toolDenialKind, with the user's reject decision (permissionDecision), from which Claude Code's panel reads in
+   the transcript that the call never ran. */
 function withDenialKind(m, transcript = false) {
   if (!m || m.type !== 'user' || m.parent_tool_use_id) return m;
   const id = declinedAlone(m.message);
@@ -124,9 +124,9 @@ function shortReply(text) {
 }
 
 /* The words the program's task_progress message gives a subagent's call as the call begins (2.1.352): "Reading",
-   "Writing" or "Editing" and the file, relative to the folder it runs in where it is inside it; "Running" and a
-   command's description, else the command; "Searching for" and a search's pattern; "Finding" and a glob's; '' for any
-   other call, whose message then names the subagent's task instead. */
+   "Writing" or "Editing" and the file, relative to the folder it runs in when the file is inside that folder; "Running"
+   and a command's description, else the command; "Searching for" and a search's pattern; "Finding" and a glob's; '' for
+   any other call, whose message then names the subagent's task instead. */
 function activityWords(name, input, cwd) {
   const i = input && typeof input === 'object' ? input : {};
   const at = (p) => {
@@ -186,8 +186,9 @@ function main() {
   const allowsBypass = args.includes('--allow-dangerously-skip-permissions') || args.includes('--dangerously-skip-permissions');
   let seq = 0;
   const id = (prefix) => `${prefix}_stand_in_${++seq}`;
-  /* The subagents' tasks by the id of the call that started each, { taskId, description, uses }: the task a turn's
-     task_started names, else one named after the Agent call, its description the call's; `uses` its calls so far. */
+  /* The subagents' tasks, { taskId, description, uses }, by the id of the call that started each: the task a turn's
+     task_started names, else one named after the Agent call with the call's description; `uses` counts the subagent's
+     calls so far. */
   const tasks = new Map();
   const agentCalls = new Map();
   const out = (m) => {
@@ -235,7 +236,7 @@ function main() {
   /* One answer of the model, `blocks` its text and tool_use blocks in order, each streamed and then sent whole, as the
      program sends them, and kept in the transcript a record each, the message's id on each and its stop reason on the
      last, as the program writes them; `stop` its stop reason. A subagent's (`parent`, the id of the call that started
-     it) is sent whole only, each of its calls after the task_progress message the program sends as the call begins. */
+     it) is sent whole only, each of its calls after its task_progress message (progress()). */
   const answer = (blocks, stop, parent = null) => {
     const msgId = id('msg');
     const stream = (event) => out({ type: 'stream_event', event, parent_tool_use_id: parent, api_message_id: msgId, ...base() });
@@ -431,7 +432,7 @@ function main() {
     if (req.subtype === 'interrupt' && !req.send_now) withdrawAsked();
   };
   /* What the program does with the requests its turn waits on once the turn is interrupted: it withdraws each with a
-     control_cancel_request, for which no answer comes, and the turn reads { cancelled: true } in place of an answer. */
+     control_cancel_request, which gets no answer, and the turn gets { cancelled: true } instead. */
   const withdrawAsked = () => {
     for (const [requestId, resolve] of [...asked]) {
       asked.delete(requestId);

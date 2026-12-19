@@ -7,7 +7,8 @@
    It sends the lifecycle reports the real program sends for each message, as claude-midturn.js does, so that a message
    sent while a turn runs is queued. An interrupt request is passed on to the stoppable turn, which then ends as a turn
    stopped during a call, and the request gets the defaults' answer. A background_tasks request (Run in background) is
-   answered as the program answers for a call it does not move (backgrounded: false), so that each page says why. */
+   answered as the program answers when it does not move a call to the background (backgrounded: false), so that each
+   page says why. */
 const turn = require('../stand-in-turns/cc-probe');
 
 function control(request) {

@@ -20,7 +20,7 @@ const IDLE = 'No agents are working · Click to open the agent map';
 const TASK = 'A background task is running · Click to open the agent map';
 const map = (...subagents) => ({ shown: true, subagents });
 
-test('the subagents that failed earlier lead the hover once none runs', () => {
+test('the hover starts with the subagents that failed earlier once none is running', () => {
   assert.equal(S.failedEarlier(map({ ended: true, status: 'failed' }, { ended: true, status: 'done' }), IDLE), `1 agent failed earlier · ${IDLE}`);
   assert.equal(S.failedEarlier(map({ ended: true, status: 'failed' }, { ended: true, status: 'failed' }), TASK), `2 agents failed earlier · ${TASK}`);
   assert.equal(S.failedEarlier(map({ ended: true, status: 'done' }, { ended: true, status: 'stopped' }), IDLE), IDLE, 'none failed: the hover alone');

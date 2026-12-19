@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * Which rows a Claude Code page's model menu lists and how, as the Claude Code panel's menu lists them
+ * Which rows a Claude Code page's model menu shows, in what order and how, matching the Claude Code panel's menu
  * (media/claude-model-more.js; chat.js renderModelMenu, moreRows, claudeModelRow, activateModelRow): a row whose name
  * or line says it is an alias goes after the others; the rows the program marks overflow fold into a More models row
  * while each side keeps two rows not marked disabled, the checked row and the one the settings name staying out of it;
  * the More models row opens to show them after it; the models the program lists as ones the account cannot use come
- * last, locked: marked disabled, with a lock where the check goes, and a pick of one takes nothing. The host sends the
- * locked rows and the settings' model with a Claude Code conversation's list only (chat-panel.js postModels).
+ * last and are locked: marked disabled, with a lock where the check goes, and picking one does nothing. The host sends
+ * the locked rows and the settings' model with a Claude Code conversation's list only (chat-panel.js postModels).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -58,7 +58,7 @@ test('the rows marked overflow fold while each side keeps two rows not disabled,
   assert.deepEqual([...MM.foldOf(rows, ['claude/claude-sonnet-4-6', 'claude/default'])], ['claude/claude-opus-4-1', 'claude/claude-haiku-4-5', 'claude/claude-opus-4'],
     'the row checked stays where it is');
   assert.deepEqual([...MM.foldOf(rows, ['claude/claude-sonnet-4-6', 'claude/claude-opus-4-1'])], [],
-    'the checked and the saved rows kept out, two would fold but one of them is disabled: none folds');
+    'with the checked and the saved rows kept out, only two would fold and one of them is disabled, so none folds');
   const few = [row('a', 'A', ''), row('b', 'B', '', { overflow: true }), row('c', 'C', '', { overflow: true })];
   assert.deepEqual([...MM.foldOf(few, [])], [], 'one row left over the fold: none folds');
   assert.deepEqual([...MM.foldOf([...few, row('d', 'D', '')], [])], ['claude/b', 'claude/c']);
@@ -77,7 +77,7 @@ test('the More models row has the folded rows after it while it is open, none wh
   assert.deepEqual([MM.MORE_NAME, MM.moreLabel(false), MM.moreLabel(true)], ['More models', 'More models, collapsed', 'More models, expanded']);
 });
 
-test('opened, the list scrolls the More models row near its top, the row over it in sight; the reader is told unless it says the row itself', () => {
+test('once opened, the list scrolls the More models row near its top with the row above it in sight; a screen reader is told unless it reads out the lit row itself', () => {
   assert.equal(MM.openScroll({ listHeight: 300, above: 40, moreTop: 420, listTop: 100 }), 420 - 100 - 46, 'a list over five rows high keeps the row over it and 6px');
   assert.equal(MM.openScroll({ listHeight: 150, above: 40, moreTop: 420, listTop: 100 }), 420 - 100 - 16, 'a lower one puts it 16px under the top');
   assert.equal(MM.OPEN_LEAST, '15em');
@@ -141,7 +141,7 @@ test('the page lists the rows in the panel\'s order, folds the rows marked overf
 test('the row checked and the row the settings name are not folded; nothing folds while too few would', () => {
   const picked = page(LIST, 'claude/claude-sonnet-4-6', { selection: 'claude/claude-sonnet-4-6', saved: 'claude/claude-opus-4-1' }).draw();
   assert.deepEqual(picked.map((r) => r.name || r.more), ['Default (recommended)', 'Opus 5.5', 'Sonnet 5.5', 'Opus 4.1', 'Sonnet 4.6', 'Haiku 4.5', 'Opus Plan Mode', 'Fable 5.2', 'Opus 4'],
-    'two of the four kept, one of the other two disabled: none folds');
+    'two of the four are kept and one of the other two is disabled, so none folds');
   const one = page(LIST, 'claude/claude-sonnet-4-6', { selection: 'claude/claude-sonnet-4-6' }).draw();
   assert.deepEqual(one.map((r) => r.name || r.more), ['Default (recommended)', 'Opus 5.5', 'Sonnet 5.5', 'Sonnet 4.6', 'Opus Plan Mode', 'Fable 5.2', 'More models'],
     'the checked row stays in its place, checked, while Opus 4.1, Haiku 4.5 and Opus 4 fold');
@@ -158,7 +158,7 @@ test('a model the account cannot use is locked: disabled, with a lock where a ch
   assert.deepEqual([lock.className, lock.attrs.viewBox, lock.attrs['aria-hidden'], lock.kids.map((k) => k.tagName)], ['model-lock', '2 2 16 16', 'true', ['PATH', 'PATH', 'CIRCLE', 'LINE']]);
 });
 
-test('the keys stop on the More models row and on a locked row; a pick opens or folds More models and takes nothing on a locked row', () => {
+test('the keys stop on the More models row and on a locked row; picking More models opens or folds it, and picking a locked row does nothing', () => {
   assert.match(PAGE, /const ROWS = MF \? '\.model-action, \.model-row, \.model-more, \.model-variant, \.model-effort-label, \.model-switch' : '\.model-action, \.model-row, \.model-more, \.model-variant';/);
   assert.match(PAGE, /function activateModelRow\(row\) \{\n\s*if \(!row\) return;\n(\s*\/\*[^]*?\*\/\n)?\s*if \(row\.classList\.contains\('model-more'\)\) \{ toggleMore\(\); return; \}\n\s*if \(row\.classList\.contains\('model-locked'\)\) return;/);
   assert.match(PAGE, /if \(MM\) foldAgain\(\);\n\s*modelMenu\.hidden = false;/, 'the fold is worked out again as the menu opens');
