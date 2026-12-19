@@ -107,14 +107,18 @@ async function run(t) {
     }), 5000, 50);
     if (!open) return 'the Command Palette did not open';
     await page.keyboard.type(label, { delay: 10 });
-    const row = await until(() => page.evaluate((l) => {
+    /* The row is lit with the arrow keys and taken with Enter, as the palette is used from the keyboard. */
+    const lit = () => page.evaluate((l) => {
       const rows = [...document.querySelectorAll('.quick-input-widget .quick-input-list .monaco-list-row')];
-      const i = rows.findIndex((r) => ((r.querySelector('.label-name') || {}).textContent || '').trim() === l);
-      return i < 0 ? null : { i, focused: rows[i].classList.contains('focused') };
-    }, label), 5000, 50);
-    if (!row) { await page.keyboard.press('Escape'); return `no row "${label}" in the Command Palette`; }
-    if (row.focused) await page.keyboard.press('Enter');
-    else await page.locator('.quick-input-widget .quick-input-list .monaco-list-row').nth(row.i).click();
+      const on = rows.find((r) => r.classList.contains('focused'));
+      return { any: rows.some((r) => ((r.querySelector('.label-name') || {}).textContent || '').trim() === l),
+        on: on ? ((on.querySelector('.label-name') || {}).textContent || '').trim() : '' };
+    }, label);
+    const listed = await until(async () => ((await lit()).any ? true : null), 5000, 50);
+    if (!listed) { await page.keyboard.press('Escape'); return `no row "${label}" in the Command Palette`; }
+    for (let n = 0; n < 40 && (await lit()).on !== label; n++) await page.keyboard.press('ArrowDown');
+    if ((await lit()).on !== label) { await page.keyboard.press('Escape'); return `"${label}" not lit in the Command Palette`; }
+    await page.keyboard.press('Enter');
     return '';
   };
   /* Runs the Edit menu's `label` ("Undo", "Redo") from the window's menu bar: the menu opened with a click on Edit,
