@@ -133,7 +133,8 @@ test("an Agent call whose result is only the stop line says no word and nothing 
   CR.paintAgent(r, { name: 'Agent', state: 'error', child: stopped }, { said: '', ended: true, show: () => {} });
   const end = r.head.querySelector('.agent-end');
   const link = r.head.querySelector('.agent-report');
-  assert.deepEqual([end.hidden, end.textContent, link.hidden, r.el.classList.contains('agent-declined')], [true, '', false, false]);
+  assert.deepEqual([end.hidden, end.textContent, link.hidden, r.el.classList.contains('agent-declined'), r.el.classList.contains(CR.SAID)], [true, '', false, false, true],
+    'the row ends in its empty word\'s place, so that the icon is at its right');
   const other = fakeRow();
   CR.paintAgent(other, { name: 'Agent', state: 'error', child: stopped }, { said: '', show: () => {} });
   assert.equal(other.head.querySelector('.agent-end').textContent, 'Stopped', 'without `ended`, the row says what the subagent was at');

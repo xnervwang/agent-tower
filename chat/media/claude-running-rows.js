@@ -202,8 +202,9 @@
     const had = parts.get(entry);
     entry.el.classList.toggle(ROW, on);
     entry.el.classList.toggle(DECLINED, on && said === 'Declined');
-    /* When the row has its own word (`said`), that word ends its line, before the icon (claude-running-rows.css). */
-    entry.el.classList.toggle(SAID, on && !!said);
+    /* When the row has its own word (`said`), that word ends its line, before the icon (claude-running-rows.css); so
+       does its empty place where the call ended with none (`ended`), the icon still at the row's right. */
+    entry.el.classList.toggle(SAID, on && (!!said || ended));
     if (!on) {
       entry.el.classList.remove(RUNS);
       if (had) { had.end.hidden = true; had.link.hidden = true; had.times.hidden = true; }
