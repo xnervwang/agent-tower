@@ -6,17 +6,19 @@
 /*
  * A Claude Code conversation open in two processes at once, such as Claude Code's panel and Agent Tower, each writing
  * its own turns to the one transcript. The program records the record it goes on from in a last-prompt record as each
- * turn starts and ends, and resumes from the one the last of those names, so two turns written after the same place
- * branch the transcript, and the branch kept is the one whose turn ended last. The replay (history.js) gives that
- * branch, whichever of the two typed messages comes first in the file, and leaves out every record of the other, those
- * written after the kept branch began too, and the notes of a model switch that began the other branch; with no
- * last-prompt record, the later message's branch, as after a rewind. userMessagesOf() lists the same branch's messages.
+ * turn starts and ends and as it exits, and resumes from the one the last of those names, so two turns written after the
+ * same place branch the transcript, and the branch kept is that of the process that wrote the last one. The replay
+ * (history.js) gives that branch, whichever of the two typed messages comes first in the file, and leaves out every
+ * record of the other, those written after the kept branch began too, and the notes of a model switch that began the
+ * other branch; with no last-prompt record, the later message's branch, as after a rewind. userMessagesOf() lists the
+ * same branch's messages.
  *
- * A turn that runs here while the other process sends a message (conversation.js noteKnown()): once the turn has ended,
- * the program here, which does not know that message, goes stale and exits, and the next message waits while the other
- * process has the conversation open. When the other process's branch is the one kept, its turn is given once that
- * process lets the conversation go; when this one's is, nothing of the other is given. The programs are stand-ins in
- * this process; ids and words are made up.
+ * A turn that runs here while the other process sends a message (conversation.js noteKnown(), sentElsewhere): when the
+ * other process writes after that turn has ended, the program here goes stale and exits, the next message waits while
+ * that process has the conversation open, and its turn, the message among it, is given once it lets the conversation
+ * go. When the other process wrote its whole turn before the turn here ended, the program here goes on with its own
+ * branch, the one kept, and nothing of the other is given. The programs are stand-ins in this process; ids and words
+ * are made up.
  */
 const fs = require('fs');
 const path = require('path');
@@ -202,8 +204,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     return { k, a };
   };
 
-  // 4. The panel sends a message while a turn runs here, and its turn ends last: once the turn here has ended the
-  //    program here goes stale and exits, the next message waits for the panel, and the panel's turn is given first.
+  // 4. The panel sends a message while a turn runs here, and its turn ends last: once the panel writes after the turn
+  //    here has ended, the program here goes stale and exits, the next message waits for the panel, and the panel's
+  //    turn, which the message the turn here counted as seen began, is given first.
   {
     const t = setup('theirs');
     const { k, a } = await opened(t);
@@ -229,8 +232,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     if (k2) { await t.turn(k2, theirReply.uuid, 'Third reply'); await next; }
   }
 
-  // 5. The panel sends a message while a turn runs here, and the turn here ends last: the program here still goes stale,
-  //    so that nothing more is written while the panel has the conversation, and nothing of the panel's branch is given.
+  // 5. The panel sends a message and ends its turn while a turn runs here: the turn here ends last, so the program here,
+  //    which knows its own branch, goes on with it. As the panel exits it writes a last-prompt record naming its own
+  //    branch, and writes nothing else: the next message still goes to the program here, whose turn's end makes its
+  //    branch the one kept again, and nothing of the panel's branch is given.
   {
     const t = setup('mine');
     const { k, a } = await opened(t);
@@ -243,16 +248,17 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await mine;
     await wait(30);
     await t.conv.catchUp();
-    eq(!!await until(() => k.gone, 2000), true, 'mine: once the turn here has ended, the program here exits, though its branch is the one kept');
-    const next = t.conv.send('Third here');
-    await until(() => t.held('Third here'), 2000);
-    eq([t.held('Third here'), t.wrote(k, 'Third here'), t.waits().pop()], [true, false, 'elsewhere'], 'mine: the next message waits for the panel instead of going to the program that does not know its message');
     t.open = null;
+    t.add(leafAt(theirReply, 'From the panel'));
     await t.conv.catchUp();
-    const k2 = await until(() => t.prog.kids[1] && t.wrote(t.prog.kids[1], 'Third here') && t.prog.kids[1], 3000);
-    eq([!!k2, t.events.some((e) => e.type === 'userMessage' && String(e.text).includes('From the panel'))], [true, false],
-      'mine: once the panel lets it go, the message goes to a new program, and the panel\'s branch, which the program does not go on with, is not given');
-    if (k2) { await t.turn(k2, second.uuid, 'Third reply'); await next; }
+    await wait(100);
+    eq(k.gone, false, 'mine: the program here goes on, though the panel wrote its turn while the turn here ran and wrote where it is as it exited');
+    const next = t.conv.send('Third here');
+    eq(!!await until(() => t.wrote(k, 'Third here'), 2000), true, 'mine: the next message goes to the program here, which knows the branch it goes on with');
+    await t.turn(k, second.uuid, 'Third reply');
+    await next;
+    eq([t.prog.kids.length, t.events.some((e) => e.type === 'userMessage' && String(e.text).includes('From the panel'))], [1, false],
+      'mine: no other program starts, and nothing of the panel\'s branch is given');
     eq((await t.conv.history()).filter((e) => e.type === 'userMessage').map((e) => e.text), ['First here', 'Second here', 'Third here'],
       'mine: the conversation\'s history is the branch kept');
   }

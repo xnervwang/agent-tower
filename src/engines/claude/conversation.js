@@ -95,8 +95,10 @@
  * only as far as it wrote it. catchUp() looks for them once no other process has the conversation open: the program,
  * if one runs, is stopped, so that the next message resumes the conversation from its transcript, and the turns are
  * given as the replay gives them (history.js), so that a chat page shows them after the ones it had. A message such a
- * process sends while a turn runs here is looked for the same way once that turn has ended (noteKnown()); the two
- * programs then wrote the transcript in two branches, and the replay gives the one the program goes on from.
+ * process sends while a turn runs here leaves the transcript in two branches, and the program goes on from the one
+ * whose process last said where it is, as it ends a turn or exits (history.js lastLeafOf): the program here goes on
+ * with its own until the other process writes after that turn, and then catchUp() gives that process's turns, the one
+ * the message began among them, once the replay goes on with them (sentElsewhere).
  *
  * A program an earlier window left finishing a turn of the conversation (processes.js left(), dispose() below) goes on
  * writing the transcript while a window that opens the conversation has no output of it to read. While no program runs
@@ -819,9 +821,8 @@ function createConversation(opts) {
   let stderr = '';
   /* The program the conversation last started, for its information box. */
   let started = '';
-  /* How far the transcript was when this conversation last saw it whole (its replay, the end of a turn of its own
-     during which no other process sent a message, noteKnown()), and the turns it has shown; catchUp() gives the turns
-     another process added after that. */
+  /* How far the transcript was when this conversation last saw it whole (its replay, the end of a turn of its own), and
+     the turns it has shown; catchUp() gives the turns another process added after that. */
   let known = -1;
   const shownTurns = new Set();
   let appliedTold = false;
@@ -2880,14 +2881,24 @@ function createConversation(opts) {
   }
   /* The transcript's size now, -1 when it is not there. */
   function sizeOf(file) { try { return fs.statSync(file).size; } catch (_) { return -1; } }
-  /* A turn of this conversation's own program ended: what the transcript holds so far is its own, unless another
-     process that has the conversation open sent a message meanwhile. That message and what followed it stay unseen, so
-     that catchUp() gives that process's turn and has the program here, which does not know it, go stale. */
+  /* The typed messages another process that has the conversation open sent while a turn of this one's ran, which the
+     end of that turn counts as seen (noteKnown()). The two programs then wrote two branches, and the program goes on
+     with the one whose process last said where it is (history.js lastLeafOf), as it ends a turn or exits: while that is
+     this one's, the program here goes on with it; once another process writes after it, catchUp() gives the turn such a
+     message begins when the replay goes on with it. The newest WROTE_KEPT. */
+  const sentElsewhere = new Set();
+  /* A turn of this conversation's own program ended: what the transcript holds so far is seen, the messages another
+     process sent meanwhile noted in sentElsewhere. */
   function noteKnown() {
     const file = ownTranscript();
     const s = file ? sizeOf(file) : -1;
     if (s < 0) return;
-    if (known >= 0 && messagesAfter(file, known, { typed: true }).size) return;
+    if (known >= 0) {
+      for (const u of messagesAfter(file, known, { typed: true })) {
+        sentElsewhere.add(u);
+        if (sentElsewhere.size > WROTE_KEPT) sentElsewhere.delete(sentElsewhere.values().next().value);
+      }
+    }
     known = s;
   }
   /* The uuids of the messages another process wrote to the conversation's transcript `file` from byte `from` on: not
@@ -2963,9 +2974,10 @@ function createConversation(opts) {
       known = Math.max(known, size);
       const list = Array.isArray(events) ? events : [];
       /* The replay names a turn after the record that begins it (history.js): the first turn begun by a record written
-         after `known` is where the other process's turns begin. */
+         after `known`, or by a message another process sent while a turn ran here (sentElsewhere), is where the other
+         process's turns begin. */
       const from = list.findIndex((ev) => ev && ev.type === 'turnStart' && !shownTurns.has(String(ev.turnId))
-        && added.has(String(ev.turnId).replace(/^turn-/, '')));
+        && (added.has(String(ev.turnId).replace(/^turn-/, '')) || sentElsewhere.has(String(ev.turnId).replace(/^turn-/, ''))));
       if (from < 0) return 0;
       let turns = 0;
       const given = ownReplay(list.slice(from), false, pick);

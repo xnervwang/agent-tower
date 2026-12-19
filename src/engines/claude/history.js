@@ -616,8 +616,8 @@ function noteParent(parents, line) {
 const LEAF_MARK = Buffer.from('"type":"last-prompt"');
 const LEAF_BACK_MAX = 4 << 20;
 /* The record the program goes on from when it resumes the conversation in `fh`, of `size` bytes: the leafUuid of the
-   last last-prompt record, which the program writes as each turn starts and ends; '' when the last LEAF_BACK_MAX bytes
-   have none. */
+   last last-prompt record, which the program writes as each turn starts and ends and as it exits; '' when the last
+   LEAF_BACK_MAX bytes have none. */
 async function lastLeafOf(fh, size) {
   let leaf = '';
   try {
