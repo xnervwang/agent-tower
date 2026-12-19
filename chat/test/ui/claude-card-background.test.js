@@ -171,6 +171,9 @@ test("the looks: a command's words at its head's end, underlined while pointed a
   const framed = rule('.focus-bg-btn, .tool-bg-line > .tool-bg');
   for (const want of [/border: 1px solid var\(--at-hairline-strong/, /background: var\(--at-fill-control/, /border-radius: 6px;/, /font-weight: 500;/, /min-height: 24px;/]) assert.match(framed, want);
   assert.match(rule('.focus-bg-btn:hover:not(:disabled), .tool-bg-line > .tool-bg:hover'), /background: var\(--at-fill-hover/);
+  assert.match(rule('body.vscode-high-contrast .focus-bg-btn:hover:not(:disabled), body.vscode-high-contrast .tool-bg-line > .tool-bg:hover'),
+    /border-color: var\(--vscode-focusBorder\);/, 'in a high contrast theme its edge takes the focus colour on pointing');
+  assert.match(rule('.focus-bg-note'), /font-size: 12px;/, 'why it did not move, in the small type');
   assert.match(rule('.tool-bg-line > .focus-bg-note'), /color: var\(--vscode-errorForeground\);/);
   assert.match(rule('.tool-bg-note.focus-bg-note.under-command'), /color: var\(--vscode-foreground\);/);
   assert.match(PAGE, /const BG_IN_HEAD = \/\^\(Bash\|PowerShell\)\$\/;/);

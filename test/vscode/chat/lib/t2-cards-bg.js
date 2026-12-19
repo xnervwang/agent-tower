@@ -20,7 +20,7 @@ const FAILED = 'Couldn’t move this to the background. Try again.';
 const NOT_FOUND = 'Couldn’t move this to the background. It may have just finished or already be running in the background.';
 
 /* The card of call `name` (Bash by default): its state, whether Run in background shows, and the words it says why with;
-   where the button is (on the head, or on the line right after the head), how far its right edge is from the right
+   where the button is (on the head, or on a line drawn right after the head), how far its right edge is from the right
    edge of what holds it, whether it is framed; whether the words come after the card's command. */
 function readCall(name = 'Bash') {
   const r = [...document.querySelectorAll('#log .tool:not(.other)')].find((x) => (x.querySelector('.tool-name') || {}).textContent === name);
@@ -30,9 +30,12 @@ function readCall(name = 'Bash') {
   const note = r.querySelector('.tool-bg-note');
   const box = b && b.parentElement;
   const s = b ? getComputedStyle(b) : null;
+  /* What is drawn right before the line that holds the button, past what is not drawn at all. */
+  let before = box && box.previousElementSibling;
+  while (before && before !== head && !before.getClientRects().length) before = before.previousElementSibling;
   return { state: (r.className.match(/\bstate-(\w+)/) || [])[1] || '', button: !!b && !b.hidden && b.getClientRects().length > 0, busy: !!b && b.getAttribute('aria-disabled') === 'true',
     note: note ? note.textContent.trim() : '', noteShown: !!note && !note.hidden && note.getClientRects().length > 0 && !!note.textContent.trim(),
-    onHead: !!b && !!head && head.contains(b), ownLine: !!box && box !== head && box.classList.contains('tool-bg-line') && box.previousElementSibling === head,
+    onHead: !!b && !!head && head.contains(b), ownLine: !!box && box !== head && box.classList.contains('tool-bg-line') && before === head,
     rightGap: b && box ? Math.round(box.getBoundingClientRect().right - b.getBoundingClientRect().right) : null, framed: !!s && parseFloat(s.borderTopWidth) >= 1,
     afterCommand: !!note && !!note.previousElementSibling && note.previousElementSibling.classList.contains('tool-body') };
 }

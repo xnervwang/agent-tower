@@ -7918,6 +7918,9 @@ body:not(.focus-view) :is(.focus-line, .focus-bg, .focus-end) {
 .focus-bg-btn:hover:not(:disabled), .tool-bg-line > .tool-bg:hover {
   background: var(--at-fill-hover, var(--vscode-button-secondaryHoverBackground));
 }
+body.vscode-high-contrast .focus-bg-btn:hover:not(:disabled), body.vscode-high-contrast .tool-bg-line > .tool-bg:hover {
+  border-color: var(--vscode-focusBorder);
+}
 .focus-bg-btn:disabled {
   opacity: 0.6;
   cursor: default;
@@ -7928,6 +7931,7 @@ body:not(.focus-view) :is(.focus-line, .focus-bg, .focus-end) {
   align-self: stretch;
   margin-top: 2px;
   min-width: 0;
+  font-size: 12px;
   color: var(--muted);
   overflow-wrap: anywhere;
 }
