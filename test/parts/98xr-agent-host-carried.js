@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A conversation host that hands over to a newer build passes the messages no turn answered to the next host
+ * A conversation host that hands over to a newer build passes the messages no turn has answered yet to the next host
  * (src/agent-host/carried.js), with the fake engine of test/fake-host-queue.js acting as Codex's (no suspend(), a queue
  * its program starts by itself), in this process:
  *
@@ -118,7 +118,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       s.c.abort();
       await until(() => s.h1.exited, 5000);
       eq([s.h1.exited === true, k.logs.some((l) => /that no turn had answered/.test(l)), carried.exists(k.d)], [true, false, false],
-        'the user stops the turn (its queue waits paused): the host hands over without carrying the messages taken before the stop');
+        'the user stops the turn (its queue stays paused): the host hands over without carrying the messages taken before the stop');
     } catch (e) {
       bad(`a stopped turn at a hand-over: ${(e && e.stack) || e}; host log: ${k.logs.slice(-14).join(' | ').slice(0, 2400)}`);
     } finally { await k.tearDown(); }
@@ -149,7 +149,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const k = setUpCase('carry-cut');
     try {
       const r = await nextHost(k, cutTurn, carriedCut);
-      eq([r.said, r.answered], [2, 1], 'a turn cut off with its program before it answered: the next host sends the message once more, and it is answered once');
+      eq([r.said, r.answered], [2, 1], 'a turn cut off with its program before it answered: the next host sends the message again, and it gets one answer');
       const again = await Promise.race([remote.askHost('send', { d: k.d, params: { key: `opencode:${r.id}`, text: 'the cut words', op: 'op-cut', again: true } }), wait(3000).then(() => 'unanswered')]);
       eq([again && again.end && again.end.type, again && again.taken, said(k, r.id, 'the cut words')], ['turnEnd', true, 2],
         'a window that sends it again under its operation id gets that turn\'s end, and nothing is sent');

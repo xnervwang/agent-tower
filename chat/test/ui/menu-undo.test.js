@@ -9,7 +9,8 @@
  * the focused webview, and a chat tab's holds nothing; so while one is in front the extension's own commands undo and
  * redo go first, tell the pages shown, and run VS Code's own command too (default:undo, default:redo). The page the
  * focus is in, or comes to as the menu or the palette closes, carries the command out as VS Code does in a webview
- * with the focus; with the focus left in VS Code's frame that holds the page, it does nothing. The chat tab stays a read-only custom editor, which VS Code never shows with unsaved changes.
+ * with the focus; when the focus stays in the VS Code frame around the page, the page does nothing. The chat tab
+ * stays a read-only custom editor, which VS Code never shows with unsaved changes.
  * The window step menu-undo runs Undo and Redo from the Command Palette and the Edit menu on a Claude Code, a Codex and
  * an OpenCode page.
  */
@@ -108,7 +109,7 @@ test('Undo and Redo tell every page shown, and run VS Code\'s own command with t
   mu.dispose();
 });
 
-test('a page behind another tab is not told, nor a closed one', async () => {
+test('a page behind another tab, or a closed one, gets no command', async () => {
   const f = fakeVscode();
   const mu = MU.create({ vscode: f.vscode, viewType: VIEW });
   const hidden = fakePage({ visible: false });
@@ -201,7 +202,7 @@ function fakeWindow({ focused = false, held = false, parentThrows = false, colla
   else win.parent = parent;
   const element = (tag, events) => ({ tagName: tag, isConnected: true, ownerDocument: doc, focus(o) { events.push(['focus', tag, o]); doc.activeElement = this; } });
   const fire = (type, data) => { for (const f of [...(listeners[type] || [])]) f({ data }); };
-  /* The frame that holds the page taking the focus as VS Code gives it, or letting it go, as its events say. */
+  /* The frame that holds the page: it takes the focus when VS Code gives it and lets it go when its events say so. */
   const hold = (type) => { for (const f of [...(upListeners[type] || [])]) f({}); };
   return { win, doc, parent, listeners, upListeners, focusCalls, commands, element, fire, hold, send: (data) => fire('message', data), focusIn: (el) => { doc.activeElement = el; fire('focusin'); } };
 }
@@ -236,7 +237,7 @@ test('the element that had the focus last takes it again only where nothing has 
   assert.equal(EH.refocusOf(w.doc, { ...box, ownerDocument: {} }), null, 'another document\'s');
 });
 
-test('told while the focus is its own, the page undoes and redoes in its box, in the order told', async () => {
+test('given the commands while it has the focus, the page undoes and redoes in its box, in the order given', async () => {
   const w = fakeWindow({ focused: true });
   const next = attached(w);
   const events = [];
@@ -269,7 +270,7 @@ test('the focus coming back as the menu or the palette closes: the page carries 
   }
 });
 
-test('the focus staying elsewhere in VS Code, or a press on the page meanwhile, and the page does nothing', async () => {
+test('the page does nothing while the focus stays elsewhere in VS Code, or when the focus comes from a press on the page', async () => {
   const w = fakeWindow({});
   const next = attached(w, 60);
   w.focusIn(w.element('TEXTAREA', []));

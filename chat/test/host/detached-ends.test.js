@@ -5,8 +5,8 @@
 'use strict';
 /* The notice that a command an OpenCode conversation left detached is no longer running (src/host/detached-ends.js):
    from the lists the window's scan already makes, only for what ended while a page showed the conversation, only for
-   commands its own shell calls started, with a pid the system gave another process taken as an end, and one notice for
-   ends that come together, through the conversation's gate. */
+   commands its own shell calls started, counting a pid the system has given to another process as an end, and one
+   notice for ends that come together, through the conversation's gate. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -93,7 +93,7 @@ function setup({ enabled = () => true, saved } = {}) {
   return { c, proc, turns, ends, conv, page, started };
 }
 
-test('a command the conversation started is told once it is gone, after the batch\'s quiet time and the gate', async () => {
+test('the end of a command the conversation started is reported once it is gone, after the batch\'s quiet time and the gate', async () => {
   const s = setup();
   const cmd = { pid: 4242, command: 'python3 server.py', startedAt: s.started };
   s.proc.run(4242, s.started);
@@ -112,10 +112,10 @@ test('a command the conversation started is told once it is gone, after the batc
   assert.equal(text.endsWith(NOTICE_END), true);
   s.ends.saw(SID, []);
   await s.c.advance(10 * BATCH_QUIET_MS);
-  assert.equal(s.conv.sent.length, 1, 'told once');
+  assert.equal(s.conv.sent.length, 1, 'reported once');
 });
 
-test('a list that misses a command still running is no news; a pid the system gave a new process is an end', async () => {
+test('a list that leaves out a command still running reports nothing; a pid the system has given to a new process counts as an end', async () => {
   const s = setup();
   const cmd = { pid: 5151, command: 'python3 server.py', startedAt: s.started };
   s.proc.run(5151, s.started);
@@ -129,7 +129,7 @@ test('a list that misses a command still running is no news; a pid the system ga
   assert.deepEqual(s.ends.saw(SID, []).map((e) => e.pid), [6161], 'a zombie has exited');
 });
 
-test('a command none of its shell calls named, or a tool\'s helper mode, is not told', async () => {
+test('a command none of its shell calls named, or a tool\'s helper mode, is not reported', async () => {
   const s = setup();
   const helper = { pid: 7001, command: 'uploader __otel-server', startedAt: s.started };
   const other = { pid: 7002, command: 'gradle-daemon --foreground', startedAt: s.started };
@@ -152,7 +152,7 @@ test('a call more than half an hour before the command started does not name it'
   assert.equal(namedBy(entry, [{ text: 'python3 server.py &', at: 0 }]), true, 'a call with no time counts');
 });
 
-test('ends close together share one notice; nothing is told while the notices are off or once the page closed', async () => {
+test('ends close together share one notice; nothing is reported while the notices are off or once the page closed', async () => {
   let on = true;
   const s = setup({ enabled: () => on });
   const a = { pid: 8001, command: 'python3 server.py', startedAt: s.started };
@@ -168,7 +168,7 @@ test('ends close together share one notice; nothing is told while the notices ar
   on = false;
   const c2 = { pid: 8003, command: 'python3 server.py --third', startedAt: s.started };
   s.ends.saw(SID, [c2]);
-  assert.deepEqual(s.ends.saw(SID, []), [], 'off: not kept to be told either');
+  assert.deepEqual(s.ends.saw(SID, []), [], 'off: not kept to be reported later either');
   on = true;
   const d = { pid: 8004, command: 'python3 server.py --fourth', startedAt: s.started };
   s.ends.saw(SID, [d]);

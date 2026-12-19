@@ -4,17 +4,17 @@
 
 'use strict';
 /*
- * A Claude Code conversation opened again whose commands and subagent ran in the background and ended
+ * A Claude Code conversation, opened again, in which commands and a subagent ran in the background and ended
  * (src/engines/claude/history.js; chat/src/ui/view-model.js), its records shaped as Claude Code 2.1.351 writes them,
  * with made-up ids: three commands and a subagent started in one answer; the notices of the first command's end
  * (completed), of the second's (failed with exit code 1) and of the subagent's (its report, and what it used: 3095 ms),
  * each in a turn the program began on its own; the third command the app stopped, which leaves only a queued notice.
  * As the Claude Code panel draws it:
- *   - each notice is its end's line alone, no message of the subagent's report;
- *   - the subagent's row says how long the program says it ran, the notice's <duration_ms>, not the time from its call
- *     to its notice, nor that of its own transcript;
- *   - the command whose end the transcript does not tell is marked as ended in a way not known, its result's event
- *     `endUnknown`, and no event says it ended; the others end as their notices say.
+ *   - each notice is drawn as its end line only, and the subagent's report is not a message;
+ *   - the subagent's row shows the run time the program reports (the notice's <duration_ms>), not the time from its
+ *     call to its notice, nor that of its own transcript;
+ *   - the command whose end the transcript does not record is marked with an unknown end (`endUnknown` on its result
+ *     event), and no event says it ended; the others end as their notices say.
  */
 const fs = require('fs');
 const path = require('path');
@@ -71,9 +71,9 @@ module.exports = async ({ eq, tmp, root }) => {
 
   const evs = await H.historyOf(file);
   const end = evs.filter((e) => e.type === 'subagent' && e.childId === 'ta4' && !e.event && e.status !== 'running').pop() || {};
-  eq([end.status, end.progress], ['done', { durationMs: 3095 }], 'the subagent\'s end carries how long the program says it ran, the <duration_ms> of its notice');
+  eq([end.status, end.progress], ['done', { durationMs: 3095 }], 'the subagent\'s end carries the run time the program reports, the <duration_ms> of its notice');
   eq(evs.filter((e) => e.type === 'toolResult' && commands.some(([id]) => id === e.id)).map((e) => [e.id, e.endUnknown === true]), [['tb1', false], ['tb2', false], ['tb3', true]],
-    'the command the transcript tells no end of has its result marked endUnknown, and the others do not');
+    'the command with no recorded end has its result marked endUnknown, and the others do not');
   eq(evs.filter((e) => e.type === 'background' && e.status !== 'running').map((e) => [e.id, e.outcome]), [['tb1', 'completed'], ['tb2', 'failed']],
     'the others end as their notices say, and no event says that one ended');
 
@@ -81,8 +81,8 @@ module.exports = async ({ eq, tmp, root }) => {
   const items = s.items.filter((it) => !it.hidden);
   eq(items.filter((it) => it.origin === 'task-notification').map((it) => [it.kind, it.task ? `${it.task.kind} ${it.task.name} ${it.task.end}` : it.text]),
     [['notice', 'Command Build the docs Finished'], ['notice', 'Command Check the links Exit code 1'], ['notice', 'Agent Count the files Finished']],
-    'each notice is its end\'s line alone, as the Claude Code panel draws a conversation it read from its transcript');
-  eq(items.filter((it) => it.kind === 'user' && it.sender).length, 0, 'no message of the subagent\'s report');
+    'each notice is drawn as its end line only, as the Claude Code panel draws a conversation it read from its transcript');
+  eq(items.filter((it) => it.kind === 'user' && it.sender).length, 0, 'the subagent\'s report is not a message');
   const tools = (id) => items.find((it) => it.kind === 'tool' && it.toolId === id) || {};
   eq(commands.map(([id]) => tools(id).backgroundOutcome || ''), ['completed', 'failed', 'unknown'], 'its row\'s command ended as the notice says, or in a way not known');
   const view = V.toView(s);

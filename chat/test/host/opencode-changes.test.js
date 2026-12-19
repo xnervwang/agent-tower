@@ -6,7 +6,7 @@
 /*
  * The host's side of an OpenCode page's Review changes (src/host/opencode-changes.js): what the page is told, the
  * multi-file diff a click opens, the figures marked as maybe out of date once a turn ends, that nothing is read but on a
- * click, the notices for no changes and for no snapshots; and how the extension and the panel take it.
+ * click, the notices for no changes and for no snapshots; and how the extension and the panel wire it in.
  */
 const nodeTest = require('node:test');
 const test = (name, fn) => nodeTest(name, { timeout: 15000 }, fn);
@@ -54,7 +54,7 @@ test('the page is told to show the button once the conversation has a turn, with
   s.part.onMessage({ type: 'ocChangesReady' });
   assert.deepEqual(s.last(), { type: 'ocChanges', shown: false, totals: null, at: 0, stale: false, reading: false, note: '' });
   s.conv.emit({ type: 'turnEnd' });
-  assert.equal(s.last().shown, true, 'a turn that ends brings the button');
+  assert.equal(s.last().shown, true, 'the button shows once a turn ends');
   assert.equal(s.conv.reads, 0, 'nothing was read');
 });
 
@@ -89,10 +89,10 @@ test('a click reads the changes once and opens them in a multi-file diff, each f
   const told = s.last();
   assert.deepEqual([told.shown, told.totals, told.stale, told.reading, told.at], [true, { count: 3, added: 3, removed: 2 }, false, false, 1765000000000]);
   const busy = s.posted.filter((m) => m.type === 'ocChanges' && m.reading === true);
-  assert.equal(busy.length, 1, 'the page was told while it read');
+  assert.equal(busy.length, 1, 'the page was told a reading was running');
 });
 
-test('a click while a reading runs reads nothing more', async (t) => {
+test('a click during a reading starts no other reading', async (t) => {
   let release;
   const s = setup(t, () => new Promise((r) => { release = () => r(THREE); }));
   s.part.onMessage({ type: 'ocReview' });

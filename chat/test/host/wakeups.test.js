@@ -56,7 +56,7 @@ function conversation(id = SID) {
       conv.emit({ type: 'userMessage', text });
       return new Promise((resolve) => { conv.finish = (reason = 'endTurn') => { conv.status = 'idle'; conv.finish = null; const end = { type: 'turnEnd', reason }; conv.emit(end); resolve(end); }; });
     },
-    /* A turn of the user's, from its start to its end. */
+    /* A turn the user starts, run to its end. */
     userTurn() { conv.status = 'working'; conv.emit({ type: 'turnStart' }); conv.emit({ type: 'userMessage', text: 'hi' }); },
     endTurn(reason = 'endTurn') { conv.status = 'idle'; conv.emit({ type: 'turnEnd', reason }); },
   };
@@ -97,7 +97,7 @@ test('with no wake-up set nothing is timed, and a due one goes once, with the ti
   assert.equal(conv.sent.length, 2, 'and again once it is');
 });
 
-test('one that falls due during a turn waits for the turn to end and settle: it is queued, never sent into the turn', async () => {
+test('one that falls due during a turn is queued until the turn ends and settles, never sent into it', async () => {
   const s = setup();
   const conv = conversation();
   s.set({ setMinutesAgo: 4 });
@@ -160,7 +160,7 @@ test('stopping a turn pauses it until a turn starts again', async () => {
   assert.equal(conv.sent.length, 1);
 });
 
-test('a window closing stops its gates first, so the stop it makes of the running turn pauses nothing', async () => {
+test('a window that closes stops its gates first, so stopping the running turn as it closes pauses nothing', async () => {
   const s = setup();
   const conv = conversation();
   s.set({ setMinutesAgo: 1 });

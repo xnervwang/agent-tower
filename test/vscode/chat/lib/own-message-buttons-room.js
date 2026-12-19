@@ -23,12 +23,12 @@
  *
  * Then with the list of your messages open from the rail's handle, which lies over the log's right side, as high as
  * its rows from the log's top, and so moves the buttons to the message's left end; the message in the middle of the
- * log and the pointer on its left end (on a part of it the list leaves uncovered, should the list reach it):
+ * log and the pointer on its left end, on a part of it the list does not cover:
  *
  *   OB4 on your latest message, and on the message another conversation sent before it (its sender's round mark and
  *       name over its words, its lines running to its box's edge too), the page shows its buttons and none of them is
  *       over any of the message's words, its time and its sender's mark and name included, as OB1 measures them; and
- *       no word in the message's box is cut: each lies inside the box. Where the list covers all of the message the
+ *       no word in the message's box falls outside it. Where the list covers all of the message the
  *       pointer cannot reach it, and the buttons' boxes are measured where the page lays them out, shown or not.
  *
  * The side bar is left shown or closed, and as wide, as the step found it, with the agent of new conversations and the
@@ -67,11 +67,11 @@ function viewFor(engine) {
   return vm.toView(vm.reduceAll(events, vm.initialState(), t0 + 30000));
 }
 
-/* In the page: your message whose words start with `start`, its box, the boxes of the letters of its words that show
-   (the time among them), its row of buttons and each button shown: its box, class, name and tooltip, and its
+/* In the page: your message whose words start with `start`, its box, the boxes of its letters that show (the
+   time's among them), its row of buttons and each button shown: its box, class, name and tooltip, and its
    words, on how many lines and whether they are cut short, and the message's words it is over. With the log's
-   column. Given { start, whole, all }: with `whole` the words are all of the message's that show but its buttons'
-   (another conversation's sender's mark and name too), each word noted that lies outside its box (the words' box for
+   column. Given { start, whole, all }: with `whole` the words are every word of the message that shows except its
+   buttons' (another conversation's sender's mark and name too), each word noted that lies outside its box (the words' box for
    the words in it, the message for the rest); with `all` each button the page lays out counts, `shown` saying whether
    it shows. */
 function readButtons(arg) {
@@ -316,11 +316,11 @@ async function run(t) {
             if (spot) check(r4.buttons.some((b) => b.shown), `${atList}: ${who}, with the pointer on the part of it the list leaves uncovered, shows its buttons`, r4.buttons);
             check(r4.words > 0 && r4.buttons.every((b) => b.over === 0), `${atList}: no button lies over any word of ${who}, its time${start === PEER_START ? ' and its sender\'s mark and name' : ''} included`,
               { buttons: r4.buttons.map((b) => ({ cls: b.cls, rect: b.rect, over: b.overWords })), box: r4.box, msg: r4.msg });
-            check(r4.cut.length === 0, `${atList}: no word of ${who} is cut: each lies inside its box`, { cut: r4.cut, box: r4.box, msg: r4.msg });
+            check(r4.cut.length === 0, `${atList}: no word of ${who} falls outside its box`, { cut: r4.cut, box: r4.box, msg: r4.msg });
           }
           await picture(`${tag} list`, { features: ['own message buttons room'], part: PART,
             expect: `The chat side bar, ${want} pixels wide, with a${p.engine === 'opencode' ? 'n OpenCode' : p.engine === 'codex' ? ' Codex' : ' Claude Code'} conversation and the list of your messages open at the top of the log, over its right side. ${p.engine === 'codex'
-              ? 'With the pointer over the left end of your last message, "Check these rows one by one: a b c d …", its row of small buttons under its box, at its left end, over none of its words'
+              ? 'With the pointer over the left end of your last message, "Check these rows one by one: a b c d …", its row of small buttons under the left end of its box, covering none of its words'
               : 'With the pointer over the left end of your last message, "Check these rows one by one: a b c d …", a small square button with a bent arrow (Fork or rewind) at the top left of its box; the message\'s first line, its time first, starts after the button, so the button covers neither the time nor any letter, and no word is cut'}.` });
           await listTo(false);
         }

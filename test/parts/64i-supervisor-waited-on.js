@@ -6,8 +6,8 @@
 /*
  * A supervisor's own plan waiting on a managed conversation, by a row that waits on it or names it, is no reason to tell
  * the supervisor that the conversation finished a turn (src/supervisors/notices.js): only the first turn to end after
- * the supervisor's latest message reached it is told, and a later turn, as one its background work's end started, is
- * not; the next message's first turn is told again. A question in the conversation's plan is known by its row, so new
+ * the supervisor's latest message reached it is reported; a later turn, such as one the end of its background work
+ * started, is not, and the first turn after the next message is reported again. A question in the conversation's plan is known by its row, so new
  * words for it are not a new question.
  */
 const fs = require('fs');
@@ -43,12 +43,12 @@ module.exports = async ({ eq, tmp, root }) => {
   eq(turns(), 0, 'a turn its supervisor\'s plan waits on, with no message of the supervisor\'s, is not told');
   by = { s: SUP, at: clock };
   await turn();
-  eq(turns(), 1, 'the first turn to end after the supervisor\'s message reached it is told');
+  eq(turns(), 1, 'the first turn to end after the supervisor\'s message reached it is reported');
   await turn();
-  eq(turns(), 1, 'a later turn, as one its background work\'s end started, is not');
+  eq(turns(), 1, 'a later turn, such as one the end of its background work started, is not');
   by = { s: SUP, at: clock };
   await turn();
-  eq(turns(), 2, 'the next message\'s first turn is told again');
+  eq(turns(), 2, 'the first turn after the next message is reported again');
 
   /* A question known by its row. */
   fs.writeFileSync(plan, JSON.stringify({ nodes: [{ title: 'Port', state: 'doing' }, { title: 'Names', state: 'waiting', waitingOn: 'user', question: 'Keep the old names?' }] }));

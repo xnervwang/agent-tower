@@ -74,12 +74,12 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await h1.listen();
       const stood = [handoff.claim(k.d, k.claimOf(first)), handoff.claim(k.d, k.claimOf(second))];
       eq([stood, handoff.readClaim(k.d).build], [first === B3 ? [true, false] : [true, true], 'b3'],
-        `${label}: ${first === B3 ? "the earlier build's claim after it does not replace it" : "the later build's claim after it replaces it"}, and the claim names the later build`);
+        `${label}: ${first === B3 ? "a claim by the earlier build, made second, does not replace the first" : "a claim by the later build, made second, replaces the first"}, and the claim names the later build`);
       const answers = await k.together([k.yieldOf(first), k.yieldOf(second)]);
       await until(() => h1.exited, 15000);
       eq([answers.map((a) => a.result || (a.error && a.error.code)), h1.exited === true, k.logs.filter((l) => l.startsWith('b1: handing the host over to build')).length],
         [[{ yielding: true }, { yielding: true }], true, 1],
-        `${label}, both asking in the same turn: the quiet host says to both that it leaves, and hands over once`);
+        `${label}, both asking in the same turn: the quiet host tells both it is leaving, and hands over once`);
     } catch (e) {
       bad(`${label}: ${(e && e.stack) || e}; host log: ${k.logs.slice(-14).join(' | ').slice(0, 2400)}`);
     } finally { await k.tearDown(); }

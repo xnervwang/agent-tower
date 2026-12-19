@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * The chat pages' timing of the keys typed into the message box (media/key-times.js), with a fake frame callback,
- * clock and message channel: each key is timed from its keydown's time stamp to the message the frame after it posts,
- * the keys of one frame share one callback and one message, the latest SIZE times are kept and the oldest overwritten,
- * a key over the threshold is told to the extension with its kind and the log's rows and one under it is not, a key's
- * kind never holds what it typed, and with the setting off, or before the page is told it is on, nothing is timed.
- * Also that a key asks for nothing else: no timer, no observer, no query of the page.
+ * The chat pages' timing of the keys typed into the message box (media/key-times.js), with a fake frame callback, clock
+ * and message channel: each key is timed from its keydown's time stamp to the message the frame after it posts, the
+ * keys of one frame share one callback and one message, the latest SIZE times are kept and the oldest overwritten, a
+ * key over the threshold is reported to the extension with its kind and the log's rows and one under it is not, a key's
+ * kind never holds what it typed, and with the setting off, or before the page is told it is on, nothing is timed. Also
+ * that a key asks for nothing else: no timer, no observer, no query of the page.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -117,7 +117,7 @@ test('a key is timed from its time stamp to the message after its frame, and the
   f.frame(160, 165);
   assert.equal(f.channels, 1, 'the channel is made once');
   assert.deepEqual(f.api.figures().slowest.map((x) => [x.ms, x.kind]), [[21, 'letter'], [17, 'letter'], [15, 'Backspace'], [11, 'Shift+Enter']]);
-  assert.deepEqual(f.posted, [], 'none over the threshold, none told');
+  assert.deepEqual(f.posted, [], 'nothing over the threshold, nothing reported');
   assert.equal(f.rowsAsked, 0, 'and the log is not counted');
   /* A modifier alone and an untrusted key are not timed. */
   assert.equal(f.api.key(keyAt(170, 'Shift', { shiftKey: true })), false);
@@ -134,7 +134,7 @@ test('the page keeps only the latest keys', () => {
   assert.deepEqual(r.slowest.map((x) => x.ms), [7, 6, 5, 4, 3], 'the first three went');
 });
 
-test('a key over the threshold is told to the extension with its kind, its time and the log\'s rows; one at or under it is not', () => {
+test('a key over the threshold is reported to the extension with its kind, its time and the log\'s rows; one at or under it is not', () => {
   const f = fakePage({ rows: 9365 });
   f.api.set({ on: true, slowMs: 50 });
   f.api.key(keyAt(1000, 'Enter', { shiftKey: true }));
@@ -158,7 +158,7 @@ test('a key over the threshold is told to the extension with its kind, its time 
   assert.equal(f.api.figures().slowMs, 10000);
 });
 
-test('turned off, nothing is timed and what was kept goes; a frame asked for before is let go', () => {
+test('turned off, it times nothing and drops what it kept; a frame it had requested is cancelled', () => {
   const f = fakePage();
   f.api.set({ on: true, slowMs: 1 });
   f.api.key(keyAt(10, 'a'));
@@ -166,7 +166,7 @@ test('turned off, nothing is timed and what was kept goes; a frame asked for bef
   f.api.key(keyAt(40, 'b'));
   f.api.set({ on: false, slowMs: 1 });
   f.frame(50, 60);
-  assert.equal(f.posted.length, 1, 'the key waiting for its frame is not told');
+  assert.equal(f.posted.length, 1, 'the key waiting for its frame is not reported');
   assert.deepEqual([f.api.figures().on, f.api.figures().count, f.api.figures().total], [false, 0, 0]);
   for (let i = 0; i < 5; i++) assert.equal(f.api.key(keyAt(100 + i, 'a')), false);
   assert.equal(f.rafs.length, 0, 'no frame asked for while off');

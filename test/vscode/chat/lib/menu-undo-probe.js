@@ -6,8 +6,8 @@
 /*
  * Where the keyboard's focus goes as the Command Palette closes over a chat page, for test/vscode/chat/run.js beside
  * lib/menu-undo.js: in the window lib/cc-compare.js prepares, Claude Code's own panel in an editor tab, Agent Tower's
- * Claude Code page and Agent Tower's Codex page each get words in their message box, then the palette's Undo and Redo
- * (TRIES times each, in turn), then the palette opened and closed with Escape and words typed after it. A note after
+ * Claude Code page and Agent Tower's Codex page each get words typed into their message box, then the palette's Undo
+ * and Redo TRIES times each, in turn; then the palette is opened and closed with Escape and more words typed. A note after
  * each gives what the box held and a time line of the focus in three places: the window (W), the webview's frame that
  * holds the page (H) and the page (P), with the moments the step pressed its keys, and the editing commands the page ran
  * and the focus() it asked for, each with whether its frame had the focus then. Then
@@ -45,7 +45,7 @@ function watch([t0, layer]) {
   document.addEventListener('focusin', (e) => push(`in ${desc(e.target)}`), true);
   document.addEventListener('focusout', (e) => push(`out ${desc(e.target)}`), true);
   window.addEventListener('message', (e) => { if (e.data && e.data.type === 'editHistory') push(`told-${e.data.command}`); });
-  /* In a page, each editing command run and each focus() asked for, with what came of it: what the page did. */
+  /* In a page: each editing command run and each focus() asked for, and what the page did. */
   const where = () => (document.hasFocus() ? '+frame' : '');
   const exec = document.execCommand.bind(document);
   document.execCommand = (c, ...a) => { const w0 = where(); const ok = exec(c, ...a); push(`exec ${c}${w0}=${ok}`); return ok; };
@@ -113,7 +113,7 @@ async function run(t) {
     await page.keyboard.type(WORDS, { delay: 10 });
     await until(async () => (await f.evaluate(boxText).catch(() => null)) === WORDS, 3000, 50);
   };
-  /* The palette's command `label`, its row lit with the arrow keys and taken with Enter; with `label` null, the
+  /* The palette's command `label`, its row selected with the arrow keys and run with Enter; with `label` null, the
      palette closed with Escape. */
   const palette = async (label) => {
     mark('F1');
@@ -135,7 +135,6 @@ async function run(t) {
     await page.keyboard.press('Enter');
     return '';
   };
-  /* One probe of `what` on page `f`. */
   const probe = async (name, f, what, how) => {
     if ((await focused()) !== true) await front(page, null, focused, 5000);
     const before = await f.evaluate(boxText).catch(() => null);
@@ -207,7 +206,7 @@ async function run(t) {
     }, 30000, 300);
     if (check(!!cxf, "menu-undo-probe: Agent Tower's Codex page opens in an editor tab")) await rounds('Agent Tower Codex page', cxf);
     await t.shot('mup1-probe-end', { features: ['Undo and Redo from the menus, probed'], part: '#workbench\\.parts\\.editor',
-      expect: "Agent Tower's Codex page in an editor tab after the probes of the Command Palette's Undo and Redo, its message box holding what the probes left in it." });
+      expect: "Agent Tower's Codex page in an editor tab after the probes of the Command Palette's Undo and Redo, with whatever words they left in its message box." });
   } finally {
     await exec('workbench.action.closeAllEditors');
     await setting('agentTower.chat.claude.channels', was.claude).catch(() => {});

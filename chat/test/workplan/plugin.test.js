@@ -1268,7 +1268,7 @@ test('set_wakeup and clear_wakeup are offered only while config.json turns wake-
   const f = fakeCtx();
   const stop = await plugin.setup(f.ctx);
   const names = () => f.liveTools().flatMap((r) => r.added).map((t) => t.name);
-  assert.equal(names().includes('set_wakeup'), false, 'not without wakeUps in config.json, which an extension that sends none does not write');
+  assert.equal(names().includes('set_wakeup'), false, 'not offered without wakeUps in config.json, which an extension that sends none leaves out');
   env.config({ wakeUps: true });
   await f.hooks.prompt(prompt(SID, 'msg_1', 'x'));
   assert.deepEqual(names(), ['set_row', 'add_row', 'set_summary', 'set_status', 'set_title', 'set_wakeup', 'clear_wakeup']);

@@ -144,7 +144,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     await codex.listSessions({ folders: ['/w'] });
     await new Promise((r) => setImmediate(r));
     eq(asked.slice(again).filter((a) => a[0] === 'goalsOnScreen'), [['goalsOnScreen', [ACTIVE, PAUSED], String(process.pid)]],
-      'and they are told again after each listing, for an engine that started again since');
+      'and are sent again after each listing, in case the engine has restarted since');
     codex.sessionsInView([]);
     await new Promise((r) => setImmediate(r));
     const none = asked.length;

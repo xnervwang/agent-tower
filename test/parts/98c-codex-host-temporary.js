@@ -9,7 +9,7 @@
  * test/fake-codex/subagent-open.js for a sub-agent that names its parent). The host keeps a conversation no window
  * shows for a while; a delete of a temporary one lets go of it and of its sub-agents first, when no window shows any of
  * them, so the engine deletes it instead of refusing it as open; if it left work running, that work is stopped first.
- * One a window still shows stays open, and the engine refuses it.
+ * A temporary conversation a window still shows stays open, and the engine refuses to delete it.
  */
 const fs = require('fs');
 const path = require('path');
