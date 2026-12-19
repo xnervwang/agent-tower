@@ -64,6 +64,11 @@ const CX_TURNS = path.join(__dirname, 'cx-composer-steady.js');
 const CX_CHANNEL = 'Reply flicker stand-in';
 const EDITOR = '#workbench\\.parts\\.editor';
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
+/* The Claude Code page's first message, whose first words find its Recent sessions row in moment `here`: words of its
+   own, since the steps before this one start conversations with "Reply with the single word READY" too, whose rows
+   those words would find first. */
+const CLAUDE_FIRST = 'Flicker watch: reply with the single word READY';
+const CLAUDE_ROW = /Flicker watch: reply with/;
 /* The most the layout shifts of a moment may add up to, as a page's score (web.dev counts a page's 0.1 as good). */
 const CLS_MAX = 0.05;
 /* The moments in which the log is at its end as the reply comes in. */
@@ -397,7 +402,7 @@ async function runClaude(t) {
   };
   const endTurn = async () => { say('end'); if (!(await statusIs(until, () => c.f, 'idle', 30000))) throw new Error('the turn did not end'); };
   try {
-    await c.send('Reply with the single word READY');
+    await c.send(CLAUDE_FIRST);
     check(!!(await c.ended('READY', 30000)), `${label}: a first turn runs and ends`);
     await S.start();
     await tabMoments(t, S, label, {
@@ -418,7 +423,7 @@ async function runClaude(t) {
         expect: 'A Claude Code chat tab after several turns, scrolled to its end: the last reply\'s lines of words such as "word0 word1" ending with "done-f6.", and the empty message box under them; nothing is cut off or drawn twice.' }),
     });
     if (t.reload) await windowReload(t, S, label, { f: () => c.f, again: (ms) => c.again(ms), id: () => c.id });
-    other = await here(t, S, label, c, 'agentTower.chat.newClaudeConversation', /Reply with the single word READY/);
+    other = await here(t, S, label, c, 'agentTower.chat.newClaudeConversation', CLAUDE_ROW);
     v2(check, label, 'reload', await S.moment('reload', () => c.f, async () => {
       await t.call('await vscode.commands.executeCommand("workbench.action.webview.reloadWebviewAction"); return true;');
       await sleep(1500);
