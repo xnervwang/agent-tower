@@ -12890,9 +12890,9 @@
   }
   /* Writes call head `h` (CALLHEAD.head) into `words`, as a subagent's details write a call: its name, then a file's
      name as a link that opens it (the map's click on .map-tool-file), what follows the name and its folder, or else
-     the call's words. */
+     the call's words, an MCP tool's after a dot (claude-map-look.css map-tool-mcp). */
   function callHeadInto(words, h) {
-    words.append(el('span', 'map-tool-name', h.name));
+    words.append(el('span', h.mcp && h.words ? 'map-tool-name map-tool-mcp' : 'map-tool-name', h.name));
     if (h.file) {
       const link = el('a', 'map-tool-sum map-tool-file', h.label);
       link.href = '#';

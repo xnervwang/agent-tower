@@ -63,9 +63,10 @@
   const keyOf = (e) => JSON.stringify([e.kind, e.text || '', e.name || '', e.summary || '', e.state || '', e.result || '', e.end || '', e.head || null, e.path || '']);
 
   /* Writes the head of call row `head` from `h`, the head d.head gives the call (claude-call-head.js head()): its name,
-     then a file's name as a link that opens the file, what follows the name and its folder, or else the call's words. */
+     then a file's name as a link that opens the file, what follows the name and its folder, or else the call's words,
+     an MCP tool's after a dot (claude-agent-steps.css step-mcp). */
   function headInto(head, h, make) {
-    head.append(make('span', 'step-name', h.name));
+    head.append(make('span', h.mcp && h.words ? 'step-name step-mcp' : 'step-name', h.name));
     if (h.file) {
       const link = make('span', 'step-words step-file file-link', h.label);
       link.dataset.path = h.file;

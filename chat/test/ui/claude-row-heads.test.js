@@ -192,6 +192,8 @@ test('a subagent\'s steps under its Agent call\'s row are headed as the agent ma
   assert.equal(file.dataset.path, `${CWD}/src/lib/deep/c.js`, 'to the whole path');
   assert.deepEqual(heads[0].children.map((c) => c.className), ['step-name', 'step-words step-file file-link', 'step-after', 'step-dir']);
   assert.deepEqual(heads[3].children.map((c) => c.className), ['step-name'], 'a command the panel puts in no words is its name alone');
+  assert.deepEqual(heads[4].children.map((c) => c.className), ['step-name step-mcp', 'step-words'], 'an MCP call\'s server and words have the panel\'s dot between them');
+  assert.match(STEPS_CSS, /\.agent-steps \.step-name\.step-mcp::after \{\s*content: '\\00a0\\00b7' \/ ':';/, 'drawn after the server\'s name, read as a colon');
   assert.match(PAGE, /head: CALLHEAD \? \(step\) => CALLHEAD\.head\(step, callHeadOf\) : null \}\);/, 'the page gives the steps the heads the details use');
   assert.match(STEPS_CSS, /\.agent-steps \.step-file \{[^}]*color: var\(--cm-link, var\(--vscode-textLink-foreground\)\)/, 'the file\'s name in the colour of links');
   assert.match(STEPS_CSS, /\.agent-steps :is\(\.step-after, \.step-dir\) \{[^}]*color: var\(--cc-quiet, var\(--muted\)\)/, 'what follows it and its folder in the quiet ink');
@@ -229,6 +231,10 @@ test('a running subagent\'s details say Now and its running call, else Last and 
   assert.equal(at(sub, child([read, tool('Bash', { command: 'ls -la src' })])), null, 'no Last for a command it gave no description of');
   assert.equal(at(sub, child([read, tool('Bash', { command: 'ls -la src', description: '' })])), null);
   assert.equal(at(sub, child([read, tool('Bash', { command: 'ls -la src' }, 'running')])).text, 'NowBash List src', 'but Now for one that runs');
+  const mcp = at(sub, child([tool('mcp__importer__import_details', { source: 'items.csv' }, 'running')]));
+  assert.equal(mcp.text, 'NowImporter MCP import details');
+  assert.ok(mcp.line.querySelector('.map-tool-mcp'), 'an MCP call with the panel\'s dot after its server\'s name');
+  assert.match(MAP_CSS, /:is\(\.map-calls, \.map-sub-call\) \.map-tool-name\.map-tool-mcp::after \{\s*content: '\\00a0\\00b7' \/ ':';/, 'in the line and in the list of calls');
   assert.equal(at(sub, child([{ kind: 'text', text: 'Looking.' }], 'Looking around first.')).text, 'Looking around first.', 'before any call, its words, with no label');
   assert.equal(at(sub, child([], '')), null, 'and nothing before it says anything');
   assert.equal(at(sub, null), null);

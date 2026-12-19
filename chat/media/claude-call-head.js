@@ -9,7 +9,7 @@
  * steps under its Agent call's row (claude-agent-steps.js); the rows of the main conversation take the words of a
  * command with no description and of a tool Claude Code does not have from here.
  *
- *   head(step, d)   { name, file, label, after, dir, words } for step `step` of a subagent's calls (view-model
+ *   head(step, d)   { name, file, label, after, dir, words, mcp } for step `step` of a subagent's calls (view-model
  *                   childStep: `name`, `summary`, `path`, and `head`, the short fields of the call's input):
  *                     - a call on a file (Read, Write, Edit, NotebookEdit) names the file: `file` its path, `label` its
  *                       name (a notebook's with the cell after a colon), `after` what follows the name (a Read's
@@ -18,7 +18,8 @@
  *                     - any other call has `words`: a command's description, or else the panel's words for a plain
  *                       command (commandWords), or nothing; a search's pattern in quotes, with the folder searched
  *                       when it is not the conversation's; a web fetch's address, a web search's query, a skill's
- *                       name, an MCP call's tool in words; a todo list's update and a subagent's report are named
+ *                       name, an MCP call's tool in words (`mcp`: the panel puts a dot between it and the server's name);
+ *                       a todo list's update and a subagent's report are named
  *                       alone; a tool Claude Code does not have has its subject (unknownCall), its other fields
  *                       drawn under the row instead; any other tool's call has the step's own words;
  *                   or null for a step that is not a call. `d`: { name(tool, step) the name a call row shows for the
@@ -291,7 +292,7 @@
       return out;
     }
     const mcp = /^mcp__/.test(tool) && typeof d.mcpHead === 'function' ? d.mcpHead(tool, input) : null;
-    if (mcp) return { ...out, name: mcp.name, words: [mcp.tool, mcp.about].filter(Boolean).join(' ') };
+    if (mcp) return { ...out, name: mcp.name, words: [mcp.tool, mcp.about].filter(Boolean).join(' '), mcp: true };
     const where = (p) => {
       const s = text(p);
       if (!s || (typeof d.cwd === 'function' && d.cwd(s))) return '';

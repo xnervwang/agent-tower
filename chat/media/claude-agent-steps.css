@@ -117,6 +117,11 @@ body[data-agent="Claude Code"] #log .agent-steps :is(.step-after, .step-dir) {
   text-overflow: ellipsis;
   color: var(--cc-quiet, var(--muted));
 }
+/* An MCP call's server and its tool's words have a dot between them, as the panel's new look writes them; a screen
+   reader reads it as a colon. */
+body[data-agent="Claude Code"] #log .agent-steps .step-name.step-mcp::after {
+  content: '\00a0\00b7' / ':';
+}
 /* What follows the file's name (" (lines 10-14)") keeps its own space and sits right after the name. */
 body[data-agent="Claude Code"] #log .agent-steps .step-after {
   flex: none;
