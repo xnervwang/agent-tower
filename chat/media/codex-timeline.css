@@ -1880,14 +1880,14 @@ body.cx-tl #log .changes-card .cx-changes-head:focus-within .cx-changes-hover {
   display: inline-flex;
 }
 /* The change card as Codex's page draws it, in every theme including high contrast: on the input boxes' colour at half
-   strength, which is a step lighter than the page in a dark theme, and as wide as the column Codex's page lays its
-   replies in, 10px past the reply's right edge. Where the card is narrow, the title and the line counts give up their
-   room first, cut with an ellipsis, and are gone before Undo and View changes shrink at all. */
+   strength, which is a step lighter than the page in a dark theme, and as wide as the reply it closes, as Codex's card
+   is as wide as its turn's column: its edges are those of the reply's words and code blocks, inside the row, which
+   cuts what runs past it once it is drawn (chat.css #log > *). Where the card is narrow, the title and the line counts
+   give up their room first, cut with an ellipsis, and are gone before Undo and View changes shrink at all. */
 body.cx-tl #log .changes-card .changes-box {
   border: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
   border-radius: 10px;
   background: color-mix(in srgb, var(--vscode-input-background, var(--vscode-editor-background)) 50%, transparent);
-  margin-right: -10px;
 }
 body.cx-tl #log .changes-card .changes-head {
   gap: 10px;
