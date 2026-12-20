@@ -35,6 +35,11 @@
  * or of one that cannot be ordered against the build that set them (the same version, an install stamp missing), keeps
  * its values for its own conversations and leaves the machine's alone: a window left from before an update, whose
  * settings may be long out of date, does not decide how the conversations of the others start.
+ *
+ * A host no window configured loads the engines with settings a window gave earlier, kept on disk (engines-config.js),
+ * and the login shell's environment: a configure marked `alone`, from no window. Its values are the machine's until a
+ * window configures; that window's values then replace them whatever its build, OpenCode's options included, as a first
+ * configure's would, since the kept ones lack every variable and may be older than any window running now.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -181,6 +186,8 @@ function createContexts({ log = () => {}, spawn, d, envOf, scratchDir } = {}) {
   let windows = 0;
   /* The window that set the machine's values last (senderOf). */
   let setter = null;
+  /* Whether the machine's values are those a configure with no window gave (update's `alone`), until a window's. */
+  let provisional = false;
   const ownWindow = () => {
     const s = scope.getStore();
     return s && s.env ? records.get(s.env) || null : null;
@@ -207,6 +214,8 @@ function createContexts({ log = () => {}, spawn, d, envOf, scratchDir } = {}) {
   }
   return {
     get configured() { return !!packed; },
+    /* Whether the machine's values came with no window and no window has configured since. */
+    get provisional() { return provisional; },
     /* The environment the programs started now get: the one of the conversation being worked on (withEnv), else that
        of the window that configured last. */
     env: () => { const s = scope.getStore(); return (s && s.env) || env || windowEnv(process.env); },
@@ -224,16 +233,18 @@ function createContexts({ log = () => {}, spawn, d, envOf, scratchDir } = {}) {
     /* Takes a configure's { engines, env }; `previous`, the environment the same window configured with before, if
        any; and `from`, the window it came from ({ pid, build, installed, version } of its hello). Returns the ids
        whose channels changed for that window or for the machine. */
-    update(params, previous = null, from = null) {
+    update(params, previous = null, from = null, { alone = false } = {}) {
       const p = params && typeof params === 'object' ? params : {};
       const who = senderOf(from);
+      /* A configure with no window comes only before any other. */
+      if (alone && packed) return [];
       takeEnv(p.env);
       const next = p.engines && typeof p.engines === 'object' ? p.engines : {};
       /* The window's record, and what work that runs with it read until now: its values, or the machine's for a window
          that had none. */
       let w = null;
       const before = {};
-      if (p.env && env) {
+      if (p.env && env && !alone) {
         w = (previous && records.get(previous)) || null;
         for (const id of Object.keys(packed || {})) before[id] = { channels: channelsIn(w, id), settings: settingsIn(w, id) };
         if (!w) { windows += 1; w = { key: `window-${windows}`, settings: {}, channels: {}, launch: '', left: null }; }
@@ -251,8 +262,15 @@ function createContexts({ log = () => {}, spawn, d, envOf, scratchDir } = {}) {
         if (next.opencode) openCode = next.opencode.opencode || null;
         if (next.codex && packed.codex) packed.codex.codexSettings = next.codex.codexSettings || null;
         if (next.claude && packed.claude) packed.claude.claudeSettings = next.claude.claudeSettings || null;
-        setter = who;
+        setter = alone ? null : who;
+        provisional = alone;
         return [];
+      }
+      /* The first window after the engines were loaded with no window. */
+      if (provisional) {
+        provisional = false;
+        setter = null;
+        if (next.opencode) openCode = next.opencode.opencode || null;
       }
       const sets = maySet(setter, who);
       if (sets) { setter = who; if (w) w.left = null; } else if (w && w.left !== setter.build) {

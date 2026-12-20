@@ -170,8 +170,10 @@ async function askHost(method, { d = dirsOf(home()), version = '', log = () => {
 
 /*
  * options: { engines, log } as src/engines/index.js createBackend takes them; only the contexts of `hostEngines` go to
- * the host. Test seams: dirs (dirs.js dirs()), start() (in place of install.js and launch.js), makeClient(deps),
- * version, connectMs, reconnectMs, build, installed and loadedAt (this window's, handoff.js), notice(text) (the status bar line),
+ * the host. `folder()`, optional, gives the window's first folder, which each configure names (`folder`), so that the
+ * host keeps the window's settings for that folder (engines-config.js); onDidChangeFolders(fn), optional, has the window
+ * configure again when it changes. Test seams: dirs (dirs.js dirs()), start() (in place of install.js and launch.js),
+ * makeClient(deps), version, connectMs, reconnectMs, build, installed and loadedAt (this window's, handoff.js), notice(text) (the status bar line),
  * install() (in place of install.js, for the claim), launch({ main, d, log }) (in place of launch.js), behindCheckMs,
  * oldHostCheckMs, oldYieldCheckMs, oldYieldSettleMs, oldYieldDueMs, env (in place of process.env).
  */
@@ -265,7 +267,9 @@ function connectHost(options = {}) {
     if (ahead && handoff.noteBehind(d, { build, claimed: ahead.build, pid })) log(`the claimed build ${ahead.build} is newer than this window's, but its copy is gone; its windows are told to have this host hand over`);
   });
 
-  const configuration = () => ({ engines: pack(contexts), env: windowEnv(options.env || process.env) });
+  /* The window's first folder, '' for none. */
+  const firstFolder = () => { try { const f = typeof options.folder === 'function' ? options.folder() : ''; return typeof f === 'string' ? f : ''; } catch (_) { return ''; } };
+  const configuration = () => { const folder = firstFolder(); return { engines: pack(contexts), env: windowEnv(options.env || process.env), ...(folder ? { folder } : {}) }; };
   const make = options.makeClient || createClient;
   const client = make(relay ? {
     d, version, log,
@@ -434,6 +438,7 @@ function connectHost(options = {}) {
       try { subs.push(ctx[on](reconfigure)); } catch (_) { /* no settings */ }
     }
   }
+  if (typeof options.onDidChangeFolders === 'function') { try { subs.push(options.onDidChangeFolders(reconfigure)); } catch (_) { /* no folder events */ } }
 
   function fireSessions(e) { for (const fn of [...sessionListeners]) { try { fn(e); } catch (_) { /* the others still run */ } } }
 
