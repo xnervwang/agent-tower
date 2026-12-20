@@ -219,9 +219,10 @@ const PLAN = has('--plan');
 const WITHIN = flag('--within');
 const RERUNS = flag('--reruns', '10');
 /* --no-shots, or AGENT_TOWER_CHAT_UI_SHOTS=off: a run whose pictures nobody looks at, such as a full run that keeps
-   only its failures. shot() still waits its `settle`, clears VS Code's notice and puts a scrolled frame back, as the
-   checks after it may count on that, but takes no picture and writes no look.json. A failed check keeps its own
-   picture in <out>/failures either way. */
+   only its failures. shot() then does not wait its `settle`, which is for a picture's steady look, and takes no
+   picture and writes no look.json; it still clears VS Code's notice and puts a scrolled frame back. A step that needs
+   a state before its next action waits for that state itself. A failed check keeps its own picture in <out>/failures
+   either way. */
 const NO_SHOTS = has('--no-shots') || /^(off|0|false|no)$/i.test(process.env.AGENT_TOWER_CHAT_UI_SHOTS || '');
 /* A conversation corpus to use as the window's home folder (test/vscode/lib/corpus.js): --corpus <folder> or
    AGENT_TOWER_TEST_CORPUS. */
@@ -297,6 +298,7 @@ const shards = require('./lib/shards');
 const reruns = require('./lib/reruns');
 const stepGuard = require('./lib/step-guard');
 const shotPlace = require('./lib/shot-place');
+const { pickMenuItem } = require('./lib/menu-pick');
 const { stepLog } = require('./lib/step-log');
 const { KNOWN } = require('./lib/known');
 const palette = require('../../../chat/test/ui/palette');
@@ -878,11 +880,11 @@ async function main() {
   let previous = null;
   const logSince = stepLog({ page, call, logs: path.join(p.user, 'logs'), id: ID });
   /* A screenshot of the window and of one part of it, recorded in look.json with what was logged and shown since the
-     one before. `settle` is the wait before it, for a state that lasts only a moment; `on`, the page of another window
-     a step opened, to shoot that one. */
+     one before. `settle` is the wait before it, for a state that lasts only a moment, and is not waited in a run
+     without pictures (NO_SHOTS); `on`, the page of another window a step opened, to shoot that one. */
   const shot = async (name, { features, expect, unchanged = null, part = null, frame = null, note, settle = 600, on = null } = {}) => {
     const pg = on || page;
-    await sleep(settle);
+    if (!NO_SHOTS) await sleep(settle);
     if (!on) await clearAgentHostNotice().catch(() => {});
     /* The webview's frame put back where VS Code draws it, and the part cut out even where the element's own screenshot
        misses it (lib/shot-place.js); either one is said in the step's note. */
@@ -959,7 +961,7 @@ async function main() {
     const items = await tabMenu(label);
     if (!items.includes('Rename Conversation')) { await page.keyboard.press('Escape'); return { items, renamed: false }; }
     if (picture) await picture();
-    await page.locator('.monaco-menu .action-label', { hasText: 'Rename Conversation' }).first().click();
+    await pickMenuItem(page, page.locator('.monaco-menu .action-label', { hasText: 'Rename Conversation' }).first(), { what: 'Rename Conversation' });
     await page.waitForSelector('.quick-input-widget input', { state: 'visible', timeout: 10000 });
     await page.fill('.quick-input-widget input', title);
     await page.keyboard.press('Enter');
