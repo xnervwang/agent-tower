@@ -37,7 +37,7 @@ const CARD = `${P} #log > .permission:not(.settled)`;
 const HOLDS = `${P} #bottom.cc-holds-card`;
 const JUMP = `${HOLDS} #toBottom`;
 const OC_JUMP = 'body[data-agent="OpenCode"] #bottom.cc-holds-card #toBottom';
-const CX_JUMP = 'body[data-agent="Codex"] #bottom.cc-holds-card #toBottom';
+const CX_JUMP = 'body[data-look="codex"] #bottom.cc-holds-card #toBottom';
 
 test('the page loads the sheet after chat.css and the script among its scripts', () => {
   assert.ok(at('claude-card-gap.css') > at('chat.css'), 'the sheet after chat.css');
