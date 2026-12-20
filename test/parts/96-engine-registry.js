@@ -156,6 +156,10 @@ module.exports = async ({ eq, ok, bad, note, root, tmp }) => {
     eq(Object.fromEntries(ENGINES.map((d) => [d.id, [d.resumesWithoutWindow, d.midTurnMessage]])),
       { claude: [true, 'steer'], codex: [true, 'steer'], opencode: [true, 'queue'], antigravity: [false, 'steer'] },
       'with no window the host continues a conversation of Claude Code, Codex and OpenCode, and not yet one of Antigravity; Claude Code, Codex and Antigravity take a message into the turn that runs, OpenCode keeps it for the next');
+    fails((l) => { l[1].startsWithoutWindow = 1; }, 'nor whether the host starts a new conversation with no window as anything but true or false', /startsWithoutWindow of engine codex is not a boolean/);
+    fails((l) => { delete l[2].startsWithoutWindow; }, 'nor a description that does not say it', /engine opencode has no startsWithoutWindow/);
+    eq(Object.fromEntries(ENGINES.map((d) => [d.id, d.startsWithoutWindow])), { claude: true, codex: true, opencode: true, antigravity: false },
+      'with no window the host starts a new conversation of Claude Code, Codex and OpenCode, and not yet one of Antigravity');
     eq(Object.fromEntries(ENGINES.map((d) => [d.id, d.look])), Object.fromEntries(ENGINES.map((d) => [d.id, d.page === 'codex' ? 'codex' : 'panel'])),
       'Codex\'s page is drawn in its own look, the others in the Claude Code panel\'s, and an engine drawn on another\'s page in that page\'s look');
     eq([registry.defaultEngine().id, registry.engineOfRecord({}), registry.engineOfRecord({ engine: 'codex' }), registry.labelOf('nope'), registry.engineOfSource('nope'), registry.sourceIdOf('nope')],
