@@ -121,6 +121,19 @@ test("while a step runs the line says what it does, and while the model thinks, 
   assert.deepEqual([w.text, w.states, w.state], ['Ran 2 commands', [], 'error'], 'no count of failures follows');
 });
 
+test("while the model thinks between calls the line says its last thought's title, as Codex's panel does", () => {
+  const items = turn();
+  const lines = [...P.focusLines(items, hiddenOf(items)).entries()];
+  const [key, line] = lines[1];
+  const calls = line.ids.map((id) => items.find((it) => it.id === id));
+  assert.equal(CT.focusWords(key, calls, { thinking: true }).text, 'Running everything', 'the bold line of the run\'s last thought');
+  assert.equal(CT.focusWords(lines[0][0], lines[0][1].ids.map((id) => items.find((it) => it.id === id)), { thinking: true }).text, 'Planning the fix');
+  const plain = [{ id: 'u', kind: 'user', turn: 't' }, { id: 'a', kind: 'tool', turn: 't', name: 'shell', state: 'done' },
+    { id: 'k', kind: 'reasoning', turn: 't', text: 'No title in these words.' }];
+  CT.focusFold(plain, P.focusHidden(plain));
+  assert.equal(CT.focusWords('a', [plain[1]], { thinking: true }).text, 'Working', 'Working when the thought has no title');
+});
+
 test("a run of one step is that step's own words, as Codex's panel draws a row left with one step", () => {
   const input = (command, actions) => JSON.stringify({ command: `/bin/bash -lc '${command}'`, commandActions: actions });
   assert.equal(CT.focusWords('', [{ id: 'c', name: 'shell', state: 'done', input: input('npm test', [{ type: 'unknown', command: 'npm test' }]), actions: [{ type: 'unknown' }] }]).text, 'Ran npm test');

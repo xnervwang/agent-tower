@@ -904,21 +904,43 @@
      `hidden`. */
   function focusFold(items, hidden) {
     if (!(hidden instanceof Set)) return hidden;
+    focusTitles.clear();
     let run = null;
-    const end = () => { if (run && run.call) for (const id of run.thoughts) hidden.add(id); run = null; };
+    const end = () => {
+      if (run && run.call) {
+        for (const id of run.thoughts) hidden.add(id);
+        const title = run.last ? thoughtTitle(run.last.text) : '';
+        if (title) focusTitles.set(run.key, title);
+      }
+      run = null;
+    };
     for (const it of Array.isArray(items) ? items : []) {
       if (!it || it.hidden === true || it.quiet === true || it.quietTurn === true || it.kind === 'figures') continue;
       const thought = it.kind === 'reasoning' && !hidden.has(it.id);
       if (!thought && !hidden.has(it.id)) { end(); continue; }
       if (it.turn == null) continue;
-      if (!run || run.turn !== it.turn) { end(); run = { turn: it.turn, thoughts: [], call: false }; }
-      if (thought) run.thoughts.push(it.id);
+      if (!run || run.turn !== it.turn) { end(); run = { turn: it.turn, key: it.id, thoughts: [], call: false, last: null }; }
+      if (thought) { run.thoughts.push(it.id); run.last = it; }
       else if (it.kind === 'tool' && !it.subagent) run.call = true;
     }
     end();
     return hidden;
   }
 
+  /* The title of each run's last thought, by the run's key (the id of its first row, as chat.js focusLines keys it), as
+     focusFold last worked them out: what the row says while the model thinks between two calls. */
+  const focusTitles = new Map();
+  /* A thought's title as Codex's panel takes it for that row: the last markdown heading of its words, or a line that is
+     bold and nothing else; '' for none, or for one that says Thinking. */
+  function thoughtTitle(text) {
+    let title = '';
+    for (const line of String(text || '').split('\n')) {
+      const h = /^ {0,3}#{1,6}[ \t]+(.+?)[ \t#]*$/.exec(line);
+      const b = /^ {0,3}\*\*([^`*_~<>[\]\\&]+)\*\*[ \t]*$/.exec(line);
+      if (h || b) title = (h ? h[1] : b[1]).trim();
+    }
+    return /^thinking$/i.test(title) ? '' : title;
+  }
   /* What a call of a turn is in Codex's row of them: a command Codex read as reading, searching or listing files is
      an exploration ('read', 'search', 'list'), any other command a 'command', a file change an 'edit', a web search
      'web', a todo list's update nothing (Codex's panel has it outside the row), and any other call a 'tool'. */
@@ -1006,13 +1028,13 @@
   /*
    * A Focus view line's words on a Codex page, in the shape media/focus-view.js lineWords gives (rows() `wordsOf` takes
    * them in its place), as Codex's panel words its row of a turn's steps: while one of them runs, what it does (focusLive);
-   * while the model thinks between two of them, "Working"; once they are done, what they did, the first part
+   * while the model thinks between two of them, the title of the run's last thought, or "Working" without one (`key`,
+   * the run's key, as media/focus-view.js rows() `wordsOf` gives it, finds the title focusFold kept); once they are done, what they did, the first part
    * capitalised and the rest after commas in Codex's order ("Edited 2 files, read 5 files, ran 3 commands"), or
    * "Worked" when they did nothing it names; a run of one step, the step's own words (focusStep), as Codex's panel
    * draws a row left with one step as that step. No count of calls nor of failures follows, as none follows on Codex's
    * row. null for a call that waits for your answer, which keeps lineWords' words. `opts.goOn` the ids of the commands
-   * still running in the background, for the row's ring. `key`, the run's key, as media/focus-view.js rows() `wordsOf`
-   * gives it, is not needed here.
+   * still running in the background, for the row's ring.
    */
   function focusWords(key, calls, opts = {}) {
     const list = (Array.isArray(calls) ? calls : []).filter(Boolean);
@@ -1027,7 +1049,10 @@
       const live = focusLive(now, counts);
       return { ...base, live, words: null, state: 'running', goesOn: false, collapse: `Collapse ${live}`, text: live };
     }
-    if (opts.thinking === true && n) return { ...base, live: 'Working', words: null, state: 'running', goesOn: false, collapse: 'Collapse Working', text: 'Working' };
+    if (opts.thinking === true && n) {
+      const live = focusTitles.get(key) || 'Working';
+      return { ...base, live, words: null, state: 'running', goesOn: false, collapse: `Collapse ${live}`, text: live };
+    }
     const parts = FOCUS_PARTS.filter(([k]) => counts[k] > 0).map(([k, say], i) => say(counts[k])[i === 0 ? 1 : 0]);
     const step = n === 1 ? focusStep(list[0]) : '';
     const words = step ? [step] : parts.length ? parts : ['Worked'];

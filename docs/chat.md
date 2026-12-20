@@ -373,7 +373,7 @@ In **Focus view**, a single line takes the place of each run of hidden tool call
 
 On a Codex page, **Focus view** folds the steps between two replies into one line, as in the Codex panel. Thinking rows with text fold into that line along with the tool calls. A thinking row on its own stays visible.
 
-While a call runs, the line says `Reading <file>`, `Searching for <query>`, `Listing files`, `Editing files`, `Searching the web`, or the MCP call's own words. For commands, it says `Running command` or gives the number of commands so far, such as `Running 3 commands`. It says `Working` while Codex thinks between calls and `Waiting for permission…` when a call needs approval.
+While a call runs, the line says `Reading <file>`, `Searching for <query>`, `Listing files`, `Editing files`, `Searching the web`, or the MCP call's own words. For commands, it says `Running command` or gives the number of commands so far, such as `Running 3 commands`. While Codex thinks between calls, it shows the title of Codex's latest thinking, or `Working` if there is none, and it says `Waiting for permission…` when a call needs approval.
 
 A single finished step shows its own details, such as `Ran npm test`, `Read src/refunds.js` or `Edited csv.js`. For several steps, the line lists tool calls, edits, reads, file searches, file listings, commands and web searches, in that order. The first part starts with a capital letter and commas separate the parts, as in `Edited 2 files, read 2 files, ran 3 commands, searched the web`. Reading the same file twice counts as one read file; editing it twice counts as one edited file. If none of the steps has a matching description, the line says `Worked`. No call or failure count follows the summary.
 
