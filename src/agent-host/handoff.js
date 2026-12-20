@@ -54,12 +54,12 @@ const BEHIND_FORMAT = 1;
 /* What a host of this build takes on from the host that hands over to it: the engines whose programs it adopts, each
    left running by the earlier host's suspend(), and the format of carried.json it reads (carried.js). Every engine that
    runs in the host (remote.js HOST_ENGINES) is one. */
-const TAKES = Object.freeze({ programs: Object.freeze(['claude', 'codex', 'opencode']), carried: carried.FORMAT });
+const TAKES = Object.freeze({ programs: Object.freeze(['claude', 'codex', 'opencode', 'antigravity']), carried: carried.FORMAT });
 /* For a copy whose manifest says nothing of what its host takes on, a build from before TAKES: the engines whose
-   programs its host adopts only where the copy has the file named here (Codex's checkpoint, which its adopt() reads).
-   Claude Code's and OpenCode's are adopted by the host of every released build. Its host reads carried.json, of format
-   1, where the copy has carried.js. */
-const PROGRAMS_BY_FILE = Object.freeze({ codex: 'src/engines/codex/checkpoint.js' });
+   programs its host adopts only where the copy has the file named here (Codex's checkpoint, which its adopt() reads;
+   the Antigravity engine, which no build from before TAKES has). Claude Code's and OpenCode's are adopted by the host
+   of every released build. Its host reads carried.json, of format 1, where the copy has carried.js. */
+const PROGRAMS_BY_FILE = Object.freeze({ codex: 'src/engines/codex/checkpoint.js', antigravity: 'src/engines/antigravity/index.js' });
 const CARRIED_FILE = 'src/agent-host/carried.js';
 
 function createHandoff({ quiet, leave, log = () => {}, now = Date.now }) {
