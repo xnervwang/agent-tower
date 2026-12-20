@@ -110,7 +110,7 @@ Use **Clear** to untick every conversation on the list. With both switches off, 
 
 A list holds up to 100 conversations. When you tick a row on a full list, the panel makes room by unticking the least recently active conversation among those that aren't in use.
 
-A conversation is in use while it's open, at work, waiting for you, asking you a question in its plan or running background work of its own. It also counts as in use for an hour after you add it to the list. A Codex or OpenCode conversation counts as in use even when it isn't open, so only Claude Code conversations can give up their place on a full list.
+A conversation is in use while it's open, at work, waiting for you, asking you a question in its plan or running background work of its own. It also counts as in use for an hour after you add it to the list. A Codex, Antigravity or OpenCode conversation counts as in use even when it isn't open, so only Claude Code conversations can give up their place on a full list.
 
 When all 100 conversations are in use, the row stays unticked and you'll see `Not ticked: <reason>.` A line under the heading reads `This list is full at 100 conversations, all of them in use; untick one first.`
 
@@ -212,7 +212,7 @@ When the conversation's agent does not offer the model, the supervisor's `Not do
 
 ## Supervisors in the background
 
-`agentTower.chat.runInBackground` is on by default. It runs the Claude Code, Codex and OpenCode conversations you open in Agent Tower's own chat pages in its background process. See [Conversations in the background](background.md).
+`agentTower.chat.runInBackground` is on by default. It runs the Claude Code, Codex, Antigravity and OpenCode conversations you open in Agent Tower's own chat pages in its background process. See [Conversations in the background](background.md).
 
 With `agentTower.chat.runInBackground` on, the background process takes over supervisor requests, notices and messages between conversations only if all the conversations Agent Tower lists on this machine are in Agent Tower's own chat pages. The background process and the VS Code windows never handle them at the same time.
 
@@ -249,7 +249,7 @@ When a supervisor answers Agent Tower's notices with only a dash or `[[quiet]]`,
 
 If a notice's delivery is uncertain, for example because the supervisor moved between a window and the background process while it was sent, Agent Tower counts it as sent and doesn't send it again. A window and the background process share a record of what each supervisor was told, so neither repeats a notice when it takes over from the other.
 
-When a conversation starts waiting for you, only its lead gets a notice saying what it needs. For Claude Code, the notice quotes the tool and its command, file or address, or the question it asked, up to 200 characters. For Codex or OpenCode, the notice says only you can answer in the conversation's window and a supervisor's message won't reach it while it waits.
+When a conversation starts waiting for you, only its lead gets a notice saying what it needs. For Claude Code, the notice quotes the tool and its command, file or address, or the question it asked, up to 200 characters. For Codex, Antigravity or OpenCode, the notice says only you can answer in the conversation's window and a supervisor's message won't reach it while it waits.
 
 Only the lead gets notices about questions for you in the conversation's plan. Agent Tower notifies the lead of each plan question it hasn't reported to that lead yet and sends another notice when a question it reported leaves the plan. A question sent to one supervisor isn't sent to another while the first supervisor leads the conversation. A notice sent to an observer for another reason also lists what Agent Tower has already reported to the lead: plan questions for you, and waits for your approval or answer.
 
@@ -289,7 +289,7 @@ You need Python 3.7 or later on the machine where the agent runs. Agent Tower's 
 
 When VS Code windows handle requests, each window acts only for the supervisors it shows. When no window shows a supervisor, it gets no notices and nothing handles its requests. In this mode, a supervisor can start a conversation only in the window that shows the supervisor, in that window's first folder.
 
-With all VS Code windows closed, a supervisor's list still shows what a Claude Code conversation is doing while its `claude` process runs. You can see activity for Codex and OpenCode conversations on the list only if Agent Tower's background process has them open. Other Codex and OpenCode conversations appear idle.
+With all VS Code windows closed, a supervisor's list still shows what a Claude Code conversation is doing while its `claude` process runs. You can see activity for Codex, Antigravity and OpenCode conversations on the list only if Agent Tower's background process has them open. Other Codex, Antigravity and OpenCode conversations appear idle.
 
 With all windows closed, a conversation can't rename itself. Its rename tool replies `Not renamed: <reason>. The title changes only through a VS Code window that shows <agent> conversations.`
 

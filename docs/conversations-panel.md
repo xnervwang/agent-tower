@@ -10,7 +10,7 @@ When conversations need you, the **Conversations** tab shows a badge with the sa
 
 ### Which conversations it lists
 
-You'll see conversations whose working folder is one of your workspace folders or is inside one. These include Agent Tower's Claude Code, Codex and OpenCode conversations and conversations that other extensions add.
+You'll see conversations whose working folder is one of your workspace folders or is inside one. These include Agent Tower's Claude Code, Codex, Antigravity and OpenCode conversations and conversations that other extensions add.
 
 The view lists all running conversations in those folders. It also lists stopped conversations if their plan file was written in the last 7 days and the plan still has [open rows](work-plan.md#rows-and-states): rows in the `discussing`, `todo`, `doing`, `waiting` or `parked` state.
 
@@ -107,7 +107,7 @@ If a window lists the conversation but doesn't respond, the status reads `the VS
 
 ## A supervisor's suggested answer
 
-A Claude Code [supervisor conversation](supervisor.md#ask-a-supervisor-to-act) can suggest answers for conversations it leads in Claude Code, Codex or OpenCode. The suggestion fills the answer box. When a suggestion arrives, **Answer** switches to the question it answers. Above the box, you'll see `Suggested by supervisor "<title>".` until you edit the text.
+A Claude Code or Antigravity [supervisor conversation](supervisor.md#ask-a-supervisor-to-act) can suggest answers for conversations it leads in Claude Code, Codex, Antigravity or OpenCode. The suggestion fills the answer box. When a suggestion arrives, **Answer** switches to the question it answers. Above the box, you'll see `Suggested by supervisor "<title>".` until you edit the text.
 
 A newer suggestion replaces one you haven't changed, but any text you type stays in the box. Once you clear a suggestion, later suggestions leave the box empty.
 

@@ -1,10 +1,10 @@
 # Scheduled tasks
 
-Use a scheduled task to send a prompt you write to one of your existing Claude Code, Codex or OpenCode conversations. You can send it once, every hour, every day, on weekdays, every week or at times you set with a cron line. The prompt arrives as a message, and the agent answers it. Your account has one task list for all your projects on the machine, and each task remembers its conversation and folder. A task can also start a new conversation each time it runs: see [Tasks that start a new conversation](#tasks-that-start-a-new-conversation).
+Use a scheduled task to send a prompt you write to one of your existing Claude Code, Codex, Antigravity or OpenCode conversations. You can send it once, every hour, every day, on weekdays, every week or at times you set with a cron line. The prompt arrives as a message, and the agent answers it. Your account has one task list for all your projects on the machine, and each task remembers its conversation and folder. A task can also start a new conversation each time it runs: see [Tasks that start a new conversation](#tasks-that-start-a-new-conversation).
 
 Choose **New Task** in the **Scheduled tasks** tab of VS Code's bottom panel (see [Where scheduled tasks appear](#where-scheduled-tasks-appear)). Pick the conversation, write your prompt and set **When** and the time zone. Check the times under **Next runs**, then choose **Create**. For details, see [Make a task](#make-a-task).
 
-Agent Tower's background host runs your tasks (see [Conversations in the background](background.md)). If you turn on **Run while VS Code is closed** for a task and give permission, the host can run it with no VS Code window open (see [Run tasks while VS Code is closed](#run-tasks-while-vs-code-is-closed)). If the conversation is busy or cannot take the prompt, the run waits, is skipped or fails (see [When a task runs](#when-a-task-runs)). If the host is not running at the scheduled time, that time is missed and can be caught up later (see [Missed times](#missed-times)).
+Agent Tower's background host runs your tasks (see [Conversations in the background](background.md)). If you turn on **Run while VS Code is closed** for a task and give permission, the host can run it with no VS Code window open (see [Run tasks while VS Code is closed](#run-tasks-while-vs-code-is-closed)). An Antigravity conversation's tasks run only while VS Code is open. If the conversation is busy or cannot take the prompt, the run waits, is skipped or fails (see [When a task runs](#when-a-task-runs)). If the host is not running at the scheduled time, that time is missed and can be caught up later (see [Missed times](#missed-times)).
 
 ## Where scheduled tasks appear
 
@@ -28,7 +28,7 @@ Choose **New Task** at the top of the **Scheduled tasks** view, or run **Agent T
 
 Enter a **Name** of up to 100 characters. The name is required and appears in the task list and in the first line of each scheduled message.
 
-Under **Conversation**, choose where to send the prompt. The form starts with the conversation you have in front of you. It lists this machine's Claude Code, Codex and OpenCode conversations from the **Conversations** list and your other VS Code windows, grouped by folder. This window's folders come first and are marked "(this window)"; the list excludes archived and temporary conversations, subagents and background sessions. To have each run start a conversation of its own instead, choose **Start a new conversation** at the end of the list: see [Tasks that start a new conversation](#tasks-that-start-a-new-conversation).
+Under **Conversation**, choose where to send the prompt. The form starts with the conversation you have in front of you. It lists this machine's Claude Code, Codex, Antigravity and OpenCode conversations from the **Conversations** list and your other VS Code windows, grouped by folder. This window's folders come first and are marked "(this window)"; the list excludes archived and temporary conversations, subagents and background sessions. To have each run start a conversation of its own instead, choose **Start a new conversation** at the end of the list: see [Tasks that start a new conversation](#tasks-that-start-a-new-conversation).
 
 Enter the **Prompt** to send on each run. This field is required and accepts up to 20,000 characters. Write the prompt so it makes sense on its own: say what to do, where to do it and what to report.
 
@@ -70,18 +70,18 @@ Turn on the user setting `agentTower.chat.scheduledNewConversations` (default: `
 In the **New Scheduled Task** form, open the **Conversation** list. Choose **Start a new conversation** under **Each time** at the end of the list. The form replaces the conversation's fields with these fields for the new conversation:
 
 - **Folder**: Choose the folder the new conversation will work in. This window's folders come first, marked `(this window)`, followed by folders VS Code trusts in other windows on this machine. Each window records whether its folders are trusted while scheduled tasks are on.
-- **Agent**: Choose Claude Code, Codex or OpenCode.
+- **Agent**: Choose Claude Code, Codex, Antigravity or OpenCode.
 - **Model**, **Effort** and **Mode**: Leave any of these boxes empty to use the agent's default for that field in a new conversation. Each empty box says `The agent's default`. For **Mode**, use the value shown in the box's suggestions, such as `acceptEdits` for Claude Code or `ask` for Codex; menu labels such as **Edit automatically** aren't valid values.
 
 When you choose an agent, **Model** suggests that agent's models. If the background host has a conversation open with that agent, **Effort** and **Mode** suggest the values that conversation offers. You can type any value in these three boxes. If the new conversation doesn't offer the effort or mode you typed, the run fails with `the new conversation does not offer the effort or mode the task names`.
 
-Set the name, prompt, **When**, time zone and two run options as described in [Make a task](#make-a-task). **Run while VS Code is closed** is on by default for all three agents because the background host can start a conversation with any of them when no VS Code window is open.
+Set the name, prompt, **When**, time zone and two run options as described in [Make a task](#make-a-task). **Run while VS Code is closed** is on by default for Claude Code, Codex and OpenCode because the background host can start a conversation with any of them when no VS Code window is open. For Antigravity, the option is off and greyed out, and the form says `Antigravity cannot start a conversation while no VS Code window is open, so this task runs only while VS Code is open.`
 
 You can save the task only if VS Code trusts the folder you chose. Otherwise, the form shows `Not saved: its folder is not trusted` followed by the folder.
 
 ### A mode that runs every tool without asking
 
-In the **Mode** box, `(runs every tool without asking)` follows each suggestion that lets the agent run every tool without asking you first. These include Claude Code's **Bypass permissions** (`bypassPermissions`), Codex's **Full access** (`full-access`), and any OpenCode mode while `agentTower.chat.opencode.askPermissions` is off.
+In the **Mode** box, `(runs every tool without asking)` follows each suggestion that lets the agent run every tool without asking you first. These include Claude Code's **Bypass permissions** (`bypassPermissions`), Codex's **Full access** (`full-access`), any OpenCode mode while `agentTower.chat.opencode.askPermissions` is off, and any Antigravity mode while the first channel of `agentTower.chat.antigravity.channels` passes `--dangerously-skip-permissions` in its `args`.
 
 If you choose **Create** or **Save** for a task whose new conversations would run this way, Agent Tower opens a dialog titled `"<name>" runs its conversations without asking`. It says: `Its new conversations run every tool without asking: with nobody watching, the agent runs commands, edits files and reaches the network as it sees fit, as soon as the task runs. Make the task only if that is what you want.`
 
@@ -213,7 +213,7 @@ When you resume a one-time task, it gets its scheduled time back. If that time i
 
 Your prompt starts on the second line of the message. The first line tells the agent where the message came from: `[Scheduled task "<name>": sent by its schedule, not by the user, and not an answer to anything waiting for one.]` Agent Tower removes quotes, brackets and line breaks from the task name and limits it to 80 characters.
 
-On a Codex or OpenCode chat page, the message folds to one line showing **Scheduled task** and the first words of your prompt. If your VS Code display language is Chinese, the label is **定时任务**. Hover over the line to see `Sent by the scheduled task "<name>", not by you`, or click it to read the whole message. On a Claude Code chat page, the message stays in its box under the heading `Scheduled task "<name>"`.
+On a Codex, Antigravity or OpenCode chat page, the message folds to one line showing **Scheduled task** and the first words of your prompt. If your VS Code display language is Chinese, the label is **定时任务**. Hover over the line to see `Sent by the scheduled task "<name>", not by you`, or click it to read the whole message. On a Claude Code chat page, the message stays in its box under the heading `Scheduled task "<name>"`.
 
 The turn the message starts does not count as yours. When it ends, you hear no chime and get no notification for the reply (see [Which turns count as yours](notifications.md#which-turns-count-as-yours)). The **Conversations** list still uses the time you last wrote.
 
@@ -225,7 +225,7 @@ If one of your active tasks will wake the conversation, its lead supervisor does
 
 If you ask the model to check something again tomorrow morning, it can ask Agent Tower to schedule a prompt for the same conversation. The task waits for your approval before it can run.
 
-The model has these tools by default. It has them while scheduled tasks are on and your token mode is **All features**, the default, or **Custom** with `agentTower.chat.scheduleTools` on. See [Token costs](token-costs.md#what-each-feature-adds). Claude Code uses the `schedules` skill. Codex and OpenCode use `schedule_create`, `schedule_list`, `schedule_update` and `schedule_delete`.
+The model has these tools by default. It has them while scheduled tasks are on and your token mode is **All features**, the default, or **Custom** with `agentTower.chat.scheduleTools` on. See [Token costs](token-costs.md#what-each-feature-adds). Claude Code uses the `schedules` skill. Codex and OpenCode use `schedule_create`, `schedule_list`, `schedule_update` and `schedule_delete`. An Antigravity conversation has none of these tools, so its model can't ask for a task.
 
 In Claude Code and Codex, start a new conversation if you turned on the tools after your conversation started. Only a conversation that Agent Tower's background host runs can ask for a task. Agent Tower checks that the request came from that conversation's own tool call and refuses requests from elsewhere, including `claude` in a terminal.
 

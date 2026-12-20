@@ -1,6 +1,6 @@
 # Plan bar
 
-In Agent Tower's Claude Code, Codex and OpenCode chats, you can check your conversation's [work plan](work-plan.md#rows-and-states) just above the message box. The plan bar shows how many rows are in each state, how many questions need your answer and who [supervises](supervisor.md) the conversation.
+In Agent Tower's Claude Code, Codex, Antigravity and OpenCode chats, you can check your conversation's [work plan](work-plan.md#rows-and-states) just above the message box. The plan bar shows how many rows are in each state, how many questions need your answer and who [supervises](supervisor.md) the conversation.
 
 ![The plan bar above the message box of a Claude Code conversation, with 11 rows being discussed, 5 to do and 4 questions to decide](../images/shots/plan-bar.png)
 
@@ -104,7 +104,7 @@ Turn off `agentTower.chat.planBar` to hide the bar. The change applies at once w
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `agentTower.chat.planBar` | `true` | Shows the bar above the message box of Claude Code, Codex and OpenCode conversations |
+| `agentTower.chat.planBar` | `true` | Shows the bar above the message box of Claude Code, Codex, Antigravity and OpenCode conversations |
 | `agentTower.chat.supervisorBadgeLanguage` | `auto` | The language of the supervisor label, `to decide` and the waiting lines: `auto` (VS Code's display language), `chinese` or `english` (see [Limits](#limits)) |
 
 ## Limits
