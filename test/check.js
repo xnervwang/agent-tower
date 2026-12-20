@@ -162,6 +162,7 @@ async function runHere(names, { whole, record }) {
   const h = harness();
   const realBefore = whole ? realHome.snapshot() : null;
   const times = {};
+  const sourceIds = path.join(process.env.AGENT_WORK_PLAN_HOME, 'source-ids.json');
   for (const name of names) {
     console.log(`\n── ${name}`);
     const t0 = process.hrtime.bigint();
@@ -169,6 +170,12 @@ async function runHere(names, { whole, record }) {
       await require(path.join(dir, `${name}.js`))(h.api);
     } catch (e) {
       h.api.bad(`${name}.js threw: ${e && e.stack || e}`);
+    }
+    /* The chat pages write OpenCode's id to source-ids.json in the shared folder as they activate
+       (chat/src/host/source-id.js); left there, it changes the id every part after this one reads. */
+    if (fs.existsSync(sourceIds)) {
+      h.api.bad(`${name}.js left source-ids.json in the run's shared folder, which changes OpenCode's id for the parts after it`);
+      fs.rmSync(sourceIds, { force: true });
     }
     times[name] = Number(process.hrtime.bigint() - t0) / 1e9;
   }
