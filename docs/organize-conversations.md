@@ -96,7 +96,7 @@ To start a conversation in a group, right-click its header, choose **New Convers
 
 Use **Rename Group** in the header's menu to change the name. **Move Up** and **Move Down** move the group up or down the list.
 
-Choose **Archive Conversations** from the header's menu to archive the conversations currently visible in that group without confirmation. While you search, choose **Archive Matching Conversations** to archive only the search results in that group. **Delete Group** removes the group without confirmation and moves its conversations to **Ungrouped**.
+Choose **Archive Conversations** from the header's menu to archive the conversations currently visible in that group without confirmation. While you search, choose **Archive Matching Conversations** to archive only the search results in that group. **Delete Group** removes the group and moves its conversations to **Ungrouped**. If the group has conversations, you confirm first; an empty group is removed at once.
 
 ### Add a conversation from its chat page
 

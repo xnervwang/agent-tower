@@ -1678,7 +1678,21 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       case 'renameGroup': return 'rename';
       case 'moveGroupUp': if (at > 0) store.moveGroup(groupId, order[at - 1].id); break;
       case 'moveGroupDown': if (at >= 0 && at < order.length - 1) store.moveGroup(groupId, order[at + 2] ? order[at + 2].id : null); break;
-      case 'deleteGroup': store.deleteGroup(groupId); break;
+      case 'deleteGroup': {
+        /* A group that holds conversations goes once the user confirms, in a modal like Delete...'s; its
+           conversations move to Ungrouped. An empty one goes at once. */
+        const inside = [...rows.values()].filter((r) => !r.hidden && !r.archived && r.group === groupId).length;
+        if (inside && at >= 0) {
+          let pick;
+          try {
+            pick = await vscode.window.showWarningMessage(`Delete group ${quoted({ title: order[at].name })}?`, { modal: true,
+              detail: `Only the group is deleted. ${inside === 1 ? 'Its conversation moves' : `Its ${inside} conversations move`} to Ungrouped.` }, 'Delete');
+          } catch (_) { pick = undefined; }
+          if (pick !== 'Delete') return 'cancelled';
+        }
+        store.deleteGroup(groupId);
+        break;
+      }
       case 'newInGroup': return create(pick || newAgent(), lastNew().where, groupId);
       default: return 'nothing';
     }
