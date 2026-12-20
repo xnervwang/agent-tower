@@ -17,10 +17,10 @@
  * letter white; or not: a rounded frame with the letter in that colour. A chat tab is open, so its icon is always the
  * filled one; the rows of conversations not started, the New bar and the icons of restored tabs not shown yet draw the
  * frame. A dot at the top right says what it does, the same dots for every agent (DOTS): green while a turn or only its
- * background work runs, red while it waits for the user, none otherwise. With the dot the square and its letter are
- * drawn smaller, in the box's lower left, and the dot sits on the square's top right corner in a black ring that parts
- * it from the square and from the background in either theme, out of reach of the letter. A reply nobody has read is
- * not marked on the icon: the window puts an envelope after the tab's title (src/shared/title-marks.js). File names carry a hash of the drawing: VS Code keeps an image it has loaded
+ * background work runs, red while it waits for the user, none otherwise. The square is the same size with a dot or
+ * without; the dot sits inside the icon on the square's top right corner, in a black ring that parts it from the
+ * square and from the background in either theme, and the letter moves a little down and left, not smaller, out of its
+ * way. A reply nobody has read is not marked on the icon: the window puts an envelope after the tab's title (src/shared/title-marks.js). File names carry a hash of the drawing: VS Code keeps an image it has loaded
  * for as long as its URL stays the same, so a new drawing, such as one from a changed icon.svg, is a new file.
  */
 const crypto = require('crypto');
@@ -74,12 +74,12 @@ const LETTERS = Object.freeze({
 const TAB_SQUARE = Object.freeze({ x: 1, y: 1, size: 22, r: 5 });
 const TAB_LETTER = Object.freeze({ colour: '#FFFFFF', width: 3.4 });
 const TAB_FRAME = Object.freeze({ width: 2.2, light: Object.freeze({ codex: 2.8 }), dark: Object.freeze({}) });
-/* An icon with a dot draws its square and letter at five sixths of their size, the letter's middle moved from (12, 12.5)
-   to (10, 14): the square then spans about (0.8, 4.4) to (19.2, 22.8). */
-const TAB_SMALL = 'translate(0 3.5833) scale(0.8333)';
-/* The dot on the small square's top right corner: its centre and the middle of its black ring, `r` from the centre and
-   `edge` wide, in the 24-unit box: its colour 5px across at 16px in a ring 1px wide, reaching 5.4 from its centre. */
-const TAB_DOT = Object.freeze({ cx: 19.2, cy: 4.8, r: 4.6, edge: 1.6, edgeColour: '#000000' });
+/* With a dot, the letter moves this far left and down, out of the dot's way, in the 24-unit box: 0.8px each at 16px. */
+const TAB_SHIFT = 'translate(-1.25 1.2)';
+/* The dot on the square's top right corner: its centre and the middle of its black ring, `r` from the centre and `edge`
+   wide, in the 24-unit box: its colour 4.5px across at 16px in a ring 0.8px wide, reaching 4.6 from its centre, a tenth
+   short of the icon's top and right edges, and a third of a unit short of the moved letter's strokes. */
+const TAB_DOT = Object.freeze({ cx: 19.3, cy: 4.7, r: 4, edge: 1.2, edgeColour: '#000000' });
 
 /* Agent Tower's icon, for the chat pages' folder `extensionPath`, which is chat/ in the package. */
 const towerIconFile = (extensionPath) => path.join(extensionPath, '..', 'images', 'icon.svg');
@@ -141,17 +141,18 @@ function towerBlocks(extensionPath) {
 }
 
 /* A letter icon in `fill`, a frame's line `frame` wide: with `solid`, the filled square with `letter` (LETTERS) on it in
-   white, and otherwise a frame with the letter in `fill`; with a `dot` colour, both drawn small (TAB_SMALL) and the dot
-   in its black ring on the square's top right corner. */
+   white, and otherwise a frame with the letter in `fill`; with a `dot` colour, the dot in its black ring on the
+   square's top right corner and the letter moved out of its way (TAB_SHIFT). */
 function tabDrawing(fill, letter, solid, frame = TAB_FRAME.width, dot = '') {
   const { x, y, size, r: corner } = TAB_SQUARE;
   const square = solid ? `<rect x="${x}" y="${y}" width="${size}" height="${size}" rx="${corner}" fill="${fill}"/>`
     : `<rect x="${x + frame / 2}" y="${y + frame / 2}" width="${size - frame}" height="${size - frame}" rx="${corner - frame / 2}" fill="none" stroke="${fill}" stroke-width="${frame}"/>`;
-  const figure = square + `<path d="${LETTERS[letter]}" fill="none" stroke="${solid ? TAB_LETTER.colour : fill}" stroke-width="${TAB_LETTER.width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const moved = dot ? ` transform="${TAB_SHIFT}"` : '';
+  const figure = square + `<path d="${LETTERS[letter]}" fill="none" stroke="${solid ? TAB_LETTER.colour : fill}" stroke-width="${TAB_LETTER.width}" stroke-linecap="round" stroke-linejoin="round"${moved}/>`;
   const open = `<svg xmlns="http://www.w3.org/2000/svg" width="${BOX}" height="${BOX}" viewBox="0 0 ${BOX} ${BOX}">`;
   if (!dot) return `${open}${figure}</svg>`;
   const { cx, cy, r, edge, edgeColour } = TAB_DOT;
-  return `${open}<g transform="${TAB_SMALL}">${figure}</g><circle cx="${cx}" cy="${cy}" r="${r}" fill="${dot}" stroke="${edgeColour}" stroke-width="${edge}"/></svg>`;
+  return `${open}${figure}<circle cx="${cx}" cy="${cy}" r="${r}" fill="${dot}" stroke="${edgeColour}" stroke-width="${edge}"/></svg>`;
 }
 
 
@@ -223,4 +224,4 @@ function tabIconSets({ extensionPath, storageDir, uri }) {
   };
 }
 
-module.exports = { logoFiles, tabIcons, tabDrawings, tabIconSets, towerBlocks, blocksOf, THEMES, DOTS, TAB_STATES, CLOSED_STATES, ICON_STATES, TAB_LOOK, TAB_BLOCKS, LETTERS, TAB_SQUARE, TAB_LETTER, TAB_FRAME, TAB_SMALL, TAB_DOT };
+module.exports = { logoFiles, tabIcons, tabDrawings, tabIconSets, towerBlocks, blocksOf, THEMES, DOTS, TAB_STATES, CLOSED_STATES, ICON_STATES, TAB_LOOK, TAB_BLOCKS, LETTERS, TAB_SQUARE, TAB_LETTER, TAB_FRAME, TAB_SHIFT, TAB_DOT };
