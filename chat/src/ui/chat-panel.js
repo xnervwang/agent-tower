@@ -223,8 +223,8 @@ const { ROW_NUMBER } = require('../host/plan-bar');
 const noticeTime = require('../../../src/notice-time');
 /* What a click on a supervisor's name says when Agent Tower knows of no such conversation: on the words under a message
    it passed on, and on the plan bar's supervisor label. */
-const SUPERVISOR_UNKNOWN = "Agent Tower: the supervisor's conversation that sent this message is not among the conversations Agent Tower knows of.";
-const PLAN_BAR_SUPERVISOR_UNKNOWN = "Agent Tower: this conversation's supervisor is not among the conversations Agent Tower knows of.";
+const SUPERVISOR_UNKNOWN = "The supervisor's conversation that sent this message is not among the conversations Agent Tower knows of.";
+const PLAN_BAR_SUPERVISOR_UNKNOWN = "This conversation's supervisor is not among the conversations Agent Tower knows of.";
 const { createReview, changeAt } = require('./diff-review');
 const { createChangeBars } = require('./change-bars');
 const forkMarks = require('./fork-marks');

@@ -209,7 +209,7 @@ test("a click on the badge opens the supervisor's conversation, and an error say
     await settle(10);
     /* Said in an information box. */
     assert.deepEqual([lost.vscode.rec.infos, lost.vscode.rec.errors],
-      [["Agent Tower: the supervisor's conversation that sent this message is not among the conversations Agent Tower knows of."], []]);
+      [["The supervisor's conversation that sent this message is not among the conversations Agent Tower knows of."], []]);
   } finally { lost.chat.dispose(); }
 });
 
