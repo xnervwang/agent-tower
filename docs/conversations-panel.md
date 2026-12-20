@@ -1,6 +1,6 @@
 # Conversations panel
 
-The **Conversations** tab in VS Code's bottom panel has three views. The **Conversations** view lists the conversations in your workspace. For each conversation, it shows questions from its [work plan](work-plan.md) and the plan rows it's working on. In **Answer**, you can answer a question or see where a conversation stands. **Resources** lists the files, folders and worktrees the conversation in front registered. To open the tab, run **Agent Tower: Show Conversations** or click the list icon in the **Work plan** view's title bar.
+The **Conversations** tab in VS Code's bottom panel has four views. The **Conversations** view lists the conversations in your workspace. For each conversation, it shows questions from its [work plan](work-plan.md) and the plan rows it's working on. In **Answer**, you can answer a question or see where a conversation stands. **Resources** lists the files, folders and worktrees the conversation in front registered. **Scheduled tasks** lists the prompts set to go to your conversations at set times (see [Scheduled tasks](scheduled-tasks.md#use-the-scheduled-tasks-view)). To open the tab, run **Agent Tower: Show Conversations** or click the list icon in the **Work plan** view's title bar.
 
 ![The Conversations view with a conversation's questions, and the Answer view showing one of them](../images/shots/panel.png)
 
@@ -159,6 +159,7 @@ Once you trust the workspace, you can use **Answer** without reloading the windo
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `agentTower.conversationsView` | `true` | Shows the **Conversations**, **Answer** and **Resources** views. Off hides all three, and the status bar entry then [shows only while a conversation needs you](notifications.md#see-which-conversations-need-you) |
+| `agentTower.chat.scheduledTasks` | `true` | Shows the **Scheduled tasks** view, which `agentTower.conversationsView` does not hide: [Scheduled tasks](scheduled-tasks.md#where-scheduled-tasks-appear) |
 
 ## Limits
 

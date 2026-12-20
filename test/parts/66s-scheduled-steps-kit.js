@@ -10,11 +10,14 @@
  *
  * - every class, id and attribute the steps look for in the view's page and the form's is one that src/scheduled-tasks/
  *   view.js and form.js draw, over a list with a task in each state, each kind of box above it, and a form; those of the
- *   chat page's folded line are chat/media/line-msg.js's, and those of the session list's notes src/page/
+ *   chat page's folded line are chat/media/line-msg.js's, and those of the session list's page src/page/
  *   session-list-page.js's; VS Code's own (its notifications, dialogs, palette and panes) are left out; and
  *   scheduled-new takes its picture of the form scrolled back to its heading, with fields the form draws in sight;
+ * - the steps look for the view in the bottom panel's container package.json puts it in, and take its pictures there,
+ *   none of the side bar; tall() maximizes the panel for a picture and puts it back;
  * - windowFor() gives a step's window the stand-in crontab of the run's root, or none on a test machine's own crontab,
- *   and agentTower.chat.scheduledTasks on unless the step says otherwise;
+ *   and agentTower.chat.scheduledTasks on unless the step says otherwise, or leaves it out of the settings when the step
+ *   gives it as undefined, as scheduled-view does to read the default before it first turns the setting off;
  * - what storeOf().put() writes is what the conversation host's store (src/schedules/store.js) reads, with the host's
  *   modes, and runs() and drop() read and take away its records;
  * - problems(), on a stand-in of a page, says which words are cut, what reaches past the page's edge and which shown
@@ -74,7 +77,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const html = pages.join('\n');
     const classes = new Set([...html.matchAll(/\bclass="([^"]*)"/g)].flatMap((m) => m[1].split(/\s+/)).filter(Boolean));
     const lineMsg = fs.readFileSync(path.join(root, 'chat', 'media', 'line-msg.js'), 'utf8');
-    /* The session list's page, whose notes scheduled-view reads: its classes are written as el('div', 'sl-a sl-b'). */
+    /* The session list's page, for a step that reads it: its classes are written as el('div', 'sl-a sl-b'). */
     const slPage = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
     const drawn = (text, c) => text.includes(`'${c}`) || text.includes(` ${c}`);
 
@@ -97,7 +100,7 @@ module.exports = async ({ eq, tmp, root }) => {
         if (!(m[2] ? html.includes(`${m[1]}="${m[2]}"`) : html.includes(`${m[1]}="`))) missing.push(`${sel}: [${m[1]}${m[2] ? `=${m[2]}` : ''}]`);
       }
     }
-    eq(missing, [], 'every class, id and attribute the steps look for in the view\'s page, the form\'s, the folded line and the session list\'s notes is one that they draw');
+    eq(missing, [], 'every class, id and attribute the steps look for in the view\'s page, the form\'s, the folded line and the session list\'s page is one that they draw');
     eq(selectors.size > 30, true, `and the steps look for many of them (${selectors.size} selectors read)`);
 
     /* scheduled-new's picture of the form: the form brought back to its heading after the last fill, with fields the
@@ -122,6 +125,42 @@ module.exports = async ({ eq, tmp, root }) => {
     'a step\'s window has the stand-in crontab of the run\'s root, and the scheduled tasks on');
     eq([real.table, seen[1][1].env.AGENT_TOWER_AUTOSTART_TABLE, seen[1][1].settings['agentTower.chat.scheduledTasks']], ['', '', false],
       'one on the machine\'s own crontab has none, and a step may start with the setting off');
+    K.windowFor(t, 'sched-c', { settings: { 'agentTower.chat.scheduledTasks': undefined, 'agentTower.chat.runInBackground': true } });
+    eq([Object.keys(seen[2][1].settings), seen[2][1].settings['agentTower.chat.runInBackground']], [['agentTower.chat.runInBackground'], true],
+      'and a setting given as undefined is left out of the window\'s user settings, as for a user who never set it, the others kept');
+  }
+
+  /* ── Where the steps find the view ── */
+  {
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+    const kitText = fs.readFileSync(path.join(LIB, 'scheduled-kit.js'), 'utf8');
+    const container = Object.keys(pkg.contributes.views).find((c) => pkg.contributes.views[c].some((v) => v.id === K.VIEW));
+    eq([container, (pkg.contributes.viewsContainers.panel || []).some((c) => c.id === container),
+      new RegExp(`k\\.panes = \\(\\) => headers\\('${container}', PANEL\\)`).test(kitText), K.PANEL, K.PANE.startsWith(`${K.PANEL} `)],
+    ['agentTowerPanel', true, true, '#workbench\\.parts\\.panel', true],
+    'the steps look for the Scheduled tasks view in the container package.json puts it in, which is in the bottom panel, and take pictures of it there');
+    const steps = fs.readdirSync(LIB).filter((n) => /^scheduled-.*\.js$/.test(n) && n !== 'scheduled-kit.js');
+    const parts = steps.flatMap((n) => [...fs.readFileSync(path.join(LIB, n), 'utf8').matchAll(/\bshot\('([\w-]+)', \{[^}]*?\bpart: (\w+)/g)].map((m) => [m[1], m[2]]));
+    eq([parts.length >= 10, parts.filter(([, p]) => !['PANE', 'PANEL', 'EDITOR', 'NOTICES'].includes(p))], [true, []],
+      'and every picture a step takes is of the bottom panel, the view in it, the editor area or the notifications, none of the side bar');
+    /* The panel maximized for a picture, and put back after; one maximized already is left so. */
+    const fakeWindow = (max) => {
+      const w = { said: [], max };
+      w.call = async (body) => { w.said.push(body); if (/toggleMaximizedPanel/.test(body)) w.max = !w.max; return true; };
+      w.page = { evaluate: async () => w.max };
+      return w;
+    };
+    const ctx = { name: 'probe', until: async (fn) => fn(), sleep: async () => {}, check: () => true };
+    const a = fakeWindow(false);
+    const ka = K.kit(a, ctx, {});
+    const backA = await ka.tall();
+    const raised = [a.max, a.said.length];
+    await backA();
+    const b = fakeWindow(true);
+    const backB = await K.kit(b, ctx, {}).tall();
+    await backB();
+    eq([raised, a.max, a.said.length, b.max, b.said.length], [[true, 1], false, 2, true, 0],
+      'tall() maximizes the panel for a picture and its function puts it back, and leaves alone a panel the step had maximized');
   }
 
   /* ── storeOf ── */
@@ -231,6 +270,13 @@ module.exports = async ({ eq, tmp, root }) => {
       at('prof.start()') < at("shot('scheduled-view-00-no-host'") && at("shot('scheduled-view-00-no-host'") < at('blocked.release()'),
       at('blocked.release()') < at('k.conversation()'), /not checked|console\.log\(/.test(view)], [true, true, true, false],
     'scheduled-view keeps any host from starting before its window starts, reads the view with no host, takes the file away before a conversation starts one, and never only notes that it could not see the view with no host');
+    /* The default: its window never sets the switch, and it reads the view's place, the side bar and the commands so
+       before it first turns the switch off. */
+    const off = at('k.setting(SETTING, false)');
+    eq([/const SETTING = 'agentTower\.chat\.scheduledTasks';/.test(view), /windowFor\(T, 'sched-view', \{ settings: \{ \[SETTING\]: undefined \} \}\)/.test(view),
+      [at('k.panes()'), at('k.sidePanes()'), at("k.palette('Scheduled Task')"), at('store.enabled()')].every((i) => i > at('prof.start()') && i < off)],
+    [true, true, true],
+    'scheduled-view starts with agentTower.chat.scheduledTasks left out of its settings, and finds the view, the side bar without it, the commands and enabled.json before it turns the setting off');
   }
 
   /* ── ownWindow in run.js ── */

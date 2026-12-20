@@ -2,13 +2,15 @@
 
 Use a scheduled task to send a prompt you write to one of your existing Claude Code, Codex or OpenCode conversations. You can send it once, every hour, every day, on weekdays, every week or at times you set with a cron line. The prompt arrives as a message, and the agent answers it. Your account has one task list for all your projects on the machine, and each task remembers its conversation and folder. A task can also start a new conversation each time it runs: see [Tasks that start a new conversation](#tasks-that-start-a-new-conversation).
 
-[Turn on scheduled tasks](#turn-on-scheduled-tasks), then choose **New Task** in the **Scheduled tasks** view. Pick the conversation, write your prompt and set **When** and the time zone. Check the times under **Next runs**, then choose **Create**. For details, see [Make a task](#make-a-task).
+Choose **New Task** in the **Scheduled tasks** view, in the **Conversations** tab of VS Code's bottom panel (see [Where scheduled tasks appear](#where-scheduled-tasks-appear)). Pick the conversation, write your prompt and set **When** and the time zone. Check the times under **Next runs**, then choose **Create**. For details, see [Make a task](#make-a-task).
 
 Agent Tower's background host runs your tasks (see [Conversations in the background](background.md)). If you turn on **Run while VS Code is closed** for a task and give permission, the host can run it with no VS Code window open (see [Run tasks while VS Code is closed](#run-tasks-while-vs-code-is-closed)). If the conversation is busy or cannot take the prompt, the run waits, is skipped or fails (see [When a task runs](#when-a-task-runs)). If the host is not running at the scheduled time, that time is missed and can be caught up later (see [Missed times](#missed-times)).
 
-## Turn on scheduled tasks
+## Where scheduled tasks appear
 
-Turn on the user setting `agentTower.chat.scheduledTasks` (default: `false`). You'll see **Scheduled tasks** below the conversation list in the **Agent Tower - Conversations** sidebar. The Command Palette also gains three commands: **Agent Tower: New Scheduled Task**, **Agent Tower: Show Scheduled Tasks** and **Agent Tower: Pause All Scheduled Tasks**. Turning the setting off hides the view and all three commands.
+Scheduled tasks are on by default. The **Scheduled tasks** view is in the **Conversations** tab of VS Code's bottom panel, after **Resources**. If your VS Code display language is Simplified Chinese, the view is named **定时任务**. You can drag the view elsewhere, and VS Code keeps it where you put it. The Command Palette has three commands for scheduled tasks: **Agent Tower: New Scheduled Task**, **Agent Tower: Show Scheduled Tasks** and **Agent Tower: Pause All Scheduled Tasks**.
+
+To turn scheduled tasks off, turn off the user setting `agentTower.chat.scheduledTasks` (default: `true`). This hides the view and all three commands, and no task runs until you turn the setting on again.
 
 Only Agent Tower's background host runs tasks, so `agentTower.chat.runInBackground` must also be on. It's on by default. If something prevents tasks from running or keeps you from changing them, check the message at the top of the **Scheduled tasks** view.
 
@@ -223,7 +225,7 @@ If one of your active tasks will wake the conversation, its lead supervisor does
 
 If you ask the model to check something again tomorrow morning, it can ask Agent Tower to schedule a prompt for the same conversation. The task waits for your approval before it can run.
 
-Turn on scheduled tasks and either choose **All features** as your token mode or turn on `agentTower.chat.scheduleTools` in **Custom**. See [Token costs](token-costs.md#what-each-feature-adds). Claude Code uses the `schedules` skill. Codex and OpenCode use `schedule_create`, `schedule_list`, `schedule_update` and `schedule_delete`.
+The model has these tools by default. It has them while scheduled tasks are on and your token mode is **All features**, the default, or **Custom** with `agentTower.chat.scheduleTools` on. See [Token costs](token-costs.md#what-each-feature-adds). Claude Code uses the `schedules` skill. Codex and OpenCode use `schedule_create`, `schedule_list`, `schedule_update` and `schedule_delete`.
 
 In Claude Code and Codex, start a new conversation if you turned on the tools after your conversation started. Only a conversation that Agent Tower's background host runs can ask for a task. Agent Tower checks that the request came from that conversation's own tool call and refuses requests from elsewhere, including `claude` in a terminal.
 
@@ -333,9 +335,9 @@ Uninstalling the last copy of Agent Tower removes the entry (see [Uninstall](uni
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `agentTower.chat.scheduledTasks` | `false` | Shows the **Scheduled tasks** view and its commands, and lets tasks run: [Turn on scheduled tasks](#turn-on-scheduled-tasks) |
+| `agentTower.chat.scheduledTasks` | `true` | Shows the **Scheduled tasks** view and its commands, and lets tasks run: [Where scheduled tasks appear](#where-scheduled-tasks-appear) |
 | `agentTower.chat.scheduledNewConversations` | `false` | Lets a task start a new conversation each time it runs: [Tasks that start a new conversation](#tasks-that-start-a-new-conversation) |
-| `agentTower.chat.runInBackground` | `true` | Runs conversations in the background host, which alone runs the tasks: [Turn on scheduled tasks](#turn-on-scheduled-tasks) |
+| `agentTower.chat.runInBackground` | `true` | Runs conversations in the background host, which alone runs the tasks: [Where scheduled tasks appear](#where-scheduled-tasks-appear) |
 | `agentTower.chat.scheduleTools` | `true` | In the **Custom** token mode, gives models the tools that ask for a task: [Tasks a model asks for](#tasks-a-model-asks-for) |
 
 ## Commands

@@ -23,7 +23,6 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 - [Agent Tower - Conversations](docs/conversations.md): lists this workspace's Claude Code, Codex and OpenCode conversations and starts new ones from the **New** bar; its badge counts conversations waiting for you.
 - [Work plan](docs/work-plan.md#open-the-work-plan-view): the **Agent Tower** icon shows the plan of the conversation you last brought forward; its badge counts tasks still to do.
 - [Agent Tower Chat](docs/chat.md#open-a-conversation-in-the-sidebar): VS Code before 1.106 and Cursor put the chat sidebar here instead of in the secondary side bar.
-- [Scheduled tasks](docs/scheduled-tasks.md#use-the-scheduled-tasks-view): below the conversation list while `agentTower.chat.scheduledTasks` is on, the prompts set to go to your conversations at set times; its badge counts run results you have not seen.
 
 ### Secondary side bar
 
@@ -33,6 +32,7 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 
 - [Conversations](docs/conversations-panel.md#the-conversations-view): lists running conversations and stopped ones with unfinished plan rows, with each one's plan questions and the rows it is working on.
 - [Answer](docs/conversations-panel.md#answer-a-question): answer a question from a conversation's plan or read the conversation's brief on where it stands.
+- [Scheduled tasks](docs/scheduled-tasks.md#use-the-scheduled-tasks-view): in the **Conversations** tab after **Resources**, the prompts set to go to your conversations at set times; its badge counts run results you have not seen. Turn off `agentTower.chat.scheduledTasks` to hide it.
 - [Supervisor](docs/supervisor.md): assign conversations to a supervisor and see who manages each one.
 
 ### Status bar

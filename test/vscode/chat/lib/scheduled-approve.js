@@ -18,7 +18,7 @@
  */
 const crypto = require('crypto');
 const path = require('path');
-const { windowFor, storeOf, kit, SIDEBAR, ROOT } = require('./scheduled-kit');
+const { windowFor, storeOf, kit, PANE, ROOT } = require('./scheduled-kit');
 
 const NAME = 'scheduled-approve';
 const PROMPT = 'Look at the open pull requests.\nSay which wait for a review.';
@@ -61,12 +61,14 @@ async function run(t) {
       && x.acts.find((b) => b.act === 'run').disabled && x.acts.find((b) => b.act === 'pause').disabled && !x.next;
     check(waiting(k.row(listed, yes)) && waiting(k.row(listed, no)), `${NAME}: each waits for approval, with Approve… and Reject, Run now and Pause greyed out`,
       [k.row(listed, yes), k.row(listed, no)]);
+    const panelBack = await k.tall();
     await k.away();
     const rough = await k.look(f);
     check(rough.length === 0, `${NAME}: nothing of the two rows is cut off, overlaps or reaches past its edge`, rough);
-    await shot('scheduled-approve-00-pending', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: SIDEBAR,
-      expect: 'The side bar\'s SCHEDULED TASKS view: under "ws" (this window) the tasks "Nightly sweep" and "Review watch", each with its conversation, "Waiting for your '
+    await shot('scheduled-approve-00-pending', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANE,
+      expect: 'The SCHEDULED TASKS view in the bottom panel, maximized: under "ws" (this window) the tasks "Nightly sweep" and "Review watch", each with its conversation, "Waiting for your '
         + 'approval" in yellow, and on the line under it Approve… (filled) and Reject side by side. Nothing cut off or overlapping.' });
+    await panelBack();
 
     // A2. Approve.
     await k.act(f, yes, 'approve');

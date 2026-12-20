@@ -108,7 +108,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const panel = pkg.contributes.views.agentTowerPanel.map((x) => x.id);
   const inline = pkg.contributes.menus['view/item/context'].filter((m) => /view == agentTower\.resources/.test(m.when)).map((m) => [m.command, m.group]);
   eq([panel, nls['agentTower.resources.name'], zh['agentTower.resources.name'], inline],
-    [['agentTower.conversations', 'agentTower.answer', 'agentTower.resources'], 'Resources', '资源',
+    [['agentTower.conversations', 'agentTower.answer', 'agentTower.resources', 'agentTower.scheduledTasks'], 'Resources', '资源',
       [[V.REMOVE_NOW, 'inline@1'], [V.UNREGISTER, 'inline@2']]],
-    'the manifest puts it third in the Conversations panel, Resources or 资源, with the two buttons on each item');
+    'the manifest puts it third in the Conversations panel, before Scheduled tasks, Resources or 资源, with the two buttons on each item');
 };

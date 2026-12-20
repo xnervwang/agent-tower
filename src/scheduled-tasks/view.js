@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * The Scheduled tasks view, a webview in Agent Tower's activity bar container beside the session list, shown while
- * agentTower.chat.scheduledTasks is on. It lists the tasks the conversation host's scheduler keeps (every project's on
+ * The Scheduled tasks view, a webview in the Conversations panel's container after Resources, shown while
+ * agentTower.chat.scheduledTasks is on, as it is by default. It lists the tasks the conversation host's scheduler keeps (every project's on
  * this machine), grouped by the folder each runs in, the folders of this window first; under each task the conversation
  * it sends its prompt to, its next time in the task's own zone, and how its last run ended. Each task can be run now,
  * paused or resumed, edited and deleted; Pause All at the top pauses every one. A task that waits for the user's

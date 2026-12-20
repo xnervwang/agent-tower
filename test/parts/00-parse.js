@@ -51,13 +51,20 @@ module.exports = async ({ ok, bad, eq, root }) => {
   eq(pkg.contributes.viewsContainers.activitybar.map((c) => c.id), ['agentTowerSessions', 'agentTower', 'agentTowerChat'],
     'the session list\'s container comes first in the activity bar, above the Work plan\'s, and the sidebar chat\'s comes last');
   /* When a container holds one view, the side bar's title is "<container>: <view>", unless the two names are the same
-     and it shows the name once. The Scheduled tasks view beside the session list shows only while its setting is on,
-     so with the setting off the container holds the session list alone. */
+     and it shows the name once, as it does for the session list's container, which holds the session list alone. */
   eq([pkg.contributes.viewsContainers.activitybar[0].title, pkg.contributes.views.agentTowerSessions.map((v) => v.name), pkg.contributes.viewsContainers.panel[0].title],
-    ['Agent Tower - Conversations', ['Agent Tower - Conversations', 'Scheduled tasks'], 'Conversations'],
-    'the session list\'s container and its first view are both titled Agent Tower - Conversations, and the panel\'s container Conversations');
-  eq(pkg.contributes.views.agentTowerSessions.slice(1).map((v) => [v.id, v.when]), [['agentTower.scheduledTasks', '!agentTower.alone && config.agentTower.chat.scheduledTasks']],
-    'the view after it is Scheduled tasks, shown only while agentTower.chat.scheduledTasks is on');
+    ['Agent Tower - Conversations', ['Agent Tower - Conversations'], 'Conversations'],
+    'the session list\'s container and its one view are both titled Agent Tower - Conversations, and the panel\'s container Conversations');
+  /* The Scheduled tasks view is the last of the panel's Conversations container, after Resources, shown while its
+     setting is on, as it is unless the user turns it off. Where the user drags it, VS Code keeps. */
+  const nls = (file) => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
+  const panelViews = pkg.contributes.views.agentTowerPanel;
+  const scheduled = pkg.contributes.configuration.properties['agentTower.chat.scheduledTasks'] || {};
+  eq([panelViews.slice(-2).map((v) => v.id), panelViews.slice(-1).map((v) => [v.type, v.name, v.when]),
+    nls('package.nls.json')['agentTower.scheduledTasks.name'], nls('package.nls.zh-cn.json')['agentTower.scheduledTasks.name'], [scheduled.type, scheduled.default, scheduled.scope]],
+  [['agentTower.resources', 'agentTower.scheduledTasks'], [['webview', '%agentTower.scheduledTasks.name%', '!agentTower.alone && config.agentTower.chat.scheduledTasks']],
+    'Scheduled tasks', '定时任务', ['boolean', true, 'application']],
+  'the Conversations panel ends with Scheduled tasks, or 定时任务, after Resources, shown while agentTower.chat.scheduledTasks is on, which it is by default');
   /* The package carries extension.js, src/, chat/ and images/, and .vscodeignore leaves shared/ and chat/test/ out: a
      module of the extension that required a file elsewhere would load in the tests and fail once installed. */
   const walkJs = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walkJs(path.join(d, e.name)) : /\.js$/.test(e.name) ? [path.join(d, e.name)] : []));

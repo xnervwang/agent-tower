@@ -11,7 +11,9 @@
  *
  *   windowFor(t, name, opts)   that window's profile: { start(), logs(), home, base, env, user, folder }; the system's
  *                              entry that would start the host with VS Code closed goes to a stand-in crontab in a file
- *                              of the run's root (src/agent-host/autostart.js TABLE_FILE), unless opts.realEntry
+ *                              of the run's root (src/agent-host/autostart.js TABLE_FILE), unless opts.realEntry; its
+ *                              user settings have agentTower.chat.scheduledTasks on, then opts.settings over that, where
+ *                              a key given as undefined is left out, as for a user who never set it
  *   kit(w, t, prof)            the helpers bound to window `w` (its handles, as start() gives them) of profile `prof`
  *                              (windowFor) and the step's context `t` with the step's `name`; below
  *   quit(w, until)             VS Code of window `w` quit as the user quits it, for a step whose conversation host is to
@@ -26,12 +28,18 @@
  *
  * kit(w, t, prof) gives, with `w`'s call() and page:
  *   setting(key, value), exec(command, ...args)   as lib/window.js helpers()
- *   panes()            the titles of the views the Agent Tower - Conversations container shows in the side bar
+ *   panes()            the titles of the views the Conversations container shows in the bottom panel, in order, where
+ *                      the Scheduled tasks view is (package.json views.agentTowerPanel); hasPane() whether it is one
+ *   sidePanes()        the same for the Agent Tower - Conversations container in the side bar, the session list's
+ *   tall()             the bottom panel maximized, for a picture of the view that shows all of it, as the side bar
+ *                      showed it: VS Code's first height of the panel shows a few rows; resolves with a function that
+ *                      puts the panel back as it was
  *   palette(words)     the commands the command palette lists for `words`
  *   view()             shows the Scheduled tasks view (Show Scheduled Tasks) and finds its page's frame
  *   read(f)            what the view's page in frame `f` shows (readView below); until(f, test, ms) waits for a read
  *                      that passes `test`
- *   again(f)           has the view read the list again, by hiding it and showing it again; its new frame
+ *   again(f)           has the view read the list again, by hiding it (the bottom panel closed) and showing it again;
+ *                      its new frame
  *   act(f, id, act)    the button `act` of task `id`, the pointer over its row first, as a user reaches it
  *   toggle(f, id)      the task's arrow
  *   conversation()     a new OpenCode conversation with a turn of its own, listed in the session list, in a tab
@@ -52,6 +60,9 @@ const VIEW = 'agentTower.scheduledTasks';
 const COMMANDS = Object.freeze(['agentTower.newScheduledTask', 'agentTower.showScheduledTasks', 'agentTower.pauseAllScheduledTasks']);
 const TITLES = Object.freeze(['Agent Tower: New Scheduled Task', 'Agent Tower: Show Scheduled Tasks', 'Agent Tower: Pause All Scheduled Tasks']);
 const SIDEBAR = '#workbench\\.parts\\.sidebar';
+const PANEL = '#workbench\\.parts\\.panel';
+/* The Scheduled tasks view's pane in the bottom panel, its header with it, for a picture of the view alone. */
+const PANE = `${PANEL} .pane:has(> .pane-header[aria-label^="Scheduled tasks"])`;
 const EDITOR = '#workbench\\.parts\\.editor';
 const NOTICES = '.notifications-toasts';
 /* The view's page and the form's, told apart from the chat pages and the session list by what only they have. */
@@ -75,8 +86,9 @@ const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
    (AGENT_TOWER_TEST_MACHINE=1) for a home that is not the account's. */
 function windowFor(t, name, { realEntry = false, settings = {} } = {}) {
   const table = path.join(t.root, `crontab-${name}`);
-  return Object.assign(t.ownWindow(name, { settings: { 'agentTower.chat.scheduledTasks': true, ...settings },
-    env: { AGENT_TOWER_AUTOSTART_TABLE: realEntry ? '' : table } }), { table: realEntry ? '' : table });
+  const own = { 'agentTower.chat.scheduledTasks': true, ...settings };
+  for (const key of Object.keys(own)) if (own[key] === undefined) delete own[key];
+  return Object.assign(t.ownWindow(name, { settings: own, env: { AGENT_TOWER_AUTOSTART_TABLE: realEntry ? '' : table } }), { table: realEntry ? '' : table });
 }
 
 /* VS Code's Quit command in window `w`, as the user quits it, and its process waited for (60 s); then the DevTools
@@ -219,13 +231,27 @@ function kit(w, t, prof) {
   const { setting, exec } = helpers(call);
   const k = { setting, exec, page, call };
 
-  k.panes = async () => {
-    await exec('workbench.view.extension.agentTowerSessions');
+  const headers = async (container, part) => {
+    await exec(`workbench.view.extension.${container}`);
     await sleep(400);
     return page.evaluate((s) => [...document.querySelectorAll(`${s} .pane-header`)].filter((h) => h.offsetParent)
-      .map((h) => (h.querySelector('.title') || h).textContent.replace(/\s+/g, ' ').trim()), SIDEBAR).catch(() => []);
+      .map((h) => (h.querySelector('.title') || h).textContent.replace(/\s+/g, ' ').trim()), part).catch(() => []);
   };
+  k.panes = () => headers('agentTowerPanel', PANEL);
+  k.sidePanes = () => headers('agentTowerSessions', SIDEBAR);
   k.hasPane = async () => (await k.panes()).some((x) => /^scheduled tasks$/i.test(x));
+  /* As test/vscode/ui.js tells a maximized panel: the editor area is gone. */
+  const maximized = () => page.evaluate(() => { const e = document.getElementById('workbench.parts.editor'); return !e || e.offsetHeight < 40; }).catch(() => false);
+  k.tall = async () => {
+    if (await maximized()) return async () => {};
+    await exec('workbench.action.toggleMaximizedPanel');
+    await sleep(600);
+    return async () => {
+      if (!await maximized()) return;
+      await exec('workbench.action.toggleMaximizedPanel');
+      await sleep(400);
+    };
+  };
 
   /* The command palette's rows for `words`, then closed. */
   k.palette = async (words) => {
@@ -261,8 +287,9 @@ function kit(w, t, prof) {
   k.read = (f) => f.evaluate(readView).catch(() => null);
   k.until = (f, test, ms = 30000) => until(async () => { const r = await k.read(f); return r && test(r) ? r : null; }, ms, 300);
   k.row = (r, id) => (r ? r.rows.find((x) => x.id === id) : null) || null;
+  /* The view is hidden with the bottom panel it is in. */
   k.again = async () => {
-    await exec('workbench.view.explorer');
+    await exec('workbench.action.closePanel');
     await sleep(500);
     return k.view();
   };
@@ -407,4 +434,4 @@ function kit(w, t, prof) {
   return k;
 }
 
-module.exports = { windowFor, storeOf, blockHost, kit, quit, readView, problems, VIEW, COMMANDS, TITLES, SIDEBAR, EDITOR, NOTICES, VIEW_PAGE, VIEW_LOOK, FORM_LOOK, ROOT };
+module.exports = { windowFor, storeOf, blockHost, kit, quit, readView, problems, VIEW, COMMANDS, TITLES, SIDEBAR, PANEL, PANE, EDITOR, NOTICES, VIEW_PAGE, VIEW_LOOK, FORM_LOOK, ROOT };

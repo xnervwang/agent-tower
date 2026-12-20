@@ -96,9 +96,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     return v;
   };
 
-  /* Off: nothing is asked or written. */
+  /* Off, as the user turns it off (package.json has it on by default): nothing is asked or written. */
   {
     const { vscode, control, undo } = freshStart();
+    control.state.config['agentTower.chat.scheduledTasks'] = false;
     const W = require(path.join(root, 'src', 'scheduled-tasks', 'window.js'));
     const sch = scheduler(tasksNow());
     const base = tmp('sched-off');
