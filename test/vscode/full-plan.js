@@ -6,7 +6,7 @@
 /*
  * Usage: node test/vscode/full-plan.js --os linux|win32|darwin [--times <file or folder>]... [--machines <config.json>]
  *          [--limit <minutes>] [--corpus-limit <minutes>] [--most <steps>] [--release] [--corpus | --no-corpus]
- *          [--core whole|split|none] [--look] [--runs <name,name>] [--out <plan.json>] [--text]
+ *          [--core whole|split|none] [--look | --no-look] [--acceptance [<os>]] [--runs <name,name>] [--out <plan.json>] [--text]
  *
  * Plans a whole run of the window tests on one system (lib/full-plan.js): the chat window test's steps and the core
  * window test's cut into segments, one run of a runner each, and the segments handed out from one queue over the
@@ -21,9 +21,12 @@
  *   --most          the most steps a segment names (19)
  *   --release       the plan is for a release: the steps that run only where they are named are named
  *   --corpus, --no-corpus  whether the steps that read the test corpus run (on by default, off on macOS)
- *   --core          the core window test in one segment, cut into segments, or not at all (whole on Linux, split on
- *                   macOS, none on Windows)
- *   --look          also a --look run of the core window test, in one segment
+ *   --core          the core window test in one segment, cut into segments, or not at all (split on macOS, none on
+ *                   Linux and Windows); --core whole on Linux plans it beside the look run
+ *   --look, --no-look  whether a --look run of the core window test is planned, in one segment (on by default on Linux)
+ *   --acceptance    a plan of the comparison with Claude Code's own panel: the steps that only take pictures for it
+ *                   (cc-probe and the cc-compare steps but one whose pictures another takes) are named, and only on
+ *                   the system given (linux when none is); with no --acceptance no plan names them
  *   --runs          the runs of the chat window test with an option of their own to plan (restricted)
  *   --out           where to write the plan, as JSON; without it the plan goes to standard output
  *   --text          print a summary for a reader to standard output, in place of the JSON
@@ -54,6 +57,8 @@ function parseArgs(argv) {
       case '--no-corpus': o.corpus = false; break;
       case '--core': o.core = value(i, k); i++; break;
       case '--look': o.look = true; break;
+      case '--no-look': o.look = false; break;
+      case '--acceptance': o.acceptance = full.SYSTEMS.includes(argv[i + 1]) ? argv[++i] : full.ACCEPTANCE_OS; break;
       case '--runs': o.runs = value(i, k).split(',').map((s) => s.trim()).filter(Boolean); i++; break;
       case '--out': o.out = value(i, k); i++; break;
       case '--text': o.text = true; break;
@@ -67,7 +72,7 @@ function parseArgs(argv) {
 function main(argv) {
   const o = parseArgs(argv);
   const p = full.plan({ os: o.os, paths: o.times, config: full.readConfig(o.machines), limit: o.limit, corpusLimit: o.corpusLimit, most: o.most,
-    release: o.release, corpus: o.corpus, core: o.core, look: o.look, ...(o.runs ? { runs: o.runs } : {}) });
+    release: o.release, corpus: o.corpus, core: o.core, look: o.look, acceptance: o.acceptance || null, ...(o.runs ? { runs: o.runs } : {}) });
   const json = `${JSON.stringify(p, null, 1)}\n`;
   if (o.out) fs.writeFileSync(path.resolve(o.out), json);
   if (o.text) console.log(full.text(p).join('\n'));

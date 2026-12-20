@@ -33,7 +33,7 @@ function tables() {
   add('new-conversation', 20, { inline: true, runs: null });
   add('alpha', 100); add('alpha-two', 110, { needs: ['alpha'] }); add('beta', 200); add('beta-new', 205); add('beta-x', 210); add('gamma', 300);
   add('zeta', 350); add('host-mix', 400); add('real-only', 450, { runs: ['real'] }); add('typing-lag-long', 500, { onlyPicked: true });
-  add('cc-compare', 600); add('cc-probe', 610); add('corpus-one', 700, { inline: true, runs: null }); add('corpus-two', 710);
+  add('typing-lag-official', 600); add('claude-esc-official', 610); add('corpus-one', 700, { inline: true, runs: null }); add('corpus-two', 710);
   return { chat, coreTable: { names: ['alone', 'first-start', 'x', 'y'], needs: { 'first-start': ['alone'] } } };
 }
 
@@ -41,10 +41,10 @@ function standIn({ eq, tmp, full, common }) {
   const dir = tmp('full-plan-records');
   const put = (rel, r) => { fs.mkdirSync(path.join(dir, rel), { recursive: true }); fs.writeFileSync(path.join(dir, rel, 'step-times.json'), JSON.stringify(r)); };
   put('lin', common.record({ kind: common.KINDS.chat, platform: 'linux', at: '2026-12-19T01:00:00.000Z', steps: { alpha: 100, 'alpha-two': 50, beta: 200,
-    'beta-x': 30, gamma: 4, 'cc-probe': 2000, 'cc-compare': 900, 'corpus-one': 300, 'corpus-two': 100, 'host-mix': 400, 'new-conversation': 60, 'typing-lag-long': 70 } }));
+    'beta-x': 30, gamma: 4, 'claude-esc-official': 2000, 'typing-lag-official': 900, 'corpus-one': 300, 'corpus-two': 100, 'host-mix': 400, 'new-conversation': 60, 'typing-lag-long': 70 } }));
   put('lin-r', common.record({ kind: common.KINDS.chat, platform: 'linux', run: 'restricted', at: '2026-12-19T01:30:00.000Z', steps: { restricted: 40 } }));
   put('lin/rerun/x', common.record({ kind: common.KINDS.chat, platform: 'linux', at: '2026-12-19T02:00:00.000Z', steps: { alpha: 9999 } }));
-  put('win', common.record({ kind: common.KINDS.chat, platform: 'win32', at: '2026-12-19T01:00:00.000Z', steps: { alpha: 150, 'alpha-two': 75, beta: 300, 'beta-x': 45, 'cc-compare': 1350 } }));
+  put('win', common.record({ kind: common.KINDS.chat, platform: 'win32', at: '2026-12-19T01:00:00.000Z', steps: { alpha: 150, 'alpha-two': 75, beta: 300, 'beta-x': 45, 'typing-lag-official': 1350 } }));
   put('core', common.record({ kind: common.KINDS.core, platform: 'linux', at: '2026-12-19T01:00:00.000Z', steps: { alone: 30, 'first-start': 60, x: 90 }, more: { outside: 200 } }));
   const { chat, coreTable } = tables();
   const plan = (o) => full.plan({ paths: [dir], chat, coreTable, ...o });
@@ -55,7 +55,7 @@ function standIn({ eq, tmp, full, common }) {
     { seconds: 115, from: 'similar', word: 'beta', steps: 2 }, { seconds: 60, from: 'default' }, { seconds: 40, from: 'own' }],
   'a step takes its time on this system, no less than 8 s; with none, the median of the steps of its first word, else a default; a rerun\'s record is not read');
   const w = plan({ os: 'win32', limit: 10 }).estimates.chat;
-  eq([w.alpha, w['cc-probe'], w.gamma, plan({ os: 'win32' }).factors.chat['linux->win32']], [{ seconds: 150, from: 'own' },
+  eq([w.alpha, w['claude-esc-official'], w.gamma, plan({ os: 'win32' }).factors.chat['linux->win32']], [{ seconds: 150, from: 'own' },
     { seconds: 3000, from: 'other', system: 'linux', factor: 1.5 }, { seconds: 8, from: 'other', system: 'linux', factor: 1.5 }, { value: 1.5, from: 'records', steps: 5 }],
   'a step this system has no record of takes another system\'s time times the median ratio of the steps both have, when there are five of them');
   const d = plan({ os: 'darwin' });
@@ -63,26 +63,26 @@ function standIn({ eq, tmp, full, common }) {
     'and with fewer, the ratio of the systems\' default factors');
 
   const seg = (p) => p.segments.map((s) => `${s.name} ${s.kind} ${s.seconds}${s.tags.length ? ` [${s.tags}]` : ''}${s.args.length ? ` ${s.args.join(' ')}` : ''}: ${s.steps.join(' ')}`);
-  eq(seg(lin), ['corpus-01 corpus 2060: cc-probe', 'corpus-02 corpus 1360: cc-compare corpus-one corpus-two', 'chat-01 chat 583 [build-id]: beta-new gamma host-mix',
-    'chat-02 chat 500: alpha alpha-two beta beta-x zeta', 'core core 440: alone first-start x y', 'restricted restricted 40 --restricted: restricted'],
+  eq(seg(lin), ['corpus-01 corpus 2060: claude-esc-official', 'corpus-02 corpus 1360: typing-lag-official corpus-one corpus-two', 'chat-01 chat 583 [build-id]: beta-new gamma host-mix',
+    'chat-02 chat 500: alpha alpha-two beta beta-x zeta', 'look look 440 --look: alone first-start x y', 'restricted restricted 40 --restricted: restricted'],
   'the corpus makers share segments only with each other and the corpus readers, a family stays whole, a step longer than the limit has a segment of its own, and each segment counts the base step once');
   eq([lin.left, plan({ os: 'linux', release: true }).segments.some((s) => s.steps.includes('typing-lag-long'))],
     [[{ step: 'real-only', why: 'it does not run on the fake backend' }, { step: 'typing-lag-long', why: 'it runs only where it is named, and the plan is not for a release' }], true],
     'a step that does not run on the fake backend is left out, and one that runs only where it is named is named only for a release');
   const chatPattern = lin.segments.find((s) => s.name === 'chat-02');
-  eq([chatPattern.pattern, chatPattern.env, chatPattern.runner, lin.segments.find((s) => s.name === 'core').pattern], ['^(alpha|alpha-two|beta|beta-x|zeta)$',
-    { AGENT_TOWER_CHAT_UI_STEPS: '^(alpha|alpha-two|beta|beta-x|zeta)$' }, 'chat', ''], 'a segment names its steps exactly; the whole core window test names none');
+  eq([chatPattern.pattern, chatPattern.env, chatPattern.runner, lin.segments.find((s) => s.name === 'look').pattern], ['^(alpha|alpha-two|beta|beta-x|zeta)$',
+    { AGENT_TOWER_CHAT_UI_STEPS: '^(alpha|alpha-two|beta|beta-x|zeta)$' }, 'chat', ''], 'a segment names its steps exactly; the whole look run names none');
   eq(seg(plan({ os: 'linux', limit: 10, most: 2 })).filter((l) => / chat /.test(l)).map((l) => l.split(': ')[1].split(' ').length).every((n) => n <= 2), true,
     'a segment names no more steps than --most');
 
   const before = tmp('full-plan-before');
   const putB = (rel, r) => { fs.mkdirSync(path.join(before, rel), { recursive: true }); fs.writeFileSync(path.join(before, rel, 'step-times.json'), JSON.stringify(r)); };
   putB('plain', common.record({ kind: common.KINDS.chat, platform: 'linux', at: '2026-12-19T03:00:00.000Z', steps: { alpha: 100 }, more: { outside: 25 } }));
-  putB('maker', common.record({ kind: common.KINDS.chat, platform: 'linux', at: '2026-12-19T03:00:00.000Z', steps: { 'cc-probe': 2000 }, more: { outside: 300 } }));
+  putB('maker', common.record({ kind: common.KINDS.chat, platform: 'linux', at: '2026-12-19T03:00:00.000Z', steps: { 'claude-esc-official': 2000 }, more: { outside: 300 } }));
   putB('restricted', common.record({ kind: common.KINDS.chat, platform: 'linux', run: 'restricted', at: '2026-12-19T03:00:00.000Z', steps: { restricted: 40 }, more: { outside: 15 } }));
   const withBefore = full.plan({ paths: [dir, before], chat, coreTable, os: 'linux', limit: 10 });
   eq([withBefore.estimates.chatOutside, seg(withBefore).filter((l) => /^(corpus-01|restricted) /.test(l))], [{ chat: { seconds: 25, from: 'own' }, corpus: { seconds: 300, from: 'own' },
-    restricted: { seconds: 15, from: 'own' } }, ['corpus-01 corpus 2360: cc-probe', 'restricted restricted 55 --restricted: restricted']],
+    restricted: { seconds: 15, from: 'own' } }, ['corpus-01 corpus 2360: claude-esc-official', 'restricted restricted 55 --restricted: restricted']],
   'each segment counts the time a run of its kind spends before its first step, by the latest record that says it: one that makes a corpus, one that does not, and a run of its own option');
 
   const machines = { classes: [{ name: 'fleet', slots: 2, boot: 60 },{ name: 'pool', slots: 2, speed: 1.5, overhead: 30, cannot: ['build-id', 'corpus', 'restricted', 'core'] }] };
@@ -96,8 +96,10 @@ function standIn({ eq, tmp, full, common }) {
   eq([mac.left.filter((l) => /corpus/.test(l.step)).map((l) => l.step), mac.segments.filter((s) => s.kind === 'core').map((s) => `${s.name}: ${s.steps.join(' ')}`)],
     [['corpus-one', 'corpus-two'], ['core-01: alone first-start y', 'core-02: x']],
     'on macOS the corpus readers are left out, and the core window test is cut into segments within the limit, each with the steps it needs');
-  eq([plan({ os: 'win32' }).segments.some((s) => s.kind === 'core'), plan({ os: 'linux', core: 'none', look: true }).segments.map((s) => s.kind).filter((k) => k === 'core' || k === 'look')],
-    [false, ['look']], 'on Windows the core window test is not planned by default; --look adds a look run');
+  const kinds = (o) => plan(o).segments.map((s) => s.kind).filter((k) => k === 'core' || k === 'look');
+  eq([kinds({ os: 'linux' }), kinds({ os: 'linux', core: 'whole' }), kinds({ os: 'win32' }), kinds({ os: 'win32', look: true }), kinds({ os: 'darwin' }).every((k) => k === 'core'),
+    kinds({ os: 'linux', look: false })], [['look'], ['core', 'look'], [], ['look'], true, []],
+  'on Linux the look run takes the place of the plain core window test, which --core whole adds back; Windows plans neither by default, macOS the plain one; --look and --no-look say otherwise');
   eq(JSON.stringify(plan({ os: 'win32', config: machines, release: true })), JSON.stringify(plan({ os: 'win32', config: machines, release: true })),
     'the same records, configuration and options give the same plan');
   const refused = (o) => { try { plan(o); return ''; } catch (x) { return x.message; } };
@@ -128,6 +130,14 @@ function realTables({ eq, tmp, root, full }) {
   eq([fetches.length > 0, fetches.filter((n) => !full.BUILD_ID.includes(n))], [true, []], 'and every step whose code fetches the released package is in it');
   eq([names.filter((n) => full.CORPUS_STEPS.test(n)).length > 0, names.filter((n) => ccCompare.wanted(new Set([n]))).length > 0], [true, true],
     'some steps read the test corpus, and some make one (lib/cc-compare.js wanted())');
+  const acc = full.acceptance();
+  eq([acc.steps.filter((n) => !chatSteps.STEPS[n]), acc.subset], [[], { 'cc-compare': 'cc-compare-mid' }],
+    'the steps that only take pictures to compare with Claude Code\'s own panel are steps, and the one whose pictures another takes is found from lib/cc-compare.js');
+  const named = (o) => full.plan({ release: true, ...o }).segments.flatMap((s) => s.steps).filter((n) => acc.steps.includes(n)).sort();
+  eq([named({ os: 'linux' }), named({ os: 'win32' }), named({ os: 'darwin' }), named({ os: 'linux', acceptance: 'linux' }), named({ os: 'win32', acceptance: 'linux' }),
+    named({ os: 'darwin', acceptance: 'darwin' })], [[], [], [], ['cc-compare-mid', 'cc-compare-side', 'cc-compare-wide', 'cc-probe'], [],
+    ['cc-compare-mid', 'cc-compare-side', 'cc-compare-wide', 'cc-probe']],
+  'no plan names them unless it is one of the comparison, and then only on the system it names, and not cc-compare, whose pictures cc-compare-mid takes');
   for (const os of full.SYSTEMS) {
     const p = full.plan({ os, release: true });
     const named = p.segments.filter((s) => s.runner === 'chat' && !s.args.length).flatMap((s) => s.steps);
@@ -145,7 +155,7 @@ function commandLine({ eq, tmp, root }) {
   fs.writeFileSync(machines, JSON.stringify({ linux: { classes: [{ name: 'ec2', slots: 3, overhead: 150, cannot: ['chat'] }, { name: 'pool', slots: 8, speed: 1.1, overhead: 90, cannot: ['corpus', 'core', 'look'] }] } }));
   const planFile = path.join(dir, 'plan.json');
   const r = cp.spawnSync(process.execPath, [tool, '--os', 'linux', '--machines', machines, '--release', '--out', planFile, '--text'], { encoding: 'utf8', timeout: 120000 });
-  eq([r.status, /^plan of a whole run on linux: \d+ segments; limits 30 min, corpus 25 min, 19 steps; for a release; core window test: whole$/m.test(r.stdout),
+  eq([r.status, /^plan of a whole run on linux: \d+ segments; limits 30 min, corpus 25 min, 19 steps; for a release; core window test: none, and a look run$/m.test(r.stdout),
     /^queue: ends at [\d.]+ min on /m.test(r.stdout), fs.existsSync(planFile)], [0, true, true, true], 'full-plan.js writes the plan with --out and prints a summary with --text');
   const p = JSON.parse(fs.readFileSync(planFile, 'utf8'));
   eq([p.kind, p.segments.filter((s) => s.kind === 'corpus').every((s) => s.classes.join() === 'ec2'), p.segments.filter((s) => s.kind === 'chat').every((s) => s.classes.join() === 'pool')],

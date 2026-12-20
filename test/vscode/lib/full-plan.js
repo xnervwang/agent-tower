@@ -18,7 +18,9 @@
  * The chat window test's steps (chatSegments()):
  *   - a step runs on the fake backend when its file says so in `runs` or it is started in run.js (lib/steps.js); the
  *     others are left out, and so are the steps that run only where they are named (`onlyPicked`) unless the plan is
- *     for a release, and on a system whose `corpus` is off the steps that read the test corpus (CORPUS_STEPS);
+ *     for a release, on a system whose `corpus` is off the steps that read the test corpus (CORPUS_STEPS), and the
+ *     steps that only take pictures to compare with Claude Code's own panel (acceptance()) unless the plan is one of
+ *     that comparison on this system;
  *   - each segment names its steps exactly; the runner adds the base step (lib/steps.js BASE), whose time each segment
  *     counts once. A family of steps that rely on one another (lib/steps.js NEEDS, joined through) stays whole;
  *   - the steps that make a conversation corpus when they run (lib/cc-compare.js wanted()) share segments only with one
@@ -32,7 +34,7 @@
  *     corpus, installing the package, opening the window), by the latest record that says it, the same way as a step.
  * The core window test's steps (coreSegments()) are one segment (`whole`), or cut by test/lib/shards.js pack() with
  * the steps each needs into the fewest segments within the limit and `most` steps (`split`), or none; each segment
- * counts the time of a run outside its steps once.
+ * counts the time of a run outside its steps once. A look run (run.js --look) is one segment more, of every step.
  *
  * The queue (simulate()): every segment in one queue from the longest; the slot that is free first (the first of the
  * configuration on a tie) takes the first segment left in the queue that its class can run, and a slot whose class can
@@ -50,12 +52,18 @@ const ccCompare = require('../chat/lib/cc-compare');
 const SYSTEMS = ['linux', 'win32', 'darwin'];
 /* What a plan of each system takes when its options do not say: the limit of a segment's expected time in minutes,
    whether the steps that read the test corpus run (on macOS the whole corpus does not fit the virtual machines the
-   tests run in), and how the core window test is run: in one segment, cut into segments, or not at all. */
+   tests run in), how the core window test is run (in one segment, cut into segments, or not at all), and whether a
+   look run of it is planned. On Linux the look run takes the place of the plain one: both run the same steps and
+   checks, and --look only draws the windows at twice the pixel density and also keeps a close view of each step
+   (ui.js `looking`); the default density is run by the macOS segments and by the window test of the vscode workflow. */
 const DEFAULTS = {
-  linux: { limit: 30, corpus: true, core: 'whole' },
-  win32: { limit: 30, corpus: true, core: 'none' },
-  darwin: { limit: 25, corpus: false, core: 'split' },
+  linux: { limit: 30, corpus: true, core: 'none', look: true },
+  win32: { limit: 30, corpus: true, core: 'none', look: false },
+  darwin: { limit: 25, corpus: false, core: 'split', look: false },
 };
+/* The system a plan of the comparison with Claude Code's own panel (--acceptance) runs those steps on, unless it names
+   another: the pictures are read by whoever accepts the page against the official panel, so one system's are enough. */
+const ACCEPTANCE_OS = 'linux';
 /* The limit of a corpus segment's expected time in minutes, and the most steps a segment names. */
 const CORPUS_LIMIT = 25;
 const MOST = 19;
@@ -87,6 +95,23 @@ const BACKEND = 'fake';
 
 /** The steps of the chat window test, as lib/steps.js reads them: { name: { order, needs, runs, onlyPicked, inline } }. */
 const chatTable = () => chatSteps.STEPS;
+
+/*
+ * The steps that check nothing and only take pictures of Agent Tower's Claude Code page beside Claude Code's own panel,
+ * to accept the page against it: lib/cc-compare.js STEPS and lib/cc-probe.js (the step cc-probe), whose heads say the
+ * pictures are read by whoever judges them. { steps, subset }: `subset` maps each of them whose pictures another one's
+ * take too (its states, themes and places each among the other's) to that other one, so a plan names only the other.
+ */
+function acceptance() {
+  const all = ccCompare.STEPS;
+  const within = (a, b) => ['states', 'themes', 'places'].every((k) => a[k].every((x) => b[k].includes(x)));
+  const subset = {};
+  for (const [n, p] of Object.entries(all)) {
+    const by = Object.entries(all).find(([m, q]) => m !== n && within(p, q) && !within(q, p));
+    if (by) subset[n] = by[0];
+  }
+  return { steps: [...Object.keys(all), 'cc-probe'], subset };
+}
 
 /* ── the classes of machine ── */
 
@@ -209,11 +234,14 @@ function familiesOf(names, needs) {
  * The chat window test's steps for the plan on `os`: { names, left }, `names` the steps the segments name, in their
  * order, and `left` the others, each { step, why }.
  */
-function chatNames({ table = chatTable(), release = false, corpus = true, backend = BACKEND }) {
+function chatNames({ table = chatTable(), release = false, corpus = true, backend = BACKEND, compare = false }) {
   const names = [], left = [];
+  const acc = acceptance();
   for (const s of Object.values(table)) {
     if (chatSteps.BASE.includes(s.name)) continue;
     if (!s.inline && !(s.runs || []).includes(backend)) left.push({ step: s.name, why: `it does not run on the ${backend} backend` });
+    else if (acc.steps.includes(s.name) && !compare) left.push({ step: s.name, why: 'it only takes pictures to compare with Claude Code\'s own panel, planned only by --acceptance on one system' });
+    else if (acc.subset[s.name]) left.push({ step: s.name, why: `its pictures are among those of ${acc.subset[s.name]}` });
     else if (s.onlyPicked && !release) left.push({ step: s.name, why: 'it runs only where it is named, and the plan is not for a release' });
     else if (CORPUS_STEPS.test(s.name) && !corpus) left.push({ step: s.name, why: 'it reads the test corpus, and this system runs no step that does' });
     else names.push(s.name);
@@ -328,12 +356,14 @@ function simulate(segs, classes) {
  * `paths` are the files and folders of the records, `config` the configuration of machines (or null), and the options
  * those of full-plan.js: `limit` and `corpusLimit` in minutes, `most`, `release`, `corpus`, `core`, `look`, `runs`.
  */
-function plan({ os, paths = [], config = null, limit, corpusLimit = CORPUS_LIMIT, most = MOST, release = false, corpus, core, look = false,
-  runs: ownRuns = ['restricted'], chat = chatTable(), coreTable = coreShards.table() }) {
+function plan({ os, paths = [], config = null, limit, corpusLimit = CORPUS_LIMIT, most = MOST, release = false, corpus, core, look,
+  acceptance: compareOn = null, runs: ownRuns = ['restricted'], chat = chatTable(), coreTable = coreShards.table() }) {
   if (!SYSTEMS.includes(os)) throw new Error(`--os takes ${SYSTEMS.join(', ')}, not ${JSON.stringify(os)}`);
+  if (compareOn !== null && !SYSTEMS.includes(compareOn)) throw new Error(`--acceptance takes ${SYSTEMS.join(', ')}, not ${JSON.stringify(compareOn)}`);
   const d = DEFAULTS[os];
   const opts = { limit: limit === undefined ? d.limit : limit, corpusLimit, most, release: !!release,
-    corpus: corpus === undefined ? d.corpus : !!corpus, core: core === undefined ? d.core : core, look: !!look, runs: [...ownRuns] };
+    corpus: corpus === undefined ? d.corpus : !!corpus, core: core === undefined ? d.core : core, look: look === undefined ? d.look : !!look,
+    acceptance: compareOn, runs: [...ownRuns] };
   if (!['whole', 'split', 'none'].includes(opts.core)) throw new Error(`--core takes whole, split or none, not ${JSON.stringify(opts.core)}`);
   if (!(opts.limit > 0) || !(opts.corpusLimit > 0)) throw new Error('the limits of a segment take a number of minutes above 0');
   if (!Number.isInteger(opts.most) || opts.most < 1) throw new Error(`--most takes a whole number above 0, not ${JSON.stringify(opts.most)}`);
@@ -342,7 +372,7 @@ function plan({ os, paths = [], config = null, limit, corpusLimit = CORPUS_LIMIT
 
   const chatTimes = timesBySystem(paths, common.KINDS.chat);
   const coreTimes = timesBySystem(paths, common.KINDS.core);
-  const { names, left } = chatNames({ table: chat, release: opts.release, corpus: opts.corpus });
+  const { names, left } = chatNames({ table: chat, release: opts.release, corpus: opts.corpus, compare: compareOn === os });
   const needs = Object.fromEntries(Object.values(chat).map((s) => [s.name, s.needs]));
   const chatEst = estimate([...chatSteps.BASE, ...names, ...opts.runs], chatTimes.by, os);
   const coreEst = estimate(coreTable.names, coreTimes.by, os);
@@ -394,7 +424,8 @@ function text(p) {
   const count = (e) => Object.values(e).reduce((m, v) => ({ ...m, [v.from]: (m[v.from] || 0) + 1 }), {});
   const said = (c) => ['own', 'other', 'similar', 'default'].filter((k) => c[k]).map((k) => `${c[k]} ${k}`).join(', ') || 'none';
   lines.push(`plan of a whole run on ${p.os}: ${p.segments.length} segments; limits ${p.options.limit} min, corpus ${p.options.corpusLimit} min, ${p.options.most} steps; `
-    + `${p.options.release ? 'for a release' : 'not for a release'}; core window test: ${p.options.core}${p.options.look ? ', and a look run' : ''}`);
+    + `${p.options.release ? 'for a release' : 'not for a release'}; core window test: ${p.options.core}${p.options.look ? ', and a look run' : ''}`
+    + `${p.options.acceptance ? `; the comparison with Claude Code's own panel on ${p.options.acceptance}` : ''}`);
   lines.push(`records: chat ${SYSTEMS.map((s) => `${s} ${p.records.chat[s]}`).join(', ')}; core ${SYSTEMS.map((s) => `${s} ${p.records.core[s]}`).join(', ')}`
     + `${p.records.skipped.length ? `; not read: ${p.records.skipped.length}` : ''}`);
   for (const [k, f] of Object.entries(p.factors.chat)) lines.push(`  factor ${k}: ${f.value} (${f.from === 'records' ? `median of ${f.steps} steps` : 'default'})`);
@@ -418,5 +449,5 @@ function readConfig(file) {
   try { return JSON.parse(fs.readFileSync(path.resolve(file), 'utf8')); } catch (e) { throw new Error(`--machines ${file} cannot be read: ${e.message}`); }
 }
 
-module.exports = { SYSTEMS, DEFAULTS, CORPUS_LIMIT, MOST, FACTOR, MIN_COMMON, FLOOR, DEFAULT_STEP, DEFAULT_OUTSIDE, CORPUS_STEPS, BUILD_ID, KINDS, TAGS,
+module.exports = { SYSTEMS, DEFAULTS, ACCEPTANCE_OS, acceptance, CORPUS_LIMIT, MOST, FACTOR, MIN_COMMON, FLOOR, DEFAULT_STEP, DEFAULT_OUTSIDE, CORPUS_STEPS, BUILD_ID, KINDS, TAGS,
   classesOf, timesBySystem, ratio, estimate, familiesOf, chatNames, chatSegments, coreSegments, simulate, plan, text, readConfig };
