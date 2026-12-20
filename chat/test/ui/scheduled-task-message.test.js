@@ -22,8 +22,9 @@ const P = require('../../media/chat.js');
 const VM = require('../../src/ui/view-model.js');
 const T = require('../../src/timer-line.js');
 const { fakeEl } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const NAME = 'Morning triage';
 const TIP = `Sent by the scheduled task "${NAME}", not by you`;
 const TIP_ZH = `这条消息由定时任务“${NAME}”发出，不是你发的`;

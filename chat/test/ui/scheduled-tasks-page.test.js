@@ -20,9 +20,10 @@ const ST = require('../../media/scheduled-tasks.js');
 const C = require('../../media/composer');
 const D = require('../../media/agent-map-detail');
 const pageFiles = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 function fakeEl(tag = 'div') {
   const e = {
@@ -188,7 +189,8 @@ test('the pill counts the tasks with the timers, and is orange while one will ru
 
 test('its look takes each page\'s own colours, the same rules on every page', () => {
   const css = fs.readFileSync(path.join(MEDIA, 'scheduled-tasks.css'), 'utf8');
-  const chat = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
+  /* The pages' own colours: what chat.css holds, and the palette the pages' colours are named in. */
+  const chat = `${chatText.style()}\n${fs.readFileSync(path.join(MEDIA, 'palette.css'), 'utf8')}`;
   const rule = (sel) => { const m = new RegExp(`(^|\\n)${sel.replace(/[.:()[\]=">]/g, '\\$&')} \\{([^}]*)\\}`).exec(css); assert.ok(m, `${sel} has a rule`); return m[2]; };
   assert.match(rule('.task-ask'), /border: 1px solid color-mix\(in srgb, var\(--at-page-mark\) 55%, var\(--vscode-input-background\)\);/, 'framed in the page\'s orange, green or blue');
   assert.match(rule('.task-ask'), /border-radius: 8px;/);
@@ -202,8 +204,10 @@ test('its look takes each page\'s own colours, the same rules on every page', ()
   for (const [page, sel] of [['Claude Code', 'body[data-agent="Claude Code"]'], ['OpenCode', 'body[data-agent="OpenCode"]'], ['Codex', 'body[data-look="codex"]']]) {
     assert.ok(new RegExp(`${sel.replace(/[[\]"=]/g, '\\$&')} \\{\\n\\s+--at-page-mark: `).test(chat), `the ${page} page has its mark colour`);
   }
-  assert.match(chat, /body\[data-agent="Claude Code"\]:is\(\.vscode-dark, \.vscode-light\) \{[^}]*--at-main-button-fill: #c35422;/);
-  assert.match(chat, /body\[data-agent="OpenCode"\]:is\(\.vscode-dark, \.vscode-light\) \{[^}]*--at-main-button-fill: #2a78cc;/);
+  assert.match(chat, /body\[data-agent="Claude Code"\]:is\(\.vscode-dark, \.vscode-light\) \{[^}]*--at-main-button-fill: var\(--palette-claude-code-deep\);/);
+  assert.match(chat, /--palette-claude-code-deep: #c35422;/);
+  assert.match(chat, /body\[data-agent="OpenCode"\]:is\(\.vscode-dark, \.vscode-light\) \{[^}]*--at-main-button-fill: var\(--palette-opencode-deep\);/);
+  assert.match(chat, /--palette-opencode-deep: #2a78cc;/);
   assert.match(chat, /body\[data-look="codex"\]:not\(\.vscode-high-contrast\) \{[^}]*--at-main-button-fill: var\(--cx-accent-fill\);/);
   assert.match(rule('.map-sched-status.tone-bad, .map-sched-out.tone-bad'), /color: var\(--vscode-errorForeground\);/, 'a task in trouble in the theme\'s error colour');
 });
