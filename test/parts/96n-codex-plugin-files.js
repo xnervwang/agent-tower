@@ -29,6 +29,7 @@ const COPIES = Object.freeze([
   ['chat/codex-plugin/agent-work-plan/hooks/proc_alive.py', 'shared/plugin/claude/proc_alive.py'],
   ['chat/codex-plugin/agent-work-plan/hooks/remind-work-plan.py', 'shared/plugin/hooks/remind-work-plan.py'],
   ['chat/codex-plugin/agent-work-plan/hooks/resume-work-plan.py', 'shared/plugin/hooks/resume-work-plan.py'],
+  ['chat/codex-plugin/agent-work-plan/hooks/resources.py', 'shared/plugin/hooks/resources.py'],
   ['chat/codex-plugin/agent-work-plan/hooks/retitle.py', 'shared/plugin/hooks/retitle.py'],
   /* The Linux and macOS starter of every hook and of the MCP server: the same script as the Claude Code plugin's. */
   ['chat/codex-plugin/agent-work-plan/hooks/run-python.sh', 'chat/src/claude-workplan/run-python.sh'],
@@ -65,7 +66,7 @@ const OWN = Object.freeze([
   'chat/codex-plugin/agent-work-plan/hooks/run-event.py',
   'chat/codex-plugin/agent-work-plan/hooks/tell-supervisor.py',
 ]);
-const SKILLS = Object.freeze(['maintain', 'messages', 'retitle', 'skill-search', 'supervisor']);
+const SKILLS = Object.freeze(['maintain', 'messages', 'resources', 'retitle', 'skill-search', 'supervisor']);
 const ROOT = 'chat/codex-plugin';
 
 module.exports = async ({ eq, note, tmp, root }) => {

@@ -22,11 +22,11 @@ const DATA = 'agent-work-plan-agent-tower';
 const HOOKS = ['plan_path.py', 'claude_data.py', 'source_ids.py', 'plan_common.py', 'plan-row.py', 'retitle.py', 'messaging.py',
   'message.py', 'changes.py', 'inject-work-plan.py', 'resume-work-plan.py', 'tell-time-zone.py', 'tell-reply-images.py',
   'tell-message-from.py', 'nudge-work-plan.py', 'remind-work-plan.py', 'hook_runner.py', 'supervisor_line.py', 'supervising.py',
-  'peeking.py', 'skill-search.py', 'tell-skill-search.py'];
+  'peeking.py', 'skill-search.py', 'tell-skill-search.py', 'resources.py'];
 const CLAUDE = ['plan_agent.py', 'steward-relay.py', 'steward.py', 'steward-peek.py', 'steward_table.py', 'steward-send-guard.py',
   'proc_alive.py', 'agent_states.py', 'guard-work-plan.py', 'record-background.py', 'refresh-work-plan.py', 'run-event.py',
   'skill-list.py'];
-const SKILLS = ['maintain', 'retitle', 'messages', 'skill-search', 'supervisor'];
+const SKILLS = ['maintain', 'retitle', 'messages', 'skill-search', 'supervisor', 'resources'];
 const VENDOR = ['skillfind/__init__.py', 'skillfind/__main__.py', 'skillfind/cli.py', 'skillfind/core.py', 'skillfind/frontmatter.py',
   'skillfind/reader.py', 'skillfind/store.py'];
 

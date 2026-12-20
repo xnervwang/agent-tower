@@ -1,3 +1,6 @@
 {
-  "agentTower.writeAboutRow.title": "Agent Tower：在对话里写这一行"
+  "agentTower.writeAboutRow.title": "Agent Tower：在对话里写这一行",
+  "agentTower.resources.name": "资源",
+  "agentTower.resources.removeNow.title": "Agent Tower：现在就清",
+  "agentTower.resources.unregister.title": "Agent Tower：取消登记"
 }

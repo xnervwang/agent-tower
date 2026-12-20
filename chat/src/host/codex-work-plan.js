@@ -91,7 +91,7 @@ const names = require('../../../src/engines/codex/plugin-names');
 const { buildOrder, newerBuild } = require('../../../src/build-order');
 
 const KEYS = Object.freeze({ workPlan: 'agentTower.chat.workPlan', conversationBrief: 'agentTower.chat.conversationBrief',
-  timeZone: 'agentTower.chat.tellCodexYourTimeZone' });
+  timeZone: 'agentTower.chat.tellCodexYourTimeZone', resources: 'agentTower.chat.resources' });
 /* Whether the chat pages draw a reply's images, and so whether the plugin tells Codex it can show one. */
 const REPLY_IMAGES = 'agentTower.chat.replyImages';
 const OWN_SWITCHES = Object.freeze([KEYS.timeZone, codexSettings.KEYS.wakeUps, codexSettings.KEYS.detachedEndNotices]);
@@ -416,6 +416,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   /* What config.json is written from (plugin.js settingsValues). */
   const settings = () => ({ mode: tokenMode.modeNow(vscode), workPlan: own(KEYS.workPlan, true) !== false,
     conversationBrief: own(KEYS.conversationBrief, true) !== false, timeZone: own(KEYS.timeZone, true) !== false,
+    resources: own(KEYS.resources, true) !== false,
     skillSearch: tokenMode.skillSearchValue(vscode), replyImages: own(REPLY_IMAGES, true) !== false, ...planOffer.offerValues(vscode) });
   const interfaceMode = () => tokenMode.unloadsPlugin(tokenMode.modeNow(vscode));
   /* Whether the work plan runs in Codex conversations: the token mode, and in Custom the work plan's own setting. */

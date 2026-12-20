@@ -13,7 +13,7 @@ const { createSessionSource, startOfDay, SCAN_MS, SLOW_SCAN_MS, RESCAN_MS } = re
 const rec = (id, extra = {}) => ({ id, title: `Title ${id}`, cwd: '/w/p', parentId: '', createdAt: 100, lastActiveAt: 300, lastReplyAt: 300, viewedAt: 0,
   archivedAt: 0, busy: false, cost: 0.25, tokens: { input: 1200, output: 30, reasoning: 0, cacheRead: 5000, cacheWrite: 0 }, model: 'amazon-bedrock/x.grok', outcome: 'succeeded', ...extra });
 
-function setup({ modelsState = null, statsError = null, records = [], here = {}, far = [], places = {}, known = {}, holders = {}, active = [], activeRef = null, canRename = true, canFork = true, listError = null, canDownload = true, configured = false, git = null, noted, clock = null, steward, onPoll, db = null, locked = null, tabsRef = null, platform = 'linux', chatTabs = null, hosted, withIds = false, firstRead = null, isOpenCode } = {}) {
+function setup({ scratchOf = null, modelsState = null, statsError = null, records = [], here = {}, far = [], places = {}, known = {}, holders = {}, active = [], activeRef = null, canRename = true, canFork = true, listError = null, canDownload = true, configured = false, git = null, noted, clock = null, steward, onPoll, db = null, locked = null, tabsRef = null, platform = 'linux', chatTabs = null, hosted, withIds = false, firstRead = null, isOpenCode } = {}) {
   const calls = [];
   const timers = [];
   let readings = 0;
@@ -49,7 +49,8 @@ function setup({ modelsState = null, statsError = null, records = [], here = {},
     open: async (id, where) => { calls.push(['open', id, where]); return true; },
     create: async (where) => { calls.push(['create', where]); return 'ses_new'; },
     canRename: () => canRename, rename: async (id, t) => calls.push(['rename', id, t]),
-    remove: async (id) => calls.push(['remove', id]),
+    remove: async (id, o) => calls.push(o ? ['remove', id, o] : ['remove', id]),
+    ...(scratchOf ? { scratchOf } : {}),
     canFork: () => canFork, fork: async (id) => calls.push(['fork', id]),
     markViewed: async (id, idle) => calls.push(['view', id, idle]),
     stats: async (from, to, tz) => { calls.push(['stats', tz]); if (statsError) throw statsError; return { cost: 3.5 }; },
@@ -942,4 +943,22 @@ test('a conversation with no message yet that this window shows is listed as a n
   assert.deepEqual([by.ses_shown.kind, by.ses_shown.blank, by.ses_shown.title], ['user', true, 'New conversation'],
     'open in this window with no message yet, it is a new conversation of the user\'s, which the list shows');
   assert.deepEqual([by.ses_gone.kind, by.ses_gone.blank], ['empty', undefined], 'one that no page here shows stays empty, and the list leaves it out');
+});
+
+test('delete with keepScratch leaves the scratch folder, and describeDeletion names those of the conversation and its subagents', async () => {
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'na-scratch-'));
+  for (const id of ['ses_a', 'ses_kid']) fs.mkdirSync(path.join(home, 'scratch', id), { recursive: true });
+  const records = [rec('ses_a'), rec('ses_kid', { parentId: 'ses_a' }), rec('ses_b')];
+  const { source, calls } = setup({ records, scratchOf: (id) => path.join(home, 'scratch', id) });
+  const said = await source.describeDeletion(['ses_a', 'ses_b']);
+  assert.deepEqual(said.map((x) => [x.sessionId, x.scratch]), [['ses_a', [path.join(home, 'scratch', 'ses_a'), path.join(home, 'scratch', 'ses_kid')]], ['ses_b', []]],
+    'the scratch folders that exist, of it and of its subagents');
+  await source.runSessionAction('delete', ['ses_b'], { keepScratch: true });
+  await source.runSessionAction('delete', ['ses_a'], {});
+  assert.deepEqual(calls.filter((c) => c[0] === 'remove'), [['remove', 'ses_b', { keepScratch: true }], ['remove', 'ses_a']],
+    'keepScratch goes to remove(), which leaves the folder to Agent Tower; without it the delete is as before');
+  fs.rmSync(home, { recursive: true, force: true });
 });

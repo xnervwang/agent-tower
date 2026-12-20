@@ -793,14 +793,14 @@ async function uninstall({ server, home, source = SOURCE, stamp = new Date().toI
 
 /*
  * The plugin's config.json, read by its hooks at each turn (plan_common.py), from the token mode and Agent Tower's
- * settings. Outside Custom the mode's table decides the three features; in Custom `workPlan`, `conversationBrief` and
- * `timeZone` (each on unless false) do. Interface features turns everything off and sets `unloaded`, and the plugin is
+ * settings. Outside Custom the mode's table decides the four features; in Custom `workPlan`, `conversationBrief`,
+ * `timeZone` and `resources` (each on unless false) do. Interface features turns everything off and sets `unloaded`, and the plugin is
  * then not loaded either (followTokenMode). replyImages follows agentTower.chat.replyImages outside Interface features,
  * which adds nothing to a conversation, the note on reply images included, as on the other agents' conversations; one
  * that loaded the plugin before the switch is told again once the mode is left. compactTokenLimit is config.toml's
  * model_auto_compact_token_limit, which the hooks need to know where a compaction comes.
  */
-function settingsValues({ mode, workPlan, conversationBrief, timeZone, skillSearch, replyImages, offerMinTurns, offerMinToolCalls,
+function settingsValues({ mode, workPlan, conversationBrief, timeZone, resources, skillSearch, replyImages, offerMinTurns, offerMinToolCalls,
   quietWhenReplyMatches, compactTokenLimit } = {}) {
   const unloaded = tokenMode.unloadsPlugin(mode);
   const runs = (id, own) => { const by = tokenMode.onIn(mode, id); return by !== null ? by : own !== false; };
@@ -809,6 +809,7 @@ function settingsValues({ mode, workPlan, conversationBrief, timeZone, skillSear
     enabled: runs('workPlan', workPlan),
     brief: runs('conversationBrief', conversationBrief),
     tellTimeZone: runs('timeZone', timeZone),
+    resources: runs('resources', resources),
     replyImages: !unloaded && replyImages !== false,
     skillSearch: unloaded ? 'off' : tokenMode.SKILL_SEARCH_VALUES.includes(skillSearch) ? skillSearch : tokenMode.SKILL_SEARCH_DEFAULT,
     unloaded,

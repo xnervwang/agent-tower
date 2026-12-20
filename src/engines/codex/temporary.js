@@ -27,7 +27,8 @@
  *             each; a symbolic link there is removed, not followed. And this engine's record of the ones started here
  *             and sent no message (src/engines/unsent-ids.js).
  *   left      its work plan files, which the chat pages keep in the folder they choose for Codex; its repository files
- *             and worktrees.
+ *             and worktrees; with deleteTemporary(id, { keepScratch: true }) the scratch folders as well, which Agent
+ *             Tower then removes itself (docs/protocol.md, Temporary conversations).
  * It resolves to { sessionId, outcome: 'done' | 'refused' | 'failed', reason, gone, children, removed } and never
  * rejects: `gone` says Codex had no record of the conversation itself, `children` lists its sub-agents' ids, for their
  * plan files to go with it, and `removed` the folders removed, relative to CODEX_HOME.
@@ -76,7 +77,7 @@ function create(api) {
     }
   }
 
-  async function deleteTemporary(id) {
+  async function deleteTemporary(id, { keepScratch = false } = {}) {
     if (!THREAD_ID.test(id)) return result(id, 'refused', 'Not deleted: it is not a Codex conversation.');
     const s = await api.server();
     const own = refusal(id, 'it', s);
@@ -110,7 +111,7 @@ function create(api) {
     const codexHome = api.codexHomeOf(s);
     const removed = [];
     for (const x of [id, ...children]) {
-      for (const rel of scratchFoldersOf(codexHome, x)) {
+      for (const rel of keepScratch ? [] : scratchFoldersOf(codexHome, x)) {
         try { fs.rmSync(path.join(codexHome, rel), { recursive: true, force: true }); removed.push(rel); } catch (e) { log(`the scratch folder ${rel} of ${x} could not be removed: ${e.message}`); }
       }
       unsent.drop(x);
@@ -124,7 +125,7 @@ function create(api) {
   return {
     engine: {
       canTemporary: () => true,
-      deleteTemporary: (id) => Promise.resolve().then(() => deleteTemporary(String(id || '')))
+      deleteTemporary: (id, opts) => Promise.resolve().then(() => deleteTemporary(String(id || ''), opts && typeof opts === 'object' ? opts : {}))
         .catch((e) => result(String(id || ''), 'failed', `Not deleted: ${String((e && e.message) || e).slice(0, 300)}`)),
     },
   };

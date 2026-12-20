@@ -1,3 +1,6 @@
 {
-  "agentTower.writeAboutRow.title": "Agent Tower: Write About This Row in Its Conversation"
+  "agentTower.writeAboutRow.title": "Agent Tower: Write About This Row in Its Conversation",
+  "agentTower.resources.name": "Resources",
+  "agentTower.resources.removeNow.title": "Agent Tower: Remove Now",
+  "agentTower.resources.unregister.title": "Agent Tower: Unregister"
 }

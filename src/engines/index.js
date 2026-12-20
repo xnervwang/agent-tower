@@ -178,7 +178,8 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
       return tag(eid, await e.session(id, opts));
     },
     renameSession: (id, title) => routed(id, 'renameSession', title),
-    deleteSession: (id) => routed(id, 'deleteSession'),
+    /* `opts` ({ keepScratch }) goes to the engine only when given. */
+    deleteSession: (id, opts) => (opts ? routed(id, 'deleteSession', opts) : routed(id, 'deleteSession')),
     forkSession: async (id) => tag(await whose(id), await routed(id, 'forkSession')),
     /* `opts` ({ code }) goes to the engine only when given, as an engine without the option takes two arguments. */
     forkBefore: async (id, messageId, opts) => tag(await whose(id), await (opts ? routed(id, 'forkBefore', messageId, opts) : routed(id, 'forkBefore', messageId))),

@@ -41,7 +41,7 @@ const noticeTime = require('../shared/notice-time');
 
 /* By the token mode's feature id. */
 const KEYS = Object.freeze({ workPlan: `${brand.prefix}.workPlan`, conversationBrief: `${brand.prefix}.conversationBrief`,
-  timeZone: `${brand.prefix}.tellOpenCodeYourTimeZone`, wakeUps: `${brand.prefix}.opencode.wakeUps` });
+  timeZone: `${brand.prefix}.tellOpenCodeYourTimeZone`, wakeUps: `${brand.prefix}.opencode.wakeUps`, resources: `${brand.prefix}.resources` });
 /* Whether the chat pages draw a reply's images, and so whether the plugin tells the model it can show one. */
 const REPLY_IMAGES = `${brand.prefix}.replyImages`;
 const DOWNLOAD = `${brand.prefix}.downloadPython`;
@@ -89,6 +89,7 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
   const values = () => {
     const unloaded = tokenMode.unloadsPlugin(tokenMode.modeNow(vscode));
     return { enabled: runs('workPlan'), brief: runs('conversationBrief'), tellTimeZone: runs('timeZone'), wakeUps: !unloaded && runs('wakeUps'),
+      resources: !unloaded && runs('resources'),
       replyImages: !unloaded && vscode.workspace.getConfiguration(brand.prefix).get('replyImages', true) !== false,
       skillSearch: tokenMode.skillSearchValue(vscode), unloaded, ...planOffer.offerValues(vscode) };
   };

@@ -78,7 +78,7 @@ const noticeTime = require('../shared/notice-time');
 const { findProgram } = require('../../../src/engines/claude/launch');
 
 const KEYS = Object.freeze({ workPlan: 'agentTower.chat.workPlan', conversationBrief: 'agentTower.chat.conversationBrief',
-  timeZone: 'agentTower.chat.tellClaudeYourTimeZone' });
+  timeZone: 'agentTower.chat.tellClaudeYourTimeZone', resources: 'agentTower.chat.resources' });
 /* The token mode switches only Claude Code conversations have. */
 const OWN_SWITCHES = Object.freeze([KEYS.timeZone, claudeSettings.KEYS.detachedEndNotices]);
 /* Whether the chat pages draw a reply's images, and so whether the plugin tells Claude it can show one. */
@@ -202,7 +202,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     const [section, name] = [key.slice(0, key.indexOf('.')), key.slice(key.indexOf('.') + 1)];
     return vscode.workspace.getConfiguration(section).get(name, true) !== false;
   }
-  const values = () => ({ enabled: runs('workPlan'), brief: runs('conversationBrief'), tellTimeZone: runs('timeZone'),
+  const values = () => ({ enabled: runs('workPlan'), brief: runs('conversationBrief'), tellTimeZone: runs('timeZone'), resources: runs('resources'),
     replyImages: vscode.workspace.getConfiguration('agentTower.chat').get('replyImages', true) !== false,
     skillSearch: tokenMode.skillSearchValue(vscode), unloaded: tokenMode.unloadsPlugin(tokenMode.modeNow(vscode)),
     ...planOffer.offerValues(vscode) });

@@ -83,6 +83,7 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 - [Organize conversations](docs/organize-conversations.md): pins, title colours, read marks and groups
 - [Archive and delete conversations](docs/archive-and-delete.md): archiving, restoring, and how conversations without a message for some days are archived and later deleted on their own
 - [Temporary conversations](docs/temporary-conversations.md): conversations deleted a few minutes after you close them
+- [Resources](docs/resources.md): files, folders and worktrees a conversation registers, removed when you delete it, and the Resources view
 - [Work plan](docs/work-plan.md): the Work plan view, its rows and their states
 - [Plan bar](docs/plan-bar.md): the plan's row counts, questions and supervisor, above the message box
 - [Conversations panel](docs/conversations-panel.md): questions from your plans, the Answer view where you reply to them, and each conversation's brief on where it stands

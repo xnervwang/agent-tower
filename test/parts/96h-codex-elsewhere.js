@@ -530,8 +530,8 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       fs.writeFileSync(path.join(planDir, `${P}.wakeup`), '{}');
       const e = use(make({ FAKE_CODEX_CHILD: `${P}:${C}`, FAKE_CODEX_PATHS: JSON.stringify({ [P]: fp, [C]: fc }) }));
       const said = typeof e.describeDeletion === 'function' ? await e.describeDeletion([P, 'not-an-id'], { planDir }) : 'no describeDeletion';
-      eq(said, [{ sessionId: P, what: 'the rollout and 1 sub-agent conversation, the work plan, the wake-up (1.5\u00a0KB)' }],
-        'Delete... is told what goes: Codex\'s record of the conversation and its sub-agents with their size, and the work plan and wake-up in the folder given');
+      eq(said, [{ sessionId: P, what: 'the rollout and 1 sub-agent conversation, the work plan, the wake-up (1.5\u00a0KB)', scratch: [] }],
+        'Delete... is told what goes: Codex\'s record of the conversation and its sub-agents with their size, and the work plan and wake-up in the folder given; it has no scratch folder');
       /* The long pastes the chat page kept for it: in its own folder under any working folder's name; a folder that
          holds something else is not one. */
       const paste = (work, uuid, more) => { const d = path.join(home, 'scratch', work, P, 'attachments', uuid); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'Pasted text.txt'), 'rows'); if (more) fs.writeFileSync(path.join(d, more), 'x'); };

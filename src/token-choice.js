@@ -112,7 +112,7 @@ function features(mode, value, installed = [], seen = []) {
 
 /* The features the work plan plugin adds; wake-ups and the notices when a detached command stops come from the Codex
    engine of the chat pages (src/engines/codex/wakeup.js, background.js). */
-const PLUGIN_FEATURES = Object.freeze(['workPlan', 'timeZone', 'conversationBrief']);
+const PLUGIN_FEATURES = Object.freeze(['workPlan', 'timeZone', 'conversationBrief', 'resources']);
 
 /*
  * Show Status's line for the Codex conversations of the chat pages. Their work plan plugin is Agent Tower's, whose chat
