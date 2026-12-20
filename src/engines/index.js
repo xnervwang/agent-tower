@@ -17,20 +17,15 @@
  *   loadEngine     test seam: (id) => module, in place of require
  */
 const { ENGINE_IDS, REWIND_MODES, EngineError } = require('./contract');
+const registry = require('./registry');
 
-const MODULES = { opencode: './opencode', claude: './claude', codex: './codex', antigravity: './antigravity' };
-const LABELS = { opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' };
-const PREFIXED = ['claude', 'codex', 'antigravity'];
-/* The ids of an engine no other engine's ids look like: Codex names its threads with time-ordered UUIDs (version 7),
-   where Claude Code's and Antigravity's session ids are random ones (version 4) and OpenCode's start with ses_. An id Codex does not know
-   (its owns() answers no for one it has no record of) then still reaches Codex, which says it has no record of it. */
-const SHAPES = Object.freeze({ codex: /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i });
+/* The ids of an engine no other engine's ids look like (registry.js idShape): an id none of them owns that has one
+   goes to that engine. */
+const SHAPES = Object.freeze(Object.fromEntries(registry.ENGINES.filter((d) => d.idShape).map((d) => [d.id, d.idShape])));
 
-function engineOfModel(model) {
-  const id = String((model && typeof model === 'object' ? model.id : model) || '');
-  const head = id.split('/')[0];
-  return id.includes('/') && PREFIXED.includes(head) ? head : 'opencode';
-}
+/* The engine of a model id or ModelInfo: the engine whose prefix it starts with, any other the engine whose models
+   carry no engine prefix (registry.js ofModel). */
+const engineOfModel = (model) => registry.ofModel(model);
 
 /* The modes of a rewindModes() answer that are known, each once, in REWIND_MODES's order. */
 function rewindModesOf(list) {
@@ -38,14 +33,12 @@ function rewindModesOf(list) {
   return REWIND_MODES.filter((m) => got.has(m));
 }
 
-function bare(model) {
-  const id = String((model && typeof model === 'object' ? model.id : model) || '');
-  return engineOfModel(id) !== 'opencode' ? id.slice(id.indexOf('/') + 1) : id;
-}
+/* A model's id without its engine prefix (registry.js bareModel). */
+const bare = (model) => registry.bareModel(model);
 
 function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEngine } = {}) {
   const log = (line) => { try { if (logTo) logTo(line); } catch (_) { /* not logged */ } };
-  const load = loadEngine || ((id) => require(MODULES[id]));
+  const load = loadEngine || ((id) => require(registry.byId(id).module));
 
   const loaded = new Map();
   for (const id of ENGINE_IDS) {
@@ -53,15 +46,15 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
     if (!ctx) continue;
     try {
       const m = load(id);
-      if (!m || typeof m.createEngine !== 'function') { log(`the ${LABELS[id]} engine exports no createEngine; leaving it out`); continue; }
+      if (!m || typeof m.createEngine !== 'function') { log(`the ${registry.labelOf(id)} engine exports no createEngine; leaving it out`); continue; }
       const e = m.createEngine(ctx);
       if (e) loaded.set(id, e);
     } catch (e) {
-      log(`the ${LABELS[id]} engine could not be loaded: ${(e && e.message) || e}`);
+      log(`the ${registry.labelOf(id)} engine could not be loaded: ${(e && e.message) || e}`);
     }
   }
   const fallback = loaded.has('opencode') ? 'opencode' : [...loaded.keys()][0] || '';
-  const labelOf = (id) => (loaded.get(id) && loaded.get(id).label) || LABELS[id] || id;
+  const labelOf = (id) => (loaded.get(id) && loaded.get(id).label) || registry.labelOf(id) || id;
 
   const owner = new Map();
   const tag = (eid, c) => {
@@ -251,7 +244,7 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
     engine: (id) => loaded.get(id) || null,
     /* The engines that loaded: [{ id, label, loginArgs, channels(), program() }] */
     engines: () => [...loaded].map(([id, e]) => ({
-      id, label: e.label || LABELS[id], loginArgs: Array.isArray(e.loginArgs) ? e.loginArgs.slice() : [],
+      id, label: e.label || registry.labelOf(id), loginArgs: Array.isArray(e.loginArgs) ? e.loginArgs.slice() : [],
       channels: () => (contexts[id] && typeof contexts[id].channels === 'function' ? contexts[id].channels() : []),
       program: () => Promise.resolve().then(() => (typeof e.program === 'function' ? e.program() : '')).catch(() => ''),
     })),

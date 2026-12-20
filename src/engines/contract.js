@@ -1626,7 +1626,8 @@
  * }} Conversation
  */
 
-const ENGINE_IDS = Object.freeze(['opencode', 'claude', 'codex', 'antigravity']);
+/* The engines, in the order the router loads them (src/engines/registry.js). */
+const { ENGINE_IDS } = require('./registry');
 const STOP_REASONS = Object.freeze(['endTurn', 'toolUse', 'maxTokens', 'refused', 'reasoningOnly']);
 const ERROR_KINDS = Object.freeze(['auth', 'permission', 'modelNotEnabled', 'throttled', 'usageLimit', 'contextTooLong', 'badRequest', 'refused', 'unavailable', 'aborted', 'notStarted', 'exited']);
 const PERMISSION_DECISIONS = Object.freeze(['allowOnce', 'allowSession', 'deny']);

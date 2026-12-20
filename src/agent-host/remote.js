@@ -67,6 +67,7 @@ const AWAY = new Set([...GONE, 'disconnected', 'notRunning']);
 const { requestOutlivesTurn } = require('./journal');
 const windowActions = require('./window-actions');
 const { pack, packOpenCode, windowEnv, LABELS } = require('./context');
+const engineRegistry = require('../engines/registry');
 const { createBackend: createRouter, engineOfModel } = require('../engines/index');
 
 /* When this window loaded the extension, which tells two builds apart when nothing else does (handoff.js). */
@@ -121,7 +122,7 @@ function statusLine(text) {
 /* The engines that run in the conversation host; the others run in the window. On Windows the programs of Claude Code
    and Codex are often a .cmd, which the runner, starting no shell, could not start: each engine starts the program
    behind it instead (src/engines/claude/shim.js, src/engines/codex/index.js cmdTarget). */
-const HOST_ENGINES = Object.freeze(['opencode', 'claude', 'codex', 'antigravity']);
+const HOST_ENGINES = Object.freeze(engineRegistry.ENGINE_IDS.filter((id) => engineRegistry.byId(id).inHost));
 /* The calls an engine's view of the host leaves out, by engine: what src/engines/index.js answers for OpenCode alone
    (its program, its MCP servers, its folders and credentials), which would reach OpenCode in the host under the other
    engine's name. */

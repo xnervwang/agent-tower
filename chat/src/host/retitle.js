@@ -43,6 +43,7 @@ const fs = require('fs');
 const path = require('path');
 const { supervisorOf, senderOf, taskNoticeOf } = require('../ui/view-model');
 const { scriptRuns } = require('./shell-calls');
+const engineRegistry = require('../../../src/engines/registry');
 const { tailRecords } = require('./record-tail');
 const { notTyped } = require('../notices');
 const titles = require('./title-record');
@@ -54,15 +55,14 @@ const SESSION = /^ses_[0-9A-Za-z]{8,64}$/;
 const ANY_SESSION = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
 /* The tool's name as the conversation reports the call; OpenCode may put a prefix before a plugin's tool. */
 const TOOL = /(?:^|[_.:/-])set_title$/;
-/* Per engine: the agent's name in a request (plan_agent.AGENT), its conversation ids, and how it asks. A Claude Code
-   conversation runs retitle.py from its Bash tool; Codex reports the work plan server's tool as work_plan_set_title.
-   Antigravity's agy cannot rename a conversation (`renames` false): its watcher takes no request. */
-const ENGINES = Object.freeze({
-  opencode: { agent: 'OpenCode', session: SESSION },
-  claude: { agent: 'Claude Code', session: ANY_SESSION },
-  codex: { agent: 'Codex', session: ANY_SESSION },
-  antigravity: { agent: 'Antigravity', session: ANY_SESSION, renames: false },
-});
+/* The conversation ids a request may name for an agent whose ids have a shape of their own: OpenCode's start with ses_. */
+const OWN_SESSIONS = Object.freeze({ opencode: SESSION });
+/* Per engine: the agent's name in a request (plan_agent.AGENT, its display name), its conversation ids, and whether
+   its program can rename one (src/engines/registry.js renames). A Claude Code conversation runs retitle.py from its
+   Bash tool; Codex reports the work plan server's tool as work_plan_set_title. Antigravity's agy cannot rename a
+   conversation (`renames` false): its watcher takes no request. */
+const ENGINES = Object.freeze(Object.fromEntries(engineRegistry.ENGINES.map((d) => [d.id,
+  Object.freeze({ agent: d.label, session: OWN_SESSIONS[d.id] || ANY_SESSION, ...(d.renames ? {} : { renames: false }) })])));
 
 /* The renames a Claude Code or Codex command asks for with retitle.py, as { title, asked, suggest }; --suggest asks no
    window. */

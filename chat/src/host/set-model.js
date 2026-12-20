@@ -26,6 +26,7 @@
  * No editor API here.
  */
 const { engineOfModel } = require('../../../src/engines/index');
+const engineRegistry = require('../../../src/engines/registry');
 const { withoutMarks } = require('../../../src/title-marks');
 const brand = require('../brand');
 
@@ -95,12 +96,11 @@ const listing = (models, agent = 'OpenCode', engine = 'opencode') => {
   }
   return shown.length ? `it can switch to: ${shown.join(', ')}${models.length > shown.length ? `, and ${models.length - shown.length} more` : ''}` : `${agent} lists no models yet`;
 };
-const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' });
 /* Why a conversation of `engine` cannot take `model`, `list` being the models it can switch to. A Codex
    conversation's reason has its own wording. */
 const notOffered = (engine, model, list) => {
   if (engine === 'codex') return `Codex has no model ${model} for this conversation; it can switch to ${list.slice(0, MAX_LISTED).map((m) => asNamed(engine, fullId(m))).join(', ')}`;
-  const agent = AGENT_NAMES[engine] || 'OpenCode';
+  const agent = engineRegistry.labelOf(engine) || 'OpenCode';
   return `${agent} does not offer ${model}; ${listing(list, agent, engine)}`;
 };
 
@@ -160,7 +160,7 @@ function createSetModel(deps) {
     const by = { key: text(a.by && a.by.key), title: text(withoutMarks(String((a.by && a.by.title) || '')).trim()) };
     const none = { model: '', effort: '', label: '' };
     const engine = (() => { try { return (deps.engineOf && deps.engineOf(sessionId)) || 'opencode'; } catch (_) { return 'opencode'; } })();
-    const agent = AGENT_NAMES[engine] || 'OpenCode';
+    const agent = engineRegistry.labelOf(engine) || 'OpenCode';
     const answer = answerFor(engine);
     if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId)) return answer('refused', `that is not ${agent === 'OpenCode' ? 'an' : 'a'} ${agent} conversation id`, none, none);
     if (!model && !effort) return answer('refused', 'name a model, an effort or both', none, none);

@@ -191,6 +191,7 @@ const KNOWN_COMMANDS = 300;
 const FOLDER_TYPE = 'application/x-directory';
 const crypto = require('crypto');
 const vm = require('./view-model');
+const engineRegistry = require('../../../src/engines/registry');
 const pageRebuild = require('./page-rebuild');
 const earlyKeys = require('./early-keys');
 const chatFonts = require('./chat-fonts');
@@ -271,8 +272,8 @@ const HIGHLIGHT = ['..', 'node_modules', '@highlightjs', 'cdn-assets'];
    blocks stay code. */
 const MERMAID = ['..', 'node_modules', '@mermaid-js', 'tiny', 'dist'];
 const MAX_PATHS = 200;
-/* Agent names by engine id (src/engines/contract.js). */
-const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
+/* The names of the agents with a chat page of their own, by engine id (src/engines/registry.js page). */
+const AGENT_NAMES = Object.freeze(Object.fromEntries(engineRegistry.PAGE_ENGINES.map((id) => [id, engineRegistry.labelOf(id)])));
 /* The engines that tell the model the user's words when a request is denied with them, as the box for what to do
    instead on Claude Code's card does: Claude Code's can_use_tool answer carries a message, OpenCode's words go as the
    next message (DENY_NEXT_MESSAGE_ENGINES), and Codex's engine, whose answer is a decision word, sends them itself once
@@ -307,7 +308,7 @@ function packedMark(engine) {
   };
   return files.light === files.dark ? one(files.light, '') : one(files.light, 'mark-light') + one(files.dark, 'mark-dark');
 }
-const AGENT_MARKS = Object.freeze({ opencode: packedMark('opencode'), claude: packedMark('claude'), codex: packedMark('codex') });
+const AGENT_MARKS = Object.freeze(Object.fromEntries(engineRegistry.PAGE_ENGINES.map((id) => [id, packedMark(id)])));
 /* The wordmark of a Claude Code page's empty page: the Claude Code panel's own drawn wordmark (images/claude-code-wordmark.svg,
    see ThirdPartyNotices.txt), its letters in the ink of the text around it, read as the
    agent's name; the heading of its sign-in page is a copy of it (media/claude-signin.js). Other agents keep their mark

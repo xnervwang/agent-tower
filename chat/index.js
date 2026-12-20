@@ -78,7 +78,10 @@ const claudeLaunch = require('../src/engines/claude/launch');
 const { folderTest } = require('../src/folders');
 const { codexSettings, onDidChangeSettings: onDidChangeCodexSettings } = require('./src/host/codex-settings');
 const { codexContextMeter } = require('./src/host/codex-settings-panel');
-const { createPromptRecall } = require('./src/host/prompt-recall');
+const { createPromptRecall, KEYS: PROMPT_KEYS } = require('./src/host/prompt-recall');
+const engineRegistry = require('../src/engines/registry');
+/* The agents whose typed messages Up goes through (src/host/prompt-recall.js keeps a list for each). */
+const PROMPT_KINDS = Object.freeze(Object.keys(PROMPT_KEYS));
 const { claudeSettings, onDidChangeSettings: onDidChangeClaudeSettings, noteChoice: noteClaudeChoice, MEMO: CLAUDE_MEMO } = require('./src/host/claude-settings');
 const { createSignIn } = require('./src/host/sign-in');
 const { createClaudeTerminal } = require('./src/host/claude-terminal');
@@ -192,8 +195,8 @@ const { writeAtomic } = require('../src/files');
 const { keepClosedDraft, createDraftRecord, followDrafts } = require('./src/host/kept-drafts');
 const { findBarTab } = require('./src/host/find-bar-tab');
 const { openWalkthrough } = require('./src/host/walkthrough');
-/* Agent names by engine id (src/engines). */
-const AGENTS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' });
+/* Agent names by engine id (src/engines/registry.js). */
+const AGENTS = Object.freeze(Object.fromEntries(engineRegistry.ENGINES.map((d) => [d.id, d.label])));
 /* What an OpenCode or Codex page's Open in Terminal row says as the pointer rests on it: what it opens, and that it is
    not this conversation. A Codex page calls its conversation a chat, as Codex's does. */
 const TERMINAL_HOVER = Object.freeze({
@@ -382,7 +385,8 @@ function start(context, log, gate, channel, core) {
     if (e && e.code === 'notFound') fetcher.offer(e);
   };
   /* Each engine's EngineContext (src/engines/contract.js). */
-  const engineContext = (id, label) => {
+  const engineContext = (id) => {
+    const label = engineRegistry.labelOf(id);
     const own = createChannels({ vscode, section: brand.prefix, engine: { id, label }, log });
     /* Claude Code's channels start with the variables set for it in its official extension (src/host/official-env.js). */
     const ch = id === 'claude' ? overOfficialEnv(vscode, own) : own;
@@ -425,6 +429,13 @@ function start(context, log, gate, channel, core) {
     ask('Reload the window to change where conversations run.', 'Reload Window')
       .then((pick) => { if (pick === 'Reload Window') vscode.commands.executeCommand('workbench.action.reloadWindow'); });
   }));
+  /* The fields of an engine's context beyond engineContext()'s: OpenCode's launch options, and Claude Code's and Codex's
+     own settings objects (src/engines/registry.js ownSettings) with the event of their change. */
+  const OWN_CONTEXT = {
+    opencode: () => ({ opencode: () => ({ ...plan.launch(settings.options()), root: paths.root(), log }) }),
+    claude: () => ({ claudeSettings: () => claudeSettings(vscode, context.globalState), onDidChangeSettings: (fn) => onDidChangeClaudeSettings(vscode, fn) }),
+    codex: () => ({ codexSettings: () => codexSettings(vscode, { zone: () => timeZone }), onDidChangeSettings: (fn) => onDidChangeCodexSettings(vscode, fn) }),
+  };
   backend = createBackend({
     host: inHost,
     options: () => ({
@@ -433,11 +444,9 @@ function start(context, log, gate, channel, core) {
          have reached the host, they are kept with the messages a closed window kept (src/host/unsent.js), and its next
          page sends them again. Read when the backend is first used, after `unsent` below is made. */
       keepUnsent: (id, items) => unsent.keep(id, items),
-      engines: {
-        opencode: { ...engineContext('opencode', 'OpenCode'), opencode: () => ({ ...plan.launch(settings.options()), root: paths.root(), log }) },
-        claude: { ...engineContext('claude', 'Claude Code'), claudeSettings: () => claudeSettings(vscode, context.globalState), onDidChangeSettings: (fn) => onDidChangeClaudeSettings(vscode, fn) },
-        codex: { ...engineContext('codex', 'Codex'), codexSettings: () => codexSettings(vscode, { zone: () => timeZone }), onDidChangeSettings: (fn) => onDidChangeCodexSettings(vscode, fn) },
-      },
+      /* The engines package.json declares (src/engines/registry.js settingsDeclared), each with its context and the
+         fields of its own (OWN_CONTEXT). */
+      engines: Object.fromEntries(engineRegistry.ENGINE_IDS.filter((id) => engineRegistry.byId(id).settingsDeclared).map((id) => [id, { ...engineContext(id), ...(OWN_CONTEXT[id] ? OWN_CONTEXT[id]() : {}) }])),
     }),
   });
   /* A change of agentTower.chat.codex.contextWindow applies to the Codex conversations started or opened afterwards: an
@@ -738,7 +747,7 @@ function start(context, log, gate, channel, core) {
       if ((inner.engine || 'opencode') === 'claude') conv.on((ev) => { if (ev && ev.type === 'historyReplaced' && Array.isArray(ev.events)) conv.saved = historyFor(ev.events); });
       /* What the user types in a Claude Code, OpenCode or Codex conversation, for Up on a page of the same kind
          (src/host/prompt-recall.js); in a Codex conversation, the first message of one that waited for it among them. */
-      if (['claude', 'opencode', 'codex'].includes(inner.engine || 'opencode')) { const kind = inner.engine || 'opencode'; conv.on((ev) => recall.recordEvent(kind, ev, conv.cwd)); }
+      if (PROMPT_KINDS.includes(inner.engine || 'opencode')) { const kind = inner.engine || 'opencode'; conv.on((ev) => recall.recordEvent(kind, ev, conv.cwd)); }
       /* The messages it gets, and its background work with the Bash calls that may stop it, for the supervisors this
          window carries out (src/supervisors/window-events.js). */
       {
@@ -2699,7 +2708,8 @@ function start(context, log, gate, channel, core) {
     /* OpenCode's rows come over ACP while OpenCode runs; otherwise as the conversation links read them
        (openCodeRows), which starts no OpenCode on OpenCode 2. Antigravity's are left out: listing them starts agy. */
     const running = !!backend.info();
-    const [listed, own] = await Promise.all([backend.listSessions({ engines: running ? ['claude', 'codex', 'opencode'] : ['claude', 'codex'] }),
+    const quiet = engineRegistry.ids((d) => d.listsQuietly);
+    const [listed, own] = await Promise.all([backend.listSessions({ engines: running ? [...quiet, 'opencode'] : quiet }),
       running ? [] : openCodeRows('the recent conversations').catch(() => [])]);
     const rows = listed.concat(own.map((r) => ({ ...r, engine: 'opencode' })));
     return rows.filter((r) => r && r.id && !backend.isChild(r.id) && (!vscode.workspace.workspaceFolders || inHere(r.cwd)))
@@ -3025,7 +3035,7 @@ function start(context, log, gate, channel, core) {
      when none starts, and for Codex while it needs a sign-in, so that the view shows its home page, which is then
      Codex's sign-in page. */
   const STANDBY_KEEP_MS = require('../src/engines/unsent-ids').MAX_AGE_MS / 2;
-  const standbyEngines = ['claude', 'codex'];
+  const standbyEngines = engineRegistry.ids((d) => d.standby);
   const sidebarStandby = {
     /* The agent New Conversation starts; the empty view shows that agent's opening block while the conversation is
        made. */
@@ -4499,8 +4509,9 @@ function start(context, log, gate, channel, core) {
         /* Claude Code's and Codex's plugins keep a brief while the token mode gives them the plan and the brief. */
         brief: (engine) => require('./src/host/plan-brief').keepsBrief(engine, { claudePlan, codexPlan,
           settingsValues: require('../src/engines/codex/plugin').settingsValues }),
-        /* No work plan plugin runs in Antigravity: there is no plan to read, nor a supervisor's request to confirm. */
-        planOn: (engine, full) => (engine === 'codex' ? codexPlanOn(full) : engine !== 'antigravity'),
+        /* No work plan plugin runs in Antigravity (src/engines/registry.js workPlan): there is no plan to read, nor a
+           supervisor's request to confirm. */
+        planOn: (engine, full) => (engine === 'codex' ? codexPlanOn(full) : !engineRegistry.byId(engine) || engineRegistry.byId(engine).workPlan),
         onDidChangePlanOn: (fn) => codexPlanOnChanged.event(fn),
         onDidChangePlanNotice: (fn) => {
           const subs = [plan.onDidChangeNotice(fn), codexPlan.onDidChangeNotice(fn)];

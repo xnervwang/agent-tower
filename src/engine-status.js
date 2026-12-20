@@ -19,7 +19,9 @@
  *               after the engine's whether or not the engine is loaded
  *   waitMs      how long one engine may take; the Codex engine waits up to 5 seconds for each of two steps itself
  */
-const ENGINES = Object.freeze([{ id: 'claude', label: 'Claude Code' }, { id: 'codex', label: 'Codex' }].map((e) => Object.freeze(e)));
+const engineRegistry = require('./engines/registry');
+
+const ENGINES = Object.freeze(['claude', 'codex'].map((id) => Object.freeze({ id, label: engineRegistry.labelOf(id) })));
 const WAIT_MS = 12000;
 
 function within(p, ms) {

@@ -11,8 +11,10 @@
  *   openInstructions(vscode, file)     opens it, made empty first when there is none
  */
 const path = require('path');
+const engineRegistry = require('../../../src/engines/registry');
 
-const INSTRUCTIONS = Object.freeze({ claude: 'CLAUDE.md', codex: 'AGENTS.md', opencode: 'AGENTS.md', antigravity: 'GEMINI.md' });
+/* Each agent's instructions file (src/engines/registry.js instructions). */
+const INSTRUCTIONS = Object.freeze(Object.fromEntries(engineRegistry.ENGINES.map((d) => [d.id, d.instructions])));
 const DOCS_URL = 'https://github.com/xnervwang/agent-tower/blob/main/docs/chat.md';
 
 function instructionsFile(engine, folder) {
