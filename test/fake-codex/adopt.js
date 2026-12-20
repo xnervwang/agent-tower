@@ -13,6 +13,8 @@
  *                   when `ms` is up (its _meta.autoResolutionMs). Answered at once with { id }, the request's id; once
  *                   the client answers it, the notification fake/answered { id, result } follows.
  *   fake/pid        { pid }, this process's id.
+ *   fake/notify     { notifications: [{ method, params }] }  writes each of them, in order, as a notification from
+ *                   Codex, and then answers {}: once the answer is read, so are they.
  *   turn/start      for the message "ask approval", a turn that asks to run a command
  *                   (item/commandExecution/requestApproval, with an id from this module) and replies
  *                   "approved: <decision>" once answered; for "ask question", a turn that asks "Red or blue?"
@@ -114,6 +116,11 @@ function startTurn(params, fake) {
 function handle(method, params, fake) {
   if (method === 'initialize' || method === 'thread/resume') { note({ method, pid: process.pid }); return false; }
   if (method === 'fake/pid') { fake.reply({ pid: process.pid }); return true; }
+  if (method === 'fake/notify') {
+    for (const n of Array.isArray(params.notifications) ? params.notifications : []) if (n && n.method) fake.send({ method: n.method, params: n.params || {} });
+    fake.reply({});
+    return true;
+  }
   if (method === 'turn/start') return startTurn(params, fake);
   if (method !== 'fake/ask') return false;
   const id = nextAsk++;

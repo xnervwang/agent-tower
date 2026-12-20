@@ -738,6 +738,12 @@ function createConversation(opts) {
   const save = () => { if (!disposed && typeof opts.save === 'function') opts.save(); };
   const saveSoon = () => { if (!disposed && typeof opts.saveSoon === 'function') opts.saveSoon(); };
   const saveAfter = () => { if (!disposed && typeof opts.saveAfter === 'function') opts.saveAfter(); };
+  /* Whether a line of the app-server's output is being taken now. */
+  const inLine = () => !!(server && server.rpc && server.rpc.inLine);
+  /* Set while an answer to a request of the app-server's is on its way to it: given (resolve()) and written through
+     promise callbacks (rpc.js answer), all of which have run before setImmediate fires. */
+  let answering = 0;
+  const answerGoes = () => { answering += 1; setImmediate(() => { answering -= 1; }); };
   /* Where in the app-server's output, in bytes, the line being read starts, or the end of the last line read when no
      line is being read. */
   const lineAt = () => { const r = server && server.rpc; if (!r) return 0; return r.inLine ? Number(r.lineStart) || 0 : Number(r.offset) || 0; };
@@ -749,6 +755,8 @@ function createConversation(opts) {
   /* The turn turn/start's answer named before its turn/started came: until that is read, the checkpoint keeps it as the
      turn that runs (durable()). */
   let answeredTurn = '';
+  /* That turn while it still is the one that runs; '' for none. */
+  const answeredNow = () => (!runTurn && answeredTurn && answeredTurn === turnId && !ended.has(answeredTurn) ? answeredTurn : '');
   /* The requests the app-server asked of this conversation (onServerRequest), by their JSON-RPC id: { rpcId, method,
      at, askedAt, from, params (while it is open and was asked before the turn that runs), settled (the event that
      settled it, once it has), declined, quiet (answered under the engine's rules, without asking) }. Kept while open,
@@ -1004,6 +1012,13 @@ function createConversation(opts) {
     for (const fn of [...listeners]) { try { fn(ev); } catch (e) { log(`codex listener failed: ${(e && e.stack) || e}`); } }
     if (relaunching && RELAUNCH_AFTER.has(ev.type)) relaunchNow();
     if (SAVE_SOON_AFTER.has(ev.type)) saveSoon();
+    /* An event that comes from no line of the app-server's output, given while no turn runs, is followed at once by the
+       checkpoint, whose mark of the conversation host's journal is then past it (index.js checkpointOf): a later host
+       that cuts its journal at that mark has what follows told again from the output, and this event is in none of it.
+       While an answer to a request of the app-server's is on its way, the checkpoint is written once it has gone out
+       (saveAfter): written before, it would no longer have the request. What a command prints is told again from the
+       output. */
+    if (ev.type !== 'toolOutput' && !inLine() && !runTurn && !answeredNow()) { if (answering > 0) saveAfter(); else save(); }
   };
   /* What the commands running print, passed on as toolOutput events, merged (live-output.js); opts.outputSchedule in
      place of setTimeout for its waits. */
@@ -1227,6 +1242,7 @@ function createConversation(opts) {
       pending.delete(requestId);
       if (p.timer) clearTimeout(p.timer);
       const a = !stop ? action : p.kind === 'permission' ? 'deny' : 'decline';
+      answerGoes();
       p.resolve(p.answerFor(a));
       const settled = p.kind === 'permission' ? { type: 'permissionSettled', requestId, decision: 'deny' } : { type: 'questionSettled', requestId, action: a, at: now() };
       noteSettled(requestId, settled);
@@ -2386,6 +2402,7 @@ function createConversation(opts) {
     const p = pending.get(String(requestId));
     if (!p || p.kind !== 'permission') return false;
     pending.delete(String(requestId));
+    answerGoes();
     p.resolve(p.answerFor(decision));
     refreshWaiting();
     const choice = p.choices && p.choices.find((c) => c.id === decision);
@@ -2438,6 +2455,7 @@ function createConversation(opts) {
     const p = pending.get(key);
     if (!p || !p.timeout) return;
     pending.delete(key);
+    answerGoes();
     p.resolve(p.timeout.answer);
     refreshWaiting();
     const words = p.kind === 'permission' ? null : answerWordsOf(p, p.timeout.answer);
@@ -2468,6 +2486,7 @@ function createConversation(opts) {
     const action = answer && ['accept', 'decline', 'cancel'].includes(answer.action) ? answer.action : 'cancel';
     pending.delete(String(requestId));
     const given = p.answerFor(action, answer && answer.content);
+    answerGoes();
     p.resolve(given);
     refreshWaiting();
     const words = answerWordsOf(p, given);
@@ -2655,12 +2674,13 @@ function createConversation(opts) {
      the conversation and sent by it. A request still open keeps its parameters, so that it can be asked again when no
      line read again asks it (adopt(): one asked between turns, or in a turn whose start is no longer kept). */
   function durable() {
-    /* Between turns, the byte past the last line read: the checkpoint is written only once that line is handled. */
+    /* Between turns, the byte past the last line read, also while that line is being taken: a checkpoint written then
+       has no mark of the conversation host's journal (index.js checkpointOf). */
     const from = runTurn ? runTurn.from : (server && server.rpc ? Number(server.rpc.offset) || 0 : 0);
     /* A turn Codex has answered turn/start with and whose turn/started is not read yet runs, asked for here. It is kept
        as the turn that runs, with the state and byte of now: a later host reads its turn/started as the start of a turn
        it asked for, and tells it from Codex's record when that line is no longer kept. */
-    const answered = !runTurn && answeredTurn && answeredTurn === turnId && !ended.has(answeredTurn) ? answeredTurn : '';
+    const answered = answeredNow();
     return {
       thread: threadKept(),
       now: settingsNow(),
@@ -3012,6 +3032,9 @@ function createConversation(opts) {
       for (const x of (t && Array.isArray(t.turns) ? t.turns : [])) if (x && x.id) turnsGiven.add(String(x.id));
       const events = markFork(review.markReviews(replayOf(fork && fork.sourcePath ? { ...t, sourcePath: fork.sourcePath } : t)), t, made && (!earlier || part) ? fork : null, part);
       replay = earlier ? [{ type: 'earlierHistory', before: earlier.before }, ...events] : events;
+      /* The conversation host gives its journal a new epoch once this returns: the checkpoint's mark of the journal is
+         taken again after that. */
+      saveSoon();
       return replay.slice();
     },
     checkBackground: () => Promise.all([checkBackground(), family ? Promise.resolve().then(() => family.check()).catch((e) => log(`codex sub-agent commands of ${id}: ${e.message}`)) : null]).then(() => {}),
@@ -3106,8 +3129,10 @@ function createConversation(opts) {
        extra }]. A host that hands over leaves their send() calls unanswered, for whoever sends the messages again
        (src/delivery-receipt.js). */
     unsent: () => [...unwritten.values()].map((u) => ({ text: String(u.text == null ? '' : u.text), extra: u.extra })),
-    /* For the engine's checkpoint (index.js, checkpoint.js): what it keeps of this conversation. */
+    /* For the engine's checkpoint (index.js, checkpoint.js): what it keeps of this conversation, and whether what a
+       command printed is held for an event still to come (live-output.js). */
     _durable: () => durable(),
+    _holdsOutput: () => liveOutput.holding,
     /*
      * For the engine (index.js suspend()): the conversation host hands over and the next one takes over the app-server.
      * Nothing more of the conversation is passed to listeners or written to Codex here, and Codex is not told to let it
