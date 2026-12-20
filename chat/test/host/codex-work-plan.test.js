@@ -87,7 +87,8 @@ test('a pass in a Codex that loads no other copy of the plugin installs it and d
   assert.equal(t.f.opens, 1);
   const call = (name) => t.f.calls.find((c) => c[0] === name)[1];
   assert.deepEqual([call('installPlugin'), call('pluginTokenMode'), call('writePluginTimeZone')],
-    [{ load: 'keep', python: PY }, { unload: false, python: PY }, { zone: 'America/Los_Angeles' }]);
+    [{ load: 'keep', python: PY }, { unload: false, python: PY, client: 'unknown-editor', mode: 'all', chosen: true, picked: false }, { zone: 'America/Los_Angeles' }],
+    'the first look tells the engine the mode as found, for an editor with no machine id');
   const s = call('writePluginSettings');
   assert.deepEqual([s.marker, s.settings.mode, s.settings.workPlan, s.settings.conversationBrief, s.settings.timeZone, s.settings.skillSearch],
     [t.storage, 'all', true, true, true, 'auto']);
@@ -828,7 +829,8 @@ test('after returning from Interface features, the plugin follows the mode with 
   python = PY;
   t.control.setConfig('agentTower.tokenMode', 'all');
   await t.plan.whenIdle();
-  assert.deepEqual(t.f.calls.filter((c) => c[0] === 'pluginTokenMode').pop()[1], { unload: false, python: PY });
+  assert.deepEqual(t.f.calls.filter((c) => c[0] === 'pluginTokenMode').pop()[1], { unload: false, python: PY, client: 'unknown-editor', mode: 'all', chosen: false, picked: true },
+    'a mode picked in the window is told to the engine as picked');
   assert.deepEqual([said(t, TRUST_ASK).length, t.plan.trustAsk()], [0, null], 'nothing is asked as the mode loads the plugin again');
   await t.plan.beforeTurn();
   assert.ok(t.plan.trustAsk(), 'at the next turn the pages ask');

@@ -53,6 +53,8 @@ In **Custom**, the work plan plugin stays loaded even with all ten settings off.
 
 **Interface features** turns off everything the plugin adds, including the image note and the supervisor note.
 
+In **Interface features**, Codex stops loading the work plan plugin; in any other mode, Agent Tower has Codex load it again. Your VS Code windows that use the same Codex home share one Codex setting for loading the plugin, but `agentTower.tokenMode` is a user setting, so their modes can differ if you connect to the same remote machine from two computers or if a window still uses the settings it had when its computer went to sleep. Agent Tower records the mode and time of the last choice for each editor: a choice counts when you pick a mode in a window or when a window opens with a different mode from the one recorded for its editor. The most recent choice determines whether Codex loads the plugin, so a window whose editor chose earlier leaves the shared setting alone until you pick a mode in it. If a newer build of Agent Tower recorded the last choice, picking a mode in a window running an older build leaves the shared setting alone.
+
 ## How additions stay in the context
 
 When you send a message, any text the plugin adds to it goes back to the model with each later request until compaction replaces it with a summary. Each later request also includes end-of-turn reminders. Even after you switch modes, text added to earlier messages stays in the context until the next compaction.
