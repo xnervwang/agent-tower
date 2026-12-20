@@ -76,20 +76,22 @@ const TAB_BLOCKS = Object.freeze({
 });
 /* The letters, as path data in the 24-unit box, each about 12.5 units tall and 11 wide round (12, 12.5): an icon draws
    them TAB_LETTER.scale times that size round TAB_LETTER's centre (letterTransform), about 18 units tall, 12px at 16px,
-   so that a letter added here is drawn as large as the others. */
+   so that a letter added here is drawn as large as the others. A's legs stand wide and its bar low, so that the hole
+   above the bar still shows once the strokes are drawn that wide; with C's, X's and O's width its three strokes would
+   look heavier and close the hole, so it is drawn a little thinner (TAB_LETTER.widths). */
 const LETTERS = Object.freeze({
   C: 'M14.8 9 A4 4.5 0 1 0 14.8 16',
   X: 'M8.3 8 L15.7 17 M15.7 8 L8.3 17',
   O: 'M12 8 A3.9 4.5 0 1 0 12 17 A3.9 4.5 0 1 0 12 8 Z',
-  A: 'M8.3 17 L12 8 L15.7 17 M9.6 13.9 H14.4',
+  A: 'M7.2 17 L12 8 L16.8 17 M8.4 14.8 H15.6',
 });
 /* The rounded square of a tab icon, the whole 24-unit box with corners 4 round, and a filled square's letter: white,
-   drawn `scale` times the size of its LETTERS path round (`cx`, `cy`), its stroke `width` wide as drawn, 2.8px at 16px
-   (the path's own stroke is `width` / `scale`, letterTransform). A frame is drawn inside the same square, its line
+   drawn `scale` times the size of its LETTERS path round (`cx`, `cy`), its stroke `width` wide as drawn, 2.8px at 16px,
+   or the width `widths` gives that letter (the path's own stroke is that width / `scale`, letterTransform). A frame is drawn inside the same square, its line
    TAB_FRAME.width wide, 1.5px at 16px; Codex's green is pale on a light tab bar, so there its frame is
    TAB_FRAME.light.codex wide, 2px at 16px. */
 const TAB_SQUARE = Object.freeze({ x: 0, y: 0, size: 24, r: 4 });
-const TAB_LETTER = Object.freeze({ colour: '#FFFFFF', width: 4.2, scale: 1.45, cx: 12, cy: 12.5 });
+const TAB_LETTER = Object.freeze({ colour: '#FFFFFF', width: 4.2, widths: Object.freeze({ A: 3.8 }), scale: 1.45, cx: 12, cy: 12.5 });
 const TAB_FRAME = Object.freeze({ width: 2.2, light: Object.freeze({ codex: 2.8 }), dark: Object.freeze({}) });
 /* The dot on the square's top right corner: its centre and the middle of its black ring, `r` from the centre and `edge`
    wide, in the 24-unit box: its colour about 5.9px across at 16px in a ring 0.8px wide, reaching 5.6 from its centre, to
@@ -109,6 +111,8 @@ const letterTransform = () => {
   return `translate(${cx} ${cy}) scale(${scale}) translate(${-cx} ${-cy})`;
 };
 const letterStroke = (width) => Number((width / TAB_LETTER.scale).toFixed(3));
+/* A letter's stroke width as drawn (TAB_LETTER.width, or the one TAB_LETTER.widths gives it). */
+const letterWidth = (letter) => TAB_LETTER.widths[letter] || TAB_LETTER.width;
 
 /* Agent Tower's icon, for the chat pages' folder `extensionPath`, which is chat/ in the package. */
 const towerIconFile = (extensionPath) => path.join(extensionPath, '..', 'images', 'icon.svg');
@@ -179,11 +183,11 @@ function tabDrawing(fill, letter, solid, frame = TAB_FRAME.width, dot = '', stew
     : `<rect x="${x + frame / 2}" y="${y + frame / 2}" width="${size - frame}" height="${size - frame}" rx="${corner - frame / 2}" fill="none" stroke="${fill}" stroke-width="${frame}"/>`;
   const stroke = (colour, width) => `<path d="${LETTERS[letter]}" fill="none" stroke="${colour}" stroke-width="${letterStroke(width)}" stroke-linecap="round" stroke-linejoin="round"/>`;
   const { gold, ring } = TAB_STEWARD;
-  const own = stroke(solid ? TAB_LETTER.colour : fill, TAB_LETTER.width);
+  const own = stroke(solid ? TAB_LETTER.colour : fill, letterWidth(letter));
   const drawn = (strokes) => `<g transform="${letterTransform()}">${strokes}</g>`;
   const figure = !steward ? square + drawn(own)
     : square + `<rect x="${ring.x}" y="${ring.x}" width="${ring.size}" height="${ring.size}" rx="${ring.r}" fill="none" stroke="${gold}" stroke-width="${ring.width}"/>`
-      + drawn(stroke(gold, TAB_LETTER.width + 2 * TAB_STEWARD.edge) + own);
+      + drawn(stroke(gold, letterWidth(letter) + 2 * TAB_STEWARD.edge) + own);
   const open = `<svg xmlns="http://www.w3.org/2000/svg" width="${BOX}" height="${BOX}" viewBox="0 0 ${BOX} ${BOX}">`;
   if (!dot) return `${open}${figure}</svg>`;
   const { cx, cy, r, edge, edgeColour } = TAB_DOT;
@@ -263,4 +267,4 @@ function tabIconSets({ extensionPath, storageDir, uri }) {
 }
 
 module.exports = { logoFiles, tabIcons, tabDrawings, tabIconSets, towerBlocks, blocksOf, stewardOf, THEMES, DOTS, TAB_STATES, CLOSED_STATES, ICON_STATES,
-  STEWARD_STATES, TAB_LOOK, TAB_BLOCKS, LETTERS, TAB_SQUARE, TAB_LETTER, TAB_FRAME, TAB_DOT, TAB_STEWARD, letterTransform };
+  STEWARD_STATES, TAB_LOOK, TAB_BLOCKS, LETTERS, TAB_SQUARE, TAB_LETTER, TAB_FRAME, TAB_DOT, TAB_STEWARD, letterTransform, letterWidth };

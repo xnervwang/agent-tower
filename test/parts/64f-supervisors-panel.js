@@ -77,7 +77,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const agFront = view.body(view.model({ ...svc({ [`antigravity:${AG_LEAD}`]: sup(['codex:A1']) }), sessions: () => [
     { key: `antigravity:${AG_LEAD}`, sourceId: 'antigravity', sessionId: AG_LEAD, label: 'Antigravity', title: 'Antigravity lead', open: true, activity: 'stopped', lastActiveAt: NOW, supervises: true },
     list[0]] }, { sourceId: 'antigravity', sessionId: AG_LEAD }, { windows: [] }));
-  eq([agFront.includes(`<span class="t">Antigravity lead</span>${STEWARD('antigravity')}</b>`), /#E25FCF/.test(gold('antigravity')), /M8\.3 17 L12 8 L15\.7 17/.test(gold('antigravity')), /#808080/i.test(agFront)],
+  eq([agFront.includes(`<span class="t">Antigravity lead</span>${STEWARD('antigravity')}</b>`), /#E25FCF/.test(gold('antigravity')), /M7\.2 17 L12 8 L16\.8 17/.test(gold('antigravity')), /#808080/i.test(agFront)],
     [true, true, true, false], "an Antigravity supervisor has its gold A on its magenta square, and no grey anywhere");
   eq([/title="Ticks every conversation listed and every one opened later\. Supervisors are never ticked\."><input type="checkbox" data-switch="all">/.test(h0),
     /title="Ticks every conversation that starts from now on, except supervisors\. Conversations open now keep their ticks\."><input type="checkbox" data-switch="new">/.test(h0)], [true, true],

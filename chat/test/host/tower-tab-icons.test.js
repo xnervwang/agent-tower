@@ -57,12 +57,16 @@ const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
    times its path's size round (12, 12.5), 4.2 wide as drawn; with a `dot` colour, the same square and letter with the
    dot in a black ring at the top right over them. */
 const LARGE = 'translate(12 12.5) scale(1.45) translate(-12 -12.5)';
+/* A letter's stroke as its path draws it: 4.2 wide as drawn for C, X and O, 3.8 for A, whose three strokes would close its
+   hole (src/host/logo.js TAB_LETTER.widths); a supervisor's gold one 1.2 wider on each side. */
+const STROKE = { C: 2.897, X: 2.897, O: 2.897, A: 2.621 };
+const GOLD_STROKE = { C: 4.552, X: 4.552, O: 4.552, A: 4.276 };
 const letterPath = (letter, colour, width) => `<path d="${LETTERS[letter]}" fill="none" stroke="${colour}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const squareOf = (fill, solid, frame) => (solid ? `<rect x="0" y="0" width="24" height="24" rx="4" fill="${fill}"/>`
   : `<rect x="${frame / 2}" y="${frame / 2}" width="${24 - frame}" height="${24 - frame}" rx="${4 - frame / 2}" fill="none" stroke="${fill}" stroke-width="${frame}"/>`);
 const DOT = (dot) => `<circle cx="18.4" cy="5.6" r="5" fill="${dot}" stroke="#000000" stroke-width="1.2"/>`;
 function expected(letter, fill, solid, frame = 2.2, dot = '') {
-  const figure = `${squareOf(fill, solid, frame)}<g transform="${LARGE}">${letterPath(letter, solid ? '#FFFFFF' : fill, 2.897)}</g>`;
+  const figure = `${squareOf(fill, solid, frame)}<g transform="${LARGE}">${letterPath(letter, solid ? '#FFFFFF' : fill, STROKE[letter])}</g>`;
   const open = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">';
   if (!dot) return `${open}${figure}</svg>`;
   return `${open}${figure}${DOT(dot)}</svg>`;
@@ -73,7 +77,7 @@ const GREEN = '#22c55e', RED = '#ef4444', GOLD = '#FFC83D';
 function expectedSteward(letter, fill, solid, frame = 2.2, dot = '') {
   const ring = `<rect x="0.9" y="0.9" width="22.2" height="22.2" rx="3.1" fill="none" stroke="${GOLD}" stroke-width="1.8"/>`;
   const open = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">';
-  const figure = `${squareOf(fill, solid, frame)}${ring}<g transform="${LARGE}">${letterPath(letter, GOLD, 4.552)}${letterPath(letter, solid ? '#FFFFFF' : fill, 2.897)}</g>`;
+  const figure = `${squareOf(fill, solid, frame)}${ring}<g transform="${LARGE}">${letterPath(letter, GOLD, GOLD_STROKE[letter])}${letterPath(letter, solid ? '#FFFFFF' : fill, STROKE[letter])}</g>`;
   if (!dot) return `${open}${figure}</svg>`;
   return `${open}${figure}${DOT(dot)}</svg>`;
 }
@@ -154,6 +158,7 @@ test('every icon is exactly its agent\'s letter, filled once started and in a fr
      edge, 2.8 from the box's; the dot and its ring, reaching 5.6 from (18.4, 5.6), reach the box's top and right edges
      and no further, and the square's top and right edges, straight from 4 to 20, go on past it. */
   assert.deepStrictEqual([TAB_LETTER.scale, TAB_LETTER.cx, TAB_LETTER.cy, TAB_LETTER.width], [1.45, 12, 12.5, 4.2], 'the letter 1.45 times its size round (12, 12.5), 4.2 wide');
+  assert.deepStrictEqual(TAB_LETTER.widths, { A: 3.8 }, 'and A 3.8 wide');
   for (const [l, d] of Object.entries(LETTERS)) {
     const pts = letterPoints(d).map(large);
     assert.ok(pts.length > 40 && pts.every(([x, y]) => x - 2.1 >= 2.8 && x + 2.1 <= 21.2 && y - 2.1 >= 2.8 && y + 2.1 <= 21.2), `${l}: its strokes stay inside the frame`);
