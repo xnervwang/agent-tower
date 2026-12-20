@@ -615,15 +615,26 @@ function titlesBack(fd, from, to) {
  * What olderTitles() found is also kept in a file of the engine's folder (setOlderFile), so that an engine started
  * again reads back only what each long transcript gained since: the file is read once, at the
  * first read back after it is named, and written OLDER_SAVE_MS after a change, with what other processes wrote in it
- * meanwhile kept.
+ * meanwhile kept. It is { format: OLDER_FORMAT, files: { <transcript>: { ino, dev, end, custom, ai } } }.
+ *
+ * A file whose `format` is above OLDER_FORMAT, as a later build would write it, is only read: its entries of the shape
+ * this build keeps are read, and it is never written. Builds before this one take any other format as empty and write
+ * theirs over it, so a later format is to be written to a file of another name, leaving this one to the format it has.
  */
 const OLDER_KEPT = 20000;
 const OLDER_SAVE_MS = 2000;
+const OLDER_FORMAT = 1;
 const older = { file: '', loaded: false, timer: null };
 const olderEntry = (v) => !!v && typeof v === 'object' && Number.isFinite(v.end) && v.end >= 0 && typeof v.custom === 'string' && typeof v.ai === 'string'
   && (typeof v.ino === 'number' || typeof v.ino === 'string') && (typeof v.dev === 'number' || typeof v.dev === 'string');
+/* The entries of the file, and whether it is of a later format (`newer`); none for a file that does not read. */
 function readOlderFile(file) {
-  try { const d = JSON.parse(fs.readFileSync(file, 'utf8')); return d && d.format === 1 && d.files && typeof d.files === 'object' ? d.files : {}; } catch (_) { return {}; }
+  let d = null;
+  try { d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return { files: {}, newer: false }; }
+  if (!d || typeof d !== 'object') return { files: {}, newer: false };
+  const newer = typeof d.format === 'number' && d.format > OLDER_FORMAT;
+  const files = (newer || d.format === OLDER_FORMAT) && d.files && typeof d.files === 'object' && !Array.isArray(d.files) ? d.files : {};
+  return { files, newer };
 }
 function setOlderFile(file) {
   if (older.file === String(file || '')) return;
@@ -633,17 +644,19 @@ function setOlderFile(file) {
 function loadOlder() {
   if (older.loaded || !older.file) return;
   older.loaded = true;
-  for (const [k, v] of Object.entries(readOlderFile(older.file))) if (!olderSeen.has(k) && olderEntry(v)) olderSeen.set(k, v);
+  for (const [k, v] of Object.entries(readOlderFile(older.file).files)) if (!olderSeen.has(k) && olderEntry(v)) olderSeen.set(k, v);
 }
 function saveOlder() {
   if (!older.file) return;
-  const files = { ...readOlderFile(older.file) };
+  const kept = readOlderFile(older.file);
+  if (kept.newer) return;
+  const files = { ...kept.files };
   for (const [k, v] of olderSeen) files[k] = v;
   const keys = Object.keys(files);
   for (const k of keys.slice(0, Math.max(0, keys.length - OLDER_KEPT))) delete files[k];
   try {
     fs.mkdirSync(path.dirname(older.file), { recursive: true });
-    require('../../files').writeAtomic(older.file, JSON.stringify({ format: 1, files }));
+    require('../../files').writeAtomic(older.file, JSON.stringify({ format: OLDER_FORMAT, files }));
   } catch (_) { /* read back again next time */ }
 }
 function flushOlder() {

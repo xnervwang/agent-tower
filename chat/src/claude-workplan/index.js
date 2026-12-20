@@ -11,8 +11,13 @@
  * The marketplace folder, ~/.agent-tower/marketplace/claude/, is the same for every editor on the machine, so the Stable,
  * Insiders and remote windows register the same one. Agent Tower updates the files in it in place and never unregisters
  * the plugin to update it: unregistering makes Claude Code delete the plugin's data folder, where the plans are. The
- * build that staged the copy is noted beside it (STAGED_BY), and a window of an older build leaves a newer build's copy
- * as it is, so that windows of two builds do not take turns replacing it.
+ * build that staged the copy is noted beside it (STAGED_BY: its version, VS Code's install stamp, the hash the
+ * conversation host names the build by, the digest of the plugin it ships, and its folder and machine). A window
+ * replaces the copy only when its own build is newer than the one noted (newerBuild()), when the note names its own
+ * build, whose copy is then mended, or its own folder on this machine, whose files have changed since, as those of a
+ * build run from its folder do while it is worked on, or when there is no note: a window of an older build leaves a
+ * newer build's copy as it is, and of two builds neither of which is newer, as two of one version that VS Code did not
+ * both stamp, neither replaces the other's. So windows of two builds do not take turns replacing it.
  *
  * Machines that share a home folder share that folder too, and so does Claude Code's record of it, while each machine
  * has its own Python. So on Linux and macOS the copy names no machine's Python: every hook is run-python.sh with the
@@ -55,6 +60,17 @@
  *
  * An earlier build disabled this copy while Claude Code loaded another copy that an installed extension kept up to
  * date, and left YIELDED_MARKER in the plans folder to say so; follow() loads this copy again and takes the mark away.
+ *
+ * Whether the token mode has Claude Code load the plugin is one choice for the machine, while each window follows the
+ * mode it holds, and a window can hold an older one: an editor that lost its connection keeps the settings it had, and
+ * two editors keep settings of their own. So the choice a window last followed is kept in LOADING_FILE, in Agent
+ * Tower's folder for the Claude Code engine, for each of Claude Code's folders: whether it unloads the plugin, the mode,
+ * when the window took that mode up (as it started, or when the user changed the mode there), which window it was, its
+ * process and machine, and its build. A window whose choice is the other way and older than the one kept leaves
+ * Claude Code's settings and the token mode's mark as they are (follow() 'deferred'), so that two windows do not take
+ * turns disabling and enabling the plugin; the user's next change in any window is the latest choice again. A record
+ * of a later format than LOADING_FORMAT is only read: the window then changes nothing. A later format may keep this
+ * file's name, since a build of this one only reads it.
  */
 const cp = require('child_process');
 const crypto = require('crypto');
@@ -78,6 +94,10 @@ const DATA = PLAN_DATA;
 /* The token mode's mark that it, not the user, stopped Claude Code loading the plugin. */
 const UNLOADED_MARKER = 'unloaded-by-token-mode';
 const YIELDED_MARKER = 'yielded-to-another-copy';
+/* The record of the token mode's choice a window last followed, for each of Claude Code's folders, and its format:
+   { v, configs: { <folder>: { unload, mode, at, how, window, app, writer, pid, machine, build } } }. */
+const LOADING_FILE = 'claude-plugin-loading.json';
+const LOADING_FORMAT = 1;
 const REPLACED = require('../../../src/old-extensions').IDS;
 /* What the plugin's hooks (plan_common.py, record-background.py, steward.py) and the extension (reply, steward, title and
    model files) keep for one conversation beside its plan, <session id><suffix>: the engine's list (sessions.js), which
@@ -224,19 +244,46 @@ function fitHooks(dir, python, { platform = process.platform, othersHavePython =
   try { fs.writeFileSync(skillFile, fs.readFileSync(skillFile, 'utf8').replace(SKILL_RUN, () => 'run with `' + shown + '`' + amp + '.')); } catch (_) { /* no skill */ }
 }
 
-/** This build of Agent Tower: its version, and when VS Code installed it (0 when it was not installed by VS Code). */
+/**
+ * This build of Agent Tower: its version, when VS Code installed it (0 when it was not installed by VS Code), `build`,
+ * the hash the conversation host names its copy of the build by (src/agent-host/install.js buildOf), `plugin`, the
+ * digest of the plugin it ships, whose Python scripts that hash does not cover, and the folder it runs from on this
+ * machine (`root`, `machine`).
+ */
 function buildOf(root = path.join(__dirname, '..', '..', '..')) {
   const pkg = readJson(path.join(root, 'package.json'));
-  return { version: pkg && typeof pkg.version === 'string' ? pkg.version : '', installed: copies.installStamp(root) };
+  let build = '';
+  try { build = require('../../../src/agent-host/install').buildOf(root); } catch (_) { build = ''; }
+  return { version: pkg && typeof pkg.version === 'string' ? pkg.version : '', installed: copies.installStamp(root), build,
+    plugin: digest(path.join(root, 'chat', 'claude-plugin')), root: path.resolve(root), machine: pythons.machineName() };
 }
+
+/*
+ * Whether builds `a` and `b` (buildOf()) are the same build: of the same hash and plugin when both name a hash, which a
+ * release before them does not; else installed by VS Code at the same moment, as one install is.
+ */
+function sameBuild(a, b) {
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  const hashed = (x) => typeof x.build === 'string' && x.build !== '';
+  if (hashed(a) || hashed(b)) return hashed(a) && hashed(b) && a.build === b.build && String(a.plugin || '') === String(b.plugin || '');
+  const at = (x) => (Number.isFinite(x.installed) && x.installed > 0 ? x.installed : 0);
+  return at(a) > 0 && at(a) === at(b) && String(a.version || '') === String(b.version || '');
+}
+
+/* Whether builds `a` and `b` run from one folder on one machine, which holds one build at a time: the files there now
+   are the later. */
+const sameFolder = (a, b) => !!a && !!b && typeof a === 'object' && typeof b === 'object' && typeof a.root === 'string' && a.root !== ''
+  && a.root === b.root && typeof a.machine === 'string' && a.machine !== '' && a.machine === b.machine;
 
 /**
  * Puts the plugin, fitted to `python` on `platform`, in the marketplace folder, replacing the copy there whole when it
- * differs, unless a newer build than `build` staged that copy (newerBuild()). Several windows stage at once, so the copy
- * is built in a folder of its own and renamed into place; a rename another window won with the same copy is not a
- * failure. A new copy takes the machines' Python files of the one it replaces, and this machine's file, named
- * `machine` (pythons.js machineName()), is then written in whichever copy is in place. Returns { changed, newer },
- * `newer` the build whose copy was left in place.
+ * differs, unless another build staged that copy and `build` is not newer than it: newer than `build` (newerBuild()),
+ * or neither of the two newer than the other. The copy is replaced when STAGED_BY names `build` itself (sameBuild()) or
+ * its folder on this machine (sameFolder()), or names no build, or does not read. Several windows stage at once, so the copy is built in a folder of its own and
+ * renamed into place; a rename another window won with the same copy is not a failure. A new copy takes the machines'
+ * Python files of the one it replaces, and this machine's file, named `machine` (pythons.js machineName()), is then
+ * written in whichever copy is in place. Returns { changed }, with `newer`, the build whose copy was left in place
+ * because it is newer, or `tie`, the build whose copy was left because neither is newer.
  */
 function stage({ from = sourceDir(), home, python, build = buildOf(), platform = process.platform, machine = pythons.machineName() }) {
   const to = marketDir(home);
@@ -255,6 +302,9 @@ function stage({ from = sourceDir(), home, python, build = buildOf(), platform =
     if (want && digest(to) === want) return own({ changed: false });
     const staged = readJson(path.join(to, STAGED_BY));
     if (newerBuild(staged, build)) return own({ changed: false, newer: staged });
+    if (staged && typeof staged === 'object' && !Array.isArray(staged) && !newerBuild(build, staged) && !sameBuild(staged, build) && !sameFolder(staged, build)) {
+      return own({ changed: false, tie: staged });
+    }
     fs.writeFileSync(path.join(next, STAGED_BY), JSON.stringify(build) + '\n');
     pythons.carry(hooksOf(to), hooksOf(next));
     try { fs.renameSync(to, old); aside = true; } catch (e) { if (!e || e.code !== 'ENOENT') throw e; }
@@ -381,13 +431,14 @@ function takeCopies({ config = configDir(), now = Date.now } = {}) {
  * Stages the plugin and registers it, unless Claude Code lists it already: a plugin registered once is updated in
  * place and not registered again. Once it is registered, the plans Claude Code Plus's uninstall copied out are taken
  * in (takeCopies()).
- * `claude` is the program's path. Resolves to { ok, step?, said, changed, newer?, took? }, `newer` the newer build whose
- * copy was left staged (stage()), `took` takeCopies()'s answer when it took from a copy, with `error` when that failed.
+ * `claude` is the program's path. Resolves to { ok, step?, said, changed, newer?, tie?, took? }, `newer` or `tie` the
+ * build whose copy was left staged (stage()), `took` takeCopies()'s answer when it took from a copy, with `error` when
+ * that failed.
  */
 async function register({ claude, env = process.env, config = configDir(env), home, python, from, build }) {
   let staged;
   try { staged = stage({ from, home, python, ...(build ? { build } : {}) }); } catch (e) { return { ok: false, step: 'copying the plugin', said: (e && e.message) || String(e), changed: false }; }
-  const more = staged.newer ? { newer: staged.newer } : {};
+  const more = staged.newer ? { newer: staged.newer } : staged.tie ? { tie: staged.tie } : {};
   const withCopies = (r) => {
     let t;
     try { t = takeCopies({ config }); } catch (e) { return { ...r, took: { copies: [], files: 0, error: (e && e.message) || String(e) } }; }
@@ -469,12 +520,77 @@ async function dropStrays({ claude, env = process.env, config = configDir(env), 
   return { dropped, left };
 }
 
+/** The record of the token mode's choices (LOADING_FILE) in Agent Tower's folder `home` (~/.agent-tower by default). */
+const loadingFile = (home) => path.join(home || path.join(os.homedir(), '.agent-tower'), 'engines', 'claude', LOADING_FILE);
+const loadingKey = (config) => path.resolve(String(config));
+
+/** What LOADING_FILE holds: { newer, configs }, `newer` true for a later format, whose `configs` are then not read ({}).
+    A file that is missing or does not read holds nothing. */
+function loadingRecord({ home } = {}) {
+  const d = readJson(loadingFile(home));
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return { newer: false, configs: {} };
+  if (typeof d.v === 'number' && d.v > LOADING_FORMAT) return { newer: true, configs: {} };
+  const ok = d.v === LOADING_FORMAT && d.configs && typeof d.configs === 'object' && !Array.isArray(d.configs);
+  return { newer: false, configs: ok ? d.configs : {} };
+}
+
+const choiceIn = (configs, config) => {
+  const e = configs[loadingKey(config)];
+  return e && typeof e === 'object' && typeof e.unload === 'boolean' && Number.isFinite(e.at) ? e : null;
+};
+
+/** The choice the record keeps for Claude Code's folder `config`, or null. */
+const loadingChoice = ({ home, config = configDir() } = {}) => choiceIn(loadingRecord({ home }).configs, config);
+
+/* Whether a window whose choice is `mine` may follow it while the record keeps `had`: there is none, it is the same way,
+   it is later, or it is that window's own. */
+const mayFollow = (had, mine) => !had || had.unload === mine.unload || mine.at > had.at || (!!mine.writer && had.writer === mine.writer);
+/* Whether the record then keeps `mine` in place of `had`. */
+const keepsMine = (had, mine) => !had || had.unload !== mine.unload || mine.at > had.at || (had.writer === mine.writer && had.mode !== mine.mode);
+
+/*
+ * Whether this window may follow the token mode's choice `mine` for Claude Code's folder `config`, keeping it in the
+ * record, with the other folders' choices, when it is the one to keep. Two windows that write at the same moment can
+ * both follow theirs once; at its next pass the one whose choice is not kept defers.
+ */
+function takeChoice({ home, config, mine, build }) {
+  const rec = loadingRecord({ home });
+  const had = choiceIn(rec.configs, config);
+  if (rec.newer || !mayFollow(had, mine)) return false;
+  if (!keepsMine(had, mine)) return true;
+  const b = build || buildOf();
+  const entry = { ...mine, pid: process.pid, machine: pythons.machineName(), build: { version: b.version, installed: b.installed, build: b.build || '' } };
+  const file = loadingFile(home);
+  const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).readUInt32BE(0)}.tmp`;
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+    fs.writeFileSync(tmp, JSON.stringify({ v: LOADING_FORMAT, configs: { ...rec.configs, [loadingKey(config)]: entry } }, null, 1) + '\n');
+    fs.renameSync(tmp, file);
+  } catch (_) {
+    /* A folder that cannot be written keeps no record: the window follows its mode, as a build without one did. */
+    try { fs.unlinkSync(tmp); } catch (_e) { /* not made */ }
+  }
+  return true;
+}
+
 /**
  * Has Claude Code load this copy, registered already, unless `unload` keeps it off. The mark in the plan folder says
  * the token mode disabled it, so a plugin the user disabled is left alone; the YIELDED_MARKER an earlier build left is
- * taken as one too. Resolves to 'unloaded', 'loaded', 'left' or 'failed'.
+ * taken as one too.
+ *
+ * `choice` is the window's: { mode, at, how, window, app, writer }, `at` when it took up `mode` and `how` 'started' or
+ * 'changed', `writer` naming the window. With it, the window follows the mode only when the record (LOADING_FILE in
+ * `home`) keeps no choice the other way that is later than this one and not the window's own, and nothing is changed
+ * while the record is of a later format; `build` (buildOf()) is noted with a choice kept. Without it, as for a caller
+ * that keeps no record, the mode is followed.
+ * Resolves to 'unloaded', 'loaded', 'left', 'failed' or 'deferred', the last when another window's choice decides.
  */
-async function follow({ unload, claude, env = process.env, config = configDir(env) }) {
+async function follow({ unload, claude, env = process.env, config = configDir(env), choice, home, build }) {
+  if (choice && typeof choice === 'object') {
+    const mine = { unload: !!unload, mode: String(choice.mode || ''), at: Number(choice.at) || 0, how: choice.how === 'changed' ? 'changed' : 'started',
+      window: String(choice.window || ''), app: String(choice.app || ''), writer: String(choice.writer || '') };
+    if (!takeChoice({ home, config, mine, build })) return 'deferred';
+  }
   const marks = { unload: path.join(planDir(config), UNLOADED_MARKER), other: path.join(planDir(config), YIELDED_MARKER) };
   const marked = () => fs.existsSync(marks.unload) || fs.existsSync(marks.other);
   const drop = () => { for (const f of Object.values(marks)) { try { fs.unlinkSync(f); } catch (e) { if (!e || e.code !== 'ENOENT') throw e; } } };
@@ -720,9 +836,9 @@ function removeSync({ claude, env = process.env, config = configDir(env), home, 
 
 module.exports = {
   PLUGIN, MARKETPLACE, REF, DATA, UNLOADED_MARKER, YIELDED_MARKER, SIDE_SUFFIXES, SETTLED_MS, configDir, planDir, dataDirOf, marketDir, sourceDir,
-  STAGED_BY, buildOf, compareVersions, newerBuild, listed, enabledIn, copiesLoaded, marketFolders, ownerOf, installedHere, kept, strays, dropStrays, digest, fitHooks, stage, run, register,
+  STAGED_BY, buildOf, sameBuild, sameFolder, compareVersions, newerBuild, listed, enabledIn, copiesLoaded, marketFolders, ownerOf, installedHere, kept, strays, dropStrays, digest, fitHooks, stage, run, register,
   RUN_PYTHON, RUN_PYTHON_COMMAND, PYTHONS_REL,
   COPY_PREFIX, TAKEN_FILE, uninstallCopies, takeCopies,
-  follow, followTokenMode,
+  follow, followTokenMode, LOADING_FILE, LOADING_FORMAT, loadingFile, loadingRecord, loadingChoice,
   sideFiles, removeSessionFiles, liveSessions, sweepOrphans, stopLoading, load, marketKnown, unwritable, backupPlans, BACKUP_NOTE, runSync, removeSync,
 };
