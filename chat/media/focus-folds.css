@@ -1,0 +1,41 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* Focus view's fold rows on a page that folds a turn's thinking with its calls (media/focus-folds.js; media/focus-view.js
+   rows() marks a row that has its time line `stamped`), after chat.css, whose rules for a row's time line and for Focus
+   view's rows they add to. The fold's one time line comes first, a line of its own over the row's words, as a reply's
+   is on a Claude Code page (claude-reply-tail.css): 20px high, 3px over the words and from their left edge, in the
+   stamp's type and ink at the stamp's strength, ending in an ellipsis rather than wrap; its parts at full strength, as
+   the line itself is faded. Where the settings leave it nothing to show it goes. */
+.focus-line.stamped {
+  flex-wrap: wrap;
+}
+body .focus-line.tl.stamped > .meta.focus-stamp {
+  float: none;
+  display: block;
+  flex: 0 0 100%;
+  box-sizing: border-box;
+  height: 20px;
+  margin: 0 0 3px;
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: var(--at-stamp-size);
+  line-height: 20px;
+  color: var(--at-ink-read);
+  opacity: var(--at-stamp-opacity);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+body .focus-line.tl.stamped > .meta.focus-stamp[hidden],
+body[data-off~="timestamps"][data-off~="turnFigures"] .focus-line.tl.stamped > .meta.focus-stamp {
+  display: none;
+}
+body .focus-line.tl.stamped > .meta.focus-stamp :is(.time, .elapsed, .call-figures, .fig, .dur, .fig-sep, .dur-sep) {
+  opacity: 1;
+  white-space: nowrap;
+}
+/* A fold of thinking alone that is done has no dot, as the panel draws it; its words keep their place. */
+body .focus-line.tl.no-dot::before {
+  visibility: hidden;
+}
