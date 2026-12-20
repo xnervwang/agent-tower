@@ -458,7 +458,8 @@
 
   /* Paces the drawing of a reply that is still streaming. A key is drawn again no sooner than max(16 ms, four times
      what its last drawing took), nor than `atLeast` ms after schedule(key, atLeast) asks, with the text it has by then,
-     so the last change is always drawn; flush() draws what waits at once. */
+     so the last change is always drawn; flush() draws what waits at once; drop(key) forgets the drawing `key` waits
+     for, once it has been drawn whole another way. */
   function pacer({ draw, now, setTimeout: later, clearTimeout: cancel }) {
     const waiting = new Map();
     const last = new WeakMap();
@@ -477,6 +478,7 @@
         waiting.set(key, later(() => run(key), wait));
       },
       flush() { for (const [key, timer] of [...waiting]) { cancel(timer); run(key); } },
+      drop(key) { if (!waiting.has(key)) return; cancel(waiting.get(key)); waiting.delete(key); },
       clear() { for (const timer of waiting.values()) cancel(timer); waiting.clear(); },
       get waiting() { return waiting.size; },
     };
@@ -5395,25 +5397,30 @@
   });
   /* A reply the running turn is writing is drawn as agentTower.chat.replyStreaming says (P.replyHold): by paragraphs,
      as the Claude Code panel's new look draws one, or by lines; `full` is all the reply's row has, `text` what it
-     shows. What is held is shown at once once the reply is not being written, when a row comes after it or the turn
-     ends or stops (heldReply.release). A delta that leaves what it shows the same draws nothing. As it arrives, each
-     delta is drawn as it comes, as a thought's always is. */
+     shows. What is held is shown at once once the reply is not being written: when its text block ends (the row is
+     `ended`, src/engines/contract.js textEnd), when a row comes after it, or when the turn ends or stops
+     (heldReply.release), and the drawing that waited for it is dropped, as the Claude Code panel draws a text block
+     whole at its content_block_stop and what waits with it. A delta that leaves what it shows the same draws nothing.
+     As it arrives, each delta is drawn as it comes, as a thought's always is. */
   const heldAs = (e) => {
     const how = P.replyStreamingOf(composerSet.replyStreaming);
-    return how !== 'asItArrives' && !!e.item && e.item.kind === 'text' && streaming(e) ? how : '';
+    return how !== 'asItArrives' && !!e.item && e.item.kind === 'text' && e.item.ended !== true && streaming(e) ? how : '';
+  };
+  /* Draws all of a reply's row at once, the drawing that waited for it dropped. */
+  const drawWhole = (e) => {
+    e.text = e.full;
+    toRender.delete(e);
+    pace.drop(e);
+    if (staged.contains(e.el)) { scheduleRender(e); return; }
+    drawEntry(e);
+    paintUnwritten(e);
+    if (stick) scrollEnd();
   };
   const heldReply = P.replyHold({
     mode: heldAs,
     textOf: (e) => e.full,
     shownOf: (e) => e.text,
-    draw: (e) => {
-      e.text = e.full;
-      toRender.delete(e);
-      if (staged.contains(e.el)) { scheduleRender(e); return; }
-      drawEntry(e);
-      paintUnwritten(e);
-      if (stick) scrollEnd();
-    },
+    draw: drawWhole,
     due: (e) => showText(e),
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (t) => clearTimeout(t),
@@ -5425,8 +5432,13 @@
   }
   /* A row being written shows what heldReply gives it, drawn at the pace P.pacer sets, by paragraphs no sooner than
      heldReply.delay says and with what it shows worked out as it is drawn; nothing is drawn when that is what it
-     shows. */
+     shows. A reply's row whose text block ended (`ended`) as its last words came is drawn whole at once. */
   function showText(entry) {
+    if (entry.item && entry.item.kind === 'text' && entry.item.ended === true) {
+      heldReply.drew(entry, true);
+      drawWhole(entry);
+      return;
+    }
     if (heldAs(entry) === 'paragraphs') {
       if (heldReply.changed(entry)) pace.schedule(entry, heldReply.delay(entry));
     } else {

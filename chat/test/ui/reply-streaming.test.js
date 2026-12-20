@@ -486,3 +486,194 @@ test('a long reply is drawn far fewer times, and with fewer characters, by parag
 });
 
 module.exports = { longReply };
+
+/* The end of a reply's text block (src/engines/contract.js textEnd), as the Claude Code panel draws the block whole at
+   its content_block_stop: the reply's row is marked written whole, and every page draws it all at once, by paragraphs
+   and by lines, with nothing left waiting. */
+test('a textEnd marks the reply row being written as written whole; with none being written it changes nothing; words after it go on the same row', () => {
+  for (const [, engine] of AGENTS) {
+    let s = vm.reduceAll([{ type: 'ui.agent', engine }, { type: 'turnStart', turnId: 'turn-1', at: 1000 }, { type: 'userMessage', text: 'Write the notes.', at: 1000 }], vm.initialState(), 1000);
+    const row = () => s.items.filter((it) => it.kind === 'text').pop();
+    let was = s;
+    s = vm.reduce(s, { type: 'textEnd' }, 1000);
+    assert.equal(s, was, `${engine}: with no reply row being written it changes nothing`);
+    s = vm.reduce(s, { type: 'text', delta: 'Here is the plan.\n\nFirst, ', replyId: 'msg_a' }, 1000);
+    assert.notEqual(row().ended, true, `${engine}: a row being written is not written whole`);
+    was = s;
+    s = vm.reduce(s, { type: 'textEnd', replyId: 'msg_a' }, 1000);
+    assert.equal(row().ended, true, `${engine}: the textEnd marks it written whole`);
+    assert.deepEqual(s.items.map((it, i) => it === was.items[i] || it.kind === 'text'), s.items.map(() => true), `${engine}: and no other row`);
+    was = s;
+    assert.equal(vm.reduce(s, { type: 'textEnd', replyId: 'msg_a' }, 1000), was, `${engine}: a second one changes nothing`);
+    assert.equal(vm.reduce(s, { type: 'textEnd', replyId: 'msg_b' }, 1000), was, `${engine}: nor one of another reply`);
+    s = vm.reduce(s, { type: 'text', delta: 'I write the notes.', replyId: 'msg_a' }, 1000);
+    assert.equal(s.items.filter((it) => it.kind === 'text').length, 1, `${engine}: words after it go on the same row`);
+    assert.equal(row().text, 'Here is the plan.\n\nFirst, I write the notes.', engine);
+    assert.notEqual(row().ended, true, `${engine}: which is being written again`);
+    s = vm.reduce(s, { type: 'textEnd' }, 1000);
+    assert.equal(row().ended, true, `${engine}: until its next end`);
+    s = vm.reduce(s, { type: 'toolCall', id: 'call-1', name: 'Write', input: { file_path: '/w/notes.txt', content: 'x' }, at: 1000, replyId: 'msg_a' }, 1000);
+    was = s;
+    assert.equal(vm.reduce(s, { type: 'textEnd' }, 1000), was, `${engine}: once a row came after the reply, a textEnd changes nothing`);
+  }
+});
+
+/* A reply's row on the page of `engine`, as replyRow, which can also be given the reply's textEnd: the update that
+   brings its row drawn as the page draws an update, its rows upserted and then what is held released. */
+function endingRow(ctx, engine) {
+  let s = vm.reduceAll([{ type: 'ui.agent', engine }, { type: 'turnStart', turnId: 'turn-1', at: 1000 }], vm.initialState(), 1000);
+  const entry = { el: { hidden: false } };
+  ctx.ordered.push(entry);
+  const upsert = () => {
+    const item = vm.toView(s).items.filter((it) => it.kind === 'text').pop();
+    entry.item = item;
+    if (item.text !== entry.full) { entry.full = item.text; ctx.textGrew(entry); }
+  };
+  const delta = (text) => { s = vm.reduce(s, { type: 'text', delta: text }, 1000); upsert(); };
+  const end = () => { s = vm.reduce(s, { type: 'textEnd' }, 1000); upsert(); ctx.heldReply.release(); };
+  return { entry, delta, end };
+}
+
+test('by paragraphs every chat page draws the paragraph it holds at once when the reply\'s text block ends, with no new row and no turn end, and nothing waits after', () => {
+  for (const [agent, engine] of AGENTS) {
+    const { ctx, c } = pagePart(agent);
+    const { delta, end } = endingRow(ctx, engine);
+    delta('Here is the plan.\n\nFirst, I wri');
+    c.run(0);
+    assert.deepEqual(ctx.drawn, ['0:Here is the plan.'], `${agent}: the second paragraph waits`);
+    c.run(30); delta('te the notes.');
+    c.run(10000);
+    assert.equal(ctx.drawn.length, 1, `${agent}: still, ten seconds on`);
+    end();
+    assert.deepEqual(ctx.drawn.slice(1), ['10000:Here is the plan.\n\nFirst, I write the notes.'], `${agent}: its text block's end draws it at once`);
+    assert.equal(c.pending, 0, `${agent}: and leaves no drawing waiting`);
+    assert.equal(ctx.heldReply.waiting, 0, agent);
+    c.run(10100); delta('\n\nMore wor');
+    c.run(10200);
+    assert.equal(ctx.drawn.length, 2, `${agent}: words after it are held again, and what was drawn stays`);
+    end();
+    assert.deepEqual(ctx.drawn.slice(2), ['10200:Here is the plan.\n\nFirst, I write the notes.\n\nMore wor'], `${agent}: until the next end`);
+    c.run(20000);
+    assert.equal(ctx.drawn.length, 3, agent);
+  }
+});
+
+test('by paragraphs a long first paragraph waiting for its 250 ms is drawn at once at its text block\'s end, the drawing that waited dropped', () => {
+  for (const [agent, engine] of AGENTS) {
+    const { ctx, c } = pagePart(agent);
+    const { delta, end } = endingRow(ctx, engine);
+    for (let i = 0; i < 120; i++) { delta('words wor '); c.run(c.now() + 10); }
+    const drawings = ctx.drawn.length;
+    delta('the end.');
+    assert.ok(c.pending > 0, `${agent}: a drawing waits`);
+    end();
+    assert.equal(ctx.drawn.length, drawings + 1, `${agent}: the end draws it at once`);
+    assert.equal(ctx.drawn[ctx.drawn.length - 1], `${c.now()}:${'words wor '.repeat(120)}the end.`, agent);
+    assert.equal(c.pending, 0, `${agent}: and the drawing that waited is gone`);
+    c.run(c.now() + 1000);
+    assert.equal(ctx.drawn.length, drawings + 1, `${agent}: nothing is drawn after`);
+  }
+});
+
+test('by lines every chat page draws the line it holds at once when the reply\'s text block ends, the second\'s wait dropped', () => {
+  for (const [agent, engine] of AGENTS) {
+    const { ctx, c } = pagePart(agent, 'lines');
+    const { delta, end } = endingRow(ctx, engine);
+    delta('Here is the plan.\nFirst, I wri');
+    c.run(0);
+    assert.deepEqual(ctx.drawn, ['0:Here is the plan.'], `${agent}: the line being written waits`);
+    c.run(30); delta('te the notes.');
+    c.run(100);
+    assert.equal(ctx.drawn.length, 1, agent);
+    end();
+    assert.deepEqual(ctx.drawn.slice(1), ['100:Here is the plan.\nFirst, I write the notes.'], `${agent}: its text block's end draws it at once`);
+    assert.equal(c.pending, 0, `${agent}: and leaves nothing waiting`);
+    c.run(5000);
+    assert.equal(ctx.drawn.length, 2, agent);
+  }
+});
+
+test('a Claude Code reply followed by a tool call whose input streams for half a minute is drawn whole when its text block ends, before the call\'s row comes', () => {
+  const M = require('../../../src/engines/claude/mapper.js');
+  const SID = '2b3c4d5e-6f70-4a81-9b2c-3d4e5f607182';
+  let clockAt = 1000;
+  let n = 0;
+  const m = M.createMapper({ now: () => clockAt, durable: () => [], newTurnId: () => `own-${++n}`, claudeDir: () => '' });
+  const stream = (event) => ({ type: 'stream_event', event, parent_tool_use_id: null, session_id: SID, uuid: `se-${++n}`, api_message_id: 'msg_fake_e1' });
+  const assistant = (content, stop = null) => ({ type: 'assistant', message: { model: 'claude-fake-1', id: 'msg_fake_e1', type: 'message', role: 'assistant', content, stop_reason: stop,
+    usage: { input_tokens: 2, output_tokens: 5 } }, parent_tool_use_id: null, session_id: SID, uuid: `as-${++n}` });
+  const WRITE = { file_path: '/w/notes.txt', content: 'line\n'.repeat(600) };
+  const json = JSON.stringify(WRITE);
+  const TEXT = 'Here is the plan.\n\nFirst, I write the notes.';
+  const steps = [
+    stream({ type: 'message_start', message: { model: 'claude-fake-1', id: 'msg_fake_e1', type: 'message', role: 'assistant', content: [], usage: { input_tokens: 2, output_tokens: 1 } } }),
+    stream({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }),
+    stream({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Here is the plan.\n\nFirst, ' } }),
+    stream({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'I write the notes.' } }),
+    assistant([{ type: 'text', text: TEXT }]),
+    stream({ type: 'content_block_stop', index: 0 }),
+    stream({ type: 'content_block_start', index: 1, content_block: { type: 'tool_use', id: 'toolu_fake_write', name: 'Write', input: {} } }),
+    ...Array.from({ length: 30 }, (_, i) => stream({ type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: json.slice(i * 100, i * 100 + 100) } })),
+    stream({ type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: json.slice(3000) } }),
+    stream({ type: 'content_block_stop', index: 1 }),
+    assistant([{ type: 'tool_use', id: 'toolu_fake_write', name: 'Write', input: WRITE }], 'tool_use'),
+  ];
+  const stopAt = 5;
+  const callAt = steps.length - 1;
+  for (const [agent, engine] of [['Claude Code', 'claude']]) {
+    const { ctx, c } = pagePart(agent);
+    let s = vm.reduceAll([{ type: 'ui.agent', engine }, { type: 'turnStart', turnId: 'turn-1', at: 1000 }, { type: 'userMessage', text: 'Write the notes.', at: 1000 }], vm.initialState(), 1000);
+    m.startTurn('turn-1');
+    const entries = new Map();
+    let posted = s;
+    const seen = [];
+    steps.forEach((msg, i) => {
+      clockAt = 1000 + i * 1000;
+      c.run(i * 1000);
+      for (const ev of m.feed(msg)) s = vm.reduce(s, ev, clockAt);
+      /* The panel's update, and the page's: each row that changed upserted, then what is held released. */
+      for (const item of vm.changedItems(posted, s)) {
+        if (item.kind !== 'text' && item.kind !== 'tool') continue;
+        let e = entries.get(item.id);
+        if (!e) { e = { el: { hidden: false } }; entries.set(item.id, e); ctx.ordered.push(e); }
+        e.item = item;
+        if (item.kind === 'text' && item.text !== e.full) { e.full = item.text; ctx.textGrew(e); }
+      }
+      posted = s;
+      ctx.heldReply.release();
+      c.run(i * 1000 + 500);
+      seen.push([ctx.drawn.length ? ctx.drawn[ctx.drawn.length - 1].replace(/^\d+:/, '') : '', s.items.some((it) => it.kind === 'tool')]);
+    });
+    assert.deepEqual(seen[stopAt - 1], ['Here is the plan.', false], `${agent}: before its text block ends, the second paragraph waits`);
+    assert.deepEqual(seen[stopAt], [TEXT, false], `${agent}: once it ends, the reply is drawn whole, before the call's row`);
+    assert.deepEqual(seen.slice(stopAt, callAt).map(([d]) => d), Array(callAt - stopAt).fill(TEXT), `${agent}: all the while the call's input streams`);
+    assert.deepEqual(seen[callAt], [TEXT, true], `${agent}: then the call's row comes`);
+    assert.equal(c.pending, 0, `${agent}: nothing waits`);
+  }
+});
+
+test('the last words of a reply and its text block\'s end in one update are drawn at once, by paragraphs and by lines, with nothing left waiting', () => {
+  for (const mode of ['paragraphs', 'lines']) {
+    for (const [agent, engine] of AGENTS) {
+      const { ctx, c } = pagePart(agent, mode);
+      let s = vm.reduceAll([{ type: 'ui.agent', engine }, { type: 'turnStart', turnId: 'turn-1', at: 1000 }], vm.initialState(), 1000);
+      const entry = { el: { hidden: false } };
+      ctx.ordered.push(entry);
+      const update = (...evs) => {
+        for (const ev of evs) s = vm.reduce(s, ev, 1000);
+        const item = vm.toView(s).items.filter((it) => it.kind === 'text').pop();
+        entry.item = item;
+        if (item.text !== entry.full) { entry.full = item.text; ctx.textGrew(entry); }
+        ctx.heldReply.release();
+      };
+      update({ type: 'text', delta: 'Here is the plan.\n\nFirst, I wri' });
+      c.run(0);
+      assert.deepEqual(ctx.drawn, ['0:Here is the plan.'], `${agent}, ${mode}: what it holds waits`);
+      c.run(5);
+      update({ type: 'text', delta: 'te the notes.' }, { type: 'textEnd' });
+      assert.deepEqual(ctx.drawn.slice(1), ['5:Here is the plan.\n\nFirst, I write the notes.'], `${agent}, ${mode}: the update that ends it draws it at once`);
+      assert.equal(c.pending, 0, `${agent}, ${mode}: and leaves nothing waiting`);
+      assert.equal(ctx.heldReply.waiting, 0, `${agent}, ${mode}`);
+    }
+  }
+});
