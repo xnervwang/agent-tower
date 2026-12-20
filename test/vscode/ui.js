@@ -1224,6 +1224,7 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
 
   await step('doing-row', async () => {
     needs('question-rows');
+    needs('brief-page');
     await showConversations();
     await viaUi('agentTower.openConversation', () => clickRow('agentTower.conversations', '2. Rewrite the parser'));
     check(!!await frontIs('Asked about the release branch'), 'a click on a doing row brings its conversation\'s tab to the front', await frontTab());
