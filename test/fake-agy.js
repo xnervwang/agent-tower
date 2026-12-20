@@ -7,7 +7,8 @@
  * A stand-in for agy, the command line of Google Antigravity, for the Antigravity engine's checks: `--version` prints
  * 1.5.32, and `acp` speaks the Agent Client Protocol over its standard input and output, answering initialize as agy
  * 1.5.32 does before a sign-in (INITIALIZE_RESULT). A channel runs it as `node test/fake-agy.js`. Other arguments
- * fail.
+ * fail. Its answers to session/new, session/load and session/fork carry what agy 1.6's do: the models, one for each
+ * thinking level (models), the modes (modes), the config options and its _meta (sessionState).
  *
  * Its environment picks what it plays:
  *   FAKE_AGY_SIGNED_IN=0   every session request answers -32000 "Authentication required", as agy does before a sign-in
@@ -34,6 +35,7 @@
  *               is declined; a cancelled form ends the turn as cancelled
  *   steer       says "working." and waits for the conversation's next prompt
  *   hold        waits for session/cancel
+ *   mode        replies "in mode <the mode the turn runs in>"
  * A prompt that comes while a turn runs joins that turn, as agy takes it: the turn says "noted: <its text>" before it
  * ends, and answers every prompt it took then. session/cancel ends the turn that runs as cancelled.
  *
@@ -65,7 +67,7 @@ const INITIALIZE_RESULT = Object.freeze({
 });
 const AUTH_REQUIRED = Object.freeze({ code: -32000, message: 'Authentication required' });
 const SIGNED_IN_ONLY = new Set(['session/new', 'session/list', 'session/load', 'session/resume', 'session/prompt', 'session/fork', 'session/set_config_option']);
-const KINDS = new Set(['text', 'tools', 'permission', 'edit', 'write', 'form', 'steer', 'hold']);
+const KINDS = new Set(['text', 'tools', 'permission', 'edit', 'write', 'form', 'steer', 'hold', 'mode']);
 const COMMANDS = Object.freeze([{ name: 'help', description: 'Show what agy can do' }]);
 /* The made-up conversations are dated a minute apart from here, the newest last. */
 const EPOCH = Date.parse('2026-01-01T00:00:00.000Z');
@@ -73,15 +75,34 @@ const EPOCH = Date.parse('2026-01-01T00:00:00.000Z');
 /* A made-up UUID of version 4 for conversation `n`. */
 const idOf = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
+/* agy's modes and thinking levels, as agy 1.6 offers them. */
+const MODES = Object.freeze([
+  { value: 'default', name: 'Default', description: 'Ask before edits and commands, per your permission settings.' },
+  { value: 'accept-edits', name: 'Accept edits', description: 'Approve file edits in the workspace without asking.' },
+  { value: 'auto', name: 'Auto', description: 'Approve edits and safe commands; ask before irreversible actions.' },
+  { value: 'plan', name: 'Plan', description: 'Plan carefully before executing a task.' },
+]);
+const LEVELS = Object.freeze([{ value: 'low', name: 'Low' }, { value: 'medium', name: 'Medium' }, { value: 'high', name: 'High' }, { value: 'xhigh', name: 'Extra' }]);
+const MODELS = Object.freeze([{ value: 'gemini-pro', name: 'Gemini Pro' }, { value: 'gemini-flash', name: 'Gemini Flash', description: 'Faster answers' }]);
+
 function configOptions(s) {
   return [
-    { id: 'model', name: 'Model', category: 'model', type: 'select', currentValue: s.model,
-      options: [{ value: 'gemini-pro', name: 'Gemini Pro' }, { value: 'gemini-flash', name: 'Gemini Flash', description: 'Faster answers' }] },
-    { id: 'thought_level', name: 'Thinking', category: 'thought_level', type: 'select', currentValue: s.thought,
-      options: [{ value: 'low', name: 'Low' }, { value: 'high', name: 'High' }] },
-    { id: 'mode', name: 'Mode', category: 'mode', type: 'select', currentValue: s.mode,
-      options: [{ value: 'agent', name: 'Agent' }, { value: 'plan', name: 'Plan' }] },
+    { id: 'model', name: 'Model', category: 'model', type: 'select', currentValue: s.model, options: MODELS.map((m) => ({ ...m })) },
+    { id: 'thought_level', name: 'Thinking Level', category: 'thought_level', type: 'select', currentValue: s.thought, options: LEVELS.map((l) => ({ ...l })) },
+    { id: 'mode', name: 'Mode', category: 'mode', type: 'select', currentValue: s.mode, options: MODES.map((m) => ({ ...m })) },
   ];
+}
+
+/* What agy's answer to session/new, session/load and session/fork carries about session `s`, as agy 1.6 sends it: the
+   models with each thinking level (models), the modes (modes), the config options, and its _meta. */
+function sessionState(s) {
+  return {
+    models: { availableModels: MODELS.flatMap((m) => LEVELS.map((l) => ({ modelId: `${m.value}-${l.value}`, name: `${m.name} (${l.name})` }))),
+      currentModelId: `${s.model}-${s.thought}` },
+    modes: { currentModeId: s.mode, availableModes: MODES.map((m) => ({ id: m.value, name: m.name, description: m.description })) },
+    configOptions: configOptions(s),
+    _meta: { antigravity: { tier: { name: 'Test Quota', id: 'test-tier' } } },
+  };
 }
 
 function serve({ input, output, env = {}, store, onEnd = () => {} }) {
@@ -100,7 +121,7 @@ function serve({ input, output, env = {}, store, onEnd = () => {} }) {
   const first = Math.max(1, Math.floor(Number(env.FAKE_AGY_FIRST)) || 1);
   const newSession = (cwd, dirs, title = '') => {
     made += 1;
-    const s = { id: idOf(made + first - 1), cwd, dirs, title, updatedAt: new Date(EPOCH + made * 60000).toISOString(), model: 'gemini-pro', thought: 'high', mode: 'agent', turns: [] };
+    const s = { id: idOf(made + first - 1), cwd, dirs, title, updatedAt: new Date(EPOCH + made * 60000).toISOString(), model: 'gemini-pro', thought: 'high', mode: 'default', turns: [] };
     sessions.set(s.id, s);
     return s;
   };
@@ -190,6 +211,8 @@ function serve({ input, output, env = {}, store, onEnd = () => {} }) {
       await until(run, () => run.joined.length > 0 || run.cancelled);
     } else if (kind === 'hold') {
       await until(run, () => run.cancelled);
+    } else if (kind === 'mode') {
+      say(`in mode ${s.mode}`);
     } else {
       say(`you said ${text}`);
     }
@@ -229,7 +252,7 @@ function serve({ input, output, env = {}, store, onEnd = () => {} }) {
       case 'session/new': {
         const made1 = newSession(p.cwd || '', Array.isArray(p.additionalDirectories) ? p.additionalDirectories : []);
         keep();
-        send({ id: msg.id, result: { sessionId: made1.id, configOptions: configOptions(made1) } });
+        send({ id: msg.id, result: { sessionId: made1.id, ...sessionState(made1) } });
         loaded(made1);
         return;
       }
@@ -243,7 +266,7 @@ function serve({ input, output, env = {}, store, onEnd = () => {} }) {
       case 'session/load':
         if (!needs()) return;
         replay(s);
-        send({ id: msg.id, result: { configOptions: configOptions(s) } });
+        send({ id: msg.id, result: sessionState(s) });
         loaded(s);
         return;
       case 'session/resume':
@@ -265,7 +288,7 @@ function serve({ input, output, env = {}, store, onEnd = () => {} }) {
         const f = newSession(p.cwd || s.cwd, s.dirs, `${s.title || 'Conversation'} (fork)`);
         f.turns = JSON.parse(JSON.stringify(s.turns));
         keep();
-        send({ id: msg.id, result: { sessionId: f.id, configOptions: configOptions(f) } });
+        send({ id: msg.id, result: { sessionId: f.id, ...sessionState(f) } });
         return;
       }
       case 'session/close':

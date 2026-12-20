@@ -108,8 +108,9 @@ const COPIED = Object.freeze([
      engine-source.js requires for their title records. */
   'chat/src/host/codex-listed.js',
   'chat/src/host/codex-titles.js',
-  /* What engine-source.js requires for the title records of Claude Code's conversations. */
+  /* What engine-source.js requires for the title records of Claude Code's and Antigravity's conversations. */
   'chat/src/host/claude-titles.js',
+  'chat/src/host/antigravity-titles.js',
   /* What engine-source.js requires to delete a deleted Codex conversation's long pastes. */
   'chat/src/host/codex-files.js',
   /* What engine-source.js requires for a Codex account's links. */

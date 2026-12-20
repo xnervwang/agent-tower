@@ -101,6 +101,18 @@ reaches that conversation as their own message.
    EOF
    ```
 
+   On Windows, `run_command` uses Windows PowerShell, which has no here-documents; put the message directly in a
+   single-quoted here-string. Start the closing `'@` in column 1. Keep `$OutputEncoding` set to UTF-8: Windows
+   PowerShell 5.1 pipes text to programs as ASCII by default, which loses non-ASCII characters. The script path uses
+   `$HOME` because PowerShell passes `~` to the program unexpanded.
+
+   ```powershell
+   $OutputEncoding = [Text.UTF8Encoding]::new($false)
+   @'
+   <the message>
+   '@ | python3 "$HOME\.gemini\config\plugins\agent-work-plan\hooks\steward-relay.py" <session id or key>
+   ```
+
    Agent Tower hands the message to the conversation, in its background process or in the VS Code window that shows
    it; while a turn runs there, the message waits as one the user sent mid-turn would. Agent Tower first checks that
    this conversation ran the script with the message in the command, so keep the message in the here-document rather

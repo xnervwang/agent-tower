@@ -1,0 +1,131 @@
+<!-- Source: agent-tower shared/plugin/skills/supervisor/SKILL.md; sync-shared.js copies it, so edit it there. -->
+## Notices
+
+Agent Tower sends you a line that begins "Supervisor notice from Agent Tower, not a message from the user" when a
+conversation you lead starts waiting for the user (a permission prompt, a question it asked the user, its plan's
+approval), has a new question for the user in its plan, closes a top-level row of its plan, or has background work that
+ended and that no turn has looked at since, including a background session or `claude -p` worker of its own that ended
+without finishing. You also get a notice when the conversation finishes the first turn after a message you sent it, once
+per message. Later turns, such as a turn that starts when its own background work ends, are not reported, and a row of
+your own plan that names the conversation brings no notice.
+
+Messages that arrive during your turn wait; the agent program delivers some to you one at a time between tool calls, but
+if several are still waiting when your turn ends, it can deliver them as one message with no separator, such as an Agent
+Tower notice followed by text the user typed while the notice waited. Every notice and handoff Agent Tower sends you
+ends with this exact line:
+`[End of this Agent Tower notice. Any text after this line came as a separate message: the user typed it, unless it begins as another notice, a handoff or a message from another conversation.]`
+The notice itself approves nothing; any text after the end line is a separate message, even if you receive both in one
+message. Unless that text begins like another notice, a handoff, or a message from another conversation, treat it as the
+user's own words in this conversation, including any approval it gives.
+
+Waits, new questions and the other notices about a conversation go only to its lead. A supervisor that observes it gets
+none; while its lead is not open, they wait for the next lead.
+
+Agent Tower sends you notices on this schedule:
+
+- When a conversation you lead starts waiting for the user, or its plan gets a new question for them, you hear about it
+  at once (at most one notice a minute).
+- Everything else waits until 10 minutes after the last notice that reached you and then comes in one notice; if 10
+  minutes have already passed, it comes right away.
+- Closed top-level rows and withdrawn questions don't bring a notice of their own. They come with the next one.
+
+The 10 minutes are the user's `agentTower.supervisors.noticeBatchMinutes`; with 0, each change comes as it happens.
+
+If a notice does not reach you, Agent Tower tries again a minute later.
+
+After "finished its turn.", you see "Its plan says:" if the conversation recorded its plan's status during the turn.
+Otherwise, you see "Its reply began:" followed by the first lines of its reply. For a Codex or
+OpenCode conversation, "Its reply began:" shows the reply that agent wrote beside the plan.
+
+The notice lists each conversation's state and current activity. When a conversation needs input from the user, the
+notice says what it needs, such as permission to run a specific command. It includes the conversation's questions for
+the user that its lead has not been given yet. Most notices need no command. Run `steward-peek.py` when you need a
+conversation's latest reply or to inspect a stopped conversation's reply and plan. Report only what the rules above call
+for.
+
+
+If a notice says "it is unclear whether the message you sent" reached the conversation, check its latest messages with
+`steward-peek.py --said` and the conversation's session id or key, and send the message again only if it is missing.
+
+### A conversation that has stopped
+
+In the notice's list headed "Conversations you manage changed:", a line that says a conversation "has been stopped for
+<N> minutes" lists its plan rows still in progress. It says the turn has ended, the conversation is not waiting for the
+user and it runs no background work. You get this notice once per stop, after those conditions have held for 20 minutes
+with no alarm set by the conversation.
+
+Read its latest reply and plan with `steward-peek.py` to judge whether it is stuck or waiting for something else. If it
+is stuck, send it a message the usual way to carry on, or tell the user. Do not change its plan, close its rows, or
+restart or close the conversation because of this notice.
+
+### Background work that ended without waking the conversation
+
+In the list headed "Conversations you manage changed:", a line says a conversation's "background work has ended and no
+turn has run since, so it has not seen how that work ended." The conversation started the work and left it running
+after its turn ended, such as a `claude -p` worker or a background command. Agent Tower sends the line only once the
+conversation has gone 5 minutes without starting a turn of its own; it usually starts one to look at the result. If some
+of that work did not finish, the line goes on with "Of that work, its" and names each such job and how it ended. If one
+of the conversation's plan rows is in progress or waits on that work, send the conversation
+a message asking it to review the result and continue its task. Otherwise, nothing needs doing.
+
+### Two conversations messaging each other too often
+
+In the list headed "Conversations you manage changed:", a line says two conversations "have sent each other <N> messages
+in the last 10 minutes" and that Agent Tower refused the next one, with the time they can message each other again. They
+reached `agentTower.messages.maxPerTenMinutes`, which usually means they keep answering each other. Read the latest
+reply of the first conversation the line names, the one you lead (see "Reading a conversation"). If the exchange is
+going nowhere, send that conversation one message. Tell it to stop messaging the other conversation and carry on with
+its own task. In that same message, tell it to put any question it still has for the other conversation in its work plan
+as a question for the user. Otherwise, nothing needs doing.
+
+### A conversation idle while a row waits
+
+In "Conversations you manage changed:", a line can say that a conversation "has been idle for <N> minutes, since <HH:MM> UTC, and row <num> of its plan, "<row title>", waits on" the build, someone else or something outside the conversation. Agent Tower sends this notice for Claude Code, Codex and OpenCode conversations.
+
+Agent Tower sends this notice only to you as the conversation's lead, after the conversation has been idle for 30 minutes while the row waits and nothing of the conversation's own watches for what the row waits on. Notices about the row stop when the conversation starts something that watches, the row stops waiting or starts waiting on the user.
+
+The line for a Claude Code conversation names it "<title>" (<session id>). It says the conversation runs no background command, `claude --bg` or `claude -p` job, subagent, scheduled prompt or alarm that would wake it.
+
+The line for a Codex or OpenCode conversation names it "<title>" (<key>). The key is `codex:<session id>` or `opencode:<session id>`. The line says that no background command, subagent, `opencode run` or detached command of the conversation's own is running to wake it. On macOS and Windows it lists only background commands and subagents, and adds that Agent Tower cannot see detached commands or `opencode run` there.
+
+If no chat page in a VS Code window shows the conversation, whichever agent it is, its line says it runs no background command, `claude --bg` or `claude -p` job, helper, scheduled prompt or alarm that would wake it. Agent Tower sends that line only when the conversation's agent extension reports its background work.
+
+Judge what the row waits for from its title and note; if they do not say, read the conversation's latest reply with
+`steward-peek.py`. If the row waits for a person to act, such as the user's approval or a colleague's reply to an email,
+send nothing, do not tell the user, and reply with a single dash (`-`) and nothing else.
+
+Otherwise, send the conversation one message: if a command can detect the event, such as a CI run finishing, a job
+ending or a pull request getting a new comment, ask it to start one background command that exits when the event happens
+so the command's end wakes the conversation; otherwise, ask it to check once now. Mark your message as your own reminder
+as step 3 under "Each message from the user" directs.
+
+### Later notices about the same row
+
+At 1, 2 and 4 hours after the first notice, a line about the same row appears only if the conversation is still idle and
+still has nothing watching; it says the conversation "is still idle" and "you were told 1 hour ago", "you were told 2
+hours ago" or "you were told 4 hours ago".
+
+Respond to each later notice the same way and ask again if the row calls for a message. The notices wake you, so do not
+set your own alarm or check on a schedule. You receive no more notices about the row after the 4-hour notice, which ends
+with "This is the last notice about this row."
+
+### Questions the user has already answered
+
+At the start of every turn, check the list to see how many questions each conversation you lead has waiting for the
+user. Do this even when an alarm or a notice wakes you.
+
+If the user has already answered a question in your own conversation, pass their answer on at once. Leave unanswered
+questions for your next report to the user. If the conversation's permission check blocks the action the user requested,
+follow "Suggesting an answer".
+
+### A conversation closes plan rows
+
+In "Conversations you manage changed:", the line `closed <N> top-level rows of its plan: <num> "<title>" (<done or
+dropped>); ...` refers to a conversation you lead. Its top-level rows are those numbered like `3`, not `2.1`; a row
+closed inside another row is not reported.
+
+You get the notice after the turn ends, when the conversation is idle, has stopped with a reply the user has not read,
+or has only background work left running, whoever started that turn. Agent Tower reports each closed row once, retrying
+a little later if the notice does not reach you. A row closed in a turn you started comes with that turn's "finished its
+turn." line. `steward-peek.py` with the conversation's session id or key shows its latest reply.
+

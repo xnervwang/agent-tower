@@ -18,6 +18,12 @@
  *             or the permission profile that names one) and who reviews approvals (the user, or an automatic reviewer);
  *             each is compared apart, and a step up in any is wider
  *   opencode  conv.runsUnasked(), else the host's word for the engine (OpenCode's permission prompts on or off)
+ *   antigravity
+ *             the conversation's mode option (conv.options(), id 'mode'), which agy reports: default and plan (a plan is
+ *             still carried out under default's asking), accept-edits, auto, in that order of what runs unasked; and the
+ *             host's word for the engine, whether agy starts with --dangerously-skip-permissions (src/agent-host/main.js
+ *             runsUnasked), which runs every tool unasked in any mode. Agent Tower passes every permission request agy
+ *             makes to the user, so without that flag agy asks. A mode agy does not name here gives none
  * Each gives a mode, the words kept in the task, and the steps (`rank`, one number for each part of it) those words
  * stand for. A mode that cannot be read gives null: Claude Code's before its program has said, Codex's before Codex has
  * reported settings, an engine with no reader here.
@@ -27,6 +33,7 @@
  *   wider(engine, now, recorded)         whether mode `now` lets more run unasked than `recorded`; with no `recorded`
  *                                        (a task made while the mode could not be read), whether `now` runs every tool
  *                                        without asking (UNASKED_STEP of each part)
+ *   skipsPermissions(args)               whether agy's arguments `args` (a channel's) pass --dangerously-skip-permissions
  *   startsUnasked(engine, mode, { runsUnasked })
  *                                        whether a new conversation started with `mode`, the value of its mode option
  *                                        as a task that starts one keeps it (target.settings.permissionMode), runs every
@@ -34,7 +41,9 @@
  *                                        is one of its composer's modes, whose approval settings are Codex's own
  *                                        (src/engines/codex/conversation.js MODE_SETTINGS), read only when asked; for
  *                                        OpenCode, whose mode option is not about asking, runsUnasked() says whether
- *                                        its permission prompts are off. '' or a mode that names no steps is false: a
+ *                                        its permission prompts are off, and for Antigravity, where no mode runs every
+ *                                        tool unasked, whether agy starts with --dangerously-skip-permissions. '' or a
+ *                                        mode that names no steps is false: a
  *                                        run reads the mode its conversation is in, and pauses the task when that runs
  *                                        every tool unasked unconfirmed
  *
@@ -46,6 +55,7 @@ const CODEX_APPROVAL = Object.freeze({ untrusted: 0, 'on-failure': 1, 'on-reques
 const CODEX_SANDBOX = Object.freeze({ readOnly: 0, workspaceWrite: 1, dangerFullAccess: 2 });
 const CODEX_PROFILE = Object.freeze({ ':read-only': 'readOnly', ':workspace': 'workspaceWrite', ':danger-full-access': 'dangerFullAccess' });
 const OPENCODE = Object.freeze({ asks: 0, unasked: 1 });
+const ANTIGRAVITY = Object.freeze({ default: 1, plan: 1, 'accept-edits': 2, auto: 3 });
 
 const call = (conv, name) => { try { return conv && typeof conv[name] === 'function' ? conv[name]() : undefined; } catch (_) { return undefined; } };
 
@@ -68,6 +78,15 @@ const READERS = Object.freeze({
     if (v !== true && v !== false) { try { v = opts && typeof opts.runsUnasked === 'function' ? opts.runsUnasked() : null; } catch (_) { v = null; } }
     return v === true ? 'unasked' : v === false ? 'asks' : '';
   },
+  antigravity(conv, opts) {
+    const list = call(conv, 'options');
+    const o = Array.isArray(list) ? list.find((x) => x && x.id === 'mode') : null;
+    const mode = o && typeof o.value === 'string' ? o.value : '';
+    if (!Object.prototype.hasOwnProperty.call(ANTIGRAVITY, mode)) return '';
+    let skip = null;
+    try { skip = opts && typeof opts.runsUnasked === 'function' ? opts.runsUnasked() : null; } catch (_) { skip = null; }
+    return `mode=${mode} skip=${skip === true ? 1 : 0}`;
+  },
 });
 
 /* The steps a mode in an engine's words stands for, null for words that name none. */
@@ -75,6 +94,10 @@ function rankOf(engine, mode) {
   const m = String(mode || '');
   if (engine === 'claude') return Object.prototype.hasOwnProperty.call(CLAUDE, m) ? [CLAUDE[m]] : null;
   if (engine === 'opencode') return Object.prototype.hasOwnProperty.call(OPENCODE, m) ? [OPENCODE[m]] : null;
+  if (engine === 'antigravity') {
+    const f = /^mode=(\S+) skip=([01])$/.exec(m);
+    return f && Object.prototype.hasOwnProperty.call(ANTIGRAVITY, f[1]) ? [ANTIGRAVITY[f[1]], Number(f[2])] : null;
+  }
   if (engine === 'codex') {
     const f = /^approval=(\S+) sandbox=(\S+) reviewer=(\S+)$/.exec(m);
     if (!f || !Object.prototype.hasOwnProperty.call(CODEX_APPROVAL, f[1]) || !Object.prototype.hasOwnProperty.call(CODEX_SANDBOX, f[2])) return null;
@@ -84,7 +107,9 @@ function rankOf(engine, mode) {
 }
 
 /* The steps at which a part of each engine's mode runs every tool without asking. */
-const UNASKED_STEP = Object.freeze({ claude: [CLAUDE.bypassPermissions], codex: [CODEX_APPROVAL.never, CODEX_SANDBOX.dangerFullAccess], opencode: [OPENCODE.unasked] });
+/* Antigravity's: any mode with --dangerously-skip-permissions; auto still asks before irreversible actions, as agy says. */
+const UNASKED_STEP = Object.freeze({ claude: [CLAUDE.bypassPermissions], codex: [CODEX_APPROVAL.never, CODEX_SANDBOX.dangerFullAccess], opencode: [OPENCODE.unasked],
+  antigravity: [0, 1] });
 
 function read(engine, conv, opts = {}) {
   const reader = Object.prototype.hasOwnProperty.call(READERS, engine) ? READERS[engine] : null;
@@ -106,9 +131,14 @@ function wider(engine, now, recorded) {
   return n.some((x, i) => x > (r[i] === undefined ? 0 : r[i]));
 }
 
+/* --dangerously-skip-permissions, or with a value other than false. */
+function skipsPermissions(args) {
+  return (Array.isArray(args) ? args : []).some((x) => /^--dangerously-skip-permissions(?:=(?!false$).*)?$/.test(String(x)));
+}
+
 function startsUnasked(engine, mode, opts = {}) {
   const m = String(mode || '');
-  if (engine === 'opencode') { try { return !!opts.runsUnasked && opts.runsUnasked() === true; } catch (_) { return false; } }
+  if (engine === 'opencode' || engine === 'antigravity') { try { return !!opts.runsUnasked && opts.runsUnasked() === true; } catch (_) { return false; } }
   if (!m) return false;
   if (engine === 'claude') return wider('claude', m, '');
   if (engine === 'codex') {
@@ -121,4 +151,4 @@ function startsUnasked(engine, mode, opts = {}) {
   return false;
 }
 
-module.exports = { read, rankOf, wider, startsUnasked, READERS, CLAUDE, CODEX_APPROVAL, CODEX_SANDBOX, OPENCODE };
+module.exports = { read, rankOf, wider, startsUnasked, skipsPermissions, READERS, CLAUDE, CODEX_APPROVAL, CODEX_SANDBOX, OPENCODE, ANTIGRAVITY };

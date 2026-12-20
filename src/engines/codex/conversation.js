@@ -2811,30 +2811,49 @@ function createConversation(opts) {
     const reviewerChanged = !policy || policy.approvalsReviewer !== want.approvalsReviewer;
     /* From here on the page shows this pick, also in the options sent when the kept mode changes. */
     const waits = settingsKept;
+    let waiting = waits;
     if (waits) { modeAsks.waiting += 1; modeAsks.latest = m; }
+    /* This pick is no longer waiting for Codex's answer. */
+    const answered = () => {
+      if (!waiting) return;
+      waiting = false;
+      modeAsks.waiting -= 1;
+      if (!modeAsks.waiting) modeAsks.latest = '';
+    };
+    /* The conversation in mode `m`, unless a later pick was answered first. Where Codex took the pick this runs as its
+       answer is read, before the lines read in the same chunk after it: a thread/settings/updated among them (another
+       client's change right after) then counts, and nothing set here afterwards undoes it. */
+    let applied = false;
+    const apply = (took) => {
+      if (n < modeAsks.answered) return;
+      if (took && n > modeAsks.answered) turnSettings = null;
+      modeAsks.answered = n;
+      if (!settingsKept) turnSettings = { ...want };
+      policy = target;
+      mode = m;
+      sandboxLeft = false;
+      if (m !== 'ask') nudgeOpen = false;
+      applied = true;
+    };
     keep();
     const pick = { mode: { mode: m, settings: { ...want } } };
     if (waits) {
+      let took = false;
       try {
-        if (await updateSettings(pick, want)) {
-          if (turnId && reviewerChanged) {
-            await (await live()).request('turn/settings/update', { threadId: id, turnId, approvalsReviewer: want.approvalsReviewer }).catch((e) => log(`codex turn/settings/update of ${id}: ${e.message}`));
-          }
-          if (n > modeAsks.answered) turnSettings = null;
+        took = await updateSettings(pick, want, { onTaken: () => { answered(); apply(true); } });
+        if (took && turnId && reviewerChanged) {
+          await (await live()).request('turn/settings/update', { threadId: id, turnId, approvalsReviewer: want.approvalsReviewer }).catch((e) => log(`codex turn/settings/update of ${id}: ${e.message}`));
         }
       } finally {
-        modeAsks.waiting -= 1;
-        if (!modeAsks.waiting) modeAsks.latest = '';
+        answered();
       }
-    } else hold(pick);
-    if (n < modeAsks.answered) return false;
-    modeAsks.answered = n;
-    if (!settingsKept) turnSettings = { ...want };
-    policy = target;
-    mode = m;
-    sandboxLeft = false;
-    if (m !== 'ask') nudgeOpen = false;
-    return true;
+      /* No thread/settings/update here: the pick goes with the next turn/start. */
+      if (!took) apply(false);
+    } else {
+      hold(pick);
+      apply(false);
+    }
+    return applied;
   }
 
   /* Puts the conversation in permission profile `pid` of config.toml's own, as Codex's panel does: the profile alone,

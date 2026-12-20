@@ -10,9 +10,10 @@
  *   OpenCode     the plugin's supervise_relay, supervise_manage, supervise_take_lead, supervise_hand_over and
  *                supervise_model tools, which have the shared supervising.py write the request (`via` 'tool')
  *   Codex        the same tools, from the work plan's MCP server (named work_plan, so a call is work_plan_<tool>)
- *   Claude Code  steward-relay.py from its Bash tool, which writes the same requests through supervising.py
- *                (`via` 'command'; src/host/shell-calls.js reads the command back)
- *   Antigravity  the same command, run from agy's run_command (shell-calls.js shellCommand())
+ *   Claude Code  steward-relay.py from its Bash or PowerShell tool, which writes the same requests through
+ *                supervising.py (`via` 'command'; src/host/shell-calls.js reads the command back)
+ *   Antigravity  the same command, run from agy's run_command (shell-calls.js shellCommand()), in PowerShell on
+ *                Windows (shellDialect())
  *
  * The window that carries a request out asks this source, through Agent Tower's confirmRequest() and madeRequest(),
  * whether the conversation made it, so that no other process on the machine can act in its name.
@@ -30,7 +31,7 @@
  *
  * No editor API here: the conversation host loads this file too.
  */
-const { relayRequests, asksByCommand, shellCommand } = require('./shell-calls');
+const { relayRequests, asksByCommand, shellCommand, shellDialect } = require('./shell-calls');
 const approvedCalls = require('./approved-calls');
 
 /* The tool's name as the conversation reports the call; OpenCode may put a prefix before a plugin's tool. */
@@ -82,6 +83,7 @@ function given(input, name, fallback) {
  * deps (all optional):
  *   isOpen(id)          whether the conversation is open in this window
  *   engineOf(id)        'opencode', 'claude', 'codex' or 'antigravity'; another answer counts as 'opencode'
+ *   platform            process.platform's value for the machine the conversations run on; that one by default
  *   now(), confirmMs, pollMs, log(line)
  */
 function createSuperviseChecks(deps = {}) {
@@ -91,6 +93,7 @@ function createSuperviseChecks(deps = {}) {
   const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
   const open = (id) => { try { return deps.isOpen ? deps.isOpen(id) === true : true; } catch (_) { return false; } };
   const engineOf = (id) => { try { return deps.engineOf ? String(deps.engineOf(id) || '') : ''; } catch (_) { return ''; } };
+  const platform = deps.platform || process.platform;
   /* id -> [{ tool, input, via, toolId, at, waiting? }] for a tool's call, [{ kind, text, fields, via: 'command', command,
      toolId, at, waiting? }] for a command's, the calls seen in it lately, oldest first; a command's `text` is null when it
      came from a pipe, which `command` then has to contain */
@@ -117,7 +120,7 @@ function createSuperviseChecks(deps = {}) {
       if (asksByCommand(engine)) {
         const command = shellCommand(engine, name, input);
         if (command === null) return;
-        for (const r of relayRequests(command)) saw(id, { ...r, via: 'command', command, toolId });
+        for (const r of relayRequests(command, shellDialect(engine, name, platform))) saw(id, { ...r, via: 'command', command, toolId });
         return;
       }
       const m = TOOL.exec(name);

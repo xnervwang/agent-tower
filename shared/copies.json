@@ -34,6 +34,8 @@
       "extra": ["claude/agent_states.py", "claude/proc_alive.py", "claude/steward.py", "claude/steward_table.py", "claude/steward-relay.py",
         "claude/steward-peek.py"],
       "skills": ["maintain", "messages", "skill-search", "supervisor"],
+      "skillsMax": 24000,
+      "skillsMove": { "maintain": ["The file"] },
       "vendor": ["skillfind"]
     }
   },
