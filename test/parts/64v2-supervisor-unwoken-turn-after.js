@@ -25,7 +25,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const sent = [];
     const row = { key: M, title: 'Night build', activity: 'working', running: true, open: true, lastActiveAt: clock, endedAt: 0 };
     const rows = [{ key: SUP, title: 'Lead', activity: 'stopped', running: true, open: true }, row];
-    const svc = notices.create({ dir, now: () => clock, sessions: () => rows, actsFor: (k) => k === SUP, started: () => ({ s: SUP, at: 1.8e12 - 1000 }),
+    const svc = notices.create({ dir, now: () => clock, sessions: () => rows, actsFor: (k) => k === SUP, started: () => ({ s: SUP, at: 1.8e12 - 1000 }), batchMs: 0,
       send: async (k, text) => { sent.push([k, text, clock]); return true; } });
     table.setManaged(SUP, [M], { [M]: 'Night build' }, { dir, title: 'Lead', now: clock });
     return {
