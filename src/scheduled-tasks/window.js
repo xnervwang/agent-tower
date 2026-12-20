@@ -79,9 +79,11 @@ const ASK_TEXTS = Object.freeze({
 const askTextOf = (platform) => ASK_TEXTS[platform] || ASK_TEXT;
 
 /* Whether a task of this machine in `list` (schedules.list's answer) wants the entry, as the host's core judges it
-   (src/schedules/scheduler.js reckon). */
+   (src/schedules/scheduler.js reckon): one of an agent whose conversations the host can continue with no window
+   (src/engines/registry.js resumesWithoutWindow). */
+const runsClosed = (engine) => { const d = require('../engines/registry').byId(engine); return !!d && d.resumesWithoutWindow === true; };
 const entryNeeded = (list) => !!list && list.on === true && Array.isArray(list.tasks) && list.tasks.some((x) => x && x.task && !x.readOnly && x.state
-  && x.task.target && x.task.target.kind === 'conversation' && x.state.status === 'active' && x.task.whenClosed !== false
+  && x.task.target && x.task.target.kind === 'conversation' && x.state.status === 'active' && x.task.whenClosed !== false && runsClosed(x.task.target.engine)
   && x.task.approval && x.task.approval.state === 'approved' && x.task.approval.revision === x.task.revision);
 
 function create(deps) {

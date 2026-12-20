@@ -112,16 +112,19 @@ function model(list, ctx = {}) {
     const status = words.statusOf(task, state, here);
     const newer = item.readOnly === 'format-newer' || Number(task.format) > FORMAT || String(state.pausedReason || '').split(':')[0] === 'format-newer';
     const elsewhere = item.readOnly === 'machine-other' || !!(task.machine && here && task.machine !== here);
+    /* Of an agent this build does not know (src/engines/registry.js), which no other agent runs in its place. */
+    const unknown = item.readOnly === 'agent-unknown' || (!!target.engine && !require('../engines/registry').isEngine(target.engine));
     const readOnly = newer ? 'A newer Agent Tower made this task; update Agent Tower to change it'
       : elsewhere ? `It runs on ${task.machineLabel || 'another machine'}, which keeps its schedule`
-        : target.kind && target.kind !== 'conversation' ? 'It starts a new conversation each time, which this version of Agent Tower shows but does not run' : '';
+        : unknown ? 'Its agent is not one this version of Agent Tower knows; update Agent Tower to run or change it'
+          : target.kind && target.kind !== 'conversation' ? 'It starts a new conversation each time, which this version of Agent Tower shows but does not run' : '';
     const st = String(state.status || 'active');
     const can = {
       run: live && !readOnly && (st === 'active' || (st === 'paused' && String(state.pausedReason || 'user').split(':')[0] === 'user')),
       pause: live && !readOnly && st === 'active',
       resume: live && !readOnly && st === 'paused',
       edit: live && !readOnly,
-      remove: live && !newer && !elsewhere,
+      remove: live && !newer && !elsewhere && !unknown,
       approve: live && !readOnly && st === 'pending',
       reject: live && !readOnly && st === 'pending',
     };

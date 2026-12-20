@@ -16,6 +16,12 @@
  * next three times it runs, in the task's zone and, when that is another, in the reader's, worked out each time a
  * field changes (from-core.js nextRuns).
  *
+ * Run while VS Code is closed follows what the chosen conversation's agent can do (src/engines/registry.js
+ * resumesWithoutWindow): for an agent whose conversations the host cannot continue with no window, the box is off and
+ * greyed, with why under it (words.js closedText), and the task made runs only while VS Code is open whatever the box
+ * said. Each conversation of the list carries that reason (data-closed-why), for the page to change the box as the
+ * choice changes.
+ *
  * The page posts the fields as they are (draftOf in its script) and the extension turns them into a task (taskOf),
  * checks them (draftError) and sends schedules.create, or schedules.update with the revision the form was opened at
  * and only the fields that changed. When the scheduler answers that the task changed meanwhile, the form says so and
@@ -106,7 +112,7 @@ function taskOf(d, choice) {
     schedule: scheduleOf(d),
     tz: String(d.tz || '').trim(),
     catchUp: d.catchUp === true,
-    whenClosed: d.whenClosed === true,
+    whenClosed: d.whenClosed === true && !words.closedText(choice.engine),
     createdBy: { kind: 'user' },
   };
 }
@@ -178,7 +184,9 @@ function startOf(task, { readerZone = '', front = '', now = Date.now() } = {}) {
    them), zones, preview (previewOf()), error }. */
 function formHtml(m) {
   const s = m.start;
-  const opt = (v, label, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(label)}</option>`;
+  const opt = (v, label, on, more = '') => `<option value="${esc(v)}"${on ? ' selected' : ''}${more}>${esc(label)}</option>`;
+  /* Why a task of a conversation cannot run while VS Code is closed, carried on its option. */
+  const closedOf = (c) => { const why = words.closedText(c.engine); return why ? ` data-closed-why="${esc(why)}"` : ''; };
   const groups = new Map();
   for (const c of m.choices) {
     const g = c.cwd ? path.resolve(c.cwd) : '';
@@ -186,9 +194,11 @@ function formHtml(m) {
     groups.get(g).push(c);
   }
   const target = `<select name="target" id="target"><option value=""${s.target ? '' : ' selected'} disabled>Choose a conversation</option>`
-    + (m.missing ? `<optgroup label="Not listed now">${opt(m.missing.key, `${m.missing.title}`, true)}</optgroup>` : '')
+    + (m.missing ? `<optgroup label="Not listed now">${opt(m.missing.key, `${m.missing.title}`, true, closedOf(m.missing))}</optgroup>` : '')
     + [...groups].map(([g, list]) => `<optgroup label="${esc(g ? path.basename(g) : 'No folder')}${list[0].here ? ' (this window)' : ''}">`
-      + list.map((c) => opt(c.key, `${c.title}${c.agent ? ` — ${c.agent}` : ''}`, c.key === s.target)).join('') + '</optgroup>').join('') + '</select>';
+      + list.map((c) => opt(c.key, `${c.title}${c.agent ? ` — ${c.agent}` : ''}`, c.key === s.target, closedOf(c))).join('') + '</optgroup>').join('') + '</select>';
+  const chosen = (m.missing && m.missing.key === s.target ? m.missing : null) || m.choices.find((c) => c.key === s.target) || null;
+  const closedWhy = chosen ? words.closedText(chosen.engine) : '';
   const presets = PRESETS.concat(s.preset === 'every' ? [['every', 'Every N minutes']] : []);
   const when = `<select name="preset" id="preset">${presets.map(([v, l]) => opt(v, l, v === s.preset)).join('')}</select>`;
   const field = (cls, html) => `<span class="sub ${cls}">${html}</span>`;
@@ -198,7 +208,7 @@ function formHtml(m) {
     + field('p-once', `<input name="at" type="datetime-local" value="${esc(s.at)}">`)
     + field('p-cron', `<input name="cron" type="text" value="${esc(s.cron)}" spellcheck="false" placeholder="minute hour day month weekday" class="mono">`)
     + field('p-every', `every <input name="minutes" type="number" min="1" value="${esc(s.minutes)}" class="small"> minutes`);
-  const box = (name, on, label, hint) => `<label class="check"><input type="checkbox" name="${name}"${on ? ' checked' : ''}><span>${esc(label)}</span></label><p class="hint">${esc(hint)}</p>`;
+  const box = (name, on, label, hint, off = false) => `<label class="check"><input type="checkbox" name="${name}"${on ? ' checked' : ''}${off ? ' disabled' : ''}><span>${esc(label)}</span></label><p class="hint">${esc(hint)}</p>`;
   return `<form id="form" data-preset="${esc(s.preset)}" autocomplete="off">
 <h1>${esc(m.title)}</h1>
 <div class="field"><label for="name">Name</label><input id="name" name="name" type="text" maxlength="${NAME_MAX}" value="${esc(s.name)}" placeholder="Morning triage"></div>
@@ -208,7 +218,8 @@ function formHtml(m) {
 <div class="field"><label for="tz">Time zone</label><input id="tz" name="tz" type="text" list="zones" value="${esc(s.tz)}" spellcheck="false">
 <datalist id="zones">${m.zones.map((z) => `<option value="${esc(z)}">`).join('')}</datalist></div>
 <div class="field">${box('catchUp', s.catchUp, 'Catch up on a missed time', 'When this machine was off or the background host was not running at a time, the task runs once when it is back, for a time missed in the last 7 days.')}
-${box('whenClosed', s.whenClosed, 'Run while VS Code is closed', 'The background host runs the task also while no VS Code window is open.')}</div>
+${box('whenClosed', s.whenClosed && !closedWhy, 'Run while VS Code is closed', 'The background host runs the task also while no VS Code window is open.', !!closedWhy)}
+<p class="hint why" id="closed-why"${closedWhy ? '' : ' hidden'}>${esc(closedWhy)}</p></div>
 <div class="field preview" id="preview">${previewHtml(m.preview)}</div>
 <p class="error" id="error" role="alert">${esc(m.error || '')}</p>
 <div class="buttons"><button type="submit" class="primary" id="save">${m.editing ? 'Save' : 'Create'}</button><button type="button" id="cancel">Cancel</button>
@@ -242,11 +253,12 @@ input[type=time],input[type=datetime-local]{color-scheme:light dark}
 form[data-preset=hourly] .p-hourly,form[data-preset=daily] .p-daily,form[data-preset=weekdays] .p-weekdays,form[data-preset=weekly] .p-weekly,
 form[data-preset=once] .p-once,form[data-preset=cron] .p-cron,form[data-preset=every] .p-every{display:inline-flex}
 form:not([data-preset=weekly]) .p-weekly-only{display:none}
-.check{display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:6px}.check+.hint{margin-left:26px}
+.check{display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:6px}.check+.hint,.hint.why{margin-left:26px}
 input[type=checkbox]{appearance:none;box-sizing:border-box;position:relative;flex:0 0 auto;width:18px;height:18px;margin:0;border:1px solid var(--vscode-checkbox-border);border-radius:3px;
 background:var(--vscode-checkbox-background);color:var(--vscode-checkbox-foreground);cursor:pointer}
 input[type=checkbox]:checked::before{content:'';position:absolute;left:0;top:0;width:16px;height:16px;background:currentColor;clip-path:path('${CHECK}')}
 input[type=checkbox]:focus{outline:none}input[type=checkbox]:focus-visible{outline:1px solid var(--vscode-focusBorder);outline-offset:-1px}
+input[type=checkbox]:disabled{opacity:.5;cursor:default}.check:has(input:disabled){cursor:default}
 .preview{padding:8px 10px;border-radius:2px;background:var(--vscode-textBlockQuote-background,var(--vscode-editorWidget-background));border-left:3px solid var(--vscode-textBlockQuote-border,var(--vscode-focusBorder))}
 .preview .label{display:block;font-weight:600;margin:0 0 2px}.preview ol{margin:0 0 6px;padding-left:1.4em}.preview .none{opacity:.8}
 .error{color:var(--vscode-errorForeground);min-height:1.2em;margin:0 0 10px}.error.notice{color:var(--vscode-editorWarning-foreground,var(--vscode-foreground))}
@@ -271,6 +283,18 @@ const draftOf = () => {
 let busy = false;
 const setBusy = (on) => { busy = on; document.getElementById('save').disabled = on; };
 const changed = () => { form.dataset.preset = String(form.elements.preset.value); vscode.postMessage({ type: 'preview', draft: draftOf() }); };
+const closedBox = form.elements.whenClosed, closedWhy = document.getElementById('closed-why'), targetBox = form.elements.target;
+if (closedBox && closedWhy && targetBox && typeof targetBox.addEventListener === 'function') {
+  let closedWas = closedBox.disabled ? true : closedBox.checked;
+  targetBox.addEventListener('change', () => {
+    const o = targetBox.options ? targetBox.options[targetBox.selectedIndex] : null;
+    const why = (o && o.dataset && o.dataset.closedWhy) || '';
+    if (why) { if (!closedBox.disabled) closedWas = closedBox.checked; closedBox.checked = false; closedBox.disabled = true; }
+    else if (closedBox.disabled) { closedBox.disabled = false; closedBox.checked = closedWas; }
+    closedWhy.textContent = why;
+    closedWhy.hidden = !why;
+  });
+}
 form.addEventListener('input', changed);
 form.addEventListener('change', changed);
 form.addEventListener('submit', (e) => { e.preventDefault(); if (busy) return; setBusy(true); vscode.postMessage({ type: 'save', draft: draftOf() }); });

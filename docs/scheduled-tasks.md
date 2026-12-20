@@ -51,7 +51,7 @@ Check **Next runs** below the fields. It shows the next three run times in the t
 Both run options are on by default. You can change either one:
 
 - **Catch up on a missed time**: see [Missed times](#missed-times).
-- **Run while VS Code is closed**: see [Run tasks while VS Code is closed](#run-tasks-while-vs-code-is-closed).
+- **Run while VS Code is closed**: see [Run tasks while VS Code is closed](#run-tasks-while-vs-code-is-closed). If the conversation's agent cannot continue a conversation while no VS Code window is open, this option is off and greyed out, and the form says `<agent> cannot continue a conversation while no VS Code window is open, so this task runs only while VS Code is open.`
 
 Tasks you create have no end date, and each run can take up to two hours before it times out. You can't change either limit in the form.
 
@@ -80,7 +80,7 @@ The next run time is in the task's time zone, for example `Mon, Dec 21, 09:03 PS
 | **Cancelled** | You rejected it |
 | **Runs on** and a machine's name | It was made on another machine that shares your home folder |
 
-Some rows are read-only. If a newer version of Agent Tower made the task, update Agent Tower to change it. If another machine that shares your home folder made the task, the row says `It runs on <machine>, which keeps its schedule`. The task runs only on that machine, and you cannot delete it from this one.
+Some rows are read-only. If a newer version of Agent Tower made the task, update Agent Tower to change it. If another machine that shares your home folder made the task, the row says `It runs on <machine>, which keeps its schedule`. The task runs only on that machine, and you cannot delete it from this one. If the task sends to an agent this version of Agent Tower does not know, the row says `Its agent is not one this version of Agent Tower knows; update Agent Tower to run or change it`. The task does not run, and no other agent runs it instead.
 
 ### Run, pause, edit and delete
 
@@ -112,6 +112,7 @@ Up to three runs can be under way across all tasks, with only one per conversati
 
 | At the run's time | What happens | The run's result |
 | --- | --- | --- |
+| No VS Code window is open, and the conversation's agent cannot continue a conversation without one | The prompt is not sent | **Skipped**: no VS Code window was open, and its agent cannot continue a conversation without one |
 | The conversation is in the middle of a turn | The run waits for the turn to end, and 10 seconds more | Runs then |
 | The conversation waits for you to approve a tool call or answer a question | The prompt is not sent | **Skipped**: the conversation was waiting for you to approve or answer something |
 | Three runs are under way, or a run for the same conversation is | The run waits its turn, and is skipped after 30 minutes | **Skipped**: it waited over 30 minutes for its turn |
@@ -172,7 +173,7 @@ In Claude Code and Codex, start a new conversation if you turned on the tools af
 
 A task the model creates sends only to its own conversation and can run at most once every 5 minutes. A conversation can have at most 5 tasks of its own that may still run. Each task must end: it expires after 7 days unless the model specifies another number of days, up to 30. The model can set a time limit of 1 minute to 24 hours for each run.
 
-You control the permission mode, the folder's trust and whether the task can run while VS Code is closed. **Run while VS Code is closed** is on by default for tasks a model creates.
+You control the permission mode, the folder's trust and whether the task can run while VS Code is closed. **Run while VS Code is closed** is on by default for tasks a model creates, unless the conversation's agent cannot continue a conversation while no VS Code window is open.
 
 ### Approve or reject a model's task
 
@@ -204,7 +205,7 @@ Choose **Approve** or **Reject** for the version shown on the card. See [Tasks a
 
 ## Run tasks while VS Code is closed
 
-**Run while VS Code is closed** is on by default for each task. While an active, approved task has this option on, the background host keeps running after you close the last VS Code window. It would otherwise stop after 10 minutes idle. If you turn the option off for a task, it runs only while the host is already running, as it is when a VS Code window is open.
+**Run while VS Code is closed** is on by default for each task, unless the conversation's agent cannot continue a conversation while no VS Code window is open: then the option stays off, and the host does not keep running for the task. While an active, approved task has this option on, the background host keeps running after you close the last VS Code window. It would otherwise stop after 10 minutes idle. If you turn the option off for a task, it runs only while the host is already running, as it is when a VS Code window is open.
 
 ### Allow the background host to start by itself
 
