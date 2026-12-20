@@ -10,7 +10,7 @@ Click the token mode entry on the right of the status bar, next to **Conversatio
 
 A line under each mode's name says what it adds. Look for a check mark and `current` beside your current mode. You'll see `no tokens` beside **Interface features** and `default` beside **All features**.
 
-Choosing **Custom** opens the **Settings** editor at Agent Tower's eight per-feature settings. Your choice of mode applies in every workspace because `agentTower.tokenMode` is a user setting. Its default is `all` (**All features**).
+Choosing **Custom** opens the **Settings** editor at Agent Tower's ten per-feature settings. Your choice of mode applies in every workspace because `agentTower.tokenMode` is a user setting. Its default is `all` (**All features**).
 
 ![The list of token modes, with All features current](../images/shots/token-mode.png)
 
@@ -49,7 +49,7 @@ Your per-feature settings apply only in **Custom**. They keep their values while
 
 If you change one of them in another mode, you see a notice such as `The token mode is All features, so agentTower.chat.codex.wakeUps has no effect until the mode is Custom.` Choose **Switch to Custom** in the notice to apply the setting.
 
-In **Custom**, the work plan plugin stays loaded even with all eight settings off. The supervisor note has no setting and stays on. In OpenCode, the line of that note naming the conversation's lead supervisor comes with the work plan, so turning off `agentTower.chat.workPlan` drops it.
+In **Custom**, the work plan plugin stays loaded even with all ten settings off. The supervisor note has no setting and stays on. In OpenCode, the line of that note naming the conversation's lead supervisor comes with the work plan, so turning off `agentTower.chat.workPlan` drops it.
 
 **Interface features** turns off everything the plugin adds, including the image note and the supervisor note.
 
