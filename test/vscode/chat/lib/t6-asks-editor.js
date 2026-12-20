@@ -19,6 +19,7 @@ const path = require('path');
 const { open } = require('./t6-asks-claude');
 const { helpers } = require('./window');
 const { CLOSE_DOC } = require('./t3-replies-paste');
+const { pickMenuItem } = require('./menu-pick');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const NOTEBOOK = 'sums.ipynb';
@@ -75,7 +76,8 @@ async function run(t) {
       return { type: d.notebookType, cells: d.cellCount };`, nb).catch((e) => ({ error: String((e && e.message) || e) }));
     check(!!shown && shown.cells === 1, `${NOTEBOOK} opens as a notebook of one cell beside the conversation`, shown);
     /* The cell's own ... menu, as the user opens it; the command as that menu runs it, with the cell, when the menu
-       does not show in this window. */
+       does not show in this window or does not take the click. The menu takes a click on its items only a moment after
+       it draws them, so the item is clicked again while it is still drawn (lib/menu-pick.js). */
     let fromMenu = false;
     await page.locator('.notebook-editor .cell-list-container .code-cell-row').first().hover().catch(() => {});
     const more = page.locator('.notebook-editor .cell-title-toolbar .action-label.codicon-toolbar-more').first();
@@ -83,9 +85,9 @@ async function run(t) {
       await more.click().catch(() => {});
       const item = page.locator('.monaco-menu .action-label', { hasText: CELL_MENU }).first();
       if (await item.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false)) {
-        await viaUi('agentTower.chat.addCellToConversation', () => item.click());
-        fromMenu = true;
-      } else await page.keyboard.press('Escape');
+        fromMenu = await viaUi('agentTower.chat.addCellToConversation', () => pickMenuItem(page, item, { what: CELL_MENU }));
+      }
+      if (!fromMenu) await page.keyboard.press('Escape');
     }
     if (!fromMenu) {
       console.log(`  note  the cell's ... menu with "${CELL_MENU}" did not show; the step runs the command with the cell, as that menu does`);
