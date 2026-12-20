@@ -15,9 +15,9 @@
  *   NE2  the list's + command run while the list is hidden, which starts the conversation in a tab
  *   NE3  New Conversation, New Conversation in the Sidebar, the Agent Tower Chat view's + (a click), the command bound
  *        to Ctrl+Shift+Esc (New Conversation with the Agent Shown) with no chat tab, and Open in Primary Editor; then,
- *        with no chat tab, the editor title bar's Open and the status bar's (clicks), Add to Conversation of a file
- *        and Insert @-Mention, each of which starts a conversation in a tab, also while the empty Agent Tower Chat
- *        view holds a page for a new conversation (with Claude Code or Codex on the bar), and that page stays as it was
+ *        with no chat tab, the editor title bar's Open (a click), Add to Conversation of a file and Insert @-Mention,
+ *        each of which starts a conversation in a tab, also while the empty Agent Tower Chat view holds a page for a
+ *        new conversation (with Claude Code or Codex on the bar), and that page stays as it was
  *   NE4  the empty Agent Tower Chat view: Claude Code's or Codex's page for a new conversation, or OpenCode's Chats
  *
  * The entries that start a conversation in the Agent Tower Chat view (the bar's New in sidebar and the list's + after
@@ -286,7 +286,7 @@ async function run(t) {
     await call('await vscode.commands.executeCommand("workbench.view.explorer"); return true;');
     await sleep(800);
     await tryEntry("the list's + with the list hidden", ctx, exec('agentTower.newSession'), { agent, where: 'tab' });
-    // NE3. The entries outside the session list: commands, the chat view's +, the editor's and the status bar's Open.
+    // NE3. The entries outside the session list: commands, the chat view's +, the editor title bar's Open.
     await closeAll();
     await tryEntry('New Conversation', ctx, exec('agentTower.chat.newConversation'), { agent, where: 'tab' });
     await viewPlus(ctx, agent, 'New Conversation in the Sidebar', exec('agentTower.chat.newConversationInSidebar'));
@@ -304,9 +304,6 @@ async function run(t) {
       return clickOr('.editor-actions .action-label[aria-label="Agent Tower: Open"]',
         () => call('void vscode.commands.executeCommand("agentTower.chat.openLastConversation", vscode.Uri.file(arg)); return true;', file));
     }, { agent });
-    await closeAll();
-    await noStandby("the status bar's Open with no chat tab", ctx, () => clickOr('[id="xnervwang.agent-tower.agentTower.chat.open"] a, [id="xnervwang.agent-tower.agentTower.chat.open"]',
-      exec('agentTower.chat.openLastConversation')), { agent });
     await closeAll();
     await noStandby('Add to Conversation with no chat tab', ctx, () => call('void vscode.commands.executeCommand("agentTower.chat.addToConversation", vscode.Uri.file(arg)); return true;', file),
       { agent });

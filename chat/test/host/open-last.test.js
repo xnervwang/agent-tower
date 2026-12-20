@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * Tests for Open, the editor title bar's button and the status bar's item, as the Claude Code panel's Open and its
- * ✻ Claude Code: the chat tab used last comes back to the front, a chat tab restored and not loaded yet opens, and only
- * with no chat tab open does a conversation start. What it does with agentTower.chat.preferredLocation and on a chat
- * tab's own title bar is in open-where.test.js.
+ * Tests for Open, the editor title bar's button, as the Claude Code panel's Open: the chat tab used last comes back to
+ * the front, a chat tab restored and not loaded yet opens, and only with no chat tab open does a conversation start.
+ * What it does with agentTower.chat.preferredLocation and on a chat tab's own title bar is in open-where.test.js. The
+ * status bar runs it no more: its item there is how replies are drawn (reply-streaming-item.test.js).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -44,11 +44,10 @@ test('with no chat tab open, Open and the commands that add to a conversation do
   assert.match(INDEX, /async function toFrontChat\(fn, pick = usedChat\) \{\n\s*let chat = pick\(\);/, 'the commands that add a file or a reference use it');
 });
 
-test('the status bar has Agent Tower at its right, which runs Open, shown once the workspace is trusted', () => {
-  assert.match(INDEX, /const openItem = vscode\.window\.createStatusBarItem\(`\$\{brand\.prefix\}\.open`, vscode\.StatusBarAlignment \? vscode\.StatusBarAlignment\.Right : 2, 0\);/);
-  assert.match(INDEX, /openItem\.text = `\$\(comment-discussion\) \$\{brand\.displayName\}`;\n\s*openItem\.tooltip = `Open \$\{brand\.displayName\} Chat`;\n\s*openItem\.command = `\$\{brand\.prefix\}\.openLastConversation`;/);
-  /* A screen reader says its name and what it does, as for ✻ Claude Code, rather than the icon's name before them. */
-  assert.match(INDEX, /openItem\.accessibilityInformation = \{ label: `\$\{brand\.displayName\}, Open \$\{brand\.displayName\} Chat` \};/);
-  assert.match(INDEX, /const paintOpenItem = \(\) => \{ if \(vscode\.workspace\.isTrusted !== false\) openItem\.show\(\); else openItem\.hide\(\); \};/);
-  assert.match(INDEX, /subs\.push\(vscode\.workspace\.onDidGrantWorkspaceTrust\(paintOpenItem\)\);/);
+test('nothing in the status bar runs Open: the item at its right is how replies are drawn, made as the workspace is trusted', () => {
+  assert.ok(!INDEX.includes('createStatusBarItem(`${brand.prefix}.open`'), 'the item that ran Open is gone');
+  assert.ok(!/openItem|paintOpenItem/.test(INDEX));
+  assert.ok(!/\.command = `\$\{brand\.prefix\}\.openLastConversation`/.test(INDEX), 'no item is given Open as its command');
+  assert.match(INDEX, /const replyStreamingItem = createReplyStreamingItem\(vscode, brand\.prefix, \{ name: brand\.displayName, log \}\);/);
+  assert.match(INDEX, /vscode\.commands\.registerCommand\(`\$\{brand\.prefix\}\.chooseReplyStreaming`, \(\) => replyStreamingItem\.choose\(\)\)/);
 });
