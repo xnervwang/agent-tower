@@ -435,6 +435,7 @@ const NEEDS = {
   'claude-limit-words': [],
   'claude-list-usage': [],
   'claude-close-now': [],
+  'claude-restart-turn': [],
   'error-links': [],
   'claude-ask-keys-fold': [],
   'claude-ask-room': [],
