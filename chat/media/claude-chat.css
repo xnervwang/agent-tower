@@ -4,12 +4,12 @@
 
 /* The rules of chat.css for pages of the panel look alone (body[data-look="panel"]: a Claude Code page, an OpenCode
    page and the plan's tab), one of them or more, but not for an OpenCode page alone (opencode-chat.css). A page loads
-   this sheet right after chat.css (src/ui/page-files.js), so each rule keeps its place before every sheet loaded after
-   chat.css and comes after all of chat.css's; no rule of chat.css that came after one of these sets what it sets on
-   the same element with the same specificity, so that order changes nothing. A rule for the panel look that a rule of
-   chat.css has to come after stays in chat.css: the room left of the mode picker, which a narrow message box's
-   @container rule takes back, and the rules inside an @container that holds rules of every page too. Each run of rules
-   is under a line naming the part of chat.css it goes with. */
+   this sheet right after chat.css and the sheets cut from it (src/ui/page-files.js), so each rule keeps its place
+   before every sheet loaded after chat.css and comes after all of chat.css's; no rule of chat.css that came after one
+   of these sets what it sets on the same element with the same specificity, so that order changes nothing. A rule for
+   the panel look that a rule of chat.css has to come after stays in chat.css: the room left of the mode picker, which a
+   narrow message box's @container rule takes back, and the rules inside an @container that holds rules of every page
+   too. Each run of rules is under a line naming the part of chat.css it goes with. */
 
 /* chat.css: before its first part */
 /* A Claude Code or OpenCode page in an editor tab takes the editor's background, as Claude Code's panel does there,

@@ -5,11 +5,11 @@
 /* The rules of chat.css for an OpenCode page alone: the parts it draws in its blue (a running call's dot and ring, the
    dots of the working line, a switch that is on, the send and stop buttons, an MCP form's Send, the context ring in a
    high contrast light theme, the mark on the button to the latest message) and the row of an answered question. A page
-   loads this sheet right after chat.css and claude-chat.css, the panel look's rules from it (src/ui/page-files.js), so
-   each rule keeps its place before every other sheet and comes after all of theirs; no rule of either sets what one of
-   these sets on the same element with the same specificity, so that order changes nothing. A rule for an OpenCode page
-   that has to come before one of chat.css stays in chat.css. Each run of rules is under a line naming the part of
-   chat.css it goes with. */
+   loads this sheet right after chat.css, the sheets cut from it and claude-chat.css, the panel look's rules from it
+   (src/ui/page-files.js), so each rule keeps its place before every other sheet and comes after all of theirs; no rule
+   of either sets what one of these sets on the same element with the same specificity, so that order changes nothing. A
+   rule for an OpenCode page that has to come before one of chat.css stays in chat.css. Each run of rules is under a
+   line naming the part of chat.css it goes with. */
 
 /* chat.css: the conversation */
 body[data-agent="OpenCode"]:not(.vscode-high-contrast) #log .tool.tl.bg-runs::before {

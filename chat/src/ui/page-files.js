@@ -49,11 +49,20 @@ const STYLES = Object.freeze([
   /* Each agent's colours, the one sheet that writes them, before every sheet that takes them from its variables. */
   ['media', 'palette.css'],
   ['media', 'chat.css'],
-  /* The panel look's own rules from chat.css (a Claude Code page, an OpenCode page, the plan's tab), right after it,
-     where they keep their place before every other sheet. */
+  /* The rest of chat.css, cut at its section heads into sheets that follow it in its order, so that each rule keeps
+     its place: the conversation, what the log shows beside its rows, the bottom of the page, the blocks a row or a
+     reply holds, the message box, and the page's looks. */
+  ['media', 'chat-log.css'],
+  ['media', 'chat-media.css'],
+  ['media', 'chat-composer.css'],
+  ['media', 'chat-blocks.css'],
+  ['media', 'chat-box.css'],
+  ['media', 'chat-look.css'],
+  /* The panel look's own rules from chat.css (a Claude Code page, an OpenCode page, the plan's tab), right after it and
+     the sheets cut from it, where they keep their place before every other sheet. */
   ['media', 'claude-chat.css'],
-  /* An OpenCode page's own rules from chat.css, right after chat.css and the panel look's, where they keep their place
-     before every other sheet and after the panel look's. */
+  /* An OpenCode page's own rules from chat.css, right after chat.css, the sheets cut from it and the panel look's,
+     where they keep their place before every other sheet and after the panel look's. */
   ['media', 'opencode-chat.css'],
   /* A Codex page's own rules from chat.css, after it and the sheets cut from it, where they keep their place before
      every other sheet. */
@@ -789,6 +798,9 @@ const SCRIPTS = Object.freeze([
      hooks chat.js makes from it on such a page. Before chat.js, which makes them. */
   ['media', 'codex-chat.js'],
   ['media', 'asks.js'],
+  /* What chat.js does on an OpenCode page that no other page does (window.OpenCodeChat): the hooks and the modules
+     chat.js makes from it on such a page. Before chat.js, which makes them. */
+  ['media', 'opencode-chat.js'],
   ['media', 'plan-notes.js'],
   /* What chat.js does on a page of the panel look (a Claude Code or an OpenCode page) and on a Claude Code page alone,
      which chat.js makes as window.ClaudeChat and the logic module of chat.js reads claudeImageFile from: right before

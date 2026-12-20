@@ -45,7 +45,7 @@ function pageRules() {
   const out = [];
   for (const [folder, file] of pageFiles.STYLES) {
     if (folder !== 'media' || !file.endsWith('.css')) continue;
-    const text = fs.readFileSync(path.join(ROOT, 'media', file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const text = (chatText.sheet(file) ?? fs.readFileSync(path.join(ROOT, 'media', file), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
     let i = 0;
     while (i < text.length) {
       const open = text.indexOf('{', i);

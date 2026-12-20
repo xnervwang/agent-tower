@@ -22,7 +22,7 @@ const chatText = require('./page-text');
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = chatText.script();
 const MEDIA = path.join(ROOT, 'media');
-const SHEETS = fs.readdirSync(MEDIA).filter((f) => f.endsWith('.css')).map((f) => [f, fs.readFileSync(path.join(MEDIA, f), 'utf8')]);
+const SHEETS = fs.readdirSync(MEDIA).filter((f) => f.endsWith('.css')).map((f) => [f, chatText.sheet(f) ?? fs.readFileSync(path.join(MEDIA, f), 'utf8')]);
 
 /* The source of the page from `from` up to the end of the function it starts, or '' where the page has none. */
 function fnOf(from) {

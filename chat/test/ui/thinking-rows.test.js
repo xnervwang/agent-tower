@@ -119,7 +119,7 @@ test("the pinned copy's time is its own inline box, so a line can break between 
     'with an empty time it is inline, not a box, which would leave the first line empty above a word too long for it');
   const MEDIA = path.join(__dirname, '..', '..', 'media');
   for (const f of fs.readdirSync(MEDIA).filter((n) => n.endsWith('.css'))) {
-    const text = fs.readFileSync(path.join(MEDIA, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const text = (chatText.sheet(f) ?? fs.readFileSync(path.join(MEDIA, f), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
     for (const m of text.matchAll(/([^{}]*\.pinned-text[^{}]*::before[^{}]*)\{([^}]*)\}/g)) {
       if (!/\bdisplay\s*:/.test(m[2])) continue;
       const head = m[1].trim().replace(/\s+/g, ' ');
