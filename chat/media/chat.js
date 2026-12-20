@@ -781,7 +781,8 @@
      given what to show, `grew` when that is more than before; delay(key) how long its next drawing is to wait at least.
      `look` is how the first paragraph is to look (asItWillLook). By lines, a line
      that has not ended waits `ms` from its first character not shown; then due(key) is called, and what it has is to be
-     shown. By paragraphs nothing waits on time. By either, what was drawn is not taken back. release() draws, with
+     shown. By paragraphs nothing waits on time, and what it shows is the panel's, but what lines or as it arrives drew
+     before is not taken back; by lines what was drawn is not taken back. release() draws, with
      draw(key), the keys no longer held that do not show all their text, and drops their waits: their reply ended, a
      row came after it or the turn stopped. A key not held is to show all its text. */
   function replyHold({ mode, textOf = (k) => k.text, shownOf = (k) => k.rendered, draw, due, setTimeout: later, clearTimeout: cancel, ms = LINE_HOLD_MS, look = asItWillLook }) {
@@ -790,6 +791,8 @@
     /* Each key's memo for upToArrivingItem, and what of it had settled at its last delta by paragraphs. */
     const items = new WeakMap();
     const settled = new WeakMap();
+    /* What shown(key) last gave by paragraphs of its own. */
+    const own = new WeakMap();
     const memoOf = (key) => { if (!items.has(key)) items.set(key, {}); return items.get(key); };
     const how = (key) => { const m = mode(key); return m === 'paragraphs' || m === 'lines' ? m : ''; };
     const shown = (key) => {
@@ -799,7 +802,9 @@
       const t = String(textOf(key) || '');
       const next = paragraphShown(t, memoOf(key), look);
       const drawn = shownOf(key);
-      return typeof drawn === 'string' && drawn.length > next.length && t.startsWith(drawn) ? drawn : next;
+      if (typeof drawn === 'string' && drawn !== own.get(key) && drawn.length > next.length && t.startsWith(drawn)) return drawn;
+      own.set(key, next);
+      return next;
     };
     const stop = (key) => {
       const w = behind.get(key);

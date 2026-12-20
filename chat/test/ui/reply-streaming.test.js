@@ -159,6 +159,13 @@ test('by paragraphs a delta only asks whether the text up to the last blank line
   assert.match(page, /draw: \(e\) => \{ if \(heldAs\(e\) === 'paragraphs'\) e\.text = heldReply\.shown\(e\);/, "the page works out a paragraph reply's text when it draws it");
 });
 
+test('by paragraphs it draws what the panel draws, even where that takes back a character it drew; only what lines or as it arrives drew is kept until paragraphs catch up', () => {
+  const r = holder('paragraphs');
+  r.add('x `y (- `');
+  r.add('`');
+  assert.deepEqual(r.drawn, ['0:x `y (- `', '0:x `y (-`'], 'a second backtick takes the space before the first back, as on the panel');
+});
+
 test('by lines a line is drawn when it ends; one still being written after a second is drawn as it is; the wait counts from its first undrawn character', () => {
   const r = holder('lines');
   r.add('Hel');
