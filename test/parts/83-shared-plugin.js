@@ -162,7 +162,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
         '`codex`, `antigravity`, or `opencode`', '(antigravity:0f3c9b62-7d41-4e8a-9c55-2b6e1d8a4f17, Antigravity): idle, or not open in any window',
         'Agent Tower refuses to rename an Antigravity conversation, and `supervise_relay` answers `Not done: Antigravity cannot rename conversations from here`'];
       const LEAD = 'another supervisor that manages it becomes its lead: one that is open, if any, otherwise one that was open in the past 10 minutes';
-      const TAB = 'and it has a tab (you added `--tab` or `--show`), close the tab with';
+      const TAB = 'and the conversation has a tab (you added `--tab` or `--show`), close the tab with';
       const want = {
         claude: [['`steward-relay.py` refuses a rename', 'It does not count toward the 30 minutes after your own last rename or title suggestion',
           'When `--open` succeeds, it prints the new conversation\'s ID as `Session id: <session id>`', TAB, 'If it has no tab, or it still does not load',

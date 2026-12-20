@@ -80,7 +80,7 @@ You can make an OpenCode conversation a supervisor in any [token mode](token-cos
 
 For Codex, you also need a trusted workspace with the work plan on. Codex must have loaded Agent Tower's own copy of the work plan plugin; check that there's no warning row above the plan and that this is the only copy keeping the conversation's plans. See [Codex conversations](codex.md).
 
-For Antigravity, you also need a trusted workspace with the work plan on. Antigravity must load Agent Tower's own copy of the work plan plugin, which Agent Tower puts in Antigravity's plugins folder. Antigravity doesn't load it if you turned the plugin off in Antigravity's own settings or if another plugin of the same name is already in that folder.
+For Antigravity, you also need a trusted workspace with the work plan on. An Antigravity conversation can be a supervisor only while Antigravity loads the copy of the work plan plugin that Agent Tower installs in Antigravity's plugins folder. Antigravity doesn't load it if you turned the plugin off in Antigravity's own settings or if another plugin of the same name is already in that folder.
 
 ### When the conversation in front can't be one
 

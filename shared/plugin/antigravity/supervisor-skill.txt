@@ -258,10 +258,9 @@ The script prints one of these:
 - `Still opening: ...` means a window accepted the request and is still loading the conversation;
   `Unclear whether it was opened: ...`, that a window took it but did not answer in time. In either case, wait a few
   minutes, then run `steward-peek.py <session id>`. If the conversation still shows as not running, `steward-peek.py`
-  shows no reply newer than the time `steward-relay.py` printed that line, and it has a tab (you added `--tab` or
+  shows no reply newer than the time `steward-relay.py` printed that line, and the conversation has a tab (you added `--tab` or
   `--show`), close the tab with `steward-relay.py --close <session id>` and reopen it once with `--resume` without asking
-  the user first. Closing the editor tab leaves the conversation available to reopen. If it has no tab, or it still does
-  not load, tell the user.
+  the user first. If it has no tab, or it still does not load, tell the user.
 - `... already shows it; a plain send reaches it there ...`: send the message the plain way.
 - `... is led by ...; you observe it`: another supervisor leads it; see "Leading and observing" below.
 
