@@ -62,9 +62,9 @@ test('the tips of a feature that is off are left out', () => {
     ['reopen', 'navigate', 'images']);
 });
 
-test('scheduled tasks, off by default, keep their tip until the user turns them off', () => {
-  assert.ok(!tip.skipOf(fakeVscode({ set: { 'agentTower.chat.scheduledTasks': false } })).includes('scheduled'), 'the default');
-  assert.ok(tip.skipOf(fakeVscode({ user: { 'agentTower.chat.scheduledTasks': false } })).includes('scheduled'), 'turned off by the user');
+test('the tip of scheduled tasks is left out while they are off', () => {
+  assert.ok(!tip.skipOf(fakeVscode()).includes('scheduled'), 'on by default');
+  assert.ok(tip.skipOf(fakeVscode({ user: { 'agentTower.chat.scheduledTasks': false } })).includes('scheduled'), 'turned off');
   assert.ok(!tip.skipOf(fakeVscode({ user: { 'agentTower.chat.scheduledTasks': true } })).includes('scheduled'));
 });
 

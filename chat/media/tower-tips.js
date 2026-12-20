@@ -68,7 +68,7 @@
       en: ['Type /focus to fold the tool calls and read just the replies.'],
       zh: ['输入 /focus，把工具调用折叠起来，只看回复。'],
       'zh-tw': ['輸入 /focus，把工具呼叫摺疊起來，只看回覆。'] }),
-    tip('scheduled', 'scheduled-tasks.md#turn-on-scheduled-tasks', ['scheduledTasks'], {
+    tip('scheduled', 'scheduled-tasks.md#make-a-task', ['scheduledTasks'], {
       en: ['A scheduled task sends a conversation your prompt on a schedule.'],
       zh: ['定时任务按你定的时间给对话发提示，比如每个工作日 9 点。'],
       'zh-tw': ['排程任務會依你設定的時間送提示給對話，例如每個工作日 9 點。'] }),

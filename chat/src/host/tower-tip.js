@@ -16,9 +16,6 @@
  *     affects(e)   whether the configuration change `e` changes info()
  *   docsOf(version)     the handbook's folder in the public repository at the tag of `version`
  *   skipOf(vscode)      the ids of the tips whose feature is off (NEEDS)
- *
- * A feature that is off by default, scheduled tasks, keeps its tip until the user turns it off by hand: the tip is how
- * one learns it is there.
  */
 const tokenMode = require('../../../src/token-mode');
 const TT = require('../../media/tower-tips');
@@ -31,13 +28,6 @@ const read = (vscode, key, fallback) => {
   const i = key.lastIndexOf('.');
   try { return vscode.workspace.getConfiguration(key.slice(0, i)).get(key.slice(i + 1), fallback); } catch (_) { return fallback; }
 };
-/* Whether the user has set `key` to false in any of their settings, as against leaving its default. */
-const turnedOff = (vscode, key) => {
-  const i = key.lastIndexOf('.');
-  let s = null;
-  try { s = vscode.workspace.getConfiguration(key.slice(0, i)).inspect(key.slice(i + 1)); } catch (_) { s = null; }
-  return !!s && [s.globalValue, s.workspaceValue, s.workspaceFolderValue].includes(false);
-};
 
 /* Each feature a tip needs (tower-tips.js `needs`), with the settings that turn it on. */
 const NEEDS = Object.freeze({
@@ -46,7 +36,7 @@ const NEEDS = Object.freeze({
   resources: (v) => tokenMode.effective(v, 'agentTower.chat.resources') === true,
   conversationsView: (v) => read(v, 'agentTower.conversationsView', true) !== false,
   planBar: (v) => read(v, 'agentTower.chat.planBar', true) !== false,
-  scheduledTasks: (v) => !turnedOff(v, 'agentTower.chat.scheduledTasks') && read(v, 'agentTower.chat.runInBackground', true) !== false,
+  scheduledTasks: (v) => read(v, 'agentTower.chat.scheduledTasks', true) !== false && read(v, 'agentTower.chat.runInBackground', true) !== false,
   runInBackground: (v) => read(v, 'agentTower.chat.runInBackground', true) !== false,
   reopenShortcut: (v) => read(v, 'agentTower.chat.reopenClosedSessionShortcut', true) !== false,
   conversationNavigation: (v) => read(v, 'agentTower.chat.conversationNavigation', true) !== false,
