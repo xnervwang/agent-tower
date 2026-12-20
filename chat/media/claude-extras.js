@@ -4135,8 +4135,33 @@
 
     /* The Plugins dialog's state beside its data: what each row is doing, the install scope a row asks for, the box
        over the dialog, the notice to restart, and the line a row leaves. */
-    const plug = () => dialog.plugins || (dialog.plugins = { busy: new Map(), scopeFor: '', box: null, restart: false, rowNote: null,
+    const plug = () => dialog.plugins || (dialog.plugins = { busy: new Map(), scopeFor: '', box: null, rowNote: null,
       live: null, gen: 0, pendingN: 0, pendingTimer: null, reading: false });
+    /* Why the Plugins dialog says "Restart Claude to apply plugin changes", kept for the conversation rather than for
+       the dialog, as Claude Code's panel keeps pluginReloadFailed and pluginOptionsNeedRestart on its session: the
+       last time the session's plugins were loaded again it failed or did not answer (`reload`), or a plugin's options
+       were saved that the program reads only as it starts (`options`). A reload that goes takes the first away; a
+       restart, or any new program the conversation runs ('claudeProgram'), takes both away, as the panel clears them
+       as it ends a program and starts one. Like the panel's session, a page loaded again starts without them. */
+    const restartNeeds = { reload: false, options: false };
+    const restartNeeded = () => restartNeeds.reload || restartNeeds.options;
+    const forgetRestartNeeds = () => {
+      if (!restartNeeded()) return;
+      restartNeeds.reload = false;
+      restartNeeds.options = false;
+      if (dialog && dialog.kind === 'plugins') paintDialog();
+    };
+    /* What a reload of the session's plugins said ({ told, failed }), or null when it failed: the line follows it, and
+       the Reload plugins box opens over the dialog when it did not go, as the panel's reloadPlugins() and the box after
+       it. A change the plugins were not loaded again after (no `reload`) leaves the line as it is. */
+    function reloaded(r) {
+      if (r === undefined) return;
+      restartNeeds.reload = !r || Number(r.failed) > 0;
+      if (restartNeeds.reload && dialog && dialog.kind === 'plugins') reloadBox();
+    }
+    function reloadAgain() {
+      return change('pluginReload').then((r) => reloaded(r || { failed: 0 }), () => reloaded(null)).then(() => { if (dialog && dialog.kind === 'plugins') paintDialog(); });
+    }
     function listed(data) {
       if (!dialog || !data || typeof data !== 'object') return;
       const p = plug();
@@ -4251,7 +4276,7 @@
       if (!dialog || dialog.kind !== 'plugins') return;
       listed(data);
       const r = data && data.reload;
-      if (r && Number(r.failed) > 0) { plug().restart = true; reloadBox(); }
+      if (r && typeof r === 'object') reloaded(r);
       paintDialog();
     }
     function refreshList() {
@@ -4259,14 +4284,16 @@
     }
     function reloadBox() {
       plug().box = { title: 'Reload plugins', message: "This session couldn't reload its plugins.", detail: [], closeLabel: 'Cancel',
-        actions: [{ label: 'Try again', primary: true, run: () => { plug().box = null; paintDialog(); change('pluginReload').then((r) => { if (r && Number(r.failed) > 0) reloadBox(); else plug().restart = false; paintDialog(); }, () => { reloadBox(); paintDialog(); }); } },
+        actions: [{ label: 'Try again', primary: true, run: () => { plug().box = null; paintDialog(); reloadAgain(); } },
           { label: 'Restart Claude', run: () => restartClaude() }] };
     }
     /* Restart, as the panel's: Claude Code is asked to restart and the Plugins dialog closes at once. A restart that does
        not happen is said under the message box, worded as the panel words one asked for from a memory file's notification. */
     function restartClaude() {
       if (dialog && dialog.kind === 'plugins') closeDialog();
-      change('restart').then(() => {}, (err) => {
+      change('restart').then(() => forgetRestartNeeds(), (err) => {
+        /* One the engine refused ran nothing; one that ended the program and could not start another still ended it. */
+        if (!(err && err.code === 'busy')) forgetRestartNeeds();
         if (typeof deps.notice === 'function') deps.notice(`Couldn’t restart Claude: ${String((err && err.message) || 'failed').split('\n')[0]}`);
       });
     }
@@ -4374,8 +4401,10 @@
         paintDialog();
       });
     }
-    /* Update, as the panel's row menu has it: a plugin that changed asks to restart Claude; one that did not says why
-       under its row. */
+    /* Update, as the panel's row menu has it: a plugin that changed is loaded again, the engine telling the programs
+       after the update as the panel reloads the session's plugins then, and asks to restart Claude only when that did
+       not go; one that did not change says why under its row. What the program said of the update is the answer's
+       `update`. */
     function updatePlugin(row) {
       const p = plug();
       if (p.busy.size) return;
@@ -4383,8 +4412,11 @@
       p.rowNote = null;
       paintDialog();
       change('pluginUpdate', { id: row.id, ...(row.scope ? { scope: row.scope } : {}) }).then((r) => {
-        if (r && r.needsRestart) p.restart = true;
-        else p.rowNote = { id: row.id, text: updateNote(row.name, r) };
+        const u = r && r.update && typeof r.update === 'object' ? r.update : r || {};
+        if (u.needsRestart) {
+          if (r && r.reload && typeof r.reload === 'object') reloaded(r.reload);
+          else reloadAgain();
+        } else p.rowNote = { id: row.id, text: updateNote(row.name, u) };
         refreshList();
       }, (err) => {
         p.box = { title: `${row.name} wasn't updated.`, message: 'Try again, or copy the error to see what happened.', detail: [pluginName(row.id)], closeLabel: 'Cancel',
@@ -4417,7 +4449,9 @@
       paintDialog();
       change('pluginOptionsSave', { id: o.id, values }).then((r) => {
         if (p.options === o) p.options = null;
-        if (r && r.needsRestart) p.restart = true;
+        /* As the panel's savePluginOptions(): the options wait for a new program, and the session's plugins are loaded
+           again. */
+        if (r && r.needsRestart) { restartNeeds.options = true; reloadAgain(); }
         refreshList();
       }, (err) => {
         const refused = err && err.refused && typeof err.refused === 'object' ? err.refused : null;
@@ -4528,7 +4562,7 @@
       watchPending(t.pending);
       const tab = dialog ? dialog.tab : 'plugins';
       const out = [];
-      if (p.restart) {
+      if (restartNeeded()) {
         const n = el('div', 'cl-restart');
         n.append(statusLine('Restart Claude to apply plugin changes', 'cl-restart-text'), button('cl-action primary', 'Restart', () => restartClaude()));
         out.push(n);
@@ -5356,7 +5390,7 @@
        /skills opens the Slash commands dialog with the skills first (claude-slash-dialog.js), as the panel opens it. */
     const OPENERS = Object.freeze({ tasks: 'openTasks', model: 'openModels', context: 'openContext', skills: 'openSkills' });
     const TYPES = new Set(['claudeChanges', 'claudeCache', 'claudeAuto', 'claudeDialog', 'claudeOpenDialog', 'claudeOpDone', 'claudeHeld', 'claudeHeldMessages',
-      'claudeAlwaysDeliver', 'claudeAnswerHeldDone', 'claudeStopAlwaysDeliverDone', 'claudeBypassSwitchDone', 'claudeSignIn', 'claudeSignInState']);
+      'claudeAlwaysDeliver', 'claudeAnswerHeldDone', 'claudeStopAlwaysDeliverDone', 'claudeBypassSwitchDone', 'claudeSignIn', 'claudeSignInState', 'claudeProgram']);
     post({ type: 'claudeReady' });
     return {
       handles: (type) => TYPES.has(type),
@@ -5383,6 +5417,8 @@
           if (opener) { if (typeof deps[opener] === 'function') deps[opener](page); } else if (kind === 'outputStyle') openStyleMenu(); else openDialog(kind, page, m);
         }
         else if (m.type === 'claudeSignIn' || m.type === 'claudeSignInState') { if (signInPage) signInPage.onMessage(m); }
+        /* The conversation runs a new program: what the one before needed to take plugin changes up is gone with it. */
+        else if (m.type === 'claudeProgram') forgetRestartNeeds();
         else if (m.type === 'claudeDialog') onDialogData(m);
         else if (m.type === 'claudeOpDone') changed(m);
         else if (m.type === 'claudeHeld') {

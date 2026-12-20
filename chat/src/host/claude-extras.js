@@ -13,6 +13,8 @@
  *     "Changes: <title>". Its title bar's Show Latest Changes (the refreshSessionChanges command) counts them again, and
  *     Review Session Changes opens them for the conversation in front;
  *   - the prompt cache's record ('claudeCache'), from which the page tells how long the cache stays warm;
+ *   - a new program for the conversation, once the page is up ('claudeProgram', when the engine's programRun() has
+ *     changed), on which the page forgets what the program before needed to take plugin changes up;
  *   - the slash commands Claude Code's panel runs itself (COMMANDS), by their names and its aliases:
  *     the Hooks, Permission rules, Status, Sandbox, Memory, Plugins, Output styles and Tags dialogs and the Slash
  *     commands dialog with the skills first: /hooks, /permissions (/allowed-tools), /status, /sandbox, /skills,
@@ -404,6 +406,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   /* Whether the page has said it is up ('claudeReady'); ready() then sends it the auto mode message in full. */
   let pageUp = false;
   let opened = 0;
+  /* The conversation's programRun() as the page last heard of it, null before the page is up. */
+  let lastRun = null;
 
   acquire(vscode);
   const self = {};
@@ -452,6 +456,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
     const auth = read('authStatus');
     if (auth && typeof auth === 'object' && auth.state) say({ type: 'claudeAuth', status: plainOf(auth, RESULT_MAX) });
     pageUp = true;
+    lastRun = has('programRun') ? read('programRun') : null;
     postAuto(true);
     tellDialogs();
     postHeld();
@@ -1346,6 +1351,17 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       }
       if (pageUp && (ev.type === 'options' || ev.type === 'turnEnd' || ev.type === 'turnStart' || ev.type === 'usage')) postAuto(false);
       if (ev.type === 'turnStart' || ev.type === 'turnEnd') followRows();
+      /* The conversation runs a program started since the page last heard ('claudeProgram'), so that the page forgets
+         what it kept for the one before, as Claude Code's panel clears its session's need to restart as it starts a
+         program anew. */
+      if (pageUp && has('programRun')) {
+        const run = read('programRun');
+        if (typeof run === 'number' && run !== lastRun) {
+          const was = lastRun;
+          lastRun = run;
+          if (typeof was === 'number') say({ type: 'claudeProgram' });
+        }
+      }
     },
     /* True for a message of this part's, which it takes. */
     onMessage(msg) {

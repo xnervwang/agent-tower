@@ -426,7 +426,7 @@ test('a plugin\'s menu has Configure options and Update where the engine can do 
   assert.deepEqual(menuOf(openWith('plugins', PLUGINS), 'wp@cc'), ['Uninstall'], 'an engine that cannot update gets neither');
 });
 
-test('Update asks the host for that plugin and scope; one already up to date says so under its row, one updated asks to restart', async () => {
+test('Update asks the host for that plugin and scope; one already up to date says so under its row, one updated asks to restart when it could not be loaded again', async () => {
   assert.equal(X.updateNote('wp', { needsRestart: false, updateOutcome: 'skipped', skippedBecause: 'pinned' }), 'wp was not updated because the plugins that use it limit which version it can have.');
   assert.equal(X.updateNote('wp', { needsRestart: false, updateOutcome: 'up_to_date', refreshFailed: true }), 'wp may already be at the latest version; the marketplace couldn\'t be checked.');
   const p = openWith('plugins', { ...PLUGINS, can: { update: true, options: true } });
@@ -434,14 +434,14 @@ test('Update asks the host for that plugin and scope; one already up to date say
   rowOf(p, 'wp@cc').querySelectorAll('.cl-menu-item').find((b) => b.textContent === 'Update').fire('click');
   assert.deepEqual(p.strip(p.ops().pop()), { kind: 'pluginUpdate', id: 'wp@cc', scope: 'user' });
   assert.equal(byClass(rowOf(p, 'wp@cc'), 'cl-plugin-busy').textContent, 'Updating…');
-  p.answer({ ok: true, data: { needsRestart: false, updateOutcome: 'up_to_date' } });
+  p.answer({ ok: true, data: { ...PLUGINS, reload: { told: 1, failed: 0 }, update: { needsRestart: false, updateOutcome: 'up_to_date' } } });
   await settle();
   p.answer({ ok: true, data: PLUGINS });
   await settle();
   assert.equal(byClass(rowOf(p, 'wp@cc'), 'cl-load-note').textContent, 'No newer version of wp was found.');
   menuOf(p, 'wp@cc');
   rowOf(p, 'wp@cc').querySelectorAll('.cl-menu-item').find((b) => b.textContent === 'Update').fire('click');
-  p.answer({ ok: true, data: { needsRestart: true } });
+  p.answer({ ok: true, data: { ...PLUGINS, reload: { told: 1, failed: 1 }, update: { needsRestart: true, updateOutcome: 'updated' } } });
   await settle();
   assert.equal(byClass(p.box(), 'cl-restart-text').textContent, 'Restart Claude to apply plugin changes');
 });

@@ -249,8 +249,8 @@ test('Restart Claude in the Reload plugins box does the same', async () => {
 test('a restart that does not happen says why under the message box', async () => {
   const p = await pluginsToRestart();
   p.cover().querySelectorAll('.cl-subbutton').find((b) => b.textContent === 'Restart Claude').fire('click');
-  p.answer(p.ops().slice(-1)[0], { ok: false, error: { message: 'Claude is working in this conversation. Restart it once the turn has ended.\nmore', code: 'busy' } });
+  p.answer(p.ops().slice(-1)[0], { ok: false, error: { message: 'Claude Code still runs work in the background in this conversation. Restart it once that has ended, or stop it first.\nmore', code: 'busy' } });
   await settle();
   assert.equal(p.cover(), null, 'no dialog opens for it');
-  assert.deepEqual(p.notes, ['Couldn’t restart Claude: Claude is working in this conversation. Restart it once the turn has ended.']);
+  assert.deepEqual(p.notes, ['Couldn’t restart Claude: Claude Code still runs work in the background in this conversation. Restart it once that has ended, or stop it first.']);
 });

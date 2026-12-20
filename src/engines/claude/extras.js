@@ -33,8 +33,13 @@
  *                             panel's or the program's words when the edit is not offered or not saved
  *   setSkillState(name, state)  the same for a skill's state (on, name-only, user-invocable-only, off): Promise of
  *                             skillsInfo()'s answer
- *   restartProgram()          ends the conversation's program and starts it again, as the panel's Restart Claude does,
- *                             for a program that could not load its plugins again; refused while a turn runs
+ *   restartProgram()          ends the conversation's program and starts it again on the same session, as the panel's
+ *                             Restart Claude does, for a program that could not load its plugins again: a turn that runs
+ *                             is stopped first, as Stop stops it. Refused while the program runs work in the background,
+ *                             and while a message sent to it waits to be taken up, which the restart would end and leave
+ *                             unanswered (conversation.js workInBackground(), messagesUntaken())
+ *   programRun()              how many programs have run the conversation since the engine took it up, one more as each
+ *                             starts: a page that sees it change knows its program was started anew
  *   autoMode()                { nudge, noticeSeen, fromDefaultFallback, bypassOffer, available, unavailable,
  *                             bypassSwitch } from the answer to initialize (program-dialogs.js autoModeOf()), or null
  *                             before it
@@ -129,7 +134,7 @@ let adminAsks = 0;
 /* How a call's result begins when auto mode's classifier refused it, and what follows its reason. */
 const BLOCKED_HEAD = 'Permission for this action was denied by the Claude Code auto mode classifier. Reason: ';
 const BLOCKED_TAIL = ' If you have other tasks that don\'t depend on this action, continue working on those. ';
-const FIELDS = Object.freeze(['sessionChanges', 'promptCache', 'autoMode', 'alwaysDeliver']);
+const FIELDS = Object.freeze(['sessionChanges', 'promptCache', 'autoMode', 'alwaysDeliver', 'programRun']);
 const CALLS = Object.freeze(['readSessionChanges', 'sessionChangeText', 'statusInfo', 'mcpStatus', 'sandboxInfo', 'skillsInfo', 'answerAutoDefault', 'respondDialog', 'requestAdminLimitIncrease',
   'setSandboxSetting', 'setSkillState', 'restartProgram', 'mcpToggle', 'mcpReconnect', 'heldMessages', 'answerHeldMessage', 'stopAlwaysDeliver', 'answerBypassSwitch',
   'readPlan', 'spendTags', 'setSpendTags', 'outputStyles', 'setOutputStyle', 'reloadOutputStyles',
@@ -197,7 +202,7 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
       /* The messages from other sessions the program holds (hold id -> { cause, always_scope, session_class }), the
          open cards among them (hold id -> heldMessage event), whether its program was told that a page shows them,
          and the "always deliver" the program says is on for this session (undefined before it says, null for none). */
-      held: new Map(), cards: new Map(), toldShows: false, always: undefined, switchTold: null, mcpWarned: new Map(), turns: 0 };
+      held: new Map(), cards: new Map(), toldShows: false, always: undefined, switchTold: null, mcpWarned: new Map(), turns: 0, runs: 0 };
     s.changes = createSessionChanges({
       sessionId: () => c.id, transcript: () => s.transcript(), configDir: () => homeOf(c), cwd: () => c.cwd,
       onChange: (sum) => emit({ type: 'sessionChanges', files: sum.files, added: sum.added, removed: sum.removed }),
@@ -394,6 +399,7 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
         const c = conv();
         const s = stateOf(c);
         s.proto = proto; s.effective = null;
+        s.runs += 1;
         /* A new program holds none of the last one's messages, and is told again that a page shows them. */
         s.held.clear(); s.cards.clear(); s.toldShows = false; s.always = undefined;
         if (typeof c.waitsOn === 'function') c.waitsOn('held', '');
@@ -468,10 +474,20 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
         const read = await dialogs.readUntil(() => ask(c, 'get_skills_dialog'), (d) => !!d && Array.isArray(d.skills) && d.skills.some((x) => x && x.name === n && x.state === state));
         return dialogs.settled({ skills: dialogs.skillsOf(read.value) }, { shown: read.shown, unconfirmed: done.unconfirmed }, 'state');
       });
+      c.programRun = () => s.runs;
       c.restartProgram = async () => {
-        if (c.status !== 'idle') throw ops.refused('Claude is working in this conversation. Restart it once the turn has ended.', 'busy');
-        /* Work it left running in the background, and messages it was sent, would end with the program. */
-        if (typeof c.hasWork === 'function' && c.hasWork()) throw ops.refused('Claude Code still runs work in this conversation (in the background, or messages it was sent). Restart it once that has ended, or stop it first.', 'busy');
+        /* Work left running in the background ends with the program, and a message the program has not taken up yet
+           is answered by no program: Agent Tower refuses rather than lose either, where Claude Code's panel restarts
+           anyway. With a turn running as well, the background work is the reason given. */
+        if (typeof c.workInBackground === 'function' ? c.workInBackground() : c.status === 'idle' && typeof c.hasWork === 'function' && c.hasWork()) {
+          throw ops.refused('Claude Code still runs work in the background in this conversation. Restart it once that has ended, or stop it first.', 'busy');
+        }
+        if (typeof c.messagesUntaken === 'function' && c.messagesUntaken()) {
+          throw ops.refused('Claude Code has not taken up the messages you sent yet. Restart it once it has.', 'busy');
+        }
+        /* A turn that runs is stopped as Stop stops it, and ends as Stop ends one, as the panel interrupts it before
+           it closes the program. */
+        if (c.status !== 'idle' && typeof c.abort === 'function') c.abort();
         if (typeof c.running === 'function' && c.running()) { c.stop('a page asked to restart it'); await c.stopped(); }
         await c.start();
         return true;
