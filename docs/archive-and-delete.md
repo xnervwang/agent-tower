@@ -41,7 +41,7 @@ In a trusted workspace, the list checks the project at most once an hour, and on
 
 You don't get a notification when the list archives or deletes conversations. The **Agent Tower** channel of the **Output** panel lists what it archived and deleted, in lines such as `session list: archived 3 conversations inactive for 14 days or more` and `session list: deleted 2 archived conversations: "<title>", "<title>"`.
 
-When the list deletes an archived conversation on its own, you don't see a confirmation list. After the agent deletes the conversation, Agent Tower removes the items that would be ticked by default: the conversation's scratch folder, registered worktrees that git still lists, and registered files and folders inside the temporary folder. It removes an item only if it is unchanged, this machine made it and no other conversation holds it. Other registered items and your other repository files and worktrees stay in place. See [Resources](resources.md#deletions-with-no-list).
+When the conversation list deletes an archived conversation automatically, you don't see a list of items to confirm. After the agent deletes the conversation, Agent Tower removes the items that would be ticked by default: the conversation's scratch folder, registered worktrees that git still lists, and registered files and folders inside the temporary folder. It removes an item only if it was created on this machine, has not changed and is held by no other conversation. Other registered items and your other repository files and worktrees stay in place. See [Resources](resources.md#deletions-with-no-list).
 
 A minute after a window starts, Agent Tower deletes [work plans](work-plan.md) left behind by Codex conversations deleted elsewhere, provided the plan hasn't changed for a week.
 
@@ -91,7 +91,7 @@ Below the message, a line names the agent and what deletion removes, for example
 
 When you select several conversations, the `Delete <N> conversations?` dialog warns `This removes them from this computer. You can’t undo this.` The dialog names each agent in your selection, for example `Files that Claude and Codex changed stay as they are.` Each conversation has its own line, as in `“<title>” (Codex): the rollout (91.9 KB)`. A pinned conversation stays in the list and appears as `Left alone: “<title>”: it is pinned`.
 
-A conversation can register files, folders and git worktrees it made on this machine. If a conversation you select has a scratch folder or registered items, **Delete...** shows a list with the same title as the dialog. Each item has a checkbox. After the agent deletes the conversation, Agent Tower removes the items you leave ticked. See [Resources](resources.md#what-deleting-a-conversation-removes).
+A conversation can register files, folders and git worktrees it made on this machine. If a conversation you select has a scratch folder or registered items, **Delete...** shows them in a list with checkboxes, under the same title as the dialog. Agent Tower removes the items you leave ticked once the agent has deleted the conversation. See [Resources](resources.md#what-deleting-a-conversation-removes).
 
 If any selected conversation is open somewhere, or is still running or waiting for you, the dialog shows `Can’t delete “<title>” yet` instead. It names the first such conversation and deletes none of the selection. The reason depends on where the conversation is open or whether it's running:
 
