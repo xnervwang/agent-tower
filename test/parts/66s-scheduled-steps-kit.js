@@ -62,7 +62,10 @@ module.exports = async ({ eq, tmp, root }) => {
     const classes = new Set([...html.matchAll(/\bclass="([^"]*)"/g)].flatMap((m) => m[1].split(/\s+/)).filter(Boolean));
     const lineMsg = fs.readFileSync(path.join(root, 'chat', 'media', 'line-msg.js'), 'utf8');
 
-    const sources = fs.readdirSync(LIB).filter((n) => /^scheduled-.*\.js$/.test(n)).map((n) => fs.readFileSync(path.join(LIB, n), 'utf8'));
+    /* The steps that use the kit; scheduled-map.js reads the chat page's Agent map and approval card, which neither page
+       here draws, and has checks of its own (chat/test/ui/scheduled-tasks-page.test.js). */
+    const sources = fs.readdirSync(LIB).filter((n) => /^scheduled-.*\.js$/.test(n)).map((n) => fs.readFileSync(path.join(LIB, n), 'utf8'))
+      .filter((s) => /require\(['"]\.\/scheduled-kit(?:\.js)?['"]\)/.test(s));
     const CALL = /\b(?:querySelector(?:All)?|locator|\$|fill|click|selectOption|setChecked|waitForSelector)\(\s*(['`])((?:(?!\1)[^\n])+)\1/g;
     const selectors = new Set([...sources.flatMap((s) => [...s.matchAll(CALL)].map((m) => m[2])), K.VIEW_PAGE,
       ...Object.values(K.VIEW_LOOK).flat(), ...Object.values(K.FORM_LOOK).flat()]);
