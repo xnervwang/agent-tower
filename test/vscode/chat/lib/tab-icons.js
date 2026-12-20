@@ -69,10 +69,10 @@ const FIGURE = (agent) => `a rounded square filled ${{ claude: 'orange', codex: 
 const HUE = { claude: 'orange', codex: 'green', opencode: 'blue' };
 
 /* In the window: the icon file at `url` drawn 96px square (four pixels to each of its 24 units) and read at the points
-   that tell what it shows, each [r, g, b, a]: a point inside the square off the letter, the left of the letter, where
-   C and O have a stroke and X has none, and the letter's middle, where X's strokes cross and C and O are hollow, all
-   off the dot; the square's right side, under no dot; the middle of the dot; and a point on its black ring, which the
-   square covers when there is no dot. */
+   that tell what it shows, each [r, g, b, a]: a point inside the square left of the large letter, the middle of the
+   letter's left stroke, where C and O have one and X has none, and the letter's middle, where X's strokes cross and C
+   and O are hollow, all off the dot; the square's right side, under no dot; the middle of the dot, off the letter's
+   tips; and a point on its black ring, at the icon's right edge, which the square covers when there is no dot. */
 async function readIcon(url) {
   const load = (src) => new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = () => reject(new Error(`cannot load ${src.slice(0, 80)}`)); i.src = src; });
   const S = 4, cv = document.createElement('canvas');
@@ -85,7 +85,7 @@ async function readIcon(url) {
     data = paint(await load(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`));
   }
   const at = (u, v) => { const i = (Math.floor(v * S) * cv.width + Math.floor(u * S)) * 4; return [data[i], data[i + 1], data[i + 2], data[i + 3]]; };
-  return { inside: at(5, 12.5), side: at(8.4, 12.5), middle: at(12, 12.5), right: at(21.5, 12), dot: at(18.5, 5.5), rim: at(22.4, 5.5) };
+  return { inside: at(2.5, 12.5), side: at(6.5, 12.5), middle: at(12, 12.5), right: at(21.5, 12), dot: at(18.4, 5.6), rim: at(23.4, 5.6) };
 }
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));

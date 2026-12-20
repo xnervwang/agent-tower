@@ -42,7 +42,7 @@ const DOT_STATE = { '': 'stopped', green: 'working', red: 'waiting', greenRing: 
 /*
  * A supervisor's row `c`'s icon: its source's supervisor icon (`icons`, src/sources.js rowIconsOf) of the state its dot
  * and whether it runs give, as { light, dark } of uri(file); undefined for another row or a source with no such icons.
- * A tree row's label is text, so this icon is the one place on the row where the supervisor's gold letter icon can go,
+ * A tree row's label is text, so this icon is the one place on the row where the supervisor's gold-framed letter icon can go,
  * as its tab and its session list row have it.
  */
 function stewardIcon(icons, c, uri) {

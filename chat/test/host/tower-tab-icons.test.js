@@ -8,13 +8,13 @@
  * agent's block in Agent Tower's own icon (images/icon.svg at the package's root, read from that file): the top block
  * for Claude Code, the bottom left for Codex and the bottom right for OpenCode; Antigravity's, which no block has, in its
  * magenta (palette.css); with the agent's letter, C, X, O or A. A started
- * conversation's icon, which every tab has, is the square filled with that colour and the letter white; one not started
- * is a rounded frame with the letter in the colour. A green dot while a turn or only background work runs, or a red one
+ * conversation's icon, which every tab has, is the square filled with that colour, the whole icon, and the letter white
+ * and large on it; one not started is a rounded frame with the letter in the colour. A green dot while a turn or only background work runs, or a red one
  * while it waits for the user, sits in a black ring on the top right corner of the square, inside the icon, the square
  * and the letter as they are with no dot; no dot otherwise. No agent's official logo is drawn on a tab, and the icons are the
  * same whether or not Claude Code's and Codex's official extensions are installed (src/host/logo.js tabIcons and tabIconSets, index.js iconFor). An unread
  * reply is shown by the envelope after the tab's title, not by a mark on the icon. A supervisor's icon of each state is
- * that state's with the letter gold in a black edge and a gold frame round the square (STEWARD_STATES), which its tab
+ * that state's with the letter outlined in gold and a gold frame round the square (STEWARD_STATES), which its tab
  * has in place of a crown after its title.
  */
 const test = require('node:test');
@@ -25,7 +25,7 @@ const path = require('path');
 const { colour } = require('../ui/palette');
 const logo = require('../../src/host/logo');
 
-const { tabIcons, tabDrawings, tabIconSets, towerBlocks, blocksOf, TAB_STATES, ICON_STATES, STEWARD_STATES, stewardOf, LETTERS } = logo;
+const { tabIcons, tabDrawings, tabIconSets, towerBlocks, blocksOf, TAB_STATES, ICON_STATES, STEWARD_STATES, stewardOf, LETTERS, TAB_LETTER, TAB_DOT } = logo;
 /* Every icon an agent has: each state's, then a supervisor's of each state. */
 const ALL_STATES = [...ICON_STATES, ...STEWARD_STATES];
 const ROOT = path.join(__dirname, '..', '..');
@@ -52,30 +52,33 @@ const ys = (d) => [...d.matchAll(/(?:[ML]\s*[\d.]+\s+|V\s*)([\d.]+)/g)].map((m) 
 const xs = (d) => [...d.matchAll(/(?:[ML]|H)\s*([\d.]+)/g)].map((m) => Number(m[1]));
 const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
 
-/* What a tab icon must be: with `solid`, the rounded square filled with `fill` and `letter` on it in white; otherwise a
-   frame `frame` wide inside the same square, and the letter, in `fill`; with a `dot` colour, the same square and letter
-   with the dot in a black ring at the top right over them. */
+/* What a tab icon must be: with `solid`, the rounded square filled with `fill`, the whole 24-unit box, and `letter` on
+   it in white; otherwise a frame `frame` wide inside the same square, and the letter, in `fill`; the letter drawn 1.45
+   times its path's size round (12, 12.5), 4.2 wide as drawn; with a `dot` colour, the same square and letter with the
+   dot in a black ring at the top right over them. */
+const LARGE = 'translate(12 12.5) scale(1.45) translate(-12 -12.5)';
+const letterPath = (letter, colour, width) => `<path d="${LETTERS[letter]}" fill="none" stroke="${colour}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const squareOf = (fill, solid, frame) => (solid ? `<rect x="0" y="0" width="24" height="24" rx="4" fill="${fill}"/>`
+  : `<rect x="${frame / 2}" y="${frame / 2}" width="${24 - frame}" height="${24 - frame}" rx="${4 - frame / 2}" fill="none" stroke="${fill}" stroke-width="${frame}"/>`);
+const DOT = (dot) => `<circle cx="18.4" cy="5.6" r="5" fill="${dot}" stroke="#000000" stroke-width="1.2"/>`;
 function expected(letter, fill, solid, frame = 2.2, dot = '') {
-  const square = solid ? `<rect x="1" y="1" width="22" height="22" rx="5" fill="${fill}"/>`
-    : `<rect x="${1 + frame / 2}" y="${1 + frame / 2}" width="${22 - frame}" height="${22 - frame}" rx="${5 - frame / 2}" fill="none" stroke="${fill}" stroke-width="${frame}"/>`;
-  const figure = `${square}<path d="${LETTERS[letter]}" fill="none" stroke="${solid ? '#FFFFFF' : fill}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const figure = `${squareOf(fill, solid, frame)}<g transform="${LARGE}">${letterPath(letter, solid ? '#FFFFFF' : fill, 2.897)}</g>`;
   const open = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">';
   if (!dot) return `${open}${figure}</svg>`;
-  return `${open}${figure}<circle cx="18.5" cy="5.5" r="3.9" fill="${dot}" stroke="#000000" stroke-width="1"/></svg>`;
+  return `${open}${figure}${DOT(dot)}</svg>`;
 }
 const GREEN = '#22c55e', RED = '#ef4444', GOLD = '#FFC83D';
 /* A supervisor's icon of a state: the state's square or frame, a gold frame round the square over its outer edge, and
-   the letter in gold over the same letter in black 4.9 wide, so that a black edge 0.75 wide shows round the gold. */
+   the state's letter over the same letter in gold 6.6 wide as drawn, so that a gold outline 1.2 wide shows round it. */
 function expectedSteward(letter, fill, solid, frame = 2.2, dot = '') {
-  const square = solid ? `<rect x="1" y="1" width="22" height="22" rx="5" fill="${fill}"/>`
-    : `<rect x="${1 + frame / 2}" y="${1 + frame / 2}" width="${22 - frame}" height="${22 - frame}" rx="${5 - frame / 2}" fill="none" stroke="${fill}" stroke-width="${frame}"/>`;
-  const ring = `<rect x="0.9" y="0.9" width="22.2" height="22.2" rx="5.4" fill="none" stroke="${GOLD}" stroke-width="1.8"/>`;
-  const stroke = (colour, width) => `<path d="${LETTERS[letter]}" fill="none" stroke="${colour}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const ring = `<rect x="0.9" y="0.9" width="22.2" height="22.2" rx="3.1" fill="none" stroke="${GOLD}" stroke-width="1.8"/>`;
   const open = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">';
-  const figure = `${square}${ring}${stroke('#000000', 4.9)}${stroke(GOLD, 3.4)}`;
+  const figure = `${squareOf(fill, solid, frame)}${ring}<g transform="${LARGE}">${letterPath(letter, GOLD, 4.552)}${letterPath(letter, solid ? '#FFFFFF' : fill, 2.897)}</g>`;
   if (!dot) return `${open}${figure}</svg>`;
-  return `${open}${figure}<circle cx="18.5" cy="5.5" r="3.9" fill="${dot}" stroke="#000000" stroke-width="1"/></svg>`;
+  return `${open}${figure}${DOT(dot)}</svg>`;
 }
+/* A point of a letter's path data where the icon draws it: 1.45 times as far from (12, 12.5). */
+const large = ([x, y]) => [TAB_LETTER.cx + (x - TAB_LETTER.cx) * TAB_LETTER.scale, TAB_LETTER.cy + (y - TAB_LETTER.cy) * TAB_LETTER.scale];
 /* Points along a letter's path data (M, L, H, Z and unrotated A), close together: the middle of its strokes. */
 function letterPoints(d) {
   const out = [];
@@ -147,20 +150,26 @@ test('every icon is exactly its agent\'s letter, filled once started and in a fr
       else assert.strictEqual(drawn[state].light, drawn[state].dark, `${engine}, ${state}: the same in both themes`);
     }
   }
-  /* Each letter stays inside the widest frame's inner edge; the dot and its ring, reaching 4.4 from (18.5, 5.5), lie in
-     the square's rounded corner, 5 round (18, 6), but for a tenth of a unit, so its edges go on past the dot. */
+  /* Each letter, drawn large with its strokes 2.1 either side of their middle, stays inside the widest frame's inner
+     edge, 2.8 from the box's; the dot and its ring, reaching 5.6 from (18.4, 5.6), reach the box's top and right edges
+     and no further, and the square's top and right edges, straight from 4 to 20, go on past it. */
+  assert.deepStrictEqual([TAB_LETTER.scale, TAB_LETTER.cx, TAB_LETTER.cy, TAB_LETTER.width], [1.45, 12, 12.5, 4.2], 'the letter 1.45 times its size round (12, 12.5), 4.2 wide');
   for (const [l, d] of Object.entries(LETTERS)) {
-    const pts = letterPoints(d);
-    assert.ok(pts.length > 40 && pts.every(([x, y]) => x - 1.7 >= 3.8 && x + 1.7 <= 20.2 && y - 1.7 >= 3.8 && y + 1.7 <= 20.2), `${l}: its strokes stay inside the frame`);
+    const pts = letterPoints(d).map(large);
+    assert.ok(pts.length > 40 && pts.every(([x, y]) => x - 2.1 >= 2.8 && x + 2.1 <= 21.2 && y - 2.1 >= 2.8 && y + 2.1 <= 21.2), `${l}: its strokes stay inside the frame`);
+    const ys = pts.map(([, y]) => y);
+    assert.ok(Math.max(...ys) - Math.min(...ys) + 4.2 > 17, `${l}: drawn about 18 units tall`);
   }
-  assert.ok(Math.hypot(18.5 - 18, 5.5 - 6) + 4.4 <= 5.15, 'the dot and its ring on the square\'s corner, not past it');
-  assert.ok(18.5 - 4.4 > 6 && 5.5 + 4.4 < 18, 'and the square\'s top and right edges go on past the dot');
+  assert.deepStrictEqual([TAB_DOT.cx, TAB_DOT.cy, TAB_DOT.r, TAB_DOT.edge], [18.4, 5.6, 5, 1.2], 'the dot 5 round with a ring 1.2 wide, at (18.4, 5.6)');
+  const reach = TAB_DOT.r + TAB_DOT.edge / 2;
+  assert.ok(Math.abs(TAB_DOT.cx + reach - 24) < 1e-9 && Math.abs(TAB_DOT.cy - reach) < 1e-9, 'the dot and its ring reach the icon\'s top and right edges, and no further');
+  assert.ok(TAB_DOT.cx - reach > 4 && TAB_DOT.cy + reach < 20, 'and the square\'s top and right edges go on past the dot');
   assert.deepStrictEqual(Object.keys(LETTERS), ['C', 'X', 'O', 'A'], 'a letter for each agent');
   assert.deepStrictEqual(TAB_STATES, ['stopped', 'working', 'waiting', 'background'], 'a tab\'s four states, none of them a single agent\'s');
   assert.deepStrictEqual(ICON_STATES, [...TAB_STATES, 'closed', 'closedWorking', 'closedWaiting'], 'and three of a conversation not started');
 });
 
-test("a supervisor's icon of each state is that state's with its letter gold in a black edge and a gold frame round the square, the dot where it was", () => {
+test("a supervisor's icon of each state is that state's with its letter outlined in gold and a gold frame round the square, the dot where it was", () => {
   const blocks = towerBlocks(ROOT);
   const colour = { claude: blocks.top.fill, codex: blocks.left.fill, opencode: blocks.right.fill, antigravity: MAGENTA };
   const letter = { claude: 'C', codex: 'X', opencode: 'O', antigravity: 'A' };
@@ -178,18 +187,18 @@ test("a supervisor's icon of each state is that state's with its letter gold in 
         const svg = drawn[stewardOf(state)][theme];
         assert.strictEqual(svg, expectedSteward(letter[engine], colour[engine], solid, frame, dot), `${engine}, ${stewardOf(state)}, ${theme}`);
         assert.notStrictEqual(svg, drawn[state][theme], `${engine}, ${state}, ${theme}: a supervisor's differs from anyone else's`);
-        const lead = drawn[state][theme].split('<path')[0];
+        const lead = drawn[state][theme].split('<g ')[0];
         assert.ok(svg.startsWith(lead), `${engine}, ${state}, ${theme}: the same square or frame under it`);
       }
     }
   }
-  /* The gold frame lies in the box's outer 1.8 units, outside the 20.4-unit square it leaves, and the letter with its
-     black edge, 2.45 either side of its middle, stays clear of it and of the widest agent's frame inside it. */
+  /* The gold frame lies in the box's outer 1.8 units; the letter, 2.1 either side of its middle, stays inside it, and its
+     gold outline, 3.3 either side, inside the icon, where it may meet the frame's gold. */
   for (const [l, d] of Object.entries(LETTERS)) {
-    const pts = letterPoints(d);
-    assert.ok(pts.every(([x, y]) => x - 2.45 >= 3.8 && x + 2.45 <= 20.2 && y - 2.45 >= 3.8 && y + 2.45 <= 20.2), `${l}: its black edge stays inside the frames`);
+    const pts = letterPoints(d).map(large);
+    assert.ok(pts.every(([x, y]) => x - 2.1 >= 1.8 && x + 2.1 <= 22.2 && y - 2.1 >= 1.8 && y + 2.1 <= 22.2), `${l}: the letter stays inside the gold frame`);
+    assert.ok(pts.every(([x, y]) => x - 3.3 >= 0 && x + 3.3 <= 24 && y - 3.3 >= 0 && y + 3.3 <= 24), `${l}: its gold outline stays inside the icon`);
   }
-  assert.ok((4.9 - 3.4) / 2 >= 0.7, 'a black edge of at least 0.7 units, about half a pixel at 16 px, so it reads round the gold');
 });
 
 test("no tab icon draws an agent's official logo", () => {
