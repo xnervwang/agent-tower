@@ -141,4 +141,23 @@ function uiRecords({ eq, root }) {
   eq([/require\('\.\/lib\/shards'\)/.test(ui), /used\.clock\.start\(name\)[\s\S]*await fn\(\)[\s\S]*used\.clock\.stop\(\);\s*saveTimes\(/.test(body),
     /finally \{\s*used\.clock\.stop\(\);\s*saveTimes\(o, used\);/.test(ui)], [true, true, true],
     'ui.js times each step from its start to its end, writes the record as each ends, and once more when the run ends');
+  /* The window stage loads ui.js only inside VS Code, so a name it takes from a module that does not give it fails
+     there alone, after the window is up. */
+  const missing = [];
+  for (const rel of ['test/vscode/ui.js', 'test/vscode/run.js', 'test/vscode/chat/run.js', 'test/vscode/full-plan.js', 'test/vscode/lib/full-plan.js',
+    'test/vscode/lib/shards.js', 'test/vscode/chat/lib/shards.js']) {
+    const file = path.join(root, ...rel.split('/'));
+    if (!fs.existsSync(file)) { missing.push(`${rel}: not there`); continue; }
+    const text = fs.readFileSync(file, 'utf8');
+    const uses = [];
+    for (const m of text.matchAll(/const (\w+) = require\('([^']*\bshards)'\)/g)) {
+      for (const u of text.matchAll(new RegExp(`(?<![\\w/.])${m[1]}\\.(\\w+)`, 'g'))) uses.push([m[2], u[1]]);
+    }
+    for (const u of text.matchAll(/require\('([^']*\bshards)'\)\.(\w+)/g)) uses.push([u[1], u[2]]);
+    for (const [req, prop] of uses) {
+      const mod = require(path.resolve(path.dirname(file), req));
+      if (!(prop in mod)) missing.push(`${rel}: ${req}.${prop}`);
+    }
+  }
+  eq([...new Set(missing)], [], 'every name ui.js, the two window runners and the planner take from a shards module is one that module gives');
 }

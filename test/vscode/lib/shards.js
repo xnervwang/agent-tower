@@ -128,4 +128,5 @@ function choose({ only = '', shard = '', paths = [], look = false, platform = pr
   return { picked, by, note };
 }
 
-module.exports = { RECORD, KIND, UI, table, record, readTimes, plan, pick, fewest, describe, choose };
+/* ui.js times its steps with clock(), and run.js names a shard's steps with exact(): both are test/lib/shards.js's. */
+module.exports = { RECORD, KIND, UI, table, record, readTimes, plan, pick, fewest, describe, choose, clock: common.clock, exact: common.exact };
