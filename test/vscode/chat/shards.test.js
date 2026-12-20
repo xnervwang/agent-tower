@@ -88,7 +88,7 @@ test('fewest() gives the least shards whose longest fits a time', () => {
   assert.deepStrictEqual([200, 115, 50].map((limit) => shards.fewest({ limit, times, subset }).count), [1, 2, 2]);
 });
 
-test('the records are read from files and folders, the latest of this system first, with no rerun\'s and no unreadable one', () => {
+test('the records are read from files and folders, the latest of this system first, with no rerun\'s, no unreadable one and none of the core window test\'s', () => {
   const dir = tmp();
   const put = (rel, obj) => { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), typeof obj === 'string' ? obj : JSON.stringify(obj)); };
   put('a/step-times.json', shards.record({ steps: { basics: 5, split: 7 }, platform: 'linux', at: '2026-12-19T01:00:00.000Z' }));
@@ -96,6 +96,7 @@ test('the records are read from files and folders, the latest of this system fir
   put('c/step-times.json', shards.record({ steps: { basics: 99 }, platform: 'win32', at: '2026-12-19T03:00:00.000Z' }));
   put('d/rerun/01-basics/step-times.json', shards.record({ steps: { basics: 1 }, platform: 'linux', at: '2026-12-19T04:00:00.000Z' }));
   put('e/step-times.json', '{ not json');
+  put('f/core/step-times.json', { kind: 'agent-tower-core-step-times', at: '2026-12-19T05:00:00.000Z', platform: 'linux', steps: { basics: 2 } });
   const linux = shards.readTimes([dir], { platform: 'linux' });
   assert.deepStrictEqual(linux.steps, { basics: 6, split: 7 });
   assert.strictEqual(linux.records.length, 2);
@@ -103,6 +104,12 @@ test('the records are read from files and folders, the latest of this system fir
   assert.deepStrictEqual(shards.readTimes([dir], { platform: 'darwin' }).steps, { basics: 99, split: 7 });
   assert.deepStrictEqual(shards.readTimes([path.join(dir, 'a', 'step-times.json')], { platform: 'linux' }).steps, { basics: 5, split: 7 });
   assert.deepStrictEqual(shards.readTimes([path.join(dir, 'none')], { platform: 'linux' }).steps, {});
+});
+
+test('a record keeps its fields and adds the time before the first step after them', () => {
+  const r = shards.record({ steps: { basics: 1 }, platform: 'linux', arch: 'x64', at: '2026-12-19T01:00:00.000Z', outside: 42.5 });
+  assert.deepStrictEqual([Object.keys(r), r.outside], [['kind', 'at', 'platform', 'arch', 'run', 'vscode', 'steps', 'outside'], 42.5]);
+  assert.strictEqual('outside' in shards.record({ steps: {} }), false);
 });
 
 test('the clock gives each step the time from its start to the next step\'s', () => {

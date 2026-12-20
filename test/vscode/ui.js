@@ -22,12 +22,16 @@
  * AGENT_TOWER_UI_STEPS, a regular expression, runs only the steps whose names match it, together with the steps they
  * name in their needs('…') calls, followed through (lib/steps.js); when a step it needs did not finish, the step fails
  * and names it. A step with a failed check keeps a screenshot, and the window's HTML and text in <out>/state/.
+ *
+ * Each step's time, from its start to its end, goes into <out>/step-times.json as it ends, with the time of the run
+ * that no step had (lib/shards.js record()): a record that run.js --shard and test/vscode/full-plan.js read.
  */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const win = require('./lib/window');
 const steps = require('./lib/steps');
+const shards = require('./lib/shards');
 const pixels = require('./lib/pixels');
 
 const { sleep, until } = win;
@@ -85,13 +89,33 @@ function putBackLimit(appRoot, note, when) {
   return true;
 }
 
-/* Runs the windows (windows() below); `used.appRoot` is the VS Code they ran, whose request limit is put back after. */
+/* Runs the windows (windows() below); `used.appRoot` is the VS Code they ran, whose request limit is put back after.
+   `used.clock` times the steps, and `used.vscode` is the version the first window reported. */
 async function run(o) {
-  const used = { appRoot: '' };
+  const used = { appRoot: '', clock: shards.clock(), vscode: '' };
   try { return await windows(o, used); } finally { putBackLimit(used.appRoot, o.note, 'when this run ended'); }
 }
 
-async function windows({ exe, vsix, profile, env, playwright, out, check: report, note, look: looking }, used) {
+/* The windows (openWindows() below), and the step times written once more as they end, however that is. */
+async function windows(o, used) {
+  try { return await openWindows(o, used); } finally {
+    used.clock.stop();
+    saveTimes(o, used);
+  }
+}
+
+/* Writes the step times so far to <out>/step-times.json, once some step has one. */
+function saveTimes({ out, note, look }, used) {
+  const times = used.clock.steps();
+  if (!Object.keys(times).length) return;
+  try {
+    fs.mkdirSync(out, { recursive: true });
+    const r = shards.record({ steps: times, outside: used.clock.outside(), look: !!look, vscode: used.vscode });
+    fs.writeFileSync(path.join(out, shards.RECORD), `${JSON.stringify(r, null, 1)}\n`);
+  } catch (e) { note(`the step times were not written: ${e.message}`); }
+}
+
+async function openWindows({ exe, vsix, profile, env, playwright, out, check: report, note, look: looking }, used) {
   let failedChecks = 0;
   const check = (cond, what, detail) => { const ok = report(cond, what, detail); if (!ok) failedChecks++; return ok; };
   const shotsDir = path.join(out, 'shots');
@@ -128,6 +152,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     if (picked && !picked.has(name)) return;
     console.log(`\n── ${name}`);
     current = name;
+    used.clock.start(name);
     if (quietChat) await chatSources('dispose').catch(() => {});
     const failedBefore = failedChecks;
     try { await fn(); done.add(name); } catch (e) {
@@ -137,6 +162,8 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       await page.screenshot({ path: path.join(shotsDir, `failed-${name}.png`) }).catch(() => {});
       await keepState(name);
     }
+    used.clock.stop();
+    saveTimes({ out, note, look: looking }, used);
   };
   const needs = (name) => { if (!done.has(name)) throw new Error(`this step needs the step ${name}, which did not run to its end`); };
   const viaUi = async (command, act) => { console.log(`  ui    ${command}`); return act(); };
@@ -149,6 +176,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     page = w.page;
     call = w.call;
     await w.hostUp();
+    if (!used.vscode) used.vscode = String(await call('return vscode.version;').catch(() => '') || '');
     await page.mouse.move(5, 5);
   };
   const shut = async () => { if (w) await w.close(); w = null; };
@@ -1196,6 +1224,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
 
   await step('doing-row', async () => {
     needs('question-rows');
+    needs('brief-page');
     await showConversations();
     await viaUi('agentTower.openConversation', () => clickRow('agentTower.conversations', '2. Rewrite the parser'));
     check(!!await frontIs('Asked about the release branch'), 'a click on a doing row brings its conversation\'s tab to the front', await frontTab());

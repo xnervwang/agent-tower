@@ -7,7 +7,8 @@
  * Splits the steps of the chat window test (run.js) over shards, one window each, which run.js takes with --shard
  * <index>/<count>. The split goes by the time each step took in the latest records of earlier runs: run.js writes one,
  * step-times.json, into its results folder as each step ends, and --shard-times names the files or folders to read
- * them from (folders are searched, but not their rerun/ folders, whose steps ran alone). A record of this system is
+ * them from (folders are searched, but not their rerun/ folders, whose steps ran alone; a record of the core window
+ * test there is passed over: test/lib/shards.js readRecords()). A record of this system is
  * read before one of another, the latest last, so each step has the time it took most lately; a step no record has
  * counts at the median of those it has. Steps go in from the longest with the steps it needs (lib/steps.js NEEDS, and
  * the base step) into the shard that ends soonest (test/lib/shards.js), so a step longer than a shard's share has a
@@ -16,13 +17,12 @@
  * option of its own (--restricted, --steward, --title-order) is one step, which the first shard takes. The same
  * records and steps always give the same split, on every machine of a run.
  */
-const fs = require('fs');
-const path = require('path');
-const { pack, fewest: fewestOf, median, longest, about } = require('../../../lib/shards');
+const common = require('../../../lib/shards');
+const { pack, fewest: fewestOf, median, longest, about } = common;
 const { NEEDS, BASE } = require('./steps');
 
 const RECORD = 'step-times.json';
-const KIND = 'agent-tower-chat-step-times';
+const KIND = common.KINDS.chat;
 /* The split by step names when there is no record of step times: each step is in the first row that matches it. */
 const STATIC = ['^cx-[a-f]', '^cx-[g-q]', '^cx-[r-z]', '^claude-[a-c]', '^claude-[d-f]', '^claude-[g-l]', '^claude-[m-o]', '^claude-[p-r]',
   '^claude-[s-z]', '^(t3-|t4-)', '^(?!cx-|claude-|t3-|t4-)[a-e]', '^(?!cx-|claude-|t3-|t4-)[f-n]', '^(?!cx-|claude-|t3-|t4-)[o-r]',
@@ -30,47 +30,19 @@ const STATIC = ['^cx-[a-f]', '^cx-[g-q]', '^cx-[r-z]', '^claude-[a-c]', '^claude
 /* Folders of a results folder that hold no record of the run's own steps. */
 const SKIP = new Set(['rerun', 'node_modules', '.git', 'shots', 'failures', 'vscode-logs', 'xdg']);
 
-/** `text`, as --shard takes it: { index, count }. */
-function parse(text) {
-  const m = /^\s*([1-9]\d*)\/([1-9]\d*)\s*$/.exec(String(text || ''));
-  if (!m || Number(m[1]) > Number(m[2])) throw new Error(`--shard takes <index>/<count>, an index from 1 to the count, not ${JSON.stringify(String(text || ''))}`);
-  return { index: Number(m[1]), count: Number(m[2]) };
-}
-
-/** A record of the times in `steps` (seconds by step name), as run.js writes it. */
-function record({ steps, platform = process.platform, arch = process.arch, run = '', vscode = '', at = new Date().toISOString() }) {
-  return { kind: KIND, at, platform, arch, run: run || 'steps', vscode, steps };
+/** A record of the times in `steps` (seconds by step name), as run.js writes it; with `outside`, the seconds of the run
+    that no step had, after its fields. */
+function record({ steps, platform = process.platform, arch = process.arch, run = '', vscode = '', at = new Date().toISOString(), outside }) {
+  return common.record({ kind: KIND, steps, platform, arch, run, vscode, at, more: typeof outside === 'number' ? { outside } : {} });
 }
 
 /** The step times of the records at `paths` (files, or folders to search): { steps, records, skipped }, `records`
     the ones read, oldest first, and `skipped` each file that is not a record, with why. */
 function readTimes(paths, { platform = process.platform } = {}) {
-  const files = [];
-  const walk = (p, depth, given) => {
-    let st;
-    try { st = fs.statSync(p); } catch (_) { return; }
-    if (st.isFile()) { if (given || path.basename(p) === RECORD) files.push(p); return; }
-    if (!st.isDirectory() || depth > 8) return;
-    let list = [];
-    try { list = fs.readdirSync(p, { withFileTypes: true }); } catch (_) { return; }
-    for (const e of list.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
-      if (e.isDirectory() && SKIP.has(e.name)) continue;
-      if (e.isDirectory() || e.name === RECORD) walk(path.join(p, e.name), depth + 1, false);
-    }
-  };
-  for (const p of paths) if (p) walk(path.resolve(p), 0, true);
-  const read = [], skipped = [];
-  for (const file of files) {
-    let r;
-    try { r = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { skipped.push({ file, why: e.message }); continue; }
-    if (!r || r.kind !== KIND || !r.steps || typeof r.steps !== 'object') { skipped.push({ file, why: 'it is not a record of step times' }); continue; }
-    read.push({ file, at: String(r.at || ''), platform: String(r.platform || ''), steps: r.steps });
-  }
+  const { read, skipped } = common.readRecords(common.findRecords(paths, { name: RECORD, skip: SKIP }), { kind: KIND });
   const own = read.filter((r) => r.platform === platform);
-  const used = [...(own.length ? own : read)].sort((a, b) => a.at.localeCompare(b.at));
-  const steps = {};
-  for (const r of used) for (const [k, v] of Object.entries(r.steps)) if (typeof v === 'number' && v >= 0) steps[k] = v;
-  return { steps, records: used.map(({ file, at, platform: p }) => ({ file, at, platform: p })), skipped };
+  const used = common.byTime(own.length ? own : read);
+  return { steps: common.latest(used), records: used.map(({ file, at, platform: p }) => ({ file, at, platform: p })), skipped };
 }
 
 /* `names` with every step they need, followed through, and the base step when there is any: in their order. */
@@ -166,17 +138,4 @@ function describe(p, { index = 0, read = null } = {}) {
   return lines;
 }
 
-/** The time of each step: start() a step as it begins, which ends the one before, and stop() at the end. */
-function clock() {
-  const steps = {};
-  let at = null, since = 0;
-  const stop = (now = Date.now()) => {
-    if (at === null) return;
-    steps[at] = Math.round((steps[at] || 0) * 1000 + (now - since)) / 1000;
-    at = null;
-  };
-  const start = (name, now = Date.now()) => { stop(now); at = name; since = now; };
-  return { start, stop, steps: () => ({ ...steps }) };
-}
-
-module.exports = { RECORD, STATIC, parse, record, readTimes, plan, pick, fewest, describe, clock, longest };
+module.exports = { RECORD, KIND, SKIP, STATIC, parse: common.parse, record, readTimes, plan, pick, fewest, describe, clock: common.clock, longest };
