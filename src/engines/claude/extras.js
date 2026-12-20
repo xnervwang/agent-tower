@@ -476,6 +476,9 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
       });
       c.programRun = () => s.runs;
       c.restartProgram = async () => {
+        /* A program still starting for the message just sent starts first, so that the message is written and is its
+           turn's own, and that turn is stopped below as one that runs. */
+        if (typeof c.running === 'function' && c.running()) await c.start();
         /* Work left running in the background ends with the program, and a message the program has not taken up yet
            is answered by no program: Agent Tower refuses rather than lose either, where Claude Code's panel restarts
            anyway. With a turn running as well, the background work is the reason given. */
