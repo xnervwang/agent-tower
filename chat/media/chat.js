@@ -17270,7 +17270,7 @@
    * its change; the pill shows the icon of the mode in use. A Codex page has its own (codex-chrome.js).
    */
   const MODE_ICONS = Object.freeze({ default: 'hand', build: 'hand', acceptEdits: 'code', 'build:auto': 'code', plan: 'plan', auto: 'auto',
-    bypassPermissions: 'shield-off', 'build:bypass': 'shield-off', dontAsk: 'circle-slash' });
+    bypassPermissions: 'shield-off', 'build:bypass': 'shield-off', dontAsk: 'circle-slash', 'accept-edits': 'code' });
   /* The icons the codicons have nothing close to. Manual's raised hand, Accept edits' </> and Plan's scroll are the
      panel's own Hand, Code and Scroll (ThirdPartyNotices.txt), each in its own box (`view`) and in lines of 1.25px on a
      16px icon (`line`, in that box's units), as the panel's new look draws them. */
