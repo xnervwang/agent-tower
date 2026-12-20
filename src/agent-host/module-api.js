@@ -5,7 +5,8 @@
 'use strict';
 /*
  * What the conversation host gives the modules that run in it (host.js deps.modules), beyond conversations(), open(),
- * send(), onEvent(), windows() and log():
+ * send(), onEvent(), windows(), log() and emit(name, params) (the notification moduleEvent to every window, which
+ * remote.js connectWindow's onModuleEvent hears):
  *
  *   sessions()             the session table of src/supervisors/service.js: [{ key, sourceId, sessionId, engine, label,
  *                          title, cwd, activity, running, waitingFor, lastUserAt, lastActiveAt, createdAt, plan, open,

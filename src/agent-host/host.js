@@ -154,7 +154,9 @@
  * closed { key, epoch }, sessionsChanged { sessionId? }, meta (metaOf()), stopping { byUser, handoff },
  * accountChanged { engine } when that engine's onDidChangeAccountInfo fires, windowAction { id, name, args },
  * taken { key, op } to the window whose send this host took, before its answer; received { key, op } to the window
- * whose send reached the host, at once, whatever becomes of it (the hello's capabilities name 'received').
+ * whose send reached the host, at once, whatever becomes of it (the hello's capabilities name 'received');
+ * moduleEvent { name, params } to every window when a host module sends one (moduleApi() emit), which a window hears
+ * through remote.js connectWindow onModuleEvent and any other link passes over.
  *
  * `snap` is what a window reads of a conversation without waiting: { title, status, waitingTool, waitingKind,
  * waitingInput, lastUserAt, lastReplyAt, cwd, engine, model, options, commands, attachments }.
@@ -2153,6 +2155,8 @@ function createHost(deps) {
       send: (key, text) => handlers.send({ key, text }),
       onEvent(fn) { eventListeners.add(fn); return { dispose: () => eventListeners.delete(fn) }; },
       windows: () => authed().length,
+      /* An event of the module's own for every window, such as a change the windows show. */
+      emit: (name, params) => broadcast('moduleEvent', { name: String(name || ''), params: params === undefined ? null : params }),
       /* The module's holdsHost() may answer otherwise now: the host asks the modules again. Not from within the call:
          a module may say so while the host is starting it. */
       holdChanged: () => { setImmediate(() => { if (!closing) reviewHost(); }); },
