@@ -5,15 +5,15 @@
 'use strict';
 /* The turns of the stand-in claude program (../claude-stand-in.js) for the reply width probe of lib/cc-probe.js, the
    same on Claude Code's own panel and on Agent Tower's Claude Code page. Each paragraph starts with one of MARKS and goes
-   on in one-letter words, so that each of its lines ends within a letter of the room the page gives it.
-   - `[turn:cc-reply-width]`: the model answers once with PLAIN, words alone (three paragraphs and a list), and the
-     turn ends.
+   on in one-letter words, so that each of its lines ends within a letter of the room the page gives it. Each turn
+   ends with the model's last answer:
+   - `[turn:cc-reply-width]`: the model answers once with PLAIN, words alone (three paragraphs and a list).
    - `[turn:cc-reply-width] call`: the model's answer is LEAD and a Bash call in one message; after the call's result
-     it answers with AFTER, and the turn ends.
-   - `[turn:cc-reply-width] think`: the model's answer is a thought and THOUGHT in one message, and the turn ends. The
-     message is streamed here, a thinking block as the program streams one.
+     it answers with AFTER.
+   - `[turn:cc-reply-width] think`: the model's answer is a thought and THOUGHT in one message, streamed with its
+     thinking block the way the program streams one.
    - `[turn:cc-reply-width] agent`: the model starts a subagent (AGENT), which answers with SUB; after the call's result
-     the model answers with DONE, and the turn ends.
+     the model answers with DONE.
    The marks have no hyphen or other mark a long word may break at (media/claude-word-breaks.js), so that each stays
    whole in one text node on both pages. */
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz'.split('');

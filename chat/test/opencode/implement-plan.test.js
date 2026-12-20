@@ -5,10 +5,10 @@
 'use strict';
 /*
  * Implement this plan? on an OpenCode conversation (src/opencode/index.js implementPlan, mapper.js, times.js,
- * src/ui/view-model.js): each turn names the mode it runs in, live and replayed, and its figures keep it; implementPlan()
- * switches to build, and only once OpenCode has answered sends the message that asks for the plan to be carried out,
- * once however often it is asked meanwhile, and not while a turn runs. Against the 2.4.1 recording fixtures/v2-options.jsonl
- * replayed by fake-agent.js.
+ * src/ui/view-model.js): each turn names the mode it runs in, live and replayed, and its figures record that mode;
+ * implementPlan() switches to build and, after OpenCode has answered, sends the message that asks for the plan to be
+ * carried out: one message however often it is asked in the meantime, and none while a turn runs. Against the 2.4.1
+ * recording fixtures/v2-options.jsonl replayed by fake-agent.js.
  */
 const nodeTest = require('node:test');
 const test = (name, fn) => nodeTest(name, { timeout: 15000 }, fn);
@@ -44,8 +44,8 @@ function setup(t, script, version, more = {}) {
   t.after(() => oc.dispose());
   return { oc, agents: starter.agents };
 }
-/* The recording, its turns reporting the mode as plan: it was recorded with the session on build, and a turn run in
-   plan mode reports plan, so that implementPlan() has the mode to switch. */
+/* The recording with its turns reporting plan as their mode, as turns run in plan mode do: it was recorded with the
+   session on build, and implementPlan() needs a plan mode to switch from. */
 function inPlan() {
   return loadScript('v2-options.jsonl').map((line) => (line.on !== 'session/prompt' ? line : { ...line, send: (line.send || []).map((x) => {
     const u = x && x.params && x.params.update;
@@ -57,7 +57,7 @@ const allowing = (s, events) => s.on((ev) => { events.push(ev); if (ev.type === 
 const prompts = (a) => a.received.filter((m) => m.method === 'session/prompt').map((m) => m.params.prompt.map((b) => b.text || '').join(''));
 const sets = (a) => a.received.filter((m) => m.method === 'session/set_config_option').map((m) => `${m.params.configId}=${m.params.value}`);
 
-test('2.x: a turn names the mode it runs in, and its figures keep it', async (t) => {
+test('2.x: a turn names the mode it runs in, and its figures record that mode', async (t) => {
   const { oc } = setup(t, 'v2-options.jsonl', V2);
   const s = await oc.createSession(CWD, { model: GROK });
   const events = [];
@@ -70,7 +70,7 @@ test('2.x: a turn names the mode it runs in, and its figures keep it', async (t)
   assert.deepEqual([figures.mode, figures.reason], ['plan', 'endTurn']);
 });
 
-test('2.x: implementPlan() switches to build and, once OpenCode has answered, asks for the plan to be carried out, once', async (t) => {
+test('2.x: implementPlan() switches to build and, after OpenCode has answered, asks once for the plan to be carried out', async (t) => {
   const { oc, agents } = setup(t, inPlan(), V2);
   const s = await oc.createSession(CWD, { model: GROK });
   const events = [];

@@ -81,5 +81,5 @@ module.exports = async ({ eq, root }) => {
   bare.see(sys('task_progress', { task_id: 'c2', tool_use_id: 'tu-y', description: 'Look around', last_tool_name: 'LS', usage: { total_tokens: 0, tool_uses: 1, duration_ms: 0 } }));
   eq(bare.fields('tu-y').progress, { step: 'LS', tool: 'LS', toolUses: 1 }, 'a message that repeats the Agent call\'s description shows its tool as the step');
 
-  eq([D.fieldsOf(null), D.fieldsOf({ progress: { step: '', tool: '', summary: '', toolUses: 0 } })], [{}, {}], 'a subagent with no progress messages carries no progress');
+  eq([D.fieldsOf(null), D.fieldsOf({ progress: { step: '', tool: '', summary: '', toolUses: 0 } })], [{}, {}], 'a subagent with no progress messages gets no progress fields');
 };

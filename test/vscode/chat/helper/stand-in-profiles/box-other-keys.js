@@ -6,8 +6,8 @@
 /* A profile of the stand-in claude program (../claude-stand-in.js) for test/vscode/chat/lib/box-other-keys.js: as
    claude-output-style-menu.js, the program lists /output-style and offers three output styles; a report from /feedback
    is saved on this machine, so that /feedback opens its dialog; and get_memory_dialog lists one memory, MEMORY_NAME, in
-   an auto-memory folder of the session's folder (MEMORY_DIR), which it makes, with the memory, the first time it is
-   asked. Every other request is answered as in claude-output-style-menu.js. */
+   an auto-memory folder inside the session's folder (MEMORY_DIR), creating the folder and the memory the first time it
+   is asked. Every other request is answered as in claude-output-style-menu.js. */
 const fs = require('fs');
 const path = require('path');
 const styles = require('./claude-output-style-menu');

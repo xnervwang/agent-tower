@@ -4,11 +4,13 @@
 
 'use strict';
 /*
- * What Claude Code says beside the conversation, taken as Claude Code's own panel takes it
+ * What Claude Code says beside the conversation, handled as Claude Code's own panel handles it
  * (src/engines/claude/program-notes.js): auth_status (the sign-in command's box over the message box, and the time the
- * program has to answer initialize not counted while it runs), rate_limit_event (the usage warning, and Account &
- * usage following the windows), a system notification of the three keys the panel acts on, and model_refusal_fallback
- * (what it took back leaves the page and the replay, a warning line, the band, the model the conversation runs on).
+ * program has to answer initialize not counted while the command runs), rate_limit_event (the usage warning, and
+ * Account & usage kept up to date with the event's windows), system notifications with the three keys the panel acts on
+ * (model-pick-undone, fast-mode-overage-rejected, hybrid-connection-changed), and model_refusal_fallback (the messages
+ * the event retracts leave the page and the replay, a warning line, the band that names the fallback model, the model
+ * the conversation runs on).
  * The engine part runs on the stand-in claude program of the window tests with its turns of
  * stand-in-turns/claude-side-notes.js; the messages are shaped like those of Claude Code 2.1.352, with made-up ids.
  */
@@ -39,7 +41,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'auth_status: the command runs with its output and error, fails with its error, which stays until the model streams again, or ends without one');
   }
 
-  /* ── the clock of the answer to initialize ── */
+  /* ── the time limit for the answer to initialize ── */
   {
     let t = 0;
     const timers = [];
@@ -71,7 +73,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const merged = N.withWindows({ five_hour: { utilization: 10, resets_at: '2033-05-18T03:33:20.000Z' }, seven_day: { utilization: 40, resets_at: '2033-05-20T00:00:00.000Z' }, model_scoped: [] },
       { five_hour: { utilization: 0.825 }, seven_day: null });
     eq(merged, { five_hour: { utilization: 10, resets_at: '2033-05-18T03:33:20.000Z' }, model_scoped: [] },
-      'Account & usage: a window given without a reset time does not replace one held with it, as the panel keeps it, and one the program says is gone leaves');
+      'Account & usage: a window sent without a reset time does not replace a held one that has it, as in the panel, and a window the program reports gone is dropped');
     eq(N.withWindows({ five_hour: { utilization: 1 } }, { five_hour: { utilization: 0.5, resetsAt: 2000000000 } }).five_hour, { utilization: 50, resets_at: '2033-05-18T03:33:20.000Z' },
       'Account & usage: a window\'s share is in percent and its reset an ISO time, as get_usage gives them');
     const note = (key, text) => N.noticeOf({ type: 'system', subtype: 'notification', key, text, priority: 'high', ...base(11) });
@@ -92,9 +94,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const w = N.refusalWords(refusal, models);
     eq([w.headline, /^Opus 5\.5's safeguards flagged this session\. You may be seeing this for the first time: Opus 5\.5 is more capable/.test(w.why),
       w.why.endsWith('Sonnet 5.5 is answering instead, or you can edit and retry with Opus 5.5.')], ['Switched to Sonnet 5.5', true, true],
-      'model_refusal_fallback: the band says the fallback model by its name, and Why? what the panel says the first time Opus 5.5 flags a coding task');
+      'model_refusal_fallback: the band names the fallback model, and Why? shows what the panel says the first time Opus 5.5 flags a coding task');
     eq(N.refusalWords({ ...refusal, originalModel: 'claude-haiku-5-1', category: '' }, models).why,
-      'Haiku 5.1\'s safeguards flagged this message. This sometimes happens with safe, normal conversations. You can continue with a different model.', 'model_refusal_fallback: and the plain words otherwise');
+      'Haiku 5.1\'s safeguards flagged this message. This sometimes happens with safe, normal conversations. You can continue with a different model.', 'model_refusal_fallback: and the general words for any other refusal');
   }
 
   /* ── the mapper's events ── */
@@ -111,7 +113,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(kinds(m.feed({ type: 'rate_limit_event', rate_limit_info: { status: 'allowed_warning', rateLimitType: 'five_hour', utilization: 0.9 }, ...base(24) })), ['rateLimit'], 'mapper: rate_limit_event is a rateLimit event');
     eq([kinds(m.feed({ type: 'system', subtype: 'notification', key: 'hybrid-connection-changed', text: 'x', priority: 'low', ...base(25) })),
       m.feed({ type: 'system', subtype: 'notification', key: 'some-other-key', text: 'x', priority: 'low', ...base(26) })], [['programNotice'], []],
-      'mapper: a notification of a key the panel acts on is a programNotice event, any other nothing');
+      'mapper: a notification of a key the panel acts on is a programNotice event, and any other is no event');
     m.startTurn('t1');
     m.feed({ type: 'assistant', message: { id: 'msg_r', model: 'claude-opus-5-5', role: 'assistant', content: [{ type: 'text', text: 'Taken back.' }, { type: 'tool_use', id: 'toolu_r', name: 'Bash', input: { command: 'ls' } }] }, parent_tool_use_id: null, ...base(27) });
     m.feed({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_r', content: 'a', is_error: false }] }, parent_tool_use_id: null, ...base(28) });
@@ -120,10 +122,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       retracted_message_uuids: [base(27).uuid, base(28).uuid, base(29).uuid, 'unknown'], content: 'Opus 5.5 refused; Sonnet 5.5 answers.', ...base(30) });
     eq(evs.map((e) => [e.type, e.type === 'retracted' ? [e.replyIds, e.toolIds] : e.type === 'other' ? [e.kind, e.level, e.text] : e.type === 'refusalFallback' ? [e.fallbackModel, e.scope] : null]),
       [['retracted', [['msg_r'], ['toolu_r']]], ['other', ['localCommand', 'warning', 'Opus 5.5 refused; Sonnet 5.5 answers.']], ['refusalFallback', ['claude-sonnet-5-5', 'session']]],
-      'mapper: a refusal fallback takes back the main thread\'s reply and the calls it names, keeps the program\'s words as a warning line, and gives the band\'s event');
+      'mapper: a refusal fallback takes back the main thread\'s reply and the tool calls it made, keeps the program\'s words as a warning line, and gives the band\'s event');
   }
 
-  /* ── the page takes back what the program took back ── */
+  /* ── the page removes what the program takes back ── */
   {
     const s = VM.reduceAll([{ type: 'ui.agent', engine: 'claude' }, { type: 'turnStart', turnId: 't', at: 1 }, { type: 'reasoning', delta: 'Thinking.', replyId: 'msg_r', at: 2 },
       { type: 'text', delta: 'Taken back.', replyId: 'msg_r', at: 3 }, { type: 'toolCall', id: 'toolu_r', name: 'Bash', input: { command: 'ls' }, replyId: 'msg_r', at: 4 },
@@ -169,7 +171,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     h.x.onEvent({ type: 'refusalFallback', id: 'f1', words: { headline: 'Switched to Sonnet 5.5', why: 'Because.' } });
     eq(h.posted.filter((m) => /^claude(Auth|Limit|Refusal)$/.test(m.type)), [{ type: 'claudeAuth', status: { state: 'running', output: ['a'], error: '' } },
       { type: 'claudeLimit', info: { status: 'allowed_warning', rateLimitType: 'five_hour', utilization: 0.9 }, windows: null, signIn: 'claudeAi', plan: 'max' },
-      { type: 'claudeRefusal', id: 'f1', headline: 'Switched to Sonnet 5.5', why: 'Because.' }], 'host: the box, the usage warning with the sign-in and plan, and the band go to the page');
+      { type: 'claudeRefusal', id: 'f1', headline: 'Switched to Sonnet 5.5', why: 'Because.' }], 'host: the sign-in box, the usage warning with the sign-in method and plan, and the band go to the page');
     const cloud = make('bedrock');
     cloud.x.onEvent({ type: 'rateLimit', info: { status: 'allowed_warning', rateLimitType: 'five_hour', utilization: 0.9 }, windows: null });
     eq(cloud.posted.filter((m) => m.type === 'claudeLimit'), [], 'host: no usage warning where the program signs in through a cloud provider');
@@ -179,7 +181,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     h.x.onEvent({ type: 'notify', level: 'warning', text: 'The connection changed.', id: 'n-2' });
     await wait(10);
     eq([h.vscode.rec.errors, other.vscode.rec.errors, h.vscode.rec.warnings.map((w) => w[0])], [['Your model pick was undone.'], [], ['The connection changed.']],
-      'host: each notice shows its notification once, in the level the panel gives it, whichever pages show the conversation');
+      'host: each notice is shown once as a notification, at the level the panel gives it, however many pages show the conversation');
     h.x.onMessage({ type: 'claudeDialog', kind: 'usage', seq: 4 });
     await wait(20);
     h.posted.length = 0;
@@ -203,7 +205,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       B.limitWords({ status: 'allowed', rateLimitType: 'five_hour' }, now)],
       [`You've used 82% of your 5-hour limit \u00b7 resets ${reset(3, false)}`, `Over 75% of your weekly limit used \u00b7 resets ${reset(72, true)}`, 'Approaching weekly limit',
         `You've hit your 5-hour limit \u00b7 resets ${reset(2, false)}`, 'You\'ve hit your weekly limit', 'Usage is paused for your organization. For help, please contact support.', ''],
-      'page: the usage warning words a window as the panel does');
+      'page: the usage warning describes each window in the panel\'s words');
     eq([B.limitKey({ status: 'allowed_warning', rateLimitType: 'five_hour', resetsAt: 9 }), B.resetSince({ rateLimitType: 'five_hour', resetsAt: 1000 }, { five_hour: { resetsAt: 2800 } }),
       B.resetSince({ rateLimitType: 'five_hour', resetsAt: 1000 }, { five_hour: { resetsAt: 2000 } })], ['allowed_warning:five_hour:9', true, false],
       'page: a dismissed warning is known by its state, window and reset, and one whose window was reset well after it is dropped');
@@ -215,7 +217,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const files = require(path.join(root, 'chat', 'src', 'ui', 'page-files.js'));
     const scripts = (files.SCRIPTS || []).map((x) => x[1]);
     eq([scripts.indexOf('claude-banners.js') > scripts.indexOf('claude-extras.js'), (files.STYLES || []).some((x) => x[1] === 'claude-banners.css')], [true, true],
-      'page: the page loads the boxes after claude-extras.js, whose reset words they use, with their style');
+      'page: the page loads claude-banners.js and its style after claude-extras.js, whose reset wording claude-banners.js uses');
   }
 
   /* ── a conversation on the stand-in program ── */
@@ -250,7 +252,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       const undone = await until(() => since(n).find((e) => e.type === 'notify'));
       await until(() => c.modelSelection() !== picked, 5000);
       eq([picked, c.modelSelection(), undone && [undone.level, undone.text]], ['claude/claude-sonnet-5-5', 'claude/default', ['error', 'Your model pick was undone: the organization does not allow that model.']],
-        'conversation: a model pick the program undid goes back to the model before it, and says why in an error notification');
+        'conversation: a model pick the program undid goes back to the previous model, with an error notification saying why');
 
       n = events.length;
       await c.send(`${TAG} fast`);
@@ -258,11 +260,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       const flags = fs.existsSync(flagLog) ? fs.readFileSync(flagLog, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : [];
       eq([fastOff && fastOff.text, flags.some((f) => f.settings && f.settings.fastMode === false), JSON.parse(fs.readFileSync(path.join(config, 'settings.json'), 'utf8')).fastMode],
         ['Fast mode is unavailable because usage credits are unavailable. Type /fast on in the message box to turn it back on once usage credits are available again.', true, false],
-        'conversation: fast mode refused for want of credits is turned off in the program and the user settings, and said');
+        'conversation: fast mode refused for want of credits is turned off in the program and the user settings, with a notification');
       n = events.length;
       await c.send(`${TAG} fast`);
       await wait(300);
-      eq(since(n).filter((e) => e.type === 'notify').length, 0, 'conversation: and is not turned off and said again until fast mode is on again');
+      eq(since(n).filter((e) => e.type === 'notify').length, 0, 'conversation: and is not turned off or announced again until fast mode is back on');
 
       n = events.length;
       await c.send(`${TAG} hybrid`);
@@ -271,14 +273,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       await c.send(`${TAG} other`);
       await wait(300);
       eq([hybrid && [hybrid.level, hybrid.text], since(n).filter((e) => e.type === 'notify' || e.type === 'programNotice').length],
-        [['warning', 'The hybrid connection changed. [Learn more] (https://example.invalid/hybrid)'], 0], 'conversation: a hybrid connection\'s change is a warning, and a key the panel leaves alone is nothing');
+        [['warning', 'The hybrid connection changed. [Learn more] (https://example.invalid/hybrid)'], 0], 'conversation: a hybrid connection\'s change is a warning, and a key the panel ignores gives no event');
 
       n = events.length;
       await c.send(`${TAG} refuse 50`);
       const evs = since(n);
       const band = evs.find((e) => e.type === 'refusalFallback');
       eq([evs.filter((e) => e.type === 'retracted').map((e) => e.replyIds.length), band && band.words.headline, c.getModel()], [[1], 'Switched to Sonnet 5.5', 'claude/claude-sonnet-5-5'],
-        'conversation: a refusal fallback takes the first answer back, names the fallback model by its name in the list, and runs on that model from then on');
+        'conversation: a refusal fallback takes the first answer back, names the fallback model by its display name, and the conversation runs on that model from then on');
 
       n = events.length;
       await c.send(`${TAG} limit 50`);

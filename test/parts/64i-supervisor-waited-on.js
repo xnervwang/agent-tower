@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * A supervisor's own plan waiting on a managed conversation, by a row that waits on it or names it, is no reason to tell
- * the supervisor that the conversation finished a turn (src/supervisors/notices.js): only the first turn to end after
- * the supervisor's latest message reached it is told, and a later turn, as one its background work's end started, is
- * not; the next message's first turn is told again. A question in the conversation's plan is known by its row, so new
- * words for it are not a new question.
+ * A row in a supervisor's own plan that waits on a managed conversation or names it is no reason to tell the supervisor
+ * that the conversation finished a turn (src/supervisors/notices.js): only the first turn to end after the supervisor's
+ * latest message reached it is reported; a later turn, such as one the end of its background work started, is not, and
+ * the first turn after the next message is reported again. A question in the conversation's plan is known by its row,
+ * so new words for it are not a new question.
  */
 const fs = require('fs');
 const path = require('path');
@@ -40,15 +40,15 @@ module.exports = async ({ eq, tmp, root }) => {
   table.setManaged(SUP, [A], { [A]: 'Port the parser' }, { dir, title: 'Lead', now: clock });
   await step(0); await step(3000);
   await turn();
-  eq(turns(), 0, 'a turn its supervisor\'s plan waits on, with no message of the supervisor\'s, is not told');
+  eq(turns(), 0, 'a turn its supervisor\'s plan waits on is not reported while the supervisor has sent no message');
   by = { s: SUP, at: clock };
   await turn();
-  eq(turns(), 1, 'the first turn to end after the supervisor\'s message reached it is told');
+  eq(turns(), 1, 'the first turn to end after the supervisor\'s message reached it is reported');
   await turn();
-  eq(turns(), 1, 'a later turn, as one its background work\'s end started, is not');
+  eq(turns(), 1, 'a later turn, such as one the end of its background work started, is not');
   by = { s: SUP, at: clock };
   await turn();
-  eq(turns(), 2, 'the next message\'s first turn is told again');
+  eq(turns(), 2, 'the first turn after the next message is reported again');
 
   /* A question known by its row. */
   fs.writeFileSync(plan, JSON.stringify({ nodes: [{ title: 'Port', state: 'doing' }, { title: 'Names', state: 'waiting', waitingOn: 'user', question: 'Keep the old names?' }] }));
@@ -57,9 +57,9 @@ module.exports = async ({ eq, tmp, root }) => {
   fs.writeFileSync(plan, JSON.stringify({ nodes: [{ title: 'Port', state: 'doing' }, { title: 'Names', state: 'waiting', waitingOn: 'user', question: 'Keep the old token names?' }] }));
   await step(61000); await step(61000);
   eq([sent.filter((t) => /has a question for the user/.test(t)).length, sent.filter((t) => /no longer asks/.test(t)).length], [1, 0],
-    'new words for the same row are neither a new question nor one taken back');
+    'new words for the same row are not a new question, and do not withdraw the old one');
   fs.writeFileSync(plan, JSON.stringify({ nodes: [{ title: 'Port', state: 'doing' }, { title: 'Names', state: 'done' }] }));
   await step(61000);
   eq(sent.filter((t) => /no longer asks the user this question, which you were told of: "Keep the old names\?"/.test(t)).length, 1,
-    'once the row no longer asks, the lead is told so, quoting the words it was given');
+    'once the row no longer asks, the lead is told so, with the question in the words it was first sent');
 };
