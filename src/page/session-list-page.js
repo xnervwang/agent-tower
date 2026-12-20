@@ -173,7 +173,6 @@ function dimShare(fg, bg, least) {
     account: ['M8 2.5a2.5 2.5 0 1 1 0 5a2.5 2.5 0 0 1 0-5z', 'M3 13.5c.5-2.5 2.5-4 5-4s4.5 1.5 5 4'],
     filter: ['M2.5 3h11L9.5 8v4.5l-3 1V8z'],
     mail: ['M2.5 4h11v8h-11z', 'M2.5 4.5L8 9l5.5-4.5'],
-    crown: ['M3 12.5h10', 'M3.2 11L2.5 5l3.2 2.6L8 3.5l2.3 4.1L13.5 5l-.7 6z'],
     window: ['M5.5 2.5h8v6h-8z', 'M2.5 6.5h8v7h-8z', 'M2.5 9h8'],
     terminal: ['M2.5 3.5h11v9h-11z', 'M5 6.5l2 1.5-2 1.5', 'M8.5 10h3'],
     tab: ['M2.5 12.5v-8h4l1 1.5h6v6.5z'],
@@ -199,20 +198,23 @@ function dimShare(fg, bg, least) {
   const labelOf = (sourceId) => { const s = model && (model.sources || []).find((x) => x.id === sourceId); return s ? s.label : sourceId; };
   /* A row's icon for its dot and whether its conversation is started (session-row.js), when its source gives one for
      each state (rowIcons): the icon its conversation's tab has in that state if it is started, and the framed one of a
-     conversation not started otherwise, each with the state's dot. False when there is none, and the row draws the logo
-     and its own dot. The New bar's agent button and its menu draw the framed one with no dot. */
+     conversation not started otherwise, each with the state's dot; a supervisor's (`steward`) row the supervisor's of
+     that state, when the source gives those, and then the answer is 'steward'. False when there is none, and the row
+     draws the logo and its own dot. The New bar's agent button and its menu draw the framed one with no dot. */
   const ROW_STATE = { '': 'stopped', none: 'stopped', green: 'working', red: 'waiting', greenRing: 'background' };
   const NOT_STARTED = { stopped: 'closed', working: 'closedWorking', background: 'closedWorking', waiting: 'closedWaiting' };
-  const rowLogo = (img, sourceId, dot, open = false) => {
+  const stewardIconOf = (state) => `steward${state.charAt(0).toUpperCase()}${state.slice(1)}`;
+  const rowLogo = (img, sourceId, dot, open = false, steward = false) => {
     const set = model && model.rowIcons && model.rowIcons[sourceId];
     const known = Object.prototype.hasOwnProperty.call(ROW_STATE, dot || '') ? ROW_STATE[dot || ''] : '';
     const state = known && !open ? NOT_STARTED[known] : known;
-    const icon = set && state && set[state];
+    const own = steward && set && state ? set[stewardIconOf(state)] : null;
+    const icon = own || (set && state && set[state]);
     const src = icon ? (light() ? icon.light : icon.dark) || '' : '';
     if (!src) return false;
     if (img.getAttribute('src') !== src) img.setAttribute('src', src);
     img.alt = labelOf(sourceId);
-    return true;
+    return own ? 'steward' : true;
   };
   const setLogo = (img, sourceId) => { const src = logoOf(sourceId) || agentTowerSessionRow.letterLogo(labelOf(sourceId)); if (img.getAttribute('src') !== src) img.setAttribute('src', src); img.alt = labelOf(sourceId); };
 

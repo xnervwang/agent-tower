@@ -266,7 +266,7 @@ test('listConversations and listAllConversations give a supervisor steward true 
   const { source } = make(fakeManager(rows), { steward: (id) => supervisors.has(id), allConversations: async () => far });
   const list = await source.listConversations();
   assert.strictEqual(list.find((c) => c.sessionId === A).steward, true);
-  assert.strictEqual(list.find((c) => c.sessionId === A).title, 'Lead', 'the title goes without the crown, which Agent Tower draws');
+  assert.strictEqual(list.find((c) => c.sessionId === A).title, 'Lead', 'the title goes without any mark: Agent Tower draws the supervisor\'s icon');
   assert.ok(!('steward' in list.find((c) => c.sessionId === B)), 'a conversation that is not a supervisor has no steward field');
   supervisors.add(C);
   const all = await source.listAllConversations();

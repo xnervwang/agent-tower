@@ -364,7 +364,7 @@ const backgroundPlace = (e) => String(e.kind || 'other') === 'other' && BACKGROU
    `host` is what the conversation host says of it ({ activity, waitingFor, lastReplyAt, quietAt }, hostRuns()), or null;
    `untitled` the title of a row with none; `official`, the official agent whose tab in this window holds it as this
    window finds it, marks the place where another program has it open as that tab, when its engine did not; `steward`
-   that the conversation is a supervisor, which the list crowns. */
+   that the conversation is a supervisor, whose row the list draws with the supervisor's icon. */
 function toSession(row, here, { goal = null, fork = false, othersOnly = false, host = null, untitled = 'New conversation', official = '', steward = false, keptIsLive = false } = {}) {
   /* `untitled` is the title of a new conversation, one with no message yet. */
   const spoke = Number(row.lastActiveAt) > 0 || Number(row.lastUserAt) > 0 || Number(row.lastReplyAt) > 0
@@ -625,7 +625,7 @@ function createEngineSource(agent, deps) {
   const planOn = (full = false) => { try { return typeof deps.planOn !== 'function' || deps.planOn(agent.engine, full) !== false; } catch (_) { return true; } };
   /* The plan file a conversation's listing counts, while the work plan runs. */
   const keepsPlan = (id) => planOn() && exists(planFile(id));
-  /* Whether the conversation is a supervisor (deps.steward, the crowns of src/host/supervisor-marks.js). */
+  /* Whether the conversation is a supervisor (deps.steward, from src/host/supervisor-marks.js). */
   const stewardOf = (id) => { try { return deps.steward ? deps.steward(id) === true : false; } catch (_) { return false; } };
   const messages = deps.messages && typeof deps.messages === 'object' ? deps.messages : null;
   const supervise = deps.supervise && typeof deps.supervise === 'object' ? deps.supervise : null;
@@ -1418,7 +1418,7 @@ function createEngineSource(agent, deps) {
     refocus,
     /* Account & usage reads this source's part again, as after a log out. */
     accountChanged: () => { if (accountChanged) accountChanged(); },
-    /* The supervisors' crowns changed: the list and the Conversations view read the rows again. */
+    /* Which conversations are supervisors changed: the list and the Conversations view read the rows again. */
     stewardsChanged: () => { conversationsChanged.fire(); sessionsChanged.fire(); },
     dispose() {
       for (const s of subs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } }
@@ -1452,7 +1452,7 @@ function registerAll(deps) {
   return {
     /* Account & usage reads every source's part again. */
     accountChanged() { for (const m of made) { try { m.s.accountChanged(); } catch (_) { /* read again with the next change */ } } },
-    /* Every source lists its rows again, with the supervisors' crowns as they are now. */
+    /* Every source lists its rows again, with the supervisors as they are now. */
     stewardsChanged() { for (const m of made) { try { m.s.stewardsChanged(); } catch (_) { /* read again with the next change */ } } },
     dispose() {
       for (const m of made.splice(0)) {

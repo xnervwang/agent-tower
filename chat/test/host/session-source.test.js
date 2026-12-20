@@ -449,7 +449,7 @@ test('rows: a supervisor\'s row has steward true, and each poll of the database 
   assert.equal(polled, 1);
   supervisors.clear();
   ({ sessions } = await source.listSessions({ folders: ['/w/p'] }));
-  assert.ok(sessions.every((s) => !('steward' in s)), 'off the table, no crown');
+  assert.ok(sessions.every((s) => !('steward' in s)), 'off the table, no supervisor');
   const failing = setup({ records: [rec('ses_a')], steward: () => { throw new Error('unreadable'); }, onPoll: () => { throw new Error('broken'); } });
   ({ sessions } = await failing.source.listSessions({ folders: ['/w/p'] }));
   assert.ok(!('steward' in sessions[0]));

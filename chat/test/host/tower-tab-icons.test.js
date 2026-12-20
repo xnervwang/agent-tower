@@ -12,7 +12,9 @@
  * while it waits for the user, sits in a black ring on the top right corner of the square, inside the icon, the square
  * and the letter as they are with no dot; no dot otherwise. No agent's official logo is drawn on a tab, and the icons are the
  * same whether or not Claude Code's and Codex's official extensions are installed (src/host/logo.js tabIcons and tabIconSets, index.js iconFor). An unread
- * reply is shown by the envelope after the tab's title, not by a mark on the icon.
+ * reply is shown by the envelope after the tab's title, not by a mark on the icon. A supervisor's icon of each state is
+ * that state's with the letter gold in a black edge and a gold frame round the square (STEWARD_STATES), which its tab
+ * has in place of a crown after its title.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -21,7 +23,9 @@ const os = require('os');
 const path = require('path');
 const logo = require('../../src/host/logo');
 
-const { tabIcons, tabDrawings, tabIconSets, towerBlocks, blocksOf, TAB_STATES, ICON_STATES, LETTERS } = logo;
+const { tabIcons, tabDrawings, tabIconSets, towerBlocks, blocksOf, TAB_STATES, ICON_STATES, STEWARD_STATES, stewardOf, LETTERS } = logo;
+/* Every icon an agent has: each state's, then a supervisor's of each state. */
+const ALL_STATES = [...ICON_STATES, ...STEWARD_STATES];
 const ROOT = path.join(__dirname, '..', '..');
 const ICON = path.join(ROOT, '..', 'images', 'icon.svg');
 const LOGOS = path.join(ROOT, 'images', 'logos');
@@ -55,7 +59,19 @@ function expected(letter, fill, solid, frame = 2.2, dot = '') {
   if (!dot) return `${open}${figure}</svg>`;
   return `${open}${figure}<circle cx="18.5" cy="5.5" r="3.9" fill="${dot}" stroke="#000000" stroke-width="1"/></svg>`;
 }
-const GREEN = '#22c55e', RED = '#ef4444';
+const GREEN = '#22c55e', RED = '#ef4444', GOLD = '#FFC83D';
+/* A supervisor's icon of a state: the state's square or frame, a gold frame round the square over its outer edge, and
+   the letter in gold over the same letter in black 4.9 wide, so that a black edge 0.75 wide shows round the gold. */
+function expectedSteward(letter, fill, solid, frame = 2.2, dot = '') {
+  const square = solid ? `<rect x="1" y="1" width="22" height="22" rx="5" fill="${fill}"/>`
+    : `<rect x="${1 + frame / 2}" y="${1 + frame / 2}" width="${22 - frame}" height="${22 - frame}" rx="${5 - frame / 2}" fill="none" stroke="${fill}" stroke-width="${frame}"/>`;
+  const ring = `<rect x="0.9" y="0.9" width="22.2" height="22.2" rx="5.4" fill="none" stroke="${GOLD}" stroke-width="1.8"/>`;
+  const stroke = (colour, width) => `<path d="${LETTERS[letter]}" fill="none" stroke="${colour}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const open = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">';
+  const figure = `${square}${ring}${stroke('#000000', 4.9)}${stroke(GOLD, 3.4)}`;
+  if (!dot) return `${open}${figure}</svg>`;
+  return `${open}${figure}<circle cx="18.5" cy="5.5" r="3.9" fill="${dot}" stroke="#000000" stroke-width="1"/></svg>`;
+}
 /* Points along a letter's path data (M, L, H, Z and unrotated A), close together: the middle of its strokes. */
 function letterPoints(d) {
   const out = [];
@@ -112,7 +128,7 @@ test('every icon is exactly its agent\'s letter, filled once started and in a fr
     closed: [false, ''], closedWorking: [false, GREEN], closedWaiting: [false, RED] };
   for (const engine of ENGINES) {
     const drawn = tabDrawings(ROOT, engine);
-    assert.deepStrictEqual(Object.keys(drawn), ICON_STATES);
+    assert.deepStrictEqual(Object.keys(drawn), ALL_STATES);
     for (const theme of THEMES) {
       /* Codex's green frame is drawn wider on a light tab bar, where it is pale. */
       const frame = engine === 'codex' && theme === 'light' ? 2.8 : 2.2;
@@ -140,6 +156,38 @@ test('every icon is exactly its agent\'s letter, filled once started and in a fr
   assert.deepStrictEqual(ICON_STATES, [...TAB_STATES, 'closed', 'closedWorking', 'closedWaiting'], 'and three of a conversation not started');
 });
 
+test("a supervisor's icon of each state is that state's with its letter gold in a black edge and a gold frame round the square, the dot where it was", () => {
+  const blocks = towerBlocks(ROOT);
+  const colour = { claude: blocks.top.fill, codex: blocks.left.fill, opencode: blocks.right.fill };
+  const letter = { claude: 'C', codex: 'X', opencode: 'O' };
+  const want = { stopped: [true, ''], working: [true, GREEN], background: [true, GREEN], waiting: [true, RED],
+    closed: [false, ''], closedWorking: [false, GREEN], closedWaiting: [false, RED] };
+  assert.deepStrictEqual(STEWARD_STATES, ['stewardStopped', 'stewardWorking', 'stewardWaiting', 'stewardBackground', 'stewardClosed', 'stewardClosedWorking', 'stewardClosedWaiting'],
+    'one for each state, named after it');
+  assert.deepStrictEqual(ICON_STATES.map(stewardOf), STEWARD_STATES);
+  for (const engine of ENGINES) {
+    const drawn = tabDrawings(ROOT, engine);
+    for (const theme of THEMES) {
+      const frame = engine === 'codex' && theme === 'light' ? 2.8 : 2.2;
+      for (const state of ICON_STATES) {
+        const [solid, dot] = want[state];
+        const svg = drawn[stewardOf(state)][theme];
+        assert.strictEqual(svg, expectedSteward(letter[engine], colour[engine], solid, frame, dot), `${engine}, ${stewardOf(state)}, ${theme}`);
+        assert.notStrictEqual(svg, drawn[state][theme], `${engine}, ${state}, ${theme}: a supervisor's differs from anyone else's`);
+        const lead = drawn[state][theme].split('<path')[0];
+        assert.ok(svg.startsWith(lead), `${engine}, ${state}, ${theme}: the same square or frame under it`);
+      }
+    }
+  }
+  /* The gold frame lies in the box's outer 1.8 units, outside the 20.4-unit square it leaves, and the letter with its
+     black edge, 2.45 either side of its middle, stays clear of it and of the widest agent's frame inside it. */
+  for (const [l, d] of Object.entries(LETTERS)) {
+    const pts = letterPoints(d);
+    assert.ok(pts.every(([x, y]) => x - 2.45 >= 3.8 && x + 2.45 <= 20.2 && y - 2.45 >= 3.8 && y + 2.45 <= 20.2), `${l}: its black edge stays inside the frames`);
+  }
+  assert.ok((4.9 - 3.4) / 2 >= 0.7, 'a black edge of at least 0.7 units, about half a pixel at 16 px, so it reads round the gold');
+});
+
 test("no tab icon draws an agent's official logo", () => {
   const official = fs.readdirSync(LOGOS).map((f) => read(path.join(LOGOS, f)));
   const paths = official.flatMap((svg) => [...svg.matchAll(/\sd="([^"]+)"/g)].map((m) => m[1]));
@@ -147,9 +195,10 @@ test("no tab icon draws an agent's official logo", () => {
   const letter = { claude: 'C', codex: 'X', opencode: 'O' };
   for (const engine of ENGINES) {
     const drawn = tabDrawings(ROOT, engine);
-    for (const state of ICON_STATES) for (const theme of THEMES) {
+    for (const state of ALL_STATES) for (const theme of THEMES) {
       const svg = drawn[state][theme];
-      assert.deepStrictEqual([...svg.matchAll(/<path d="([^"]+)"/g)].map((m) => m[1]), [LETTERS[letter[engine]]], `${engine}, ${state}, ${theme}: only its letter`);
+      const strokes = STEWARD_STATES.includes(state) ? 2 : 1;
+      assert.deepStrictEqual([...svg.matchAll(/<path d="([^"]+)"/g)].map((m) => m[1]), Array(strokes).fill(LETTERS[letter[engine]]), `${engine}, ${state}, ${theme}: only its letter`);
       assert.ok(paths.every((d) => !svg.includes(d)), `${engine}, ${state}, ${theme}: no path of a packed official logo`);
       assert.doesNotMatch(svg, /viewBox="0 0 240 300"|<title>|fill="(black|white)"|#D97757|#1F1F1F|#EEEEEE/i, `${engine}, ${state}, ${theme}: no part of an official logo`);
     }
@@ -163,8 +212,8 @@ test('the icons are written once into the extension\'s storage, under names that
       const files = tabIcons(ROOT, store, engine);
       const drawn = tabDrawings(ROOT, engine);
       const prefix = engine === 'opencode' ? '' : `${engine}-`;
-      assert.deepStrictEqual(Object.keys(files), ICON_STATES);
-      for (const state of ICON_STATES) for (const theme of THEMES) {
+      assert.deepStrictEqual(Object.keys(files), ALL_STATES);
+      for (const state of ALL_STATES) for (const theme of THEMES) {
         assert.match(path.basename(files[state][theme]), new RegExp(`^${prefix}tab-${state}-${theme}-[0-9a-f]{10}\\.svg$`));
         assert.strictEqual(path.dirname(files[state][theme]), store, "written into the extension's storage");
         assert.strictEqual(read(files[state][theme]), drawn[state][theme]);
@@ -223,8 +272,9 @@ test("an agent's set is made the first time it is asked for and kept the same af
   try {
     const setOf = tabIconSets({ extensionPath: ROOT, storageDir: store, uri: (f) => ({ fsPath: f }) });
     const claude = setOf('claude');
-    assert.deepStrictEqual(Object.keys(claude), ICON_STATES);
-    assert.deepStrictEqual(Object.keys(setOf('codex')), ICON_STATES, 'every agent has the same states');
+    assert.deepStrictEqual(Object.keys(claude), ALL_STATES);
+    assert.deepStrictEqual(Object.keys(setOf('codex')), ALL_STATES, 'every agent has the same states');
+    assert.match(path.basename(claude.stewardWaiting.dark.fsPath), /^claude-tab-stewardWaiting-dark-/, "and a supervisor's of each");
     assert.match(path.basename(claude.working.dark.fsPath), /^claude-tab-working-dark-/);
     assert.strictEqual(setOf('claude'), claude, 'the same objects, so a tab is not given a new icon for the same state');
     assert.match(path.basename(setOf('codex').waiting.light.fsPath), /^codex-tab-waiting-light-/);
@@ -237,13 +287,17 @@ test("index.js gives each tab its agent's set, with no folder of an official ext
   const INDEX = read(path.join(ROOT, 'index.js'));
   assert.match(INDEX, /const iconSetOf = tabIconSets\(\{ extensionPath: context\.extensionPath, storageDir: context\.globalStorageUri\.fsPath, uri: \(f\) => vscode\.Uri\.file\(f\) \}\);/);
   assert.match(INDEX, /const set = iconSetOf\(\(id && \(tabsDrawnAs\.get\(id\) \|\| backend\.engineOf\(id\)\)\) \|\| 'opencode'\);\n\s*if \(!set\) return undefined;\n/);
-  /* Every conversation's tab takes its state's icon; an unread reply or a conversation marked unread changes only its
-     title, where the window adds the envelope for every agent alike (label). */
-  assert.match(INDEX, /if \(!set\) return undefined;\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*return set\[dotOf\(activity, planAsks\.asks\(s\)\)\];\n\s*\};/);
+  /* Every conversation's tab takes its state's icon, a supervisor's tab the supervisor's of that state; an unread reply
+     or a conversation marked unread changes only its title, where the window adds the envelope for every agent alike
+     (label). */
+  assert.match(INDEX, /if \(!set\) return undefined;\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*const state = dotOf\(activity, planAsks\.asks\(s\)\);\n\s*return set\[id && supervisorMarks\.has\(id\) \? stewardOf\(state\) : state\];\n\s*\};/);
+  assert.match(INDEX, /const \{ logoFiles, tabIconSets, stewardOf \} = require\('\.\/src\/host\/logo'\);/);
   assert.doesNotMatch(INDEX, /set\.done|\? 'done'/);
   const label = /\n {4}label: \(s\) => \{\n([\s\S]*?)\n {4}\},\n/.exec(INDEX);
   assert.ok(label, 'the window gives the editor its tabs\' titles');
-  assert.match(label[1], /marks\.withMarks\(s\.title, \{ steward: crowns\.has\(s\.sessionId\), unseen: s\.unseen \|\| unreadMarks\.has\(s\.sessionId\), envelope: envelope\.envelope\(vscode\) \}\)/);
+  assert.match(label[1], /marks\.withMarks\(s\.title, \{ unseen: s\.unseen \|\| unreadMarks\.has\(s\.sessionId\), envelope: envelope\.envelope\(vscode\) \}\)/);
+  assert.doesNotMatch(INDEX, /steward: (?:true|crowns|supervisorMarks)[^\n]*\}\)/, 'no title is given a supervisor\'s mark');
+  assert.doesNotMatch(INDEX, /\bcrown(?:s|ed)\b/, 'and nothing in the window is named after a crown any more');
   assert.doesNotMatch(label[1], /engine/i, "the envelope after a title is the same for every agent");
   assert.doesNotMatch(INDEX, /extensionFolder|vscode\.extensions\.onDidChange/);
   /* tabsDrawnAs, the tabs drawn as another agent's, is filled only through the test handle the window tests get. */

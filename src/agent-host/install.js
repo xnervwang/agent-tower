@@ -55,6 +55,8 @@ const COPIED = Object.freeze([
   'chat/media/claude-tool-names.js',
   /* The host's modules (modules.js): the supervisors and the messages between conversations. */
   'src/supervisors',
+  /* The supervisor's gold letter icon the Supervisor panel draws (src/supervisors/view.js). */
+  'chat/src/host/logo.js',
   'src/source-ids.js',
   'src/sources.js',
   'src/title-marks.js',

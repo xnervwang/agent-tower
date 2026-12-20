@@ -54,8 +54,8 @@ test('a table before version 5 names no supervisor of another agent; version 5 a
 });
 
 test('the table is in supervisors/ of the shared folder, or in the folder AGENT_TOWER_SUPERVISORS names', () => {
-  const shared = path.join(os.tmpdir(), 'oap-crowns-shared');
-  const named = path.join(os.tmpdir(), 'oap-crowns-named');
+  const shared = path.join(os.tmpdir(), 'oap-supervisors-shared');
+  const named = path.join(os.tmpdir(), 'oap-supervisors-named');
   assert.equal(tablePath({ AGENT_WORK_PLAN_HOME: shared }), path.join(shared, 'supervisors', 'stewards.json'));
   assert.equal(tablePath({}), path.join(os.homedir(), '.agent-work-plan', 'supervisors', 'stewards.json'));
   assert.equal(tablePath({ AGENT_WORK_PLAN_HOME: shared, AGENT_TOWER_SUPERVISORS: named }), path.join(named, 'stewards.json'));
@@ -64,8 +64,8 @@ test('the table is in supervisors/ of the shared folder, or in the folder AGENT_
 });
 
 test('check() finds the table\'s folder again each time', (t) => {
-  const a = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-crowns-a-'));
-  const b = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-crowns-b-'));
+  const a = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-supervisors-a-'));
+  const b = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-supervisors-b-'));
   const saved = process.env.AGENT_TOWER_SUPERVISORS;
   process.env.AGENT_TOWER_SUPERVISORS = a;
   t.after(() => {
@@ -86,7 +86,7 @@ test('check() finds the table\'s folder again each time', (t) => {
 });
 
 test('check() reads the table again when it changes, tells its listeners when the supervisors change, and keeps the supervisors when the file does not parse', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-crowns-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-supervisors-'));
   const file = path.join(dir, 'stewards.json');
   const lines = [];
   const marks = createSupervisorMarks({ file, log: (l) => lines.push(l) });

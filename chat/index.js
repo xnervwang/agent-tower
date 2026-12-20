@@ -26,7 +26,7 @@
  *   src/host/model-file.js        each conversation's model beside its plan, for a supervisor to read
  *   src/host/set-model.js         a conversation's model changed at a supervisor's request (Agent Tower setModel)
  *   src/host/steward.js           which stewards look after each conversation, and the handoffs to them
- *   src/host/supervisor-marks.js  which conversations are supervisors, for the crown on their tabs and in Agent Tower
+ *   src/host/supervisor-marks.js  which conversations are supervisors, for their gold letter icons on their tabs and in Agent Tower
  *   src/host/unwatched.js         notices to a conversation's lead when a plan row waits on something outside it
  *   src/host/temporary.js         Agent Tower's temporary conversations: which tabs get an hourglass, and deleting them
  *   src/host/unread-marks.js      Mark as Unread on a chat tab: the envelope on the tab until the user looks again
@@ -96,7 +96,7 @@ const { createHeldPage } = require('./src/host/held-page');
 const chatSidebar = require('./src/host/chat-sidebar');
 const historyList = require('./src/host/history-list');
 const { createInterrupted } = require('./src/host/interrupted');
-const { logoFiles, tabIconSets } = require('./src/host/logo');
+const { logoFiles, tabIconSets, stewardOf } = require('./src/host/logo');
 const marks = require('../src/title-marks');
 const envelope = require('../src/envelope');
 const ap = require('./src/host/agenttower-source');
@@ -627,9 +627,9 @@ function start(context, log, gate, channel, core) {
      done with it (docs/temporary-conversations.md, After you close it): the turn it runs stops there, a permission or a
      question it waits on is declined, and Agent Tower deletes it once its grace period is over. */
   const outlivesPage = (id) => backend.usesHost && !temporaries.is(String(id || ''));
-  const crowns = createSupervisorMarks({ log });
-  subs.push(crowns);
-  crowns.check();
+  const supervisorMarks = createSupervisorMarks({ log });
+  subs.push(supervisorMarks);
+  supervisorMarks.check();
   const plainTitle = (title) => marks.withoutMarks(title);
   const autoEdit = autoEditing.createAutoEdit({ memo: context.workspaceState });
   const interrupted = createInterrupted({ store: () => path.join(context.globalStorageUri.fsPath, 'interrupted-turns'), log });
@@ -2890,8 +2890,10 @@ function start(context, log, gate, channel, core) {
     const id = s && s.sessionId;
     const set = iconSetOf((id && (tabsDrawnAs.get(id) || backend.engineOf(id))) || 'opencode');
     if (!set) return undefined;
-    /* A reply nobody has read is marked in the tab's title (label), not on its icon. */
-    return set[dotOf(activity, planAsks.asks(s))];
+    /* A reply nobody has read is marked in the tab's title (label), not on its icon. A supervisor's tab has the
+       supervisor's icon of its state, the letter gold in a gold frame. */
+    const state = dotOf(activity, planAsks.asks(s));
+    return set[id && supervisorMarks.has(id) ? stewardOf(state) : state];
   };
   let link = null;
   const interruptedNotice = 'Closing or reloading the window stopped a turn that was running in this conversation. Send your message again to continue.';
@@ -2963,26 +2965,26 @@ function start(context, log, gate, channel, core) {
       return { label: DOWNLOAD_BUTTON, text: String((r && r.error) || '').replace(` ${DOWNLOAD_HINT}`, ''), run: () => fetcher.run() };
     },
     label: (s) => {
-      const t = marks.withMarks(s.title, { steward: crowns.has(s.sessionId), unseen: s.unseen || unreadMarks.has(s.sessionId), envelope: envelope.envelope(vscode) });
+      const t = marks.withMarks(s.title, { unseen: s.unseen || unreadMarks.has(s.sessionId), envelope: envelope.envelope(vscode) });
       return temporaries.is(s.sessionId) ? marks.withTemporary(t) : t;
     },
     /* As a restored tab is named (restoredTitleOf): a list or record read before the conversation's own title says
        New conversation, which is not put on the tab. */
     knownTitle: (id) => restoredTitleOf(id),
     titleOf: (id) => {
-      const t = tabTitle(restoredTitleOf(id));
+      /* Without the marks a title kept by an earlier build may carry, such as the crown it put after a supervisor's. */
+      const t = tabTitle(marks.withoutMarks(restoredTitleOf(id)));
       if (!t) return t;
-      const crowned = crowns.has(id) ? marks.withMarks(t, { steward: true }) : t;
-      return temporaries.is(id) ? marks.withTemporary(crowned) : crowned;
+      return temporaries.is(id) ? marks.withTemporary(t) : t;
     },
     iconFor,
     /* While no turn runs, a change to the conversation's plan brings no event of the conversation; the plan bar's
        summary of it does, so the tab follows that too. */
     onDidChangeLook: (fn, id) => {
-      const theme = envelope.onEnvelopeChange(vscode, fn), temp = temporaries.onDidChange(() => fn()), crown = crowns.onDidChange(() => fn());
+      const theme = envelope.onEnvelopeChange(vscode, fn), temp = temporaries.onDidChange(() => fn()), steward = supervisorMarks.onDidChange(() => fn());
       const plan = planBar.follow(id, () => fn());
       const unread = unreadMarks.onDidChange((e) => { if (!id || e.sessionId === id) fn(); });
-      return { dispose: () => { theme.dispose(); temp.dispose(); crown.dispose(); plan.dispose(); unread.dispose(); } };
+      return { dispose: () => { theme.dispose(); temp.dispose(); steward.dispose(); plan.dispose(); unread.dispose(); } };
     },
     log,
   });
@@ -4146,8 +4148,8 @@ function start(context, log, gate, channel, core) {
     otherWindows: () => windows.readAll(),
     /* A conversation whose tab or window closed during a turn runs on in the conversation host. */
     hosted: async () => hostStates('opencode'),
-    steward: (id) => crowns.has(id),
-    onPoll: () => crowns.check(),
+    steward: (id) => supervisorMarks.has(id),
+    onPoll: () => supervisorMarks.check(),
     open: (id, where, how) => openSession(id, where, { fromList: true, ...placeHow(how) }),
     firstPlace: () => (preferredLocation.get() === 'sidebar' ? 'sidebar' : 'tab'),
     /* This source's conversations are OpenCode's, whatever New Conversation would start: Agent Tower records a
@@ -4280,7 +4282,7 @@ function start(context, log, gate, channel, core) {
     supervise: { madeRequest: (id, kind, text, details) => superviseChecks.madeRequest(id, kind, text, details) },
     supervises: () => supervisesWith('opencode'),
     setModel: (id, args) => modelChanges.setModel(id, args),
-    steward: (id) => crowns.has(id),
+    steward: (id) => supervisorMarks.has(id),
     log,
   });
   subs.push(link, manager.onDidChange(() => link.changed()), plan.onDidChangeNotice(() => link.noticeChanged()),
@@ -4298,8 +4300,8 @@ function start(context, log, gate, channel, core) {
   subs.push(stewards, manager.onDidChange(() => stewards.opened()), hostChanged.event(() => stewards.opened()));
   supervisorsOf = (id) => stewards.supervisorsOf(id);
   subs.push(stewards.onDidChange(() => { for (const fn of [...supervisorsMoved]) { try { fn(); } catch (_) { /* the others still run */ } } }));
-  subs.push(stewards.onDidChange(() => crowns.check()),
-    crowns.onDidChange(() => {
+  subs.push(stewards.onDidChange(() => supervisorMarks.check()),
+    supervisorMarks.onDidChange(() => {
       link.changed(); sessionSource.changed(); stateChanged();
       if (engineSources && typeof engineSources.stewardsChanged === 'function') engineSources.stewardsChanged();
     }));
@@ -4388,7 +4390,7 @@ function start(context, log, gate, channel, core) {
     }
   };
   /* Also reads the supervisors' table, for a window whose session list never reads rows. */
-  const entryTimer = setInterval(() => { writeEntry(); crowns.check(); }, 30000);
+  const entryTimer = setInterval(() => { writeEntry(); supervisorMarks.check(); }, 30000);
   if (entryTimer.unref) entryTimer.unref();
   subs.push(manager.onDidChange(() => writeEntry()), vscode.window.tabGroups.onDidChangeTabs(() => writeEntry()),
     { dispose: () => { clearInterval(entryTimer); for (const p of publishers.values()) windowEntries.withdraw(p.dir, process.pid, ownDomain()); publishers.clear(); } });
@@ -4468,7 +4470,7 @@ function start(context, log, gate, channel, core) {
         supervise: { madeRequest: (id, kind, text, details) => superviseChecks.madeRequest(id, kind, text, details) },
         supervises: (engine) => supervisesWith(engine),
         prefill: (id, text, deadline) => prefill(id, text, deadline),
-        steward: (id) => crowns.has(id),
+        steward: (id) => supervisorMarks.has(id),
         setModel: (id, args) => modelChanges.setModel(id, args),
         records: titleRecords,
         /* Claude Code's plugin runs its hooks with a Python looked for where OpenCode's is, the Python downloaded for
@@ -4542,7 +4544,7 @@ function start(context, log, gate, channel, core) {
       send: (id, text) => manager.send(id, text), rename: (id, title) => renameConversation(id, title).then(() => true), snapshot: (id) => manager.snapshot(id), replyFile: (id) => replies.fileOf(id),
       modelFile: (id) => modelFiles.fileOf(id),
       stewardFile: (id) => stewards.fileOf(id), stewardsWatching: () => stewards.watching(),
-      supervisors: () => crowns.list(),
+      supervisors: () => supervisorMarks.list(),
       unwatched: { check: (at) => unwatched.check(at), file: (id) => unwatched.recordFile(id), timing: () => unwatched.timing() },
       temporary: (id) => { const t = temporaries.forId(id); return { supported: t.supported(), marked: temporaries.is(id), registered: t.registered(id) }; },
       told: () => told.slice(), sound: () => soundOn, links: () => links.list(), infoRows: (id) => infoRows(id), mcp: () => showMcp(), chats: () => chats.size,

@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * The crown on a supervisor's row in the session list, for the Codex and Claude Code sources of the chat pages
- * (chat/src/host/engine-source.js): a row the engine lists and one open here before the engine lists it both say
- * steward when deps.steward names them, and a change of crowns makes both sources list their rows again.
+ * A supervisor's row in the session list, which draws the supervisor's icon, for the Codex and Claude Code sources of
+ * the chat pages (chat/src/host/engine-source.js): a row the engine lists and one open here before the engine lists it
+ * both say steward when deps.steward names them, and a change of supervisors makes both sources list their rows again.
  */
 const path = require('path');
 
@@ -50,16 +50,16 @@ module.exports = async ({ eq, root, tmp }) => {
   try {
     const codex = registered.find((s) => s.id === 'codex');
     const claude = registered.find((s) => s.id === 'claude-code');
-    const crowns = async (source) => Object.fromEntries((await source.listSessions({ folders: ['/w'] })).sessions.map((s) => [s.sessionId, s.steward === true]));
-    eq(await crowns(codex), { [CODEX_LEAD]: true, [CODEX_PLAIN]: false, [CODEX_NEW]: true },
+    const stewards = async (source) => Object.fromEntries((await source.listSessions({ folders: ['/w'] })).sessions.map((s) => [s.sessionId, s.steward === true]));
+    eq(await stewards(codex), { [CODEX_LEAD]: true, [CODEX_PLAIN]: false, [CODEX_NEW]: true },
       'a Codex supervisor\'s row says steward, as does one open here before the engine lists it, and a row of no supervisor does not');
-    eq(await crowns(claude), { [CLAUDE_LEAD]: true, [CLAUDE_PLAIN]: false }, 'and so does a Claude Code supervisor\'s row');
+    eq(await stewards(claude), { [CLAUDE_LEAD]: true, [CLAUDE_PLAIN]: false }, 'and so does a Claude Code supervisor\'s row');
 
     const fired = [];
     codex.onDidChangeSessions(() => fired.push('codex'));
     claude.onDidChangeSessions(() => fired.push('claude-code'));
     all.stewardsChanged();
-    eq(fired.sort(), ['claude-code', 'codex'], 'a change of crowns has both sources list their rows again, so that the crown shows at once');
+    eq(fired.sort(), ['claude-code', 'codex'], 'a change of supervisors has both sources list their rows again, so that the supervisor\'s icon shows at once');
   } finally {
     all.dispose();
   }
