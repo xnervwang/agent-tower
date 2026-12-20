@@ -260,7 +260,9 @@
    * The row's words for run `calls` (the conversation's own calls), in parts. `opts.sub`, optional, holds the calls of
    * the subagents the run's calls started (a Claude Code page's, { id, name, state, outcome, at }),
    * which the Claude Code panel counts with the run's own, failed, stopped and running too, and whose call running last
-   * it names; what the run did (`words`) counts only the run's own calls.
+   * it names; what the run did (`words`) counts only the run's own calls. With `opts.says` false the row does not say
+   * what they did yet and has their count in its place, as the panel writes a fold that has not settled
+   * (media/focus-folds.js words).
    *   live    what the call running now does ("Running a command…", "Waiting for permission…"), "Thinking…" with none
    *           running while `opts.thinking` says the model thinks, or '';
    *   rest    after `live`, the number of calls and how many failed, once there is more than the one call running, and
@@ -300,7 +302,7 @@
       return { live: 'Thinking…', rest, words: null, lines: null, states, count, state: 'running', waiting: false, goesOn: false, collapse: `Collapse ${rest}`, text: `Thinking… ${rest}` };
     }
     const goesOn = opts.goOn instanceof Set && list.some((it) => kindOf(it) === 'command' && opts.goOn.has(String(it.id)));
-    const fw = foldWords(list, opts);
+    const fw = opts.says === false ? null : foldWords(list, opts);
     if (!fw) {
       const text = `${count}${statesText(' · ', false)}`;
       return { live: '', rest: '', words: null, lines: null, states, count, state, waiting: false, goesOn, collapse: `Collapse ${text}`, text };
@@ -364,10 +366,12 @@
    * row, folded or open (a Claude Code page's rows of the subagents that run, media/claude-focus-agents.js); place()
    * puts them there and takes out those no run names any more. `subCalls(key)`, optional, gives a run's subagent calls
    * as they are now, which the run's row counts with its own (lineWords `opts.sub`; a Claude Code page's, media/chat.js
-   * focusSubCalls). `words(calls, opts)`, optional, gives a run's row its words in lineWords' shape in place of
-   * lineWords' own, or null to keep those (a Codex page's, media/codex-timeline.js focusWords).
+   * focusSubCalls). `wordsOf(key, calls, opts)`, optional, gives a run's row its words in lineWords' shape in place of
+   * lineWords(calls, opts), or null for lineWords' (a page that folds its thinking with its calls, media/focus-folds.js
+   * words); `dot` false in them draws the row with no dot (`no-dot`). `stamp(key, box)`, optional, writes the run's one
+   * time line into `box`, a .meta first in its row, each time the row is drawn.
    */
-  function rows({ doc, entry, isOpen, toggle, post, declined, blocked, exitCode, thinking = () => false, goOn = () => null, refused = () => false, under = null, subCalls = null, words = null }) {
+  function rows({ doc, entry, isOpen, toggle, post, declined, blocked, exitCode, thinking = () => false, goOn = () => null, refused = () => false, under = null, subCalls = null, wordsOf = null, stamp = null }) {
     const byKey = new Map();
     const make = (tag, cls, text) => {
       const e = doc.createElement(tag);
@@ -388,7 +392,8 @@
       r.rest = make('span', 'focus-rest');
       r.chev = make('span', 'chev');
       r.chev.setAttribute('aria-hidden', 'true');
-      r.el.append(r.label, r.rest, r.chev);
+      r.stamp = typeof stamp === 'function' ? make('div', 'meta focus-stamp') : null;
+      r.el.append(...(r.stamp ? [r.stamp] : []), r.label, r.rest, r.chev);
       press(r.el, () => toggle(key));
       r.bg = make('div', 'focus-bg tl');
       r.bgNote = make('span', 'focus-bg-note');
@@ -444,12 +449,12 @@
     function paint(r) {
       const list = calls(r);
       const sub = typeof subCalls === 'function' ? subCalls(r.run) : null;
-      const opts = { declined, blocked, exitCode, thinking: thinking(r.run) === true, goOn: goOn(), sub };
-      const w = (typeof words === 'function' && words(list, opts)) || lineWords(list, opts);
+      const o = { declined, blocked, exitCode, thinking: thinking(r.run) === true, goOn: goOn(), sub };
+      const w = (typeof wordsOf === 'function' && wordsOf(r.run, list, o)) || lineWords(list, o);
       const open = isOpen(r.run);
       /* `has-subs` while the page puts rows of its own under the row (`under`). */
       const subs = typeof under === 'function' && (under(r.run) || []).length > 0;
-      const cls = `focus-line tl state-${w.state}${w.waiting ? ' waiting' : ''}${open ? ' open' : ''}${w.live ? ' live' : ''}${w.goesOn ? ' goes-on' : ''}${subs ? ' has-subs' : ''}`;
+      const cls = `focus-line tl state-${w.state}${w.waiting ? ' waiting' : ''}${open ? ' open' : ''}${w.live ? ' live' : ''}${w.goesOn ? ' goes-on' : ''}${subs ? ' has-subs' : ''}${w.dot === false ? ' no-dot' : ''}${r.stamp ? ' stamped' : ''}`;
       if (r.el.className !== cls) r.el.className = cls;
       const key = JSON.stringify([w.live, w.rest, w.words, w.lines, w.states, w.count]);
       if (r.key !== key) {
@@ -477,6 +482,7 @@
         r.rest.textContent = w.rest;
         r.rest.hidden = !w.rest;
       }
+      if (r.stamp) stamp(r.run, r.stamp);
       r.el.setAttribute('aria-expanded', open ? 'true' : 'false');
       r.end.setAttribute('aria-label', w.collapse);
       const endCls = `focus-end tl state-${w.state}`;

@@ -1004,16 +1004,17 @@
     return '';
   }
   /*
-   * A Focus view line's words on a Codex page, in the shape media/focus-view.js lineWords gives (rows() takes them in
-   * its place), as Codex's panel words its row of a turn's steps: while one of them runs, what it does (focusLive);
+   * A Focus view line's words on a Codex page, in the shape media/focus-view.js lineWords gives (rows() `wordsOf` takes
+   * them in its place), as Codex's panel words its row of a turn's steps: while one of them runs, what it does (focusLive);
    * while the model thinks between two of them, "Working"; once they are done, what they did, the first part
    * capitalised and the rest after commas in Codex's order ("Edited 2 files, read 5 files, ran 3 commands"), or
    * "Worked" when they did nothing it names; a run of one step, the step's own words (focusStep), as Codex's panel
    * draws a row left with one step as that step. No count of calls nor of failures follows, as none follows on Codex's
    * row. null for a call that waits for your answer, which keeps lineWords' words. `opts.goOn` the ids of the commands
-   * still running in the background, for the row's ring.
+   * still running in the background, for the row's ring. `key`, the run's key, as media/focus-view.js rows() `wordsOf`
+   * gives it, is not needed here.
    */
-  function focusWords(calls, opts = {}) {
+  function focusWords(key, calls, opts = {}) {
     const list = (Array.isArray(calls) ? calls : []).filter(Boolean);
     const running = list.filter((it) => it.state === 'running');
     if (running.some((it) => it.permissionItem)) return null;

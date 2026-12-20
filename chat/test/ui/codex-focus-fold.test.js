@@ -96,7 +96,7 @@ test("a line's words are Codex's: what was done, in Codex's order, files counted
   const lines = [...P.focusLines(items, hiddenOf(items)).values()];
   const words = (line) => {
     const calls = line.ids.map((id) => items.find((it) => it.id === id));
-    const w = typeof CT.focusWords === 'function' ? CT.focusWords(calls, {}) : null;
+    const w = typeof CT.focusWords === 'function' ? CT.focusWords(line.before, calls, {}) : null;
     return (w || FV.lineWords(calls)).text;
   };
   assert.equal(words(lines[0]), 'Read 3 files, searched files 2 times, ran 2 commands', 'the file read twice counted once');
@@ -108,28 +108,28 @@ test("while a step runs the line says what it does, and while the model thinks, 
   const done = { id: 'a', name: 'shell', state: 'done', at: 1, actions: [{ type: 'unknown' }] };
   const reading = { id: 'b', name: 'shell', state: 'running', at: 2, actions: [{ type: 'read', path: 'src/refunds.js', name: 'refunds.js' }] };
   const cmd = { id: 'c', name: 'shell', state: 'running', at: 3 };
-  assert.equal(CT.focusWords([done, reading]).text, 'Reading refunds.js');
-  assert.equal(CT.focusWords([done, cmd]).text, 'Running 2 commands');
-  assert.equal(CT.focusWords([cmd]).text, 'Running command');
-  assert.equal(CT.focusWords([done, { id: 'p', name: 'apply_patch', state: 'running', at: 4 }]).text, 'Editing files');
-  assert.equal(CT.focusWords([done, { id: 'w', name: 'websearch', state: 'running', at: 4 }]).text, 'Searching the web');
-  assert.equal(CT.focusWords([done], { thinking: true }).text, 'Working');
-  assert.equal(CT.focusWords([done, { ...done, id: 'a2' }]).text, 'Ran 2 commands');
-  assert.equal(CT.focusWords([{ id: 't', name: 'todowrite', state: 'done' }]).text, 'Worked', 'a run Codex\'s panel names nothing of says Worked');
-  assert.equal(CT.focusWords([{ ...cmd, permissionItem: 'q1' }]), null, 'a step waiting for your answer keeps the page\'s own words');
-  const w = CT.focusWords([done, { ...done, id: 'e', state: 'error' }]);
+  assert.equal(CT.focusWords('', [done, reading]).text, 'Reading refunds.js');
+  assert.equal(CT.focusWords('', [done, cmd]).text, 'Running 2 commands');
+  assert.equal(CT.focusWords('', [cmd]).text, 'Running command');
+  assert.equal(CT.focusWords('', [done, { id: 'p', name: 'apply_patch', state: 'running', at: 4 }]).text, 'Editing files');
+  assert.equal(CT.focusWords('', [done, { id: 'w', name: 'websearch', state: 'running', at: 4 }]).text, 'Searching the web');
+  assert.equal(CT.focusWords('', [done], { thinking: true }).text, 'Working');
+  assert.equal(CT.focusWords('', [done, { ...done, id: 'a2' }]).text, 'Ran 2 commands');
+  assert.equal(CT.focusWords('', [{ id: 't', name: 'todowrite', state: 'done' }]).text, 'Worked', 'a run Codex\'s panel names nothing of says Worked');
+  assert.equal(CT.focusWords('', [{ ...cmd, permissionItem: 'q1' }]), null, 'a step waiting for your answer keeps the page\'s own words');
+  const w = CT.focusWords('', [done, { ...done, id: 'e', state: 'error' }]);
   assert.deepEqual([w.text, w.states, w.state], ['Ran 2 commands', [], 'error'], 'no count of failures follows');
 });
 
 test("a run of one step is that step's own words, as Codex's panel draws a row left with one step", () => {
   const input = (command, actions) => JSON.stringify({ command: `/bin/bash -lc '${command}'`, commandActions: actions });
-  assert.equal(CT.focusWords([{ id: 'c', name: 'shell', state: 'done', input: input('npm test', [{ type: 'unknown', command: 'npm test' }]), actions: [{ type: 'unknown' }] }]).text, 'Ran npm test');
-  assert.equal(CT.focusWords([{ id: 'r', name: 'shell', state: 'done', actions: [{ type: 'read', path: 'src/refunds.js', name: 'refunds.js' }] }]).text, 'Read src/refunds.js');
-  assert.equal(CT.focusWords([{ id: 's', name: 'shell', state: 'done', actions: [{ type: 'search', query: 'total', path: 'src' }] }]).text, 'Searched for total in src');
-  assert.equal(CT.focusWords([{ id: 'l', name: 'shell', state: 'done', actions: [{ type: 'listFiles' }] }]).text, 'Listed files');
-  assert.equal(CT.focusWords([{ id: 'p', name: 'apply_patch', state: 'done', change: { path: 'src/import/csv.js' } }]).text, 'Edited csv.js');
-  assert.equal(CT.focusWords([{ id: 'w', name: 'websearch', state: 'done', input: '{"query":"RFC 4180"}' }]).text, 'Searched the web for RFC 4180');
-  assert.equal(CT.focusWords([{ id: 'x', name: 'shell', state: 'error', actions: [{ type: 'unknown' }] }]).text, 'Ran a command', 'one that failed keeps the count');
+  assert.equal(CT.focusWords('', [{ id: 'c', name: 'shell', state: 'done', input: input('npm test', [{ type: 'unknown', command: 'npm test' }]), actions: [{ type: 'unknown' }] }]).text, 'Ran npm test');
+  assert.equal(CT.focusWords('', [{ id: 'r', name: 'shell', state: 'done', actions: [{ type: 'read', path: 'src/refunds.js', name: 'refunds.js' }] }]).text, 'Read src/refunds.js');
+  assert.equal(CT.focusWords('', [{ id: 's', name: 'shell', state: 'done', actions: [{ type: 'search', query: 'total', path: 'src' }] }]).text, 'Searched for total in src');
+  assert.equal(CT.focusWords('', [{ id: 'l', name: 'shell', state: 'done', actions: [{ type: 'listFiles' }] }]).text, 'Listed files');
+  assert.equal(CT.focusWords('', [{ id: 'p', name: 'apply_patch', state: 'done', change: { path: 'src/import/csv.js' } }]).text, 'Edited csv.js');
+  assert.equal(CT.focusWords('', [{ id: 'w', name: 'websearch', state: 'done', input: '{"query":"RFC 4180"}' }]).text, 'Searched the web for RFC 4180');
+  assert.equal(CT.focusWords('', [{ id: 'x', name: 'shell', state: 'error', actions: [{ type: 'unknown' }] }]).text, 'Ran a command', 'one that failed keeps the count');
 });
 
 /* The log as the page draws it in Focus view, with rows() given the page's own words, and `open` the runs shown. */
@@ -140,7 +140,7 @@ function stand(items, open) {
   doc.body.append(log);
   const rows = {};
   for (const it of items) { rows[it.id] = { el: fakeEl('div'), item: it }; rows[it.id].el.className = `row-${it.id}`; log.append(rows[it.id].el); }
-  const lines = FV.rows({ doc, entry: (id) => rows[id] || null, isOpen: (key) => open.has(key), toggle() {}, post() {}, words: CT.focusWords });
+  const lines = FV.rows({ doc, entry: (id) => rows[id] || null, isOpen: (key) => open.has(key), toggle() {}, post() {}, wordsOf: CT.focusWords });
   return { log, lines };
 }
 
@@ -162,8 +162,10 @@ test('drawn, the line between the replies says Codex\'s words, folded, and opene
 });
 
 test('the page folds a Codex turn so and words its lines so', () => {
-  assert.match(PAGE, /if \(out && AGENT === 'Codex' && window\.CodexTimeline\) window\.CodexTimeline\.focusFold\(entries\.map\(\(e\) => e\.item\), out\);\n\s*focusOut = out;/);
-  assert.match(PAGE, /words: AGENT === 'Codex' && window\.CodexTimeline \? window\.CodexTimeline\.focusWords : null,/);
+  assert.match(PAGE, /if \(out && AGENT === 'Codex' && window\.CodexTimeline\) window\.CodexTimeline\.focusFold\(items, out\);\n\s*focusOut = out;/);
+  assert.match(PAGE, /const CX_WORDS = AGENT === 'Codex' && window\.CodexTimeline \? window\.CodexTimeline\.focusWords : null;/);
+  assert.match(PAGE, /wordsOf: FF \? [^\n]* : CX_WORDS,/, 'a Codex page gives its lines Codex\'s words (media/focus-view.js rows() wordsOf)');
+  assert.match(PAGE, /const FOLD_PAGES = new Set\(\[\]\);/, 'not the Claude Code panel\'s folds (media/focus-folds.js), whose thought-only folds and stamped rows Codex\'s panel does not have');
 });
 
 test('a thought with no call in its run stays in view', () => {

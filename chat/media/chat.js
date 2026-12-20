@@ -37,7 +37,8 @@
  *               dropFiles { paths }, loadEarlier, compact, meterInfo, contextUsage, setIdeContext { on }, implementPlan
  *               { plan }, savePlan { text }, branch { itemId }, showPlan { item }, planNotesKept { requestId, notes },
  *               openPasted { text }, viewsKept { views }, slowKey { kind, ms, rows }, keyTimes { id, on, slowMs, total, size,
- *               count, median, p95, slow, slowest }.
+ *               count, median, p95, slow, slowest }, focusFoldToggled { event, expanded, tool_call_count, hidden_step_count,
+ *               error_count }.
  *
  * With each message the page sends the editor's selection, or else the file open in the editor (the composer settings
  * say which), shown lit on the pill under the box; the pill's × leaves it out of this message, and a click on a selection
@@ -11808,6 +11809,13 @@
   /* The runs' lines as placeFocusLines last worked them out, by key (P.focusLines). */
   let focusLinesNow = new Map();
   const FV = window.FocusView || null;
+  /* The pages whose Focus view folds a turn's thinking with its calls, as the Claude Code panel does: one row for every
+     step between two rows it keeps, named and timed once for them all (media/focus-folds.js). The others fold the
+     runs of calls alone, a thought with words in a row of its own. */
+  const FOLD_PAGES = new Set([]);
+  const FF = FOLD_PAGES.has(AGENT) && window.FocusFolds ? window.FocusFolds : null;
+  /* On a Codex page Focus view's lines say what their calls did as Codex's panel does (codex-timeline.js focusWords). */
+  const CX_WORDS = AGENT === 'Codex' && window.CodexTimeline ? window.CodexTimeline.focusWords : null;
   /* On a Claude Code page, the rows of the subagents that run, which go under the runs' rows (paintFocusAgents): a
      subagent's words say what it is at in short, as the panel's row does, and its time counts on from the host's
      clock. */
@@ -11817,6 +11825,7 @@
     doc: document, entry: (id) => nodes.get(id), isOpen: (key) => focusOpen.has(key),
     toggle: (key) => {
       if (focusOpen.has(key)) focusOpen.delete(key); else focusOpen.add(key);
+      if (FF) foldToggled(key);
       renderSide();
       paintFocus();
     },
@@ -11828,17 +11837,50 @@
     /* The turn in progress thinks on the line of its last run. */
     thinking: (key) => { const turn = focusThinkingTurn(); return turn != null && focusLastRun.get(turn) === key; },
     goOn: () => focusGoOn(),
-    /* A Codex page's line says what its calls did as Codex's panel does (codex-timeline.js focusWords). */
-    words: AGENT === 'Codex' && window.CodexTimeline ? window.CodexTimeline.focusWords : null,
     refused: () => bgRefused(),
     under: focusAgents ? (key) => focusAgents.under(key) : null,
     /* On a Claude Code page a run's line counts the calls of the subagents its calls started too, as they are now
        (P.focusSubCalls), as the panel counts them on its folded row. */
-    subCalls: AGENT === 'Claude Code' ? (key) => {
-      const line = focusLinesNow.get(key);
-      return line ? P.focusSubCalls(line.rows.map((id) => { const e = nodes.get(id); return e && e.item; }), line.until) : null;
-    } : null,
+    subCalls: AGENT === 'Claude Code' ? (key) => focusSubOf(key) : null,
+    /* Where folds take the thinking in (FF), a fold's row has the fold's words and its one time line. */
+    wordsOf: FF ? (key, calls, o) => { const line = focusLinesNow.get(key); return line ? FF.words(calls, line, o) : null; } : CX_WORDS,
+    stamp: FF ? (key, box) => paintFoldStamp(box, focusLinesNow.get(key)) : null,
   }) : { place() {}, paint() {}, paintAll() {}, answer() {}, clear() {} };
+  /* The calls of the subagents that run `key`'s calls started, as they are now (P.focusSubCalls), or null. */
+  function focusSubOf(key) {
+    const line = focusLinesNow.get(key);
+    return line ? P.focusSubCalls(line.rows.map((id) => { const e = nodes.get(id); return e && e.item; }), line.until) : null;
+  }
+  /* How long thought `it` thought, as its row writes it (paintThought): the time the agent gives, else, for a row this
+     page saw while it ran, its start to the next row; null when not known. */
+  function foldThoughtMs(it) {
+    if (typeof it.durationMs === 'number') return it.durationMs;
+    const e = nodes.get(it.id);
+    return e && e.thoughtLive && e.thoughtEnd != null && typeof it.at === 'number' ? e.thoughtEnd - it.at : null;
+  }
+  /* A fold's one time line, in `box`, the .meta its row starts with (FF.stampOf): the time its first step started and,
+     while it runs, the delay after your message, as a step still running has them, else the span to the end of its last
+     step; then the figures of its newest step that has them, without the parts a setting turns off, as a call's row
+     writes them. Written again only where it changed. */
+  function paintFoldStamp(box, line) {
+    const s = line ? FF.stampOf(line, (id) => { const e = nodes.get(id); return e && e.item; }, line.progress === 'live') : null;
+    if (box.hidden !== !s) box.hidden = !s;
+    if (!s) return;
+    let time = box.querySelector(':scope > .time');
+    if (!time) { time = el('span', 'time'); box.prepend(time); }
+    stampIn(time, { at: s.at, turn: line.turn }, s.end != null ? `${stamp(s.at)}→${clock(s.end)}` : '');
+    let figs = box.querySelector(':scope > .call-figures');
+    if (!figs) { figs = el('span', 'call-figures'); box.append(figs); }
+    const text = s.item ? String((s.item.kind === 'tool' ? s.item.callFigures : s.item.rowModel) || '') : '';
+    const key = `${text}\n${partsOff().join(' ')}`;
+    if (figs.dataset.key !== key) { figs.dataset.key = key; P.figuresInto(figs, { text, durationMs: 0 }, partsOff()); }
+    figs.hidden = !text;
+  }
+  /* A click on a fold's row, opening it or folding it, logged as the Claude Code panel records it (FF.toggled). */
+  function foldToggled(key) {
+    const line = focusLinesNow.get(key);
+    if (line) api.postMessage({ type: 'focusFoldToggled', ...FF.toggled(line, focusOpen.has(key), focusSubOf(key) || []) });
+  }
   /* The turn whose model thinks now between its calls, for Focus view's "Thinking…": the turn in progress while its last
      row is a thought, or while Claude Code estimates the tokens of one it does not show; null for none. */
   function focusThinkingTurn() {
@@ -11872,7 +11914,7 @@
      thought, which Focus view always hides, has it from its first drawing on. */
   function markFocusOut(e) {
     if (!focusMarked || !e.item) return;
-    const hides = e.item.kind === 'tool' || (e.item.kind === 'reasoning' && !P.thoughtSaid(e.item)) || (!!focusOut && focusOut.has(e.item.id));
+    const hides = e.item.kind === 'tool' || (e.item.kind === 'reasoning' && (!!FF || !P.thoughtSaid(e.item))) || (!!focusOut && focusOut.has(e.item.id));
     const out = hides && !focusOpen.has(focusRunKey(e));
     if (out !== e.el.classList.contains('focus-out')) e.el.classList.toggle('focus-out', out);
   }
@@ -11948,9 +11990,10 @@
        line of the main conversation's calls, and none of the subagent's rows folded into one. */
     const focusing = view.focus && (subView === 'all' || subView === 'main');
     if (view.focus || focusMarked) {
-      const out = focusing ? P.focusHidden(entries.map((e) => e.item)) : null;
+      const items = focusing ? entries.map((e) => e.item) : null;
+      const out = focusing ? (FF ? FF.folded(items, P.focusHidden(items)) : P.focusHidden(items)) : null;
       /* A Codex page folds the turn's work as Codex's panel groups it (codex-timeline.js focusFold). */
-      if (out && AGENT === 'Codex' && window.CodexTimeline) window.CodexTimeline.focusFold(entries.map((e) => e.item), out);
+      if (out && AGENT === 'Codex' && window.CodexTimeline) window.CodexTimeline.focusFold(items, out);
       focusOut = out;
       placeFocusLines(out);
       for (const e of entries) if (e.item) e.el.classList.toggle('focus-out', !!out && out.has(e.item.id) && !focusOpen.has(focusRunOf.get(e.item.id)));
@@ -11967,7 +12010,8 @@
      there runs. A click on it shows that run's rows under it, ended by a Collapse row, and another folds them again;
      the runs opened so far are forgotten when Focus view goes off. */
   function placeFocusLines(out) {
-    const lines = out ? P.focusLines(ordered.map((e) => e.item), out) : new Map();
+    const items = out ? ordered.map((e) => e.item) : null;
+    const lines = !out ? new Map() : FF ? FF.lines(items, out, { busy: !!head && head.status !== 'idle', thoughtMs: foldThoughtMs }) : P.focusLines(items, out);
     focusLinesNow = lines;
     if (!out) focusOpen.clear();
     focusRuns(lines);
