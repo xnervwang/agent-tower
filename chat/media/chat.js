@@ -18967,11 +18967,7 @@
     /* A log following its end that the browser moved down, keeping a row in place as the rows at the end changed (the
        working line hidden as a request came in, say), still follows it: only a scroll up leaves the end. */
     if (stick && endTop >= 0 && log.scrollTop > endTop) { scheduleEnd(); return; }
-    /* Nor does a move up of less than the end's 40px from where scrollEnd put it: the browser holding the log to its end
-       as a row that left sight is skipped a little shorter than it was drawn (content-visibility: auto, chat.css), while
-       a row under it that grew since (a reply drawn, the box of a running command's output shown) puts the end further
-       away than that until scheduleEnd's frame. */
-    if (!observed || `${log.clientWidth}x${log.clientHeight}` === seenSize) stick = atBottom() || (stick && endTop >= 0 && endTop - log.scrollTop < 40);
+    if (!observed || `${log.clientWidth}x${log.clientHeight}` === seenSize) stick = atBottom();
     /* At the top of the log the browser keeps no row in place as a slice goes in above it, so it would show each new
        slice in turn: the rest go in at once and the log stays at the first message, as with the top button. A row held
        after earlier turns came in keeps its place by itself (holdRow). */
