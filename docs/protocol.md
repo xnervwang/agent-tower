@@ -289,7 +289,7 @@ Only `protocol` and `id` are required. A missing member, or one that throws when
 | --- | --- |
 | Authority | This section. `src/workplan.js` is the core's reading of it, and a source reading its own plans keeps to the same states, the same `waitingOn` values and the same limits (the ones below, and Plan file under Timing and limits) |
 | Shape | The contract at the top of `src/workplan.js` |
-| `format` | Plan format version, `1`; absent means 1. A higher one is drawn as far as format 1 goes, with a row saying the plan is newer |
+| `format` | Plan format version, `1`; absent means 1. A higher one is drawn as far as format 1 goes, with a row saying the plan is newer. The agents' work plan plugins write `1` into a plan `plan-row.py` starts. `plan-row.py` writes nothing to a plan or a closed-rows file (below) of a higher format: it prints one line saying a newer version wrote it and exits with 1 |
 | Row states | `discussing`, `todo`, `doing`, `waiting`, `parked`, `done`, `dropped` (see the table in `shared/plugin/skills/maintain/SKILL.md`); a row with no `state` reads as `todo` |
 | Unknown state | Drawn with its name and "this version of Agent Tower does not know this state"; left out of every state's count, and the conversation's row in the Conversations view says how many of its rows have one |
 | `waitingOn` | `user` (a question for the user, see `questions` under The summary), `build`, `someone`, `session` (another conversation), `other` (see "Who a held-up row waits on" in `shared/plugin/skills/maintain/SKILL.md`) |
