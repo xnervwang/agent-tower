@@ -315,8 +315,8 @@ function create(deps) {
     if (!yes) {
       /* A Claude Code supervisor asks with the script, whichever kind; the others with a tool. */
       const what = req.via === 'command' || !TOOL_OF[kind] ? (FLAGS[action] ? `${SCRIPT} ${FLAGS[action]}` : SCRIPT) : TOOL_OF[kind];
-      /* A command is read back from its words (the chat extension's shell-calls.js), and the usual reason one is not
-         found is a form it cannot read. */
+      /* A command is recognised from its text (the chat extension's shell-calls.js); when one is not found, the usual
+         reason is a form that file cannot parse. */
       const tail = req.via === 'command'
         ? `no command it ran was recognized as that ${SCRIPT} call: one whose script path is a variable, or that runs the script `
           + 'behind a wrapper it does not know, is not recognized, so run the script by its full path'
