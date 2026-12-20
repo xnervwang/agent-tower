@@ -1273,7 +1273,7 @@ button.cl-skill-state:hover:not(:disabled) {
   color: var(--muted);
 }
 
-/* /rewind's list (claude-extras.js drawRewind): a narrower box of rows, each message on up to two lines with how long
+/* /rewind's list (rewind-list.js draw): a narrower box of rows, each message on up to two lines with how long
    ago it was sent at the right; the current row and the one under the pointer on the list's hover fill (the text colour
    at 10%), and a row reached with the keyboard framed. Each row reaches 8px into the box's padding at either side, at
    least 28px high, the time a step smaller than the message. */

@@ -31,10 +31,10 @@
  */
 (function (root, factory) {
   const node = typeof module === 'object' && module.exports;
-  const api = factory(node ? require('./claude-signs.js') : root.ClaudeSigns);
+  const api = factory(node ? require('./claude-signs.js') : root.ClaudeSigns, node ? require('./rewind-list.js') : root.RewindList);
   if (node) module.exports = api;
   else root.ClaudeExtras = api;
-}(typeof self !== 'undefined' ? self : this, (Signs) => {
+}(typeof self !== 'undefined' ? self : this, (Signs, Rewind) => {
   /* The keys that start a new line (enter-keys.js), looked up on each key, whichever of the two files the page loads
      first. */
   const enterKeys = () => (typeof module === 'object' && module.exports ? require('./enter-keys.js') : (typeof self !== 'undefined' && self.EnterKeys) || null);
@@ -69,14 +69,9 @@
     if (h < 24) return `${h}h ${m % 60}m`;
     return `${Math.floor(h / 24)}d ${h % 24}h`;
   }
-  /* How long ago, as the panel's list of messages to rewind to says it: just now, 30m ago, 2h ago, 3d ago. */
-  function agoText(ms) {
-    const m = Math.floor(Math.max(0, Number(ms) || 0) / 60000);
-    if (m < 1) return 'just now';
-    if (m < 60) return `${m}m ago`;
-    const h = Math.floor(m / 60);
-    return h < 24 ? `${h}h ago` : `${Math.floor(h / 24)}d ago`;
-  }
+  /* How long ago, as the panel's list of messages to rewind to says it: just now, 30m ago, 2h ago, 3d ago
+     (rewind-list.js). */
+  const { agoText } = Rewind;
   /* A count of tokens: 950, 22k, 1.2M. */
   function tokensText(n) {
     if (n >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
@@ -1761,16 +1756,9 @@
    * openTasks() the map of the session's background work (/tasks), openModels(page) the model menu, at its efforts with
    * page 'effort' (/model, /effort), and openContext() the box of what fills the context window (/context).
    */
-  /* The messages /rewind lists, the last of which Edit prompt and retry takes ({ id, text, at, wakeup, origin, sender,
-     sending, hidden }, chat.js), as the Claude Code panel picks them: messages typed into the conversation that
-     have words, including those a supervisor or Agent Tower passed on, whose records the panel takes for typed ones;
-     not a scheduled prompt, what another conversation or a subagent sent (its report and a task's end notice
-     among them), a message not sent yet or one taken back. */
-  const NOT_TYPED = new Set(['peer', 'subagent-message', 'subagent-report', 'task-notification']);
-  function typedMessages(list) {
-    return (Array.isArray(list) ? list : []).filter((m) => m && m.wakeup !== true && !NOT_TYPED.has(m.origin) && m.sender !== 'subagent'
-      && m.sending !== true && m.hidden !== true && String(m.text || '').trim());
-  }
+  /* The messages /rewind lists, the last of which Edit prompt and retry takes, as the Claude Code panel picks them
+     (rewind-list.js typedMessages). */
+  const { typedMessages } = Rewind;
 
   function create(deps) {
     const { el, icon, api } = deps;
@@ -2656,52 +2644,13 @@
 
     /* ---------- Rewind to before… ---------- */
 
-    /* /rewind's list, as in the Claude Code panel's new look: your messages (typedMessages()), newest first, each on up
-       to two lines with how long ago it was sent; picking one goes back to before it. */
+    /* /rewind's list, as in the Claude Code panel's new look (rewind-list.js draw): your messages (typedMessages()),
+       newest first, each on up to two lines with how long ago it was sent, the latest current and the focus on the
+       dialog; picking one closes the dialog and goes back to before it. */
     function drawRewind() {
       const list = typedMessages(typeof deps.userMessages === 'function' ? deps.userMessages() : []);
-      if (!list.length) { dialog.content.replaceChildren(el('p', 'cl-dialog-message', 'No messages to rewind to yet')); return; }
-      const ul = el('div', 'cl-rewind-list');
-      ul.setAttribute('role', 'listbox');
-      ul.setAttribute('aria-label', 'Messages');
-      for (const m of list.slice().reverse()) {
-        const row = button('cl-rewind-row', null, () => { closeDialog(); if (typeof deps.rewindTo === 'function') deps.rewindTo(m.id); });
-        row.setAttribute('role', 'option');
-        row.dataset.itemId = m.id;
-        row.append(el('span', 'cl-rewind-text', String(m.text || '').trim()), el('span', 'cl-rewind-ago', agoText(at() - Number(m.at || 0))));
-        ul.append(row);
-      }
-      ul.addEventListener('keydown', (e) => {
-        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-        e.preventDefault();
-        const rows = [...ul.querySelectorAll('.cl-rewind-row')];
-        const i = rows.indexOf(document.activeElement);
-        const next = rows[Math.max(0, Math.min(rows.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
-        if (next) next.focus();
-      });
-      dialog.content.replaceChildren(ul);
-      /* The latest message is the current one, on the list's hover fill, while the focus stays on the dialog as the
-         panel's new look keeps it there: the arrows move the current one, Enter picks it, the pointer makes the one
-         under it current. */
-      const rows = [...ul.querySelectorAll('.cl-rewind-row')];
-      let now = 0;
-      const mark = (i) => {
-        now = Math.max(0, Math.min(rows.length - 1, i));
-        rows.forEach((r, j) => r.classList.toggle('cl-current', j === now));
-        ul.setAttribute('aria-activedescendant', rows[now].id);
-        if (typeof rows[now].scrollIntoView === 'function') rows[now].scrollIntoView({ block: 'nearest' });
-      };
-      rows.forEach((r, j) => {
-        r.id = `cl-rewind-${dialog.seq}-${j}`;
-        r.addEventListener('mousemove', () => { if (now !== j) mark(j); });
-      });
-      mark(0);
-      const box = dialog.box;
-      box.addEventListener('keydown', (e) => {
-        if (e.target !== box || !box.contains(ul)) return;
-        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); mark(now + (e.key === 'ArrowDown' ? 1 : -1)); }
-        else if (e.key === 'Enter') { e.preventDefault(); rows[now].click(); }
-      });
+      Rewind.draw({ el, content: dialog.content, box: dialog.box, list, time: at(), ids: `cl-rewind-${dialog.seq}`,
+        pick: (id) => { closeDialog(); if (typeof deps.rewindTo === 'function') deps.rewindTo(id); } });
     }
     /* ---------- the dialogs' changes: each goes to the host and comes back under its number ---------- */
 
