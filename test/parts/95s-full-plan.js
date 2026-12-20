@@ -152,13 +152,13 @@ function commandLine({ eq, tmp, root }) {
   const dir = tmp('full-plan-cli');
   const tool = path.join(root, 'test', 'vscode', 'full-plan.js');
   const machines = path.join(dir, 'machines.json');
-  fs.writeFileSync(machines, JSON.stringify({ linux: { classes: [{ name: 'ec2', slots: 3, overhead: 150, cannot: ['chat'] }, { name: 'pool', slots: 8, speed: 1.1, overhead: 90, cannot: ['corpus', 'core', 'look'] }] } }));
+  fs.writeFileSync(machines, JSON.stringify({ linux: { classes: [{ name: 'big', slots: 3, overhead: 120, cannot: ['chat'] }, { name: 'pool', slots: 8, speed: 1.5, overhead: 60, cannot: ['corpus', 'core', 'look'] }] } }));
   const planFile = path.join(dir, 'plan.json');
   const r = cp.spawnSync(process.execPath, [tool, '--os', 'linux', '--machines', machines, '--release', '--out', planFile, '--text'], { encoding: 'utf8', timeout: 120000 });
   eq([r.status, /^plan of a whole run on linux: \d+ segments; limits 30 min, corpus 25 min, 19 steps; for a release; core window test: none, and a look run$/m.test(r.stdout),
     /^queue: ends at [\d.]+ min on /m.test(r.stdout), fs.existsSync(planFile)], [0, true, true, true], 'full-plan.js writes the plan with --out and prints a summary with --text');
   const p = JSON.parse(fs.readFileSync(planFile, 'utf8'));
-  eq([p.kind, p.segments.filter((s) => s.kind === 'corpus').every((s) => s.classes.join() === 'ec2'), p.segments.filter((s) => s.kind === 'chat').every((s) => s.classes.join() === 'pool')],
+  eq([p.kind, p.segments.filter((s) => s.kind === 'corpus').every((s) => s.classes.join() === 'big'), p.segments.filter((s) => s.kind === 'chat').every((s) => s.classes.join() === 'pool')],
     ['agent-tower-full-plan', true, true], 'the classes of machine come from the configuration given for the system');
   const bad = cp.spawnSync(process.execPath, [tool, '--os', 'linux', '--frobnicate'], { encoding: 'utf8', timeout: 60000 });
   eq([bad.status, /^test\/vscode\/full-plan\.js: no option "--frobnicate"/.test(bad.stderr)], [2, true], 'an option it does not know is said in one line, with exit status 2');
