@@ -38,7 +38,7 @@ Most of Agent Tower is in English; the following parts are also available in Chi
 
 ## What depends on the agent's extension
 
-Agent Tower's own Claude Code, Codex, and OpenCode conversations support all the features below. If another extension lists a conversation in Agent Tower through the [protocol](protocol.md), you get only the features that extension provides.
+Agent Tower's own Claude Code, Codex, and OpenCode conversations support all the features below. You can't rename or delete an [Antigravity](antigravity.md#limits) conversation. If another extension lists a conversation in Agent Tower through the [protocol](protocol.md), you get only the features that extension provides.
 
 - In the **Conversations** sidebar: **New in sidebar** to start a conversation in the **Agent Tower Chat** view, [temporary conversations](temporary-conversations.md), renaming and deleting conversations, account and usage information, and the agent's own menu items.
 - In the **Work plan** view and the **Conversations** panel: the pen on a plan row, the [brief](conversations-panel.md#see-where-a-conversation-stands), and a supervisor's suggested answers.
@@ -61,7 +61,7 @@ Agent Tower lists work the agent itself keeps running in the background on every
 
 ## Marks drawn as text
 
-- VS Code draws the marks in chat tab titles and in the Conversations panel as plain text: the envelope (📩), crown (👑) and hourglass (⏳). They need an emoji font. macOS and Windows have one, and so does Ubuntu Desktop. If VS Code runs on Linux without one, as on a server image, these marks show as boxes until you install an emoji font such as the `fonts-noto-color-emoji` package.
+- VS Code draws the marks in chat tab titles and in the Conversations panel as plain text: the envelope (📩) and hourglass (⏳). They need an emoji font. macOS and Windows have one, and so does Ubuntu Desktop. If VS Code runs on Linux without one, as on a server image, these marks show as boxes until you install an emoji font such as the `fonts-noto-color-emoji` package.
 - The Supervisor panel, the Agent map and the Conversations sidebar draw these marks without a font.
 
 ## VS Code versions
@@ -75,6 +75,7 @@ Agent Tower requires VS Code 1.96 or later. VS Code has the [request limit](requ
 - Over Remote-SSH, OpenCode and its provider credentials are on the remote machine: [OpenCode](opencode.md#limits).
 - In a remote window, the times in a row's details use the remote machine's time zone: [Conversations sidebar](conversations.md#limits).
 - Agent Tower shows no plan for a plan file over 8 MB: [Work plan](work-plan.md#limits).
+- What a conversation deleted outside Agent Tower registered stays on disk, and the delete confirmation lists no scratch folder for another extension's conversation: [Resources](resources.md#limits).
 - Notifications appear only in a focused VS Code window, and there are no system notifications: [Notifications and the status bar](notifications.md#which-window-shows-a-notification).
 - OpenCode 1 conversations lack the work plan, messages, supervising and several other features: [OpenCode](opencode.md#opencode-versions).
 - A conversation Agent Tower reads back from OpenCode shows fewer details: [OpenCode](opencode.md#reopening-an-opencode-conversation).
@@ -82,4 +83,5 @@ Agent Tower requires VS Code 1.96 or later. VS Code has the [request limit](requ
 - A Codex or OpenCode supervisor's tools need Python 3.7 or later: [Supervisor panel](supervisor.md#limits).
 - With every VS Code window closed, a conversation cannot rename itself: [Supervisor panel](supervisor.md#limits).
 - Signing in to Codex with GitHub Copilot works only in the Codex extension's own panel: [Codex](codex.md#limits).
+- Antigravity conversations cannot be renamed, deleted or rewound, and the list shows only the conversations Antigravity CLI keeps: [Antigravity](antigravity.md#limits).
 - Claude Code's and Codex's own limits: [Claude Code](claude.md), [Codex](codex.md).

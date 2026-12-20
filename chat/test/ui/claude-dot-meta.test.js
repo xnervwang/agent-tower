@@ -16,8 +16,9 @@ const fs = require('fs');
 const path = require('path');
 const DM = require('../../media/claude-dot-meta.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
-const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+const CSS = chatText.style();
 
 /* A window with `agent`'s page, CSS with or without anchor-scope support, and observers that record what they are
    given. */
@@ -26,7 +27,7 @@ function windowOf({ agent = 'Claude Code', scope = false, observers = true, log 
   class RO { constructor(cb) { this.cb = cb; this.seen = []; made.sizes.push(this); } observe(e) { this.seen.push(e); } disconnect() { this.off = true; } }
   class MO { constructor(cb) { this.cb = cb; made.adds.push(this); } observe(target, opts) { this.target = target; this.opts = opts; } disconnect() { this.off = true; } }
   const win = {
-    document: { body: { dataset: { agent } }, getElementById: (id) => (id === 'log' ? log : null) },
+    document: { body: { dataset: { agent, look: agent === 'Codex' ? 'codex' : 'panel' } }, getElementById: (id) => (id === 'log' ? log : null) },
     CSS: { supports: (q) => scope && q === 'anchor-scope: all' },
   };
   if (observers) { win.ResizeObserver = RO; win.MutationObserver = MO; }

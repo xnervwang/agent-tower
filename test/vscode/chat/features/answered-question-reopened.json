@@ -1,0 +1,13 @@
+{
+  "id": "answered-question-reopened",
+  "what": "A question answered in the page keeps its answer picked when its tab is closed and the conversation is opened again from Agent Tower",
+  "steps": [
+    "shared-page"
+  ],
+  "looks": [
+    "pt08-question-reopened"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

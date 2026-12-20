@@ -19,10 +19,11 @@ const L = require('../../media/claude-line-cut.js');
 const F = require('../../media/claude-diff-fold.js');
 const pageFiles = require('../../src/ui/page-files');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const P = 'body:not([data-agent="Codex"])';
-const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
+const HC = 'body.vscode-high-contrast[data-look="panel"]';
 const ROW = `${P} .tool-diff.cc-row`;
 
 /* The panel's edit of one line 125 characters long, with the line across 126, and its rows' characters a row in a box
@@ -293,7 +294,7 @@ test('the words of a cut and Open diff are the panel\'s, and the row\'s own Open
 });
 
 test('the page cuts and dresses a call row\'s lines and gives its box what Open diff does, and loads the files in order', () => {
-  const src = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+  const src = chatText.script();
   const fn = src.slice(src.indexOf('  function drawChange('), src.indexOf('  function changeLabel('));
   assert.match(fn, /if \(kept\) \{ painter = DF\.painterOf\(kept, painter, change\.rows\); change = kept\.change;[^\n]*\}\n(?:\s*\/\*[^\n]*\*\/\n)?\s*if \(kept && DF\.dressOf\) painter = DF\.dressOf\(kept, painter\);\n(?:\s*\/\*[^\n]*\*\/\n\s*const capped = [^\n]*\n\s*if \(capped\) [^\n]*\n)?(?:\s*\/\*[^\n]*\*\/\n\s*if \(!kept [^\n]*\n\s*painter = DF\.cardDressOf\([^\n]*\n\s*else if \(capped\) [^\n]*\n)?\s*const rows = \[\];/, 'dressed after it is folded, before its lines are drawn');
   assert.match(src, /entry\.diffBox = el\('div', 'tool-diff'\);\n(?:\s*\/\*[^\n]*\*\/\n)?\s*if \(DF\) DF\.opens\(entry\.diffBox, \(\) => \(!entry\.diffAct\.hidden \? \{ label: entry\.diffAct\.getAttribute\('aria-label'\), run: \(\) => entry\.diffAct\.click\(\) \} : null\)\);/,

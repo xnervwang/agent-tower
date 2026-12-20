@@ -31,7 +31,8 @@
  *                   deliverAnswer as any answer does, even where tools run without asking; only a message from another
  *                   conversation is held there.
  *                   listConversations() and listAllConversations() give a supervisor `steward: true` (`deps.steward`,
- *                   src/host/supervisor-marks.js), which Agent Tower draws as a crown; for a conversation another
+ *                   src/host/supervisor-marks.js), whose rows Agent Tower draws with the supervisor's gold letter
+ *                   icon (rowIcons, src/host/logo.js STEWARD_STATES); for a conversation another
  *                   window reported, this window's reading of the table decides
  *   models          listed with 'setModel' when `deps.setModel` is given: at the user's request, a supervisor changes
  *                   the model or effort a conversation uses from its next message (src/host/set-model.js)
@@ -43,8 +44,8 @@
 const path = require('path');
 const vscode = require('vscode');
 const brand = require('../brand');
-const { isMessage } = require('../shared/message-line');
-const { withoutMarks } = require('../shared/title-marks');
+const { isMessage } = require('../../../src/message-line');
+const { withoutMarks } = require('../../../src/title-marks');
 const ownId = require('./source-id');
 const { reasonOf } = require('../../../src/wait-reason');
 const { outcomeOf } = require('../../../src/delivery-receipt');
@@ -108,7 +109,7 @@ function sessionOfUri(uri) {
  */
 const NO_TITLE = 'New conversation';
 /* A tab's title as Claude Code's panel shortens its own: over 25 characters, the first 24 and an ellipsis. The marks
-   (src/shared/title-marks.js) go around what is left. */
+   (../src/title-marks.js) go around what is left. */
 const TAB_TITLE_MAX = 25;
 const tabTitle = (title) => {
   const t = String(title == null ? '' : title);
@@ -151,6 +152,7 @@ function toConversation(s, steward = false) {
   /* As engine-source.js toConversation gives it. */
   if (s.quietAt > 0) out.quietAt = s.quietAt;
   if (s.lastTurnByUser === false) out.lastTurnByUser = false;
+  if (s.lastTurnBySupervisor === true) out.lastTurnBySupervisor = true;
   if (steward) out.steward = true;
   if (out.activity === 'waiting') {
     out.waitingFor = reasonOf(s.waitingFor) || { kind: 'permission' };
@@ -200,6 +202,8 @@ function emitter() {
  *   brief()            optional: whether the conversations keep a brief in their plans now
  *   planNotice()       optional: null or the row Agent Tower shows above the plan (a missing Python, say)
  *   logo()             { light, dark } Uris, or null
+ *   rowIcons()         optional: { stopped, working, waiting, background } of { light, dark } Uris, the session list's
+ *                      row icons, or null
  *   reveal(sessionId)  Promise<boolean>: bring its tab, or the sidebar showing it, in this window to the front, also a
  *                      chat tab that has no page of it yet
  *   openHere(sessionId, how)  Promise<boolean>: open it in this window; with `how` { background } its tab behind the one
@@ -341,7 +345,7 @@ function createAgentTowerSource(deps) {
   const outlives = (id) => { try { return typeof deps.goesOn === 'function' && deps.goesOn(id) === true; } catch (_) { return false; } };
   const own = () => deps.manager.list().filter((x) => ownsId(x.sessionId) && !hiddenId(x.sessionId))
     .map((x) => { const c = toConversation(x, stewardOf(x.sessionId)); if (outlives(x.sessionId)) c.outlivesPage = true; return c; });
-  const crowned = (c) => {
+  const withSteward = (c) => {
     const out = { ...c };
     delete out.steward;
     if (stewardOf(c.sessionId)) out.steward = true;
@@ -358,6 +362,7 @@ function createAgentTowerSource(deps) {
     label: LABEL,
     extensionId: EXTENSION_ID,
     get logo() { try { return deps.logo ? deps.logo() : null; } catch (_) { return null; } },
+    get rowIcons() { try { return deps.rowIcons ? deps.rowIcons() : null; } catch (_) { return null; } },
     planDir: () => deps.planDir(),
     planPath: (sessionId) => {
       if (deps.planPath) return deps.planPath(sessionId);
@@ -413,7 +418,7 @@ function createAgentTowerSource(deps) {
     async listAllConversations() {
       if (!deps.allConversations) return own();
       const all = await deps.allConversations();
-      return (Array.isArray(all) ? all : []).filter((c) => c && ownsId(c.sessionId) && !hiddenId(c.sessionId)).map(crowned);
+      return (Array.isArray(all) ? all : []).filter((c) => c && ownsId(c.sessionId) && !hiddenId(c.sessionId)).map(withSteward);
     },
 
     timeZone() {

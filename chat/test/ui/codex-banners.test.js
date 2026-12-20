@@ -68,7 +68,7 @@ function fakeEl(tag = 'div') {
   return e;
 }
 const BODY = fakeEl('body');
-global.document = { body: BODY, createElement: (tag) => fakeEl(tag), addEventListener() {} };
+global.document = { body: BODY, createElement: (tag) => fakeEl(tag), addEventListener() {}, removeEventListener() {} };
 const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const icon = (name) => el('span', `codicon codicon-${name}`);
 const byText = (root, t) => root.find((c) => c._text === t);

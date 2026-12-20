@@ -175,7 +175,8 @@ Taking a conversation works only once you are a supervisor, that is, once the us
 for you in the Supervisor panel. Until then Agent Tower refuses it: ask the user to tick one there first.
 
 If you take a conversation that already has a lead, you become an observer. When you drop a conversation you lead,
-another supervisor that manages it becomes its lead, one open in a window first; if there is none, it has no lead.
+another supervisor that manages it becomes its lead: one that is open, if any, otherwise one that was open in the past
+10 minutes. If there is no such supervisor, it has no lead.
 
 {{list-refusals}}
 
@@ -273,6 +274,16 @@ line in the list.
 
 Waits, new questions and the other notices about a conversation go only to its lead. A supervisor that observes it gets
 none; while its lead is not open, they wait for the next lead.
+
+Agent Tower sends you notices on this schedule:
+
+- When a conversation you lead starts waiting for the user, or its plan gets a new question for them, you hear about it
+  at once (at most one notice a minute).
+- Everything else waits until 10 minutes after the last notice that reached you and then comes in one notice; if 10
+  minutes have already passed, it comes right away.
+- Closed top-level rows and withdrawn questions don't bring a notice of their own. They come with the next one.
+
+If a notice does not reach you, Agent Tower tries again a minute later.
 
 After "finished its turn.", you see "Its plan says:" if the conversation recorded its plan's status during the turn.
 Otherwise, you see "Its reply began:" followed by the first lines of its reply. For a Codex or

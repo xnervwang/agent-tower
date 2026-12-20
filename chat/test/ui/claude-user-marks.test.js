@@ -18,9 +18,10 @@ const UM = require('../../media/claude-user-marks.js');
 const X = require('../../media/page-extras.js');
 const P = require('../../media/chat.js');
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-user-marks.css'), 'utf8');
 
 const shapes = (text) => UM.shapes(text, X.panelKnows);
@@ -95,7 +96,7 @@ function page(agent, reader = false) {
   const document = { createElement: (t) => new FakeElement(t), createTextNode: textNode,
     body: { classList: { contains: (c) => reader && c === 'vscode-using-screen-reader' } } };
   const make = new Function('document', 'AGENT', 'P', 'X', 'UM', 'commands', 'hostCommands',
-    `${fn('el')}${fn('userWords')}${fn('blankLinesApart')}${fn('codeBlock')}${fn('mentionChip')}return userWords;`);
+    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${fn('el')}${fn('userWords')}${fn('blankLinesApart')}${fn('codeBlock')}${fn('mentionChip')}return userWords;`);
   return make(document, agent, P, X, UM, [{ name: 'compact' }], []);
 }
 /* Each node as tag.class(words), its children inside []. */
@@ -195,7 +196,7 @@ test("fenced code is the panel's block: full width, its spacing, corner, code fo
 });
 
 test("the first line of your words keeps 20px free at its right for Fork or rewind, or the attachments' row does when it shows", () => {
-  const OWN = 'body:not([data-agent="Codex"]) .msg.user:not(.peer) .user-box';
+  const OWN = 'body[data-look="panel"] .msg.user:not(.peer) .user-box';
   const room = decls(`${OWN} > .user-att[hidden] + .fold > .fold-clip::before`);
   assert.match(room, /content: "";\n {2}float: right;\n {2}width: 20px;\n {2}height: 1lh;/, 'an empty float, one line high, at the right of the first line');
   assert.strictEqual(decls(`${OWN} > .user-att:not([hidden])::before`).replace(/\s+/g, ' ').trim(),
@@ -203,15 +204,15 @@ test("the first line of your words keeps 20px free at its right for Fork or rewi
 });
 
 test('with the list of your messages open, the room moves to the first line\'s left', () => {
-  const OPEN = 'body.outline-open:not([data-agent="Codex"]) .msg.user:not(.peer) .user-box';
+  const OPEN = 'body.outline-open[data-look="panel"] .msg.user:not(.peer) .user-box';
   for (const sel of [`${OPEN} > .user-att[hidden] + .fold > .fold-clip::before`, `${OPEN} > .user-att:not([hidden])::before`]) {
     assert.strictEqual(decls(sel).replace(/\s+/g, ' ').trim(), 'float: left;', sel);
     /* These come after the rules they override, and the list's class on the body makes them as specific. */
-    assert.ok(CSS.indexOf(sel) > CSS.indexOf(sel.replace('body.outline-open:not', 'body:not')), `${sel} is placed after the right-side rule`);
+    assert.ok(CSS.indexOf(sel) > CSS.indexOf(sel.replace('body.outline-open[data-look="panel"]', 'body[data-look="panel"]')), `${sel} is placed after the right-side rule`);
   }
   /* The time floats left as well (chat.css .msg.user .meta). The room is the box's ::before, so the time comes
      after it. */
-  assert.match(fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8'), /\n\.msg\.user \.meta \{\n {2}float: left;/);
+  assert.match(chatText.style(), /\n\.msg\.user \.meta \{\n {2}float: left;/);
 });
 
 test('the fences take no room and the language is at the top right in the quiet ink', () => {

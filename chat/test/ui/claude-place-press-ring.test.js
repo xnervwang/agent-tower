@@ -245,7 +245,7 @@ function opened(kind, place = 'localSettings') {
      what holds it are :hover, and the row with the focus :focus, :focus-visible as well when a key put it there. */
   const rowNode = (b) => {
     const hover = on ? ['hover'] : [];
-    const bodyNode = { tag: 'body', classes: [kind], attrs: { 'data-agent': 'Claude Code' }, states: [...hover, 'focus-within'], parent: null };
+    const bodyNode = { tag: 'body', classes: [kind], attrs: { 'data-agent': 'Claude Code', 'data-look': 'panel' }, states: [...hover, 'focus-within'], parent: null };
     const coverNode = { tag: 'div', classes: ['cc-place-cover'], attrs: {}, states: [...hover, 'focus-within'], parent: bodyNode };
     const menuNode = { tag: 'div', classes: ['cc-place-menu'], attrs: { ...menu.attrs }, states: [...hover, 'focus-within'], parent: coverNode };
     const states = [];
@@ -278,7 +278,7 @@ const lit = (rows) => ({
 const THEMES = Object.freeze(['vscode-dark', 'vscode-light']);
 
 test('the model of the cascade: the more specific rule wins and :where() adds nothing', () => {
-  assert.deepEqual(spec('body:not([data-agent="Codex"]) .cc-place-menu[data-roving] .cc-place-item:focus'), [0, 5, 1]);
+  assert.deepEqual(spec('body[data-look="panel"] .cc-place-menu[data-roving] .cc-place-item:focus'), [0, 5, 1]);
   assert.deepEqual(spec('a:where(.x, #y) b'), [0, 0, 2]);
   assert.ok(ROWS.length >= 6, `the page's sheets have rules for the menu's rows (${ROWS.length})`);
 });

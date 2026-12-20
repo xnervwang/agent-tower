@@ -16,9 +16,10 @@ const fs = require('fs');
 const path = require('path');
 const C = require('../../media/composer.js');
 const X = require('../../media/page-extras.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 /* The page's function `name`, up to the closing brace at its own indent. */
 const fnSrc = (name) => {
   const m = new RegExp(`\\n( *)function ${name}\\([^)]*\\) \\{\\n[\\s\\S]*?\\n\\1\\}\\n`).exec(PAGE);
@@ -103,7 +104,7 @@ test('a Codex page lists without the commands Codex keeps for an empty box while
    commands the menu lists; on a Codex page `box` is what slashCommands gets. */
 function menuFor(agent, text, items) {
   const env = { asked: [] };
-  const make = new Function('AGENT', 'C', 'env', 'items', `
+  const make = new Function('AGENT', 'C', 'env', 'items', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n
     let menu = null;
     const input = { value: env.text, selectionStart: env.text.length };
     const NEW_LOOK = true, CX = null, caps = {}, api = { postMessage() {} };
@@ -146,7 +147,7 @@ function pickAfterWords(agent, { box, item, tab = false, caps = {}, exportRow = 
   const input = { value: box, setSelectionRange(a) { env.caret = a; }, focus() {} };
   const run = () => { env.ran += 1; };
   const it = { ...item, ...(item.page ? { run } : {}) };
-  const make = new Function('AGENT', 'C', 'X', 'env', 'input', 'theCaps', 'exportRow', 'start', `
+  const make = new Function('AGENT', 'C', 'X', 'env', 'input', 'theCaps', 'exportRow', 'start', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n
     let menu = start;
     let picked = [];
     let keepSlashOpen = false;

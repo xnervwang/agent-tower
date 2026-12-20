@@ -18,9 +18,10 @@ const { toolDiffSides } = require('../../src/host/tool-diff');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const T = 1700000000000;
 const settle = () => new Promise((r) => setTimeout(r, 30));
 /* Waits until `done()` holds: the file is read on a loaded machine too, and the bound only ends a run that hangs, for
@@ -83,7 +84,7 @@ test('the button is on an edit\'s or a write\'s row of a page other than Codex\'
     'a write that failed has none: the panel\'s row of one opens its text in an editor instead');
   assert.equal(P.opensDiff(callOf('Bash', { command: 'ls' }).item, 'Claude Code'), false);
   assert.match(PAGE, /if \(entry\.item && entry\.item\.id\) api\.postMessage\(\{ type: 'openToolDiff', itemId: entry\.item\.id \}\);/);
-  assert.match(PAGE, /if \(entry\.diffAct\) entry\.diffAct\.hidden = !P\.opensDiff\(item, AGENT\) && !\(HR && HR\.opensDiff\(item, card, AGENT\)\);/);
+  assert.match(PAGE, /if \(entry\.diffAct\) entry\.diffAct\.hidden = !P\.opensDiff\(item, AGENT\) && !\(HR && HR\.opensDiff\(item, card, LOOK\)\);/);
 });
 
 test('the panel opens that change in VS Code\'s diff, named as Claude Code\'s panel names it', async () => {

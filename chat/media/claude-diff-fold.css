@@ -7,7 +7,7 @@
    A Codex page keeps its own. */
 
 /* The row's lines show at their height, as many as the fold lets them: they do not scroll. */
-body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-rows {
+body[data-look="panel"] .tool-diff.cc-row > .diff-rows {
   max-height: none;
   overflow: visible;
 }
@@ -15,12 +15,12 @@ body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-rows {
 /* The buttons under them, 2px in: their words in the chat's font, not the lines', in the meta size and the quiet ink
    on no fill, 7px in at their sides and 3px at their ends, corners of 6px, a caret 3px after them that points down,
    or up on Show less (below); the pointer finds them over 24px; the read ink under it. */
-body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-foot {
+body[data-look="panel"] .tool-diff.cc-row > .diff-foot {
   display: flex;
   flex-wrap: wrap;
   padding: 2px;
 }
-body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-fold-more {
+body[data-look="panel"] .tool-diff.cc-row .diff-fold-more {
   position: relative;
   padding: 3px 7px;
   border: 1px solid transparent;
@@ -34,22 +34,22 @@ body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-fold-more {
   user-select: none;
   cursor: pointer;
 }
-body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-fold-more::before {
+body[data-look="panel"] .tool-diff.cc-row .diff-fold-more::before {
   content: "";
   position: absolute;
   inset: min(0px, 50% - 12px) 0;
 }
-body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-fold-more:hover {
+body[data-look="panel"] .tool-diff.cc-row .diff-fold-more:hover {
   color: var(--cc-primary);
 }
-body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-fold-more:focus-visible {
+body[data-look="panel"] .tool-diff.cc-row .diff-fold-more:focus-visible {
   outline: 1px solid var(--at-accent);
   outline-offset: -2px;
 }
 /* The caret after their words is the new look's small one, drawn in lines as after a row's count
    (claude-ended-fold.css): 1px less than the chat's text rounded down to an even size, 12px at its 13px, 1.67 units wide
    with round ends and joins in the words' colour, turned to point down, or up on Show less. */
-body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-fold-more > .diff-fold-caret {
+body[data-look="panel"] .tool-diff.cc-row .diff-fold-more > .diff-fold-caret {
   --cc-fold-caret: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
   width: var(--cc-fold-caret);
   height: var(--cc-fold-caret);
@@ -62,17 +62,17 @@ body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-fold-more > .diff-fold-ca
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-fold-more.less > .diff-fold-caret {
+body[data-look="panel"] .tool-diff.cc-row .diff-fold-more.less > .diff-fold-caret {
   rotate: -90deg;
 }
 
 /* The text of the lines left out, which the page's find reveals: then a box of its own between two hairlines, in the
    lines' font and in their size as chat.css gives it by the box's width, left to right, scrolling past 21 of its lines
    with an 8px scrollbar whose thumb is 2px in. */
-body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-rest[hidden] {
+body[data-look="panel"] .tool-diff.cc-row > .diff-rest[hidden] {
   user-select: none;
 }
-body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-rest:not([hidden]) {
+body[data-look="panel"] .tool-diff.cc-row > .diff-rest:not([hidden]) {
   max-height: 21lh;
   overflow: auto;
   padding: 6px 10px;
@@ -86,18 +86,18 @@ body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-rest:not([hidden]) {
   scrollbar-color: auto;
 }
 @container cc-diff (width >= 448px) {
-  body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-rest:not([hidden]) {
+  body[data-look="panel"] .tool-diff.cc-row > .diff-rest:not([hidden]) {
     font-size: var(--cc-chosen-code-size, max(var(--vscode-editor-font-size, 12px), calc(var(--vscode-chat-font-size, 13px) * 12 / 13)));
   }
-  body:not([data-agent="Codex"]) .tool-diff.cc-row.not-applied > .diff-rest:not([hidden]) {
+  body[data-look="panel"] .tool-diff.cc-row.not-applied > .diff-rest:not([hidden]) {
     font-size: var(--cc-chosen-code-size, calc(var(--vscode-chat-font-size, 13px) * 12 / 13));
   }
 }
-body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-rest::-webkit-scrollbar {
+body[data-look="panel"] .tool-diff.cc-row > .diff-rest::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
-body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-rest::-webkit-scrollbar-thumb {
+body[data-look="panel"] .tool-diff.cc-row > .diff-rest::-webkit-scrollbar-thumb {
   min-height: 24px;
   border: 2px solid transparent;
   border-radius: 4px;
@@ -106,14 +106,14 @@ body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-rest::-webkit-scrollbar
 
 /* A high contrast theme underlines the buttons, with a dashed outline under the pointer, and draws a focused one's ring
    2px wide. */
-body.vscode-high-contrast:not([data-agent="Codex"]) .tool-diff.cc-row .diff-fold-more {
+body.vscode-high-contrast[data-look="panel"] .tool-diff.cc-row .diff-fold-more {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .tool-diff.cc-row .diff-fold-more:hover:not(:focus-visible) {
+body.vscode-high-contrast[data-look="panel"] .tool-diff.cc-row .diff-fold-more:hover:not(:focus-visible) {
   outline: 1px dashed var(--at-accent);
   outline-offset: -1px;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .tool-diff.cc-row .diff-fold-more:focus-visible {
+body.vscode-high-contrast[data-look="panel"] .tool-diff.cc-row .diff-fold-more:focus-visible {
   outline-width: 2px;
 }

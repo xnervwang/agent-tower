@@ -17,10 +17,11 @@ const path = require('path');
 const C = require('../../media/composer.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 const until = async (done) => { for (let i = 0; i < 100 && !done(); i++) await settle(30); };
 const ZIP = 'Couldn’t attach a.zip. Only PNG, JPG, GIF, WebP, PDF, and common text files work. You can use @ for a file in this project, or type its full path.';
@@ -61,7 +62,7 @@ test('the page\'s own sentences for images past its limits join the note once ea
 });
 
 test('on a Claude Code or OpenCode page the banner sits at the top of the message box with its error sign and ×', () => {
-  const made = /const leftOutEl = AGENT === 'Codex' \? null : \(\(\) => \{([\s\S]*?)\n  \}\)\(\);/.exec(PAGE);
+  const made = /const leftOutEl = LOOK === 'codex' \? null : \(\(\) => \{([\s\S]*?)\n  \}\)\(\);/.exec(PAGE);
   assert.ok(made, 'no banner on Codex\'s page');
   assert.match(made[1], /x\.title = 'Dismiss error';\n\s*x\.setAttribute\('aria-label', 'Dismiss error'\);/, 'its × as Claude Code\'s panel names it');
   assert.match(made[1], /bar\.append\(icon\('error'\), el\('span', 'att-banner-text'\), x\);\n\s*form\.prepend\(bar\);/, 'in the box, above the chips and the text');

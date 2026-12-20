@@ -15,8 +15,9 @@ const path = require('path');
 const P = require('../../media/opencode-plan.js');
 const vm = require('../../src/ui/view-model');
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 /* The turn's rows after your message; the page gives them with that message first (chat.js paintImplement). */
 const YOURS = { kind: 'user', turn: 't1' };
 const ROWS = [

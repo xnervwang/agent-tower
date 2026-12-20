@@ -16,15 +16,16 @@ const path = require('path');
 const FV = require('../../media/focus-view.js');
 const { fakeEl, fakeDocument } = require('./codex-fake-page');
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const strip = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
-const CHAT_CSS = strip(read('chat.css'));
+const CHAT_CSS = strip(chatText.style());
 const LOOK_CSS = strip(read('claude-look.css'));
 const CSS = strip(read('claude-diff-colors.css'));
 
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 const ADDED = `${P} .focus-line .focus-added`;
 const REMOVED = `${P} .focus-line .focus-removed`;
 
@@ -88,7 +89,7 @@ test('the green and red are the ones worked out for a Claude Code or OpenCode pa
   const look = setBy(LOOK_CSS, P);
   assert.ok(look['--cc-added-text'] && look['--cc-removed-text'], 'set for the page');
   for (const theme of ['body.vscode-dark', 'body.vscode-light', 'body.vscode-high-contrast:not(.vscode-high-contrast-light)']) {
-    const set = setBy(LOOK_CSS, `${theme}:not([data-agent="Codex"])`);
+    const set = setBy(LOOK_CSS, `${theme}[data-look="panel"]`);
     assert.ok(set['--cc-added-text'] || set['--cc-removed-text'], `${theme} has its own`);
   }
 });

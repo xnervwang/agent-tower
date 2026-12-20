@@ -24,6 +24,7 @@ const { createHistoryList } = require('../../src/host/history-list');
 const sidebarMod = require('../../src/host/chat-sidebar');
 /* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
 const { at: pageAt } = require('../ui/page-order');
+const chatText = require('../ui/page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
@@ -614,7 +615,7 @@ test('the page\'s part tells the host of its message box\'s focus, and takes the
 });
 
 test('chat.js uses the page\'s part only on a Codex page: Enter, the reverse key, the placeholder and the status line', () => {
-  const src = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const src = chatText.script();
   assert.match(src, /const CC = AGENT === 'Codex' && window\.CodexCmds \? window\.CodexCmds\.create\(/);
   assert.match(src, /if \(CC && CC\.handles\(m\.type\)\) \{ CC\.onMessage\(m\); return; \}/);
   /* codex-composer.js takes every message whose type is codex and a capital, codexEnter among them, so this part asks first. */

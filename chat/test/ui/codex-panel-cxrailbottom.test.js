@@ -16,10 +16,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
-const CSS = read('media', 'chat.css');
+const CSS = chatText.style();
 const CHROME = read('media', 'codex-chrome.css');
 /* The sheet's rules without its comments, which may name a class a rule elsewhere keys on. */
 const CHROME_RULES = CHROME.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -36,7 +37,7 @@ function value(body, prop) {
   return all.length ? all[all.length - 1][1].replace(/\s+/g, ' ').trim() : null;
 }
 
-const BAR_BY = 'body[data-agent="Codex"] #bottom.rail-by';
+const BAR_BY = 'body[data-look="codex"] #bottom.rail-by';
 
 test("as on every agent's page, the rail is hidden when there is no room for it above the bottom bar, and the bar keeps its usual width and background", () => {
   assert.equal(rule(CHROME, BAR_BY), null, 'no rule of a Codex page narrows the bar marked rail-by');

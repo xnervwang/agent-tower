@@ -119,6 +119,7 @@ function create({ version = '1.145.0', trusted = true } = {}) {
     EventEmitter, Disposable, Uri, TabInputCustom, TabInputText, TabInputWebview, ThemeIcon, ThemeColor, TreeItem, MarkdownString,
     RelativePattern, Range, WorkspaceEdit, FileDecoration,
     UIKind: { Desktop: 1, Web: 2 },
+    QuickPickItemKind: { Separator: -1, Default: 0 },
     version,
     TreeItemCollapsibleState: { None: 0, Collapsed: 1, Expanded: 2 },
     StatusBarAlignment: { Left: 1, Right: 2 },
@@ -158,13 +159,18 @@ function create({ version = '1.145.0', trusted = true } = {}) {
       showErrorMessage: answer('error'),
       setStatusBarMessage: (text, ms) => { state.statusMessages.push([text, ms]); return new Disposable(() => {}); },
       createQuickPick: () => {
-        const accepted = new EventEmitter(), hidden = new EventEmitter(), typed = new EventEmitter();
-        const qp = { items: [], activeItems: [], selectedItems: [], title: '', placeholder: '', matchOnDetail: false, hidden: false, value: '',
-          onDidAccept: accepted.event, onDidHide: hidden.event, onDidChangeValue: typed.event,
+        const accepted = new EventEmitter(), hidden = new EventEmitter(), typed = new EventEmitter(), selected = new EventEmitter(), pressed = new EventEmitter();
+        const qp = { items: [], activeItems: [], selectedItems: [], buttons: [], title: '', placeholder: '', matchOnDetail: false, canPickMany: false, hidden: false, value: '',
+          onDidAccept: accepted.event, onDidHide: hidden.event, onDidChangeValue: typed.event, onDidChangeSelection: selected.event, onDidTriggerButton: pressed.event,
           type(v) { qp.value = v; typed.fire(v); },
           show() { state.quickPicks.push(qp); if (state.onQuickPick) Promise.resolve().then(() => state.onQuickPick(qp)); },
           hide() { if (qp.hidden) return; qp.hidden = true; hidden.fire(); },
           accept(item) { qp.selectedItems = item ? [item] : []; accepted.fire(); },
+          /* As the user ticks the items of a box that picks many: the selection changes, and the box hears of it. */
+          select(items) { qp.selectedItems = items.slice(); selected.fire(qp.selectedItems); },
+          /* Enter or OK with the items ticked as they are. */
+          confirm() { accepted.fire(); },
+          press(button) { pressed.fire(button); },
           dispose() { qp.disposed = true; } };
         return qp;
       },

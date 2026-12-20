@@ -16,6 +16,7 @@ const PL = require('../../media/claude-pointer-leads.js');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
 const { at } = require('./page-order');
 const { fakeEl, fire } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
@@ -34,9 +35,9 @@ function beats(x, xs, y, ys) {
   return at(xs) > at(ys);
 }
 
-const CC = 'body:not([data-agent="Codex"])';
-const CC_NO_HC = 'body:not([data-agent="Codex"]):not(.vscode-high-contrast)';
-const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
+const CC = 'body[data-look="panel"]';
+const CC_NO_HC = 'body[data-look="panel"]:not(.vscode-high-contrast)';
+const HC = 'body.vscode-high-contrast[data-look="panel"]';
 
 test('the sheet comes after the sheets whose rules for the two menus it replaces', () => {
   for (const f of ['chat.css', 'claude-look.css', 'claude-menu-hover.css']) assert.ok(at('claude-menu-inks.css') > at(f), f);
@@ -60,7 +61,7 @@ test('in a high contrast theme the lit model\'s line is drawn whole and the list
   const LIST = `${HC} #modelMenu > .model-list`;
   assert.equal(set(LIST)['mask-image'], 'none');
   assert.ok(beats(LIST, 'claude-menu-inks.css', `${CC} #modelMenu > .model-list`, 'claude-look.css'));
-  assert.equal(of(RULES['claude-look.css'], 'body.vscode-high-contrast:not([data-agent="Codex"])')['--cc-menu-quiet'], 'var(--cc-primary)',
+  assert.equal(of(RULES['claude-look.css'], 'body.vscode-high-contrast[data-look="panel"]')['--cc-menu-quiet'], 'var(--cc-primary)',
     'a high contrast theme\'s quiet ink of a menu is its text colour, drawn whole');
 });
 
@@ -145,20 +146,20 @@ test('a list with no rowOf lights nothing over what is in none of its rows', () 
 });
 
 test('the page wires the effort slider to the Effort row of its model list', () => {
-  const js = read('chat.js');
+  const js = chatText.script();
   assert.match(js, /rowOf: \(t\) => \(effortBox\.contains\(t\) && modelRows\(\)\.find\(\(r\) => effortBox\.contains\(r\)\)\) \|\| null/);
 });
 
 test('the model in use is checked with a drawn check in the strong ink on a Claude Code or OpenCode page, the codicon on a Codex page', () => {
-  const js = read('chat.js');
-  assert.match(js, /if \(current\) row\.append\(AGENT === 'Codex' \? icon\('check'\) : drawnCheck\(\)\);/);
+  const js = chatText.script();
+  assert.match(js, /if \(current\) row\.append\(LOOK === 'codex' \? icon\('check'\) : drawnCheck\(\)\);/);
   assert.match(js, /function drawnCheck\(\) \{[^}]*'model-check'[^}]*'stroke-width', '1\.25'[^}]*'M2\.625 8L6\.75 12\.375L13\.375 3\.625'/, 'the panel\'s check, in 1.25px strokes');
   const CHECK = set(`${CC} #modelMenu .model-check`);
   assert.deepEqual([CHECK.flex, CHECK.width, CHECK.height, CHECK.color], ['none', '16px', '16px', 'var(--cc-menu-strong)']);
 });
 
 test('Plan\'s icon is the panel\'s scroll and Manual\'s its raised hand, drawn on 20 units through a 16-unit view box; the other modes keep their icons', () => {
-  const js = read('chat.js');
+  const js = chatText.script();
   assert.match(js, /plan: 'plan', auto: 'auto'/);
   /* Each in its own box and line width (claude-official-glyphs.test.js checks how modeIcon draws them). */
   assert.match(js, /\n    plan: Object\.freeze\(\{ view: '2 2 16 16', line: 1\.25, d: \['M14\.375 12\.62L14\.375 5\.22C/);

@@ -122,7 +122,9 @@ function readVersion(bin) {
 /*
  * The configured path when one is set, else the first match in PATH and then in the places the installers use, and
  * only then a downloaded copy, so that the user's own installation wins: the first of `downloaded` (a path or a list,
- * by default download.js executables(): this extension's download, then OpenCode Agent Plus's) that is there. A match
+ * by default download.js executables(): this machine's build in this extension's folder, the copy an earlier build
+ * unpacked, then OpenCode Agent Plus's) that is there, a copy in a folder not named for its build only when it gives
+ * its version. A match
  * too old to list the conversations with (tooOld) is passed over for a later match or the download that is not, and
  * used when there is none. A configured path is used even when too old, and one that is not there is an error, not a
  * reason to use the download.
@@ -161,9 +163,15 @@ function findOpenCode(opts = {}) {
     if (!tooOld(found.version)) return found;
     if (!old) old = found;
   }
-  const downloads = opts.downloaded !== undefined ? [].concat(opts.downloaded) : download.executables(home, platform);
-  const at = downloads.find((p) => p && executable(p));
-  const d = at ? { path: at, version: version(at) } : null;
+  const downloads = opts.downloaded !== undefined ? [].concat(opts.downloaded) : download.executables(home, platform, undefined, undefined, { arch });
+  /* A copy in a folder not named for its build may be another machine's, on a home folder machines of two processors
+     share, so it counts only once it gives its version here. */
+  let d = null;
+  for (const p of downloads) {
+    if (!p || !executable(p)) continue;
+    const v = version(p);
+    if (v || download.namesBuild(p)) { d = { path: p, version: v }; break; }
+  }
   if (d && !(old && tooOld(d.version))) return d;
   if (old) return old;
   const more = download.available(platform, arch) ? ` ${DOWNLOAD_HINT}` : '';

@@ -16,9 +16,10 @@ const path = require('path');
 const P = require('../../media/chat.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 
 test("on Windows a worker's Stop says it is ended with taskkill once its creation time matches; on macOS and Linux it says SIGTERM, as before", () => {
@@ -32,7 +33,7 @@ test("on Windows a worker's Stop says it is ended with taskkill once its creatio
 
 test("the page words a worker's Stop by the system its caps name, and draws the map again when that system comes", () => {
   assert.match(PAGE, /e\.kind === 'worker'\s*\n\s*\? P\.workerStopTip\(caps\.hostOs\)/);
-  assert.match(PAGE, /caps\.hostOs = typeof m\.hostOs === 'string' \? m\.hostOs\.slice\(0, 20\) : '';\n\s*if \(agentMap && osWas !== caps\.hostOs\) drawMap\(\);/);
+  assert.match(PAGE, /caps\.hostOs = typeof m\.hostOs === 'string' \? m\.hostOs\.slice\(0, 20\) : '';\n\s*noteCaps\(\);\n\s*if \(agentMap && osWas !== caps\.hostOs\) drawMap\(\);/);
 });
 
 test("the panel's caps name the system this extension host runs on", async () => {

@@ -22,11 +22,12 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const X = require('../../media/claude-extras.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (name) => fs.readFileSync(path.join(ROOT, 'media', name), 'utf8');
-const CSS = read('chat.css');
-const PAGE = read('chat.js');
+const CSS = chatText.style();
+const PAGE = chatText.script();
 
 /* The declarations of the rule for exactly `sel` in `css` that starts a line, or null. */
 function rule(css, sel) {
@@ -142,8 +143,9 @@ test("an MCP call's box is in 12px at the usual font size, the editor's problems
 });
 
 test("a Claude Code page marks every call whose tool's name starts with mcp__, and only those", () => {
-  const m = /entry\.el\.classList\.toggle\('mcp-call', NEW_LOOK && AGENT === 'Claude Code' && (\/\^mcp__\/)\.test\(String\(item\.name \|\| ''\)\)\);/.exec(PAGE);
-  assert.ok(m, 'chat.js marks the row');
+  assert.match(PAGE, /const mcpCall = hook\('mcpCallRow'\);\n\s*entry\.el\.classList\.toggle\('mcp-call', NEW_LOOK && !!mcpCall && mcpCall\(item\)\);/, 'chat.js marks the row');
+  const m = /function mcpCallRow\(item\) \{\n\s*return (\/\^mcp__\/)\.test\(String\(item\.name \|\| ''\)\);/.exec(PAGE);
+  assert.ok(m, "claude-chat.js's hook, a Claude Code page's");
   const isMcp = (name) => /^mcp__/.test(String(name || ''));
   assert.ok(isMcp('mcp__claude-vscode__getDiagnostics'), "the editor's problems");
   assert.ok(isMcp('mcp__ide__getDiagnostics'), "a terminal's server for the editor");
@@ -167,9 +169,9 @@ test('Export session and Switch to bypass permissions? stand in the middle of th
 
 test("on a Claude Code or OpenCode page a dialog near the top stands 43px under it, 8px in a view under 600px high; a Codex page's keeps 16px", () => {
   const extras = read('claude-extras.css');
-  const cover = 'body:not([data-agent="Codex"]) .cl-cover';
+  const cover = 'body[data-look="panel"] .cl-cover';
   assert.equal(value(extras, cover, '--cl-top'), '8px', 'in a low view');
-  assert.match(extras, /\n@media \(min-height: 600px\) \{\n {2}body:not\(\[data-agent="Codex"\]\) \.cl-cover \{\n {4}--cl-top: 43px;\n {2}\}\n\}/, 'in one 600px high or more');
+  assert.match(extras, /\n@media \(min-height: 600px\) \{\n {2}body\[data-look="panel"\] \.cl-cover \{\n {4}--cl-top: 43px;\n {2}\}\n\}/, 'in one 600px high or more');
   assert.equal(value(extras, `${cover}:is(.cl-export-cover, .cl-switch-cover)`, '--cl-top'), '8px', 'the dialogs in the middle: 8px over them');
   const box = `${cover} > .cl-dialog-box`;
   assert.equal(value(extras, box, 'margin'), 'var(--cl-top) 16px 8px');
@@ -181,7 +183,7 @@ test("on a Claude Code or OpenCode page a dialog near the top stands 43px under 
 test("a dialog's frame, title, × and answers on a Claude Code or OpenCode page as the panel's new look draws them", () => {
   const extras = read('claude-extras.css');
   const ex = read('claude-export.css');
-  const page = 'body:not([data-agent="Codex"]) .cl-cover';
+  const page = 'body[data-look="panel"] .cl-cover';
   assert.equal(value(extras, `${page} > .cl-dialog-box`, 'padding'), '16px 8px 16px 16px', '8px at the right as the panel\'s');
   assert.equal(value(extras, `${page} > .cl-dialog-box > :not(.cl-dialog-head, .cl-subcover)`, 'margin-right'), '8px',
     "and the 8px its scroll bar keeps there: the words end 16px from the edge, × 8px");
@@ -192,7 +194,7 @@ test("a dialog's frame, title, × and answers on a Claude Code or OpenCode page 
   assert.equal(value(extras, title, 'line-height'), '1.5', '22.5px high');
   assert.equal(value(extras, title, 'padding-top'), 'max(0px, 12px - .5lh)');
   assert.equal(value(extras, title, 'color'), 'var(--at-ink-strong)', 'a step brighter than the words');
-  assert.match(read('chat.css'), /\n {2}--at-ink-strong: oklab\(from var\(--at-fg\) max\(l, min\(calc\(l \+ 0\.13\), 0\.95\)\) a b\);/);
+  assert.match(chatText.style(), /\n {2}--at-ink-strong: oklab\(from var\(--at-fg\) max\(l, min\(calc\(l \+ 0\.13\), 0\.95\)\) a b\);/);
   const x = `${page} .cl-dialog-head > .cl-icon-btn`;
   assert.deepEqual(['width', 'height', 'border-radius'].map((p) => value(extras, x, p)), ['28px', '28px', '6px'], '× 28px square, corners of 6px');
   assert.equal(value(extras, `${x}:last-child`, 'margin'), '-2px 0 -2px -3px');

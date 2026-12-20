@@ -20,6 +20,7 @@ const PL = require('../../media/claude-pointer-leads.js');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
 const { at } = require('./page-order');
 const { fakeEl, fire } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
@@ -43,12 +44,12 @@ function beats(x, xs, y, ys) {
   return place(x) > place(y);
 }
 
-const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
+const HC = 'body.vscode-high-contrast[data-look="panel"]';
 const LIT = `${HC} :is(#menu, #modelMenu) .menu-item.active`;
 const LED = `${HC} :is(#menu, #modelMenu)[data-pointer-leads] .menu-item.active`;
 const IN_USE = `${HC} #modelMenu .menu-item.current:not(.active)`;
 const SLIDER = `${HC} #modelMenu:has(.model-effort-steps[role="slider"]:focus-visible) .menu-item.active`;
-const AT_LED = 'body:not(.vscode-high-contrast):not([data-agent="Codex"]) #menu[data-pointer-leads] .menu-item.at.active';
+const AT_LED = 'body:not(.vscode-high-contrast)[data-look="panel"] #menu[data-pointer-leads] .menu-item.at.active';
 const DASHED = `${HC} :is(.mode-menu .mode-row, .copy-menu .menu-item, .cl-style-row:not(:disabled)):hover:not(:focus-visible)`;
 const FILL = `${HC} :is(.mode-menu .mode-row:not(.off), .cl-style-build):hover`;
 const CURRENT = `${HC} :is(.mode-menu .mode-row.current:not(:focus-visible), .cl-style-row.current)`;
@@ -125,17 +126,17 @@ test('nothing of the sheet for a Codex page, and no line or ring outside a high 
   assert.ok(MINE.length >= 7);
   for (const r of MINE) {
     const head = r.selector.split(' ')[0];
-    assert.ok(head.startsWith('body') && head.includes(':not([data-agent="Codex"])'), r.selector);
+    assert.ok(head.startsWith('body') && head.includes('[data-look="panel"]'), r.selector);
     if (!r.selector.startsWith('body.vscode-high-contrast')) assert.deepEqual(Object.keys(r.decl), ['outline-style'], r.selector);
   }
 });
 
 test('chat.js lights its / and @ lists and its model list by the pointer on every page but a Codex one', () => {
-  const js = read('chat.js');
+  const js = chatText.script();
   const at2 = js.indexOf('window.ClaudePointerLeads.leadLists(document');
   assert.ok(at2 > 0);
   const wiring = js.slice(js.lastIndexOf('if (', at2), js.indexOf(']);', at2));
-  assert.match(wiring, /^if \(AGENT !== 'Codex' && window\.ClaudePointerLeads\)/);
+  assert.match(wiring, /^if \(LOOK === 'panel' && window\.ClaudePointerLeads\)/);
   assert.match(wiring, /el: menuEl, rows: \(\) => \[\.\.\.menuEl\.querySelectorAll\('\.menu-item\[data-index\]'\)\], pick: \(row\) => \{ if \(menu\) menu\.index = Number\(row\.dataset\.index\); \}/);
   assert.match(wiring, /el: modelMenu, rows: modelRows, pick: \(row\) => \{ modelIndex = modelRows\(\)\.indexOf\(row\); nameLit\(\); \}/,
     'the model button names the row the pointer lit, as it names the one the keys lit (model-menu-focus.js)');
@@ -216,7 +217,7 @@ test('the mark goes to the other list, off the lists, and away with a key or the
 });
 
 test('the mode menu opened with the pointer leaves the focus on the mode button without the keyboard focus ring; opened with a key, the focus stays put', () => {
-  const js = read('chat.js');
+  const js = chatText.script();
   const open = js.slice(js.indexOf('  function openModeMenu(byPointer) {'), js.indexOf('  function modeButtonKey(e) {'));
   assert.match(open, /at\.focus\(\{ preventScroll: true, \.\.\.\(byPointer \? \{ focusVisible: false \} : \{\}\) \}\)/);
   assert.match(js, /e\.preventDefault\(\);\n      if \(modeMenu\.hidden\) openModeMenu\(true\); else closeModeMenu\(true\);/, 'the press on the mode button');

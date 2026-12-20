@@ -16,6 +16,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const S = require('../../media/claude-card-states.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 
@@ -173,7 +174,7 @@ test('a card with no answer shown, and a question\'s card, take the focus themse
 });
 
 test('the card itself is no stop of the Tab order, and its fold button comes before its command box and its answers', () => {
-  const page = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const page = chatText.script();
   const at = page.indexOf("case 'permission': {");
   assert.ok(at > 0);
   const body = page.slice(at, page.indexOf("case 'question': {", at));

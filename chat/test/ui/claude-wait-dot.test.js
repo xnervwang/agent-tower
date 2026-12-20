@@ -16,9 +16,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const { colour, resolve } = require('./palette');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CSS = chatText.style();
 
 /* Each rule of a sheet: its selectors, one string each, and its declarations as a map; the rules inside an @media or
    an @container are listed with the others, `media` naming the condition. */
@@ -96,23 +98,23 @@ const PANEL_DARK = [96, 157, 255];
 const PANEL_LIGHT = [36, 107, 221];
 const near = (a, b) => a.every((x, i) => Math.abs(x - b[i]) <= 1);
 
-const CC_ROW = 'body:not([data-agent="Codex"]) .tl.state-running.waiting::before';
-const CC_ASK = 'body:not([data-agent="Codex"]) .tool.asking::before';
-const CX_ROW = 'body[data-agent="Codex"] .tl.state-running.waiting::before';
-const CX_ASK = 'body[data-agent="Codex"] .tool.asking::before';
+const CC_ROW = 'body[data-look="panel"] .tl.state-running.waiting::before';
+const CC_ASK = 'body[data-look="panel"] .tool.asking::before';
+const CX_ROW = 'body[data-look="codex"] .tl.state-running.waiting::before';
+const CX_ASK = 'body[data-look="codex"] .tool.asking::before';
 
 test("a Claude Code page's waiting row has the panel's pending blue, a lighter one in a dark theme and a darker one in a light one", () => {
   /* claude-look.css has the two on the body of every page but a Codex one, a Claude Code page's among them. */
   const LOOK = rules(fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8')).filter((r) => !r.media);
   const look = (selector) => Object.assign({}, ...LOOK.filter((x) => x.selectors.includes(selector)).map((x) => x.decls));
-  const page = look('body:not([data-agent="Codex"])');
+  const page = look('body[data-look="panel"]');
   assert.equal(page['--cc-status-pending'], '#3b82f6', "the panel's pending blue");
   assert.equal(page['--cc-waiting-mark'], 'oklch(from var(--cc-status-pending) .7 .16 h)', 'lighter in a dark theme');
-  for (const sel of ['body.vscode-light:not([data-agent="Codex"])', 'body.vscode-high-contrast-light:not([data-agent="Codex"])']) {
+  for (const sel of ['body.vscode-light[data-look="panel"]', 'body.vscode-high-contrast-light[data-look="panel"]']) {
     assert.equal(look(sel)['--cc-waiting-mark'], 'oklab(from var(--cc-status-pending) .55 a b)', `darker in a light theme, the light high contrast one too: ${sel}`);
   }
   const dark = waitingMark(page['--cc-waiting-mark'], page['--cc-status-pending']);
-  const lit = waitingMark(look('body.vscode-light:not([data-agent="Codex"])')['--cc-waiting-mark'], page['--cc-status-pending']);
+  const lit = waitingMark(look('body.vscode-light[data-look="panel"]')['--cc-waiting-mark'], page['--cc-status-pending']);
   assert.ok(near(dark, PANEL_DARK), `in a dark theme the blue the panel draws: ${dark} against ${PANEL_DARK}`);
   assert.ok(near(lit, PANEL_LIGHT), `in a light theme the blue the panel draws: ${lit} against ${PANEL_LIGHT}`);
   /* No rule of a dark or a high contrast theme of its own: the dark high contrast theme takes the dark blue. */
@@ -149,13 +151,13 @@ test("a Codex page keeps its ringed dot in the theme's own focus colour, not the
      status line's #status.waiting is no row). */
   const own = RULES.flatMap((r) => r.selectors).filter((s) => /\.(tl|tool)(\.[\w-]+)*\.(waiting|asking)::before$/.test(s) && !/\.(tl|tool)[^ ]*:not\(/.test(s)).sort();
   assert.deepEqual(own, ['.tl.state-running.waiting::before', '.tool.asking::before', CC_ASK, CC_ROW, CX_ASK, CX_ROW].sort());
-  assert.ok(!/body:is\(\[data-agent="Claude Code"\], \[data-agent="Codex"\]\) \.tl\.state-running\.waiting::before/.test(CSS), 'no rule shared by the two pages');
+  assert.ok(!/body:is\(\[data-agent="Claude Code"\], \[data-look="codex"\]\) \.tl\.state-running\.waiting::before/.test(CSS), 'no rule shared by the two pages');
 });
 
 test("the dots of a running, a finished and a failed call stay as they were", () => {
-  assert.equal(decls('body[data-agent="Claude Code"]:not(.vscode-high-contrast) .tool.tl.state-running:not(.waiting, .asking)::before').background, '#ff8a5b',
+  assert.equal(resolve(decls('body[data-agent="Claude Code"]:not(.vscode-high-contrast) .tool.tl.state-running:not(.waiting, .asking)::before').background), colour('claude-code', 'icon'),
     "a running call's dot is Claude's orange, not on a waiting row");
-  assert.equal(decls('body.vscode-light[data-agent="Claude Code"] .tool.tl.state-running:not(.waiting, .asking)::before').background, '#c35422');
+  assert.equal(resolve(decls('body.vscode-light[data-agent="Claude Code"] .tool.tl.state-running:not(.waiting, .asking)::before').background), colour('claude-code', 'deep'));
   /* A finished call's green, Claude's on a Claude Code page (claude-done-dot.test.js). */
   assert.equal(decls('.tl.state-done::before').background, 'var(--done-dot, var(--ok))');
   assert.equal(decls('.tl.state-error::before').background, 'var(--fail-dot, var(--fail))');

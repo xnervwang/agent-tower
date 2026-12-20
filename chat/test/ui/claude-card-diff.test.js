@@ -18,9 +18,10 @@ const CD = require('../../media/claude-card-diff.js');
 const { fakeEl } = require('./codex-fake-page');
 const { at } = require('./page-order');
 const { STYLES } = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-card-diff.css'), 'utf8');
 /* highlight.js's browser build, as the page loads it from Agent Tower's node_modules. */
@@ -241,7 +242,7 @@ test('every kind has its colour on the card, the kinds and the marks in the colo
 });
 
 test("the page draws a file card's lines with the painter, and loads the painter and its style", () => {
-  assert.match(PAGE, /const CD = AGENT !== 'Codex' && window\.ClaudeCardDiff \? window\.ClaudeCardDiff : null;/);
+  assert.match(PAGE, /const CD = LOOK === 'panel' && window\.ClaudeCardDiff \? window\.ClaudeCardDiff : null;/);
   assert.match(PAGE, /drawChange\(entry\.cardDiff, shown, false, file \? RC\.signOf : null, file \? cardPainter\(req\.path\) : null, CARD_CUT\)/,
     "only a Claude Code card for a file is drawn with it");
   assert.match(PAGE, /const paint = painter \? painter\(change\.rows\) : null;/);

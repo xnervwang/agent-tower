@@ -11,7 +11,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const R = require('../../src/host/prompt-recall');
-const supervisorLine = require('../../src/shared/supervisor-line');
+const supervisorLine = require('../../../src/supervisor-line');
 
 /* A global state that counts its writes. */
 const memoOf = (init = {}) => {
@@ -158,8 +158,9 @@ test("OpenCode's prompt history is in its state folder: XDG_STATE_HOME, else ~/.
 
 test('the window records a Claude Code and an OpenCode conversation\'s typed messages, gives their pages the list and writes what is left as it closes', () => {
   const index = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
-  assert.match(index, /if \(\['claude', 'opencode', 'codex'\]\.includes\(inner\.engine \|\| 'opencode'\)\) \{ const kind = inner\.engine \|\| 'opencode'; conv\.on\(\(ev\) => recall\.recordEvent\(kind, ev, conv\.cwd\)\); \}/);
-  assert.match(index, /promptHistory: \['claude', 'opencode'\]\.includes\(conv\.engine \|\| 'opencode'\) \? \(\) => recall\.list\(conv\.engine \|\| 'opencode', conv\.cwd\) : undefined,/);
+  assert.match(index, /if \(PROMPT_KINDS\.includes\(inner\.engine\)\) \{ const kind = inner\.engine; conv\.on\(\(ev\) => recall\.recordEvent\(kind, ev, conv\.cwd\)\); \}/);
+  assert.deepEqual(Object.keys(require('../../src/host/prompt-recall').KEYS).sort(), ['claude', 'codex', 'opencode'], 'the agents whose typed messages are kept');
+  assert.match(index, /promptHistory: \['claude', 'opencode'\]\.includes\(conv\.engine\) \? \(\) => recall\.list\(conv\.engine, conv\.cwd\) : undefined,/);
   assert.match(index, /const kept = recall \? recall\.flush\(\)\.catch\(\(\) => \{\}\) : Promise\.resolve\(\);/);
   assert.match(index, /return Promise\.all\(\[kept, backend\.dispose\(\)\]\)/);
 });

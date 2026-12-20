@@ -19,20 +19,22 @@ const fs = require('fs');
 const path = require('path');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
 const pageFiles = require('../../src/ui/page-files');
+const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const ROOT = path.join(__dirname, '..', '..');
 const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CHAT_CSS = chatText.style();
+const PAGE = chatText.script();
 const RULES = rulesOf(LOOK);
 const CHAT_RULES = rulesOf(CHAT_CSS);
 /* The chat's text size the lengths below are worked out at, the usual one. */
 const TEXT = 13;
 
-const P = 'body:not([data-agent="Codex"])';
-const DARK = 'body.vscode-dark:not([data-agent="Codex"])';
-const NOT_DARK = 'body:not(.vscode-dark):not([data-agent="Codex"])';
-const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
+const DARK = 'body.vscode-dark[data-look="panel"]';
+const NOT_DARK = 'body:not(.vscode-dark)[data-look="panel"]';
+const HC = 'body.vscode-high-contrast[data-look="panel"]';
 const BOX = '.question.cc-ask.cc-tabs:not(.settled) .q-other-row .q-other';
 const box = (prefix, tail = '') => of(RULES, `${prefix} ${BOX}${tail}`);
 
@@ -110,12 +112,13 @@ test('the rules win over chat.css\'s for the box and over the page\'s ring for a
 });
 
 test('only a Claude Code page\'s open question card has the box drawn so: a Codex or OpenCode page and an answered card keep theirs', () => {
-  assert.match(PAGE, /entry\.ccTabs = AGENT === 'Claude Code' && NEW_LOOK;/, 'the new look\'s question card, cc-tabs, only on a Claude Code page');
+  assert.equal(pageHook({ AGENT: 'OpenCode' })('askTabs'), null);
+  assert.match(PAGE, /const tabbed = hook\('askTabs'\);\n\s*entry\.ccTabs = !!tabbed && tabbed\(NEW_LOOK\);/, 'the new look\'s question card, cc-tabs, only on a Claude Code page');
   /* The placeholder's ellipsis is not the box: it is on an OpenCode page's question card too (claude-placeholder-ellipsis.test.js). */
   const mine = RULES.filter((r) => /\.q-other-row \.q-other(?![\w-])/.test(r.selector) && !/\.q-other:placeholder-shown$/.test(r.selector));
   assert.ok(mine.length >= 7, 'the box\'s rules');
   for (const r of mine) {
-    assert.match(r.selector, /^body(\.vscode-[\w-]+)?(:not\(\.vscode-dark\))?:not\(\[data-agent="Codex"\]\) /, `${r.selector}: not on a Codex page`);
+    assert.match(r.selector, /^body(\.vscode-[\w-]+)?(:not\(\.vscode-dark\))?\[data-look="panel"\] /, `${r.selector}: not on a Codex page`);
     assert.ok(r.selector.includes('.question.cc-ask.cc-tabs:not(.settled) '), `${r.selector}: only the open card of the new look`);
   }
 });

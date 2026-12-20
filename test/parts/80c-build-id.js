@@ -90,10 +90,14 @@ module.exports = async ({ bad, eq, note, tmp, root }) => {
       'a copy that runs from its source folder says so in Show Status, and its log line as it starts names no build');
   }
 
-  // 4. The chat pages' log line as they activate, in a process of its own on the chat tests' fake VS Code.
+  // 4. The chat pages' log line as they activate, in a process of its own on the chat tests' fake VS Code. The process
+  // has a shared folder of its own: the chat pages write OpenCode's id to source-ids.json there as they activate, and in
+  // the run's shared folder that file would change the id the parts after this one read.
   {
     const home = tmp('build-id-chat-home');
     const bin = tmp('build-id-chat-path');
+    const runIds = path.join(process.env.AGENT_WORK_PLAN_HOME || '', 'source-ids.json');
+    const hadIds = fs.existsSync(runIds);
     const script = `
       const [fakeAt, ext, backend, home] = process.argv.slice(1);
       const path = require('path'), fs = require('fs');
@@ -122,11 +126,12 @@ module.exports = async ({ bad, eq, note, tmp, root }) => {
       tick();`;
     const r = cp.spawnSync(process.execPath, ['-e', script, path.join(root, 'chat', 'test', 'host', 'fake-vscode.js'), a,
       path.join(root, 'test', 'vscode', 'fake-backend.js'), home],
-    { encoding: 'utf8', timeout: 60000, env: { ...process.env, HOME: home, USERPROFILE: home, PATH: bin } });
+    { encoding: 'utf8', timeout: 60000, env: { ...process.env, HOME: home, USERPROFILE: home, PATH: bin, AGENT_WORK_PLAN_HOME: path.join(home, 'shared-home') } });
     let lines = null;
     try { lines = JSON.parse(String(r.stdout || '').trim().split('\n').pop()); } catch (_) { lines = null; }
     eq(lines, [`activated ${pkg.version}, build ${ra.id || 'none in the package'}`],
       `the chat pages' log line as they activate names the build id after the version${lines ? '' : ` (the process gave ${JSON.stringify(String(r.stderr || r.stdout || r.error || '').slice(-400))})`}`);
+    eq(fs.existsSync(runIds), hadIds, 'and the chat pages leave no source-ids.json in the run\'s shared folder');
   }
 
   // 5. The release: vsce packs the checkout once build/pack-stage.js has written the build id there, dated by the tagged

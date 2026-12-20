@@ -1,0 +1,17 @@
+{
+  "id": "claude-output-style-menu",
+  "what": "On a Claude Code page, choosing Output styles from Customize opens the Output styles menu as in the Claude Code panel's new look: a menu, not a dialog, where the / list stood over the message box, aligned with the list's left and bottom edges and no wider than 44em; the heading Output style, the styles 26px high each with the one in use marked by the drawn check and lit inside a 1px ring, a hairline and Build a custom style with its drawn chevron; the keyboard stays in the message box, which names the lit row, Down and Up light the next row, wrapping at the ends, Home and End light the first and the last, Esc closes the menu, and Enter picks the lit style. When the menu reopens, that style is checked. A press on the conversation closes the menu, and Enter on Build a custom style opens the dialog of that name on its first step with focus in the Name box. Esc closes the dialog. With a program that lists no /output-style, /output-style typed in full still lists Output styles, and Enter opens the menu without sending anything to the program.",
+  "steps": [
+    "claude-output-style-menu"
+  ],
+  "looks": [
+    "output-style-menu-01-dark"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

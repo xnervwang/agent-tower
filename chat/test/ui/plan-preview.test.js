@@ -13,6 +13,7 @@ const path = require('path');
 const { titleOf, cut, VIEW_TYPE } = require('../../src/host/plan-preview');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
@@ -127,7 +128,7 @@ test('a request answered at once opens no tab, nor does a Codex page, which draw
 
 test("the plan's tab draws the plan with the chat page's markdown and takes comments with the card's module", () => {
   const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'plan-preview.js'), 'utf8');
-  const CHAT = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const CHAT = chatText.script();
   assert.match(CHAT, /if \(typeof document === 'object' && document && !document\.getElementById\('log'\)\) return;/, 'chat.js gives the tab ChatPage alone');
   assert.match(PAGE, /content\.innerHTML = P\.markdownHtml\(md, C\.driveSlashes\(plan\), false\);/);
   assert.match(PAGE, /const box = PN\.attach\(content, holder, \{[\s\S]*?button: 'Add comment',\n\s*placeholder: 'Add your feedback\.',\n\s*add: 'Add comment',\n\s*multiline: true,/, "the new look's words");
@@ -185,8 +186,8 @@ test("a link to a file in the plan's tab opens the file at its line, through the
 
 test("the plan's call is one row on the chat page, the plan's title opening its tab, as the new look draws it", () => {
   const P = require('../../media/chat.js');
-  const CHAT = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-  const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+  const CHAT = chatText.script();
+  const CSS = chatText.style();
   assert.deepEqual(P.planRowTitle('# Add CSV export\n\nSteps'), { title: 'Add CSV export', whole: 'Add CSV export' });
   assert.equal(P.planRowTitle('\n  # Plan: Add   CSV export #\n').title, 'Add CSV export', 'blank lines, "Plan:", runs of spaces and closing hashes go');
   assert.equal(P.planRowTitle('# Implementation plan - Faster sync').title, 'Faster sync');
@@ -366,7 +367,7 @@ test("the plan's tab is not brought to the front again when the group comes forw
 });
 
 test("the comments the chat page kept go back to its panel when the window is loaded again and the request is still open", async () => {
-  const CHAT = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const CHAT = chatText.script();
   assert.match(CHAT, /keep\(\{ planNotes: Object\.fromEntries\(\[\.\.\.planNotes\]\.slice\(-PLAN_NOTES_KEPT\)\) \}\);/, "kept in the page's saved state as the host gives them");
   assert.match(CHAT, /if \(!planNotes\.has\(id\) && Array\.isArray\(back\) && back\.length\) api\.postMessage\(\{ type: 'planNotesKept', requestId: id, notes: back \}\);/);
   const V = require('../../media/view-state.js');
@@ -396,8 +397,8 @@ test("the comments the chat page kept go back to its panel when the window is lo
 
 test("a plan kept with comments lists them on its call's row, as the new look reads them back", () => {
   const P = require('../../media/chat.js');
-  const CHAT = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-  const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+  const CHAT = chatText.script();
+  const CSS = chatText.style();
   const notes = [{ selectedText: 'Step one', comment: 'Do it last' }, { selectedText: 'the cache', comment: 'Keep it\nshort' }];
   const two = [{ quote: 'Step one', comment: 'Do it last' }, { quote: 'the cache', comment: 'Keep it\nshort' }];
   assert.deepEqual(P.planFeedbackParts(P.planFeedback('Smaller steps', notes)), { said: 'Smaller steps', comments: two }, 'what keep planning sends, read back');
@@ -431,8 +432,8 @@ test("a link in the plan's tab opens on a plain click and with Ctrl (Cmd on a Ma
   assert.doesNotMatch(PAGE, /link\.title =|setAttribute\('title'/, "no tip on the link: the Claude Code panel's preview has none");
 });
 
-const FB_PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const FB_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const FB_PAGE = chatText.script();
+const FB_CSS = chatText.style();
 /* Runs media/chat.js's planFeedbackList() on its own, with a stand-in el(). */
 function feedbackOf(comments) {
   const start = FB_PAGE.indexOf('  const FEEDBACK_SHOWN = ');
@@ -474,7 +475,7 @@ test('comments sent with keep planning read back as in the Claude Code panel\'s 
   const plain = feedbackOf([{ quote: '', comment: 'No quote' }])[0];
   assert.equal(plain.children[0].textContent, 'Comments', 'comments that do not each quote the plan are not counted');
   assert.equal(plain.children[1].children[0].children.length, 1, 'and they get no numbers');
-  assert.match(FB_CSS, /body:not\(\[data-agent="Codex"\]\) \.tool-out \.plan-feedback\.numbered \.plan-note-n \{\n\s*background: var\(--at-fill-control\);\n\s*color: var\(--vscode-foreground\);/,
+  assert.match(FB_CSS, /body\[data-look="panel"\] \.tool-out \.plan-feedback\.numbered \.plan-note-n \{\n\s*background: var\(--at-fill-control\);\n\s*color: var\(--vscode-foreground\);/,
     'its pills use the controls\' fill, as the panel\'s do');
   assert.match(FB_CSS, /\.plan-feedback\.numbered > \.plan-note\[hidden\] \{\n\s*display: none;/);
 });

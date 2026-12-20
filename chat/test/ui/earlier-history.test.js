@@ -22,10 +22,11 @@ const { historyFor, earlierOf, withEarlier, keepEarlier } = require('../../src/h
 const { withModelChoice } = require('../../src/host/model-choice');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 /* One replayed turn of the transcript, starting at byte `offset`. */
 function turn(offset, text, reply, costUsd) {
@@ -251,7 +252,8 @@ test('the older messages are read only when Show older messages is pressed, as C
 });
 
 test('a subagent\'s box whose first steps fell off says Older steps are not shown, as Claude Code\'s panel does; Codex\'s page keeps the count', () => {
-  assert.match(PAGE, /c\.more\.textContent = AGENT === 'Codex' \? `\$\{child\.dropped\} earlier step\$\{child\.dropped === 1 \? '' : 's'\} not shown` : 'Older steps are not shown';/);
+  assert.match(PAGE, /const cxOlder = hook\('olderSteps'\);\n\s*c\.more\.textContent = cxOlder \? cxOlder\(child\.dropped\) : 'Older steps are not shown';/);
+  assert.match(PAGE, /function olderSteps\(dropped\) \{\n\s*return `\$\{dropped\} earlier step\$\{dropped === 1 \? '' : 's'\} not shown`;/);
 });
 
 test('a page built again, a second tab and a tab opened later keep the turns loaded; a view drawn anew offers the button again', async () => {

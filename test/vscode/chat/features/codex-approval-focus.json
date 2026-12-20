@@ -1,0 +1,28 @@
+{
+  "id": "codex-approval-focus",
+  "what": "An approval that comes in on a Codex conversation's page takes the keyboard's focus on its first answer, Allow once, so that Enter allows it, as Codex's own page has its approval take it: from the log or anything else that takes no typed text, from the empty message box, and from the message box while the user types in it, the words typed staying in the box for after the approval (cx-approval-typed reads Codex's own page and Agent Tower's in that case); with the keyboard in another field, such as the Find in session bar, the focus stays there; while it waits with its card open it takes the message box's place, the box and its row of buttons out of the page with the words, files and caret kept, and the box is back with them once it is answered or folded; Esc denies it, Tab goes on from Allow once to the card's next answer",
+  "steps": [
+    "cx-frame",
+    "cx-approval-typed"
+  ],
+  "looks": [
+    "cx-frame-allow-focus",
+    "cx-approval-typed-official-asked",
+    "cx-approval-typed-official-enter",
+    "cx-approval-typed-official-escape",
+    "cx-approval-typed-official-between",
+    "cx-approval-typed-official-escape-again",
+    "cx-approval-typed-official-escape-twice",
+    "cx-approval-typed-tower-asked",
+    "cx-approval-typed-tower-enter",
+    "cx-approval-typed-tower-escape",
+    "cx-approval-typed-tower-between",
+    "cx-approval-typed-tower-escape-again",
+    "cx-approval-typed-tower-escape-twice"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

@@ -16,9 +16,10 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const SHEET = chatText.style();
 const RULES = rulesOf(SHEET);
 /* The rules inside the sheet's @supports (anchor-scope: all) blocks, where a name every row has is given
    (page-anchor-scope.test.js). */
@@ -36,7 +37,7 @@ const SCOPED = rulesOf((() => {
 
 /* An OpenCode page; not a Codex page, whose timeline is Codex's own, nor a Claude Code page, whose dot is on the row's
    first line. */
-const CC = 'body:not([data-agent="Codex"], [data-agent="Claude Code"])';
+const CC = 'body:not([data-look="codex"], [data-agent="Claude Code"])';
 const ROW = `${CC} :is(.tool:not(.subagent), .question.settled).tl`;
 /* A call and an answered question on a Claude Code page. */
 const CLAUDE = 'body[data-agent="Claude Code"] :is(.tool:not(.subagent), .question.settled).tl';
@@ -119,6 +120,6 @@ test('an OpenCode page places the dot this way and a Codex page does not; no oth
   assert.equal(of(RULES, 'body .tl::after')['--dot-mid'], '14.5px');
   /* A subagent's row has no name over its box: it keeps its dot. */
   assert.ok(ROW.includes('.tool:not(.subagent)') && NAMES[0].includes('.tool.tl:not(.subagent)'), 'a subagent\'s row is left out');
-  const moves = RULES.filter((r) => 'top' in r.decl && /::before$/.test(r.selector) && /\.tool(?![\w-])/.test(r.selector) && !/body\[data-agent="Codex"\]|cx-tl/.test(r.selector)).map((r) => r.selector);
+  const moves = RULES.filter((r) => 'top' in r.decl && /::before$/.test(r.selector) && /\.tool(?![\w-])/.test(r.selector) && !/body\[data-look="codex"\]|cx-tl/.test(r.selector)).map((r) => r.selector);
   assert.deepEqual(moves, [`${CLAUDE}::before`, `${ROW}::before`], 'one rule places a call\'s dot on each of those pages');
 });

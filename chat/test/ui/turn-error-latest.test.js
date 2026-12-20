@@ -15,10 +15,11 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('../../src/ui/view-model');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const body = (name) => {
   const m = new RegExp(`function ${name}\\(([^)]*)\\) \\{([\\s\\S]*?)\\n  \\}\\n`).exec(PAGE);
   assert.ok(m, name);
@@ -73,8 +74,8 @@ test('the failed row\'s Try again and Copy error under a system line send what a
 
 test('markLines marks the latest failed row, and only it keeps Copy, Bookmark and the way on at rest', () => {
   assert.match(body('markLines'), /const latest = P\.latestFailure\(kids\.map\(\(n\) => \{[\s\S]*?\}\)\);\n\s*for \(const n of kids\) if \(n\.classList\.contains\('turn-error'\)\) n\.classList\.toggle\('last-fail', n === kids\[latest\]\);/);
-  assert.match(CSS, /\nbody:not\(\[data-agent="Codex"\]\) \.turn-error:not\(\.last-fail\) \.error-way \{\n\s*display: none;\n\}/);
-  assert.match(CSS, /\nbody:not\(\[data-agent="Codex"\]\) \.turn-error:not\(\.last-fail\) :is\(\.error-copy, \.error-bookmark\) \{\n\s*opacity: 0;\n\}/);
+  assert.match(CSS, /\nbody\[data-look="panel"\] \.turn-error:not\(\.last-fail\) \.error-way \{\n\s*display: none;\n\}/);
+  assert.match(CSS, /\nbody\[data-look="panel"\] \.turn-error:not\(\.last-fail\) :is\(\.error-copy, \.error-bookmark\) \{\n\s*opacity: 0;\n\}/);
   /* Under an earlier failed row they show with the pointer or the focus on it, or at rest once it is bookmarked. */
-  assert.match(CSS, /\nbody:not\(\[data-agent="Codex"\]\) \.turn-error:not\(\.last-fail\):is\(:hover, :focus-within\) :is\(\.error-copy, \.error-bookmark\),\nbody:not\(\[data-agent="Codex"\]\) \.turn-error:not\(\.last-fail\):has\(\.error-bookmark\.on\) :is\(\.error-copy, \.error-bookmark\) \{\n\s*opacity: 1;\n\}/);
+  assert.match(CSS, /\nbody\[data-look="panel"\] \.turn-error:not\(\.last-fail\):is\(:hover, :focus-within\) :is\(\.error-copy, \.error-bookmark\),\nbody\[data-look="panel"\] \.turn-error:not\(\.last-fail\):has\(\.error-bookmark\.on\) :is\(\.error-copy, \.error-bookmark\) \{\n\s*opacity: 1;\n\}/);
 });

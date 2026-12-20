@@ -19,9 +19,10 @@ const VM = require('../../src/ui/view-model.js');
 const H = require('../../../src/engines/claude/history.js');
 const M = require('../../../src/engines/claude/mapper.js');
 const { fakeEl, fakeDocument, fire } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const SUP = '0c0ffee0-0000-4000-8000-00000000a001';
 const OTHER = '0c0ffee0-0000-4000-8000-00000000a002';
 const SESSION = '0c0ffee0-0000-4000-8000-00000000a003';
@@ -99,7 +100,7 @@ test('a Claude Code conversation redrawn from its transcript has only the typed 
 });
 
 test('the Claude Code page asks the outline for typed messages only; the rail still counts every message', () => {
-  assert.match(PAGE, /AGENT === 'Codex' \? \{ rules: true, clock: [^\n]*\} : AGENT === 'Claude Code' \? \{ own: true \} : undefined\);/);
+  assert.match(PAGE, /LOOK === 'codex' \? \{ rules: true, clock: [^\n]*\} : AGENT === 'Claude Code' \? \{ own: true \} : undefined\);/);
   assert.match(PAGE, /const users = entries\.filter\(\(e\) => e\.item && e\.item\.kind === 'user' && e\.item\.hidden !== true\)\.length;\n\s*rail\.hidden = !users;/);
 });
 

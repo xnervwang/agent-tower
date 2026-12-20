@@ -5,8 +5,9 @@
 /*
  * One row of the session list, as the Conversations view (src/page/session-list-page.js) and the chat pages' history
  * list (chat/media/history-list.js) draw it: the stripe at its start (open here, open somewhere else, running in the
- * background with no tab open, closed here lately), the agent's logo with the status dot at its top right, the title with its marks, and at its end a window or
- * terminal icon when it is open somewhere else, the pin, the orange dot of an unread reply, the time, and the row's
+ * background with no tab open, closed here lately), the agent's logo with the status dot at its top right, or its icon
+ * for its state, a supervisor's gold one for a supervisor, the title with its marks, and at its end a window or
+ * terminal icon when it is open somewhere else, the pin, the envelope of an unread reply, the time, and the row's
  * buttons, which take the place of the last three while the row is hovered. The row's data is what src/session-list.js
  * gives for it (rowView). A field is written only when its value differs, so a one-row change rewrites one row. The
  * row's name for a screen reader (rowName) says what it is doing before its title, as the Claude Code panel's session
@@ -30,10 +31,11 @@
     archive: ['M2.5 3.5h11v3h-11z', 'M3.5 6.5v6h9v-6', 'M6.5 9h3'],
     restore: ['M6 3.5l-3 3 3 3', 'M3 6.5h7a3 3 0 0 1 0 6H8'],
     mail: ['M2.5 4h11v8h-11z', 'M2.5 4.5L8 9l5.5-4.5'],
-    crown: ['M3 12.5h10', 'M3.2 11L2.5 5l3.2 2.6L8 3.5l2.3 4.1L13.5 5l-.7 6z'],
     window: ['M5.5 2.5h8v6h-8z', 'M2.5 6.5h8v7h-8z', 'M2.5 9h8'],
     terminal: ['M2.5 3.5h11v9h-11z', 'M5 6.5l2 1.5-2 1.5', 'M8.5 10h3'],
   };
+  /* The hover of a supervisor's icon. */
+  const STEWARD_WORDS = 'A supervisor: it looks after other conversations';
   /* The row's buttons, in their order, with their names. */
   const ACTS = [['pin', 'Pin', 'pin'], ['unpin', 'Unpin', 'unpin'], ['rename', 'Rename', 'pencil'], ['archive', 'Archive', 'archive'], ['unarchive', 'Unarchive', 'restore']];
   const STRIPE_WORDS = { here: 'Open in this window', elsewhere: 'Open somewhere else', live: 'Running in the background, no tab open', closed: 'Closed here lately' };
@@ -97,6 +99,12 @@
    *   el, icon, button, setText   the page's building blocks (kit())
    *   themeColor(id)              the CSS colour of a theme colour id, '' for none
    *   setLogo(img, sourceId)      puts the agent's logo in the row's image
+   *   rowLogo(img, sourceId, dot, open, steward)  optional: puts the row's icon for its dot and whether its
+   *                               conversation is started in the row's image, which shows both, and returns true, or
+   *                               'steward' when it put a supervisor's icon there for a `steward` row; false when the
+   *                               source has none, and the row draws its logo and dot
+   *   stewardMark(img, sourceId)  optional: puts the source's supervisor icon in `img` and returns true, for a
+   *                               supervisor's row that does not draw it as its icon; false when the source has none
    *   term()                      the search typed, whose match in the title is marked
    *   restricted()                true in Restricted Mode, where the row's buttons do not show
    *   sig()                       what else the row's look depends on, compared with the last fill's
@@ -165,8 +173,11 @@
       if (r.getAttribute('aria-label') !== name) r.setAttribute('aria-label', name);
       r._p.stripe.className = `sl-stripe s-${row.stripe || 'none'}`;
       r._p.stripe.title = stripeWords(row);
-      o.setLogo(r._p.img, row.s);
-      r._p.dot.className = `sl-dot d-${row.dot || 'none'}`;
+      const drawn = typeof o.rowLogo === 'function' ? o.rowLogo(r._p.img, row.s, row.dot || '', !!row.open, !!row.steward) : false;
+      const dotted = drawn === true || drawn === 'steward';
+      if (!dotted) o.setLogo(r._p.img, row.s);
+      if (drawn === 'steward') r._p.img.title = STEWARD_WORDS; else r._p.img.removeAttribute('title');
+      r._p.dot.className = `sl-dot d-${(!dotted && row.dot) || 'none'}`;
       r.classList.toggle('sl-elsewhere', !!row.elsewhere);
       r.classList.toggle('sl-needs-input', !!row.needs);
       r.style.paddingLeft = row.depth ? `${8 + Math.min(row.depth, 3) * 16}px` : '';
@@ -174,13 +185,18 @@
       r._p.title.style.color = o.themeColor(row.color);
       r._p.title.classList.toggle('sl-tinted', !!row.color);
       const marks = [];
-      if (row.steward) { const c = el('span', 'sl-crown'); c.appendChild(icon('crown')); c.title = 'A supervisor: it looks after other conversations'; marks.push(c); }
+      /* A supervisor's row that draws its logo has its supervisor icon after the title. */
+      if (row.steward && drawn !== 'steward' && typeof o.stewardMark === 'function') {
+        const img = el('img', 'sl-steward-img');
+        img.setAttribute('alt', '');
+        if (o.stewardMark(img, row.s) === true) { const c = el('span', 'sl-steward'); c.appendChild(img); c.title = STEWARD_WORDS; marks.push(c); }
+      }
       for (const b of row.badges || []) { const x = el('span', b.dim ? 'sl-badge sl-dim' : 'sl-badge', b.text); if (b.tooltip) x.title = b.tooltip; marks.push(x); }
       if (row.worktree) marks.push(el('span', 'sl-badge', row.worktree));
       if (row.project) { const p = el('span', 'sl-badge sl-project', row.project); p.title = `Belongs to ${row.project}, which is not this window's project`; marks.push(p); }
       r._p.marks.replaceChildren(...marks);
       if (!!row.unread !== !!r._p.mail.firstChild) {
-        if (row.unread) { const u = el('span', 'sl-unread'); u.appendChild(el('span', 'sl-unread-dot')); u.title = 'Has a reply you have not read'; r._p.mail.replaceChildren(u); }
+        if (row.unread) { const u = el('span', 'sl-unread'); u.appendChild(icon('mail')); u.title = 'Has a reply you have not read'; r._p.mail.replaceChildren(u); }
         else r._p.mail.replaceChildren();
       }
       setText(r._p.procs, row.processes ? `· ${row.processes} processes` : '');

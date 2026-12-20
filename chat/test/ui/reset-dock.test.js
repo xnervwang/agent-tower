@@ -21,9 +21,10 @@ const S = require('../../media/claude-card-states.js');
 const RailOver = require('../../media/rail-over.js');
 const Room = require('../../media/claude-ask-room.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const resetDock = () => require('../../media/reset-dock.js');
 
 /* ---------- the states of the request cards across a reset ---------- */

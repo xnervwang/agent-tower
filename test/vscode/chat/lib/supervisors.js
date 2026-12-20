@@ -8,9 +8,9 @@
  * backend. Two of this extension's conversations are open, "OpenCode lead" and "Docs pass", and the supervisors' table
  * in Agent Tower's folder of this window makes OpenCode lead Docs pass's lead, in the form the Supervisor panel writes
  * it. Agent Tower lists the source's conversations with `supervises`, and OpenCode lead also with `steward`. OpenCode
- * lead's title has a crown in Agent Tower's list, on its tab and on its session list row until the table no longer
- * names it. With a reply not read yet, the envelope comes after the crown on both; a later turn whose whole reply is
- * [[quiet]] brings no envelope.
+ * lead's tab and its session list row have the supervisor's gold letter icon until the table no longer names it, and
+ * no title has a mark for it. With a reply not read yet, the envelope comes after the title on both; a later turn whose
+ * whole reply is [[quiet]] brings no envelope.
  *
  * OpenCode lead calls supervise_list and supervise_relay; for each, the fake backend runs the plugin's own
  * supervise-tool.py, which lists its conversations and writes the request through the shared Python. Agent Tower in
@@ -30,10 +30,13 @@ const sessionList = require('./session-list');
 const SCHEME = 'agenttowerchat-session:';
 const EDITOR = '#workbench\\.parts\\.editor';
 const SIDEBAR = '#workbench\\.parts\\.sidebar';
+/* The crown earlier builds put after a supervisor's title, which no title has now. */
 const CROWN = '\u{1F451}';
+/* The file of a supervisor's tab icon (chat/src/host/logo.js tabIcons, STEWARD_STATES). */
+const STEWARD_ICON = /tab-steward[A-Z]/;
 /* The envelope after the title of a conversation with an unread reply, as the window's dark theme draws it. */
-const ENVELOPE = require('../../../../chat/src/shared/envelope').COLOUR;
-const { writeAtomic } = require('../../../../chat/src/shared/files');
+const ENVELOPE = require('../../../../src/envelope').COLOUR;
+const { writeAtomic } = require('../../../../src/files');
 const CORE = 'const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ap = (e.isActive ? e.exports : await e.activate()).agentTower;';
 /* Agent Tower keeps allConversations() current only while something listens. */
 const LISTEN = `${CORE} const g = globalThis.__agentTowerChatSupervisorsTest = globalThis.__agentTowerChatSupervisorsTest || {};
@@ -110,31 +113,46 @@ async function run(t) {
   check(!!entries && entries.filter((c) => c.sessionId === X || c.sessionId === Y).every((c) => c.supervises === true),
     "Agent Tower's list of every conversation marks this extension's conversations with supervises: true", entries && entries.map((c) => [c.title, c.supervises]));
 
-  // V2b. The crown.
+  // V2b. The supervisor's icon.
   const sl = sessionList.create({ page, call, until, sleep });
   check(!!await sl.show(), "Agent Tower's session list opens");
   const tabLabel = (id) => call('const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg); return t ? t.label : "";', id);
-  const rowCrowns = () => sl.sl.evaluate((ids) => ids.map((id) => {
+  /* The image the tab row draws for the tab titled `label`. */
+  const tabIcon = (label) => page.evaluate((t) => {
+    for (const el of document.querySelectorAll('.tabs-container .tab')) {
+      const n = el.querySelector('.label-name');
+      if (!n || !t || !n.textContent.startsWith(t)) continue;
+      const icon = el.querySelector('.monaco-icon-label-iconpath');
+      return icon ? icon.style.backgroundImage : 'no icon element';
+    }
+    return 'no such tab';
+  }, label);
+  /* Whether each row draws the supervisor's icon: its image is an SVG in the supervisor's gold. */
+  const rowStewards = () => sl.sl.evaluate((ids) => ids.map((id) => {
     const r = ['opencode', 'opencode-plus'].map((src) => document.querySelector(`.sl-section:not([data-key="closed"]) .sl-row[data-key='${JSON.stringify([src, id])}']`)).find(Boolean);
-    return r ? !!r.querySelector('.sl-crown') : null;
+    const img = r && r.querySelector('.sl-logo-img');
+    const src = img ? img.getAttribute('src') || '' : '';
+    return r ? /^data:image\/svg\+xml;base64,/.test(src) && atob(src.split(',')[1]).includes('#FFC83D') && !r.querySelector('.sl-steward') : null;
   }), [X, Y]);
-  const crowns = async () => {
+  const stewards = async () => {
     const all = await call(`${CORE} return ap.allConversations().filter((c) => /^opencode(-plus)?$/.test(c.sourceId) && (c.sessionId === arg.x || c.sessionId === arg.y))
       .map((c) => ({ id: c.sessionId, steward: c.steward === true, title: c.title }));`, { x: X, y: Y });
     let rows = [null, null];
-    try { rows = await rowCrowns(); } catch (_) { await sl.show().catch(() => null); }
-    return { lead: (all || []).find((c) => c.id === X) || null, docs: (all || []).find((c) => c.id === Y) || null, tabs: [await tabLabel(X), await tabLabel(Y)], rows,
+    try { rows = await rowStewards(); } catch (_) { await sl.show().catch(() => null); }
+    const tabs = [await tabLabel(X), await tabLabel(Y)];
+    return { lead: (all || []).find((c) => c.id === X) || null, docs: (all || []).find((c) => c.id === Y) || null, tabs, icons: [await tabIcon(tabs[0]), await tabIcon(tabs[1])], rows,
       table: await ext('return api.test.supervisors();') };
   };
-  const crowned = await until(async () => { const c = await crowns(); return c.lead && c.lead.steward && c.tabs[0] === `OpenCode lead ${CROWN}` && c.rows[0] === true ? c : null; }, 40000)
-    || await crowns();
-  check(!!crowned.lead && crowned.lead.steward && crowned.lead.title === `OpenCode lead ${CROWN}` && !!crowned.docs && !crowned.docs.steward && !crowned.docs.title.includes(CROWN),
-    "Agent Tower lists OpenCode lead with steward true and the crown after its title, and Docs pass with neither", crowned);
-  check(crowned.tabs[0] === `OpenCode lead ${CROWN}` && !crowned.tabs[1].includes(CROWN), "OpenCode lead's tab title ends with the crown, and the Docs pass tab title has no crown", crowned.tabs);
-  check(crowned.rows[0] === true && crowned.rows[1] === false, "the session list draws the crown on the OpenCode lead row, not on the Docs pass row", crowned.rows);
+  const marked = await until(async () => { const c = await stewards(); return c.lead && c.lead.steward && STEWARD_ICON.test(c.icons[0]) && c.rows[0] === true ? c : null; }, 40000)
+    || await stewards();
+  check(!!marked.lead && marked.lead.steward && marked.lead.title === 'OpenCode lead' && !!marked.docs && !marked.docs.steward && !marked.docs.title.includes(CROWN),
+    "Agent Tower lists OpenCode lead with steward true and no mark in its title, and Docs pass without steward", marked);
+  check(marked.tabs[0] === 'OpenCode lead' && STEWARD_ICON.test(marked.icons[0]) && !STEWARD_ICON.test(marked.icons[1]) && !marked.tabs.some((x) => x.includes(CROWN)),
+    "OpenCode lead's tab has the supervisor's icon and its title no crown, and the Docs pass tab has its plain icon", { tabs: marked.tabs, icons: marked.icons });
+  check(marked.rows[0] === true && marked.rows[1] === false, "the session list draws the supervisor's icon on the OpenCode lead row, not on the Docs pass row", marked.rows);
   await sl.away();
-  await shot('sv1b-supervisor-crown-side', { part: SIDEBAR, features: ['supervisor of any agent', 'supervisor crown'],
-    expect: 'The side bar shows Agent Tower\'s session list. The "OpenCode lead" row has a small crown icon after its title; the "Docs pass" row has no crown. No error and no notice.' });
+  await shot('sv1b-supervisor-icon-side', { part: SIDEBAR, features: ['supervisor of any agent', 'supervisor icon'],
+    expect: 'The side bar shows Agent Tower\'s session list. The "OpenCode lead" row\'s icon at its start is a filled blue square with a gold O edged in black and a gold frame round the square; the "Docs pass" row\'s icon is the plain blue square with a white O. No title has a crown after it. No error and no notice.' });
 
   /* What Agent Tower's relay noted of each message it passed on for a supervisor: { <key>: [{ steward, title, at, text }] }
      (src/supervisors/relay.js, sends.json). */
@@ -186,7 +204,7 @@ async function run(t) {
       && first.details.to === docsKey && first.details.action === 'send' && first.details.asked === false,
     "Agent Tower asks this extension whether OpenCode lead made that supervise_relay call, with the call as given, and this extension says it did", first);
     await picture('sv1-supervisor-tools', { features: ['supervisor of any agent', 'supervise_list', 'supervise_relay'],
-      expect: `The OpenCode lead chat tab. Its title "OpenCode lead" has a crown after it, and no other tab has one. The page shows the user's "Use the supervise_list tool." with a supervise_list tool row and the reply "Listed.", then "Use the supervise_relay tool to pass ${OC}:ses_… this message: Run the docs build." with "Reply with only the word built." on the next line, a supervise_relay tool row and the reply "Passed on.". No error notice.` });
+      expect: `The OpenCode lead chat tab. Its icon is the blue square with a gold O edged in black in a gold frame, and its title "OpenCode lead" has no crown after it; no other tab has the gold icon. The page shows the user's "Use the supervise_list tool." with a supervise_list tool row and the reply "Listed.", then "Use the supervise_relay tool to pass ${OC}:ses_… this message: Run the docs build." with "Reply with only the word built." on the next line, a supervise_relay tool row and the reply "Passed on.". No error notice.` });
 
     // V4b. With a plan of its own, OpenCode lead's plan bar ends with what it leads and observes: "Leads 1 · Observes 1",
     // and "Lead 1 · Obs 1" in a bar narrower than 400 pixels. Agent Tower counts these from its own table, so the table
@@ -275,7 +293,7 @@ async function run(t) {
       "in Docs pass the supervisor's message counts as the user's: lastUserAt moves on and lastTurnByUser is not false", { before, after });
     await df.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; });
     await picture('sv2-relayed-by-opencode-supervisor', { features: ['supervisor of any agent', 'supervisor message'],
-      expect: 'The Docs pass chat tab. Only the OpenCode lead tab has a crown after its title. The page shows the user\'s "Reply with only the word ready." in a box with a blue bar and its reply "ready". Below them a second box with the same background but a purple bar down its left edge holds the two lines "Run the docs build." and "Reply with only the word built."; right under it, in small grey words, "Sent by OpenCode lead", the name in the link colour. After it comes the reply "built". No badge, and no line starting "Sent by the supervisor".' });
+      expect: 'The Docs pass chat tab. Only the OpenCode lead tab has the gold-framed icon with a gold O; no tab title has a crown. The page shows the user\'s "Reply with only the word ready." in a box with a blue bar and its reply "ready". Below them a second box with the same background but a purple bar down its left edge holds the two lines "Run the docs build." and "Reply with only the word built."; right under it, in small grey words, "Sent by OpenCode lead", the name in the link colour. After it comes the reply "built". No badge, and no line starting "Sent by the supervisor".' });
     await df.evaluate(() => { const b = [...document.querySelectorAll('#log .msg.user.supervisor a.relay-name')].pop(); if (b) b.click(); });
     check(!!(await until(async () => ((await inFront()) === X ? true : null), 15000)), "the supervisor's name opens OpenCode lead, found by its key's agent and session id", { front: await inFront(), X });
 
@@ -314,24 +332,24 @@ async function run(t) {
       { id: X, text: 'Supervisor notice from Agent Tower, not a message from the user: "Docs pass" is idle.' }, 60000);
     const rowMarks = () => sl.sl.evaluate((id) => {
       const r = ['opencode', 'opencode-plus'].map((src) => document.querySelector(`.sl-section:not([data-key="closed"]) .sl-row[data-key='${JSON.stringify([src, id])}']`)).find(Boolean);
-      return r ? [...r.querySelectorAll('.sl-crown, .sl-unread')].map((m) => m.className) : null;
+      return r ? [...r.querySelectorAll('.sl-steward, .sl-unread')].map((m) => m.className) : null;
     }, X).catch(async () => { await sl.show().catch(() => null); return null; });
     const both = await until(async () => {
       const tab = await tabLabel(X), row = await rowMarks();
-      return tab === `OpenCode lead ${CROWN} ${ENVELOPE}` && row && row.length === 2 ? { tab, row } : null;
+      return tab === `OpenCode lead ${ENVELOPE}` && row && row.length === 1 ? { tab, row } : null;
     }, 30000) || { tab: await tabLabel(X), row: await rowMarks() };
-    check(both.tab === `OpenCode lead ${CROWN} ${ENVELOPE}` && !!both.row && both.row.join() === 'sl-crown,sl-unread',
-      "with a reply not read yet, OpenCode lead's tab title and its session list row both show the crown, then the envelope", both);
+    check(both.tab === `OpenCode lead ${ENVELOPE}` && !!both.row && both.row.join() === 'sl-unread',
+      "with a reply not read yet, OpenCode lead's tab title and its session list row both show the envelope, and nothing else after the title", both);
     await page.mouse.move(2, 450);
-    await shot('sv3-supervisor-crown-and-envelope', { features: ['supervisor crown', 'unread envelope'],
-      expect: 'The Docs pass chat tab is in front. In the tab bar, the "OpenCode lead" tab shows its title, then a crown, then an envelope. In the side bar\'s session list, the "OpenCode lead" row has a crown and then an envelope after its title. No other tab or row has a crown. No error notice.' });
+    await shot('sv3-supervisor-icon-and-envelope', { features: ['supervisor icon', 'unread envelope'],
+      expect: 'The Docs pass chat tab is in front. In the tab bar, the "OpenCode lead" tab has the gold-framed icon with a gold O and shows its title, then an envelope. In the side bar\'s session list, the "OpenCode lead" row has the same gold-framed icon at its start and an envelope for its unread reply. No tab or row has a crown. No error notice.' });
 
     // V7c. Once it has been seen, a turn of OpenCode lead's whose whole reply is [[quiet]] leaves its tab and its session
     // list row without the envelope: there is nothing in it to read.
     await frameOf(X);
-    const read = await until(async () => { const tab = await tabLabel(X), row = await rowMarks(); return !tab.includes(ENVELOPE) && row && row.join() === 'sl-crown' ? { tab, row } : null; }, 30000)
+    const read = await until(async () => { const tab = await tabLabel(X), row = await rowMarks(); return !tab.includes(ENVELOPE) && row && row.join() === '' ? { tab, row } : null; }, 30000)
       || { tab: await tabLabel(X), row: await rowMarks() };
-    check(!read.tab.includes(ENVELOPE) && !!read.row && read.row.join() === 'sl-crown', 'once OpenCode lead has been in front a moment, its tab and row have no envelope', read);
+    check(!read.tab.includes(ENVELOPE) && !!read.row && read.row.join() === '', 'once OpenCode lead has been in front a moment, its tab and row have no envelope', read);
     await frameOf(Y);
     const quietFrom = await listed(X);
     await call(`${CORE} return ap.deliver({ sourceId: "opencode", sessionId: arg.id, text: arg.text });`,
@@ -340,11 +358,11 @@ async function run(t) {
     /* Longer than the list takes to read its rows again and to count a reply unread. */
     await sleep(8000);
     const hushed = { ended: !!ended, tab: await tabLabel(X), row: await rowMarks() };
-    check(hushed.ended && !hushed.tab.includes(ENVELOPE) && !!hushed.row && hushed.row.join() === 'sl-crown',
+    check(hushed.ended && !hushed.tab.includes(ENVELOPE) && !!hushed.row && hushed.row.join() === '',
       "after a turn of OpenCode lead's whose whole reply is [[quiet]], its tab and session list row still have no envelope", hushed);
     await page.mouse.move(2, 450);
-    await shot('sv3b-supervisor-quiet-reply-read', { features: ['supervisor crown', 'unread envelope'],
-      expect: 'The Docs pass chat tab is in front. In the tab bar, the "OpenCode lead" tab shows its title and then a crown, and no envelope. In the side bar\'s session list, the "OpenCode lead" row has a crown after its title and no envelope. No error notice.' });
+    await shot('sv3b-supervisor-quiet-reply-read', { features: ['supervisor icon', 'unread envelope'],
+      expect: 'The Docs pass chat tab is in front. In the tab bar, the "OpenCode lead" tab has the gold-framed icon with a gold O and its title, and no envelope. In the side bar\'s session list, the "OpenCode lead" row has the same icon at its start and no envelope. No error notice.' });
 
     // V7d. A rename a supervisor passes on is not one the user asked for: Docs pass calls set_title with asked true on
     // OpenCode lead's message, the user having typed in it a few minutes before, and is refused, its title kept. The
@@ -382,10 +400,10 @@ async function run(t) {
 
     // V8. Taken off the table, as the Supervisor panel writes it once nothing is ticked.
     writeTable({ version: 5, stewards: {}, leads: {}, tickets: {} });
-    const plain = await until(async () => { const c = await crowns(); return c.lead && !c.lead.steward && !c.tabs[0].includes(CROWN) && c.rows[0] === false ? c : null; }, 40000)
-      || await crowns();
-    check(!!plain.lead && !plain.lead.steward && !plain.lead.title.includes(CROWN) && plain.tabs[0].startsWith('OpenCode lead') && !plain.tabs[0].includes(CROWN) && plain.rows[0] === false,
-      "once the table no longer names it, Agent Tower lists OpenCode lead without steward or crown, and its tab and row have no crown", plain);
+    const plain = await until(async () => { const c = await stewards(); return c.lead && !c.lead.steward && !STEWARD_ICON.test(c.icons[0]) && c.rows[0] === false ? c : null; }, 40000)
+      || await stewards();
+    check(!!plain.lead && !plain.lead.steward && !plain.lead.title.includes(CROWN) && plain.tabs[0].startsWith('OpenCode lead') && !STEWARD_ICON.test(plain.icons[0]) && plain.rows[0] === false,
+      "once the table no longer names it, Agent Tower lists OpenCode lead without steward, and its tab and row have their plain icons", plain);
 
     {
       /* The supervisors service's own notices and moves, on the table set again as at V2: a turn of Docs pass's that
@@ -395,7 +413,7 @@ async function run(t) {
          has now, which an earlier part of the step may have changed. */
       const docsTitle = ((await listed(Y)) || {}).title || 'Docs pass';
       writeTable(leadOnly());
-      await until(async () => { const c = await crowns(); return c.lead && c.lead.steward ? c : null; }, 40000);
+      await until(async () => { const c = await stewards(); return c.lead && c.lead.steward ? c : null; }, 40000);
       /* What the fake backend recorded of a conversation: the messages it got, and its tools' results. */
       const eventsOf = (id) => { try { return ((JSON.parse(fs.readFileSync(path.join(t.home, 'fake-backend.json'), 'utf8')).sessions[id] || {}).events) || []; } catch (_) { return []; } };
       const gotMessages = (id, re) => eventsOf(id).filter((e) => e.type === 'userMessage' && re.test(String(e.text || ''))).map((e) => String(e.text));
@@ -607,7 +625,7 @@ async function run(t) {
         const docsRow = (nightRows || []).find((r) => r.title === docsTitle);
         check(!!docsRow && docsRow.ticked && docsRow.role === 'Lead', 'the Supervisor panel, with Night lead chosen in its Supervisor box, has Docs pass ticked as Night lead\'s, its Lead', nightRows);
         await shot('sv11b-moved-supervisor-panel', { part: '#workbench\\.parts\\.panel', features: ['supervisor transfer', 'supervisor panel'],
-          expect: `The bottom panel shows the Supervisor tab. Its first line reads Supervisor followed by a drop-down box that shows Night lead (Claude Code). The next line reads Managed by Night lead 👑: 1 (where narrow, the title cut short and the count kept). Among the rows, ${docsTitle} is ticked, with an orange bold Lead before its title and, after it, its plan row "Write the docs page"; other rows, such as OpenCode lead, are unticked. No error.` });
+          expect: `The bottom panel shows the Supervisor tab. Its first line reads Supervisor followed by a drop-down box that shows Night lead (Claude Code). The next line reads Managed by Night lead, then a small gold-framed icon with a gold C, then : 1 (where narrow, the title cut short and the count kept). Among the rows, ${docsTitle} is ticked, with an orange bold Lead before its title and, after it, its plan row "Write the docs page"; other rows, such as OpenCode lead, are unticked. No error.` });
         if (panel) await panel.selectOption('select[data-subject]', '').catch(() => {});
         await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
       }

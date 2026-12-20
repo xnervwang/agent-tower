@@ -29,10 +29,11 @@ const ES = require('../../media/effort-slider.js');
 const { el, fire } = require('./codex-fake-page');
 /* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 /* The part of chat.js from `from` up to `to`, which must both be there. */
 function partOf(from, to) {
@@ -130,7 +131,7 @@ test("a Claude Code page's levels are the marks of one slider, which takes them 
   fire(effortSteps(effort('medium'), (v) => asked.push(v)), 'keydown', { key: 'ArrowLeft' });
   assert.deepEqual([asked, picked], [['low'], ['high']], 'the Effort row gives its own');
   assert.match(PAGE, /const steps = effortSteps\(e\);\n\s*effortBox\.replaceChildren\(label, steps, \.\.\.\(Array\.isArray\(e\.after\) \? e\.after : \[\]\)\);/, 'the model list draws the same levels');
-  assert.match(PAGE, /const ES = AGENT !== 'Codex' && window\.EffortSlider \? window\.EffortSlider : null;/, 'on a Claude Code or OpenCode page, not a Codex one');
+  assert.match(PAGE, /const ES = LOOK === 'panel' && window\.EffortSlider \? window\.EffortSlider : null;/, 'on a Claude Code or OpenCode page, not a Codex one');
 });
 
 /* ---------- the slider ---------- */
@@ -209,7 +210,7 @@ test('keys on the slider move its level and stay off the menu around it', () => 
 });
 
 test('a slider that had the focus has it again once drawn anew; the effort box\'s other parts and the rest of the page give it none', () => {
-  const src = partOf('  function renderEffort() {', "\n  /* A Claude Code or OpenCode page's levels are one slider");
+  const src = partOf('  function renderEffort() {', '\n  /* The levels of `e`, one each, the one in use lit');
   /* The page's el, whose elements take words among their children as the page's do. */
   const words = (tag, cls, text) => {
     const e = el(tag, cls, text);
@@ -228,7 +229,7 @@ test('a slider that had the focus has it again once drawn anew; the effort box\'
     made.focus = () => { focused += 1; };
     const doc = { activeElement: { slider: old, label: other, none: null }[which] };
     // eslint-disable-next-line no-new-func
-    new Function('effortShown', 'effortBox', 'el', 'document', 'ES', 'effortSteps', 'AGENT', `${src}\nreturn renderEffort;`)(() => effort('high'), effortBox, words, doc, es, () => made, 'Claude Code')();
+    new Function('effortShown', 'effortBox', 'el', 'document', 'ES', 'effortSteps', 'AGENT', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${src}\nreturn renderEffort;`)(() => effort('high'), effortBox, words, doc, es, () => made, 'Claude Code')();
     return { focused, kids: effortBox.children.map((c) => c.className) };
   };
   assert.deepEqual(run('slider'), { focused: 1, kids: ['model-effort-label', 'model-effort-steps'] });
@@ -440,13 +441,13 @@ test('the Effort row picked moves to the next level, round to the lowest, and le
 /* ---------- Switch model ---------- */
 
 test("Switch model ends with the model name the panel's menu shows on a Claude Code page, and with the pill's words on an OpenCode page", () => {
-  const src = partOf("    if (AGENT !== 'Codex') {\n      const model = list.find((c) => c.name === 'model');", "\n    /* A section's commands come last");
+  const src = partOf("    if (LOOK === 'panel') {\n      const model = list.find((c) => c.name === 'model');", "\n    /* A section's commands come last");
   const trail = (agent) => {
     const modelSel = el('button', '');
     modelSel.append(el('span', 'model-name', 'Opus 5.5'), el('span', 'model-effort', ' Medium'), el('span', 'model-ultracode', ' · Ultracode'));
     const list = [{ name: 'model' }, { name: 'focus' }];
     // eslint-disable-next-line no-new-func
-    new Function('AGENT', 'list', 'modelSel', 'view', 'MN', 'switchModelTrail', src)(agent, list, modelSel, { focus: false }, agent === 'Claude Code' ? {} : null, () => 'Default');
+    new Function('AGENT', 'list', 'modelSel', 'view', 'MN', 'switchModelTrail', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n` + src)(agent, list, modelSel, { focus: false }, agent === 'Claude Code' ? {} : null, () => 'Default');
     return list[0].trail;
   };
   assert.equal(trail('Claude Code'), 'Default', "the name of the row the model menu checks (switchModelTrail), not the button's words");

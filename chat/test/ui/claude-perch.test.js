@@ -16,9 +16,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const { colour, resolve } = require('./palette');
 const P = require('../../media/claude-perch.js');
 const C = require('../../media/claude-command-cap.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const CSS = fs.readFileSync(path.join(MEDIA, 'claude-perch.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -91,7 +93,7 @@ test('the stage is 12 cells by 9, 20px in from the card\'s right edge with its f
   assert.equal(stage.right, 'calc(var(--cc-perch-end, 0px) + 20px)');
   assert.equal(stage.bottom, '0');
   assert.equal(stage.overflow, 'hidden');
-  assert.equal(rule(`${B} .cc-perch-stage > svg`).fill, 'var(--cc-orange, #d97757)');
+  assert.equal(resolve(rule(`${B} .cc-perch-stage > svg`).fill), `var(--cc-orange, ${colour('claude-code', 'orange')})`);
   assert.equal(rule(`${B} .cc-perch-eyes`).fill, 'var(--cc-clawd-eye)');
   assert.equal(rule(B)['--cc-clawd-eye'], '#20110a');
   const strip = rule(`${B} .cc-perch::before`);
@@ -134,7 +136,7 @@ test('the page loads the figure after the command\'s measures and before chat.js
   assert.ok(at('claude-perch.js') > at('claude-command-cap.js'));
   assert.ok(at('claude-perch.js') < at('chat.js'));
   assert.ok(at('claude-perch.css') > at('chat.css'));
-  const chat = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+  const chat = chatText.script();
   assert.match(chat, /const PERCH = AGENT === 'Claude Code' && window\.ClaudePerch \? window\.ClaudePerch : null;/);
   assert.equal((chat.match(/PERCH\.paint\(entry\.el, \{ on: NEW_LOOK && !decided && !entry\.el\.hidden,/g) || []).length, 2, 'a request card and a question card');
 });

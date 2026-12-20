@@ -16,10 +16,12 @@ const fs = require('fs');
 const path = require('path');
 const P = require('../../media/chat.js');
 const GB = require('../../media/goal-bar.js');
+const chatText = require('./page-text');
+const CXP = require('../../media/codex-chat.js');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 /* The body of the page's function `name`, up to the closing brace at its own indent. */
 const body = (name) => {
   const m = new RegExp(`\\n( *)function ${name}\\([^)]*\\) \\{\\n([\\s\\S]*?)\\n\\1\\}\\n`).exec(PAGE);
@@ -40,7 +42,7 @@ test('Copy as Markdown on a Codex page is the Markdown Codex\'s own page copies:
     { kind: 'user', turn: 2, text: 'Now reply with two lines: first line # A heading, second line TWO' },
     { kind: 'text', turn: 2, text: '# A heading\nTWO' },
   ];
-  assert.equal(P.codexMarkdown(items, 'Run the shell command echo HELLO once, then reply with ex…'), [
+  assert.equal(CXP.codexMarkdown(items, 'Run the shell command echo HELLO once, then reply with ex…'), [
     '# Run the shell command echo HELLO once, then reply with ex…',
     '',
     '> Run the shell command `echo HELLO` once, then reply with exactly: DONE',
@@ -67,9 +69,9 @@ test('Copy as Markdown on a Codex page is the Markdown Codex\'s own page copies:
 });
 
 test('Copy as Markdown on a Codex page: the title\'s spaces and #, the shell taken off a command, and runs of calls summed in Codex\'s order', () => {
-  assert.equal(P.codexMarkdown([], '  Fix   #12 \n now '), '# Fix \\#12 now\n');
-  assert.equal(P.codexMarkdown([], ''), '# Conversation\n');
-  const ran = (calls) => P.codexMarkdown([{ kind: 'user', text: 'Go' }, ...calls, { kind: 'text', text: 'Done.' }], 'T');
+  assert.equal(CXP.codexMarkdown([], '  Fix   #12 \n now '), '# Fix \\#12 now\n');
+  assert.equal(CXP.codexMarkdown([], ''), '# Conversation\n');
+  const ran = (calls) => CXP.codexMarkdown([{ kind: 'user', text: 'Go' }, ...calls, { kind: 'text', text: 'Done.' }], 'T');
   assert.match(ran([shell("/bin/bash -lc 'npm test'")]), /> - Ran `npm test`\n/, 'the shell\'s wrapper taken off without Codex\'s reading');
   assert.match(ran([shell("/bin/bash -lc 'npm ci'"), shell("/bin/bash -lc 'npm test'")]),
     /> <details><summary>Ran 2 commands<\/summary>\n>\n> - Ran `npm ci`\n> - Ran `npm test`\n>\n> <\/details>/);
@@ -104,7 +106,7 @@ test('the goal bar is the row over Work locally, the two one panel over the mess
 
 test('on a Codex page a command of the agent\'s own picked from the / menu is sent at once, as Claude Code\'s panel sends it', () => {
   const pick = body('accept');
-  assert.match(pick, /const sendsPick = menu\.kind === 'slash' && !it\.page && it\.args !== true\n\s*&& \(AGENT === 'Codex' \|\| /);
+  assert.match(pick, /const sendsPick = menu\.kind === 'slash' && !it\.page && it\.args !== true\n\s*&& \(LOOK === 'codex' \|\| /);
   assert.match(pick, /if \(sendsPick\) \{\n\s*const rest = \(input\.value\.slice\(0, menu\.token\.start\) \+ input\.value\.slice\(menu\.token\.end\)\.replace\(\/\^ \/, ''\)\)\.trim\(\);\n\s*closeMenu\(\);\n\s*sendPicked\(`\/\$\{it\.name\}`, rest, AGENT === 'Claude Code'\);/);
   assert.match(body('sendPicked'), /input\.value = command;\n\s*submit\(\);/);
   assert.ok(pick.indexOf('const sendsPick') < pick.indexOf("r = C.insertToken(input.value, menu.token, `/${it.name}`)"), 'before the command would be put in the box');
@@ -112,7 +114,7 @@ test('on a Codex page a command of the agent\'s own picked from the / menu is se
 });
 
 test('an MCP call on a Codex page shows its result under its row once it has one, as the Claude Code panel shows an MCP call\'s', () => {
-  assert.match(PAGE, /if \(AGENT === 'Codex' && item\.mcp && item\.state !== 'running' && !entry\.shownOnce && prompt == null && !asking\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/);
+  assert.match(PAGE, /const cxMcp = hook\('showsMcpResult'\);\n\s*if \(\(cxMcp \? cxMcp\(\) : false\) && item\.mcp && item\.state !== 'running' && !entry\.shownOnce && prompt == null && !asking\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/);
 });
 
 test('messages that could not be read are a warning line at the top of the log, as the Claude Code panel says it, with Retry after the words', () => {
@@ -185,7 +187,7 @@ test('Enter answers a waiting request with its first answer from the empty messa
 test('the page wires Enter to the request: from the empty box before it is sent, on the card with the focus on it, its first answer that can be pressed', () => {
   assert.match(body('openPermission'), /if \(at && !\(e\.el && e\.el\.contains\(at\)\)\) continue;/, 'the request whose card holds the focus');
   assert.match(body('answerFirst'), /const first = \(entry\.decide \|\| \[\]\)\.find\(\(b\) => !b\.hidden && !b\.disabled\);\n\s*if \(!first\) return false;\n\s*answer\(entry, first\.dataset\.decision\);/);
-  assert.match(PAGE, /if \(e\.key === 'Enter' && !composing && !e\.shiftKey && !e\.ctrlKey && !e\.metaKey && !e\.altKey && !attached\(\)\) \{\n\s*const waiting = openPermission\(\);\n\s*if \(waiting && P\.enterAnswers\(input, input, waiting\.el, !!\(menu && menu\.items\.length\)\) && answerFirst\(waiting\)\) \{ e\.preventDefault\(\); return; \}\n(?:[^\n]*\n){4}\s*\}\n\s*if \(!\(menu && menu\.items\.length\) && T\.reverseKey\(/,
+  assert.match(PAGE, /if \(e\.key === 'Enter' && !composing && !e\.shiftKey && !e\.ctrlKey && !e\.metaKey && !e\.altKey && !attached\(\)\) \{\n\s*const waiting = openPermission\(\);\n\s*if \(waiting && P\.enterAnswers\(input, input, waiting\.el, !!\(menu && menu\.items\.length\)\) && answerFirst\(waiting\)\) \{ e\.preventDefault\(\); return; \}\n(?:[^\n]*\n){5}\s*\}\n\s*if \(!\(menu && menu\.items\.length\) && T\.reverseKey\(/,
     'in the box, before Enter would send or queue');
   assert.match(PAGE, /if \(e\.key === 'Enter' && !e\.shiftKey && !e\.ctrlKey && !e\.metaKey && !e\.altKey && document\.activeElement !== input\) \{\n\s*const at = document\.activeElement;\n\s*const on = openPermission\(at === log \? undefined : at\);\n\s*if \(on && \(at === log \? !menu && !on\.el\.classList\.contains\('folded'\) : P\.enterAnswers\(at, input, on\.el, !!menu\)\) && answerFirst\(on\)\) \{ e\.preventDefault\(\); return; \}/,
     'on the card, or on the log as on Codex\'s panel');

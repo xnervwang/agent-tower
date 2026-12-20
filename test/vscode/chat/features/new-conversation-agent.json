@@ -1,0 +1,26 @@
+{
+  "id": "new-conversation-agent",
+  "what": "With Claude Code, Codex or OpenCode picked on the session list's New bar, every way of starting a conversation that names no agent starts the picked agent, each in its own place: either half of the bar and the list's +, New Conversation, New Conversation in the Sidebar, the Agent Tower Chat view's + (which on the empty view's own page for a new Claude Code or Codex conversation keeps that page, its box given the keyboard), Ctrl+Shift+Esc with no chat tab, Open in Primary Editor, and the empty Agent Tower Chat view; with no chat tab, Open in the editor title bar, Add to Conversation and Insert @-Mention start the New bar's agent in a tab. If the empty Agent Tower Chat view holds a new conversation page, these commands still open a tab and leave that page unchanged; before an agent is picked on the bar, the bar shows the agent agentTower.chat.engine chooses, even if agentTower.chat.model names an OpenCode model, and setting the engine to an agent puts that agent on the bar; a command that names its agent starts that agent; the list's + right after a reload starts the bar's agent",
+  "steps": [
+    "new-entries"
+  ],
+  "looks": [
+    "new-entries-01-bar-follows-engine"
+  ],
+  "settings": [
+    "agentTower.chat.engine",
+    "agentTower.chat.model"
+  ],
+  "commands": [
+    "agentTower.chat.newConversation",
+    "agentTower.chat.newConversationInSidebar",
+    "agentTower.chat.sidebarNewSession",
+    "agentTower.chat.newConversationFromPage",
+    "agentTower.chat.newConversationInPrimaryEditor",
+    "agentTower.chat.openLastConversation",
+    "agentTower.chat.addToConversation",
+    "agentTower.chat.insertAtMention",
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

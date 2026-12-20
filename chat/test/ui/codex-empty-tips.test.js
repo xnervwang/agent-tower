@@ -19,6 +19,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const CH = require('../../media/codex-chrome.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
@@ -271,7 +272,7 @@ test('when words in the box hide the stop button, Esc still stops a running turn
   p.run(false);
   const idle = p.key('Escape');
   assert.equal(idle.defaultPrevented || idle.stopped, false, 'nothing to arm once no turn runs');
-  assert.match(read('media', 'chat.js'), /window\.CodexChrome\.create\(\{[^\n]*\n[^\n]*, busy: \(\) => running\(\),/, 'chat.js tells the chrome whether a turn runs');
+  assert.match(chatText.script(), /window\.CodexChrome\.create\(\{[^\n]*\n[^\n]*, busy: \(\) => running\(\),/, 'chat.js tells the chrome whether a turn runs');
 }));
 
 test('after an approval is answered on the page, Esc does nothing until the host reports it finished, then arms the stop, as on Codex\'s own page', () => withPage({}, (p) => {
@@ -303,7 +304,7 @@ test('after an approval is answered on the page, Esc does nothing until the host
 }));
 
 test('chat.js tells a Codex page\'s chrome which requests it has answered, by the card it marked sent', () => {
-  const page = read('media', 'chat.js');
+  const page = chatText.script();
   assert.match(page, /window\.CodexChrome\.create\(\{[^\n]*\n\s*items: \(\) => ordered\.map\(\(e\) => e\.item\), answered: \(it\) => !!it && !!\(nodes\.get\(it\.id\) \|\| \{\}\)\.sent,/);
   assert.match(page, /function answer\(entry, decision, opts\) \{\n\s*if \(entry\.approvalCard\) \{ answerApproval\(entry, decision\); return; \}\n\s*entry\.sent = true;/, 'answer() marks the card sent before it tells the host');
 });
@@ -338,10 +339,10 @@ test('Esc arms nothing while something else is for it to close, a request waits,
 /* ---- your messages ---- */
 
 test('a Codex message\'s words are on the lines and its time at the start of its first line as on the other pages, and Show more has no arrow', () => {
-  for (const sel of ['body[data-agent="Codex"] .msg.user:not(.queued-msg) .bubble', 'body[data-agent="Codex"] .msg.user:not(.queued-msg) > .meta']) {
+  for (const sel of ['body[data-look="codex"] .msg.user:not(.queued-msg) .bubble', 'body[data-look="codex"] .msg.user:not(.queued-msg) > .meta']) {
     assert.ok(!MSG_CSS.includes(`${sel} {`), `no rule of its own: ${sel}`);
   }
   assert.equal(/\.fold-(more|less)::after/.test(MSG_CSS), false);
   /* The fold counts lines in the bubble's own line height, so the cut stays after the set number of lines. */
-  assert.match(read('media', 'chat.js'), /line: parseFloat\(getComputedStyle\(entry\.body\)\.lineHeight\) \|\| 19\.5/);
+  assert.match(chatText.script(), /line: parseFloat\(getComputedStyle\(entry\.body\)\.lineHeight\) \|\| 19\.5/);
 });

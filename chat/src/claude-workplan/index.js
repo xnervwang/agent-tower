@@ -25,6 +25,11 @@
  * machine writes for itself after staging. Those files are not part of the copy's digest and are carried over to a new
  * copy, so machines with different Pythons stage the same copy and do not take turns replacing it.
  *
+ * The resources skill (RESOURCES_SKILL) is in the copy only while resource registration runs: Claude Code lists the
+ * skills of this copy in each conversation it starts. Windows of editors whose settings differ would stage it in turn,
+ * so STAGED_BY notes the choice the copy was staged for, with when the window took it up, and a window whose choice is
+ * older and the other way leaves the copy as that choice has it (resourcesChoice()).
+ *
  * Beside each conversation's plan, <id>.json, the plugin's hooks and the extension keep files of their own named
  * <id><suffix> (SIDE_SUFFIXES), the rows closed a day ago in closed/<id>.json, the last note about its lead supervisor in
  * stewards-told/, and the lock folder <id>.json.lock while a hook writes the plan. sideFiles() lists them for a
@@ -71,6 +76,17 @@
  * turns disabling and enabling the plugin; the user's next change in any window is the latest choice again. A record
  * of a later format than LOADING_FORMAT is only read: the window then changes nothing. A later format may keep this
  * file's name, since a build of this one only reads it.
+ *
+ * Each window that follows the record notes itself in it once (`windows`: its process and the process's start, its
+ * machine, workspace and build). A build from before the record notes nothing and follows its own mode whatever the
+ * record says, so it can change Claude Code's settings back right after a window of this build followed its choice.
+ * follow() with the window's `turns` counts the passes that find its own change undone, the plugin the other way again
+ * and settings.json written since, and after UNDONE_TIMES of them in a row leaves the settings as they are ('held'),
+ * rather than change them back and forth with that build. It names the windows that may have done it: those of this
+ * machine with a live entry for the supervisors (src/supervisors/window.js; every build writes one, with its process
+ * and workspace but no build) and no note in the record (unnoted()). It holds until those have gone, by their entries
+ * and their processes' starts, and then follows its choice once more; until its choice changes, which is the only way
+ * out when it named none; or until the settings are as its choice has them.
  */
 const cp = require('child_process');
 const crypto = require('crypto');
@@ -86,6 +102,11 @@ const { compareVersions, newerBuild } = require('../../../src/build-order');
 const STAGED_BY = '.staged-by.json';
 const { PLAN_DATA, PLAN_SUFFIXES, planFilesOf, removePlanFiles } = require('../../../src/engines/claude/sessions');
 const pythons = require('./pythons');
+/* When a process started, which tells it from a later one of the same pid; and every Agent Tower window's entry for the
+   supervisors, in the shared folder (~/.agent-work-plan). */
+const procStart = require('../../../src/supervisors/proc-start');
+const windowEntries = require('../shared/window-entries');
+const { sharedHome } = require('../../../src/files');
 
 const PLUGIN = 'agent-work-plan';
 const MARKETPLACE = 'agent-tower';
@@ -94,10 +115,16 @@ const DATA = PLAN_DATA;
 /* The token mode's mark that it, not the user, stopped Claude Code loading the plugin. */
 const UNLOADED_MARKER = 'unloaded-by-token-mode';
 const YIELDED_MARKER = 'yielded-to-another-copy';
-/* The record of the token mode's choice a window last followed, for each of Claude Code's folders, and its format:
-   { v, configs: { <folder>: { unload, mode, at, how, window, app, writer, pid, machine, build } } }. */
+/* The record of the token mode's choice a window last followed, for each of Claude Code's folders, with a note of each
+   window that follows the record, and its format:
+   { v, configs: { <folder>: { unload, mode, at, how, window, app, writer, pid, machine, build } },
+     windows: { <writer>: { pid, start, domain, window, app, build, at } } }. */
 const LOADING_FILE = 'claude-plugin-loading.json';
 const LOADING_FORMAT = 1;
+/* How many passes in a row a window finds its change of Claude Code's settings undone before it leaves them as they
+   are, and how long a note of a window of another machine is kept. */
+const UNDONE_TIMES = 2;
+const NOTE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const REPLACED = require('../../../src/old-extensions').IDS;
 /* What the plugin's hooks (plan_common.py, record-background.py, steward.py) and the extension (reply, steward, title and
    model files) keep for one conversation beside its plan, <session id><suffix>: the engine's list (sessions.js), which
@@ -188,6 +215,10 @@ function digest(dir) {
   return h.digest('hex').slice(0, 16);
 }
 
+/* The skill that tells the model to register what the conversation makes (shared/plugin/hooks/resources.py), staged only
+   while resource registration runs (src/token-mode.js FEATURES). */
+const RESOURCES_SKILL = 'resources';
+
 /* A hook as the plugin ships it: python3 and its arguments, each quoted. */
 const HOOK_COMMAND = /^python3((?: "[^"]+")+)$/;
 const SKILL_RUN = 'run with `python3`.';
@@ -219,11 +250,15 @@ function rewriteHooks(file, fit) {
  * On Windows, with python3 nothing changes; with another, each hook is the executable and its arguments, launcher.json
  * tells the hooks how to start Python in the row command, and the maintain skill says the same. With no Python the
  * copy keeps neither hooks nor skills: hooks that cannot start would put an error in every turn.
+ *
+ * With `resources` false the copy leaves out skills/resources, whatever the Python: Claude Code lists a plugin's skills
+ * from this copy in each conversation it starts, and registering is refused while the feature is off.
  */
-function fitHooks(dir, python, { platform = process.platform, othersHavePython = false } = {}) {
+function fitHooks(dir, python, { platform = process.platform, othersHavePython = false, resources = true } = {}) {
   const plugin = path.join(dir, PLUGIN);
   const hooksFile = path.join(plugin, 'hooks', 'hooks.json');
   const windows = platform === 'win32';
+  if (resources === false) fs.rmSync(path.join(plugin, 'skills', RESOURCES_SKILL), { recursive: true, force: true });
   if (!python && (windows || !othersHavePython)) {
     fs.writeFileSync(hooksFile, JSON.stringify({ hooks: {} }, null, 2) + '\n');
     fs.rmSync(path.join(plugin, 'skills'), { recursive: true, force: true });
@@ -275,6 +310,22 @@ function sameBuild(a, b) {
 const sameFolder = (a, b) => !!a && !!b && typeof a === 'object' && typeof b === 'object' && typeof a.root === 'string' && a.root !== ''
   && a.root === b.root && typeof a.machine === 'string' && a.machine !== '' && a.machine === b.machine;
 
+/*
+ * Which choice of resource registration a copy is staged for, from the window's own, `mine`: a boolean, which decides
+ * as given, or { on, at, writer }, `at` when the window took up `on` (as it started, or when the user changed the
+ * setting there) and `writer` naming the window. `had` is the choice STAGED_BY notes for the copy in place. The copy is
+ * one for every editor on the machine while each window follows its own settings, so a window whose choice is the other
+ * way and older than the one noted, and not its own, stages for the noted one rather than take turns with that window;
+ * the user's next change in any window is the latest choice again. Returns { on, at, writer }.
+ */
+function resourcesChoice(mine, had) {
+  if (!mine || typeof mine !== 'object') return { on: mine !== false, at: 0, writer: '' };
+  const m = { on: mine.on !== false, at: Number(mine.at) || 0, writer: String(mine.writer || '') };
+  const h = had && typeof had === 'object' && typeof had.on === 'boolean' && Number.isFinite(had.at) ? had : null;
+  if (h && h.on !== m.on && h.at > m.at && !(m.writer && h.writer === m.writer)) return { on: h.on, at: h.at, writer: String(h.writer || '') };
+  return m;
+}
+
 /**
  * Puts the plugin, fitted to `python` on `platform`, in the marketplace folder, replacing the copy there whole when it
  * differs, unless another build staged that copy and `build` is not newer than it: newer than `build` (newerBuild()),
@@ -282,10 +333,13 @@ const sameFolder = (a, b) => !!a && !!b && typeof a === 'object' && typeof b ===
  * its folder on this machine (sameFolder()), or names no build, or does not read. Several windows stage at once, so the copy is built in a folder of its own and
  * renamed into place; a rename another window won with the same copy is not a failure. A new copy takes the machines'
  * Python files of the one it replaces, and this machine's file, named `machine` (pythons.js machineName()), is then
- * written in whichever copy is in place. Returns { changed }, with `newer`, the build whose copy was left in place
- * because it is newer, or `tie`, the build whose copy was left because neither is newer.
+ * written in whichever copy is in place. `resources` is the window's choice of resource registration (resourcesChoice();
+ * on when not given): the copy keeps skills/resources only for a choice that has it on, and STAGED_BY notes a window's
+ * choice the copy was staged for. Returns { changed }, with `resources`, given a choice, whether the copy suits
+ * registration on (not said for a copy left to another build), `newer`, the build whose copy was left in place because
+ * it is newer, or `tie`, the build whose copy was left because neither is newer.
  */
-function stage({ from = sourceDir(), home, python, build = buildOf(), platform = process.platform, machine = pythons.machineName() }) {
+function stage({ from = sourceDir(), home, python, build = buildOf(), platform = process.platform, machine = pythons.machineName(), resources }) {
   const to = marketDir(home);
   const tag = `${to}.${process.pid}.${crypto.randomBytes(4).toString('hex')}`;
   const next = `${tag}.new`, old = `${tag}.old`;
@@ -296,27 +350,48 @@ function stage({ from = sourceDir(), home, python, build = buildOf(), platform =
     return result;
   };
   try {
-    fs.cpSync(from, next, { recursive: true });
-    fitHooks(next, python, { platform, othersHavePython: pythons.othersHavePython(hooksOf(to), machine) });
-    const want = digest(next);
-    if (want && digest(to) === want) return own({ changed: false });
     const staged = readJson(path.join(to, STAGED_BY));
+    const choice = resourcesChoice(resources, staged && typeof staged === 'object' ? staged.resources : null);
+    /* What the answer says of the choice, for a caller that gave one; a window's choice (one with a writer) is noted. */
+    const said = resources === undefined ? {} : { resources: choice.on };
+    fs.cpSync(from, next, { recursive: true });
+    fitHooks(next, python, { platform, othersHavePython: pythons.othersHavePython(hooksOf(to), machine), resources: choice.on });
+    const want = digest(next);
+    if (want && digest(to) === want) {
+      noteChoice(to, staged, choice, build);
+      return own({ changed: false, ...said });
+    }
     if (newerBuild(staged, build)) return own({ changed: false, newer: staged });
     if (staged && typeof staged === 'object' && !Array.isArray(staged) && !newerBuild(build, staged) && !sameBuild(staged, build) && !sameFolder(staged, build)) {
       return own({ changed: false, tie: staged });
     }
-    fs.writeFileSync(path.join(next, STAGED_BY), JSON.stringify(build) + '\n');
+    fs.writeFileSync(path.join(next, STAGED_BY), JSON.stringify(choice.writer ? { ...build, resources: choice } : build) + '\n');
     pythons.carry(hooksOf(to), hooksOf(next));
     try { fs.renameSync(to, old); aside = true; } catch (e) { if (!e || e.code !== 'ENOENT') throw e; }
     try { fs.renameSync(next, to); } catch (e) {
       if (aside && !fs.existsSync(to)) { try { fs.renameSync(old, to); aside = false; } catch (_) { /* left beside it */ } }
       if (digest(to) !== want) throw e;
     }
-    return own({ changed: true });
+    return own({ changed: true, ...said });
   } finally {
     fs.rmSync(next, { recursive: true, force: true });
     if (aside && fs.existsSync(to)) fs.rmSync(old, { recursive: true, force: true });
   }
+}
+
+/* Notes in STAGED_BY of the copy in place, `staged`, the later choice `choice` the copy already suits, when `build`
+   staged that copy itself (or one from its folder): otherwise a window whose choice is older than this one and the other
+   way would go by the earlier choice noted there and stage its own. The note is replaced whole, as a hook may read it. */
+function noteChoice(to, staged, choice, build) {
+  if (!choice.writer || !staged || typeof staged !== 'object' || Array.isArray(staged) || !(sameBuild(staged, build) || sameFolder(staged, build))) return;
+  const had = staged.resources && typeof staged.resources === 'object' ? staged.resources : null;
+  if (had && had.on === choice.on && (Number(had.at) || 0) >= choice.at) return;
+  const file = path.join(to, STAGED_BY);
+  const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).readUInt32BE(0)}.tmp`;
+  try {
+    fs.writeFileSync(tmp, JSON.stringify({ ...staged, resources: choice }) + '\n');
+    fs.renameSync(tmp, file);
+  } catch (_) { try { fs.unlinkSync(tmp); } catch (_e) { /* not made */ } }
 }
 
 /**
@@ -431,13 +506,14 @@ function takeCopies({ config = configDir(), now = Date.now } = {}) {
  * Stages the plugin and registers it, unless Claude Code lists it already: a plugin registered once is updated in
  * place and not registered again. Once it is registered, the plans Claude Code Plus's uninstall copied out are taken
  * in (takeCopies()).
- * `claude` is the program's path. Resolves to { ok, step?, said, changed, newer?, tie?, took? }, `newer` or `tie` the
+ * `claude` is the program's path; `resources` is the window's choice of resource registration, as stage() takes it.
+ * Resolves to { ok, step?, said, changed, newer?, tie?, took? }, `newer` or `tie` the
  * build whose copy was left staged (stage()), `took` takeCopies()'s answer when it took from a copy, with `error` when
  * that failed.
  */
-async function register({ claude, env = process.env, config = configDir(env), home, python, from, build }) {
+async function register({ claude, env = process.env, config = configDir(env), home, python, from, build, resources }) {
   let staged;
-  try { staged = stage({ from, home, python, ...(build ? { build } : {}) }); } catch (e) { return { ok: false, step: 'copying the plugin', said: (e && e.message) || String(e), changed: false }; }
+  try { staged = stage({ from, home, python, resources, ...(build ? { build } : {}) }); } catch (e) { return { ok: false, step: 'copying the plugin', said: (e && e.message) || String(e), changed: false }; }
   const more = staged.newer ? { newer: staged.newer } : staged.tie ? { tie: staged.tie } : {};
   const withCopies = (r) => {
     let t;
@@ -524,14 +600,14 @@ async function dropStrays({ claude, env = process.env, config = configDir(env), 
 const loadingFile = (home) => path.join(home || path.join(os.homedir(), '.agent-tower'), 'engines', 'claude', LOADING_FILE);
 const loadingKey = (config) => path.resolve(String(config));
 
-/** What LOADING_FILE holds: { newer, configs }, `newer` true for a later format, whose `configs` are then not read ({}).
-    A file that is missing or does not read holds nothing. */
+/** What LOADING_FILE holds: { newer, configs, windows }, `newer` true for a later format, whose `configs` and `windows`
+    are then not read ({}). A file that is missing or does not read holds nothing. */
 function loadingRecord({ home } = {}) {
   const d = readJson(loadingFile(home));
-  if (!d || typeof d !== 'object' || Array.isArray(d)) return { newer: false, configs: {} };
-  if (typeof d.v === 'number' && d.v > LOADING_FORMAT) return { newer: true, configs: {} };
-  const ok = d.v === LOADING_FORMAT && d.configs && typeof d.configs === 'object' && !Array.isArray(d.configs);
-  return { newer: false, configs: ok ? d.configs : {} };
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return { newer: false, configs: {}, windows: {} };
+  if (typeof d.v === 'number' && d.v > LOADING_FORMAT) return { newer: true, configs: {}, windows: {} };
+  const map = (x) => (d.v === LOADING_FORMAT && x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+  return { newer: false, configs: map(d.configs), windows: map(d.windows) };
 }
 
 const choiceIn = (configs, config) => {
@@ -548,28 +624,124 @@ const mayFollow = (had, mine) => !had || had.unload === mine.unload || mine.at >
 /* Whether the record then keeps `mine` in place of `had`. */
 const keepsMine = (had, mine) => !had || had.unload !== mine.unload || mine.at > had.at || (had.writer === mine.writer && had.mode !== mine.mode);
 
+const noteOf = (n) => (n && typeof n === 'object' && Number.isInteger(n.pid) && n.pid > 0 ? n : null);
+/* Whether the window note `n` is of may still be running: on this machine (pid domain `own`), its process with the start
+   it noted; on another, whose processes cannot be looked at from here, a note written in the last NOTE_TTL_MS. A window
+   whose note was dropped notes itself again on its next pass. */
+const noteLive = (n, own, now) => !!noteOf(n) && (String(n.domain || '') === own ? procStart.alive(n.pid, n.start || null) : now - (Number(n.at) || 0) < NOTE_TTL_MS);
+
 /*
  * Whether this window may follow the token mode's choice `mine` for Claude Code's folder `config`, keeping it in the
- * record, with the other folders' choices, when it is the one to keep. Two windows that write at the same moment can
- * both follow theirs once; at its next pass the one whose choice is not kept defers.
+ * record, with the other folders' choices, when it is the one to keep. The window also notes itself in the record's
+ * `windows` once, when no note of its process is there, whether it follows its choice or defers; notes of this machine
+ * whose process has gone are dropped then. Two windows that write at the same moment can both follow theirs once; at
+ * its next pass the one whose choice is not kept defers, and a note one of them lost is written again.
  */
 function takeChoice({ home, config, mine, build }) {
   const rec = loadingRecord({ home });
+  if (rec.newer) return false;
   const had = choiceIn(rec.configs, config);
-  if (rec.newer || !mayFollow(had, mine)) return false;
-  if (!keepsMine(had, mine)) return true;
+  const follows = mayFollow(had, mine);
+  const keep = follows && keepsMine(had, mine);
+  const note = mine.writer ? noteOf(rec.windows[mine.writer]) : null;
+  const noted = !mine.writer || (!!note && note.pid === process.pid);
+  if (!keep && noted) return follows;
   const b = build || buildOf();
-  const entry = { ...mine, pid: process.pid, machine: pythons.machineName(), build: { version: b.version, installed: b.installed, build: b.build || '' } };
+  const built = { version: b.version, installed: b.installed, build: b.build || '' };
+  const own = String(pythons.ownDomain() || ''), now = Date.now();
+  const windows = {};
+  for (const [w, n] of Object.entries(rec.windows)) if (w !== mine.writer && noteLive(n, own, now)) windows[w] = n;
+  if (mine.writer) {
+    windows[mine.writer] = noted ? note : { pid: process.pid, start: procStart.startOf(process.pid) || '', domain: own, window: mine.window, app: mine.app,
+      build: built, at: now };
+  }
+  const configs = keep ? { ...rec.configs, [loadingKey(config)]: { ...mine, pid: process.pid, machine: pythons.machineName(), build: built } } : rec.configs;
   const file = loadingFile(home);
   const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).readUInt32BE(0)}.tmp`;
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-    fs.writeFileSync(tmp, JSON.stringify({ v: LOADING_FORMAT, configs: { ...rec.configs, [loadingKey(config)]: entry } }, null, 1) + '\n');
+    fs.writeFileSync(tmp, JSON.stringify({ v: LOADING_FORMAT, configs, windows }, null, 1) + '\n');
     fs.renameSync(tmp, file);
   } catch (_) {
     /* A folder that cannot be written keeps no record: the window follows its mode, as a build without one did. */
     try { fs.unlinkSync(tmp); } catch (_e) { /* not made */ }
   }
+  return follows;
+}
+
+/* The Agent Tower windows of this machine whose entries for the supervisors (src/supervisors/window.js, in `shared`) are
+   live, other than this one: [{ pid, window }]. Every build writes them, and they name no build. */
+function windowsHere(shared) {
+  const own = String(pythons.ownDomain() || '');
+  let list = [];
+  try { list = windowEntries.others(path.join(shared || sharedHome(), 'supervisors'), { self: process.pid, domain: own }); } catch (_) { list = []; }
+  return list.filter((e) => windowEntries.checkable(e.domain, own)).map((e) => ({ pid: e.pid, window: typeof e.name === 'string' ? e.name : '' }));
+}
+
+/**
+ * The windows of this machine that note nothing in the record (LOADING_FILE in `home`), as a build from before it does:
+ * those windowsHere() lists (supervisors' entries in `shared`, ~/.agent-work-plan) with no live note of their process.
+ * [{ pid, start, window }], `start` the process's start (src/supervisors/proc-start.js), '' where it cannot be read.
+ */
+function unnoted({ home, shared } = {}) {
+  const own = String(pythons.ownDomain() || ''), now = Date.now();
+  const noted = new Set(Object.values(loadingRecord({ home }).windows).filter((n) => noteLive(n, own, now) && String(n.domain || '') === own).map((n) => n.pid));
+  return windowsHere(shared).filter((w) => !noted.has(w.pid)).map((w) => ({ ...w, start: procStart.startOf(w.pid) || '' }));
+}
+
+/* Whether every window of `by` (unnoted()) has gone: its entry is no longer live, or its pid runs no process of the
+   start noted. False for none. */
+function writersGone(by, shared) {
+  if (!Array.isArray(by) || !by.length) return false;
+  const live = new Set(windowsHere(shared).map((w) => w.pid));
+  return by.every((w) => !live.has(w.pid) || !procStart.alive(w.pid, w.start || null));
+}
+
+/* settings.json of Claude Code's folder `config` as it stands, to tell whether something wrote it since. */
+const settingsStat = (config) => { try { const s = fs.statSync(path.join(config, 'settings.json')); return `${s.ino}:${s.size}:${s.mtimeMs}`; } catch (_) { return ''; } };
+
+/*
+ * A window's turns (follow() `turns`), which it keeps from pass to pass:
+ *   set      what it last had Claude Code do, { unload, stat }, `stat` settings.json just after (settingsStat)
+ *   undone   how many passes in a row found that undone: the plugin the other way again, settings.json written since
+ *   held     while it leaves Claude Code's settings as they are: { at, unload, mode, choice, by, since }, `choice` the
+ *            time of the choice it held at, `by` the windows unnoted() named then, `since` when settings.json was last
+ *            written
+ *   freed    why the last hold ended, for the log: 'gone', 'changed', 'settled' or 'deferred'; '' otherwise
+ */
+const clearTurns = (t) => { t.freed = t.held ? 'deferred' : ''; t.set = null; t.undone = 0; t.held = null; };
+
+/*
+ * Whether a window with turns `t` leaves Claude Code's settings as they are this pass, whose choice `mine` has them
+ * the way of `unload` and `need` says whether that takes a change. Only a writer that keeps no record changes them back
+ * while this window may follow its choice: a window of this build whose choice is the other way and later notes it
+ * first, and this one then defers. UNDONE_TIMES passes in a row that find its change undone have it hold. It holds until
+ * the windows unnoted() named have gone (then it changes the settings once more), its choice changes (the user changed
+ * the mode here, which is the only way out when none was named), or the settings are as it has them.
+ */
+function holds(t, { unload, mine, need, config, home, shared }) {
+  t.freed = '';
+  if (!need) {
+    if (t.held) t.freed = 'settled';
+    t.held = null;
+    t.undone = 0;
+    return false;
+  }
+  if (t.held) {
+    if (t.held.unload !== unload || t.held.choice !== mine.at || t.held.mode !== mine.mode) t.freed = 'changed';
+    else if (writersGone(t.held.by, shared)) t.freed = 'gone';
+    else return true;
+    t.held = null;
+    t.undone = 0;
+    t.set = null;
+    return false;
+  }
+  const undone = !!t.set && t.set.unload === unload && t.set.stat !== settingsStat(config);
+  t.undone = undone ? (Number(t.undone) || 0) + 1 : 0;
+  if (t.undone < UNDONE_TIMES) return false;
+  let since = 0;
+  try { since = fs.statSync(path.join(config, 'settings.json')).mtimeMs; } catch (_) { since = 0; }
+  t.held = { at: Date.now(), unload, mode: mine.mode, choice: mine.at, by: unnoted({ home, shared }), since };
   return true;
 }
 
@@ -581,27 +753,36 @@ function takeChoice({ home, config, mine, build }) {
  * `choice` is the window's: { mode, at, how, window, app, writer }, `at` when it took up `mode` and `how` 'started' or
  * 'changed', `writer` naming the window. With it, the window follows the mode only when the record (LOADING_FILE in
  * `home`) keeps no choice the other way that is later than this one and not the window's own, and nothing is changed
- * while the record is of a later format; `build` (buildOf()) is noted with a choice kept. Without it, as for a caller
- * that keeps no record, the mode is followed.
- * Resolves to 'unloaded', 'loaded', 'left', 'failed' or 'deferred', the last when another window's choice decides.
+ * while the record is of a later format; `build` (buildOf()) is noted with a choice kept, and with the window's note.
+ * Without it, as for a caller that keeps no record, the mode is followed. With `turns` as well (an object the window
+ * keeps, holds() above), a change found undone UNDONE_TIMES passes in a row has the window leave the settings as they
+ * are; `shared` is the folder of the supervisors' window entries (~/.agent-work-plan).
+ * Resolves to 'unloaded', 'loaded', 'left', 'failed', 'deferred', the last when another window's choice decides, or
+ * 'held', while the window leaves the settings to a writer that keeps no record.
  */
-async function follow({ unload, claude, env = process.env, config = configDir(env), choice, home, build }) {
+async function follow({ unload, claude, env = process.env, config = configDir(env), choice, home, build, turns, shared }) {
+  let mine = null;
   if (choice && typeof choice === 'object') {
-    const mine = { unload: !!unload, mode: String(choice.mode || ''), at: Number(choice.at) || 0, how: choice.how === 'changed' ? 'changed' : 'started',
+    mine = { unload: !!unload, mode: String(choice.mode || ''), at: Number(choice.at) || 0, how: choice.how === 'changed' ? 'changed' : 'started',
       window: String(choice.window || ''), app: String(choice.app || ''), writer: String(choice.writer || '') };
-    if (!takeChoice({ home, config, mine, build })) return 'deferred';
+    if (!takeChoice({ home, config, mine, build })) { if (turns && typeof turns === 'object') clearTurns(turns); return 'deferred'; }
   }
+  const t = mine && turns && typeof turns === 'object' ? turns : null;
   const marks = { unload: path.join(planDir(config), UNLOADED_MARKER), other: path.join(planDir(config), YIELDED_MARKER) };
   const marked = () => fs.existsSync(marks.unload) || fs.existsSync(marks.other);
   const drop = () => { for (const f of Object.values(marks)) { try { fs.unlinkSync(f); } catch (e) { if (!e || e.code !== 'ENOENT') throw e; } } };
   const on = listed(config, REF) && enabledIn(config, REF);
+  if (t && holds(t, { unload: !!unload, mine, need: unload ? on : marked() && !on && listed(config, REF), config, home, shared })) return 'held';
+  const did = () => { if (t) t.set = { unload: !!unload, stat: settingsStat(config) }; };
   if (unload) {
     if (!on) return marked() ? 'unloaded' : 'left';
     if (!claude) return 'failed';
     fs.mkdirSync(planDir(config), { recursive: true });
     fs.writeFileSync(marks.unload, new Date().toISOString() + '\n');
     const r = await run(claude, ['plugin', 'disable', REF], env);
-    return r.ok || ALREADY.test(r.said) ? 'unloaded' : 'failed';
+    if (!r.ok && !ALREADY.test(r.said)) return 'failed';
+    did();
+    return 'unloaded';
   }
   if (!marked()) return 'left';
   if (on || !listed(config, REF)) { drop(); return 'left'; }
@@ -609,6 +790,7 @@ async function follow({ unload, claude, env = process.env, config = configDir(en
   const r = await run(claude, ['plugin', 'enable', REF], env);
   if (!r.ok && !ALREADY.test(r.said)) return 'failed';
   drop();
+  did();
   return 'loaded';
 }
 
@@ -837,8 +1019,9 @@ function removeSync({ claude, env = process.env, config = configDir(env), home, 
 module.exports = {
   PLUGIN, MARKETPLACE, REF, DATA, UNLOADED_MARKER, YIELDED_MARKER, SIDE_SUFFIXES, SETTLED_MS, configDir, planDir, dataDirOf, marketDir, sourceDir,
   STAGED_BY, buildOf, sameBuild, sameFolder, compareVersions, newerBuild, listed, enabledIn, copiesLoaded, marketFolders, ownerOf, installedHere, kept, strays, dropStrays, digest, fitHooks, stage, run, register,
+  RESOURCES_SKILL, resourcesChoice,
   RUN_PYTHON, RUN_PYTHON_COMMAND, PYTHONS_REL,
   COPY_PREFIX, TAKEN_FILE, uninstallCopies, takeCopies,
-  follow, followTokenMode, LOADING_FILE, LOADING_FORMAT, loadingFile, loadingRecord, loadingChoice,
+  follow, followTokenMode, LOADING_FILE, LOADING_FORMAT, UNDONE_TIMES, loadingFile, loadingRecord, loadingChoice, unnoted,
   sideFiles, removeSessionFiles, liveSessions, sweepOrphans, stopLoading, load, marketKnown, unwritable, backupPlans, BACKUP_NOTE, runSync, removeSync,
 };

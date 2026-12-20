@@ -18,9 +18,10 @@ const path = require('path');
 const CG = require('../../media/claude-card-groups.js');
 const { fakeEl } = require('./codex-fake-page');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-card-groups.css'), 'utf8');
 
 const doc = { createElement: (tag) => fakeEl(tag) };
@@ -183,16 +184,16 @@ test('a question is the group Waiting for your answer while it waits, none once 
 });
 
 test('the details group draws nothing and stays on a folded card, after chat.css', () => {
-  const rule = /body:not\(\[data-agent="Codex"\]\) \.permission:not\(\.settled\) > \.perm-details:not\(\[hidden\]\) \{([^}]*)\}/.exec(SHEET);
+  const rule = /body\[data-look="panel"\] \.permission:not\(\.settled\) > \.perm-details:not\(\[hidden\]\) \{([^}]*)\}/.exec(SHEET);
   assert.ok(rule, 'the sheet has the rule for the group');
   for (const d of ['display: block;', 'position: absolute;', 'width: 0;', 'height: 0;', 'overflow: hidden;']) assert.ok(rule[1].includes(d), d);
   /* Its five classes, attributes and pseudo-classes outweigh the four of the rule that hides a folded card's parts. */
-  assert.match(fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8'), /\.permission\.folded:not\(\.settled\) > :not\(\.perm-title\) \{\n  display: none;\n\}/);
+  assert.match(chatText.style(), /\.permission\.folded:not\(\.settled\) > :not\(\.perm-title\) \{\n  display: none;\n\}/);
   assert.ok(at('claude-card-groups.css') > at('chat.css'));
 });
 
 test('the page groups the card on a Claude Code or OpenCode page, not on a Codex one, and loads the file before chat.js', () => {
-  assert.match(PAGE, /const CG = AGENT !== 'Codex' && window\.ClaudeCardGroups \? window\.ClaudeCardGroups : null;/);
+  assert.match(PAGE, /const CG = LOOK === 'panel' && window\.ClaudeCardGroups \? window\.ClaudeCardGroups : null;/);
   const call = PAGE.indexOf("if (CG) CG.paintRequest(entry, { pending: !decided, plan: typeof req.plan === 'string', doc: document, inBoxPlace });");
   const cap = PAGE.indexOf('window.ClaudeCommandCap.paint(entry.el, entry.what, document);');
   assert.ok(call > cap && cap > PAGE.indexOf("case 'permission': {", PAGE.indexOf('function fill(')), 'the request card is grouped in its fill, after the command row is in place');

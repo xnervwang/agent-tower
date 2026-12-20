@@ -1,0 +1,17 @@
+{
+  "id": "focus-view",
+  "what": "Focus view: your messages and every reply, each run of tool calls folded into one line, turned on and off with Ctrl+Alt+F, the Focus button and agentTower.chat.focusView",
+  "steps": [
+    "gap-page"
+  ],
+  "looks": [
+    "g07-focus-view-dark"
+  ],
+  "settings": [
+    "agentTower.chat.focusView"
+  ],
+  "commands": [
+    "agentTower.chat.toggleFocusView"
+  ],
+  "views": []
+}

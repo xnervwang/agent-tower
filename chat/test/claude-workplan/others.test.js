@@ -254,3 +254,128 @@ test('the record keeps one choice for each Claude Code folder', async () => {
   assert.equal(await cw.follow({ unload: false, choice: choiceOf('four', 'all', 1200), claude: r.claude.file, config: r.config, home: r.home, build: BUILD }), 'deferred',
     'while this folder\'s own later choice does');
 });
+
+/* A process that stands for the extension host of a window running another build; stop() resolves once it has exited
+   and been collected. */
+function idle() {
+  const p = require('child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1e9)'], { stdio: 'ignore' });
+  const done = new Promise((resolve) => { p.once('exit', () => resolve()); });
+  return { pid: p.pid, stop: () => { if (p.exitCode === null && p.signalCode === null) p.kill(); return done; } };
+}
+/* The entry an Agent Tower window of any build writes for the supervisors (src/supervisors/window.js). */
+const entryOf = (shared, pid, name) => write(path.join(shared, 'supervisors', 'windows', `${pid}.json`),
+  JSON.stringify({ at: Date.now(), pid, name, folders: [], sessions: [] }));
+const { ownDomain } = require('../../src/claude-workplan/pythons');
+const { startOf } = require('../../../src/supervisors/proc-start');
+/* A window of this build following `mode` (unload or not) with its turns, and one of a build that keeps no record. */
+function pair(r, { unload, mode, at = 1000, shared }) {
+  const turns = {};
+  const me = { unload, choice: choiceOf('new', mode, at, 'started') };
+  const ours = () => cw.follow({ unload: me.unload, choice: me.choice, claude: r.claude.file, config: r.config, home: r.home, build: BUILD, turns, shared });
+  const older = () => cw.follow({ unload: !unload, claude: r.claude.file, config: r.config });
+  return { turns, me, ours, older };
+}
+
+test('a window whose token mode a build that keeps no record undoes twice leaves Claude Code\'s settings, names that build\'s window, and follows again once it has gone', async (t) => {
+  const r = room(), shared = tmp();
+  const old = idle();
+  t.after(old.stop);
+  entryOf(shared, old.pid, 'old-project');
+  const w = pair(r, { unload: true, mode: 'interface', shared });
+  const steps = [];
+  for (let i = 0; i < 10; i++) steps.push(await w.ours(), await w.older());
+  assert.deepEqual(steps.slice(0, 8), ['unloaded', 'loaded', 'unloaded', 'loaded', 'held', 'left', 'held', 'left']);
+  assert.deepEqual(r.claude.calls(), [`plugin disable ${cw.REF}`, `plugin enable ${cw.REF}`, `plugin disable ${cw.REF}`, `plugin enable ${cw.REF}`],
+    'each writes twice, and then neither again');
+  assert.equal(cw.enabledIn(r.config, cw.REF), true, 'left as the other build has it');
+  assert.deepEqual([w.turns.held.unload, w.turns.held.by.map((x) => [x.pid, x.window, x.start])], [true, [[old.pid, 'old-project', startOf(old.pid) || '']]]);
+  const before = r.settings();
+  assert.equal(await w.ours(), 'held');
+  assert.equal(r.settings(), before, 'settings.json is only read while it holds');
+  await old.stop();
+  assert.equal(await w.ours(), 'unloaded', 'its window gone, the mode is followed once more');
+  assert.deepEqual([w.turns.held, w.turns.freed], [null, 'gone']);
+  for (let i = 0; i < 3; i++) assert.equal(await w.ours(), 'unloaded');
+  assert.deepEqual(r.claude.calls().slice(4), [`plugin disable ${cw.REF}`], 'and then as before');
+});
+
+test('with no window to name, a window whose token mode is undone twice holds until the user changes the mode in it', async () => {
+  const r = room(), shared = tmp();
+  const w = pair(r, { unload: false, mode: 'all', shared });
+  const steps = [];
+  for (let i = 0; i < 6; i++) steps.push(await w.older(), await w.ours());
+  assert.deepEqual(steps.slice(0, 8), ['unloaded', 'loaded', 'unloaded', 'loaded', 'unloaded', 'held', 'unloaded', 'held']);
+  assert.deepEqual(r.claude.calls(), [`plugin disable ${cw.REF}`, `plugin enable ${cw.REF}`, `plugin disable ${cw.REF}`, `plugin enable ${cw.REF}`, `plugin disable ${cw.REF}`]);
+  assert.deepEqual([w.turns.held.unload, w.turns.held.by], [false, []]);
+  assert.equal(cw.enabledIn(r.config, cw.REF), false);
+  w.me.choice = choiceOf('new', 'essential', 5000);
+  assert.equal(await w.ours(), 'loaded', 'the user\'s change in this window is followed');
+  assert.deepEqual([w.turns.held, w.turns.freed], [null, 'changed']);
+});
+
+test('a window that holds follows again once Claude Code\'s settings are as its mode has them, and counts afresh', async (t) => {
+  const r = room(), shared = tmp();
+  const old = idle();
+  t.after(old.stop);
+  entryOf(shared, old.pid, 'old-project');
+  const w = pair(r, { unload: true, mode: 'interface', shared });
+  for (let i = 0; i < 3; i++) { await w.ours(); await w.older(); }
+  assert.equal(await w.ours(), 'held');
+  /* The user picks Interface features in the other window too. */
+  assert.equal(await cw.follow({ unload: true, claude: r.claude.file, config: r.config }), 'unloaded');
+  assert.equal(await w.ours(), 'unloaded');
+  assert.deepEqual([w.turns.held, w.turns.freed, w.turns.undone], [null, 'settled', 0]);
+  assert.equal(r.claude.calls().length, 5, 'nothing written for it');
+});
+
+test('a change made by a window that keeps the record never counts as undone: a window of this build defers to it instead', async () => {
+  const r = room(), shared = tmp();
+  const a = pair(r, { unload: true, mode: 'interface', at: 1000, shared });
+  const bTurns = {};
+  const b = () => cw.follow({ unload: false, choice: choiceOf('b', 'all', 2000), claude: r.claude.file, config: r.config, home: r.home, build: BUILD, turns: bTurns, shared });
+  const steps = [];
+  for (let i = 0; i < 10; i++) steps.push(await a.ours(), await b());
+  assert.ok(!steps.includes('held'), steps.join(' '));
+  assert.deepEqual(steps.slice(0, 4), ['unloaded', 'loaded', 'deferred', 'left']);
+  assert.equal(a.turns.undone || 0, 0);
+});
+
+test('a settings.json the window\'s own change did not alter does not count as undone', async () => {
+  const r = room(), shared = tmp();
+  const w = pair(r, { unload: true, mode: 'interface', shared });
+  /* A claude program that answers that it disabled the plugin and writes nothing. */
+  const lazy = path.join(tmp(), process.platform === 'win32' ? 'claude.cmd' : 'claude');
+  fs.writeFileSync(lazy, process.platform === 'win32' ? '@exit /b 0\r\n' : '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  const go = () => cw.follow({ unload: true, choice: w.me.choice, claude: lazy, config: r.config, home: r.home, build: BUILD, turns: w.turns, shared });
+  const steps = [];
+  for (let i = 0; i < 4; i++) steps.push(await go());
+  assert.deepEqual(steps, ['unloaded', 'unloaded', 'unloaded', 'unloaded']);
+  assert.equal(w.turns.held || null, null);
+});
+
+test('each window of this build notes itself in the record, deferring or not, and only windows without a note are named', async (t) => {
+  const r = room(), shared = tmp();
+  const a = idle(), b = idle();
+  t.after(a.stop);
+  t.after(b.stop);
+  await cw.follow({ unload: false, choice: choiceOf('one', 'all', 2000), claude: r.claude.file, config: r.config, home: r.home, build: BUILD });
+  assert.equal(await cw.follow({ unload: true, choice: choiceOf('two', 'interface', 1000), claude: r.claude.file, config: r.config, home: r.home, build: BUILD }), 'deferred');
+  const rec = cw.loadingRecord({ home: r.home });
+  assert.deepEqual(Object.keys(rec.windows).sort(), ['one', 'two']);
+  assert.deepEqual([rec.windows.one.pid, rec.windows.one.start, rec.windows.one.domain, rec.windows.two.window],
+    [process.pid, startOf(process.pid) || '', ownDomain(), 'window two']);
+  /* Two windows of other processes: one noted as a window of this build would be, one of a build that notes nothing. */
+  const file = cw.loadingFile(r.home);
+  const d = JSON.parse(fs.readFileSync(file, 'utf8'));
+  d.windows.three = { pid: a.pid, start: startOf(a.pid) || '', domain: ownDomain(), window: 'noted', app: '', at: Date.now() };
+  fs.writeFileSync(file, JSON.stringify(d));
+  entryOf(shared, a.pid, 'noted');
+  entryOf(shared, b.pid, 'not noted');
+  entryOf(shared, process.pid, 'this one');
+  assert.deepEqual(cw.unnoted({ home: r.home, shared }).map((x) => [x.pid, x.window]), [[b.pid, 'not noted']]);
+  /* A note whose process has gone is dropped the next time the record is written. */
+  await a.stop();
+  await cw.follow({ unload: false, choice: choiceOf('four', 'all', 3000), claude: r.claude.file, config: r.config, home: r.home, build: BUILD });
+  assert.deepEqual(Object.keys(cw.loadingRecord({ home: r.home }).windows).sort(), ['four', 'one', 'two']);
+  assert.deepEqual(cw.unnoted({ home: r.home, shared }).map((x) => x.pid), [b.pid]);
+});

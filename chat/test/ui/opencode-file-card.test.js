@@ -15,8 +15,9 @@ const fs = require('fs');
 const path = require('path');
 const RC = require('../../media/claude-request-card.js');
 const { el, fakeDocument } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* chat.js paintOcFileLine, run on the page's own source with stand-in elements, in a conversation in /w. */
 function painter() {
@@ -49,6 +50,6 @@ test("an OpenCode write's card has its folder and what the write does under the 
 test('an OpenCode write or edit is asked about in the words of Claude Code\'s panel, its file named once', () => {
   assert.match(PAGE, /else if \(NEW_LOOK && AGENT === 'OpenCode' && !decided && !lines\.headed && \/\^\(write\|edit\)\$\/\.test\(String\(req\.kind \|\| ''\)\) && req\.path\) \{\n\s*Object\.assign\(lines, \{ label: req\.kind === 'write' \? 'Allow write to' : 'Make this edit to', tool: `\$\{P\.pathParts\(req\.path\)\.name\}\?`, file: P\.pathParts\(req\.path\)\.name \}\);/);
   /* A Codex page draws it with the same painter (codex-panel-cx101shared7.test.js). */
-  assert.match(PAGE, /if \(OCFILE\) paintOcFileLine\(entry, \(NEW_LOOK \|\| AGENT === 'Codex'\) && !decided \? req : \{\}, change\);\n\s*else paintFileCard\(entry, file\);/, 'an OpenCode page draws the line with its own painter');
+  assert.match(PAGE, /const cxFileAsks = hook\('fileLineAsks'\);\n\s*if \(OCFILE\) paintOcFileLine\(entry, \(NEW_LOOK \|\| \(cxFileAsks \? cxFileAsks\(\) : false\)\) && !decided \? req : \{\}, change\);\n\s*else paintFileCard\(entry, file\);/, 'an OpenCode page draws the line with its own painter');
   assert.match(PAGE, /const OCFILE = \(AGENT === 'OpenCode' \|\| AGENT === 'Codex'\) && window\.ClaudeRequestCard \? window\.ClaudeRequestCard : null;/);
 });

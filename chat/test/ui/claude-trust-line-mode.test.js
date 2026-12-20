@@ -15,14 +15,15 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const LINE = fs.readFileSync(path.join(MEDIA, 'claude-trust-line.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
+const PAGE = chatText.style();
 const LOOK = fs.readFileSync(path.join(MEDIA, 'claude-look.css'), 'utf8');
 const INK = fs.readFileSync(path.join(MEDIA, 'claude-error-ink.css'), 'utf8');
 const { topLevel } = require('./css-rules');
-const SHELL_ROW = /^(:root\S* )?body\S*\[data-agent=\"Codex\"\]\S* (\.tool\.cc-shell|\.permission)$/;
+const SHELL_ROW = /^(:root\S* )?body\S*\[data-look=\"(?:codex|panel)\"\]\S* (\.tool\.cc-shell|\.permission)$/;
 
 /* Every rule of a sheet as [selector, declarations], comments left out. */
 function rules(css) {
@@ -60,13 +61,13 @@ function expand(formula, names) {
 }
 
 const DOCK = (mode) => `body[data-agent="Claude Code"] #dock:has(> #composer #mode option[value="${mode}"]:checked) > .trust-line`;
-const BOX = (mode) => `body:not([data-agent="Codex"]) #composer:has(#mode ${mode})`;
+const BOX = (mode) => `body[data-look="panel"] #composer:has(#mode ${mode})`;
 const ACCEPT = ':is(option[value="acceptEdits"], option[value="build:auto"]):checked';
 const PLAN = 'option[value="plan"]:checked';
 const BYPASS = ':is(option[value="bypassPermissions"], option[value="build:bypass"]):checked';
 
 test("the line's edge takes its mode's colours: at rest the line's own at-rest colour, with the focus in the box its mode's", () => {
-  const line = only(LINE, 'body:not([data-agent="Codex"]) #dock > .trust-line');
+  const line = only(LINE, 'body[data-look="panel"] #dock > .trust-line');
   assert.equal(value(line, 'border'), '1px solid var(--cc-trust-at-rest, var(--at-hairline-strong))', 'the strong hairline unless the mode gives another');
   const lit = only(LINE, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast) #dock:has(> #composer:focus-within) > .trust-line');
   assert.equal(value(lit, 'border-color'), 'var(--cc-trust-mode, var(--cc-edge))', "Claude's orange unless the mode gives another");
@@ -82,7 +83,7 @@ test("the mode's rules give only the line's own colours, so that the focus and h
     assert.ok(names.length > 0 && names.every((n) => /^--cc-trust-(mode|at-rest)$/.test(n)), `${mode}: only --cc-trust-mode and --cc-trust-at-rest, got ${names}`);
   }
   /* A high contrast theme gives the line the warning colour after these, at rest and with the focus in the box. */
-  const hc = LINE.indexOf('body.vscode-high-contrast:not([data-agent="Codex"]) #dock > .trust-line,\nbody.vscode-high-contrast:not([data-agent="Codex"]) #dock:has(> #composer:focus-within) > .trust-line {');
+  const hc = LINE.indexOf('body.vscode-high-contrast[data-look="panel"] #dock > .trust-line,\nbody.vscode-high-contrast[data-look="panel"] #dock:has(> #composer:focus-within) > .trust-line {');
   assert.ok(hc > LINE.indexOf(DOCK('bypassPermissions')), 'the high contrast rule comes after the modes');
   assert.match(LINE.slice(hc, LINE.indexOf('}', hc)), /border-color: var\(--cc-warning-mark\);/);
 });
@@ -120,10 +121,10 @@ test("the page's raised surface is the box's ground, in a dark and a light theme
 
 test("the page's error mark is the box's red, in a dark and a light theme", () => {
   const all = (css, sel) => rules(css).filter(([s]) => s === sel).map(([, d]) => d).join(';\n');
-  const base = value(all(INK, 'body:not([data-agent="Codex"])'), '--cc-error');
-  const dark = value(all(INK, 'body.vscode-dark:not([data-agent="Codex"])'), '--cc-error');
-  const markDark = value(all(LOOK, 'body.vscode-dark:not([data-agent="Codex"])'), '--cc-error-mark');
-  const markLight = value(all(LOOK, 'body.vscode-light:not([data-agent="Codex"])'), '--cc-error-mark');
+  const base = value(all(INK, 'body[data-look="panel"]'), '--cc-error');
+  const dark = value(all(INK, 'body.vscode-dark[data-look="panel"]'), '--cc-error');
+  const markDark = value(all(LOOK, 'body.vscode-dark[data-look="panel"]'), '--cc-error-mark');
+  const markLight = value(all(LOOK, 'body.vscode-light[data-look="panel"]'), '--cc-error-mark');
   assert.ok(base && dark && markDark && markLight, 'the page\'s error colour and mark');
   assert.equal(expand(markDark, { '--cc-error': dark }), expand(value(only(PAGE, 'body.vscode-dark #composer'), '--box-error'), {}), 'dark');
   assert.equal(expand(markLight, { '--cc-error': base }), expand(value(only(PAGE, 'body.vscode-light #composer'), '--box-error'), {}), 'light');

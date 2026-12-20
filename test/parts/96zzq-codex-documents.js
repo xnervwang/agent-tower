@@ -130,7 +130,10 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     const engine = engineWith();
     try {
       const said = typeof engine.describeDeletion === 'function' ? await engine.describeDeletion([id]) : [];
-      eq(said.map((x) => / 8 attached documents/.test(x.what)), [true], 'the confirmation says the conversation has 8 attached documents');
+      eq([said.map((x) => /attached document/.test(x.what)), said.map((x) => x.scratch)], [[false], [[path.join(home, 'scratch', '-w', id)]]],
+        'the confirmation names the scratch folder the documents are in, for Agent Tower to list, rather than counting them in its line');
+      await engine.deleteSession(id, { keepScratch: true });
+      eq([paths.length > 0, paths.every((p) => fs.existsSync(p))], [true, true], 'deleting it with keepScratch leaves the documents in its scratch folder, for Agent Tower');
       await engine.deleteSession(id);
       eq([paths.length > 0, paths.some((p) => fs.existsSync(p)), fs.existsSync(path.join(home, 'scratch', '-w', id))], [true, false, false],
         'deleting it removes them, and the conversation\'s own folder, left empty');

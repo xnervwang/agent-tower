@@ -16,9 +16,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '../../media');
-const JS = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const JS = chatText.script();
 const CSS = fs.readFileSync(path.join(MEDIA, 'switch-line.css'), 'utf8');
 const ruleOf = (sel, from = 0) => {
   const at = CSS.indexOf(`${sel} {`, from);
@@ -32,7 +33,7 @@ const body = (name) => {
 };
 
 test('a page but a Codex one draws the line\'s words plain, in their full words, and watches whether they are cut short', () => {
-  assert.match(JS, /entry\.lineLabel = el\('span', 'switch-label'\);\n\s*if \(AGENT !== 'Codex'\) openableSwitch\(entry\);/);
+  assert.match(JS, /entry\.lineLabel = el\('span', 'switch-label'\);\n\s*if \(LOOK === 'panel'\) openableSwitch\(entry\);/);
   const made = body('openableSwitch');
   assert.match(made, /entry\.lineFull = el\('span', 'switch-full'\);\n\s*entry\.lineLabel\.append\(entry\.lineFull\);/, 'the full words alone');
   assert.match(made, /if \(switchCut\) switchCut\.observe\(entry\.lineLabel\);/);
@@ -60,19 +61,19 @@ test('words cut short become, for good, a button that toggles open, with the sho
 
 test('the row keeps the switch line\'s room, and words cut short keep 16px clear for a 12px chevron', () => {
   /* A Claude Code or OpenCode page adds only the 2px above the line that the panel's message box leaves round it. */
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.switch-line \{\n  margin-top: 2px;\n\}/, 'on every page but a Codex one the line sits 2px lower and keeps its room');
+  assert.match(CSS, /body\[data-look="panel"\] \.switch-line \{\n  margin-top: 2px;\n\}/, 'on every page but a Codex one the line sits 2px lower and keeps its room');
   const row = ruleOf('.switch-line');
   assert.match(row, /padding: 8px 0;/, '8px over and under the words, as the panel');
   assert.match(row, /margin: 0 0 15px;/, '31px to the box of your next message with its 16px, as the panel');
-  const label = ruleOf('body:not([data-agent="Codex"]) .switch-label.openable');
+  const label = ruleOf('body[data-look="panel"] .switch-label.openable');
   assert.match(label, /padding-right: 16px;/);
   assert.match(label, /cursor: pointer;/, 'the pointer only over words that open');
   const chev = ruleOf('.switch-chevron');
   assert.match(chev, /width: 12px;/);
   assert.match(chev, /height: 12px;/);
   assert.match(decodeURIComponent(/url\("data:image\/svg\+xml,([^"]+)"\)/.exec(chev)[1]), /<path d='M6 4l4 4-4 4'\/>/, 'a chevron pointing right');
-  assert.match(ruleOf('body:not([data-agent="Codex"]) .switch-label.open > .switch-chevron'), /transform: rotate\(90deg\);/, 'turned down while open');
-  const open = ruleOf('body:not([data-agent="Codex"]) .switch-label.open');
+  assert.match(ruleOf('body[data-look="panel"] .switch-label.open > .switch-chevron'), /transform: rotate\(90deg\);/, 'turned down while open');
+  const open = ruleOf('body[data-look="panel"] .switch-label.open');
   assert.match(open, /white-space: pre-wrap;/);
   assert.match(open, /text-align: center;/);
 });
@@ -81,8 +82,8 @@ test('on a page 330px wide or less the closed line of words cut short reads "Swi
   assert.match(ruleOf('.switch-short'), /display: none;/);
   const narrow = CSS.indexOf('@media (max-width: 330px) {');
   assert.ok(narrow >= 0);
-  assert.match(ruleOf('body:not([data-agent="Codex"]) .switch-label.openable:not(.open) > .switch-full', narrow), /display: none;/);
-  assert.match(ruleOf('body:not([data-agent="Codex"]) .switch-label.openable:not(.open) > .switch-short', narrow), /display: inline;/);
+  assert.match(ruleOf('body[data-look="panel"] .switch-label.openable:not(.open) > .switch-full', narrow), /display: none;/);
+  assert.match(ruleOf('body[data-look="panel"] .switch-label.openable:not(.open) > .switch-short', narrow), /display: inline;/);
   /* Hiding the full words of a line that is not yet a button would leave its words empty, never wider than their box,
      so never cut short. */
   for (const [sel, body] of CSS.slice(narrow).matchAll(/([^{}]+)\{([^}]*)\}/g)) {

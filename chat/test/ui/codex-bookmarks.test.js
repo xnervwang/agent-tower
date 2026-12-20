@@ -21,9 +21,11 @@ const V = require('../../media/view-state.js');
 const C = require('../../media/composer.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CHROME_CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.css'), 'utf8');
 const T = 1797000000000;
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
@@ -58,10 +60,10 @@ function replyButtons(agent, kept) {
     return m[0];
   };
   const line = (re) => { const m = re.exec(PAGE); assert.ok(m, String(re)); return m[0]; };
-  const make = new Function('AGENT', 'kept', 'el', 'icon', 'addBranchButton', 'MP',
-    `${line(/\n {2}let marked = new Set\([^\n]*\n/)}${line(/\n {2}const MARK_TIP = [^\n]*\n/)}${line(/\n {2}const REPLY_COPY = [^\n]*\n/)}${fn('actButton')}${fn('replyActions')}${fn('paintMark')}
+  const make = new Function('AGENT', 'kept', 'el', 'icon', 'addBranchButton', 'MP', 'pageHook',
+    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\nconst hook = pageHook({ AGENT, LOOK, el, icon, addBranchButton, actButton: (...a) => actButton(...a) });\n${line(/\n {2}let marked = new Set\([^\n]*\n/)}${line(/\n {2}const MARK_TIP = [^\n]*\n/)}${line(/\n {2}const REPLY_COPY = [^\n]*\n/)}${fn('actButton')}${fn('replyActions')}${fn('paintMark')}
      return { replyActions, marked: () => marked };`);
-  return make(agent, kept, el, icon, (host) => { host.branchBtn = el('button', 'reply-act reply-branch'); host.acts.append(host.branchBtn); }, null);
+  return make(agent, kept, el, icon, (host) => { host.branchBtn = el('button', 'reply-act reply-branch'); host.acts.append(host.branchBtn); }, null, pageHook);
 }
 const buttons = (host) => host.acts.children.map((b) => b.className);
 const pressed = (host) => !!host.markBtn && host.markBtn.classList.contains('on') && host.markBtn.getAttribute('aria-pressed') === 'true';
@@ -114,7 +116,7 @@ test('a Codex page drawn again from its saved state has the Bookmark of the repl
   const rows = C.outlineRows(items, page.marked(), { rules: true, clock: () => '10:00' });
   assert.deepEqual(rows.map((r) => [r.kind, r.id, r.label]), [['user', 'i1', 'What does the importer do?'], ['bookmark', 'i3', 'The importer reads bank statements.'],
     ['rule', 'i5', 'Context compacted 10:00'], ['user', 'i6', 'And the categories?']], 'the bookmarked reply is listed, with the compaction\'s rule');
-  assert.match(PAGE, /const rows = C\.outlineRows\(entries\.map\(\(e\) => e\.item\)\.filter\(Boolean\), MP \? null : marked,\n\s+AGENT === 'Codex' \? \{ rules: true, clock:/,
+  assert.match(PAGE, /const rows = C\.outlineRows\(entries\.map\(\(e\) => e\.item\)\.filter\(Boolean\), MP \? null : marked,\n\s+LOOK === 'codex' \? \{ rules: true, clock:/,
     'a page with no Bookmarks panel lists its own bookmarks with Codex\'s rules');
   assert.doesNotMatch(CHROME_CSS, /\.reply-mark\s*\{[^}]*display:\s*none/, 'nothing hides a Codex reply\'s Bookmark');
 

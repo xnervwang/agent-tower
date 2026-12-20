@@ -1,0 +1,19 @@
+{
+  "id": "claude-start-look",
+  "what": "A new Claude Code conversation before anything is sent, as the Claude Code panel's new look draws it, in Dark Modern, Light Modern and Default High Contrast: the line under the empty page's wordmark in the panel's quiet ink worked out from the theme's foreground and the page, the theme's description colour in high contrast; hovered, the context ring's box with both lines wrapped pretty, its first line never broken at the hyphen of 'auto-compact.', the line under it the quiet ink .03 lighter in a dark theme, the quiet ink in a light one and the text colour in high contrast; the sign-in page's heading drawn as Claude Code's wordmark, read 'Sign in to Claude Code', 1.5 times the text size high, its star in Claude orange, its letters in the panel's strong ink, 14px over the question",
+  "steps": [
+    "claude-start-look"
+  ],
+  "looks": [
+    "claude-start-look-01-line-dark",
+    "claude-start-look-02-ring-box-dark",
+    "claude-start-look-03-signin-dark"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

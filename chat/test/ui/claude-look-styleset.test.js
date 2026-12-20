@@ -17,10 +17,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const pageFiles = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const SLASH = fs.readFileSync(path.join(ROOT, 'media', 'claude-slash-dialog.js'), 'utf8');
 const EXTRAS = fs.readFileSync(path.join(ROOT, 'media', 'claude-extras.js'), 'utf8');
 /* The chat's text size the measures below are taken at, the usual one. */
@@ -67,11 +68,11 @@ function rulesOf(css) {
   return out;
 }
 /* On a Codex page the shell call row sets the page's tokens on itself (claude-shell-frame.test.js tests those). */
-const SHELL_ROW = /^(:root\S* )?body\S*\[data-agent=\"Codex\"\]\S* (\.tool\.cc-shell|\.permission)$/;
+const SHELL_ROW = /^(:root\S* )?body\S*\[data-look=\"(?:codex|panel)\"\]\S* (\.tool\.cc-shell|\.permission)$/;
 const RULES = rulesOf(CSS).filter((r) => !SHELL_ROW.test(r.selector));
 /* What the rules for `selector` (in `media`) set, the later over the earlier. */
 const of = (selector, media = '') => Object.assign({}, ...RULES.filter((r) => r.selector === selector && r.media === media).map((r) => r.decl));
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 const CARD = `${P} .permission:not(.settled)`;
 /* The open card's rules shared by every page: its frame, title, fold button and spacing. */
 const OPEN = 'body[data-agent] .permission:not(.settled)';
@@ -86,16 +87,16 @@ test('the sheet is loaded after the sheets whose rules it replaces, and on a Cod
   for (const before of ['chat.css', 'claude-extras.css', 'claude-export.css', 'signin-page.css', 'claude-signin.css']) {
     assert.ok(styles.indexOf(before) >= 0 && styles.indexOf(before) < at, `after ${before}`);
   }
-  const loose = RULES.filter((r) => !/^(:root(\[data-place="tab"\]|:not\(\[data-place="tab"\]\)) )?body(\.[a-z-]+|\[[a-z-]+(="[^"]*")?\])*(:not\([^)]*\))*:not\(\[data-agent="Codex"\]\)/.test(r.selector) && !r.selector.includes('.signin-root.cl-signin')
+  const loose = RULES.filter((r) => !/^(:root(\[data-place="tab"\]|:not\(\[data-place="tab"\]\)) )?body(\.[a-z-]+|\[[a-z-]+(="[^"]*")?\])*(:not\([^)]*\))*\[data-look="panel"\]/.test(r.selector) && !r.selector.includes('.signin-root.cl-signin')
     && !r.selector.startsWith(`${OPEN}`) && !r.selector.startsWith('body[data-agent] .permission.folded:not(.settled)')
     && !/^body(\.vscode-high-contrast)?\[data-agent\](:not\(\.vscode-high-contrast\))? \.permission:not\(\.settled, \.cx-link\) \.perm-actions/.test(r.selector)
     && !/^body\.vscode-(dark|light|high-contrast)\[data-agent\] \.permission:not\(\.settled\) (\.cc-file-effect \.n-(add|del)|\.perm-diff)$/.test(r.selector)
-    && r.selector !== 'body.vscode-high-contrast[data-agent="Codex"] .permission:not(.settled) .perm-what.mono');
+    && r.selector !== 'body.vscode-high-contrast[data-look="codex"] .permission:not(.settled) .perm-what.mono');
   assert.deepEqual(loose.map((r) => r.selector), [], 'every rule names a page that is not Codex\'s, or the Claude Code sign-in page');
 });
 
 test('its inks are the panel\'s formulas, from the theme\'s text colour and the page\'s ground', () => {
-  const dark = of(P), light = of(`body.vscode-light:not([data-agent="Codex"])`), hc = of(`body.vscode-high-contrast:not([data-agent="Codex"])`);
+  const dark = of(P), light = of(`body.vscode-light[data-look="panel"]`), hc = of(`body.vscode-high-contrast[data-look="panel"]`);
   assert.equal(dark['--cc-primary'], 'oklab(from var(--vscode-foreground) max(l, clamp(0, (l - .45) * 1000, .79)) a b)');
   assert.equal(light['--cc-primary'], 'oklab(from var(--vscode-foreground) min(l, max(.5, (l - .73) * 1000)) a b)');
   assert.equal(hc['--cc-primary'], 'var(--vscode-foreground)');
@@ -251,7 +252,7 @@ test('the model menu: 8px over the box, its left edge on the model button\'s, it
   assert.equal(list['animation-timeline'], 'scroll(self), scroll(self)');
   assert.match(CSS, /@keyframes cc-fade-top \{\s*0%, to \{ --fade-top: 16px; --fade-clear: transparent; \}/);
   assert.match(CSS, /@keyframes cc-fade-bottom \{\s*0%, to \{ --fade-bottom: var\(--fade, 16px\); --fade-clear: transparent; \}/);
-  assert.match(PAGE, /const inset = AGENT === 'Codex' \? 4 : 0;\n\s*modelMenu\.style\.marginLeft = `\$\{Math\.round\(Math\.max\(0, Math\.min\(pill\.left - room\.left - inset,/,
+  assert.match(PAGE, /const inset = LOOK === 'codex' \? 4 : 0;\n\s*modelMenu\.style\.marginLeft = `\$\{Math\.round\(Math\.max\(0, Math\.min\(pill\.left - room\.left - inset,/,
     'the menu\'s left edge on the model button\'s, 4px left of it on a Codex page');
 });
 
@@ -274,7 +275,7 @@ test('the model list keeps its own thin scroll bar: the page\'s standard scrollb
 });
 
 test('a high contrast theme: answers framed by the contrast border, the lit one not filled, main buttons in the text colour, the page dimmed further', () => {
-  const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
+  const HC = 'body.vscode-high-contrast[data-look="panel"]';
   const HC_ANSWERS = 'body.vscode-high-contrast[data-agent] .permission:not(.settled, .cx-link) .perm-actions';
   assert.equal(of(`${HC_ANSWERS} > button[data-decision]`)['box-shadow'], 'inset 0 0 0 1px var(--at-hairline-strong)');
   const lit = of(`${HC_ANSWERS} > button.primary[data-decision]`);
@@ -289,12 +290,12 @@ test('a high contrast theme: answers framed by the contrast border, the lit one 
 });
 
 test('a high contrast theme: the question card\'s main button in the text colour once it can be pressed, the header shown underlined twice', () => {
-  const HC = 'body.vscode-high-contrast:not(.vscode-high-contrast-light):not([data-agent="Codex"])';
+  const HC = 'body.vscode-high-contrast:not(.vscode-high-contrast-light)[data-look="panel"]';
   const b = of(`${HC} .question.cc-ask.cc-tabs .perm-actions button.q-submit:not(:disabled)`);
   assert.deepEqual([b.background, b.color], ['var(--cc-main-fill)', 'var(--cc-main-text)']);
-  const edge = of('body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .perm-actions button.q-submit:not(:disabled)');
+  const edge = of('body.vscode-high-contrast[data-look="panel"] .question.cc-ask.cc-tabs .perm-actions button.q-submit:not(:disabled)');
   assert.equal(edge['box-shadow'], 'inset 0 0 0 1px var(--cc-control-border)', 'framed by the contrast border, in a light high contrast theme too');
-  const shownTab = of('body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-tabs:has(.q-tab + .q-tab) .q-tab.active');
+  const shownTab = of('body.vscode-high-contrast[data-look="panel"] .question.cc-ask.cc-tabs .q-tabs:has(.q-tab + .q-tab) .q-tab.active');
   assert.deepEqual([shownTab['border-bottom'], shownTab['border-bottom-color'], shownTab['box-shadow']], [undefined, 'currentColor', 'inset 0 -1px currentColor'], 'the active header keeps its 2px underline in its own text colour with a 1px line inside it, as on the panel');
   assert.equal(RULES.filter((r) => /vscode-high-contrast/.test(r.selector) && /\.perm-fold/.test(r.selector)).length, 0, 'the fold button keeps the quiet ink there, as the panel\'s');
 });

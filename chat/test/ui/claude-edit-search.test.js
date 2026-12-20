@@ -20,9 +20,10 @@ const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
 const order = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 const edit = (input, extra = {}) => ({ kind: 'tool', name: 'Edit', input: JSON.stringify(input, null, 2), ...extra });
 
@@ -77,7 +78,7 @@ test('a click adds the text only on the file the Edit\'s own row names', () => {
 test('the page loads the rule before chat.js, and a click on a row\'s file adds what it gives to openFile', () => {
   assert.ok(order.at('claude-edit-search.js') >= 0, 'the page loads it');
   assert.ok(order.at('claude-edit-search.js') < order.at('chat.js'), 'before chat.js');
-  assert.match(PAGE, /const EQ = AGENT !== 'Codex' && window\.ClaudeEditSearch \? window\.ClaudeEditSearch : null;/, 'on a Claude Code or OpenCode page');
+  assert.match(PAGE, /const EQ = LOOK === 'panel' && window\.ClaudeEditSearch \? window\.ClaudeEditSearch : null;/, 'on a Claude Code or OpenCode page');
   assert.match(PAGE, /const file = target\.closest\('\.file-link'\);\n\s*if \(file && file\.dataset\.path\) \{\n\s*e\.preventDefault\(\);\n\s*api\.postMessage\(\{ type: 'openFile', path: file\.dataset\.path, line: Number\(file\.dataset\.line\) \|\| 0, col: Number\(file\.dataset\.col\) \|\| 0,\n\s*\.\.\.\(file\.dataset\.end \? \{ end: Number\(file\.dataset\.end\) \|\| 0 \} : \{\}\), \.\.\.\(EQ \? EQ\.searchFor\(AGENT, file, \(id\) => nodes\.get\(id\)\) : \{\}\) \}\);/);
 });
 

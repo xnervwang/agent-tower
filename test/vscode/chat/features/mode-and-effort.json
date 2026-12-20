@@ -1,0 +1,14 @@
+{
+  "id": "mode-and-effort",
+  "what": "The mode and effort pickers beside the model: Plan writes no file, and effort Low runs the next turn and shows in its figures",
+  "steps": [
+    "modes"
+  ],
+  "looks": [
+    "04d-mode-plan",
+    "04e-effort-low"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

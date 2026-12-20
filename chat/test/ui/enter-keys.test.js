@@ -27,9 +27,10 @@ const EK = require('../../media/enter-keys.js');
 const C = require('../../media/composer.js');
 const CodexCmds = require('../../media/codex-cmds.js');
 const sidebar = require('../../src/host/chat-sidebar.js');
+const chatText = require('./page-text');
 const ROOT = path.join(__dirname, '..', '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
-const PAGE = read('chat', 'media', 'chat.js');
+const PAGE = chatText.script();
 
 /* A keydown event, Enter with no modifier by default, that records whether it was prevented and stopped. */
 function key(o = {}) {
@@ -91,11 +92,11 @@ test('Ctrl+J is J with Ctrl alone, found by its key or its key code', () => {
 });
 
 test('Ctrl+J is a new line on a Claude Code and an OpenCode page while the setting is on, never on a Codex page', () => {
-  assert.equal(EK.takesCtrlJ('Claude Code', true), true);
-  assert.equal(EK.takesCtrlJ('OpenCode', undefined), true, 'an unset setting counts as on');
-  assert.equal(EK.takesCtrlJ('Claude Code', false), false);
-  assert.equal(EK.takesCtrlJ('OpenCode', false), false);
-  assert.equal(EK.takesCtrlJ('Codex', true), false);
+  assert.equal(EK.takesCtrlJ('panel', true), true);
+  assert.equal(EK.takesCtrlJ('panel', undefined), true, 'an unset setting counts as on');
+  assert.equal(EK.takesCtrlJ('panel', false), false);
+  assert.equal(EK.takesCtrlJ('panel', false), false);
+  assert.equal(EK.takesCtrlJ('codex', true), false);
 });
 
 test('a key within CHORD_MS (five seconds) of Ctrl+K, Ctrl+M or Ctrl+; is the second of a chord; a modifier pressed alone does not count', () => {
@@ -157,7 +158,7 @@ function pageKeys(e, { agent = 'Claude Code', menu = null, ctrlJOn = true, mac =
   assert.ok(at > 0 && end > at, 'the box\'s new line keys');
   const input = box(value);
   const document = doc(input);
-  const run = new Function('e', 'EK', 'AGENT', 'menu', 'composerSet', 'MAC_KEYS', 'chordSecond', 'input', 'document', `${PAGE.slice(at, end)}\nreturn 'on';`);
+  const run = new Function('e', 'EK', 'AGENT', 'menu', 'composerSet', 'MAC_KEYS', 'chordSecond', 'input', 'document', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${PAGE.slice(at, end)}\nreturn 'on';`);
   const out = run(e, EK, agent, menu, { ctrlJ: ctrlJOn }, mac, second, input, document);
   return { left: out === 'on', value: input.value, cmds: document.cmds, prevented: e.prevented, stopped: e.stopped };
 }
@@ -197,7 +198,7 @@ test('the box\'s keys: the new lines come before the list\'s keys and Enter, and
   const list = PAGE.indexOf('if (menu && menu.items.length && !composing) {', start);
   const enter = PAGE.indexOf('const act = C.enterAction(', start);
   assert.ok(start > 0 && alt > start && cj > alt && list > cj && enter > list);
-  assert.match(PAGE.slice(enter, PAGE.indexOf('\n', enter)), /modsPick: AGENT !== 'Codex' \}\);$/);
+  assert.match(PAGE.slice(enter, PAGE.indexOf('\n', enter)), /modsPick: LOOK === 'panel' \}\);$/);
   /* The chord watch sees every key, in the capture phase, before the box acts on it. */
   const watch = PAGE.indexOf("  document.addEventListener('keydown', (e) => { chordSecond = chords(e); }, true);");
   assert.ok(watch > 0 && watch < start && PAGE.indexOf('  const chords = EK.chordWatch();') < watch);
@@ -232,7 +233,7 @@ function home({ keys, codex = false, listed = false, mac = false, value = 'one' 
   const handlers = {};
   b.addEventListener = (type, fn) => { handlers[type] = fn; };
   const d = doc(b);
-  if (codex) d.body.dataset.agent = 'Codex';
+  if (codex) { d.body.dataset.agent = 'Codex'; d.body.dataset.look = 'codex'; }
   const win = { CodexCmds, listeners: [], addEventListener(type, fn) { this.listeners.push({ type, fn }); } };
   let sent = 0;
   new Function('window', 'document', 'box', 'C', 'EK', 'MAC', 'CX', 'go', html.slice(at, end))(win, d, b, C, EK, mac, { menuOpen: () => listed }, () => { sent += 1; });

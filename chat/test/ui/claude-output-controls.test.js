@@ -19,11 +19,12 @@ const { rulesOf, of } = require('./css-rules');
 
 const ROOT = path.join(__dirname, '..', '..');
 const L = require(path.join(ROOT, 'media', 'claude-out-lines.js'));
+const chatText = require('./page-text');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const FOLD = rulesOf(read('claude-out-fold.css'));
 const ROW = rulesOf(read('claude-row-look.css'));
 const CHAT = ROW;
-const PAGE = read('chat.js');
+const PAGE = chatText.script();
 
 /* A stand-in for the parts of the DOM Show less uses: the box and its foot, the count, then Open in editor. */
 function fakeBox() {
@@ -96,32 +97,32 @@ test('the page shows Show less on a Claude Code or OpenCode page, for an output 
 });
 
 test('a listing\'s whole box is as tall as its lines; Show less only changes its words\' colour under the pointer, its ring inside it', () => {
-  const box = of(FOLD, 'body:not([data-agent="Codex"]) .tool.cc-shell .tool-out.out-whole pre');
+  const box = of(FOLD, 'body[data-look="panel"] .tool.cc-shell .tool-out.out-whole pre');
   assert.equal(box['max-height'], 'none');
   assert.equal(box.overflow, 'visible');
   const TAILCSS = rulesOf(read('claude-out-tail.css'));
-  const top = of(TAILCSS, 'body:not([data-agent="Codex"]) .tool-out .out-less-top');
+  const top = of(TAILCSS, 'body[data-look="panel"] .tool-out .out-less-top');
   assert.equal(top.float, 'right', 'the Show less of an output unfolded from its middle still floats at its first line');
-  const list = of(FOLD, 'body:not([data-agent="Codex"]) .tool-out .out-foot > button.out-less-list');
+  const list = of(FOLD, 'body[data-look="panel"] .tool-out .out-foot > button.out-less-list');
   assert.deepEqual([list.margin, list.padding, list.border, list['line-height'], list.color, list['white-space']],
     ['-1px 0 -4px -4px', '3px 5px 3px 7px', '1px solid transparent', '1.5', 'var(--at-ink-quiet)', 'nowrap'], 'a listing\'s drawn as its count is');
-  assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool-out .out-foot > .out-more:not([hidden]) + button.out-less-list')['margin-left'], '-6px',
+  assert.equal(of(FOLD, 'body[data-look="panel"] .tool-out .out-foot > .out-more:not([hidden]) + button.out-less-list')['margin-left'], '-6px',
     '2px after the count\'s edge, as the panel spaces them');
-  assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool.cc-shell .tool-out.out-lined .out-foot:not(.out-midrow) > .out-more:not([hidden]) + button.out-less-list')['margin-left'], '-8px',
+  assert.equal(of(FOLD, 'body[data-look="panel"] .tool.cc-shell .tool-out.out-lined .out-foot:not(.out-midrow) > .out-more:not([hidden]) + button.out-less-list')['margin-left'], '-8px',
     'under a shell call\'s box, whose foot sets its buttons 10px apart, 2px after the count\'s edge too');
-  assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool.cc-shell .tool-out.out-lined .out-foot:not(.out-midrow)')['column-gap'], '10px');
+  assert.equal(of(FOLD, 'body[data-look="panel"] .tool.cc-shell .tool-out.out-lined .out-foot:not(.out-midrow)')['column-gap'], '10px');
   assert.equal(list.display, 'inline-block', 'its words and arrow on one line, as every Show less');
   assert.equal(read('claude-out-fold.css').includes('button.out-less-list::after'), false,
     'its up arrow is the caret that every Show less draws');
-  assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool-out.out-lined.out-whole .out-foot')['row-gap'], '5px',
+  assert.equal(of(FOLD, 'body[data-look="panel"] .tool-out.out-lined.out-whole .out-foot')['row-gap'], '5px',
     'Open in editor wrapped under them a row and a half and 8px under their words');
-  assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool-out .out-foot > button.out-less-list:hover').color, 'var(--vscode-foreground)');
-  assert.equal(of(TAILCSS, 'body:not([data-agent="Codex"]) .tool-out .out-less:hover').color, 'var(--vscode-foreground)');
+  assert.equal(of(FOLD, 'body[data-look="panel"] .tool-out .out-foot > button.out-less-list:hover').color, 'var(--vscode-foreground)');
+  assert.equal(of(TAILCSS, 'body[data-look="panel"] .tool-out .out-less:hover').color, 'var(--vscode-foreground)');
   assert.equal(read('claude-out-fold.css').includes('button.out-less[data-out-whole]::before'), false, 'no words drawn by the sheet');
-  assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool-out button.out-less:hover').background, 'transparent', 'nothing drawn behind it');
-  assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool-out button.out-less:focus-visible')['outline-offset'], '-2px');
-  assert.equal(of(FOLD, 'body:not([data-agent="Codex"]).vscode-high-contrast .tool-out button.out-less')['text-decoration'], 'underline');
-  assert.equal(of(FOLD, 'body:not([data-agent="Codex"]).vscode-high-contrast .tool-out.out-lined .out-foot > .out-less-list:hover:not(:focus-visible)').outline,
+  assert.equal(of(FOLD, 'body[data-look="panel"] .tool-out button.out-less:hover').background, 'transparent', 'nothing drawn behind it');
+  assert.equal(of(FOLD, 'body[data-look="panel"] .tool-out button.out-less:focus-visible')['outline-offset'], '-2px');
+  assert.equal(of(FOLD, 'body[data-look="panel"].vscode-high-contrast .tool-out button.out-less')['text-decoration'], 'underline');
+  assert.equal(of(FOLD, 'body[data-look="panel"].vscode-high-contrast .tool-out.out-lined .out-foot > .out-less-list:hover:not(:focus-visible)').outline,
     '1px dashed var(--vscode-focusBorder)', 'in high contrast a dashed line inside it under the pointer, as the count');
 });
 
@@ -131,7 +132,7 @@ test('the count of more lines has no fill under the pointer and its focus ring i
 });
 
 test('an MCP row\'s Request is a button as tall as the row; its words light up under the pointer and stay quiet and underlined when focused', () => {
-  const r = of(CHAT, 'body:not([data-agent="Codex"]) .tool-head > .tool-request');
+  const r = of(CHAT, 'body[data-look="panel"] .tool-head > .tool-request');
   assert.equal(r.display, 'inline-flex');
   assert.equal(r['align-items'], 'center');
   assert.equal(r['box-sizing'], 'border-box');
@@ -139,11 +140,11 @@ test('an MCP row\'s Request is a button as tall as the row; its words light up u
   assert.equal(r.margin, 'calc((1lh - max(24px, 1lh)) / 2) -4px');
   assert.equal(r.padding, '0 4px');
   assert.equal(r['border-radius'], '6px');
-  assert.equal(of(CHAT, 'body:not([data-agent="Codex"]) .tool-head > .tool-request:hover').color, 'var(--vscode-foreground)');
-  const f = of(CHAT, 'body:not([data-agent="Codex"]) .tool-head > .tool-request:focus-visible');
+  assert.equal(of(CHAT, 'body[data-look="panel"] .tool-head > .tool-request:hover').color, 'var(--vscode-foreground)');
+  const f = of(CHAT, 'body[data-look="panel"] .tool-head > .tool-request:focus-visible');
   assert.equal(f.color, undefined, 'when focused, its words keep the quiet ink');
   assert.equal(f['outline-offset'], '-1px');
-  assert.equal(of(CHAT, 'body:not([data-agent="Codex"]) .tool-head > .tool-request:focus-visible > .tool-request-words')['text-decoration'], 'underline', 'and are underlined');
+  assert.equal(of(CHAT, 'body[data-look="panel"] .tool-head > .tool-request:focus-visible > .tool-request-words')['text-decoration'], 'underline', 'and are underlined');
 });
 
 /* ---------- a search row's words (media/claude-search-row.js, claude-row-look.css) ---------- */
@@ -175,7 +176,7 @@ test('a search row puts the folder\'s words in a span after the two spaces, its 
 });
 
 test('the pattern is drawn in quotes and the folder in brackets', () => {
-  const S = 'body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary';
+  const S = 'body[data-look="panel"] .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary';
   assert.equal(of(ROW, `${S} > .tool-pattern::before`).content, '\'"\'');
   assert.equal(of(ROW, `${S} > .tool-pattern::after`).content, '\'"\'');
   assert.equal(of(ROW, `${S} > .tool-folder::before`).content, '\'(\'');

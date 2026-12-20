@@ -21,10 +21,11 @@ const MN = require('../../media/claude-model-name.js');
 const pageFiles = require('../../src/ui/page-files');
 const { at } = require('./page-order');
 const css = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
-const PAGE = read('media', 'chat.js');
+const PAGE = chatText.script();
 const RULES = css.rulesOf(read('media', 'claude-start-pills.css'));
 const of = (selector) => css.of(RULES, selector);
 
@@ -90,7 +91,7 @@ test('the sheet draws the buttons as the panel\'s new look does while the mode i
   const quiet = `${P}:not(.vscode-high-contrast) #tools .mode-pick[data-pending][aria-expanded="false"]:not(:hover):not(:focus-within)`;
   assert.equal(of(quiet).color, 'var(--cc-quiet)', 'the word in the quiet text colour at rest, except in a high contrast theme');
   /* claude-mode-pill.css sets the button's text colour with a selector that includes #tools. */
-  const ink = 'body:not([data-agent="Codex"]) #tools .send-group .mode-pick';
+  const ink = 'body[data-look="panel"] #tools .send-group .mode-pick';
   assert.equal(css.of(css.rulesOf(read('media', 'claude-mode-pill.css')), ink).color, 'var(--cc-primary)', 'otherwise the mode button has the text colour');
   assert.ok(css.compare(css.specificity(quiet), css.specificity(ink)) > 0, 'and the quiet colour\'s selector outranks it while the mode is pending');
   assert.equal(of(`${P} .mode-pick[data-pending]`).animation, 'cl-wait-for-mode 0s step-end 3s backwards', 'not shown for its first 3 seconds');

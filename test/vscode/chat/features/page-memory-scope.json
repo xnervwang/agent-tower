@@ -1,0 +1,13 @@
+{
+  "id": "page-memory-scope",
+  "what": "What a Claude Code page keeps only while it lives, as Claude Code's panel keeps it: a tool call's box opened or folded, the Bookmarks panel opened and a long message of yours shown whole stay with another tab in front, and after a reload the call's box is as a new page draws it, the Bookmarks panel is shut, the message is folded again and the log is at its end",
+  "steps": [
+    "page-memory-scope"
+  ],
+  "looks": [
+    "page-memory-01-opened"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

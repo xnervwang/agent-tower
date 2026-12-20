@@ -15,8 +15,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* The text of the page's function `name`, up to the closing brace at its indent. */
 function pageFn(name) {
@@ -35,7 +36,7 @@ function counted(hidden) {
 test('on each agent\'s page, typing that changes nothing writes neither button\'s hidden, and a change writes each once', () => {
   for (const agent of ['Claude Code', 'Codex', 'OpenCode']) {
     const make = new Function('AGENT', 'running', 'input', 'attached', 'stopBtn', 'sendBtn', 'caps', 'composerSet', 'paintStopHintNow',
-      `${pageFn('paintSend')}\nreturn paintSend;`);
+      `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${pageFn('paintSend')}\nreturn paintSend;`);
     const classes = new Set();
     const stopBtn = counted(true);
     const sendBtn = Object.assign(counted(false), { disabled: true, classList: { contains: (c) => classes.has(c), toggle: (c, on) => { if (on) classes.add(c); else classes.delete(c); } },
@@ -71,7 +72,7 @@ test('a key typed with no list open does not write the closed list\'s hidden', (
 
 test('a Claude Code page\'s "Esc to stop" is written only as it shows or hides', () => {
   const make = new Function('AGENT', 'input', 'attached', 'running', 'workingParts', 'statusEl', 'escStopsTurn', 'el', 'document', 'state',
-    `let stopSaid = state.stopSaid, stopHint = state.stopHint, composingInBox = false;\n${pageFn('paintStopHint')}\nreturn () => { paintStopHint(); state.stopSaid = stopSaid; state.stopHint = stopHint; };`);
+    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\nlet stopSaid = state.stopSaid, stopHint = state.stopHint, composingInBox = false;\n${pageFn('paintStopHint')}\nreturn () => { paintStopHint(); state.stopSaid = stopSaid; state.stopHint = stopHint; };`);
   const statusEl = { hidden: false, classList: { contains: (c) => c === 'working' }, appendChild(n) { n.parentNode = statusEl; } };
   const dots = { parentNode: statusEl };
   const input = { value: '' };

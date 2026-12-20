@@ -1,0 +1,15 @@
+{
+  "id": "codex-status-dialog",
+  "what": "/status on a Codex page shows Codex's Status card over the message box, as Codex's own /status does, with its rows of the conversation, the context and the rate limits, closed by Esc or by its Close button, after which the message box has the focus; before the first message it names no conversation, and after it the Session/Chat row has the conversation's id",
+  "steps": [
+    "cx-composer-menu",
+    "cx-composer-turn"
+  ],
+  "looks": [
+    "cx-composer-status-standby",
+    "cx-composer-status-begun"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

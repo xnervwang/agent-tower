@@ -16,16 +16,17 @@ const fs = require('fs');
 const path = require('path');
 const { at } = require('./page-order');
 const css = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-composer-rows.css'), 'utf8');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CHAT_CSS = chatText.style();
 const PILL_CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-model-pill.css'), 'utf8');
 const RULES = css.rulesOf(CSS);
 const CHAT_RULES = css.rulesOf(CHAT_CSS);
 const of = (selector, rules = RULES) => css.of(rules, selector);
 
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 const INPUT = `${P} #input`;
 const MARKS = `${P} .input-marks`;
 const HINT = `${P} #input:placeholder-shown + .input-hint`;

@@ -18,10 +18,11 @@ const M = require('../../../src/engines/claude/mapper.js');
 const vm = require('../../src/ui/view-model');
 const RN = require('../../media/retry-note.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '../../media');
 const CSS = fs.readFileSync(path.join(MEDIA, 'retry-note.css'), 'utf8');
-const CHAT = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const CHAT = chatText.script();
 const T = '2026-03-04T05:06:07.000Z';
 const AT = Date.parse(T);
 
@@ -167,11 +168,11 @@ test('paint marks the line and puts the note last, and takes them away with the 
 test('the page paints its working line with it on a Claude Code or OpenCode page, and no longer writes the old line', () => {
   assert.ok(at('retry-note.js') >= 0 && at('retry-note.js') < at('chat.js'), 'loaded before chat.js');
   assert.ok(at('retry-note.css') > at('chat.css') && at('retry-note.css') > at('claude-look.css') && at('retry-note.css') < at('claude-view-under.css'));
-  assert.match(CHAT, /const RN = AGENT !== 'Codex' && window\.ChatRetryNote \? window\.ChatRetryNote : null;/);
+  assert.match(CHAT, /const RN = LOOK === 'panel' && window\.ChatRetryNote \? window\.ChatRetryNote : null;/);
   assert.match(CHAT, /RN\.lapsed\(head\.retry, now\)/);
   assert.match(CHAT, /paintFocusClock\(right\);\n[^\n]*\n\s*if \(RN\) RN\.paint\(statusEl, r, now\);/, 'after the line\'s own words');
   assert.doesNotMatch(CHAT, /Retrying, attempt/);
-  assert.doesNotMatch(fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8'), /#status\.retry\b/);
+  assert.doesNotMatch(chatText.style(), /#status\.retry\b/);
 });
 
 const ruleOf = (sel) => {
@@ -181,17 +182,17 @@ const ruleOf = (sel) => {
 };
 
 test('the note is in the quiet ink at 12/13 of the chat\'s size, lined up with the row\'s words, on a line of its own', () => {
-  assert.match(ruleOf('body:not([data-agent="Codex"]) #status[data-retry-note]'), /flex-wrap: wrap;/);
-  const note = ruleOf('body:not([data-agent="Codex"]) #status > .st-note');
+  assert.match(ruleOf('body[data-look="panel"] #status[data-retry-note]'), /flex-wrap: wrap;/);
+  const note = ruleOf('body[data-look="panel"] #status > .st-note');
   for (const d of ['flex: 0 0 100%;', 'padding-left: 20px;', 'color: var(--cc-quiet);', 'font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);',
     'font-variant-numeric: tabular-nums;']) assert.ok(note.includes(d), d);
-  const dots = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
+  const dots = chatText.style();
   assert.match(dots, /#status \.st-dots \{[^}]*width: 13px;[^}]*margin-right: 7px;/, 'the dots and the room after them make the 20px');
 });
 
 test('the row\'s dots take the quiet ink, or the warning colour with the words in the strong ink, and stand still', () => {
-  assert.match(ruleOf('body:not([data-agent="Codex"]) #status.working[data-retry]'), /--st-dots: var\(--cc-quiet\);/);
-  assert.match(ruleOf('body:not([data-agent="Codex"]) #status.working[data-retry="warns"]'), /--st-dots: var\(--cc-warning-mark\);/);
-  assert.match(ruleOf('body:not([data-agent="Codex"]) #status.working[data-retry="warns"] > .st-word'), /color: var\(--cc-ink-strong\);/);
-  assert.match(ruleOf('body:not([data-agent="Codex"]) #status[data-retry-still] .st-dots i'), /animation: none;/);
+  assert.match(ruleOf('body[data-look="panel"] #status.working[data-retry]'), /--st-dots: var\(--cc-quiet\);/);
+  assert.match(ruleOf('body[data-look="panel"] #status.working[data-retry="warns"]'), /--st-dots: var\(--cc-warning-mark\);/);
+  assert.match(ruleOf('body[data-look="panel"] #status.working[data-retry="warns"] > .st-word'), /color: var\(--cc-ink-strong\);/);
+  assert.match(ruleOf('body[data-look="panel"] #status[data-retry-still] .st-dots i'), /animation: none;/);
 });

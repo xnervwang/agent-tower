@@ -12,9 +12,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CSS = chatText.style();
 
 function rule(selector) {
   const at = CSS.indexOf(`\n${selector} {\n`);
@@ -28,7 +29,7 @@ function px(body, prop) {
   return Number(m[1]);
 }
 
-const PAGE = 'body:not([data-agent="Codex"])';
+const PAGE = 'body[data-look="panel"]';
 const OPEN_CALL = ':is(.tool.open:not(.has-prompt), .tool.has-prompt:not(:has(> .child:not([hidden]))),\n'
   + '  body.hide-subagents .tool.has-prompt.sub-fold, .question.settled)[data-next="row"]';
 

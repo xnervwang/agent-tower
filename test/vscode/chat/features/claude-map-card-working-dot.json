@@ -1,0 +1,13 @@
+{
+  "id": "claude-map-card-working-dot",
+  "what": "In a Claude Code conversation's agent map a claude --bg session's card while it runs has its dot in the green of the background task's row, the map's working mark for everything that runs in it",
+  "steps": [
+    "t7-bg-map"
+  ],
+  "looks": [
+    "t7-bg-map-02-list"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

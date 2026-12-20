@@ -16,12 +16,13 @@ const path = require('path');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
 const pageFiles = require('../../src/ui/page-files');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 const ONLY = `${P} .tool > .tool-body:has(> .tool-diff.cc-row:not([hidden])):not(:has(> :not(.tool-diff):not([hidden])))`;
 const SHEET = rulesOf(fs.readFileSync(path.join(MEDIA, 'claude-diff-box-edge.css'), 'utf8'));
-const CHAT = rulesOf(fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8'));
+const CHAT = rulesOf(chatText.style());
 
 test('while the change\'s box is all the body shows, the body draws no edge and the box a 1px one in the body\'s style, colour and corners', () => {
   assert.deepEqual(of(SHEET, ONLY), { 'border-width': '0' });
@@ -42,7 +43,7 @@ test('the body\'s edge the box takes is chat.css\'s, and the rule that takes it 
 });
 
 test('the parts of a call row\'s body other than the change hide by the hidden attribute, which is what the rule tells shown from not by', () => {
-  const src = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+  const src = chatText.script();
   assert.match(src, /entry\.bodyBox\.append\(entry\.todoBox, entry\.diffBox, entry\.reviewBox, entry\.inBox, entry\.outBox, entry\.endLine\);/, 'the body of a call row');
   for (const part of ['todoBox', 'reviewBox', 'inBox', 'outBox', 'endLine']) assert.match(src, new RegExp(`entry\\.${part}\\.hidden = `), `${part} is hidden by its hidden attribute`);
   const notes = fs.readFileSync(path.join(MEDIA, 'claude-tool-notes.js'), 'utf8');

@@ -20,6 +20,7 @@ const fs = require('fs');
 const path = require('path');
 const P = require('../../media/chat.js');
 const { createClaudeTerminal, ICON } = require('../../src/host/claude-terminal');
+const chatText = require('../ui/page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
@@ -150,8 +151,8 @@ test('a Codex page\'s menu is as it was: Cut, Copy and Paste on a link too, Fork
 });
 
 test('as the menu opens, the page tells it whether the conversation is a Codex one', () => {
-  const page = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-  assert.match(page, /JSON\.stringify\(P\.menuContext\(\{ file, link: fileEl \? file : href, selected, session: menuSession, aside: asksAside\(\),\n\s*codex: document\.body\.dataset\.agent === 'Codex' \}\)\)/);
+  const page = chatText.script();
+  assert.match(page, /JSON\.stringify\(P\.menuContext\(\{ file, link: fileEl \? file : href, selected, session: menuSession, aside: asksAside\(\),\n\s*codex: LOOK === 'codex' \}\)\)/);
   assert.match(page, /const AGENT = document\.body\.dataset\.agent \|\| 'OpenCode';/, 'the agent the page names itself by');
 });
 

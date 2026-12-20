@@ -16,7 +16,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { claudeSettings, affects, KEYS } = require('../../src/host/claude-settings');
-const tokenMode = require('../../src/shared/token-mode');
+const tokenMode = require('../../../src/token-mode');
 const { pack, createContexts } = require('../../../src/agent-host/context');
 
 const INDEX = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
@@ -50,7 +50,8 @@ test('a change of the setting or of the token mode may change them, another sett
 });
 
 test('the window gives the Claude engine its settings, and the conversation host keeps those of the latest configure', () => {
-  assert.match(INDEX, /claude: \{ \.\.\.engineContext\('claude', 'Claude Code'\), claudeSettings: \(\) => claudeSettings\(vscode, context\.globalState\), onDidChangeSettings: \(fn\) => onDidChangeClaudeSettings\(vscode, fn\) \},/);
+  assert.match(INDEX, /claude: \(\) => \(\{ claudeSettings: \(\) => claudeSettings\(vscode, context\.globalState\), onDidChangeSettings: \(fn\) => onDidChangeClaudeSettings\(vscode, fn\) \}\),/);
+  assert.match(INDEX, /\[id, \{ \.\.\.engineContext\(id\), \.\.\.\(OWN_CONTEXT\[id\] \? OWN_CONTEXT\[id\]\(\) : \{\}\) \}\]/, "each engine's context takes its own fields");
   let value = { detachedEndNotices: false };
   const window = { claude: { channels: () => [], storageDir: '/s', claudeSettings: () => value } };
   assert.deepEqual(pack(window).claude.claudeSettings, { detachedEndNotices: false });
@@ -136,7 +137,7 @@ test('the two settings are Claude Code\'s own, machine-wide, and a change of eit
   assert.match(allow.description, /Use it only in a sandbox with no internet access\.$/);
   const e = (k) => ({ affectsConfiguration: (x) => x === k });
   assert.deepEqual([affects(e(KEYS.initialPermissionMode)), affects(e(KEYS.allowDangerouslySkipPermissions))], [true, true]);
-  assert.match(INDEX, /if \(\(inner\.engine \|\| 'opencode'\) === 'claude'\) \{\n\s*const set = conv\.setOption\.bind\(conv\);\n\s*conv\.setOption = \(optionId, value, o\) => Promise\.resolve\(set\(optionId, value\)\)\.then\(\(r\) => \{\n\s*if \(o && o\.keep === false\) return r;\n\s*Promise\.resolve\(noteClaudeChoice\(context\.globalState, optionId, value, \{ cycle: o \? o\.cycle : undefined \}\)\)/,
+  assert.match(INDEX, /if \(inner\.engine === 'claude'\) \{\n\s*const set = conv\.setOption\.bind\(conv\);\n\s*conv\.setOption = \(optionId, value, o\) => Promise\.resolve\(set\(optionId, value\)\)\.then\(\(r\) => \{\n\s*if \(o && o\.keep === false\) return r;\n\s*Promise\.resolve\(noteClaudeChoice\(context\.globalState, optionId, value, \{ cycle: o \? o\.cycle : undefined \}\)\)/,
     'a Claude Code conversation\'s choices are noted once its program took them, unless the change was not the user\'s');
 });
 

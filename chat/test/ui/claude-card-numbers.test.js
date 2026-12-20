@@ -18,9 +18,10 @@ const path = require('path');
 const { STYLES, FOLDERS, OWN } = require('../../src/ui/page-files');
 const { fakeEl, findAll } = require('./codex-fake-page');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 /* Each of the page's own style sheets, in the order the page loads them: { file, css }. */
 const SHEETS = STYLES.filter((e) => OWN.has(e[0])).map((e) => ({ file: e[1], css: fs.readFileSync(path.join(ROOT, ...FOLDERS[e[0]], e[1]), 'utf8') }));
 const sheet = (file) => (SHEETS.find((s) => s.file === file) || {}).css || '';
@@ -88,7 +89,7 @@ function specificity(s) {
 }
 const beats = (a, b) => { const x = specificity(a), y = specificity(b); return (x[0] - y[0] || x[1] - y[1] || x[2] - y[2]) > 0; };
 
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 /* Drawn this way on the request card of every page, Codex included. */
 const NUMBER = 'body[data-agent] .permission .perm-diff :is(.d-add, .d-del) .diff-n';
 const WHOLE_QUIET = `${P} .diff-rows.whole-file .diff-n`;
@@ -101,7 +102,7 @@ test('on a request card the number of a line added or removed is in the text col
   assert.ok(!/not-applied/.test(NUMBER), 'a change applied or not, as the panel draws its card');
   assert.ok(NUMBER.startsWith('body[data-agent] '), 'on every page\'s card');
   const look = rulesOf(sheet('claude-look.css'));
-  for (const s of [P, 'body.vscode-light:not([data-agent="Codex"])', 'body.vscode-high-contrast:not([data-agent="Codex"])']) {
+  for (const s of [P, 'body.vscode-light[data-look="panel"]', 'body.vscode-high-contrast[data-look="panel"]']) {
     assert.ok(look.some((r) => r.selector === s && r.decl['--cc-primary']), `${s} has its text colour`);
   }
 });

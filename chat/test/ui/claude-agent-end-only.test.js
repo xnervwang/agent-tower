@@ -16,8 +16,9 @@ const fs = require('fs');
 const path = require('path');
 const CR = require('../../media/claude-running-rows.js');
 const { el, fakeEl } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* The text of chat.js from `from` up to `to`. */
 function slice(from, to) {
@@ -128,6 +129,6 @@ test("chat.js fills the box, then paints the row, so the box's last word on whet
 });
 
 test("the box's line of start and end times is never drawn under a call's row, so it is no part of what the box says", () => {
-  const sheet = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+  const sheet = chatText.style();
   assert.match(sheet, /body \.tool\.tl \.child\.ended > \.child-time \{\n  display: none;\n\}/);
 });

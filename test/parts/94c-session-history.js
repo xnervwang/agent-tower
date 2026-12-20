@@ -90,11 +90,41 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     b.close();
   }
   {
+    /* Antigravity's conversations open in the chat pages alone, as Claude Code's and Codex's open there. */
+    const b = boot(root, tmp, {});
+    b.vscode.workspace.workspaceFolders = [{ uri: b.vscode.Uri.file(tmp('ws-history-agy')) }];
+    const s = source(b.vscode, []);
+    b.api.registerSource({ ...s, id: 'antigravity', label: 'Antigravity' });
+    await wait(700);
+    const h = b.api.sessionHistory.snapshot();
+    const row = h && h.rows.find((r) => r.id === 'ask');
+    eq(row && [row.s, row.chatOpen], ['antigravity', true], "an Antigravity row is one the chat pages open");
+    b.close();
+  }
+  {
     const b = boot(root, tmp, { views: false });
     eq([b.api.sessionHistory.snapshot(), await b.api.sessionHistory.open('["codex","old"]', 'tab'), await b.api.sessionHistory.archive('["codex","old"]'),
       await b.api.sessionHistory.unarchive('["codex","old"]')], [null, 'gone', 'gone', 'gone'], 'without the views there is no history');
     eq([Object.isFrozen(b.api.sessionHistory), b.api.features.includes('sessionHistory')], [true, false],
       'it is for the chat pages, not a feature of the protocol');
     b.close();
+  }
+  {
+    /* A supervisor's icon for each source that gives one, which the history draws after a supervisor's title where its
+       rows draw the logo (chat/media/history-list.js stewardMark). */
+    const fs = require('fs');
+    const path = require('path');
+    const { historyOf } = require(path.join(root, 'src', 'session-history.js'));
+    const dir = tmp('history-stewards');
+    const file = (name) => { const f = path.join(dir, `${name}.svg`); fs.writeFileSync(f, `<svg xmlns="http://www.w3.org/2000/svg"><title>${name}</title></svg>`); return f; };
+    const pair = (name) => ({ light: file(`${name}-l`), dark: file(`${name}-d`) });
+    const uriOf = (name) => `data:image/svg+xml;base64,${Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg"><title>${name}</title></svg>`).toString('base64')}`;
+    const list = { rows: () => [], model: () => ({ sections: [], restricted: false, sources: [
+      { id: 'codex', label: 'Codex', logo: pair('codex'), rowIcons: { stopped: pair('stopped'), stewardStopped: pair('steward') } },
+      { id: 'plain', label: 'Plain', logo: pair('plain'), rowIcons: { stopped: pair('stopped2') } },
+      { id: 'bare', label: 'Bare', logo: null, rowIcons: null }] }) };
+    const h = historyOf(list);
+    eq(h.stewards, { codex: { light: uriOf('steward-l'), dark: uriOf('steward-d') }, plain: null, bare: null },
+      "each source's supervisor icon, started with no dot, as data: URIs, or null for a source that has none");
   }
 };

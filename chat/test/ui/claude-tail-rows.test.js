@@ -26,13 +26,14 @@ const MEDIA = path.join(__dirname, '..', '..', 'media');
 const VM = require(path.join(__dirname, '..', '..', 'src', 'ui', 'view-model.js'));
 const WS = require(path.join(MEDIA, 'claude-web-search.js'));
 const STEP = require(path.join(__dirname, '..', '..', '..', 'test', 'vscode', 'chat', 'lib', 'claude-tail-rows.js'));
+const chatText = require('./page-text');
 const read = (name) => fs.readFileSync(path.join(MEDIA, name), 'utf8');
 const SUB = rulesOf(read('claude-sub-rows.css'));
 const RUNNING = rulesOf(read('claude-running-rows.css'));
 const FILE_ROW = rulesOf(read('tool-file-row.css'));
 const CALL_HEADS = rulesOf(read('claude-call-heads.css'));
 const LOOK = rulesOf(read('claude-row-look.css'));
-const CHAT = rulesOf(read('chat.css'));
+const CHAT = rulesOf(chatText.style());
 
 test("a subagent's row has one caret, in its title", () => {
   assert.equal(of(SUB, 'body[data-agent="Claude Code"] .tool.agent-prompt.agent-row > .tool-head .tool-summary + .agent-caret').display, 'none',
@@ -47,18 +48,18 @@ test("a subagent's row has one caret, in its title", () => {
 });
 
 test("a call row's words are never wider than the row", () => {
-  const ROWS = 'body:not([data-agent="Codex"]) .tool:not(.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, .asking, [data-tool="ExitPlanMode"])';
-  const wraps = of(CHAT, `body:not([data-agent="Codex"]) :is(${ROWS.replace('body:not([data-agent="Codex"]) ', '')}, .tool.mcp-call) > .tool-head:not(:has(> .tool-dir:not([hidden])))`);
+  const ROWS = 'body[data-look="panel"] .tool:not(.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, .asking, [data-tool="ExitPlanMode"])';
+  const wraps = of(CHAT, `body[data-look="panel"] :is(${ROWS.replace('body[data-look="panel"] ', '')}, .tool.mcp-call) > .tool-head:not(:has(> .tool-dir:not([hidden])))`);
   assert.equal(wraps['flex-wrap'], 'wrap', "chat.css lets such a head wrap its parts onto a second line");
   const lead = of(FILE_ROW, `${ROWS} > .tool-head:not(:has(> .tool-dir:not([hidden]))) > .tool-lead`);
   assert.equal(lead['max-width'], '100%', "the words of such a row get max-width 100%");
   assert.equal(lead['min-width'], '0');
-  assert.equal(of(FILE_ROW, 'body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir:not([hidden])) > .tool-lead')['max-width'], '100%', "as on a file's row that shows its folder");
-  const run = of(CALL_HEADS, 'body:not([data-agent="Codex"]) :where(.tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])), .tool.mcp-call > .tool-head) > .tool-lead');
+  assert.equal(of(FILE_ROW, 'body[data-look="panel"] .tool-head:has(> .tool-dir:not([hidden])) > .tool-lead')['max-width'], '100%', "as on a file's row that shows its folder");
+  const run = of(CALL_HEADS, 'body[data-look="panel"] :where(.tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])), .tool.mcp-call > .tool-head) > .tool-lead');
   assert.equal(run['max-width'], '100%', "the same for a failed command and an MCP call");
   const gap = parseFloat(of(CHAT, '.tool-head').gap);
-  const chev = of(LOOK, 'body:not([data-agent="Codex"]) .tool-head > .chev');
-  const state = of(LOOK, 'body:not([data-agent="Codex"]) .tool-head > .tool-state:empty');
+  const chev = of(LOOK, 'body[data-look="panel"] .tool-head > .chev');
+  const state = of(LOOK, 'body[data-look="panel"] .tool-head > .tool-state:empty');
   assert.equal(chev.width, '0');
   assert.equal(gap + parseFloat(chev['margin-left']), 0, 'the arrow takes no room on the line, its gap included');
   assert.equal(gap + parseFloat(state['margin-right']), 0, 'nor an empty state');

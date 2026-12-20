@@ -37,7 +37,7 @@
  *                          known. A Codex conversation takes it into the turn
  *                          that runs, in the words of codex-deliver.js for a refusal, and takes no message from another
  *                          conversation before its first message (codex-deliver.js unstarted). A message from another conversation
- *                          (chat/src/shared/message-line.js) to one that runs tools without asking goes into its
+ *                          (src/message-line.js) to one that runs tools without asking goes into its
  *                          message box in a window that shows it, for the user to send (`drafted`); with no window
  *                          showing it, a window whose first folder is its folder opens its tab for that first. Anything
  *                          for a Claude Code conversation a window shows goes through that window, which keeps it in the
@@ -49,7 +49,7 @@
  *   setModel(hostKey, { model, effort, by })
  *                          the result shape of src/set-model.js resultOf(): `set`, or `unchanged` when it uses that
  *                          model and effort already; for a conversation the host does not have open, the choice is kept
- *                          for when it opens (the backend's keepSupervisorChoice). A Claude Code or Codex
+ *                          for when it opens (the backend's keepSupervisorChoice). A Claude Code, Codex or Antigravity
  *                          conversation's model file records the change of supervisor `by` ({ key, title }) for the
  *                          window that shows it next. A
  *                          Claude Code conversation's change is refused while the engine's setRemember() says a pick
@@ -67,12 +67,14 @@
  *                          whether the engine of `sourceId` can stop one of the processes that have a conversation open
  *                          (its stopProcess(), as Claude Code's has), and that stop of process `proc`, a row's `procs`
  *                          entry: Promise of what the engine answers, { stopped, work } or { stopped: false, reason }
- *   handle(name, fn)       answers the windows' request `module { name, args }` with fn(args, { pid }); { dispose }
+ *   handle(name, fn)       answers the windows' request `module { name, args }` with fn(args, { pid, window }), `window`
+ *                          as the host tells it of the window that asks (host.js windowOf: { id, build: { build,
+ *                          installed, version }, live() }), absent when the host does not; { dispose }
  *
  * No editor API here.
  */
 const path = require('path');
-const sourceIds = require('../source-ids');
+const engineRegistry = require('../engines/registry');
 const { KINDS: WAIT_KINDS } = require('../wait-reason');
 const codexDeliver = require('./codex-deliver');
 const { outcomeOf, sameText } = require('../delivery-receipt');
@@ -80,12 +82,10 @@ const { outcomeOf, sameText } = require('../delivery-receipt');
 const LIST_MS = 15000;
 /* How long a window that went away while it delivered a message may still take to have handed it on. */
 const HANDED_WAIT_MS = 300;
-const ENGINE_OF_SOURCE = Object.freeze({ 'claude-code': 'claude', codex: 'codex' });
-const SOURCE_OF_ENGINE = Object.freeze({ claude: 'claude-code', codex: 'codex' });
-const LABELS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
-
-const sourceIdOf = (engine) => (engine === 'opencode' ? sourceIds.opencodeId() : SOURCE_OF_ENGINE[engine] || '');
-const engineOfSource = (sourceId) => (sourceIds.isOpencode(sourceId) ? 'opencode' : ENGINE_OF_SOURCE[sourceId] || '');
+/* The source id of an engine's conversations, the one in use for OpenCode's two, and the engine of a source id; '' for
+   none (src/engines/registry.js). */
+const sourceIdOf = (engine) => engineRegistry.sourceIdOf(engine);
+const engineOfSource = (sourceId) => engineRegistry.engineOfSource(sourceId);
 
 /* The plan file of conversation `id` of `engine`, as the chat pages find it, or ''. */
 function planOf(engine, id) {
@@ -200,7 +200,7 @@ function createModuleApi(inner) {
       const empty = typeof inner.unspoken === 'function' && inner.unspoken(rec);
       if (empty && !rec.clients.size) continue;
       const c = rec.conv;
-      out.push({ key, sourceId: sourceIdOf(rec.engine), sessionId: rec.id, engine: rec.engine, label: LABELS[rec.engine] || rec.engine,
+      out.push({ key, sourceId: sourceIdOf(rec.engine), sessionId: rec.id, engine: rec.engine, label: engineRegistry.labelOf(rec.engine) || rec.engine,
         title: String(c.title || ''), cwd: String(c.cwd || ''), activity: inner.stateOf(rec), running: true, waitingFor: waitingFor(c),
         lastUserAt: userAtOf(rec), lastActiveAt: Number(rec.lastActiveAt) || 0, createdAt: createdOf.get(rec.id) || 0,
         plan: planOf(rec.engine, rec.id), open: true, shown: rec.clients.size > 0, supervises: true, procs: procsOf(rec.id),
@@ -208,12 +208,13 @@ function createModuleApi(inner) {
     }
     for (const r of listed) {
       if (seen.has(r.id) || child(r.id)) continue;
-      const engine = String(r.engine || (b && typeof b.engineOf === 'function' ? b.engineOf(r.id) : '') || 'opencode');
+      /* The router marks every row it lists with its engine; a row whose engine is not known has no key, and is left out. */
+      const engine = String(r.engine || (b && typeof b.engineOf === 'function' ? b.engineOf(r.id) : '') || '');
       const key = require('../supervisors/keys').keyOf(sourceIdOf(engine), r.id);
       if (!key) continue;
       /* A Codex one runs elsewhere, or was active lately, as Codex's own list counts it (chat/src/host/codex-listed.js). */
       const a = (engine === 'codex' && require('../../chat/src/host/codex-listed').activityOfRow(r, now())) || { running: false, activity: 'stopped' };
-      out.push({ key, sourceId: sourceIdOf(engine), sessionId: r.id, engine, label: LABELS[engine] || engine, title: String(r.title || ''),
+      out.push({ key, sourceId: sourceIdOf(engine), sessionId: r.id, engine, label: engineRegistry.labelOf(engine) || engine, title: String(r.title || ''),
         cwd: String(r.cwd || ''), activity: a.activity, running: a.running, waitingFor: a.waitingFor || null, lastUserAt: Number(r.lastUserAt) || 0,
         lastActiveAt: Number(r.lastActiveAt) || 0, createdAt: Number(r.createdAt) || 0, plan: planOf(engine, r.id), open: false, shown: false,
         supervises: true, procs: procsOf(r.id) });
@@ -283,7 +284,7 @@ function createModuleApi(inner) {
     if (!rec) return { outcome: 'notReceived', reason: codexDeliver.notOpen(codexDeliver.engineOfKey(hostKey)) || 'it is not running in the conversation host' };
     const body = String(text || '');
     let message = false;
-    try { message = require('../../chat/src/shared/message-line').isMessage(body); } catch (_) { message = false; }
+    try { message = require('../message-line').isMessage(body); } catch (_) { message = false; }
     /* For another conversation's message, Claude Code's crossSessionInbound decides first, as in a window: 'refuse'
        takes none, even while the conversation waits for the user. */
     const inbound = message ? inboundOf(rec) : '';
@@ -355,11 +356,11 @@ function createModuleApi(inner) {
     try { const o = (typeof conv.options === 'function' ? conv.options() : []).find((x) => x && x.id === 'effort'); return o ? String(o.value || '') : ''; } catch (_) { return ''; }
   };
 
-  /* A Claude Code or Codex conversation's model file records a change made here, which no window shows, for the window
-     that next shows it to tell the user (host-model-change.js), and for the supervisors' list, which reads the model
-     from it. `list` is the models listed already, if any. */
+  /* A Claude Code, Codex or Antigravity conversation's model file records a change made here, which no window shows,
+     for the window that next shows it to tell the user (host-model-change.js), and for the supervisors' list, which
+     reads the model from it. `list` is the models listed already, if any. */
   async function noteChange(engine, id, to, from, list, by) {
-    if (engine !== 'codex' && engine !== 'claude') return;
+    if (engine !== 'codex' && engine !== 'claude' && engine !== 'antigravity') return;
     const plan = planOf(engine, id);
     if (!plan) return;
     try {
@@ -487,7 +488,8 @@ function createModuleApi(inner) {
   function call(p, c) {
     const fn = requests.get(String((p && p.name) || ''));
     if (!fn) { const e = new Error(`no host module answers ${String((p && p.name) || '').slice(0, 60)}`); e.code = 'unsupported'; throw e; }
-    return fn(p.args === undefined ? null : p.args, { pid: (c && c.pid) || 0 });
+    const who = typeof inner.whoOf === 'function' ? inner.whoOf(c) : { pid: (c && c.pid) || 0 };
+    return fn(p.args === undefined ? null : p.args, who);
   }
 
   return { api, call };

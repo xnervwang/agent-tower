@@ -16,11 +16,12 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const pageFiles = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
-const CHAT = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CHAT = chatText.style();
+const PAGE = chatText.script();
 
 /* The parts of selector list `head` between its commas outside brackets. */
 function topLevel(head) {
@@ -66,7 +67,7 @@ const LOOK_RULES = rulesOf(LOOK);
 const CHAT_RULES = rulesOf(CHAT);
 /* What the rules for `selector` set, the later over the earlier. */
 const of = (rules, selector) => Object.assign({}, ...rules.filter((r) => r.selector === selector && r.media === '').map((r) => r.decl));
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 const BOX = 'body[data-agent] .permission:not(.settled) .perm-diff';
 const HC_BOX = 'body.vscode-high-contrast[data-agent] .permission:not(.settled) .perm-diff';
 

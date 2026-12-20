@@ -1,0 +1,13 @@
+{
+  "id": "codex-effort-quiet",
+  "what": "The effort after the model's name on a Codex page's model button in the page's quiet ink, the colour of a call row's name, as the Claude Code panel draws its model button and a Claude Code page has it",
+  "steps": [
+    "cx-composer-turn"
+  ],
+  "looks": [
+    "cx-composer-effort-ink"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

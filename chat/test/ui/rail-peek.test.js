@@ -20,7 +20,8 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
 const RailPeek = require('../../media/rail-peek.js');
 const { SCRIPTS } = require('../../src/ui/page-files');
-const CHAT_JS = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const chatText = require('./page-text');
+const CHAT_JS = chatText.script();
 
 function classes() {
   const set = new Set();
@@ -125,7 +126,7 @@ test('where the pointer is counts as over the rail\'s place', () => {
 });
 
 test('a Claude Code or OpenCode page makes one, a Codex page none, and the page loads the script before chat.js', () => {
-  assert.match(CHAT_JS, /\n {2}if \(!CT && AGENT !== 'Codex' && window\.RailPeek\) window\.RailPeek\.create\(\{ rail, log \}\);\n/);
+  assert.match(CHAT_JS, /\n {2}if \(!CT && LOOK === 'panel' && window\.RailPeek\) window\.RailPeek\.create\(\{ rail, log \}\);\n/);
   const at = (f) => SCRIPTS.findIndex((e) => e[0] === 'media' && e[1] === f);
   assert.ok(at('rail-peek.js') >= 0 && at('rail-peek.js') < at('chat.js'));
 });

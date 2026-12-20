@@ -1,0 +1,13 @@
+{
+  "id": "corpus-empty-rows",
+  "what": "On a conversation corpus, a conversation that never had a message and that no window shows, the corpus's own and ones made in a window that then closes or whose tab closes, is listed neither in the conversation list nor in the Supervisor panel, and neither shows a row titled with a bare session id; one with no message open in a tab is New conversation on the Supervisor panel's row and in its Supervisor box alike",
+  "steps": [
+    "corpus-empty-rows"
+  ],
+  "looks": [
+    "corpus-empty-rows-01"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

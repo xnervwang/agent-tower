@@ -9,7 +9,7 @@
 
 /* The mode's icon 5px in from the button's left end and its words 4px after the icon (the panel's 5px round its icon
    less the 1px it pulls its words back), 6px from the right end, all in the text colour. */
-body:not([data-agent="Codex"]) #tools .send-group .mode-pick {
+body[data-look="panel"] #tools .send-group .mode-pick {
   gap: 4px;
   padding: 0 6px 0 5px;
   color: var(--cc-primary);
@@ -26,13 +26,13 @@ body[data-agent="Claude Code"][data-cl-mode="plan"] #tools .send-group .mode-pic
 /* While permissions are bypassed the mode's icon and words are in the panel's error label (the error text a quarter of
    the way to the text colour; in a dark theme the error text at a lightness of .85 and a chroma of at most .11), turned
    from orange to red as the box's mode colour is (chat.css --box-mode). */
-body:not([data-agent="Codex"]) #tools {
+body[data-look="panel"] #tools {
   --cl-error-label: color-mix(in oklab, var(--cc-error-text) 75%, var(--cc-primary));
 }
-body.vscode-dark:not([data-agent="Codex"]) #tools {
+body.vscode-dark[data-look="panel"] #tools {
   --cl-error-label: oklch(from var(--cc-error-text) .85 min(c, .11) h);
 }
-body:not([data-agent="Codex"]) #composer:has(#mode :is(option[value="bypassPermissions"], option[value="build:bypass"]):checked) #tools .send-group .mode-pick {
+body[data-look="panel"] #composer:has(#mode :is(option[value="bypassPermissions"], option[value="build:bypass"]):checked) #tools .send-group .mode-pick {
   color: oklch(from var(--cl-error-label) l c calc(h - clamp(0, h - 20, 40) * clamp(0, 61 - h, 1)));
 }
 
@@ -41,21 +41,21 @@ body:not([data-agent="Codex"]) #composer:has(#mode :is(option[value="bypassPermi
    arrow a 70% mix of the mode's colour into the raised surface. In a high contrast theme the empty send button has no
    fill, as the panel's, and keeps its dashed contrast edge and an arrow in the disabled ink 60% of the way over the
    raised surface. */
-body:not([data-agent="Codex"]) #composer:has(#mode :is(option[value="bypassPermissions"], option[value="build:bypass"]):checked) .send-btn {
+body[data-look="panel"] #composer:has(#mode :is(option[value="bypassPermissions"], option[value="build:bypass"]):checked) .send-btn {
   border-color: transparent;
   background: var(--box-mode);
   color: var(--box-raised);
 }
-body:not([data-agent="Codex"]) #composer:has(#mode :is(option[value="bypassPermissions"], option[value="build:bypass"]):checked) .send-btn:not(.empty):hover {
+body[data-look="panel"] #composer:has(#mode :is(option[value="bypassPermissions"], option[value="build:bypass"]):checked) .send-btn:not(.empty):hover {
   background: var(--box-mode);
   filter: brightness(1.1);
 }
-body:not([data-agent="Codex"]) #composer:has(#mode :is(option[value="bypassPermissions"], option[value="build:bypass"]):checked) #send.empty {
+body[data-look="panel"] #composer:has(#mode :is(option[value="bypassPermissions"], option[value="build:bypass"]):checked) #send.empty {
   opacity: 1;
   background: color-mix(in srgb, var(--box-mode) 16%, transparent);
   color: color-mix(in srgb, var(--box-mode) 70%, var(--box-raised));
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #composer:has(#mode :is(option[value="bypassPermissions"], option[value="build:bypass"]):checked) #send.empty {
+body.vscode-high-contrast[data-look="panel"] #composer:has(#mode :is(option[value="bypassPermissions"], option[value="build:bypass"]):checked) #send.empty {
   border-style: dashed;
   border-color: var(--vscode-contrastBorder, transparent);
   background: transparent;

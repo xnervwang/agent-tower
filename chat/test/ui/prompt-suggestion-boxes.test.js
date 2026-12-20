@@ -18,11 +18,12 @@ const path = require('path');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const MEDIA = path.join(ROOT, 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const SUGGESTION = 'Name one animal, one word only.';
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
@@ -65,7 +66,7 @@ test("the placeholder the page draws itself sits in the message box's own wrappe
   assert.match(PAGE, /const inputHint = el\('div', 'input-hint'\);\n\s*inputHint\.setAttribute\('aria-hidden', 'true'\);\n\s*inputWrap\.append\(inputHint\);/);
   assert.match(PAGE, /else inputHint\.textContent = input\.placeholder;/, 'it shows the message box\'s placeholder');
   assert.match(CSS, /\.input-wrap \{\n\s*position: relative;\n\}/, 'the wrapper places it');
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #input:placeholder-shown \+ \.input-hint \{\n\s*display: block;\n\s*position: absolute;/, 'shown only beside an empty message box');
+  assert.match(CSS, /body\[data-look="panel"\] #input:placeholder-shown \+ \.input-hint \{\n\s*display: block;\n\s*position: absolute;/, 'shown only beside an empty message box');
 });
 
 test("a request card's box for what to do instead and a question card's Other box keep placeholders of their own", () => {

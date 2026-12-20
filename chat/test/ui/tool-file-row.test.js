@@ -15,9 +15,10 @@ const fs = require('fs');
 const path = require('path');
 const FR = require('../../media/tool-file-row.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'tool-file-row.css'), 'utf8');
 
 /* Just enough of a document for the module: elements that move between parents, with text, a title and attributes. */
@@ -64,7 +65,7 @@ const has = (selector, ...lines) => {
   for (const l of lines) assert.ok(r.body.includes(l), `${selector}: ${l}`);
 };
 
-const PAGE_BODY = 'body:not([data-agent="Codex"])';
+const PAGE_BODY = 'body[data-look="panel"]';
 const FILE_HEAD = `${PAGE_BODY} .tool-head:has(> .tool-dir:not([hidden]))`;
 const DIR = `${PAGE_BODY} .tool-head > .tool-dir`;
 
@@ -125,7 +126,7 @@ test('a file\'s folder is whole only when the row names the file by its own path
 });
 
 test('chat.js builds the lead and the folder\'s isolate on a Claude Code or OpenCode page only, and paints the folder through them', () => {
-  assert.match(PAGE, /\n  const FR = AGENT !== 'Codex' && window\.ToolFileRow \? window\.ToolFileRow : null;\n/, 'as the sheet, for every page but a Codex one');
+  assert.match(PAGE, /\n  const FR = LOOK === 'panel' && window\.ToolFileRow \? window\.ToolFileRow : null;\n/, 'as the sheet, for every page but a Codex one');
   assert.match(PAGE, /entry\.dir = el\('span', 'tool-dir'\);\n\s*entry\.dir\.hidden = true;\n\s*if \(FR\) entry\.dirWords = FR\.folderBox\(entry\.dir, document\);\n/);
   assert.match(PAGE, /entry\.head\.append\(entry\.name, entry\.summary, entry\.dir, [^\n]*\);\n(?:[^\n]*\n){1,5}?\s*if \(FR\) entry\.lead = FR\.lead\(entry\.name, entry\.summary, document\);\n\s*entry\.bodyBox = el\('div', 'tool-body'\);/,
     'the lead is made once the row\'s parts are in its head');
@@ -142,12 +143,12 @@ test('the page loads the sheet after chat.css and the script before chat.js', ()
 test('every rule of the sheet is for a Claude Code or OpenCode page, none for a Codex page', () => {
   const selectors = rules(SHEET).map((r) => r.selector).filter(Boolean).flatMap((s) => s.split(/,(?![^(]*\))/).map((x) => x.trim()));
   assert.ok(selectors.length >= 10);
-  for (const s of selectors) assert.ok(s.startsWith(PAGE_BODY) || s.startsWith('body:where(:not([data-agent="Codex"]))'), s);
+  for (const s of selectors) assert.ok(s.startsWith(PAGE_BODY) || s.startsWith('body:where([data-look="panel"])'), s);
 });
 
 test('on other rows the lead is not a box; the name keeps chat.css\'s weight, and takes the panel\'s quiet ink as its folder does', () => {
   has(`${PAGE_BODY} .tool-lead`, 'display: contents;');
-  has('body:where(:not([data-agent="Codex"])) .tool-head .tool-name', 'color: var(--cc-quiet, var(--at-ink-quiet));');
+  has('body:where([data-look="panel"]) .tool-head .tool-name', 'color: var(--cc-quiet, var(--at-ink-quiet));');
 });
 
 test('a file\'s row wraps; its name and file\'s name are one block that keeps its width, grows by little and wraps the name whole', () => {
@@ -155,7 +156,7 @@ test('a file\'s row wraps; its name and file\'s name are one block that keeps it
   has(`${FILE_HEAD} > .tool-lead`, 'display: flow-root;', 'flex: 1 1 auto;', 'min-width: 0;', 'max-width: 100%;', 'overflow: hidden;', 'overflow-wrap: anywhere;',
     'text-wrap: pretty;', '-webkit-line-clamp: 5;');
   has(`${PAGE_BODY} .tool-head:has(> .tool-dir:not([hidden]):not([data-whole])) > .tool-lead`, 'flex-basis: calc-size(max-content, max(size, (size - 100% + 6em) * 999));');
-  assert.match(SHEET, /@supports \(flex-basis: calc-size\(max-content, size\)\) \{\n {2}body:not\(\[data-agent="Codex"\]\) \.tool-head:has\(> \.tool-dir:not\(\[hidden\]\):not\(\[data-whole\]\)\) > \.tool-lead \{/,
+  assert.match(SHEET, /@supports \(flex-basis: calc-size\(max-content, size\)\) \{\n {2}body\[data-look="panel"\] \.tool-head:has\(> \.tool-dir:not\(\[hidden\]\):not\(\[data-whole\]\)\) > \.tool-lead \{/,
     'only where the page can work out the size of its content');
   has(`${FILE_HEAD} > .tool-lead > .tool-name`, 'margin-right: 3px;');
   has(`${FILE_HEAD} > .tool-lead > .tool-name::after`, 'content: " ";');

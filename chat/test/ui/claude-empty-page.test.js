@@ -16,11 +16,12 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-empty-page.css'), 'utf8');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CHAT_CSS = chatText.style();
+const PAGE = chatText.script();
 const RecentAges = require('../../media/recent-ages.js');
 const { at } = require('./page-order');
 
@@ -43,13 +44,13 @@ const of = (sel, inside = '') => {
   assert.equal(found.length, 1, `one rule for ${sel} ${inside}`);
   return decls(found[0][1]);
 };
-const NOT_CODEX = 'body:not([data-agent="Codex"])';
+const NOT_CODEX = 'body[data-look="panel"]';
 const F = 'var(--vscode-chat-font-size, 13px)';
 
 test('the sheet loads after chat.css, whose rules for the wordmark and the rows it replaces, and recent-ages.js before chat.js', () => {
   assert.ok(at('claude-empty-page.css') > at('chat.css'), 'after chat.css');
   assert.ok(at('recent-ages.js') >= 0 && at('recent-ages.js') < at('chat.js'), 'window.RecentAges is there when chat.js starts');
-  for (const [s] of RULES) assert.ok(s.startsWith('body') && s.includes(':not([data-agent="Codex"])'), `a Codex page keeps chat.css's: ${s}`);
+  for (const [s] of RULES) assert.ok(s.startsWith('body') && s.includes('[data-look="panel"]'), `a Codex page keeps chat.css's: ${s}`);
 });
 
 test("the wordmark is as high as the panel's, 1.6 times the text size, at most 11vw, and 1.9 times it on a page 52em wide and 480px high", () => {
@@ -85,13 +86,13 @@ test("over Learn Claude Code the wordmark is as high as on the empty page and 21
 test("a row under the pointer is on the primary ink at 14%, 11% in a light theme, its time in that ink; dashed with no fill in high contrast", () => {
   const row = `${NOT_CODEX} #recent .recent-row:hover`;
   assert.deepEqual(of(row), { '--welcome-quiet': 'var(--welcome-ink)', background: 'color-mix(in srgb, var(--welcome-ink) 14%, transparent)' });
-  assert.deepEqual(of('body.vscode-light:not([data-agent="Codex"]) #recent .recent-row:hover'), { background: 'color-mix(in srgb, var(--welcome-ink) 11%, transparent)' });
-  assert.deepEqual(of('body.vscode-high-contrast:not([data-agent="Codex"]) #recent .recent-row:hover'), { background: 'var(--at-fill-hover)' },
+  assert.deepEqual(of('body.vscode-light[data-look="panel"] #recent .recent-row:hover'), { background: 'color-mix(in srgb, var(--welcome-ink) 11%, transparent)' });
+  assert.deepEqual(of('body.vscode-high-contrast[data-look="panel"] #recent .recent-row:hover'), { background: 'var(--at-fill-hover)' },
     "none in a dark high contrast theme, the list's hover fill in a light one");
-  assert.deepEqual(of('body.vscode-high-contrast:not([data-agent="Codex"]) #recent .recent-row:hover:not(:focus-visible)'),
+  assert.deepEqual(of('body.vscode-high-contrast[data-look="panel"] #recent .recent-row:hover:not(:focus-visible)'),
     { outline: '1px dashed var(--at-accent)', 'outline-offset': '-1px' }, 'the focus colour, unless the keys put the focus on it');
   assert.match(CHAT_CSS, /\n#recent \.recent-meta \{[^}]*color: var\(--welcome-quiet\);/, 'the time takes the quiet ink the row sets');
-  assert.match(CHAT_CSS, /\nbody\.vscode-high-contrast-light:not\(\[data-agent="Codex"\]\) \{\n\s*--at-fill-hover: var\(--vscode-list-hoverBackground\);/);
+  assert.match(CHAT_CSS, /\nbody\.vscode-high-contrast-light\[data-look="panel"\] \{\n\s*--at-fill-hover: var\(--vscode-list-hoverBackground\);/);
 });
 
 /* A row's parts with what keep() uses of them. */

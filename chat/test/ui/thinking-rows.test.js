@@ -13,10 +13,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 test('a thinking row says Thinking… while it runs, then Thought for Ns when how long is known, else Thought', () => {
   assert.equal(P.thoughtLabel(true, 4000), 'Thinking…');
@@ -47,7 +48,7 @@ test('Ctrl+O, with no other key, opens every thinking row, or closes them once a
   assert.equal(P.thoughtsOpen([false, false]), true);
   assert.equal(P.thoughtsOpen([true, true]), false, 'all are open: all close');
   assert.match(PAGE, /const THOUGHT_ROWS = 'details\.reasoning:not\(\.aside\):not\(\.other-raw\)';/);
-  assert.match(PAGE, /const thoughtsAnywhere = AGENT !== 'Codex';\n\s*if \(P\.thoughtsKey\(e, document\.activeElement, thoughtsAnywhere\)\) \{\n\s*const rows = \[\.\.\.log\.querySelectorAll\(THOUGHT_ROWS\)\];\n\s*if \(thoughtsAnywhere\) \{ e\.preventDefault\(\); keyThoughts\(rows\); return; \}\n\s*if \(rows\.length\) \{ e\.preventDefault\(\); const open = P\.thoughtsOpen\(rows\.map\(\(r\) => r\.open\)\); for \(const r of rows\) r\.open = open; \}/,
+  assert.match(PAGE, /const thoughtsAnywhere = LOOK === 'panel';\n\s*if \(P\.thoughtsKey\(e, document\.activeElement, thoughtsAnywhere\)\) \{\n\s*const rows = \[\.\.\.log\.querySelectorAll\(THOUGHT_ROWS\)\];\n\s*if \(thoughtsAnywhere\) \{ e\.preventDefault\(\); keyThoughts\(rows\); return; \}\n\s*if \(rows\.length\) \{ e\.preventDefault\(\); const open = P\.thoughtsOpen\(rows\.map\(\(r\) => r\.open\)\); for \(const r of rows\) r\.open = open; \}/,
     'the page sets every thinking row, and only those, from it, on every agent\'s page; a Claude Code or OpenCode page takes the key with no row too, as the panel does, and keeps what it set for the rows to come (thoughts-after-ctrl-o.test.js)');
   assert.match(PAGE, /\n\s*summary\.title = 'Ctrl\+O opens or closes all thoughts\.';/, 'each row names the key over it');
 });
@@ -89,7 +90,7 @@ test("a thinking row has its time, its delay after your message and the model be
   assert.ok(PAGE.includes("if (item.kind === 'reasoning') thoughtModelInto(entry, item);"), 'on every agent\'s page');
   assert.ok(PAGE.includes("entry.rowModel = el('span', 'call-figures');\n      entry.label.before(entry.rowModel);"), 'between the delay and the words');
   assert.match(CSS, /\nbody details\.reasoning > summary > \.call-figures \{\n\s*margin-right: 8px;/);
-  assert.ok(!/body:not\(\[data-agent="Codex"\]\) \.msg\.user:not\(\.peer\) \.meta \.time/.test(CSS), "your messages' times are not hidden");
+  assert.ok(!/body\[data-look="panel"\] \.msg\.user:not\(\.peer\) \.meta \.time/.test(CSS), "your messages' times are not hidden");
   assert.ok(!/details\.reasoning\.tl > summary > :is\(\.time, \.elapsed\)/.test(CSS), "nor a thinking row's");
   assert.ok(PAGE.includes('if (pinText.dataset.time !== at) pinText.dataset.time = at;'), "the pinned copy's words carry its time");
   assert.match(CSS, /\nbody:not\(\[data-off~="timestamps"\]\) #pinned:not\(\.peer\) \.pinned-text::before \{\n\s*content: attr\(data-time\);/,

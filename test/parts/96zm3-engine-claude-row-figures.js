@@ -15,8 +15,8 @@ const path = require('path');
 
 module.exports = async ({ eq, root }) => {
   const VM = require(path.join(root, 'chat', 'src', 'ui', 'view-model.js'));
-  const PAGE = fs.readFileSync(path.join(root, 'chat', 'media', 'chat.js'), 'utf8');
-  const CSS = fs.readFileSync(path.join(root, 'chat', 'media', 'chat.css'), 'utf8');
+  const PAGE = require(path.join(root, 'chat', 'test', 'ui', 'page-text.js')).script();
+  const CSS = require(path.join(root, 'chat', 'test', 'ui', 'page-text.js')).style();
   const use = (contextUsed, more = {}) => ({ type: 'usage', input: 10, output: 5, cacheRead: contextUsed - 15, cacheWrite: 0, contextUsed, contextWindow: 1000000, model: 'claude-opus-5-5', ...more });
   const reduce = (engine, evs) => VM.reduceAll([{ type: 'ui.agent', engine }, ...evs], null, () => 9000);
   /* Each row of words, thinking or a call with the figures over it, and the turn's own figures. */
@@ -120,9 +120,9 @@ module.exports = async ({ eq, root }) => {
   }
 
   /* ---------- the page ---------- */
-  eq(/if \(AGENT !== 'Codex'\) P\.figuresInto\(entry\.rowModel, \{ text, durationMs: 0 \}, partsOff\(\)\);\n\s*else put\(entry\.rowModel, text\);/.test(PAGE), true,
+  eq(/if \(LOOK === 'panel'\) P\.figuresInto\(entry\.rowModel, \{ text, durationMs: 0 \}, partsOff\(\)\);\n\s*else put\(entry\.rowModel, text\);/.test(PAGE), true,
     'a Claude Code or OpenCode page writes a thinking row\'s figures part by part, without those a setting turns off, as a call\'s; a Codex page writes the model as it was');
-  eq(PAGE.includes("if (AGENT !== 'Codex') for (const e of nodes.values()) if (e.rowModel && e.item && e.item.kind === 'reasoning') thoughtModelInto(e, e.item);"), true,
+  eq(PAGE.includes("if (LOOK === 'panel') for (const e of nodes.values()) if (e.rowModel && e.item && e.item.kind === 'reasoning') thoughtModelInto(e, e.item);"), true,
     'and writes them again when a setting turns a part off or on');
   eq(/\ndetails\.reasoning:not\(\.aside\) > summary > \.call-figures > \.fig-sep::after \{\n\s*content: '\\200b';\n\s*white-space: normal;\n\}/.test(CSS), true,
     'a thinking row whose figures are written part by part may break after the dot that follows each of them');
@@ -131,6 +131,6 @@ module.exports = async ({ eq, root }) => {
   eq(/\n  body:is\(\[data-agent="Claude Code"\], \[data-agent="OpenCode"\]\) \.msg\.reply\.tl\.remark > \.meta \{\n\s*line-height: 16px;\n\s*\}/.test(words), true,
     'in a narrow log a Claude Code or OpenCode page\'s remark has its line\'s lines as far apart as a call\'s (.tool > .meta); a reply\'s line with its time sits one line below its text');
   eq(/\n\.tool > \.meta \{\n\s*float: none;\n\s*display: block;\n\s*line-height: 16px;/.test(CSS), true, 'a call\'s line is 16px a line');
-  eq(/const text = String\(\(item && \(item\.kind === 'text' \? item\.rowModel : item\.callFigures\)\) \|\| ''\);/.test(PAGE), true,
+  eq(/const says = !!item && \(item\.kind === 'text' \|\| narrationSaid\(item\)\);\n\s*const text = String\(\(item && \(says \? item\.rowModel : item\.callFigures\)\) \|\| ''\);/.test(PAGE), true,
     'a row of words writes its figures where a call writes its own');
 };

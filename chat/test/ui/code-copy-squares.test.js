@@ -14,10 +14,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const body = (name) => {
   const at = PAGE.indexOf(`  function ${name}(`);
   return at < 0 ? '' : PAGE.slice(at, PAGE.indexOf('\n  }\n', at) + 4);
@@ -62,10 +63,11 @@ test('the square behind shows from the front one\'s right side across and down t
 });
 
 test('a code block\'s copy button draws it on a Claude Code or OpenCode page and keeps Codex\'s icon on a Codex page', () => {
-  assert.match(body('codeCopyIcon'), /return AGENT === 'Codex' \? icon\('copy'\) : copySquares\(\);/);
+  assert.match(body('codeCopyIcon'), /const cxCopy = hook\('copyIcon'\);\n\s*return cxCopy \? cxCopy\(\) : copySquares\(\);/);
+  assert.match(chatText.script(), /function copyIcon\(\) \{\n\s*return icon\('copy'\);/);
   assert.match(PAGE, /const btn = el\('button', 'copy'\);[\s\S]{0,200}btn\.appendChild\(codeCopyIcon\(\)\);/);
   assert.match(PAGE, /copy\.replaceChildren\(icon\('check'\)\);[\s\S]{0,120}copy\.replaceChildren\(codeCopyIcon\(\)\); copy\.title = 'Copy code';/,
     'back to the same icon after the tick');
   assert.ok(!PAGE.includes("btn.appendChild(icon('copy'));\n      wrap.appendChild(btn);"));
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.code > \.copy > \.copy-squares \{\n\s*flex: none;/);
+  assert.match(CSS, /body\[data-look="panel"\] \.code > \.copy > \.copy-squares \{\n\s*flex: none;/);
 });

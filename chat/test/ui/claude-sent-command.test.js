@@ -15,9 +15,10 @@ const fs = require('fs');
 const path = require('path');
 const X = require('../../media/page-extras.js');
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-sent-command.css'), 'utf8');
 const agent = [{ name: 'compact' }, { name: 'rename' }, { name: 'plugin:skill' }];
 const page = [{ name: 'fork' }, { name: 'goal' }];
@@ -42,12 +43,12 @@ test('any other message gives nothing', () => {
 });
 
 test('the page draws the name in a span of its own before the words, on every page but Codex\'s', () => {
-  assert.match(PAGE, /const cmd = AGENT !== 'Codex' \? X\.sentCommandName\(s, \[commands, hostCommands\], recorded\) : '';/);
+  assert.match(PAGE, /const cmd = LOOK === 'panel' \? X\.sentCommandName\(s, \[commands, hostCommands\], recorded\) : '';/);
   assert.match(PAGE, /const name = el\('span', 'sent-cmd', cmd\);\n {6}name\.dataset\.commandName = cmd\.slice\(1\);\n {6}out\.push\(name\);\n {6}at = cmd\.length;/);
   assert.match(PAGE, /for \(const m of marks\) \{\n {6}if \(m\.start < at\) continue;/, 'a mark inside the name is left out');
 });
 
 test('the name is in the panel\'s command font, and the page loads the sheet', () => {
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.msg\.user \.sent-cmd\[data-command-name\] \{\n {2}font: 600 calc\(var\(--vscode-chat-font-size, 13px\) \* \.9\) \/ 1 var\(--vscode-editor-font-family, monospace\);\n {2}margin-inline-end: 2px;\n\}/);
+  assert.match(CSS, /body\[data-look="panel"\] \.msg\.user \.sent-cmd\[data-command-name\] \{\n {2}font: 600 calc\(var\(--vscode-chat-font-size, 13px\) \* \.9\) \/ 1 var\(--vscode-editor-font-family, monospace\);\n {2}margin-inline-end: 2px;\n\}/);
   assert.ok(pageAt('claude-sent-command.css') > pageAt('chat.css'), 'after chat.css');
 });

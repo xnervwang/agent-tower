@@ -45,12 +45,19 @@
  * later than the last pass that counted the conversation working or running background work, for one that does not
  * work now, says it ran, and counts as that turn's end, as Codex's own extension tells of each turn's end
  * (turn/completed) whenever it came. A conversation first seen on
- * a pass sends nothing. A supervisor gets at most one notice per GAP_MS, which
+ * a pass sends nothing. A supervisor gets at most one notice per GAP_MS, most changes waiting longer (notice-batch.js), which
  * gathers what changed meanwhile, and only while it is open in a window (`open`) and `actsFor(supervisor)` says this
  * place sends its notices. A notice the supervisor does not take, as while it waits on its own approval card, keeps its
  * changes for the next one. A question or wait given to one supervisor is not given to another one: GIVEN_FILE records
  * which supervisor was given each, and each supervisor's file in NOTICES_DIR what it was told, so that a restart does
  * not tell it again.
+ *
+ * Windows of every build read and write a supervisor's file in NOTICES_DIR. The earliest read only `asked`, `stalled`,
+ * `closed`, `ended` and `unwatched` from it, take a question as told when its words are in `asked`, and write the file
+ * back with what they read. So the file keeps `asked` as the questions' words, and what those builds would lose, the
+ * questions' rows, `limits`, `reported` and `unwoken`, is also kept in the supervisor's file in NOTICES_MORE_DIR. A
+ * conversation's rows there count while its words are the ones in the first file; the times there count beside the
+ * first file's, the later of the two winning.
  *
  * deps:
  *   dir                the folder of the supervisors' table
@@ -67,6 +74,7 @@
  *   started(key)       { s, at }: the supervisor whose message reached the conversation last and when, or ''
  *   send(key, text)    -> Promise<boolean>: the notice reached the supervisor
  *   graceMs            optional: UNWOKEN_GRACE_MS in its place
+ *   batchMs            optional: notice-batch.js BATCH_MS in its place
  *   limits()           optional: the refusal records of conversation pairs at their message limit, as
  *                      src/messages.js limitNotices gives them, [{ id, a, b, at, n, until, from, titles }], the keys
  *                      as src/messages.js names conversations
@@ -81,8 +89,10 @@ const table = require('./table');
 const leads = require('./leads');
 const keys = require('./keys');
 const supervisorLine = require('../supervisor-line');
+const noticeBatch = require('./notice-batch');
 
 const NOTICES_DIR = 'steward-notices';
+const NOTICES_MORE_DIR = 'steward-notices-more';
 const GIVEN_FILE = 'steward-questions.json';
 const GIVEN_KEEP_MS = 24 * 3600000;
 const GAP_MS = 60000;
@@ -223,6 +233,7 @@ function create(deps) {
   /* The endedAt each conversation had as a pass first counted it running background work after its turn. */
   const bgFrom = new Map();
   let first = true;
+  const batchMs = noticeBatch.batchOf(deps), reachedAt = new Map();
 
   /* { s, at }: the supervisor whose message reached the conversation last and when; deps.started may give the key alone. */
   const startedOf = (k) => {
@@ -231,30 +242,49 @@ function create(deps) {
     return e && typeof e === 'object' ? { s: String(e.s || ''), at: Number(e.at) || 0 } : { s: String(e || ''), at: 0 };
   };
   const toldFile = (s) => path.join(deps.dir, NOTICES_DIR, keys.fileNameOf(s) + '.json');
+  const moreFile = (s) => path.join(deps.dir, NOTICES_MORE_DIR, keys.fileNameOf(s) + '.json');
   const mtimeOf = (f) => { try { return fs.statSync(f).mtimeMs; } catch (_) { return 0; } };
-  /* What supervisor `s` was told, read again once another place has written its file. */
-  const toldOf = (s) => {
-    const m = mtimeOf(toldFile(s));
-    if (!told.has(s) || toldAt.get(s) !== m) {
-      const d = readJson(toldFile(s)) || {};
-      const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
-      told.set(s, { asked: obj(d.asked), stalled: obj(d.stalled), closed: obj(d.closed), ended: obj(d.ended), unwatched: obj(d.unwatched),
-        limits: obj(d.limits), reported: obj(d.reported), unwoken: obj(d.unwoken) });
-      toldAt.set(s, m);
-    }
-    return told.get(s);
-  };
-  const saveTold = (s) => {
-    try {
-      fs.mkdirSync(path.join(deps.dir, NOTICES_DIR), { recursive: true });
-      writeAtomic(toldFile(s), JSON.stringify(toldOf(s)) + '\n');
-      toldAt.set(s, mtimeOf(toldFile(s)));
-    } catch (_) { /* told again after a restart */ }
-  };
+  const toldSig = (s) => `${mtimeOf(toldFile(s))}:${mtimeOf(moreFile(s))}`;
+  const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
   /* The questions `before` (the told record's: a question's row, "<num>\n<title>", and words, or its words alone as an
      older record kept it) that are question `i` of plan `p`. */
   const askedIs = (p, i) => (e) => (e && typeof e === 'object' ? e.row === p.askIds[i] : e === p.asks[i]);
   const askedWords = (e) => (e && typeof e === 'object' ? String(e.text || '') : String(e || ''));
+  /* Each conversation's questions in the first file, or their rows from the second while the words are the same. */
+  const askedOf = (first, second) => {
+    const out = {};
+    for (const [k, list] of Object.entries(first)) {
+      const rows = second[k];
+      const same = Array.isArray(list) && Array.isArray(rows) && rows.length === list.length && rows.every((e, i) => askedWords(e) === askedWords(list[i]));
+      out[k] = same ? rows : list;
+    }
+    return out;
+  };
+  const later = (a, b) => { const out = { ...obj(a) }; for (const [k, v] of Object.entries(obj(b))) if (!(Number(out[k]) >= Number(v))) out[k] = v; return out; };
+  /* What supervisor `s` was told, read again once another place has written either of its files. */
+  const toldOf = (s) => {
+    const m = toldSig(s);
+    if (!told.has(s) || toldAt.get(s) !== m) {
+      const d = readJson(toldFile(s)) || {}, more = readJson(moreFile(s)) || {};
+      told.set(s, { asked: askedOf(obj(d.asked), obj(more.asked)), stalled: obj(d.stalled), closed: obj(d.closed), ended: obj(d.ended), unwatched: obj(d.unwatched),
+        limits: later(d.limits, more.limits), reported: later(d.reported, more.reported), unwoken: later(d.unwoken, more.unwoken) });
+      toldAt.set(s, m);
+    }
+    return told.get(s);
+  };
+  /* The second file first, so that a reader that finds the first one new finds its rows. */
+  const saveTold = (s) => {
+    try {
+      const t = toldOf(s);
+      const words = {};
+      for (const [k, list] of Object.entries(t.asked)) words[k] = Array.isArray(list) ? list.map(askedWords) : list;
+      fs.mkdirSync(path.join(deps.dir, NOTICES_MORE_DIR), { recursive: true });
+      writeAtomic(moreFile(s), JSON.stringify({ asked: t.asked, limits: t.limits, reported: t.reported, unwoken: t.unwoken }) + '\n');
+      fs.mkdirSync(path.join(deps.dir, NOTICES_DIR), { recursive: true });
+      writeAtomic(toldFile(s), JSON.stringify({ ...t, asked: words }) + '\n');
+      toldAt.set(s, toldSig(s));
+    } catch (_) { /* told again after a restart */ }
+  };
   const loadGiven = () => { const d = readJson(path.join(deps.dir, GIVEN_FILE)); return d && typeof d === 'object' ? d : {}; };
   const saveGiven = (given, at) => {
     for (const id of Object.keys(given)) {
@@ -512,6 +542,7 @@ function create(deps) {
       pending.delete(s);
       if (inTurn.length) pending.set(s, inTurn);
       if (!shown.length) continue;
+      if (!noticeBatch.due(shown, { at, reachedAt: reachedAt.get(s) || 0, batchMs })) { pending.set(s, gather(shown, pending.get(s))); continue; }
       sentAt.set(s, at);
       const text = table.noticeText(shown, names, details, { tools: keys.isOther(s) });
       let ok = false;
@@ -520,6 +551,7 @@ function create(deps) {
       /* Not taken: its changes go in the next notice, after GAP_MS, with any newer one of the same in its place. */
       if (!ok) { pending.set(s, gather(shown, pending.get(s))); continue; }
       sent.push(s);
+      reachedAt.set(s, at);
       for (const c of shown) if (c.what === 'closed' && c.upTo) mine.closed[c.id] = c.upTo;
       for (const c of shown) if (c.what === 'stalled') mine.stalled[c.id] = c.since;
       for (const c of shown) if (c.what === 'limit') mine.limits[c.pair] = c.at;
@@ -569,4 +601,4 @@ const unwokenWith = (list) => {
 };
 
 module.exports = { WAITING_OUTSIDE, UNWATCHED_IDLE_MS, UNWATCHED_AGAIN_MS, UNWOKEN_GRACE_MS, LIMIT_FRESH_MS, create, planOf, replyOf, turnReplyOf, typedOf, waitingWords,
-  NOTICES_DIR, GIVEN_FILE, GAP_MS, STABLE_MS, STALL_MS };
+  NOTICES_DIR, NOTICES_MORE_DIR, GIVEN_FILE, GAP_MS, STABLE_MS, STALL_MS };

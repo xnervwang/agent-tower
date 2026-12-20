@@ -20,13 +20,14 @@ const { rulesOf, of, specificity, compare } = require('./css-rules');
 const { at } = require('./page-order');
 const pageFiles = require('../../src/ui/page-files');
 const G = require('../../media/claude-card-gap.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const CSS = read('claude-card-gap.css');
 const RULES = rulesOf(CSS);
-const CHAT = rulesOf(read('chat.css'));
-const PAGE = read('chat.js');
+const CHAT = rulesOf(chatText.style());
+const PAGE = chatText.script();
 const SOURCE = read('claude-card-gap.js');
 
 const P = 'body[data-agent="Claude Code"]';
@@ -92,7 +93,7 @@ test('while the log holds the card, the bar\'s strip is clear over it, and the g
   assert.ok(compare(specificity(HC), specificity(CARD)) > 0);
   const LOOK = rulesOf(read('claude-look.css'));
   assert.equal(of(LOOK, 'body[data-agent] .permission:not(.settled)')['box-shadow'], 'var(--cc-card-shadow)', 'the card\'s own shadow');
-  assert.equal(of(LOOK, 'body.vscode-high-contrast:not([data-agent="Codex"])')['--cc-card-shadow'], 'none', 'none in a high contrast theme');
+  assert.equal(of(LOOK, 'body.vscode-high-contrast[data-look="panel"]')['--cc-card-shadow'], 'none', 'none in a high contrast theme');
   assert.ok(compare(specificity(CARD), specificity('body[data-agent] .permission:not(.settled)')) > 0, 'over claude-look.css\'s rule');
   assert.ok(at('claude-card-gap.css') > at('claude-look.css'));
   assert.equal(of(LOOK, 'body[data-agent] .permission:not(.settled)')['border-radius'], '12px');

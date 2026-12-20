@@ -20,6 +20,7 @@ const APPLICATION = Object.freeze([
   'agentTower.chat.attachSelection',
   'agentTower.chat.contextUsageThreshold',
   'agentTower.chat.escapeStops',
+  'agentTower.chat.replyStreaming',
   'agentTower.chat.typingDelay',
   'agentTower.chat.typingDelayLogAbove',
   'agentTower.chat.showFixActions',
@@ -45,9 +46,11 @@ const APPLICATION = Object.freeze([
   'agentTower.chat.pinPrompt',
   'agentTower.chat.transcriptWidth',
   'agentTower.chat.conversationBrief',
+  'agentTower.chat.resources',
   'agentTower.chat.tellOpenCodeYourTimeZone',
   'agentTower.chat.tellClaudeYourTimeZone',
   'agentTower.chat.tellCodexYourTimeZone',
+  'agentTower.chat.tellAntigravityYourTimeZone',
 ]);
 const MACHINE = Object.freeze([
   'agentTower.chat.opencode.path',
@@ -60,6 +63,7 @@ const MACHINE = Object.freeze([
   'agentTower.chat.claude.allowDangerouslySkipPermissions',
   'agentTower.chat.claude.processWrapper',
   'agentTower.chat.codex.channels',
+  'agentTower.chat.antigravity.channels',
 ]);
 const WINDOW = Object.freeze([
   /* As Codex's own chatgpt.followUpQueueMode and chatgpt.reviewDelivery, which a workspace can set. */

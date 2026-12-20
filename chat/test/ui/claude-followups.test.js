@@ -32,10 +32,11 @@ const C = require('../../media/composer');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const FV = require('../../media/focus-view.js');
 const { fakeEl, fakeDocument } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const SID = '7d1c0000-0000-4000-8000-00000000a0b1';
 const dirs = [];
 test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
@@ -310,9 +311,9 @@ test('two calls moved at once say why only once both answered, and nothing if ei
 
 test("the page wires the rows to what the turn in progress does and to the host's answers", () => {
   assert.match(PAGE, /thinking: \(key\) => \{ const turn = focusThinkingTurn\(\); return turn != null && focusLastRun\.get\(turn\) === key; \},\n\s*goOn: \(\) => focusGoOn\(\),/);
-  assert.match(PAGE, /function applyHead\(h\) \{\n\s*head = h;\n\s*paintFocusLive\(\);/, 'each new head may change who thinks and what runs on');
+  assert.match(PAGE, /function applyHead\(h\) \{\n\s*h = withPictures\(h\);\n\s*head = h;\n\s*paintFocusLive\(\);/, 'each new head may change who thinks and what runs on');
   assert.match(PAGE, /if \(m && m\.type === 'runInBackground' && m\.toolId\) focusLineOf\.answer\(m\.toolId, m\.outcome\);/);
-  assert.match(PAGE, /return it\.kind === 'reasoning' \|\| Number\.isInteger\(head\.thinkingTokens\) \? it\.turn : null;/, 'the turn whose last row is a thought thinks');
+  assert.match(PAGE, /return \(it\.kind === 'reasoning' && !narrationSaid\(it\)\) \|\| Number\.isInteger\(head\.thinkingTokens\) \? it\.turn : null;/, 'the turn whose last row is a thought thinks');
   assert.match(PAGE, /new Set\(\(\(head && head\.background\) \|\| \[\]\)\.map\(\(b\) => b && b\.itemId\)\.filter\(Boolean\)\)/, 'what runs on is what the head lists in the background');
   assert.match(CSS, /\.focus-line\.tl\.goes-on::before \{\n\s*box-sizing: border-box;\n\s*background: transparent;\n\s*border: 1\.5px solid/);
   assert.match(CSS, /\.focus-bg-note:empty \{\n\s*display: none;/);

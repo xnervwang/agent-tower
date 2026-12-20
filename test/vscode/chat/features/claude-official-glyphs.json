@@ -1,0 +1,20 @@
+{
+  "id": "claude-official-glyphs",
+  "what": "The Claude Code panel's own icons on a Claude Code page, compared with its icon table word for word, in Dark 2026 and Light 2026: the commands button's SlashShortcutCommand and the send button's ArrowUp in lines of 1.56 under the message box, at a mark's size; Manual's Hand on the mode pill and in the mode menu and Accept edits' Code there, 16px in lines of 1.25px; the @ list's File and Folder in the middle of a 20px column; Open in editor's ArrowOutSquare on a write's row; the turn error's Copy, 16px; the thin ArrowUp of a held message's Send now and of the side question's send button; and the tab: its icon with no dot once the conversation is stopped, read or marked unread, an envelope after its title once it is marked unread",
+  "steps": [
+    "claude-official-glyphs"
+  ],
+  "looks": [
+    "claude-official-glyphs-01-dark-modes",
+    "claude-official-glyphs-02-dark-tab-unread",
+    "claude-official-glyphs-03-light-files"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.markUnread"
+  ],
+  "views": []
+}

@@ -15,10 +15,11 @@ const fs = require('fs');
 const path = require('path');
 const R = require('../../media/claude-ask-room.js');
 const { STYLES, SCRIPTS } = require('../../src/ui/page-files.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-ask-room.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 const rule = (sel) => {
   const at = CSS.indexOf(`${sel} {\n`);

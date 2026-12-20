@@ -1,0 +1,14 @@
+{
+  "id": "work-plan-offer",
+  "what": "When a conversation without a work plan is offered one, and the pattern that keeps the work plan's reminders quiet",
+  "steps": [],
+  "looks": [],
+  "settings": [
+    "agentTower.chat.workPlanOfferMinTurns",
+    "agentTower.chat.workPlanOfferMinToolCalls",
+    "agentTower.chat.workPlanQuietWhenReplyMatches"
+  ],
+  "commands": [],
+  "views": [],
+  "notInWindow": "No window step runs a conversation long enough to be offered a work plan. chat/test/ui/page-parts.test.js covers the settings and the values every agent's plugin is given, and chat/test/host/work-plan.test.js the OpenCode plugin's config.json."
+}

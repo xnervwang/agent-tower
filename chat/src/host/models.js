@@ -9,9 +9,10 @@
  * model has been used.
  */
 const brand = require('../brand');
-const noticeTime = require('../shared/notice-time');
+const noticeTime = require('../../../src/notice-time');
 const { engineOfModel } = require('../../../src/engines/index');
 const { ORDER } = require('./new-engine');
+const engineRegistry = require('../../../src/engines/registry');
 
 const SECTION = brand.prefix;
 const fullId = (m) => (String(m.id).includes('/') || !m.providerId ? m.id : `${m.providerId}/${m.id}`);
@@ -37,7 +38,8 @@ function visibleModels(list, mode, current) {
 const KEPT_KEY = 'agentTower.chat.openCodeModel';
 
 const groupOf = (m) => (providerOf(m) === OPENCODE ? "OpenCode's free models (opencode.ai)" : (m && (m.vendor || m.providerId)) || 'Other');
-/* `list` sorted by agent in new-engine.js ORDER (Claude Code, Codex, OpenCode), each agent's models in listed order. */
+/* `list` sorted by agent in new-engine.js ORDER (Claude Code, Codex, Antigravity, OpenCode), each agent's models in
+   listed order. */
 const byAgent = (list) => list.map((m, i) => [m, i]).sort((a, b) => ORDER.indexOf(engineOfModel(a[0])) - ORDER.indexOf(engineOfModel(b[0])) || a[1] - b[1]).map(([m]) => m);
 const matches = (m, name) => !!name && (fullId(m) === name || m.id === name || m.invokeId === name);
 
@@ -82,7 +84,7 @@ function createModels({ vscode, listModels, defaultModel, memo }) {
       groups.get(g).push(m);
     }
     /* The groups in the same agent order as byAgent(). */
-    const rank = (models) => { const i = ['claude', 'codex', 'opencode'].indexOf(engineOfModel(models[0])); return i < 0 ? 3 : i; };
+    const rank = (models) => { const i = engineRegistry.ids().indexOf(engineOfModel(models[0])); return i < 0 ? engineRegistry.ENGINES.length : i; };
     const items = [];
     for (const [g, models] of [...groups].sort((x, y) => rank(x[1]) - rank(y[1]))) {
       if (vscode.QuickPickItemKind) items.push({ label: g, kind: vscode.QuickPickItemKind.Separator });

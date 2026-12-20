@@ -15,10 +15,12 @@ const path = require('path');
 const O = require('../../media/agent-own.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const { colour, resolve } = require('./palette');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 const BLOCKED = 'UserPromptSubmit operation blocked by hook:\n  [~/.claude/hooks/no-secrets.sh]: The message names a key\n\nOriginal prompt: deploy with key AKIA';
 
@@ -44,7 +46,7 @@ test('on a Claude Code page a blocked message is three lines, in the inks and th
     assert.ok(at >= 0, `${sel} has a rule`);
     return CSS.slice(at, CSS.indexOf('}', at));
   };
-  const P = 'body:not([data-agent="Codex"]) .notice.level-warning';
+  const P = 'body[data-look="panel"] .notice.level-warning';
   assert.match(rule(`${P} .blocked-head .codicon`), /color: var\(--cc-warning-mark, var\(--vscode-editorWarning-foreground\)\);/);
   const title = rule(`${P} .blocked-title`);
   assert.match(title, /color: var\(--at-ink-strong\);/);
@@ -55,7 +57,7 @@ test('on a Claude Code page a blocked message is three lines, in the inks and th
   const source = rule(`${P} .blocked-source`);
   assert.match(source, /color: var\(--at-ink-quiet\);/);
   assert.match(source, /font-size: 1em;/, "the hook at the chat's size");
-  assert.match(fs.readFileSync(path.join(ROOT, 'media', 'command-odd.css'), 'utf8'), /body:not\(\[data-agent="Codex"\]\) \{[^}]*--cc-warning-mark: #e1c08d;/,
+  assert.match(fs.readFileSync(path.join(ROOT, 'media', 'command-odd.css'), 'utf8'), /body\[data-look="panel"\] \{[^}]*--cc-warning-mark: #e1c08d;/,
     'the warning colour is defined for these pages');
 });
 
@@ -99,7 +101,7 @@ test('a model the model box switched to between turns is a line across the log n
   const typed = s.items.find((it) => it.kind === 'other');
   assert.equal(typed.switchedTo, undefined);
   assert.equal(O.otherStyle(typed), 'line');
-  assert.match(PAGE, /if \(style === 'switch'\) \{\n\s*entry\.line = style;\n\s*entry\.el = el\('div', 'switch-line'\);\n\s*entry\.lineLabel = el\('span', 'switch-label'\);\n\s*if \(AGENT !== 'Codex'\) openableSwitch\(entry\);\n\s*entry\.el\.append\(el\('span', 'switch-wave'\), entry\.lineLabel, el\('span', 'switch-wave'\)\);/);
+  assert.match(PAGE, /if \(style === 'switch'\) \{\n\s*entry\.line = style;\n\s*entry\.el = el\('div', 'switch-line'\);\n\s*entry\.lineLabel = el\('span', 'switch-label'\);\n\s*if \(LOOK === 'panel'\) openableSwitch\(entry\);\n\s*entry\.el\.append\(el\('span', 'switch-wave'\), entry\.lineLabel, el\('span', 'switch-wave'\)\);/);
   assert.match(PAGE, /put\(entry\.lineFull \|\| entry\.lineLabel, `Switched to \$\{named \|\| \(known && listedName\(known\)\) \|\| said \|\| P\.modelLabel\(id\)\}`\);/);
   assert.match(PAGE, /const listedName = \(m\) => \(m\.description \? C\.modelWords\(m\.name, m\.description\)\.name : m\.name\);/, 'named as its row in the model list names it');
   const C = require('../../media/composer.js');
@@ -210,11 +212,11 @@ test("a Claude Code reply's figures: cost to three places below a dollar, the mo
 });
 
 test("a Claude Code call's row as Claude Code's panel draws it: a blue dot while it waits, its name unbolded, a shell call as $ command, a new file as +N", () => {
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) \.tl\.state-running\.waiting::before, body:not\(\[data-agent="Codex"\]\) \.tool\.asking::before \{\n\s*background: var\(--cc-waiting-mark\);/);
+  assert.match(CSS, /body\[data-look="panel"\] \.tl\.state-running\.waiting::before, body\[data-look="panel"\] \.tool\.asking::before \{\n\s*background: var\(--cc-waiting-mark\);/);
   assert.match(CSS, /body\[data-agent="Claude Code"\] \.tool-head \.tool-name \{\n\s*font-weight: 400;/);
   assert.match(CSS, /\.tool\.cc-shell \.tool-in pre::before \{\n\s*content: '\$ ';/);
   assert.match(PAGE, /const ccShell = P\.isShell\(item\.name\) && prompt == null;/, 'on an OpenCode and a Codex page too');
-  assert.match(PAGE, /if \(change\.kind === 'write' && AGENT === 'Codex'\)/, "a new file's row is +N in Claude Code's words, also on an OpenCode page, its line count on a Codex page");
+  assert.match(PAGE, /const cxWrite = change\.kind === 'write' && typeof hook === 'function' \? hook\('writeLabel'\) : null;/, "a new file's row is +N in Claude Code's words, also on an OpenCode page, its line count on a Codex page");
 });
 
 test("a Claude Code turn in progress reads as one of Claude Code's verbs, or of the words the settings list, picked again as the turn goes on", () => {
@@ -254,7 +256,7 @@ test("the working line counts the turn's time as the new look does: its waits fo
   assert.ok(PAGE.includes("if (w.dots.parentNode !== statusEl) {\n      statusEl.replaceChildren(w.dots, w.word, w.time, w.tail);"), 'the dots are made once and swell on');
   assert.match(CSS, /\nbody #status\.working::before \{\n\s*content: none;/, 'no spinner but the dots, on every agent\'s page');
   assert.match(CSS, /#status \.st-dots i \{[^}]*animation: st-dot 1\.44s ease-in-out infinite;/);
-  assert.match(CSS, /\nbody #status\.working \{[^}]*--st-dots: #ff8a5b;/, "in the icon's orange");
+  assert.equal(resolve((/\nbody #status\.working \{[^}]*--st-dots: ([^;]+);/.exec(CSS) || [])[1]), colour('claude-code', 'icon'), "in the icon's orange");
 });
 
 test("once a Claude Code conversation's program runs, the model it applies names the pill before the first message; a described model has its line", async () => {

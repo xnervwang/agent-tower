@@ -1,0 +1,18 @@
+{
+  "id": "plan-preview",
+  "what": "A plan request opens its plan in a tab of its own beside the conversation, titled with the plan's heading, with Ready for review over it; text selected there takes comments that the request card lists; the conversation shows the plan only as a line naming it, which opens the tab again with its comments, No leaves the tab without comments, the next plan takes it over and an accepted plan closes it; Ctrl+F there finds in the plan, a link to a file opens it at its line with Ctrl+click (Cmd+click on a Mac), and a plain click or a drag on a link's words selects them for a comment; a plan taller than the conversation's plan card is shown whole there, the page scrolling down to its last paragraph",
+  "steps": [
+    "plan-preview"
+  ],
+  "looks": [
+    "plan-preview-01-comment",
+    "plan-preview-03-find",
+    "plan-preview-04-reopened",
+    "plan-preview-02-kept",
+    "plan-preview-05-long",
+    "plan-preview-05-numbered"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

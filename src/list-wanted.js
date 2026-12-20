@@ -11,7 +11,7 @@
  * only for a listing of its own conversations, and one that shares listings asked with the same options shares them
  * as before. A listing that names no engines reaches every engine as it is. Returns `router`.
  */
-const ENGINES = Object.freeze(['opencode', 'claude', 'codex']);
+const { ENGINE_IDS: ENGINES } = require('./engines/registry');
 const MARK = Symbol('listWanted');
 
 function wanted(router, ids = ENGINES) {

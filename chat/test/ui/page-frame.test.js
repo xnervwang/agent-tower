@@ -11,12 +11,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const { colour, resolve } = require('./palette');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CSS = chatText.style();
 const MODEL = { id: 'us.xai.grok-4.7', name: 'Grok 4.7', vendor: 'xAI', contextWindow: 200000 };
 
 function setup({ engine = 'claude', inSidebar = false } = {}) {
@@ -39,7 +41,7 @@ test('a Claude Code or OpenCode page takes the background of where it is: the ed
     }
   }
   assert.match(CSS, /:root \{\n {2}--page-bg: var\(--vscode-sideBar-background, var\(--vscode-editor-background\)\);/, 'the side bar\'s by default');
-  assert.match(CSS, /\n:root\[data-place="tab"\]:has\(> body:not\(\[data-agent="Codex"\]\)\) \{\n {2}--page-bg: var\(--vscode-editor-background, var\(--vscode-sideBar-background\)\);\n\}/,
+  assert.match(CSS, /\n:root\[data-place="tab"\]:has\(> body\[data-look="panel"\]\) \{\n {2}--page-bg: var\(--vscode-editor-background, var\(--vscode-sideBar-background\)\);\n\}/,
     'the editor\'s in a tab, set on the root so that the colours worked out from it follow');
   assert.match(CSS, /\n {2}--at-bg: var\(--page-bg\);/, 'such as the surface of menus and dialogs');
   assert.match(CSS, /:root\[data-place="tab"\] \{\n {2}--tab-well: rgb\(255 255 255 \/ 0\.043\);\n\}\n:root\[data-place="tab"\]:has\(> body\.vscode-light\) \{\n {2}--tab-well: rgb\(0 0 0 \/ 0\.031\);\n\}/,
@@ -48,7 +50,7 @@ test('a Claude Code or OpenCode page takes the background of where it is: the ed
     'in a tab the boxes that take the editor\'s background elsewhere take that fill, so that they stand out from the page, on every page');
 });
 
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const HISTORY = fs.readFileSync(path.join(ROOT, 'media', 'history-list.js'), 'utf8');
 
 test('a page in a tab has a header over the conversation with its title and Bookmarks', () => {
@@ -113,7 +115,8 @@ test('the button back to the end shows once the log leaves its end, round over t
   for (const decl of ['right: auto;', 'left: 50%;', 'bottom: calc(var(--float-h, var(--fade)) - var(--fade) + 8px);', 'width: 28px;', 'height: 28px;', 'transform: translateX(-50%);',
     'background: var(--at-raised);']) assert.ok(b.includes(decl), decl);
   const dot = rule('body #toBottom.has-new::after');
-  for (const decl of ['width: 7px;', 'height: 7px;', 'border-radius: 50%;', 'background: #ff8a5b;', 'box-shadow: 0 0 0 2px var(--page-bg);']) assert.ok(dot.includes(decl), decl);
+  for (const decl of ['width: 7px;', 'height: 7px;', 'border-radius: 50%;', 'box-shadow: 0 0 0 2px var(--page-bg);']) assert.ok(dot.includes(decl), decl);
+  assert.equal(resolve((/\n\s*background: ([^;]+);/.exec(dot) || [])[1]), colour('claude-code', 'icon'), 'its dot in the icon\'s orange');
   assert.match(PAGE, /toBottom\.hidden = atBottom\(\);/, 'away from the end however short the log, not only from a log half a page taller than the panel');
   assert.match(PAGE, /if \(atBottom\(\)\) newBelow = false;\n {4}const news = newBelow && !toBottom\.hidden;\n {4}toBottom\.classList\.toggle\('has-new', news\);\n {4}toBottom\.title = news \? 'Jump to bottom: new messages' : 'Jump to bottom';/);
   assert.match(PAGE, /const noteBelow = \(\) => \{\n {4}if \(stick\) return;\n {4}newBelow = true;/, 'on every agent\'s page');
@@ -123,7 +126,7 @@ test('the button back to the end shows once the log leaves its end, round over t
 });
 
 test('the rail of a Claude Code or OpenCode page is in the middle of the whole panel, clear of the bottom bar and the log\'s top', () => {
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #rail \{\n {2}top: max\(calc\(var\(--rail-h\) \/ 2 \+ 4px\), min\(calc\(50% - var\(--mid-top, 0px\) \/ 2\),\n {4}calc\(100% - var\(--float-h, var\(--fade\)\) \+ var\(--fade\) - 4px - var\(--rail-h\) \/ 2\)\)\);\n\}/);
+  assert.match(CSS, /body\[data-look="panel"\] #rail \{\n {2}top: max\(calc\(var\(--rail-h\) \/ 2 \+ 4px\), min\(calc\(50% - var\(--mid-top, 0px\) \/ 2\),\n {4}calc\(100% - var\(--float-h, var\(--fade\)\) \+ var\(--fade\) - 4px - var\(--rail-h\) \/ 2\)\)\);\n\}/);
   for (const words of ["const midTop = mid ? `${mid.offsetTop}px` : '';", "if (midTop) putVar(e, '--mid-top', midTop);",
     "const floatParts = [welcomeEl, $('rail'), $('outline'), toBottom].filter(Boolean);"]) {
     assert.ok(PAGE.includes(words), `how far under the page's top the log's part starts, on the rail itself: ${words}`);

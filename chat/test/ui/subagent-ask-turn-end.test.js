@@ -15,8 +15,9 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('../../src/ui/view-model');
 const C = require('../../media/composer');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 const START = [
   { type: 'ui.agent', engine: 'claude' },

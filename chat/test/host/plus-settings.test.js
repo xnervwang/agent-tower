@@ -205,6 +205,7 @@ test('a skills budget and a skill turned off carried over from the Codex extensi
         if (list.length) toml.skills.config = list; else delete toml.skills.config;
         return { effectiveEnabled: params.enabled !== false };
       }
+      if (method === 'config/read') return { config: JSON.parse(JSON.stringify(toml)) };
       throw new Error(`not answered here: ${method}`);
     },
   };
@@ -225,7 +226,8 @@ test('a skills budget and a skill turned off carried over from the Codex extensi
     assert.deepEqual(sent, [
       ['config/value/write', { keyPath: 'skills.max_context_tokens', value: null, mergeStrategy: 'replace' }],
       ['skills/config/write', { name: 'x', enabled: true }],
-    ], 'back to 0 and with the name taken out, both are taken out of config.toml');
+      ['config/read', { includeLayers: false }],
+    ], 'back to 0 and with the name taken out, both are taken out of config.toml; config.toml is then read for the resources skill\'s entry, which it does not have');
     assert.deepEqual([toml, JSON.parse(fs.readFileSync(stateFile, 'utf8'))], [{ skills: {} }, {}]);
   } finally {
     part.dispose();

@@ -17,10 +17,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const F = require('../../media/claude-diff-fold.js');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const P = 'body:not([data-agent="Codex"])';
-const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
+const HC = 'body.vscode-high-contrast[data-look="panel"]';
 const ROW = `${P} .tool-diff.cc-row`;
 
 /* An edit of one long line, cut in a box 265px wide, so that the button under its lines says Show more. */
@@ -282,7 +283,7 @@ test('the box shows the pointer, the focus ring 2px inside it, and with that rin
 });
 
 test('the focus ring\'s colour is the panel\'s in each theme', () => {
-  const css = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const css = chatText.style().replace(/\/\*[\s\S]*?\*\//g, '');
   const accents = [...css.matchAll(/--at-accent:\s*([^;]+);/g)].map((m) => m[1].trim());
   assert.ok(accents.includes('oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.64, l, 0.8) a b / var(--at-accent-alpha))'), 'dark');
   assert.ok(accents.includes('oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.4, l, 0.56) a b / var(--at-accent-alpha))'), 'light');
@@ -290,9 +291,9 @@ test('the focus ring\'s colour is the panel\'s in each theme', () => {
 });
 
 test('the page gives the box what the row\'s Open diff does while the row shows it, after that button is set', () => {
-  const src = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+  const src = chatText.script();
   assert.match(src, /if \(DF\) DF\.opens\(entry\.diffBox, \(\) => \(!entry\.diffAct\.hidden \? \{ label: entry\.diffAct\.getAttribute\('aria-label'\), run: \(\) => entry\.diffAct\.click\(\) \} : null\)\);/);
-  assert.match(src, /if \(entry\.diffAct\) entry\.diffAct\.hidden = !P\.opensDiff\(item, AGENT\) && !\(HR && HR\.opensDiff\(item, card, AGENT\)\);\n\s*if \(entry\.diffAct && WO\) WO\.paint\(entry\.diffAct, item, \{ agent: AGENT, wf: WF \}\);\n\s*if \(DF\) DF\.recheck\(entry\.diffBox\);/,
+  assert.match(src, /if \(entry\.diffAct\) entry\.diffAct\.hidden = !P\.opensDiff\(item, AGENT\) && !\(HR && HR\.opensDiff\(item, card, LOOK\)\);\n\s*if \(entry\.diffAct && WO\) WO\.paint\(entry\.diffAct, item, \{ look: LOOK, wf: WF \}\);\n\s*if \(DF\) DF\.recheck\(entry\.diffBox\);/,
     'checked again once the button is shown or hidden and named');
   assert.match(src, /entry\.diffAct\.setAttribute\('aria-label', 'Open diff'\);\n(?:\s*\/\*[^\n]*\*\/\n)?\s*entry\.diffAct\.tabIndex = -1;/, 'the row\'s own Open diff out of the tab order, the box in its place');
 });

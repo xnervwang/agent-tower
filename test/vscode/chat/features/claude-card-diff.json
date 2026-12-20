@@ -1,0 +1,16 @@
+{
+  "id": "claude-card-diff",
+  "what": "The lines of the change in Claude Code's request card for a file, as its panel's new look draws them: the code in the colours the theme gives its kinds (Dark+ or Light+ until the extension has read the theme), following a change of theme, and of a changed line only the characters it changed marked, on a stronger fill than the line's and in the strong ink; a change shown as not applied has nothing coloured or filled",
+  "steps": [
+    "claude-card-diff"
+  ],
+  "looks": [
+    "card-diff-01-edit",
+    "card-diff-02-light-theme",
+    "card-diff-03-write",
+    "card-diff-04-not-applied"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

@@ -16,14 +16,15 @@ const fs = require('fs');
 const path = require('path');
 const { at } = require('./page-order');
 const css = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (name) => fs.readFileSync(path.join(ROOT, 'media', name), 'utf8');
 const ROWS = css.rulesOf(read('claude-composer-rows.css'));
-const CHAT = css.rulesOf(read('chat.css'));
+const CHAT = css.rulesOf(chatText.style());
 const LOOK = css.rulesOf(read('claude-look.css'));
 
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 const HINT = `${P} #input:placeholder-shown + .input-hint`;
 
 test('the placeholder, the suggestion and the selection keys are in the quiet ink', () => {

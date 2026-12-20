@@ -23,7 +23,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const { createContexts } = H('context.js');
   const remote = H('remote.js');
   const { createBackend } = require(path.join(root, 'src', 'engines', 'index.js'));
-  const line = require(path.join(root, 'chat', 'src', 'shared', 'message-line.js'));
+  const line = require(path.join(root, 'src', 'message-line.js'));
   const until = async (f, ms = 8000, step = 20) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v) return v; if (Date.now() > end) return v; await wait(step); } };
   const fake = path.join(root, 'test', 'fake-codex-app-server.js');
   const base = tmp('codex-host-relay');

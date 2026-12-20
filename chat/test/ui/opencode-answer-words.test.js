@@ -17,9 +17,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
 const CLAUDE_ALWAYS = "Yes, and don't ask again";
@@ -38,7 +40,7 @@ function cardAnswers(agent) {
   const first = buttons.map((b) => [value(cc ? b[2] : b[3]), b[1]]);
   const later = /const words = grant \? grant\.text : ([^;\n]+);/.exec(PAGE);
   assert.ok(later, 'the second answer gets its words again each time the request is drawn');
-  const second = new Function('AGENT', 'CLAUDE_ALWAYS', `return ${later[1]};`)(agent, CLAUDE_ALWAYS);
+  const second = new Function('AGENT', 'CLAUDE_ALWAYS', 'alwaysOf', `return ${later[1]};`)(agent, CLAUDE_ALWAYS, pageHook({ AGENT: agent, CLAUDE_ALWAYS })('alwaysWords'));
   return { answers: [first[0], [second, first[1][1]], first[2]], secondFirst: first[1][0] };
 }
 
@@ -59,15 +61,15 @@ test('the box under Deny is the fourth answer on an OpenCode card: "Tell OpenCod
   assert.match(PAGE, /entry\.denyBox\.placeholder = `Tell \$\{told\} what to do instead`;/);
   /* The box gets the number after the three answers on every page except Codex's old look (NEW_LOOK), an OpenCode
      page included. */
-  assert.match(PAGE, /if \(NEW_LOOK \|\| AGENT === 'Codex'\) \{\n\s*entry\.denyRow = el\('label', 'perm-deny-row'\);\n\s*entry\.denyRow\.append\(el\('span', 'perm-key', String\(entry\.decide\.length \+ 1\)\), entry\.denyBox\);/);
+  assert.match(PAGE, /if \(NEW_LOOK \|\| LOOK === 'codex'\) \{\n\s*entry\.denyRow = el\('label', 'perm-deny-row'\);\n\s*entry\.denyRow\.append\(el\('span', 'perm-key', String\(entry\.decide\.length \+ 1\)\), entry\.denyBox\);/);
   assert.match(PAGE, /const NEW_LOOK = !CH;/);
-  assert.match(PAGE, /const CH = AGENT === 'Codex' && /);
+  assert.match(PAGE, /const CH = LOOK === 'codex' && /);
 });
 
 test('Deny shows Esc on its right on an OpenCode page, as No does on a Claude Code page', () => {
   const fn = /function paintDeny\(entry\) \{[\s\S]*?\n {2}\}/.exec(PAGE);
   assert.ok(fn);
-  assert.match(fn[0], /if \(no && \(NEW_LOOK \|\| AGENT === 'Codex'\)\) no\.dataset\.esc = 'Esc';/);
+  assert.match(fn[0], /if \(no && \(NEW_LOOK \|\| LOOK === 'codex'\)\) no\.dataset\.esc = 'Esc';/);
 });
 
 /* ---------- what each answer gives OpenCode ---------- */

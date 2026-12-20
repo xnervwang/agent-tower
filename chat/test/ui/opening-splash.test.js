@@ -20,9 +20,10 @@ const { logoFiles } = require('../../src/host/logo');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* The `d` attributes of an SVG file's paths. */
 const pathsOf = (svg) => [...String(svg).matchAll(/<path\b[^>]*\bd="([^"]+)"/g)].map((m) => m[1]);

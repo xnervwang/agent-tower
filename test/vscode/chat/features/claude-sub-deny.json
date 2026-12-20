@@ -1,0 +1,18 @@
+{
+  "id": "claude-sub-deny",
+  "what": "On a Claude Code page, No on a subagent's command card and Esc on its edit card deny the call in the program's words for a subagent's refused call, as Claude Code's panel does (the Esc denial carries byEscape), without asking the program to interrupt, so the subagent goes on, makes its next request and hands back its report, and the turn ends with the model's reply and no Interrupted row; in the agent map the two calls end Declined (held by the unit check test/parts/96zzz-engine-claude-sub-deny.js, which covers plan and question cards too)",
+  "steps": [
+    "claude-sub-deny"
+  ],
+  "looks": [
+    "claude-sub-deny-01-ended",
+    "claude-sub-deny-02-map"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

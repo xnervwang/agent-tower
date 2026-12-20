@@ -18,9 +18,10 @@ const path = require('path');
 const A = require('../../media/asks.js');
 const CA = require('../../media/codex-ask.js');
 const { el: fakeEl, fire } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-ask.css'), 'utf8');
 
 /* chat.js's question form, the answered row's box and the card of questions in a reply, as the page has them. */
@@ -60,7 +61,7 @@ const inputsOf = (node, out = []) => { for (const c of node.children) { if (c.ta
 function card(agent, item) {
   const posted = [];
   const make = new Function('el', 'A', 'api', 'AGENT', 'window', 'metaRow', 'stampIn', 'stamp', 'clock', 'restoreAnswer', 'answerText', 'paintAllOptions',
-    'askedWords', 'pageQuestions', 'put', `${FORM}\n${BOX}\n${ASK}\nreturn { createAsk, fillAsk, sendAsk };`);
+    'askedWords', 'pageQuestions', 'put', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${FORM}\n${BOX}\n${ASK}\nreturn { createAsk, fillAsk, sendAsk };`);
   const metaRow = () => { const meta = el('div', 'meta'); const time = el('span', 'time'); meta.appendChild(time); return { meta, time }; };
   const none = () => {};
   const pg = make(el, A, { postMessage: (m) => posted.push(m) }, agent, { CodexAsk: CA }, metaRow, none, () => '', () => '', none, () => '', none, () => ({}), none, none);

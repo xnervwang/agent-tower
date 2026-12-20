@@ -1,0 +1,13 @@
+{
+  "id": "cxm-reply-breaks-tables",
+  "what": "In a Codex reply a single line break is a line break, the items of a numbered list stay evenly spaced after a list nested in one of them, and a table scrolls sideways in a box of its own named Table, as the Claude Code panel's new look draws one, with no Copy table; its fade at a side with more to show follows the page's width, as Codex's panel measures its tables again when they change size: a wide table drawn on a narrow page is faded at its right, not once the page is wide enough for all of it, and faded again once the page is narrow again (chat/test/ui/codex-panel-cx101sides.test.js)",
+  "steps": [
+    "cx-messages-chat"
+  ],
+  "looks": [
+    "cxm3-reply-breaks-table"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

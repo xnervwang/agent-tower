@@ -14,10 +14,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const LINE = fs.readFileSync(path.join(MEDIA, 'claude-trust-line.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
+const PAGE = chatText.style();
 
 /* The declarations of the rule whose selector is `sel`, starting a line of `sheet`. */
 const rule = (sheet, sel) => {
@@ -32,7 +33,7 @@ test("at rest the line's edge is the colour the message box's edge takes at rest
   const rest = /border: 1px solid var\(--box-at-rest, (var\(--[\w-]+\))\);/.exec(box);
   assert.ok(rest, "the message box's edge at rest");
   assert.equal(rest[1], 'var(--at-hairline-strong)');
-  const line = rule(LINE, 'body:not([data-agent="Codex"]) #dock > .trust-line');
+  const line = rule(LINE, 'body[data-look="panel"] #dock > .trust-line');
   assert.match(line, new RegExp(`\\n  border: 1px solid var\\(--cc-trust-at-rest, ${escape(rest[1])}\\);\\n  border-bottom: none;`));
 });
 
@@ -41,9 +42,9 @@ test("the theme's input border is not the line's", () => {
 });
 
 test('with the focus in the box the line takes the focus colour, and the warning colour in a high contrast theme', () => {
-  assert.match(rule(LINE, 'body:not([data-agent="Codex"]) #dock:has(> #composer:focus-within) > .trust-line'), /border-color: var\(--vscode-focusBorder\);/);
+  assert.match(rule(LINE, 'body[data-look="panel"] #dock:has(> #composer:focus-within) > .trust-line'), /border-color: var\(--vscode-focusBorder\);/);
   assert.match(rule(LINE, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast) #dock:has(> #composer:focus-within) > .trust-line'), /border-color: var\(--cc-trust-mode, var\(--cc-edge\)\);/);
-  const hc = LINE.indexOf('body.vscode-high-contrast:not([data-agent="Codex"]) #dock > .trust-line,\nbody.vscode-high-contrast:not([data-agent="Codex"]) #dock:has(> #composer:focus-within) > .trust-line {');
+  const hc = LINE.indexOf('body.vscode-high-contrast[data-look="panel"] #dock > .trust-line,\nbody.vscode-high-contrast[data-look="panel"] #dock:has(> #composer:focus-within) > .trust-line {');
   assert.ok(hc >= 0, 'the high contrast rule');
   assert.match(LINE.slice(hc, LINE.indexOf('}', hc)), /border-color: var\(--cc-warning-mark\);/);
   assert.match(rule(PAGE, '#composer:focus-within'), /border-color: var\(--box-mode\);/);

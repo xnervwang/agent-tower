@@ -32,13 +32,14 @@ const CH = require('../../media/codex-chrome.js');
 const AG = require('../../media/codex-agents.js');
 const vm = require('../../src/ui/view-model.js');
 const { OFFICIAL, MODE_KEYS: MODE_OF, drawing, digest, maskSvg, against } = require('../../../test/vscode/chat/lib/cx-icons.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const CHROME = read('media', 'codex-chrome.css');
 const TL = read('media', 'codex-timeline.css');
 const TLJS = read('media', 'codex-timeline.js');
-const PAGE = read('media', 'chat.js');
+const PAGE = chatText.script();
 
 function isOfficial(svg, key, what) {
   const d = drawing(svg);

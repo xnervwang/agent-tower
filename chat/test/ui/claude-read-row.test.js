@@ -22,9 +22,10 @@ const RR = require('../../media/claude-read-row.js');
 const HR = require('../../media/claude-row-waits.js');
 const N = require('../../media/claude-tool-notes.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-read-row.css'), 'utf8');
 
 const FILE = '/w/proj/ledger/accounts.txt';
@@ -267,12 +268,12 @@ test('a Read that failed shows only why: the sentence with the words folded unde
 });
 
 test('the page paints a call row with it after claude-row-waits.js and before the failure line, on a Claude Code or OpenCode page', () => {
-  assert.match(PAGE, /const RR = AGENT !== 'Codex' && window\.ClaudeReadRow \? window\.ClaudeReadRow : null;/, 'on a Claude Code or OpenCode page, not on Codex\'s');
+  assert.match(PAGE, /const RR = LOOK === 'panel' && window\.ClaudeReadRow \? window\.ClaudeReadRow : null;/, 'on a Claude Code or OpenCode page, not on Codex\'s');
   const paintAt = PAGE.indexOf('if (RR) RR.paint(entry, item, AGENT);');
   assert.ok(paintAt > 0, "a call's row is painted");
   const hrAt = PAGE.indexOf('if (HR) HR.paint(entry, HR.holds(item, card), freed);');
   const efoldAt = PAGE.indexOf('if (EFOLD) EFOLD.paint(entry.state, EFOLD.folds(');
-  const notesAt = PAGE.indexOf('window.ClaudeToolNotes.paint(entry, item');
+  const notesAt = PAGE.indexOf('if (toolNotes) toolNotes(entry, item);');
   const inAt = PAGE.indexOf("if (!paintRequest(entry, item, mcp)) entry.inBox.hidden = true;");
   const fileAt = PAGE.indexOf('paintToolFile(entry, !!prev', PAGE.indexOf("case 'tool': {", PAGE.indexOf('function fill(entry, item)')));
   assert.ok(hrAt > 0 && efoldAt > hrAt && paintAt > efoldAt, 'after claude-row-waits.js and claude-ended-fold.js, which give a head its button and arrow back');
@@ -297,8 +298,8 @@ test('a click on the head of a Read reaches nothing, after its links have had th
 
 test("its style: the pointer over the head is the page's own, not the hand, and the name's focus ring is the panel's link's, on a Claude Code page", () => {
   const rules = CSS.replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.match(rules, /body:not\(\[data-agent="Codex"\]\) \.tool\.read-row > \.tool-head \{\s*cursor: auto;\s*\}/, 'as over the text around it');
-  assert.match(rules, /body:not\(\[data-agent="Codex"\]\) \.tool\.read-row > \.tool-head \.tool-summary\.file-link\[data-read-link\]:focus-visible \{\s*outline: var\(--at-focus-outline\);\s*outline-offset: -1px;\s*border-radius: 4px;\s*text-decoration: underline;\s*\}/,
+  assert.match(rules, /body\[data-look="panel"\] \.tool\.read-row > \.tool-head \{\s*cursor: auto;\s*\}/, 'as over the text around it');
+  assert.match(rules, /body\[data-look="panel"\] \.tool\.read-row > \.tool-head \.tool-summary\.file-link\[data-read-link\]:focus-visible \{\s*outline: var\(--at-focus-outline\);\s*outline-offset: -1px;\s*border-radius: 4px;\s*text-decoration: underline;\s*\}/,
     "the page's ring on the name's own edge, with a link's corners, the name underlined");
   assert.equal(RR.LINE, 'read-row', 'the class the style sheet names');
   assert.equal(RR.LINKED, 'data-read-link', 'the attribute the style sheet names');

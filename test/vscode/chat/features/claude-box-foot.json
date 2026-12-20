@@ -1,0 +1,20 @@
+{
+  "id": "claude-box-foot",
+  "what": "The room under a Claude Code page's call boxes and a declined command's box edge, as the Claude Code panel's new look draws them, with the rows' times and figures off: in Dark 2026 the row after an edit's box has its name 16.5px under the box and its dot's middle about 24px under it, the row after a declined command's box its name 16.5px under it, and the reply after a failed command's box its words 26.5px under it; in Default High Contrast a declined command's box has the theme's contrast border and only the failed command's box (exit code 1) the error text's colour, both the shell box's edge in Dark 2026",
+  "steps": [
+    "claude-box-foot"
+  ],
+  "looks": [
+    "claude-box-foot-01-dark",
+    "claude-box-foot-02-high-contrast"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels",
+    "agentTower.chat.timestamps",
+    "agentTower.chat.turnFigures"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

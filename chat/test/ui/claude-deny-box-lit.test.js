@@ -23,11 +23,12 @@ const RC = require('../../media/claude-request-card.js');
 const C = require('../../media/composer.js');
 const { fakeEl } = require('./codex-fake-page');
 const { topLevel } = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
-const BASE = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const BASE = chatText.style();
 
 function slice(from, to) {
   const a = PAGE.indexOf(from);
@@ -158,7 +159,7 @@ function page() {
   const nodes = new Map([['req-a1', entry]]);
   let now = 1000;
   const back = new Function('document', 'window', 'performance', 'setTimeout', 'input', 'nodes', 'AGENT', 'RC', 'NEW_LOOK',
-    `${slice("  const lastFocus = { place: '', el: null };", "  /* The user's message before (`dir` -1) or after (1)")}\nreturn { focusBack, lastFocus };`)(
+    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${slice("  const lastFocus = { place: '', el: null };", "  /* The user's message before (`dir` -1) or after (1)")}\nreturn { focusBack, lastFocus };`)(
     doc, view, { now: () => now }, (fn) => fn(), input, nodes, 'Claude Code', RC, true);
   /* VS Code's focus going to another part of the window, the page's focused element losing it, then the page given it
      back with nothing focused. */
@@ -261,13 +262,13 @@ test('Esc in the box on a Claude Code page declines the request as No does with 
     const r = run({ ...o, words: 'kept' });
     assert.deepEqual([r.took, r.calls, r.box], [false, [], 'kept'], `${why}: Esc only leaves the box`);
   }
-  assert.match(PAGE, /if \(act === 'leave'\) \{ if \(!escapeFromDeny\(entry\)\) \{ if \(AGENT === 'Codex'\) entry\.el\.focus\(\{ preventScroll: true \}\); else input\.focus\(\); \} \}/, 'the box\'s Esc');
-  assert.match(PAGE, /if \(no && \(NEW_LOOK \|\| AGENT === 'Codex'\)\) no\.dataset\.esc = 'Esc';/,
+  assert.match(PAGE, /if \(act === 'leave'\) \{ if \(!escapeFromDeny\(entry\)\) \{ if \(LOOK === 'codex'\) entry\.el\.focus\(\{ preventScroll: true \}\); else input\.focus\(\); \} \}/, 'the box\'s Esc');
+  assert.match(PAGE, /if \(no && \(NEW_LOOK \|\| LOOK === 'codex'\)\) no\.dataset\.esc = 'Esc';/,
     "with the new look, a Claude Code card's No and an OpenCode card's Deny say Esc");
 });
 
 test('the box\'s rules: "Enter" or "Enter to send" while it has the focus and words, the room they take, its light, and "Esc to cancel"', () => {
-  const ROW = 'body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row';
+  const ROW = 'body[data-look="panel"] .permission:not(.settled) .perm-deny-row';
   const one = (selector, at = '') => {
     const r = LOOK_RULES.filter((x) => x.selector === selector && x.at === at);
     assert.equal(r.length, 1, `claude-look.css has one rule for ${selector}${at ? ` in ${at}` : ''}`);
@@ -312,11 +313,11 @@ test('the box\'s rules: "Enter" or "Enter to send" while it has the focus and wo
       assert.ok(!['container', 'container-type', 'container-name'].some((k) => k in r.decl), `${f}: ${r.selector} does not make #middle a container`);
     }
   }
-  assert.deepEqual(one('body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row:focus-within:has(> .perm-deny:not(:placeholder-shown))::after'), { color: 'var(--cc-primary)', opacity: '.7' },
+  assert.deepEqual(one('body.vscode-high-contrast[data-look="panel"] .permission:not(.settled) .perm-deny-row:focus-within:has(> .perm-deny:not(:placeholder-shown))::after'), { color: 'var(--cc-primary)', opacity: '.7' },
     "in a high contrast theme the theme's text colour at .7, its selector as heavy as the one it overrides");
-  assert.deepEqual(one('body:not(.vscode-high-contrast):not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row[data-lit]:not(:focus-within)'), { 'border-color': 'var(--cc-control-border)' }, 'lit, its edge in the control border');
-  assert.deepEqual(one('body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row[data-lit]:not(:focus-within)'), { 'border-color': 'var(--vscode-focusBorder)' }, 'in the focus colour in a high contrast theme');
-  assert.deepEqual(one('body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions:has(> .perm-deny-row:focus-within) > button[data-esc="Esc"]::after'), { content: '"Esc to cancel"' },
+  assert.deepEqual(one('body:not(.vscode-high-contrast)[data-look="panel"] .permission:not(.settled) .perm-deny-row[data-lit]:not(:focus-within)'), { 'border-color': 'var(--cc-control-border)' }, 'lit, its edge in the control border');
+  assert.deepEqual(one('body.vscode-high-contrast[data-look="panel"] .permission:not(.settled) .perm-deny-row[data-lit]:not(:focus-within)'), { 'border-color': 'var(--vscode-focusBorder)' }, 'in the focus colour in a high contrast theme');
+  assert.deepEqual(one('body[data-look="panel"] .permission:not(.settled) .perm-actions:has(> .perm-deny-row:focus-within) > button[data-esc="Esc"]::after'), { content: '"Esc to cancel"' },
     'on a Claude Code or OpenCode page, where the card has the box and Esc in it cancels');
-  for (const r of LOOK_RULES.filter((x) => /perm-deny-row/.test(x.selector))) assert.ok(!/^body(?:\.[\w-]+)*(?:\[data-agent="Codex"\]|:not\(\[data-agent="Claude Code"\]\))/.test(r.selector) && r.selector.includes(':not([data-agent="Codex"])'), `${r.selector} leaves a Codex page out`);
+  for (const r of LOOK_RULES.filter((x) => /perm-deny-row/.test(x.selector))) assert.ok(!/^body(?:\.[\w-]+)*(?:\[data-look="codex"\]|:not\(\[data-agent="Claude Code"\]\))/.test(r.selector) && r.selector.includes('[data-look="panel"]'), `${r.selector} leaves a Codex page out`);
 });

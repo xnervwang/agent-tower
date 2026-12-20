@@ -1,0 +1,14 @@
+{
+  "id": "opencode-map-me-dot",
+  "what": "An OpenCode conversation's own row in its Agent map takes its tab's dot: with its turn over and only a command it left in the background running, the conversation is listed as working in the background and its row is ringed in the tab marks' green, and the command's row under Work left running stands in the column of the conversation's row, its chevron ending where the conversation's does and its dot on the same line down (held by the unit check chat/test/ui/claude-map-layout.test.js); while a subagent it started waits on a permission request, the conversation is listed as waiting and its row's dot is the red of a request that waits on you, not the running mark (held by the unit check chat/test/ui/claude-map-colors.test.js)",
+  "steps": [
+    "opencode-map-me-dot"
+  ],
+  "looks": [
+    "opencode-map-me-dot-00-work",
+    "opencode-map-me-dot-01-waiting"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

@@ -15,8 +15,8 @@
 const path = require('path');
 const CHAT = path.join(__dirname, '..', '..', '..', '..', 'chat');
 const vm = require(path.join(CHAT, 'src', 'ui', 'view-model.js'));
-const messageLine = require(path.join(CHAT, 'src', 'shared', 'message-line.js'));
-const supervisorLine = require(path.join(CHAT, 'src', 'shared', 'supervisor-line.js'));
+const messageLine = require(path.join(CHAT, '..', 'src', 'message-line.js'));
+const supervisorLine = require(path.join(CHAT, '..', 'src', 'supervisor-line.js'));
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const LEAD = 'fa4efa4e-2222-4000-8000-000000000002';

@@ -21,6 +21,7 @@ const vm = require('../../src/ui/view-model.js');
 const CA = require('../../media/codex-ask.js');
 const CM = require('../../media/codex-messages.js');
 const { el, icon, findIn } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
@@ -45,7 +46,7 @@ test('the message that answers keeps its answers, and Codex\'s page draws each q
   entry.el.append(entry.box);
   part.userEntry(entry);
   assert.deepEqual(entry.body.children.map((c) => [c.className, c.textContent]), [['cx-reply-q', 'Which color?'], ['cx-reply-a', '\n'], ['cx-reply-a', 'Red']]);
-  assert.match(read('media', 'codex-messages.css'), /body\[data-agent="Codex"\] \.msg\.user \.cx-reply-q \{\n\s+color: var\(--vscode-descriptionForeground, var\(--muted\)\);/);
+  assert.match(read('media', 'codex-messages.css'), /body\[data-look="codex"\] \.msg\.user \.cx-reply-q \{\n\s+color: var\(--vscode-descriptionForeground, var\(--muted\)\);/);
 });
 
 test('while the turn that asked runs only the message that answers marks the questions answered', () => {
@@ -58,8 +59,8 @@ test('while the turn that asked runs only the message that answers marks the que
 });
 
 test('a Codex page says nothing under the box of questions left open once the turn is over', () => {
-  const page = read('media', 'chat.js');
-  assert.match(page, /const asked = !!head && head\.asking > 0 && AGENT !== 'Codex';/);
+  const page = chatText.script();
+  assert.match(page, /const asked = !!head && head\.asking > 0 && LOOK === 'panel';/);
 });
 
 /* A dock with Work locally and the message box, whose tools end with the send group. */

@@ -1,0 +1,15 @@
+{
+  "id": "codex-link-copied-toast",
+  "what": "On a Codex page \"Link copied!\" is a toast with no close button, as Codex's page shows it; the other notes keep their x (held by the unit check chat/test/ui/codex-panel-cx101misc.test.js)",
+  "steps": [
+    "cx-cx101misc"
+  ],
+  "looks": [
+    "cxm4-link-copied"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

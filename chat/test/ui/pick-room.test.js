@@ -17,8 +17,9 @@ const fs = require('fs');
 const path = require('path');
 const R = require('../../media/pick-room.js');
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
-const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+const CSS = chatText.style();
 
 test('the room is how much wider the widest choice is than the picker as drawn', () => {
   assert.equal(R.room([30, 52.5, 41], 30), 22.5);
@@ -38,7 +39,7 @@ function row(texts, shown, agent = 'Claude Code') {
   const options = texts.map((t) => ({ textContent: t, hidden: false }));
   const sel = { parentElement: pick, options, selected: shown, get selectedOptions() { return [options[this.selected]]; },
     getBoundingClientRect() { return { width: texts[this.selected].length * 7 }; }, addEventListener: (k, fn) => { listeners[k] = fn; } };
-  const doc = { body: { dataset: { agent } }, querySelectorAll: (q) => (q === R.SELECTS ? [sel] : []) };
+  const doc = { body: { dataset: { agent, look: agent === 'Codex' ? 'codex' : 'panel' } }, querySelectorAll: (q) => (q === R.SELECTS ? [sel] : []) };
   global.getComputedStyle = () => ({ maxWidth: '110px' });
   return { doc, sel, room: () => style.get('--pick-room'), change: () => listeners.change() };
 }
@@ -62,9 +63,9 @@ test('each picker in the row has its --pick-room set again whenever its choice c
 });
 
 test('chat.css makes the room the picker\'s left margin outside the narrow box\'s lines, and the page loads the script after chat.js', () => {
-  const rule = '\nbody:not([data-agent="Codex"]) #tools .mode-pick {\n  margin-left: var(--pick-room, 0px);\n}';
+  const rule = '\nbody[data-look="panel"] #tools .mode-pick {\n  margin-left: var(--pick-room, 0px);\n}';
   const narrow = CSS.lastIndexOf('@container composer (max-width: 400px) or style(--fit-lines: 1) {');
   assert.ok(CSS.includes(rule) && CSS.indexOf(rule) < narrow, 'the margin rule is outside, and before, the narrow box\'s block');
-  assert.match(CSS.slice(narrow), /body:not\(\[data-agent="Codex"\]\) #tools \.mode-pick \{\n\s*margin-left: 0;/, 'and none on the narrow box\'s lines, a later rule of the same weight');
+  assert.match(CSS.slice(narrow), /body\[data-look="panel"\] #tools \.mode-pick \{\n\s*margin-left: 0;/, 'and none on the narrow box\'s lines, a later rule of the same weight');
   assert.ok(pageAt('pick-room.js') > pageAt('chat.js'), 'after the page has built the row');
 });

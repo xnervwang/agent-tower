@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The chat pages register their OpenCode conversations under the source id 'opencode' (docs/protocol.md, "Source ids").
- * Conversations recorded earlier carry 'opencode-plus', OpenCode's earlier id; the readers in src/shared/source-ids.js
+ * Conversations recorded earlier carry 'opencode-plus', OpenCode's earlier id; the readers in ../src/source-ids.js
  * treat the two as one source.
  *
  * decide() runs once at activation, before the source registers and before OpenCode starts. It writes 'opencode' to
@@ -17,8 +17,8 @@
  */
 const fs = require('fs');
 const path = require('path');
-const ids = require('../shared/source-ids');
-const { writeAtomic, sharedHome } = require('../shared/files');
+const ids = require('../../../src/source-ids');
+const { writeAtomic, sharedHome } = require('../../../src/files');
 
 const ENV = 'AGENT_TOWER_OPENCODE_ID';
 

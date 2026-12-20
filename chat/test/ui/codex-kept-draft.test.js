@@ -18,9 +18,10 @@ const C = require('../../media/composer');
 const { keepClosedDraft } = require('../../src/host/kept-drafts');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 
 test('the page tells the panel its draft each time it saves it, and the panel keeps the latest', () => {

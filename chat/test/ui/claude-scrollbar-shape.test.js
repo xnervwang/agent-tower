@@ -20,14 +20,15 @@ const path = require('path');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
 const { at } = require('./page-order');
 const { STYLES, FOLDERS } = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (folder, file) => fs.readFileSync(path.join(ROOT, ...FOLDERS[folder], file), 'utf8');
 const SHEET = read('media', 'claude-scrollbar-colors.css');
-const CHAT_CSS = read('media', 'chat.css');
+const CHAT_CSS = chatText.style();
 const LOOK = read('media', 'claude-look.css');
 
-const PAGE = 'body:not([data-agent="Codex"])';
+const PAGE = 'body[data-look="panel"]';
 const TRACK = `${PAGE} #log::-webkit-scrollbar-track`;
 const THUMB = `${PAGE} #log::-webkit-scrollbar-thumb`;
 const HELD = `${PAGE} #log::-webkit-scrollbar-thumb:active`;

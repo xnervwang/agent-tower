@@ -1,6 +1,6 @@
 # Supervisor panel
 
-In the **Supervisor** panel, you can choose which conversations a supervisor manages and see which supervisor leads each one. A Claude Code, Codex or OpenCode conversation can supervise conversations from all three agents; it can read their work plans and latest replies, pass your words on to them and receive notices from Agent Tower when one needs you.
+In the **Supervisor** panel, you can choose which conversations a supervisor manages and see which supervisor leads each one. A Claude Code, Codex, OpenCode or Antigravity conversation can supervise conversations from all four agents; it can read their work plans and latest replies, pass your words on to them and receive notices from Agent Tower when one needs you.
 
 ## Find the panel
 
@@ -26,7 +26,7 @@ Your choice stays in place when you switch tabs. Choose **The conversation in fr
 
 The heading reads `Managed by <title>`, with the title of the conversation whose list you're viewing, or `this new conversation` if it doesn't have a title yet. A long title ends with `…` just before the count when there's no room for it on the line; hovering over it shows the full title.
 
-A crown follows the title when the conversation manages at least one other conversation. You'll also see the crown when **All, including new ones** or **New conversations** is on, even with an empty list.
+The conversation's gold letter icon follows the title when it manages at least one other conversation. You'll also see the icon when **All, including new ones** or **New conversations** is on, even with an empty list.
 
 The count `: N` after the title includes all conversations on the list. If some aren't open, `, M not open` follows the count. Hover over it to see `<M> of the <N> conversations on this list are not open and not listed below. They still count toward the list's limit of 100.`
 
@@ -54,7 +54,7 @@ The group box shows a dash when only some rows are ticked. When every row is a s
 
 A dot before each title shows what the conversation is doing. Hover over the dot to see its status: a filled green dot means `working`, a green ring means `turn ended; background work still running`, and a red dot means `waiting for you`.
 
-Click a title to open the conversation. An envelope after the title means you have an unread reply or you've marked the conversation with **Mark as Unread**, the same conversations that have an orange dot in the **Conversations** sidebar.
+Click a title to open the conversation. An envelope after the title means you have an unread reply or you've marked the conversation with **Mark as Unread**, the same conversations that have an envelope in the **Conversations** sidebar.
 
 When more than one process has a Claude Code or Codex conversation open, `N processes` appears in red after its title, and its hover lists each process's ID, when it started and where it runs.
 
@@ -68,7 +68,7 @@ On each ticked row, **Lead** or **Observer** shows the current supervisor's role
 
 Hover over or focus the eye to see `Also managed by N other supervisors` and their names. The lead appears first, marked `lead`, with the others under `also observing`. Click a name in that list, or the name of a supervisor above the list, to open its conversation.
 
-When the panel is 420 pixels wide or narrower, a ticked row's plan titles, state and question count go on a line of their own under its title. So do [**Lead it from here**](#take-the-lead) and the [`a supervisor`](#make-a-conversation-a-supervisor) label. In a wider panel, if a supervisor's row runs low on space, its `a supervisor` label shortens first so the title and its crown stay on one line.
+When the panel is 420 pixels wide or narrower, a ticked row's plan titles, state and question count go on a line of their own under its title. So do [**Lead it from here**](#take-the-lead) and the [`a supervisor`](#make-a-conversation-a-supervisor) label. In a wider panel, if a supervisor's row runs low on space, its `a supervisor` label shortens first so the title and its gold icon stay on one line.
 
 ## Make a conversation a supervisor
 
@@ -76,9 +76,11 @@ The heading names the conversation; tick the rows you want it to manage. The fir
 
 A supervisor's own row reads `a supervisor` after its title. Its box is greyed out; hovering over it shows `This conversation is a supervisor, and a supervisor is not managed by another`.
 
-You can make an OpenCode conversation a supervisor in any [token mode](token-costs.md#choose-a-token-mode). In **Interface features**, its plugin adds nothing, not even the supervisor tools. For Claude Code or Codex, choose a token mode other than **Interface features**.
+You can make an OpenCode conversation a supervisor in any [token mode](token-costs.md#choose-a-token-mode). In **Interface features**, its plugin adds nothing, not even the supervisor tools. For Claude Code, Codex or Antigravity, choose a token mode other than **Interface features**.
 
 For Codex, you also need a trusted workspace with the work plan on. Codex must have loaded Agent Tower's own copy of the work plan plugin; check that there's no warning row above the plan and that this is the only copy keeping the conversation's plans. See [Codex conversations](codex.md).
+
+For Antigravity, you also need a trusted workspace with the work plan on. An Antigravity conversation can be a supervisor only while Antigravity loads the copy of the work plan plugin that Agent Tower installs in Antigravity's plugins folder. Antigravity doesn't load it if you turned the plugin off in Antigravity's own settings or if another plugin of the same name is already in that folder.
 
 ### When the conversation in front can't be one
 
@@ -136,7 +138,7 @@ The new lead gets a notice saying which conversation it now leads and why, and a
 
 ## Move conversations to another supervisor
 
-To move conversations, type your request in the supervisor's own conversation and name a Claude Code conversation to receive them. Only a Claude Code supervisor can make the move, and only for a request you typed there in the last 30 minutes. One request moves up to 100 conversations: the ones the supervisor leads, plus any on its list without a lead.
+To move conversations, type your request in the supervisor's own conversation and name a Claude Code conversation to receive them. Only a Claude Code or Antigravity supervisor can make the move, and only for a request you typed there in the last 30 minutes. One request moves up to 100 conversations: the ones the supervisor leads, plus any on its list without a lead.
 
 The receiving conversation becomes a supervisor if it isn't one already, then leaves every list it was on. It leads the conversations it receives, and Agent Tower sends it one notice listing them. To make room on a full list, Agent Tower unticks the conversations that aren't in use and have been idle longest, and tells the receiving supervisor which ones.
 
@@ -149,7 +151,7 @@ Agent Tower gives a reason for each conversation it doesn't move:
 - It's being handed over to another supervisor.
 - The receiving list is full, and nothing on it can be unticked to make room.
 
-Without your request, a Claude Code supervisor can move exactly one conversation brought to it by **New conversations**. This works only if the receiving conversation is already a supervisor and the supervisor making the move gives its reason. Moving that conversation requires your request once you tick or untick it or choose its lead, and also once it has moved to another supervisor.
+Without your request, a Claude Code or Antigravity supervisor can move a conversation brought to it by **New conversations**, one per request. This works only if the receiving conversation is already a supervisor and the supervisor making the move gives its reason. Moving that conversation requires your request once you tick or untick it or choose its lead, and also once it has moved to another supervisor.
 
 ## Stop the old process
 
@@ -169,7 +171,7 @@ After either kind of stop, the lead gets a notice naming the process and saying 
 
 ## Ask a supervisor to act
 
-Ask a supervisor in its own conversation. In the table, Any means every supervisor that has its supervisor tools; the rest need a Claude Code supervisor:
+Ask a supervisor in its own conversation. In the table, Any means every supervisor that has its supervisor tools; the rest need a Claude Code or Antigravity supervisor:
 
 | Request | Supervisors that can do it |
 | --- | --- |
@@ -178,13 +180,15 @@ Ask a supervisor in its own conversation. In the table, Any means every supervis
 | Change a conversation's model or effort | Any |
 | Take over or hand over the lead | Any |
 | Change its own list | Any |
-| Start a new conversation | Claude Code |
-| Open a conversation that no window shows | Claude Code |
-| Close a conversation's tab | Claude Code |
-| Archive conversations | Claude Code |
-| Record a title to suggest to you | Claude Code |
-| Move conversations to another supervisor | Claude Code |
-| Suggest an answer in the [Answer view](conversations-panel.md#answer-a-question) | Claude Code |
+| Start a new conversation | Claude Code, Antigravity |
+| Open a conversation that no window shows | Claude Code, Antigravity |
+| Close a conversation's tab | Claude Code, Antigravity |
+| Archive conversations | Claude Code, Antigravity |
+| Record a title to suggest to you | Claude Code, Antigravity |
+| Move conversations to another supervisor | Claude Code, Antigravity |
+| Suggest an answer in the [Answer view](conversations-panel.md#answer-a-question) | Claude Code, Antigravity |
+
+A new conversation that an Antigravity supervisor starts for you is an Antigravity conversation, and you can't make it [temporary](temporary-conversations.md).
 
 A message the supervisor passes on arrives as a message from you. It starts with `Sent by the supervisor "<title>" (<key>) for the user:`.
 
@@ -192,9 +196,9 @@ Only the lead can send a conversation messages, rename it, close or resume it, c
 
 ### How Agent Tower checks a request
 
-Before acting on a request, Agent Tower checks the supervisor conversation's own events for the call that made the request. It refuses the request if it finds no such call in the last 5 minutes. A Claude Code supervisor's call is read from the command it ran, so the command has to name `steward-relay.py` by its path rather than through a variable. Before the interpreter, the command may set variables and use `env`, `exec`, `command`, `nice` and `timeout` with their options, and nothing else.
+Before acting on a request, Agent Tower checks the supervisor conversation's own events for the call that made the request. It refuses the request if it finds no such call in the last 5 minutes. A Claude Code or Antigravity supervisor's call is read from the command it ran, so the command has to name `steward-relay.py` by its path rather than through a variable. Before the Python command that runs the script, the command may set variables and use `env`, `exec`, `command`, `nice` and `timeout` with their options, and nothing else.
 
-You must have typed in the supervisor's conversation in the last 30 minutes for it to change its own list, move conversations, change a model, archive conversations or rename a conversation at your request. The latest message typed there must be yours. Agent Tower refuses the request if it typed that message on someone else's behalf within the last day, for example an answer from the **Answer** view, a message passed on from another conversation or supervisor, or a handoff.
+You must have typed in the supervisor's conversation in the last 30 minutes for it to change its own list, move conversations, change a model, archive conversations or rename a conversation at your request. The latest message typed there must be yours. Agent Tower refuses the request if it typed that message on someone else's behalf within the last day, for example an answer from the **Answer** view, a message passed on from another conversation or supervisor, or a handoff from a conversation it leads.
 
 When you ask to archive conversations, Agent Tower skips any that are working, waiting for you, or running background work. It tells the supervisor why it skipped each one and archives the rest.
 
@@ -239,7 +243,7 @@ If a window already shows the conversation, the reply to a resume request names 
 
 ## See when a conversation needs attention
 
-An open supervisor gets notices from a window that shows it or from the background process, whichever is handling its requests. Each notice begins `Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:`. A supervisor gets at most one notice a minute, with the changes since its last notice. On its page, you see each notice as a single line under Agent Tower's icon and name. Click it to open the whole notice in its place, and click the arrow in the notice's top right corner to fold it again.
+An open supervisor gets notices from a window that shows it or from the background process, whichever is handling its requests. Each notice begins `Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:`. When a conversation starts waiting for your permission, answer, plan approval or action on a held message, or has a new question for you in its plan, its lead gets a notice at once, at most once a minute. Agent Tower groups other changes that call for a notice and sends them once 10 minutes have passed since the last notice reached the supervisor, or at once if no notice reached it in the last 10 minutes. On its page, you see each notice as a single line under Agent Tower's icon and name. Click it to open the whole notice in its place, and click the arrow in the notice's top right corner to fold it again.
 
 When a supervisor answers Agent Tower's notices with only a dash or `[[quiet]]`, turn after turn, its page folds those turns into one line: Agent Tower's mark and "N updates", where N is the number of turns. The line sits where the first of those notices was, so the conversation stays readable when many notices needed nothing from you. Click the line to open it in place: each notice is shown as it would be on its own, and the quiet replies stay hidden. Click it again to fold the notices back. You see a single quiet turn on its own. A notice the supervisor answered in words also appears as usual, as does any message in between. Grouping starts over in each case.
 
@@ -263,7 +267,7 @@ Background work can keep running after a turn. When that work ends and the conve
 
 The lead gets one notice per stop when a conversation has been stopped for 20 minutes with plan rows still in progress. The conversation must have no question for you and no scheduled prompt or alarm of its own that will wake it.
 
-When a conversation closes a top-level row of its plan, as done or dropped, the lead hears about it once, whoever started the turn. Nested rows aren't reported.
+After a turn ends, whoever started it, Agent Tower checks for top-level plan rows the conversation marked done or dropped. The lead hears about each closed row once, in the next notice it gets for another reason; questions the plan no longer asks you also come with that notice. Nested rows aren't reported.
 
 Agent Tower also notifies the lead when it stops one of the conversation's processes. See [Stop the old process](#stop-the-old-process).
 

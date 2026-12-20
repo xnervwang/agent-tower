@@ -14,14 +14,15 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const pageFiles = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
-const BASE = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const BASE = chatText.style();
+const PAGE = chatText.script();
 
-const DENY = 'body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row .perm-deny:placeholder-shown';
-const OTHER = 'body:not([data-agent="Codex"]) .question.cc-ask:not(.settled) .q-other-row .q-other:placeholder-shown';
+const DENY = 'body[data-look="panel"] .permission:not(.settled) .perm-deny-row .perm-deny:placeholder-shown';
+const OTHER = 'body[data-look="panel"] .question.cc-ask:not(.settled) .q-other-row .q-other:placeholder-shown';
 
 /* The parts of selector list `head` between its commas outside brackets. */
 function topLevel(head) {
@@ -101,7 +102,7 @@ test('only the placeholder is cut: no rule cuts the words typed into either box'
 test('no rule of the ellipsis reaches a Codex page, and the sheet comes after the page\'s own', () => {
   const cutting = LOOK_RULES.filter((r) => /\.(perm-deny|q-other):placeholder-shown$/.test(r.selector));
   assert.ok(cutting.length > 0);
-  for (const r of cutting) assert.ok(r.selector.startsWith('body:not([data-agent="Codex"]) '), `${r.selector} leaves a Codex page out`);
+  for (const r of cutting) assert.ok(r.selector.startsWith('body[data-look="panel"] '), `${r.selector} leaves a Codex page out`);
   const names = pageFiles.STYLES.filter((s) => s[0] === 'media').map((s) => s[1]);
   assert.ok(names.includes('chat.css') && names.indexOf('claude-look.css') > names.indexOf('chat.css'), 'claude-look.css is loaded after chat.css');
 });

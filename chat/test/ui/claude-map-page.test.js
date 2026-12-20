@@ -17,10 +17,11 @@ const C = require('../../media/composer');
 const P = require('../../media/chat.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const map = (o) => ({ shown: true, me: { title: 'T', dot: 'stopped' }, background: [], detached: [], runs: [], subagents: [], ...o });
 const session = (o = {}) => ({ key: 'session:0:c00adc6b', kind: 'session', id: 'c00adc6b', title: 'bg', state: 'working', needs: '', tokens: 0, startMs: 1, ended: false, ...o });
 
@@ -156,18 +157,18 @@ test("the pill's hover says what runs", () => {
 
 /* The part of subItem() that draws a Claude Code or OpenCode conversation's cards, and the part that draws a Codex one's. */
 const SUB_ITEM = PAGE.slice(PAGE.indexOf('  function subItem(e) {'), PAGE.indexOf('  const subDot = '));
-const OWN_CARD = SUB_ITEM.slice(SUB_ITEM.indexOf("if (AGENT !== 'Codex') {"), SUB_ITEM.indexOf("const row = e.source ? '' : rowOf(e);"));
+const OWN_CARD = SUB_ITEM.slice(SUB_ITEM.indexOf("if (LOOK === 'panel') {"), SUB_ITEM.indexOf("const row = e.source ? '' : rowOf(e);"));
 
 test("a Claude Code or OpenCode conversation's own card says Main agent and the model's name, as the Claude Code panel's does", () => {
-  assert.match(PAGE, /metaParts\(meta, \[\.\.\.\(AGENT !== 'Codex' \? \['Main agent'\] : \[\]\), \.\.\.\(bits\.length \? bits : \[ME_STATE\[me\.dot\] \|\| ''\]\)\]\);/);
-  assert.match(PAGE, /const model = AGENT !== 'Codex' \? mapModelName\(\) : head && head\.model \? head\.model\.short/, "a Codex conversation's card names the model as its header does");
+  assert.match(PAGE, /metaParts\(meta, \[\.\.\.\(LOOK === 'panel' \? \['Main agent'\] : \[\]\), \.\.\.\(bits\.length \? bits : \[ME_STATE\[me\.dot\] \|\| ''\]\)\]\);/);
+  assert.match(PAGE, /const model = LOOK === 'panel' \? mapModelName\(\) : head && head\.model \? head\.model\.short/, "a Codex conversation's card names the model as its header does");
   assert.match(PAGE, /function mapModelName\(\) \{\n\s+const id = \(head && head\.model && head\.model\.id\) \|\| modelSel\.dataset\.current \|\| '';[\s\S]{0,400}if \(MN\) return MN\.cardName\(known \|\| MN\.defaultFor\(models\.list, id\), models\.list, servedNow\(\), id\);\n\s+return \(known && listedName\(known\)\) \|\| \(AGENT === 'OpenCode' \? id : P\.modelLabel\(id\)\);/,
     "the card uses the panel's name for the model on a Claude Code page, and the model button's name elsewhere (claude-map-model-name.test.js)");
   assert.equal(P.modelLabel('global.anthropic.claude-opus-5-5'), 'Opus 5.5', 'not the raw id');
 });
 
 test("a Claude Code or OpenCode conversation's subagent card opens its details, where its Stop agent is, as on the Claude Code panel", () => {
-  assert.match(PAGE, /const SUBS_LABEL = AGENT === 'Codex' \? 'Sub-agents' : 'Subagents';/, 'the section is still Subagents');
+  assert.match(PAGE, /const SUBS_LABEL = LOOK === 'codex' \? 'Sub-agents' : 'Subagents';/, 'the section is still Subagents');
   assert.match(OWN_CARD, /c\.dataset\.detail = e\.key;\n\s+return c;/);
   assert.doesNotMatch(OWN_CARD, /withStop|stopButton/, 'no Stop on the card');
   assert.match(PAGE, /if \(card && card\.dataset\.detail\) \{ showDetail\(card\.dataset\.detail\); return; \}/);
@@ -187,7 +188,7 @@ test('in a subagent\'s details Esc and the back button go back to the list, and 
   assert.match(PAGE, /if \(e\.target\.closest\('\.map-back'\)\) \{ showDetail\(''\); return; \}/);
   assert.match(PAGE, /back\.append\(icon\('chevron-left'\)\);/);
   assert.match(PAGE, /if \(mapDetail\) \{ mapDetail = ''; drawMap\(\); \}/);
-  assert.match(PAGE, /if \(mapDetail && !\(m && \(\(AGENT !== 'Codex' && mapDetail === ME_KEY\) \|\| listOf\(m\.subagents\)\.some\(\(s\) => s\.key === mapDetail\) \|\| detailTask\(m\)\)\)\) mapDetail = '';/,
+  assert.match(PAGE, /if \(mapDetail && !\(m && \(\(LOOK === 'panel' && mapDetail === ME_KEY\) \|\| listOf\(m\.subagents\)\.some\(\(s\) => s\.key === mapDetail\) \|\| detailTask\(m\)\)\)\) mapDetail = '';/,
     'a subagent or a background task no longer listed gives way to the list; the details of a Claude Code or OpenCode conversation itself stay while the map does (claude-map-layout.test.js)');
   assert.match(CSS, /\.map-close, \.map-back \{/, 'the back button looks like the close button');
   assert.match(PAGE, /if \(bgEl\.open && !bgEl\.contains\(e\.target\) && !e\.composedPath\(\)\.includes\(bgEl\)\) bgEl\.open = false;/,

@@ -18,11 +18,12 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const CHAT = rulesOf(fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8'));
+const CHAT = rulesOf(chatText.style());
 const DIFF = rulesOf(fs.readFileSync(path.join(MEDIA, 'claude-card-diff.css'), 'utf8'));
-const NOT_CODEX = ':not([data-agent="Codex"])';
+const NOT_CODEX = '[data-look="panel"]';
 const wins = (a, b) => compare(specificity(a), specificity(b)) > 0;
 /* The rules of chat.css that set `prop` with a selector that ends in one of `tails`. */
 const setting = (prop, tails) => CHAT.filter((r) => prop in r.decl && tails.some((t) => r.selector.endsWith(t)));

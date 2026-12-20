@@ -1,0 +1,22 @@
+{
+  "id": "claude-dot-line",
+  "what": "Where the dot of a Claude Code call and of an answered question sits, as in the Claude Code panel's new look, where a row's dot sits half a line below the row's top padding, on the middle of the row's first line. A call's row draws no line of times over its name, so each of two Read calls has its dot on the middle of its name's line; an answered question keeps its time and figures over its name and has its dot centred on that time line's first line, in Dark 2026 and Light 2026; the line down the three rows stays 7px clear of each dot's middle on either side; when agentTower.chat.timestamps is off, the question's dot is on the line of figures that remains above its name. If agentTower.chat.turnFigures is also off, the question's time line shows nothing either and each dot is on the first line of its row, which holds the name. On pages about 346 and 262 pixels wide, where the question's time line wraps onto two lines, its dot stays on the middle of the time line's first line and each call's on its name's line",
+  "steps": [
+    "claude-dot-line"
+  ],
+  "looks": [
+    "claude-dot-line-01-dark",
+    "claude-dot-line-02-light",
+    "claude-dot-line-03-no-time-line-dark",
+    "claude-dot-line-04-narrow-dark"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels",
+    "agentTower.chat.timestamps",
+    "agentTower.chat.turnFigures"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

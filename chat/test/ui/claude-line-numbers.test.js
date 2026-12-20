@@ -21,9 +21,10 @@ const path = require('path');
 const { STYLES, FOLDERS, OWN } = require('../../src/ui/page-files');
 const { fakeEl, findAll } = require('./codex-fake-page');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 /* Each of the page's own style sheets, in the order the page loads them: { file, css }. */
 const SHEETS = STYLES.filter((e) => OWN.has(e[0])).map((e) => ({ file: e[1], css: fs.readFileSync(path.join(ROOT, ...FOLDERS[e[0]], e[1]), 'utf8') }));
 const sheet = (file) => (SHEETS.find((s) => s.file === file) || {}).css || '';
@@ -174,7 +175,7 @@ function cascade(chain, prop) {
    in a call's row (.tool .tool-diff) and on a request card (.permission .tool-diff.perm-diff), in one column and side
    by side, for a line unchanged, added and removed, and the lines of a whole file. */
 function numbers(agent, theme) {
-  const body = [E('html'), E('body', theme, { 'data-agent': agent }), E('div', '', { id: 'log' })];
+  const body = [E('html'), E('body', theme, { 'data-agent': agent, 'data-look': agent === 'Codex' ? 'codex' : 'panel' }), E('div', '', { id: 'log' })];
   const row = [...body, E('div', 'tool tl state-done open'), E('div', 'tool-diff cc-row')];
   const card = [...body, E('div', 'permission'), E('div', 'tool-diff perm-diff')];
   const out = [];
@@ -188,7 +189,7 @@ function numbers(agent, theme) {
   return out;
 }
 const THEMES = ['vscode-dark', 'vscode-light', 'vscode-high-contrast', 'vscode-high-contrast-light'];
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 
 test('a line number in a call\'s row and on a request card is in the quiet ink, fully opaque, on a Claude Code or OpenCode page', () => {
   const mine = rulesOf(sheet('claude-diff-colors.css')).filter((r) => r.selector === `${P} .diff-n`);
@@ -229,8 +230,8 @@ test('the quiet ink is the panel\'s in each theme, and nothing between the page 
   const look = rulesOf(sheet('claude-look.css'));
   const want = {
     [P]: 'rgb(from color-mix(in srgb, oklab(from var(--cc-faded) min(l, .72) a b / 1) 67%, var(--cc-lift)) r g b / 1)',
-    'body.vscode-light:not([data-agent="Codex"])': 'oklab(from var(--cc-faded) clamp(.49, l, .51) a b / 1)',
-    'body.vscode-high-contrast:not([data-agent="Codex"])': 'var(--vscode-descriptionForeground)',
+    'body.vscode-light[data-look="panel"]': 'oklab(from var(--cc-faded) clamp(.49, l, .51) a b / 1)',
+    'body.vscode-high-contrast[data-look="panel"]': 'var(--vscode-descriptionForeground)',
   };
   for (const [s, v] of Object.entries(want)) {
     assert.deepEqual(look.filter((r) => r.selector === s && r.at === '' && r.decl['--cc-quiet']).map((r) => r.decl['--cc-quiet']), [v], `${s} sets the quiet ink`);
@@ -257,7 +258,7 @@ test('the sheet of diff colours comes after the page\'s own, and no rule in a @m
 });
 
 test('the engine reads selectors as a browser does', () => {
-  const chain = [E('html'), E('body', 'vscode-dark', { 'data-agent': 'Claude Code' }), E('div', 'permission'), E('div', 'tool-diff perm-diff'), E('div', 'diff-row d-add'), E('span', 'diff-n')];
+  const chain = [E('html'), E('body', 'vscode-dark', { 'data-agent': 'Claude Code', 'data-look': 'panel' }), E('div', 'permission'), E('div', 'tool-diff perm-diff'), E('div', 'diff-row d-add'), E('span', 'diff-n')];
   const yes = (s) => matches(parse(s), chain);
   assert.ok(yes('.diff-n') && yes(`${P} .diff-n`) && yes(`${P} .permission .perm-diff :is(.d-add, .d-del) .diff-n`) && yes('.d-add > .diff-n'));
   assert.ok(!yes('body:not([data-agent="Claude Code"]) .diff-n') && !yes('.d-del .diff-n') && !yes('.permission > .diff-n') && !yes('.diff-n::before') && !yes(':where(.d-ctx) .diff-n'));

@@ -21,8 +21,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const RC = require('../../media/claude-request-card.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* Something listeners are added to, as a document or a window is, and that fires them. */
 function target(extra = {}) {
@@ -88,7 +89,7 @@ function page(agent, { kind = 'permission' } = {}) {
   let now = 1000;
   const perf = { now: () => now };
   const run = new Function('document', 'window', 'performance', 'setTimeout', 'input', 'nodes', 'AGENT', 'RC', 'NEW_LOOK', 'log',
-    `${PAGE.slice(from, to)}\nreturn { focusBack, lastFocus };`);
+    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${PAGE.slice(from, to)}\nreturn { focusBack, lastFocus };`);
   const api = run(doc, view, perf, (fn) => fn(), input, nodes, agent, agent === 'Claude Code' ? RC : null, true, log);
   /* VS Code's focus going to another part of the window, the page left with nothing focused, then given back. */
   const leave = () => { now += 10; doc.focused = false; doc.activeElement = doc.body; view.fire('blur'); };

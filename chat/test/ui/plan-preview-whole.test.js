@@ -11,9 +11,10 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const CHAT = rulesOf(fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8'));
+const CHAT = rulesOf(chatText.style());
 const TAB = rulesOf(fs.readFileSync(path.join(ROOT, 'media', 'plan-preview.css'), 'utf8'));
 const LIFT = 'body.plan-preview .plan-md';
 
@@ -42,7 +43,7 @@ test("the plan's tab lifts the 360px hold on its plan, over the chat page's rule
 
 test("the tab's page grows with its plan and scrolls over it: the plan in .plan-md under a body of class plan-preview", () => {
   const html = page();
-  assert.match(html, /<body class="plan-preview">/);
+  assert.match(html, /<body class="plan-preview" data-look="panel">/);
   assert.match(html, /<div id="holder"><div id="content" class="md plan-md"><\/div><\/div>/);
   assert.ok(html.indexOf('chat.css') < html.indexOf('plan-preview.css'), "the tab's sheet after the chat page's");
   assert.equal(of(TAB, 'html').height, 'auto', 'the root as tall as the page');

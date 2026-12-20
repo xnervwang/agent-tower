@@ -1,0 +1,16 @@
+{
+  "id": "claude-model-pill",
+  "what": "The model button under the message box of a Claude Code or OpenCode page, as the Claude Code panel's new look draws it in Dark Modern, Light Modern and Default High Contrast: a box 26px high with 6px at its sides and corners of 6px, unfilled, the model's name in the text colour and the effort after it in the quiet ink; under the pointer and while its menu is open the ghost button's hover fill and the effort in the text colour, while open the fill's edge drawn inside it, the contrast border in a high contrast theme; there also a dashed ring of the focus colour; the menu's left edge on the button's. The message box's text 12px under its top edge and 10px over the row of buttons, a row 41.5px high, its placeholder where the text starts, and the row of buttons 1px under it and 32px high",
+  "steps": [
+    "claude-model-pill"
+  ],
+  "looks": [
+    "claude-model-pill-01-hover-dark",
+    "claude-model-pill-02-open-dark",
+    "claude-model-pill-03-open-light",
+    "claude-model-pill-04-open-hc"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

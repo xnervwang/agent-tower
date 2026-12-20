@@ -12,7 +12,7 @@
    chat.css: the panel's accent) round the pill and the arrow, 4px past them at either side, at least 24px high; that
    box takes the pointer too. Pointed at, the arrow is in the text's colour (the pill keeps its own), as the panel's
    button for it is, with no underline under the pill. */
-body:not([data-agent="Codex"]) .tool-head > .tool-state.ended-fold {
+body[data-look="panel"] .tool-head > .tool-state.ended-fold {
   --cc-fold-icon: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
   --cc-fold-gap: 3px;
   --cc-fold-tuck: 2px;
@@ -23,7 +23,7 @@ body:not([data-agent="Codex"]) .tool-head > .tool-state.ended-fold {
    a box moved only by a translation keeps the part of a pixel its row's place gives it, and is drawn across two rows
    of pixels where the row's fonts leave it between two, as they do on Windows; placed by its top it is drawn on whole
    pixels, as it is pointing down, where its turn is part of the same transform. */
-body:not([data-agent="Codex"]) .tool-head > .tool-state.ended-fold > .ended-caret {
+body[data-look="panel"] .tool-head > .tool-state.ended-fold > .ended-caret {
   position: absolute;
   top: calc(50% - var(--cc-fold-icon) / 2);
   left: calc(100% + var(--cc-fold-gap));
@@ -36,10 +36,10 @@ body:not([data-agent="Codex"]) .tool-head > .tool-state.ended-fold > .ended-care
   stroke-linejoin: round;
   pointer-events: none;
 }
-body:not([data-agent="Codex"]) .tool.open > .tool-head > .tool-state.ended-fold > .ended-caret {
+body[data-look="panel"] .tool.open > .tool-head > .tool-state.ended-fold > .ended-caret {
   rotate: 90deg;
 }
-body:not([data-agent="Codex"]) .tool-head > .tool-state.ended-fold:focus-visible::before {
+body[data-look="panel"] .tool-head > .tool-state.ended-fold:focus-visible::before {
   content: '';
   position: absolute;
   top: 50%;
@@ -62,12 +62,12 @@ body:not([data-agent="Codex"]) .tool-head > .tool-state.ended-fold:focus-visible
    underline and the caret are in the text's colour (the figures keep their own). The box that takes the pointer is the
    focus ring's, as for the pill, and that ring is the only one: the words have none of their own, which the browser
    would draw. */
-body:not([data-agent="Codex"]) .tool-head > .tool-state.count-fold {
+body[data-look="panel"] .tool-head > .tool-state.count-fold {
   text-decoration: underline transparent;
   text-underline-offset: 2px;
   outline: none;
 }
-body:not([data-agent="Codex"]) .tool-head > .tool-state.ended-fold::after {
+body[data-look="panel"] .tool-head > .tool-state.ended-fold::after {
   content: '';
   position: absolute;
   top: 50%;
@@ -76,21 +76,21 @@ body:not([data-agent="Codex"]) .tool-head > .tool-state.ended-fold::after {
   height: max(24px, 1lh + 4px);
   translate: 0 -50%;
 }
-body:not([data-agent="Codex"]) .tool-head > .tool-state.count-fold:focus-visible,
-body:not([data-agent="Codex"]).vscode-high-contrast .tool-head > .tool-state.count-fold {
+body[data-look="panel"] .tool-head > .tool-state.count-fold:focus-visible,
+body[data-look="panel"].vscode-high-contrast .tool-head > .tool-state.count-fold {
   text-decoration-color: color-mix(in srgb, currentColor 75%, transparent);
 }
-body:not([data-agent="Codex"]) .tool-head > .tool-state.count-fold:hover {
+body[data-look="panel"] .tool-head > .tool-state.count-fold:hover {
   color: var(--cc-primary, var(--vscode-foreground));
   text-decoration-color: currentColor;
 }
-body:not([data-agent="Codex"]) .tool-head > .tool-state.ended-fold:hover > .ended-caret {
+body[data-look="panel"] .tool-head > .tool-state.ended-fold:hover > .ended-caret {
   stroke: var(--cc-primary, var(--vscode-foreground));
 }
 
 /* Command takes no part in a selection, as the panel's button that shows a command (claude-ended-fold.js keeps a press
    on any such button from starting one outside its words). */
-body:not([data-agent="Codex"]) .tool-head > .tool-state.ended-fold.named-fold {
+body[data-look="panel"] .tool-head > .tool-state.ended-fold.named-fold {
   user-select: none;
 }
 
@@ -98,9 +98,9 @@ body:not([data-agent="Codex"]) .tool-head > .tool-state.ended-fold.named-fold {
    shuts the row (claude-ended-fold.js headOf, ignores): the pointer over it is the page's own, an arrow over the room
    between words and the text cursor over them, rather than the hand of a head that opens its row; over the button, and
    the box round it that takes the pointer, it is the hand, as over the panel's. */
-body:not([data-agent="Codex"]) .tool-head.state-folds {
+body[data-look="panel"] .tool-head.state-folds {
   cursor: auto;
 }
-body:not([data-agent="Codex"]) .tool-head.state-folds > .tool-state.ended-fold {
+body[data-look="panel"] .tool-head.state-folds > .tool-state.ended-fold {
   cursor: pointer;
 }

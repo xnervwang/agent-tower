@@ -15,6 +15,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (name) => fs.readFileSync(path.join(ROOT, 'media', name), 'utf8');
@@ -35,12 +36,12 @@ function ruleOf(css, selector) {
 
 const CX = read('codex-timeline.css');
 const LOOK = read('claude-look.css');
-const TITLE = 'body[data-agent="Codex"] .permission:not(.settled) .perm-title';
+const TITLE = 'body[data-look="codex"] .permission:not(.settled) .perm-title';
 
 test('the shared title wraps its parts and puts the fold button after them, which is why a Codex page needs its own layout', () => {
-  const shared = ruleOf(read('chat.css'), '.perm-title');
+  const shared = ruleOf(chatText.style(), '.perm-title');
   assert.equal(shared && shared['flex-wrap'], 'wrap');
-  assert.equal(ruleOf(read('chat.css'), '.perm-fold')['margin-left'], 'auto');
+  assert.equal(ruleOf(chatText.style(), '.perm-fold')['margin-left'], 'auto');
 });
 
 test('the open title on a Codex page takes the shared rule, which leaves room at its right for the fold button', () => {
@@ -67,7 +68,7 @@ test('on a Codex page an empty name takes no room in the title', () => {
 
 test('the rules touch the open title of a Codex page only', () => {
   const flat = CX.replace(/\/\*[\s\S]*?\*\//g, '');
-  const mine = [...flat.matchAll(/([^{}]+)\{[^{}]*\}/g)].map((m) => m[1].trim()).filter((s) => s.startsWith('body[data-agent="Codex"] .permission:not(.settled) .perm-title'));
+  const mine = [...flat.matchAll(/([^{}]+)\{[^{}]*\}/g)].map((m) => m[1].trim()).filter((s) => s.startsWith('body[data-look="codex"] .permission:not(.settled) .perm-title'));
   assert.equal(mine.length, 1);
   for (const s of mine) assert.ok(!/[+~]/.test(s), `${s}: no sibling combinator`);
 });

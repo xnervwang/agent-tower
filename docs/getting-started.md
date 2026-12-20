@@ -1,11 +1,11 @@
 # Getting started
 
-With Agent Tower, you can chat with Claude Code, Codex and OpenCode in VS Code. One sidebar lists your conversations with all three agents.
+With Agent Tower, you can chat with Claude Code, Codex, Antigravity and OpenCode in VS Code. One sidebar lists your conversations with all four agents.
 
 ## What you need
 
 - VS Code 1.96 or later on Linux, macOS or Windows. A few features work only on Linux, such as finding the commands a conversation left running detached: see [Known limits](known-limits.md#only-on-linux).
-- Each agent's program on the machine where Agent Tower runs. Install `claude` for [Claude Code](claude.md) and `codex` for [Codex](codex.md) yourself if you use those agents. If Agent Tower can't find OpenCode, it [offers to download it](opencode.md#install-opencode).
+- Each agent's program on the machine where Agent Tower runs. Install `claude` for [Claude Code](claude.md), `codex` for [Codex](codex.md) and `agy` for [Antigravity](antigravity.md#install-antigravity-cli) yourself if you use those agents. If Agent Tower can't find OpenCode, it [offers to download it](opencode.md#install-opencode).
 - The [work plan](work-plan.md) needs Python 3.7 or later on the agent's machine.
 - With Remote-SSH, install Agent Tower on the remote machine, where the agents run.
 
@@ -30,7 +30,7 @@ When Agent Tower starts for the first time, [choose a token mode](token-costs.md
 
 ## Start your first conversation
 
-Open the **Conversations** sidebar from the activity bar; the logo in the **New** bar at the top shows the selected agent, and you can click it to pick another. Click **New in tab** or **New in sidebar**. Type your message in the box at the bottom of the chat page and press Enter to send it.
+Open the **Conversations** sidebar from the activity bar; the icon in the **New** bar at the top shows the selected agent, and you can click it to pick another. Click **New in tab** or **New in sidebar**. Type your message in the box at the bottom of the chat page and press Enter to send it.
 
 When the conversation's work plan has a question for you, [answer it](conversations-panel.md#answer-a-question) in the **Conversations** tab, one of the two tabs in the bottom panel.
 
@@ -40,7 +40,7 @@ To open **Get started with Agent Tower**, run **Agent Tower: Open Walkthrough** 
 
 ## Check that it works
 
-Run **Agent Tower: Show Status**. The **Agent Tower** output channel shows which `claude` and `codex` programs it found.
+Run **Agent Tower: Show Status**. The **Agent Tower** output channel shows which `claude`, `codex` and `agy` programs it found.
 
 For OpenCode, run **Agent Tower: Test OpenCode Connection** instead.
 

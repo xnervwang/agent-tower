@@ -13,9 +13,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '../../media/chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(__dirname, '../../media/chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const body = (name) => {
   const m = new RegExp(`function ${name}\\(([^)]*)\\) \\{([\\s\\S]*?)\\n  \\}\\n`).exec(PAGE);
   assert.ok(m, name);
@@ -28,7 +29,7 @@ test('a row that throws while drawn breaks only its turn, and the update goes on
     'creating or filling the row');
   assert.match(up, /if \(brokenTurns\.has\(brokenKey\(item\)\)\) hideTurn\(brokenKey\(item\)\);/, 'a later row of a broken turn is hidden too');
   const draw = body('drawEntry');
-  assert.match(draw, /try \{[\s\S]*renderMarkdown\(e\.body, e\.text, open\);[\s\S]*\} catch \(err\) \{\n\s*turnBroke\(e\.item, err\);\n\s*return;\n\s*\} finally \{\n\s*convLinksHere = AGENT !== 'Codex';\n\s*filesSeen = null;\n\s*linksSeen = null;\n\s*\}/,
+  assert.match(draw, /try \{[\s\S]*renderMarkdown\(e\.body, e\.text, open\);[\s\S]*\} catch \(err\) \{\n\s*turnBroke\(e\.item, err\);\n\s*return;\n\s*\} finally \{\n\s*convLinksHere = LOOK === 'panel';\n\s*filesSeen = null;\n\s*linksSeen = null;\n\s*\}/,
     'drawing a reply, which leaves the links it was gathering');
 });
 
@@ -63,7 +64,7 @@ test('on every page, a Codex page as well, only the row that threw is replaced, 
   assert.doesNotMatch(broke, /AGENT/, 'the same card on every page');
   /* Standing for a step of its turn's line, on the pages other than Codex's, as the new look keeps the part in its row. */
   assert.match(body('hideTurn'), /if \(first\) cardRows\.set\(broken\.card, first\.el\);/, 'the row it stands for');
-  assert.match(body('markLines'), /const hid = cardRows\.get\(n\);\n\s*if \(hid\) \{\n\s*const step = AGENT !== 'Codex' && hid\.classList\.contains\('tl'\) && \(!hid\.classList\.contains\('reply'\) \|\| remarks\.has\(n\)\);\n\s*n\.classList\.toggle\('tl', step\);\n\s*n\.classList\.toggle\('part-broken-step', step\);/,
+  assert.match(body('markLines'), /const hid = cardRows\.get\(n\);\n\s*if \(hid\) \{\n\s*const step = LOOK === 'panel' && hid\.classList\.contains\('tl'\) && \(!hid\.classList\.contains\('reply'\) \|\| remarks\.has\(n\)\);\n\s*n\.classList\.toggle\('tl', step\);\n\s*n\.classList\.toggle\('part-broken-step', step\);/,
     'read again each time the lines are drawn');
   assert.match(CSS, /body \.turn-broken\.part-broken-step::before \{\n\s*top: 19px;\n\s*background: var\(--fail\);\n\}/, 'its dot red');
   assert.match(body('hideTurn'), /const rows = ordered\.filter\(\(e\) => e\.item && brokenKey\(e\.item\) === key\);/);

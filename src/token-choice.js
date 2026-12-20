@@ -78,7 +78,7 @@ const skillSearchItem = (value) => (value === 'auto' ? `${SKILL_SEARCH_NAME} (au
    Where they differ, each is named with its agent, so the hover does not list Agent Tower both as adding a feature and
    as leaving it out. */
 const CHAT_AGENT_OF = Object.freeze({ 'agentTower.chat.tellOpenCodeYourTimeZone': 'OpenCode', 'agentTower.chat.tellClaudeYourTimeZone': 'Claude Code',
-  'agentTower.chat.tellCodexYourTimeZone': 'Codex', 'agentTower.chat.codex.wakeUps': 'Codex', 'agentTower.chat.opencode.wakeUps': 'OpenCode',
+  'agentTower.chat.tellCodexYourTimeZone': 'Codex', 'agentTower.chat.tellAntigravityYourTimeZone': 'Antigravity', 'agentTower.chat.codex.wakeUps': 'Codex', 'agentTower.chat.opencode.wakeUps': 'OpenCode',
   'agentTower.chat.codex.detachedEndNotices': 'Codex', 'agentTower.chat.claude.detachedEndNotices': 'Claude Code',
   'agentTower.chat.opencode.detachedEndNotices': 'OpenCode' });
 
@@ -112,7 +112,7 @@ function features(mode, value, installed = [], seen = []) {
 
 /* The features the work plan plugin adds; wake-ups and the notices when a detached command stops come from the Codex
    engine of the chat pages (src/engines/codex/wakeup.js, background.js). */
-const PLUGIN_FEATURES = Object.freeze(['workPlan', 'timeZone', 'conversationBrief']);
+const PLUGIN_FEATURES = Object.freeze(['workPlan', 'timeZone', 'conversationBrief', 'resources']);
 
 /*
  * Show Status's line for the Codex conversations of the chat pages. Their work plan plugin is Agent Tower's, whose chat

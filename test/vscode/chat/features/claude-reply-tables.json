@@ -1,0 +1,17 @@
+{
+  "id": "claude-reply-tables",
+  "what": "A table in a Claude Code reply, as the Claude Code panel's new look draws one: in a box with a rounded edge, a line and a fill, no wider than the reply and as wide as the table when it fits, the table scrolling sideways inside a group a screen reader calls Table while the box stays in place; the box starts 0.6em under a paragraph and 0.45em under a heading",
+  "steps": [
+    "t3-replies-markdown"
+  ],
+  "looks": [
+    "t3-tables-diagram"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

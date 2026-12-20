@@ -15,7 +15,7 @@
  *   renameSession(id, title)     Promise; OpenCode 1 refuses it
  *   canRename(id)                whether the conversation's engine can rename it; without an id, whether OpenCode can
  *                                (version 2 or later). Asking loads the module but does not start OpenCode
- *   deleteSession(id)            Promise
+ *   deleteSession(id, opts)      Promise; opts { keepScratch } leaves the scratch folders (docs/protocol.md, Actions)
  *   forkSession(id), canFork(id) a copy of the whole conversation: Promise of { id, cwd }; whether its engine offers
  *                                it (for OpenCode, known once it has started)
  *   forkBefore(id, messageId, opts?), canForkBefore(id)
@@ -50,6 +50,8 @@
  *   statusEngine(id)             for Show Status (src/engine-status.js): the loaded engine of that id, or with `host` the
  *                                host's engine as the window sees it, whose statusRows() is there when the engine lists it
  *                                among its remoteCalls; null before the engines have been made
+ *   ownerOf(id)                  Promise of the engine id a conversation goes to, as session() picks it; ''
+ *                                when the backend cannot say
  *   isChild(id)                  whether a session is a subagent's; false until the module is loaded
  *   listModels(), defaultModel() Promise<ModelInfo[]>, Promise<ModelInfo | string | null>
  *   modelErrors()                Promise of { [engine id]: words }: why each engine whose last listing of its models
@@ -190,7 +192,7 @@ function createBackend({ options = {}, load, onError, host = false } = {}) {
         return typeof b.canRename === 'function' ? b.canRename(id) === true : typeof b.renameSession === 'function';
       } catch (_) { return false; }
     },
-    deleteSession: (id) => call('deleteSession', id),
+    deleteSession: (id, opts) => (opts ? call('deleteSession', id, opts) : call('deleteSession', id)),
     forkSession: (id) => call('forkSession', id),
     canFork: (id) => { try { const b = made; return !!b && typeof b.canFork === 'function' && b.canFork(id) === true; } catch (_) { return false; } },
     canRewind: (id) => { try { const b = get(); return typeof b.canRewind === 'function' && b.canRewind(id) === true; } catch (_) { return false; } },
@@ -219,6 +221,10 @@ function createBackend({ options = {}, load, onError, host = false } = {}) {
     session: (id, opts) => call(typeof get().session === 'function' ? 'session' : 'openSession', id, opts || {}),
     /* 'opencode', 'claude' or 'codex', or '' for a conversation the backend has not listed or opened yet. */
     engineOf: (id) => { try { return made && typeof made.engineOf === 'function' ? String(made.engineOf(id) || '') : ''; } catch (_) { return ''; } },
+    /* Promise of the engine id the backend gives conversation `id` to, as session() picks it (src/engines/index.js
+       ownerOf); '' when it cannot say. */
+    ownerOf: (id) => Promise.resolve().then(() => { const b = get(); return typeof b.ownerOf === 'function' ? b.ownerOf(id) : (typeof b.engineOf === 'function' ? b.engineOf(id) : ''); })
+      .then((e) => String(e || ''), () => ''),
     /* The loaded engine of that id, or null; null too before the engines have been made, which this does not do. */
     engine: (id) => { try { return made && typeof made.engine === 'function' ? made.engine(id) || null : null; } catch (_) { return null; } },
     statusEngine: (id) => {

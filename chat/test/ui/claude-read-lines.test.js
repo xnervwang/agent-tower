@@ -23,8 +23,9 @@ const ROOT = path.join(__dirname, '..', '..', '..');
 const M = require(path.join(ROOT, 'src', 'engines', 'claude', 'mapper.js'));
 const H = require(path.join(ROOT, 'src', 'engines', 'claude', 'history.js'));
 const { readLinesOf } = require(path.join(ROOT, 'src', 'engines', 'claude', 'read-lines.js'));
+const chatText = require('./page-text');
 const MEDIA = path.join(ROOT, 'chat', 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(MEDIA, 'claude-read-lines.css'), 'utf8');
 const ROW_LOOK = fs.readFileSync(path.join(MEDIA, 'claude-row-look.css'), 'utf8');
 const T = 1700000000000;
@@ -158,7 +159,7 @@ test('the range is in the panel\'s quiet ink at its secondary size, and the line
   assert.match(rule[1], /font-weight: 400;/);
   assert.match(rule[1], /color: var\(--cc-quiet, var\(--at-ink-quiet\)\);/);
   assert.match(rule[1], /white-space: pre;/, 'its space before it kept, in a row whose name and file\'s name are a box of their own too');
-  const state = /body:not\(\[data-agent="Codex"\]\) \.tool-head > \.tool-state \{([^}]*)\}/.exec(ROW_LOOK);
+  const state = /body\[data-look="panel"\] \.tool-head > \.tool-state \{([^}]*)\}/.exec(ROW_LOOK);
   assert.ok(state && /font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 12 \/ 13\);/.test(state[1]) && /font-variant-numeric: tabular-nums;/.test(state[1])
     && /color: var\(--cc-quiet, var\(--at-ink-quiet\)\);/.test(state[1]), 'the state words: the secondary size, figures of one width, the quiet ink');
 });

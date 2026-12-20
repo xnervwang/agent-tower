@@ -70,8 +70,9 @@
  *   visibleModels  (list, current) => src/host/models.js visibleModels
  *   connectProvider   opens OpenCode's sign-in for a model provider; the model list offers it (reloadModels() lists
  *              the models again afterwards)
- *   composer   () => { ctrlEnter, ctrlJ, attachFile, attachSelection }, the settings of the message box; settingsChanged()
- *              sends them again
+ *   composer   () => { ctrlEnter, ctrlJ, attachFile, attachSelection, replyStreaming }, the settings of the message box,
+ *              and how a reply being written is drawn: 'paragraphs' (by default), 'lines' or 'asItArrives';
+ *              settingsChanged() sends them again
  *   permissionMode   { get(), set(on), onDidChange(fn), bypassed() }: whether this conversation's edits are allowed
  *              without asking (src/host/auto-edit.js), which the mode pill sets, and whether OpenCode runs without
  *              this extension's permission rules, so that the pill offers Bypass permissions instead
@@ -190,6 +191,7 @@ const KNOWN_COMMANDS = 300;
 const FOLDER_TYPE = 'application/x-directory';
 const crypto = require('crypto');
 const vm = require('./view-model');
+const engineRegistry = require('../../../src/engines/registry');
 const pageRebuild = require('./page-rebuild');
 const earlyKeys = require('./early-keys');
 const chatFonts = require('./chat-fonts');
@@ -220,11 +222,11 @@ const MAX_NOTE_WORDS = 2000;
 const MAX_IMPLEMENTED_PLAN = 200000;
 const { PERMISSION_DECISIONS } = require('../contracts');
 const { ROW_NUMBER } = require('../host/plan-bar');
-const noticeTime = require('../shared/notice-time');
+const noticeTime = require('../../../src/notice-time');
 /* What a click on a supervisor's name says when Agent Tower knows of no such conversation: on the words under a message
    it passed on, and on the plan bar's supervisor label. */
-const SUPERVISOR_UNKNOWN = "Agent Tower: the supervisor's conversation that sent this message is not among the conversations Agent Tower knows of.";
-const PLAN_BAR_SUPERVISOR_UNKNOWN = "Agent Tower: this conversation's supervisor is not among the conversations Agent Tower knows of.";
+const SUPERVISOR_UNKNOWN = "The supervisor's conversation that sent this message is not among the conversations Agent Tower knows of.";
+const PLAN_BAR_SUPERVISOR_UNKNOWN = "This conversation's supervisor is not among the conversations Agent Tower knows of.";
 const { createReview, changeAt } = require('./diff-review');
 const { createChangeBars } = require('./change-bars');
 const forkMarks = require('./fork-marks');
@@ -270,8 +272,10 @@ const HIGHLIGHT = ['..', 'node_modules', '@highlightjs', 'cdn-assets'];
    blocks stay code. */
 const MERMAID = ['..', 'node_modules', '@mermaid-js', 'tiny', 'dist'];
 const MAX_PATHS = 200;
-/* Agent names by engine id (src/engines/contract.js). */
-const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
+/* Each chat page by the engine whose page it is (src/engines/registry.js page): its agent's name, and the look the page
+   is drawn in (registry look), which the page's body carries as data-look for media/chat.css and media/chat.js (LOOK). */
+const ENGINE_PAGES = Object.freeze(Object.fromEntries(engineRegistry.PAGE_ENGINES.map((id) => [id, Object.freeze({ name: engineRegistry.labelOf(id), look: engineRegistry.byId(id).look })])));
+const AGENT_NAMES = Object.freeze(Object.fromEntries(Object.entries(ENGINE_PAGES).map(([id, p]) => [id, p.name])));
 /* The engines that tell the model the user's words when a request is denied with them, as the box for what to do
    instead on Claude Code's card does: Claude Code's can_use_tool answer carries a message, OpenCode's words go as the
    next message (DENY_NEXT_MESSAGE_ENGINES), and Codex's engine, whose answer is a decision word, sends them itself once
@@ -306,7 +310,7 @@ function packedMark(engine) {
   };
   return files.light === files.dark ? one(files.light, '') : one(files.light, 'mark-light') + one(files.dark, 'mark-dark');
 }
-const AGENT_MARKS = Object.freeze({ opencode: packedMark('opencode'), claude: packedMark('claude'), codex: packedMark('codex') });
+const AGENT_MARKS = Object.freeze(Object.fromEntries(engineRegistry.PAGE_ENGINES.map((id) => [id, packedMark(id)])));
 /* The wordmark of a Claude Code page's empty page: the Claude Code panel's own drawn wordmark (images/claude-code-wordmark.svg,
    see ThirdPartyNotices.txt), its letters in the ink of the text around it, read as the
    agent's name; the heading of its sign-in page is a copy of it (media/claude-signin.js). Other agents keep their mark
@@ -353,6 +357,33 @@ const FLUSH_MS = 16;
 const CHILD_FLUSH_MS = 200;
 /* A hidden tab's changes are posted at most this often. */
 const HIDDEN_FLUSH_MS = 1000;
+/* A picture of a queued message longer than this, as a data: URL, goes to the page once, in a `pictures` message, and
+   the head names it by a key in its place (ChatPanel pageHead): the head goes with every update, many times a second
+   while a turn runs, and a pasted screenshot is hundreds of kilobytes. */
+const PICTURE_INLINE = 4096;
+/* Head `h` with each such picture of its queued rows (held, queued, the items of Codex's queue) named by its key,
+   keyOf(attachment), as `picture`; a picture whose key is not in `sent` (a Set) yet is added to it, and to `fresh` by
+   its key. The head as it was where it names none. */
+function headPictures(h, keyOf, sent, fresh) {
+  if (!h || typeof h !== 'object') return h;
+  const long = (a) => !!a && typeof a.url === 'string' && a.url.length > PICTURE_INLINE && /^data:/i.test(a.url);
+  const named = (list) => Array.isArray(list) && list.some(long);
+  const put = (a) => {
+    if (!long(a)) return a;
+    const key = keyOf(a);
+    if (!sent.has(key)) { sent.add(key); fresh[key] = a.url; }
+    const out = { ...a, picture: key };
+    delete out.url;
+    return out;
+  };
+  const rows = (list) => (Array.isArray(list) && list.some((r) => r && named(r.attachments)) ? list.map((r) => (r && named(r.attachments) ? { ...r, attachments: r.attachments.map(put) } : r)) : list);
+  const held = rows(h.held);
+  const queued = rows(h.queued);
+  const items = h.agentQueue ? rows(h.agentQueue.items) : null;
+  if (held === h.held && queued === h.queued && (!h.agentQueue || items === h.agentQueue.items)) return h;
+  return { ...h, held, queued, ...(h.agentQueue ? { agentQueue: { ...h.agentQueue, items } } : {}) };
+}
+
 const ownId = require('../host/source-id');
 const codexPolicy = require('../host/codex-policy');
 const { createModePicks } = require('../host/claude-mode-picks');
@@ -710,6 +741,11 @@ async function focusGroupOf(vscode, right) {
 
 /* The line under the mark of an empty page: a Claude Code or OpenCode page has the Claude Code panel's words, a Codex
    page a line of the same kind naming Codex. */
+/* The words of caps message `caps`'s fields that are on, in their order, as the page's body carries them (data-caps). */
+function capsWordsOf(caps) {
+  return Object.keys(caps || {}).filter((k) => caps[k] === true).join(' ');
+}
+
 function welcomeWords(engine, agent) {
   return engine === 'codex' ? `Ask ${agent} about this project, or tell it what to change.` : 'What to do first? Ask about this codebase or we can start writing code.';
 }
@@ -1072,7 +1108,7 @@ class ChatPanel {
     this.sentMarks = [];
 
     let state = Array.isArray(opts.history) ? vm.fromRecords(opts.history, { modelInfo: opts.modelInfo }) : vm.initialState();
-    state = vm.reduce(state, { type: 'ui.agent', engine: this.conversation.engine || 'opencode' });
+    state = vm.reduce(state, { type: 'ui.agent', engine: engineRegistry.pageOf(this.conversation.engine) });
     if (opts.model) state = vm.reduce(state, { type: 'ui.model', model: opts.model });
     this.state = state;
     /* The events the view was built from, kept while it has earlier turns to load (keepEvent); null otherwise. A view
@@ -1184,8 +1220,14 @@ class ChatPanel {
     const files = pageFiles.tags({ uri: fileUri, has, attrs: { library, sketch }, withBundle: this.pageBundled === true });
     const src = webview.cspSource;
     const nonce = crypto.randomBytes(16).toString('base64');
-    const engine = this.conversation && AGENT_NAMES[this.conversation.engine] ? this.conversation.engine : 'opencode';
+    /* The agent whose page this is (src/engines/registry.js page). A conversation whose engine the registry does not know
+       is drawn on the default engine's page: the page has to be some agent's, and what it looks like is the page's own. */
+    const engine = engineRegistry.pageOf(this.conversation && this.conversation.engine) || engineRegistry.defaultEngine().page;
     const agent = AGENT_NAMES[engine];
+    /* The words of the abilities the page's first caps message turns on (capsOf), on its body as data-caps, which the
+       page writes again on each caps message (media/chat.js noteCaps). */
+    let capWords = '';
+    try { capWords = this.conversation ? capsWordsOf(this.capsOf()) : ''; } catch (_) { capWords = ''; }
     /* The conversation's folder and, when it goes through a symbolic link, its real path: programs print either. */
     const cwd = (this.conversation && this.conversation.cwd) || '';
     let real = '';
@@ -1288,7 +1330,7 @@ ${pageRebuild.watchScript(nonce, earlyKeys.inline() + chatFonts.inline())}
 ${files.styles}
 ${chatFonts.style(chatFonts.read(this.vscode))}
 </head>
-<body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}" data-opening="${opening}"${this.givenViews ? ` data-views="${attr(JSON.stringify(this.givenViews))}"` : ''}${cxWhere ? ` data-cx-where="${attr(JSON.stringify(cxWhere))}"` : ''}>
+<body data-agent="${agent}" data-look="${ENGINE_PAGES[engine].look}" data-caps="${attr(capWords)}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}" data-opening="${opening}"${this.givenViews ? ` data-views="${attr(JSON.stringify(this.givenViews))}"` : ''}${cxWhere ? ` data-cx-where="${attr(JSON.stringify(cxWhere))}"` : ''}>
 ${openingSplash.markup({ engine, title: splashTitle, pageLate: true })}${wholePage ? `<div id="cxOpening" aria-hidden="true">${AGENT_MARKS.codex}</div>` : ''}${pageHead}<div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
@@ -1741,8 +1783,32 @@ ${files.scripts}
        both at once: as a turn ends, the head stops counting the commands the turn ran, and the map lists those it left
        running. Sent one after the other, the page drew a frame between them that had neither. */
     const map = this.mapToSend();
-    this.post({ type: 'update', items, head: vm.head(this.state), ...(map ? { agentMap: map } : {}) });
+    this.post({ type: 'update', items, head: this.pageHead(vm.head(this.state)), ...(map ? { agentMap: map } : {}) });
     this.postHeldMarks();
+  }
+
+  /* Head `h` as it goes to the page (headPictures), the pictures it names that the page has not been sent posted before
+     it. A picture's key is its attachment's, which head() gives as the same object from one update to the next. */
+  pageHead(h) {
+    if (!this.pictureKeys) this.pictureKeys = { of: new WeakMap(), seq: 0 };
+    if (!this.picturesSent) this.picturesSent = new Set();
+    const keys = this.pictureKeys;
+    const fresh = {};
+    const out = headPictures(h, (a) => {
+      let k = keys.of.get(a);
+      if (!k) { k = `p${++keys.seq}`; keys.of.set(a, k); }
+      return k;
+    }, this.picturesSent, fresh);
+    if (Object.keys(fresh).length) this.post({ type: 'pictures', pictures: fresh });
+    return out;
+  }
+
+  /* The view as a reset gives it to the page (vm.toView), its head as pageHead gives it; a page made again has none of
+     the pictures sent before. */
+  pageView() {
+    this.picturesSent = new Set();
+    const view = vm.toView(this.state);
+    return { ...view, head: this.pageHead(view.head) };
   }
 
   /* The page's bookmarks named by the records their replies follow (fork-marks.js named), for a copy to take. */
@@ -2159,7 +2225,7 @@ ${files.scripts}
     this.postMap();
     this.postPeerOrder();
     this.postConversations();
-    this.post({ type: 'reset', ...vm.toView(this.state), ...(shift > 0 ? { shift } : {}) });
+    this.post({ type: 'reset', ...this.pageView(), ...(shift > 0 ? { shift } : {}) });
     this.postSound();
     this.postOptions();
     this.postCommands();
@@ -2187,7 +2253,7 @@ ${files.scripts}
     const threshold = Math.max(0, Math.min(100, Number(c.contextThreshold) || 0));
     /* With the timing of the keys typed into the box (media/key-times.js). */
     this.post({ type: 'composer', ctrlEnter: c.ctrlEnter === true, ctrlJ: c.ctrlJ !== false, escapeStops: c.escapeStops !== false, contextThreshold: threshold, attachFile: c.attachFile !== false, attachSelection: c.attachSelection !== false,
-      typingDelay: c.typingDelay !== false, typingDelayLogAbove: keyTiming.thresholdOf(c.typingDelayLogAbove), hideOnboarding: c.hideOnboarding === true, ...(this.takesQueue() ? { followUp: this.followUpMode() } : {}) });
+      typingDelay: c.typingDelay !== false, typingDelayLogAbove: keyTiming.thresholdOf(c.typingDelayLogAbove), replyStreaming: ['lines', 'asItArrives'].includes(c.replyStreaming) ? c.replyStreaming : 'paragraphs', hideOnboarding: c.hideOnboarding === true, ...(this.takesQueue() ? { followUp: this.followUpMode() } : {}) });
   }
 
   /* Called when a message box setting changes: sends the page the new settings and selection. */
@@ -2494,7 +2560,7 @@ ${files.scripts}
   /* The commands the store keeps for this conversation's agent in its folder on its channel, [] for none. */
   knownCommands() {
     let list = [];
-    try { list = this.commandsStore ? this.commandsStore.get(this.conversation.engine || 'opencode', this.commandsPlace()) : []; } catch (_) { list = []; }
+    try { list = this.commandsStore && this.conversation.engine ? this.commandsStore.get(this.conversation.engine, this.commandsPlace()) : []; } catch (_) { list = []; }
     return (Array.isArray(list) ? list : []).filter((c) => c && typeof c.name === 'string' && c.name).slice(0, KNOWN_COMMANDS)
       .map((c) => ({ name: c.name, description: String(c.description || '') }));
   }
@@ -2509,7 +2575,7 @@ ${files.scripts}
   /* The agent's slash commands are now `list`: kept for its folder on its channel, and given to the page. */
   takeCommands(list) {
     this.commands = Array.isArray(list) ? list : [];
-    if (this.commands.length && this.commandsStore) { try { this.commandsStore.set(this.conversation.engine || 'opencode', this.commands.slice(0, KNOWN_COMMANDS), this.commandsPlace()); } catch (_) { /* not kept */ } }
+    if (this.commands.length && this.commandsStore && this.conversation.engine) { try { this.commandsStore.set(this.conversation.engine, this.commands.slice(0, KNOWN_COMMANDS), this.commandsPlace()); } catch (_) { /* not kept */ } }
     if (this.ready) this.postCommands();
   }
 
@@ -2541,8 +2607,15 @@ ${files.scripts}
   }
 
   postCaps() {
+    this.post({ type: 'caps', ...this.capsOf() });
+    this.postIdeContext();
+  }
+
+  /* What the page can offer for the conversation: the caps message's fields (media/chat.js caps), whose words of those
+     that are on the page's body also carries (html, data-caps). */
+  capsOf() {
     const a = this.read('attachments', {});
-    this.post({ type: 'caps', images: a.images === true, files: a.files === true && !!this.findFiles, selection: a.selection === true && !!this.selection,
+    return { images: a.images === true, files: a.files === true && !!this.findFiles, selection: a.selection === true && !!this.selection,
       pdf: a.pdf === true, text: a.text === true, anyFile: a.anyFile === true,
       rewind: !!this.rewind, info: !!this.info, replyImages: this.drawsImages(), connect: !!this.connectProvider, forkFrom: !!this.forkFrom,
       rewindModes: this.rewind ? this.rewindModes.slice() : [],
@@ -2557,8 +2630,7 @@ ${files.scripts}
       sideQuestion: typeof this.conversation.sideQuestion === 'function',
       sendBlock: sendBlocked.blockOf(this.conversation),
       /* The system this extension host runs on, which stops the agent map's work: the page words a worker's Stop by it. */
-      hostOs: process.platform });
-    this.postIdeContext();
+      hostOs: process.platform };
   }
 
   /* What a rewind of the conversation can take back (contract.js rewindModes), for the page's offers. */
@@ -2711,7 +2783,7 @@ ${files.scripts}
     let got = null;
     try { got = this.links.current(); } catch (_) { got = null; }
     const id = typeof this.conversation.id === 'string' ? this.conversation.id : '';
-    const engine = this.conversation.engine || 'opencode';
+    const engine = this.conversation.engine;
     let sourceId = '';
     try { sourceId = engine === 'opencode' ? '' : require('../../../src/agent-host/module-api').sourceIdOf(engine); } catch (_) { sourceId = ''; }
     this.post({ type: 'conversations', rev: got && Number(got.rev) || 0, list: got && Array.isArray(got.list) ? got.list : [],
@@ -3057,6 +3129,14 @@ ${files.scripts}
         if (line) this.logLine(line);
         break;
       }
+      /* A click that opened or folded a fold of Focus view's (media/focus-folds.js toggled), which the Claude Code panel
+         records as focus_fold_toggled: written to the log with its counts. */
+      case 'focusFoldToggled': {
+        const n = (v) => (Number.isInteger(v) && v >= 0 ? v : 0);
+        const id = this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '';
+        this.logLine(`focus_fold_toggled${id ? ` of ${id}` : ''}: expanded=${msg.expanded === true} tool_call_count=${n(msg.tool_call_count)} hidden_step_count=${n(msg.hidden_step_count)} error_count=${n(msg.error_count)}`);
+        break;
+      }
       case 'fullAccessAnswer': {
         const done = typeof msg.id === 'string' && msg.id.startsWith('f') ? this.prefills.get(msg.id) : null;
         if (done) done(msg.ok === true);
@@ -3229,7 +3309,9 @@ ${files.scripts}
         /* A Claude Code request waiting with no turn running leaves a message to go at once (view-model.js runs()). */
         const queued = vm.runs(this.state);
         if (queued) {
-          this.dispatch({ type: 'ui.queued', text, images: (extra.images || []).length, documents: (extra.documents || []).length, selections: Array.isArray(msg.selections) ? msg.selections.length : 0 });
+          /* Its row names what went with it until the agent gives it back, as the message it becomes shows it. */
+          this.dispatch({ type: 'ui.queued', text, images: (extra.images || []).length, documents: (extra.documents || []).length, selections: Array.isArray(msg.selections) ? msg.selections.length : 0,
+            attachments: vm.sentAttachments(extra) });
         } else {
           /* In the conversation at once (view-model ui.sending), until the agent gives it back. */
           this.dispatch({ type: 'ui.sending', text });

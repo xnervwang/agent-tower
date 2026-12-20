@@ -1,0 +1,19 @@
+{
+  "id": "opencode-items",
+  "what": "How an OpenCode page draws each kind of item of a conversation, live and opened again: a picture sent with a message is its thumbnail card, a selection its file and lines, a slash command the page knows starts with its name in the command font and one it does not know does not, words a plugin gave the model alone draw nothing, what OpenCode gives back for a /review is a plain message and for a /compact only its compaction's line; a failed turn ends with its error row, a call still running when the turn is stopped says Stopped and the turn ends with Interrupted, a command left in the background keeps its ring, updates the engine does not map draw nothing; a call of a tool the page has no row of its own for (list, webfetch, websearch, skill, todoread, an MCP tool, a tool it never heard of) is a row of the tool's name and what its input is about, opening to its input and output, a long output opening in an editor; a finished call counts no lines, a result whose call never came is a row named tool, a command that printed nothing says No output, a failed edit or write says Failed with its error over its change, a search names its pattern in the editor's font; a subagent's call runs on past its parent's turn, a subagent of more than 60 steps says older steps are not shown and one no call started is a card of its own; a request to read outside the folder or to use another tool asks Allow <tool>?, one the turn ended before an answer says so or leaves its call Stopped, a cancelled question says Dismissed; a message no OpenCode took goes back into the message box with its unlabelled error, a turn the extension ended says so unlabelled, an error with no turn is a plain notice; a quiet reply hides with its calls and figures, as do the figures of a turn that only compacted, a compaction that failed or was cancelled says so; a model picked from the list draws no line, and the figures name a Bedrock model without its region or claude-, its whole id in their hover (held by chat/test/opencode/mapper.test.js, chat/test/opencode/chat-features.test.js and chat/test/opencode/history-times.test.js for OpenCode's own history)",
+  "steps": [
+    "opencode-items"
+  ],
+  "looks": [
+    "oi01-your-messages",
+    "oi02-call-rows",
+    "oi03-other-request",
+    "oi04-not-sent"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newConversation",
+    "agentTower.chat.openConversation"
+  ],
+  "views": []
+}

@@ -13,9 +13,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
+const PAGE = chatText.style();
 const LINE = fs.readFileSync(path.join(MEDIA, 'claude-trust-line.css'), 'utf8');
 
 /* Every rule of a sheet as [selector, declarations], comments left out. */
@@ -54,6 +55,6 @@ test('a button in the box with the keyboard focus takes the edge back to the edg
   assert.equal(value(box, 'border-color'), rest, "the box's edge is its edge at rest");
   assert.equal(value(box, 'outline-color'), rest, 'and so is its ring in a high contrast theme');
   const line = only(LINE, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast) #dock:has(> #composer:focus-within button:focus-visible) > .trust-line');
-  const lineRest = value(only(LINE, 'body:not([data-agent="Codex"]) #dock > .trust-line'), 'border').replace(/^1px solid /, '');
+  const lineRest = value(only(LINE, 'body[data-look="panel"] #dock > .trust-line'), 'border').replace(/^1px solid /, '');
   assert.equal(value(line, 'border-color'), lineRest, "the line's edge is its edge at rest too");
 });

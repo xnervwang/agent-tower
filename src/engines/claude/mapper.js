@@ -13,7 +13,10 @@
  * input only the assistant message has. Each text, reasoning and toolCall event carries `at`, when it came, and
  * `replyId`, the model's reply it is part of: the message.id of the model call, which message_start names for the
  * deltas that follow it in the same thread and each assistant message of that call repeats, as Claude Code's panel
- * tells one reply from the next.
+ * tells one reply from the next. A text block of the main thread's whose words streamed ends with a `textEnd` of its
+ * reply at its content_block_stop, as Claude Code's panel draws the block whole then: the tool call that follows comes
+ * only once its whole input has streamed, and the page need not hold the reply's last paragraph back until then. A
+ * subagent's text block and a text that came whole give none.
  *
  * A subagent's messages carry the id of the tool call that started it in parent_tool_use_id; they become `subagent`
  * events of that call, titled by the call's description. A subagent the program runs in the background answers its
@@ -71,7 +74,8 @@
  * not when its first content comes, so that its length is the program's.
  *
  * Each thinking block is a reasoning event, one of a signature and no words (as Amazon Bedrock gives them) too, whose
- * event has no words. How long the model thought, where the program says (thoughtOf()), is its `durationMs`: on the
+ * event has no words. One the model wrote as narration, its words to the user between its steps, which the block's
+ * signature says (thoughtMarkOf()), is marked `narration`. How long the model thought, where the program says (thoughtOf()), is its `durationMs`: on the
  * event of a block that came whole, and for a block whose words streamed, on a reasoning event without words after
  * them. A redacted thinking block is none, as Claude Code's panel shows none. The reply the program makes up for a
  * model call that failed (failedCall(), an API error message) is held back: a turn that ends in an error has its words
@@ -946,6 +950,53 @@ function thoughtOf(ms, content) {
   return Array.isArray(content) && content.length === 1 && Number.isSafeInteger(ms) && ms > 0 ? { durationMs: ms } : {};
 }
 
+/* The last field `want` of the protobuf message `buf` that holds bytes, or null when there is none or `buf` does not
+   read as such a message. */
+function protoBytes(buf, want) {
+  let at = 0;
+  let found = null;
+  const varint = () => {
+    let v = 0;
+    for (let mul = 1; at < buf.length && mul <= 2 ** 63; mul *= 128) {
+      const c = buf[at++];
+      v += (c & 0x7f) * mul;
+      if (!(c & 0x80)) return v;
+    }
+    return null;
+  };
+  while (at < buf.length) {
+    const key = varint();
+    if (key === null) return null;
+    const type = key % 8, field = Math.floor(key / 8);
+    if (type === 0) { if (varint() === null) return null; }
+    else if (type === 1) at += 8;
+    else if (type === 5) at += 4;
+    else if (type === 2) {
+      const len = varint();
+      if (len === null || len > buf.length - at) return null;
+      if (field === want) found = buf.subarray(at, at + len);
+      at += len;
+    } else return null;
+    if (at > buf.length) return null;
+  }
+  return found;
+}
+
+/*
+ * { narration: true } for thinking block `b` that the model wrote as narration, its words to the user between its
+ * steps, as Claude Code's panel tells one from the block's signature: base64 of a protobuf message whose field 2 holds
+ * a message whose field 1 holds one whose field 8 is the mark, "narration" (the others say "thinking"; Amazon Bedrock's
+ * signatures read the same). {} for any other block, one without words too, and for a signature that does not read so.
+ */
+const NARRATION_MARK = 'narration';
+function thoughtMarkOf(b) {
+  if (!b || typeof b.thinking !== 'string' || !b.thinking.trim() || typeof b.signature !== 'string' || !b.signature) return {};
+  const outer = protoBytes(Buffer.from(b.signature, 'base64'), 2);
+  const inner = outer && protoBytes(outer, 1);
+  const mark = inner && protoBytes(inner, 8);
+  return mark && mark.toString('utf8') === NARRATION_MARK ? { narration: true } : {};
+}
+
 /*
  * { besideWords: true } for a tool call in a message whose `content` also holds words of the model's (a text that is
  * not empty nor the program's "(no content)"), else {}. Claude Code's panel draws each message the program sends as one
@@ -1317,6 +1368,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
      reply saying so arrives; the Claude Code panel draws that reply as a reply, not as a line. */
   let refusedCompaction = '';
   const streamed = new Set();
+  /* The main thread's text block whose words are streaming, as `<message>#<index>` ('' for none): its
+     content_block_stop gives the reply's textEnd. */
+  let textBlock = '';
   /* The model call each thread streams, by its parent ('' for the main thread): the message.id its message_start
      named, which its deltas belong to. */
   const streamReplies = new Map();
@@ -1568,7 +1622,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     if (ev.type === 'message_start' && ev.message && typeof ev.message.model === 'string' && !msg.parent_tool_use_id && !state.model) state.model = ev.message.model;
     if (ev.type === 'message_start' && ev.message && typeof ev.message.model === 'string' && ev.message.model && !msg.parent_tool_use_id) callModel = ev.message.model;
     if (ev.type === 'message_start' && ev.message && ev.message.usage && !msg.parent_tool_use_id) started.set(key, ev.message.usage);
-    if (ev.type === 'message_start' && !msg.parent_tool_use_id) { unhide(out); streams = true; nextCall(out, key); }
+    if (ev.type === 'message_start' && !msg.parent_tool_use_id) { unhide(out); streams = true; textBlock = ''; nextCall(out, key); }
     if (ev.type === 'message_start') {
       const thread = msg.parent_tool_use_id || '';
       const id = ev.message && typeof ev.message.id === 'string' ? ev.message.id : '';
@@ -1589,13 +1643,21 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     const inHidden = !!hidden && !msg.parent_tool_use_id && hidden.key === key && hidden.index === ev.index;
     if (ev.type === 'content_block_delta' && ev.delta) {
       const d = ev.delta;
-      if (d.type === 'text_delta' && d.text) { beginFor(msg, out, at); streamed.add(key); out.push(wrap(msg, { type: 'text', delta: textOf(msg, key, String(d.text)), at, ...streamReplyOf(msg) })); }
+      if (d.type === 'text_delta' && d.text) {
+        beginFor(msg, out, at); streamed.add(key); out.push(wrap(msg, { type: 'text', delta: textOf(msg, key, String(d.text)), at, ...streamReplyOf(msg) }));
+        if (!msg.parent_tool_use_id) textBlock = `${key}#${ev.index}`;
+      }
       else if (d.type === 'thinking_delta' && d.thinking) {
         if (inHidden) unhide(out);
         beginFor(msg, out, at); streamed.add(key); out.push(wrap(msg, { type: 'reasoning', delta: String(d.thinking), at, ...streamReplyOf(msg) }));
       } else if (d.type === 'thinking_delta' && inHidden && !counted && typeof d.estimated_tokens === 'number') estimateIs(out, hidden.estimate + Math.max(0, d.estimated_tokens));
     }
     if (ev.type === 'content_block_stop' && inHidden) unhide(out);
+    /* The main thread's text block that streamed words is whole: Claude Code's panel draws it all now. */
+    if (ev.type === 'content_block_stop' && !msg.parent_tool_use_id && textBlock && textBlock === `${key}#${ev.index}`) {
+      textBlock = '';
+      out.push({ type: 'textEnd', ...streamReplyOf(msg) });
+    }
     if (ev.type === 'message_delta' && ev.usage && !msg.parent_tool_use_id) {
       const u = usageOf(mergedUsage(key, ev.usage));
       out.push({ type: 'usage', ...u, ...(state.contextWindow ? { contextWindow: state.contextWindow } : {}), ...(callModel ? { model: callModel } : {}) });
@@ -1640,11 +1702,13 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         if (!msg.parent_tool_use_id && failedCall(msg)) { letGo(out); failure = { ev, text: String(b.text) }; } else out.push(ev);
       } else if (b.type === 'thinking') {
         /* A block of a signature and no words (Amazon Bedrock's) is a reasoning event without words; one whose words
-           streamed has had them, and gets here how long the model thought when the program says. */
+           streamed has had them, and gets here how long the model thought when the program says, and whether it is a
+           narration (thoughtMarkOf), which the block's signature says once the block is whole. */
         const words = typeof b.thinking === 'string' ? b.thinking : '';
         const took = thoughtOf(msg.thinking_duration_ms, m.content);
+        const mark = thoughtMarkOf(b);
         const delta = words && !streamed.has(key) ? words : '';
-        if (delta || !words || took.durationMs) { beginFor(msg, out, at); out.push(wrap(msg, { type: 'reasoning', delta, at, ...took, ...reply })); }
+        if (delta || !words || took.durationMs || mark.narration) { beginFor(msg, out, at); out.push(wrap(msg, { type: 'reasoning', delta, at, ...took, ...mark, ...reply })); }
       } else if (b.type === 'tool_use') {
         beginFor(msg, out, at);
         lastText.delete(msg.parent_tool_use_id || '');
@@ -2279,5 +2343,5 @@ function commandsOf(list) {
 
 module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, offersAllowSession, grantOffer, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, peerSession,
   resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, selectionSaid, fetchedOf, requestOf, questionOf, heldMessageOf, heldLineOf,
-  thoughtOf, besideWordsOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, forClaudePartsOf, inBlocksOf, resultMetaOf, transcriptResultMeta, fileRefusalOf, failureOf, refusedByOf, retryReason,
+  thoughtOf, thoughtMarkOf, besideWordsOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, forClaudePartsOf, inBlocksOf, resultMetaOf, transcriptResultMeta, fileRefusalOf, failureOf, refusedByOf, retryReason,
   rowEndOf, unansweredEntry, ranOutcome };

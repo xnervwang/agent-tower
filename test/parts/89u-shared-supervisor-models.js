@@ -28,7 +28,9 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
   for (const f of fs.readdirSync(path.join(shared, 'hooks'))) fs.copyFileSync(path.join(shared, 'hooks', f), path.join(hooks, f));
   for (const f of fs.readdirSync(path.join(shared, 'claude')).filter((x) => x.endsWith('.py'))) fs.copyFileSync(path.join(shared, 'claude', f), path.join(hooks, f));
   const config = tmp('models-config');
-  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: config };
+  /* A shared folder of its own: OpenCode's id in use is read from source-ids.json there (source_ids.py), and another
+     part run before this one in the same process may have left one naming "opencode" in the run's shared folder. */
+  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CLAUDE_CONFIG_DIR: config, AGENT_WORK_PLAN_HOME: tmp('models-shared') };
   const py = (body, args = [], more = {}) => {
     const r = cp.spawnSync(python, ['-B', '-c', `import json, sys\nsys.path.insert(0, ${JSON.stringify(hooks)})\n${body}`, ...args],
       { encoding: 'utf8', env: { ...env, ...more }, timeout: 120000 });

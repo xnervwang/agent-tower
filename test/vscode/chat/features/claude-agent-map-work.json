@@ -1,0 +1,20 @@
+{
+  "id": "claude-agent-map-work",
+  "what": "A Claude Code conversation's Agent map: /tasks with nothing in the background opens it on this conversation's Main agent card alone; with a command left running in the background and a claude --bg session, /tasks picked with the mouse opens it and keeps it open, listing the command under Background tasks and the session under claude --bg sessions; a click on the command shows its details with its command line and an Output that follows its file, and a click on the session's card shows what it does, its task, the commands that reach it and, once it ends, its result",
+  "steps": [
+    "t7-bg-map"
+  ],
+  "looks": [
+    "t7-bg-map-01-solo",
+    "t7-bg-map-02-list",
+    "t7-bg-map-03-task",
+    "t7-bg-map-04-session"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

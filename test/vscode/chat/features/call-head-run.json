@@ -1,0 +1,17 @@
+{
+  "id": "call-head-run",
+  "what": "The head of a call's row on a Claude Code page as one run of text, in Dark 2026: a Grep row 200px wide wraps its pattern and folder from under the tool's name over the row's width, nothing cut, and its count sits beside or below them without covering any words; in a Read row, the range wraps between words; an Edit's long file name stays whole, not pressed into a narrow column, Declined over none of it; a row wide enough is one line with a space and 3px between the name and the words and the state after them; a declined MCP call's row 210px wide keeps its words across the row, with Declined and Request side by side, clear of the words and without forcing them into a narrow column",
+  "steps": [
+    "call-head-run"
+  ],
+  "looks": [
+    "call-head-run-01-dark"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

@@ -1,0 +1,21 @@
+{
+  "id": "claude-diff-focus",
+  "what": "A Claude Code request's diff that opens by itself leaves the focus where it was, as the Claude Code panel opens it: from a conversation in its tab, the diff beside it in another group makes that group the active one, its title bar having Accept Proposed Changes and Reject Proposed Changes, with the focus left in the message box the message was sent from; from a conversation in the secondary side bar, an Edit's and then a Write's diff open in the active editor group the same way; in each, a letter typed while the card waits goes into the message box, and 3 typed in the empty box answers No",
+  "steps": [
+    "cards-file",
+    "cards-queue"
+  ],
+  "looks": [
+    "cards-file-01-write",
+    "cards-file-10-side-bar-edit",
+    "cards-queue-01-head-only"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels",
+    "agentTower.chat.engine"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

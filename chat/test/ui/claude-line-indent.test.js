@@ -19,7 +19,7 @@ const L = require('../../media/claude-line-cut.js');
 const F = require('../../media/claude-diff-fold.js');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const ROW = 'body:not([data-agent="Codex"]) .tool-diff.cc-row';
+const ROW = 'body[data-look="panel"] .tool-diff.cc-row';
 const FONT = 13 * 0.85;
 
 const sp = (n) => ' '.repeat(n);

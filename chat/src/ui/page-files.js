@@ -46,16 +46,38 @@ const OWN = new Set(['media', 'rows']);
 const STYLES = Object.freeze([
   /* VS Code's icon font, before the page's own style. */
   ['codicons', 'codicon.css'],
+  /* Each agent's colours, the one sheet that writes them, before every sheet that takes them from its variables. */
+  ['media', 'palette.css'],
   ['media', 'chat.css'],
+  /* The panel look's own rules from chat.css (a Claude Code page, an OpenCode page, the plan's tab), right after it,
+     where they keep their place before every other sheet. */
+  ['media', 'claude-chat.css'],
+  /* An OpenCode page's own rules from chat.css, right after chat.css and the panel look's, where they keep their place
+     before every other sheet and after the panel look's. */
+  ['media', 'opencode-chat.css'],
+  /* A Codex page's own rules from chat.css, after it and the sheets cut from it, where they keep their place before
+     every other sheet. */
+  ['media', 'codex-chat.css'],
+  /* A Codex page's green, the tokens chat.css's rules for a Codex page point the theme's colours at, right after
+     chat.css and the sheets cut from it: on a Codex page in a light or a high contrast theme they replace the accent
+     chat.css gives the page. The sidebar's home page embeds it whole (chat/src/host/chat-sidebar.js HOME_STYLES). */
+  ['media', 'codex-accent.css'],
   ['rows', 'session-row.css'],
   ['media', 'history-list.css'],
   ['media', 'claude-find.css'],
   ['media', 'codex-timeline.css'],
+  /* Codex's Share feedback dialog, and its Full access dialog in the same box, right before codex-composer.css, whose
+     Chat memories box is built over the dialog's box with rules that come after the dialog's. The sidebar's home page
+     embeds it whole (chat/src/host/chat-sidebar.js HOME_STYLES). */
+  ['media', 'codex-feedback-dialog.css'],
   ['media', 'codex-composer.css'],
   ['media', 'codex-mcp-reauth.css'],
   ['media', 'codex-ask.css'],
   ['media', 'codex-messages.css'],
   ['media', 'codex-chrome.css'],
+  /* Codex's model popup, right after codex-chrome.css, which it was part of; the sidebar's home page embeds it whole
+     (chat/src/host/chat-sidebar.js HOME_STYLES), and a conversation's page has the speed control's rules from it. */
+  ['media', 'codex-model-popup.css'],
   ['media', 'claude-extras.css'],
   /* The sign-in command's box, the usage warning and the fallback model's band of a Claude Code page
      (media/claude-banners.js). */
@@ -423,6 +445,9 @@ const STYLES = Object.freeze([
   /* Focus view's rows of the subagents that run on a Claude Code page (claude-focus-agents.js), after chat.css, whose
      rules for a row of the log and for Focus view's rows they add to, and claude-look.css, whose inks they use. */
   ['media', 'claude-focus-agents.css'],
+  /* Focus view's fold rows with their one time line (focus-folds.js), after chat.css, whose rules for a row's time line
+     and for Focus view's rows they add to. */
+  ['media', 'focus-folds.css'],
   /* The steps a subagent takes, drawn under the row of the call that started it on a Claude Code page, after
      claude-running-rows.css, whose row it adds to, and claude-look.css, whose inks it uses. */
   ['media', 'claude-agent-steps.css'],
@@ -501,6 +526,9 @@ const SCRIPTS = Object.freeze([
   /* The marks drawn in lines, before the files that take them as they start: claude-extras.js, claude-slash-dialog.js,
      claude-chrome.js, claude-export.js and context-usage.js. */
   ['media', 'claude-signs.js'],
+  /* The list of your messages that /rewind opens (window.RewindList), after claude-signs.js, whose cross its dialog
+     draws, and before claude-extras.js, so that it can take the list as it starts. */
+  ['media', 'rewind-list.js'],
   ['media', 'claude-extras.js'],
   /* What a Claude Code page shows over its message box of the sign-in command, the usage windows and a fallback model,
      after claude-extras.js, whose resetText it reads. */
@@ -572,6 +600,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'retry-note.js'],
   ['media', 'view-state.js'],
   ['media', 'focus-view.js'],
+  /* Focus view's folds of a turn's thinking with its calls (window.FocusFolds), after focus-view.js, whose words it
+     uses, and before chat.js. */
+  ['media', 'focus-folds.js'],
   /* The one-line summary that a message not in the user's own words folds to (window.LineMsg), before chat.js. */
   ['media', 'line-msg.js'],
   /* What Up goes through on a Claude Code or OpenCode page after the conversation's own messages, which chat.js reads as
@@ -754,8 +785,15 @@ const SCRIPTS = Object.freeze([
   ['media', 'plan-bar.js'],
   ['media', 'agent-own.js'],
   ['media', 'codex-turn.js'],
+  /* What chat.js does on a page in Codex's look that no other page does (window.CodexChat): its pure functions, and the
+     hooks chat.js makes from it on such a page. Before chat.js, which makes them. */
+  ['media', 'codex-chat.js'],
   ['media', 'asks.js'],
   ['media', 'plan-notes.js'],
+  /* What chat.js does on a page of the panel look (a Claude Code or an OpenCode page) and on a Claude Code page alone,
+     which chat.js makes as window.ClaudeChat and the logic module of chat.js reads claudeImageFile from: right before
+     chat.js. */
+  ['media', 'claude-chat.js'],
   ['media', 'chat.js'],
   ['rows', 'session-row.js'],
   ['media', 'history-list.js'],
@@ -763,6 +801,24 @@ const SCRIPTS = Object.freeze([
   ['media', 'pick-room.js'],
   ['media', 'working-room.js'],
 ].map(Object.freeze));
+
+/*
+ * What chat.css and chat.js hold is cut into style sheets and scripts of their own, each listed in STYLES or SCRIPTS at
+ * its place: the parts every page shares are named chat-<part>.css and chat-<part>.js, and one page's parts after the
+ * page, claude-chat.css, codex-chat.css and opencode-chat.css (or <page>-chat-<part>.css), the same for scripts. No
+ * other file of the page has such a name. chatParts('style') gives the entries of STYLES that hold what chat.css held,
+ * in the order the page loads them, and chatParts('script') those of SCRIPTS for chat.js. The plan's tab
+ * (src/host/plan-preview.js) loads the style sheets among them as a chat page does, and the checks read each kind as one
+ * text (test/ui/page-text.js).
+ */
+const PARTS = Object.freeze({
+  style: /^(?:chat|chat-[a-z0-9]+(?:-[a-z0-9]+)*|(?:claude|codex|opencode)-chat(?:-[a-z0-9]+)*)\.css$/,
+  script: /^(?:chat|chat-[a-z0-9]+(?:-[a-z0-9]+)*|(?:claude|codex|opencode)-chat(?:-[a-z0-9]+)*)\.js$/,
+});
+function chatParts(kind) {
+  if (!Object.prototype.hasOwnProperty.call(PARTS, kind)) throw new Error(`chatParts: no such kind ${kind}`);
+  return (kind === 'style' ? STYLES : SCRIPTS).filter((e) => e[0] === 'media' && PARTS[kind].test(e[1]));
+}
 
 /* The two files the package makes of them, in FOLDERS.bundle. */
 const BUNDLE = Object.freeze({ style: 'page.css', script: 'page.js' });
@@ -941,4 +997,5 @@ function place(chatDir, at) {
   return `${map.sources[from[0]].split('/').pop()}:${from[1] + 1}:${from[2] + 1}`;
 }
 
-module.exports = { FOLDERS, OWN, STYLES, SCRIPTS, BUNDLE, SKETCH, sketchFiles, bundled, roots, tags, inExtension, starts, placeIn, place };
+module.exports = { FOLDERS, OWN, STYLES, SCRIPTS, PARTS, chatParts, BUNDLE, SKETCH, sketchFiles, bundled, roots, tags, inExtension, starts, placeIn,
+  place };

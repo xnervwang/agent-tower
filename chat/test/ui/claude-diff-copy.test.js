@@ -17,9 +17,10 @@ const path = require('path');
 const DCP = require('../../media/claude-diff-copy.js');
 const WF = require('../../media/claude-whole-file.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const SRC = fs.readFileSync(path.join(MEDIA, 'claude-diff-copy.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(MEDIA, 'claude-diff-copy.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
@@ -67,7 +68,7 @@ test("other rows copy as their lines: not a Write's, a text cut short or empty, 
 });
 
 test("a selection takes the text after the change, and before it once begun on a removed line, as the panel's", () => {
-  const P = 'body:not([data-agent="Codex"]) :is(.tool-diff.cc-row, .perm-diff.cc-card)';
+  const P = 'body[data-look="panel"] :is(.tool-diff.cc-row, .perm-diff.cc-card)';
   assert.equal(rule([`${P} :is(.d-del, .diff-split > .diff-cell.d-ctx:first-child) > .diff-text`,
     `${P}[data-selects-before] :is(.d-add, .diff-split > .diff-cell.d-ctx:last-child) > .diff-text`]), '-webkit-user-select: none; user-select: none;');
   assert.equal(rule([`${P}[data-selects-before] :is(.d-del, .diff-split > .diff-cell.d-ctx:first-child) > .diff-text`]), '-webkit-user-select: text; user-select: text;');
@@ -80,8 +81,8 @@ test("a selection takes the text after the change, and before it once begun on a
 });
 
 test("a copy of a Write's whole box: its lines hidden for that copy, the text in their place till the next frame", () => {
-  assert.equal(rule(['body:not([data-agent="Codex"]) .tool-diff.cc-row[data-copied] > :is(.diff-rows, .diff-rest)']), 'visibility: hidden;');
-  assert.equal(rule(['body:not([data-agent="Codex"]) .tool-diff.cc-row > pre[data-copy]']), 'margin: 0; white-space: pre-wrap; animation: cc-copy-takes-no-room 1ms forwards;');
+  assert.equal(rule(['body[data-look="panel"] .tool-diff.cc-row[data-copied] > :is(.diff-rows, .diff-rest)']), 'visibility: hidden;');
+  assert.equal(rule(['body[data-look="panel"] .tool-diff.cc-row > pre[data-copy]']), 'margin: 0; white-space: pre-wrap; animation: cc-copy-takes-no-room 1ms forwards;');
   assert.match(CSS, /@keyframes cc-copy-takes-no-room \{\s*0%, 100% \{\s*position: absolute;\s*height: 1px;\s*overflow: hidden;\s*\}\s*\}/);
   assert.match(SRC, /if \(!text \|\| box\.hidden \|\| box\.closest\('\[hidden\]'\) \|\| !sel\.containsNode\(box, false\)\) continue;/, 'a box shown that the selection holds whole');
   assert.match(SRC, /doc\.addEventListener\('copy', \(\) => \{/);
@@ -89,6 +90,6 @@ test("a copy of a Write's whole box: its lines hidden for that copy, the text in
 
 test('the page follows it and keeps the text of each row, loading it before chat.js', () => {
   assert.ok(at('claude-diff-copy.js') > at('claude-diff-fold.js') && at('claude-diff-copy.js') < at('chat.js'));
-  assert.match(PAGE, /const DCP = AGENT !== 'Codex' && window\.ClaudeDiffCopy \? window\.ClaudeDiffCopy\.follow\(window\) : null;/);
-  assert.match(PAGE, /if \(DN\) DN\.nameRow\(entry\.diffBox, change, item, [^\n]*\n\s*if \(DCP\) DCP\.keep\(entry\.diffBox, window\.ClaudeDiffCopy\.copyOf\(item, change, WF\)\);/);
+  assert.match(PAGE, /const DCP = LOOK === 'panel' && window\.ClaudeDiffCopy \? window\.ClaudeDiffCopy\.follow\(window\) : null;/);
+  assert.match(PAGE, /const nameChange = hook\('nameRowChange'\);\n\s*if \(nameChange\) nameChange\(entry, change, item\);\n\s*if \(DCP\) DCP\.keep\(entry\.diffBox, window\.ClaudeDiffCopy\.copyOf\(item, change, WF\)\);/);
 });

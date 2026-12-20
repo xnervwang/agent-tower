@@ -13,9 +13,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { el } = require('./codex-fake-page');
+const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 function slice(from, to) {
   const a = PAGE.indexOf(from);
@@ -33,8 +35,8 @@ function page(agent, items, { status = 'idle' } = {}) {
     : { rewind: true, forkFrom: true, codeRewind: agent === 'Claude Code' ? 'menu' : undefined, rewindModes: agent === 'Claude Code' ? ['conversation', 'code'] : ['code'] };
   const userEntries = [];
   const C = { holdsWork: () => false };
-  const { showRewind, msgMenuRows } = new Function('AGENT', 'NEW_LOOK', 'caps', 'head', 'userEntries', 'C', 'agentMap', 'rewindTitle',
-    `${ROWS}\n${SHOW}\nreturn { showRewind, msgMenuRows };`)(agent, agent !== 'Codex', caps, head, userEntries, C, new Map(), () => 'Rewind to here');
+  const { showRewind, msgMenuRows } = new Function('AGENT', 'NEW_LOOK', 'caps', 'head', 'userEntries', 'C', 'agentMap', 'rewindTitle', 'hook',
+    `${ROWS}\n${SHOW}\nreturn { showRewind, msgMenuRows };`)(agent, agent !== 'Codex', caps, head, userEntries, C, new Map(), () => 'Rewind to here', pageHook({ AGENT: agent }));
   for (const item of items) {
     const entry = { el: el('div', 'msg user'), rewindBtn: el('button', 'rewind'), forkBtn: el('button', 'fork'), menuBtn: el('button', 'fork msg-actions') };
     for (const b of [entry.rewindBtn, entry.forkBtn, entry.menuBtn]) b.hidden = true;

@@ -1,0 +1,19 @@
+{
+  "id": "claude-search-row",
+  "what": "A search's row on a Claude Code page, a Grep's or a Glob's, as the Claude Code panel's new look draws it, in Dark Modern, Light Modern and Default High Contrast: the row names its tool; the pattern a part of its own in weight 500, in the editor's monospaced font at 0.9 of the words' size and the text's colour; the folder searched after it in weight 400 and the quiet ink, never drawn as a file's folder; a Read's file name before them still in weight 500",
+  "steps": [
+    "claude-search-row"
+  ],
+  "looks": [
+    "claude-search-row-01-dark",
+    "claude-search-row-02-light",
+    "claude-search-row-03-high-contrast"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

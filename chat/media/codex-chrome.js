@@ -604,7 +604,7 @@
   /* The space kept clear at the bottom of the log's scrollbar track. */
   const TRACK_MAX = 2000;
   const trackPx = (h) => Math.min(TRACK_MAX, Math.max(0, Math.round(Number(h) || 0)));
-  const trackFootRule = (h) => `body[data-agent="Codex"] #log[data-cx-foot="${trackPx(h)}"]::-webkit-scrollbar-track { margin-bottom: ${trackPx(h)}px; }`;
+  const trackFootRule = (h) => `body[data-look="codex"] #log[data-cx-foot="${trackPx(h)}"]::-webkit-scrollbar-track { margin-bottom: ${trackPx(h)}px; }`;
   /* One rule per height from 0 to TRACK_MAX; trackFoot picks one by setting an attribute on the log. */
   const trackFootRules = () => Array.from({ length: TRACK_MAX + 1 }, (_, k) => trackFootRule(k)).join('\n');
   /* The host's latest 'codexAgents' message about the conversation's sub-agents, which the background agents panel also
@@ -3361,7 +3361,7 @@
       else if (m.type === 'cxChromeRecent') showRecent(m);
     }
     /*
-     * The Full access dialog, in the Share feedback dialog's box (codex-composer.css) over the dimmed page; a Cyber
+     * The Full access dialog, in the Share feedback dialog's box (codex-feedback-dialog.css) over the dimmed page; a Cyber
      * model's has its own title and a red line. The host's 'cxChromeFullAccess' opens it. Confirm answers yes
      * ('fullAccessAnswer'); Cancel, Esc and a click beside it answer no, and the focus goes back to the approval mode.
      */

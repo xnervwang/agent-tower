@@ -24,10 +24,11 @@ const head = require('../../src/ui/claude-page-head');
 const { at } = require('./page-order');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-side-head.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 function pageOf(engine, inSidebar) {
   const panel = createFakePanel();
@@ -66,7 +67,7 @@ test('an OpenCode page in the sidebar has its title that renames the conversatio
 
 test('in the sidebar the header has no hairline, is at least 28px high with nothing over or under its 24px buttons', () => {
   const rule = (sel) => { const i = CSS.indexOf(`\n${sel} {\n`); assert.ok(i >= 0, sel); return CSS.slice(i, CSS.indexOf('\n}', i)); };
-  const h = rule('body:not([data-agent="Codex"]) #pageHead.cc-head[data-side-bar]');
+  const h = rule('body[data-look="panel"] #pageHead.cc-head[data-side-bar]');
   for (const decl of ['--cc-head-button: max(24px, round(var(--vscode-chat-font-size, 13px) + 10px, 2px));', 'min-height: 28px;',
     'padding-top: 0;', 'padding-bottom: 0;', 'border-bottom: 0;']) {
     assert.ok(h.includes(decl), decl);
@@ -75,7 +76,7 @@ test('in the sidebar the header has no hairline, is at least 28px high with noth
 });
 
 test('in the sidebar the header is hidden but keeps its room until the conversation has a title or is being renamed', () => {
-  assert.match(CSS, /\nbody:not\(\[data-agent="Codex"\]\) #pageHead\.cc-head\[data-side-bar\]:not\(:has\(> \.title-group > \.title-text\[data-named\], > \.title-group\.editing, > \.page-title:not\(:empty\)\)\) \{\n {2}visibility: hidden;\n\}/,
+  assert.match(CSS, /\nbody\[data-look="panel"\] #pageHead\.cc-head\[data-side-bar\]:not\(:has\(> \.title-group > \.title-text\[data-named\], > \.title-group\.editing, > \.page-title:not\(:empty\)\)\) \{\n {2}visibility: hidden;\n\}/,
     'visibility: hidden, so the page below does not shift when the first message gives the conversation its title');
   assert.doesNotMatch(CSS, /#pageHead[^{]*\{[^}]*display: none/, 'no rule takes it out of the layout');
 });

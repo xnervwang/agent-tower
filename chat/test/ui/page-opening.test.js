@@ -20,10 +20,11 @@ const { ChatPanel } = require('../../src/ui/chat-panel');
 const pageFiles = require('../../src/ui/page-files');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 function htmlOf(engine, extra = {}, { sidebar = false } = {}) {
   const panel = createFakePanel();
@@ -172,7 +173,7 @@ test('a Codex page that opens on messages holds the whole page back, Codex\'s ma
   assert.deepEqual(opening(htmlOf('codex')), ['tools'], 'a new Codex conversation holds back only the row of buttons');
   assert.doesNotMatch(htmlOf('codex'), /id="cxOpening"/);
   const css = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.css'), 'utf8');
-  assert.match(css, /body\[data-agent="Codex"\]\[data-opening~="rows"\] > :not\(#cxOpening, #atSplash\) \{\s*opacity: 0;\s*\}/, 'hidden with opacity, so the page can still take the focus; the opening block stays in sight');
+  assert.match(css, /body\[data-look="codex"\]\[data-opening~="rows"\] > :not\(#cxOpening, #atSplash\) \{\s*opacity: 0;\s*\}/, 'hidden with opacity, so the page can still take the focus; the opening block stays in sight');
   assert.match(css, /#cxOpening \{\s*display: none;\s*\}/, 'the mark is drawn only while the page is held');
 
   const p = openingBlock('tools rows');

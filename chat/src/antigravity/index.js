@@ -1,0 +1,179 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Conversations backed by Google Antigravity's agy over the Agent Client Protocol: Antigravity's dialect, and the
+ * engine that the ACP session handle (handle.js createAcpHandle) assembles from it. One `agy acp --disable-telemetry`
+ * process runs per window, after the first channel's own arguments; the handle does the rest of what this engine does
+ * over ACP. It runs on the OpenCode engine's transport (src/opencode/client.js) and event mapper (src/opencode/mapper.js,
+ * dialect 'antigravity'), which leaves out what only OpenCode sends.
+ *
+ * What is agy's own:
+ *   - the program: the one a channel names, else the agy program.js finds; its data folder ~/.gemini/antigravity-cli;
+ *   - sign-in: before one agy answers each session request with -32000 "Authentication required", which is
+ *     AUTH_MESSAGE to the engine's callers;
+ *   - models: agy's `model` config option, named antigravity/<agy's id> and kept in antigravity-models.json; its
+ *     `thought_level` is the conversation's `effort` option and its `mode` the `mode` option;
+ *   - ids: agy's conversation ids are UUIDs of version 4, as Claude Code's are, so owns() goes by what agy listed or
+ *     made here and by the conversations/ and brain/ folders of its data folder, never by an id's shape;
+ *   - its checkpoint in the conversation host is marked 'antigravity'.
+ * agy offers no way to rename or delete a conversation over ACP, nor to rewind one.
+ */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const paths = require('../paths');
+const transport = require('../opencode/client');
+const ocMapper = require('../opencode/mapper');
+const { isTowerTurn } = require('../opencode/tower-turns');
+const { notTyped } = require('../notices');
+const program = require('./program');
+const { createAcpHandle, promptOf: acpPrompt, startAcp, stopAcp, valuesOf } = require('./handle');
+
+const LABEL = 'Antigravity';
+const MODEL_PREFIX = 'antigravity/';
+const AUTH_MESSAGE = 'Sign in to Antigravity to continue';
+const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
+/* Set to "1" for every agy started here: it tells the work plan plugin's hooks, which inherit agy's environment, that a
+   chat page that draws a reply's images shows its conversations (plan_agent.py PANEL_ENV, in_panel). It goes in the base
+   environment, so a channel that sets it keeps its own value, as with Claude Code's AGENT_WORK_PLAN_PANEL_SESSION. */
+const PANEL_VAR = 'AGENT_TOWER_ANTIGRAVITY_PANEL';
+/* The config options shown next to the model, in this order: [the conversation's option id, agy's config id]. */
+const SHOWN_OPTIONS = Object.freeze([['mode', 'mode'], ['effort', 'thought_level']]);
+
+/* The engine's id of the model agy names `v`. */
+const modelId = (v) => (v ? `${MODEL_PREFIX}${v}` : '');
+
+/* agy's own id of a model given as antigravity/<id>, <id>, or a ModelInfo. */
+function modelValue(m) {
+  const id = String((m && typeof m === 'object' ? m.invokeId || m.id : m) || '');
+  return id.startsWith(MODEL_PREFIX) ? id.slice(MODEL_PREFIX.length) : id;
+}
+
+/* contracts.js ModelInfo[] of agy's model config option. */
+function modelsOf(option) {
+  return valuesOf(option).map((o) => ({
+    id: modelId(o.value),
+    invokeId: o.value,
+    name: String(o.name || o.value),
+    vendor: 'Google',
+    providerId: 'antigravity',
+    contextWindow: 0,
+    maxOutputTokens: 0,
+    supports: { tools: true, parallelTools: true, images: true, documents: false, temperature: false, promptCache: false, reasoning: 'none' },
+    known: false,
+  }));
+}
+
+/* Whether `e` is agy's answer to a session request before a sign-in. The transport's own -32000 says the program
+   exited or is not running, in other words. */
+const isAuthError = (e) => !!e && e.code === -32000 && /authenticat|sign.?in|log.?in|unauthori[sz]ed/i.test(String(e.message || ''));
+
+/* Antigravity's dialect of the ACP session handle (handle.js). */
+const DIALECT = Object.freeze({
+  id: 'antigravity',
+  label: LABEL,
+  program: 'agy',
+  authMessage: AUTH_MESSAGE,
+  isAuthError,
+  sessionId: SESSION_ID,
+  modelOption: 'model',
+  shownOptions: SHOWN_OPTIONS,
+  modelId,
+  modelValue,
+  models: modelsOf,
+  modelCache: 'antigravity-models.json',
+});
+
+/* The event mapper in Antigravity's dialect. */
+const MAPPER = Object.freeze({
+  createMapper: (o) => ocMapper.createMapper({ ...o, dialect: 'antigravity' }),
+  imageAttachment: ocMapper.imageAttachment,
+});
+
+/* The ACP blocks of a message and what the page shows for what went with it (handle.js promptOf). */
+const promptOf = (text, extra, caps) => acpPrompt(text, extra, caps, ocMapper.imageAttachment);
+
+/*
+ * opts:
+ *   channels()     the engine's channels ({ name, program, args, env }, the default first), read at each start
+ *   baseEnv()      the environment agy starts from, with PANEL_VAR added and the channel's variables over it
+ *   inConversation(id, fn), windowOfConversation(id)
+ *                  the conversation host's: fn() with the channels and base environment of the window conversation
+ *                  `id` is in, and that window's name ('' when none is known); a start of agy made for a conversation
+ *                  reads them so (handle.js)
+ *   root           this engine's own folder (its model list)
+ *   home           the home folder agy is looked for under; dataHome agy's data folder (~/.gemini/antigravity-cli)
+ *   idleStopMs, now, log
+ *   newSessionTimeoutMs, initializeTimeoutMs, restartFirstMs, restartMostMs, stableMs, stopWaitMs
+ *                  override the handle's waits of those names
+ *   spawn          what starts agy, in place of child_process.spawn (the conversation host's runners)
+ *   findAgy, startAcp   test seams
+ */
+function createAntigravity(opts = {}) {
+  const root = opts.root || path.join(paths.root(), 'antigravity');
+  const home = opts.home || os.homedir();
+  const dataHome = opts.dataHome || path.join(home, '.gemini', 'antigravity-cli');
+  const find = opts.findAgy || program.findAgy;
+  const api = createAcpHandle({
+    transport,
+    mapper: MAPPER,
+    dialect: DIALECT,
+    runner: {
+      root,
+      find: (channel, env) => find({ configured: channel.program, channel: channel.name, args: channel.args, env, home }),
+      args: (channel) => [...channel.args, 'acp', '--disable-telemetry'],
+      start: opts.startAcp || startAcp,
+      spawn: opts.spawn,
+      idleStopMs: opts.idleStopMs,
+      newSessionTimeoutMs: opts.newSessionTimeoutMs,
+      initializeTimeoutMs: opts.initializeTimeoutMs,
+      restartFirstMs: opts.restartFirstMs,
+      restartMostMs: opts.restartMostMs,
+      stableMs: opts.stableMs,
+      stopWaitMs: opts.stopWaitMs,
+    },
+    hooks: {
+      channels: opts.channels,
+      baseEnv: () => ({ ...((typeof opts.baseEnv === 'function' && opts.baseEnv()) || process.env), [PANEL_VAR]: '1' }),
+      inConversation: opts.inConversation,
+      windowOfConversation: opts.windowOfConversation,
+      now: opts.now,
+      log: opts.log,
+      /* A wake-up's message and a notice of Agent Tower's are not the user's (tower-turns.js). */
+      typedByUser: (text) => !notTyped(text) && !isTowerTurn(text),
+      /* A conversation agy keeps in its data folder: its conversations/ or brain/ folder has an entry of that name. */
+      ownsSaved(id) {
+        for (const sub of ['conversations', 'brain']) {
+          let names = [];
+          try { names = fs.readdirSync(path.join(dataHome, sub)); } catch (_) { continue; }
+          if (names.some((n) => n === id || n.startsWith(`${id}.`))) return true;
+        }
+        return false;
+      },
+    },
+  });
+
+  /* Show Status's lines about agy (src/engine-status.js), starting none: the program the first channel runs, the
+     process running in this window, and a sign-in agy asked for. */
+  api.statusRows = function statusRows() {
+    let program;
+    try {
+      const found = api.detect();
+      program = `Antigravity program: ${found.path}${found.version && found.version.text ? `, version ${found.version.text}` : ''}`;
+    } catch (e) { program = `Antigravity program: ${(e && e.message) || e}`; }
+    const p = api.info();
+    const rows = [program, p ? `Antigravity agy acp: running as process ${p.pid}, channel ${p.channel}` : 'Antigravity agy acp: not running in this window'];
+    if (api.needsSignIn()) rows.push('Antigravity sign-in: agy asks for one; run Sign In to Claude Code or Codex and pick Antigravity');
+    return rows;
+  };
+  return api;
+}
+
+/* Each conversation sends `pending` (src/engines/contract.js) once its turn is over: agy leaves nothing running that
+   Agent Tower knows of, so the list is always empty. */
+const REPORTS_PENDING = true;
+
+module.exports = { createAntigravity, REPORTS_PENDING, AUTH_MESSAGE, modelValue, isAuthError, promptOf, startAcp, stopAcp };

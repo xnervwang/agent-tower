@@ -17,7 +17,8 @@ const { CREATES, folderAsked } = require('./helper/stand-in-turns/claude-creates
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const RC = require(path.join(ROOT, 'chat', 'media', 'claude-request-card.js'));
-const PAGE = fs.readFileSync(path.join(ROOT, 'chat', 'media', 'chat.js'), 'utf8');
+const chatText = require('../../../chat/test/ui/page-text');
+const PAGE = chatText.script();
 const cwdFrom = PAGE.indexOf('  const CWDS = (document.body.dataset.cwd');
 const cwdTo = PAGE.indexOf('\n', PAGE.indexOf('  const inFolder = ', cwdFrom)) + 1;
 const inFolderOf = (cwd) => new Function('document', `${PAGE.slice(cwdFrom, cwdTo)}\nreturn inFolder;`)({ body: { dataset: { cwd } } });

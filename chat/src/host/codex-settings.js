@@ -19,12 +19,15 @@
  *                        (agentTower.chat.codex.wakeUps is off in Custom) or 'mode:<the token mode's label>'
  *   detachedEndNotices   whether a conversation is told when a command it left running detached stops
  *                        (src/engines/codex/background.js)
+ *   resources            whether conversations register what they make: agentTower.chat.resources as the token mode has
+ *                        it; while it is off the work plan plugin's resources skill is turned off in config.toml
+ *                        (src/engines/codex/skill-settings.js)
  *   extensionPath        the folder of Codex's VS Code extension (openai.chatgpt) as this VS Code reports it, given
  *                        when it is installed: the engine starts the codex it ships (src/engines/codex/index.js
  *                        defaultProgram), also where VS Code keeps extensions outside the home folder (--extensions-dir)
  *
  * Both of those start a turn nobody asked for, so they are off in Restricted Mode. Otherwise the token mode decides
- * (src/shared/token-mode.js): outside Custom its table, and in Custom agentTower.chat.codex.wakeUps and
+ * (../src/token-mode.js): outside Custom its table, and in Custom agentTower.chat.codex.wakeUps and
  * agentTower.chat.codex.detachedEndNotices, each on until it is turned off.
  *
  * onDidChangeSettings(vscode, fn) calls fn when any of these may have changed: one of the settings, the token mode, the
@@ -32,12 +35,14 @@
  * window sends again then (src/agent-host/remote.js).
  */
 const brand = require('../brand');
-const tokenMode = require('../shared/token-mode');
+const tokenMode = require('../../../src/token-mode');
 
 const KEYS = Object.freeze({
   wakeUps: `${brand.prefix}.codex.wakeUps`,
   detachedEndNotices: `${brand.prefix}.codex.detachedEndNotices`,
 });
+/* Resource registration's switch, which every kind of conversation shares (src/token-mode.js SWITCHES). */
+const RESOURCES = `${brand.prefix}.resources`;
 
 /* The follow-up behavior a value of agentTower.chat.codex.followUpQueueMode stands for: 'steer' for 'steer' and
    'interrupt', else 'queue'. */
@@ -96,6 +101,7 @@ function codexSettings(vscode, { zone } = {}) {
     wakeUps: !wakeUpsOff,
     ...(wakeUpsOff ? { wakeUpsOff } : {}),
     detachedEndNotices: trusted && runs(vscode, 'detachedEndNotices'),
+    resources: tokenMode.effective(vscode, RESOURCES) !== false,
     followUpQueueMode: followUpModeOf(followUp),
     reviewDelivery: c.get('codex.reviewDelivery') === 'detached' ? 'detached' : 'inline',
     tellTimeZone: byMode !== null ? byMode : c.get('tellCodexYourTimeZone', true) !== false,
@@ -106,7 +112,7 @@ function codexSettings(vscode, { zone } = {}) {
 
 /* The settings codexSettings() reads, under agentTower.chat. */
 const OWN = Object.freeze(['codex.contextWindow', 'codex.skillsListBudget', 'codex.disabledSkills', 'codex.reviewDelivery', 'codex.followUpQueueMode',
-  'tellCodexYourTimeZone']);
+  'tellCodexYourTimeZone', 'resources']);
 
 /* Whether a configuration change `e` may change what codexSettings() gives. */
 function affects(e) {

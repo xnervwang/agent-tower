@@ -17,12 +17,13 @@ const fs = require('fs');
 const path = require('path');
 const P = require('../../media/chat.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const strip = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 const INKS = strip(read('claude-page-inks.css'));
-const PAGE = read('chat.js');
+const PAGE = chatText.script();
 
 /* The declarations of the rule in `css` whose selector list is exactly `selector`, or null if there is none. */
 function decl(css, selector) {
@@ -39,7 +40,7 @@ function decl(css, selector) {
   }
   return null;
 }
-const C = ':not([data-agent="Codex"])';
+const C = '[data-look="panel"]';
 
 test('the sheet loads after the sheets whose colours it uses, and before the last sheet', () => {
   const me = at('claude-page-inks.css');
@@ -53,7 +54,7 @@ test('the sheet loads after the sheets whose colours it uses, and before the las
 test('no rule of the sheet reaches a Codex page', () => {
   const heads = [...INKS.matchAll(/([^{}]+)\{/g)].map((m) => m[1]);
   assert.ok(heads.length >= 8);
-  for (const head of heads) for (const one of head.split(/,(?![^()]*\))/)) assert.match(one, /^\s*body[^ ]*:not\(\[data-agent="Codex"\]\)/, one);
+  for (const head of heads) for (const one of head.split(/,(?![^()]*\))/)) assert.match(one, /^\s*body[^ ]*\[data-look="panel"\]/, one);
 });
 
 test("selected words sit on the page's accent as in the panel: its fill ink over the page, solid in a light theme, the editor's selection in a high contrast one", () => {
@@ -124,7 +125,7 @@ test('the Interrupted row of a turn you stopped does not end the reply before it
   assert.deepEqual(P.replyRooms([user, R, stopped, user, R, stopped]), ['', 'in-turn', '', '', 'last-later', ''], 'an earlier reply keeps the in-turn room, as its turn goes on after it');
   /* In markLines a step ends the replies before it, except the Interrupted row; on a Codex page, a step kept out of
      sight does not end them either. */
-  assert.match(PAGE, /const ends = \(c, n\) => \(c\.contains\('tl'\) && \(AGENT === 'Codex' \? shown\(n\) : !c\.contains\('interrupted-row'\)\)\) \|\| /);
+  assert.match(PAGE, /const ends = \(c, n\) => \(c\.contains\('tl'\) && \(LOOK === 'codex' \? shown\(n\) : !c\.contains\('interrupted-row'\)\)\) \|\| /);
   const marks = PAGE.slice(PAGE.indexOf('const ends = (c, n) =>'), PAGE.indexOf("if (line !== n.hasAttribute('data-acts-line'))"));
   assert.match(marks, /P\.lastReplies\(kids\.map\([\s\S]*?ends: ends\(c, n\)/);
   assert.match(marks, /P\.replyRooms\(kids\.map\([\s\S]*?ends: ends\(c, n\)/);

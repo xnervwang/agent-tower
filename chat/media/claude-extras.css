@@ -54,19 +54,19 @@
 }
 /* On a Claude Code or OpenCode page the warm clock is a round face with one hand, 8.7px across in its 20px box; after a
    compaction the cold clock keeps the buttons' colour rather than the error colour, like the panel's clock. */
-body:not([data-agent="Codex"]) .cl-cache.cold.compacted {
+body[data-look="panel"] .cl-cache.cold.compacted {
   color: inherit;
 }
 /* Gone cold for being idle, the clock on a Claude Code or OpenCode page is in the quiet ink, a grey line drawing, as the
    panel's new look draws its cold clock in its footer, not in the error colour. */
-body:not([data-agent="Codex"]) .cl-cache.cold:not(.compacted) {
+body[data-look="panel"] .cl-cache.cold:not(.compacted) {
   color: var(--at-ink-quiet, var(--vscode-descriptionForeground));
 }
-body:not([data-agent="Codex"]) .cl-cache > .codicon-watch {
+body[data-look="panel"] .cl-cache > .codicon-watch {
   width: 20px;
   height: 20px;
 }
-body:not([data-agent="Codex"]) .cl-cache > .codicon-watch::before {
+body[data-look="panel"] .cl-cache > .codicon-watch::before {
   content: '';
   display: block;
   width: 20px;
@@ -76,7 +76,7 @@ body:not([data-agent="Codex"]) .cl-cache > .codicon-watch::before {
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23000' stroke-width='.58' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10' cy='10' r='4.06'/%3E%3Cpath d='M10 7.1V10l2.1.6'/%3E%3C/svg%3E") center / 20px 20px no-repeat;
 }
 /* Once cold, the clock is the panel's line clock icon at its full 16px, unscaled, rather than the small face. */
-body:not([data-agent="Codex"]) .cl-cache.cold > .codicon-watch::before {
+body[data-look="panel"] .cl-cache.cold > .codicon-watch::before {
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='6.375'/%3E%3Cpath d='M8 4.625V8l2 1.25'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='6.375'/%3E%3Cpath d='M8 4.625V8l2 1.25'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
 }
@@ -242,14 +242,14 @@ body:not([data-agent="Codex"]) .cl-cache.cold > .codicon-watch::before {
 }
 /* Their answers side by side, as on the Claude Code panel's new look: each as wide as its words, on the control fill
    inside the strong hairline, the first in the main button's colours. */
-body:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions {
+body[data-look="panel"] .permission.cl-mcp-card:not(.settled) > .perm-actions {
   flex-direction: row;
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 2px;
   padding: 6px 0 11px;
 }
-body:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button {
+body[data-look="panel"] .permission.cl-mcp-card:not(.settled) > .perm-actions > button {
   flex: none;
   justify-content: center;
   width: auto;
@@ -265,27 +265,27 @@ body:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-act
   line-height: normal;
   text-wrap: balance;
 }
-body:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button:hover:enabled {
+body[data-look="panel"] .permission.cl-mcp-card:not(.settled) > .perm-actions > button:hover:enabled {
   background: var(--at-fill-hover);
 }
-body:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button:first-child {
+body[data-look="panel"] .permission.cl-mcp-card:not(.settled) > .perm-actions > button:first-child {
   border-color: var(--cc-main-button-border);
   background: var(--at-main-button-fill);
   color: var(--at-main-button-text);
 }
-body:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button:first-child:hover:enabled {
+body[data-look="panel"] .permission.cl-mcp-card:not(.settled) > .perm-actions > button:first-child:hover:enabled {
   border-color: var(--at-main-button-hover);
   background: var(--at-main-button-hover);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button:hover:enabled {
+body.vscode-high-contrast[data-look="panel"] .permission.cl-mcp-card:not(.settled) > .perm-actions > button:hover:enabled {
   border-color: var(--vscode-focusBorder);
 }
 /* In a light theme the others sit on the card's raised ground, with the hover fill over it, as the panel's answers do
    on a card that warns. */
-body.vscode-light:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button:not(:first-child) {
+body.vscode-light[data-look="panel"] .permission.cl-mcp-card:not(.settled) > .perm-actions > button:not(:first-child) {
   background: var(--at-raised);
 }
-body.vscode-light:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button:not(:first-child):hover:enabled {
+body.vscode-light[data-look="panel"] .permission.cl-mcp-card:not(.settled) > .perm-actions > button:not(:first-child):hover:enabled {
   background: linear-gradient(var(--at-fill), var(--at-fill)), var(--at-raised);
 }
 
@@ -350,52 +350,52 @@ body.vscode-light:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled
    a lower one, its foot 8px over the page's, as the Claude Code panel's new look holds a dialog that scrolls inside;
    one in the middle has 8px over and under it, so in a low view it stands 8px under the top too. A Codex page's
    dialogs keep the 16px of .cl-dialog-box. */
-body:not([data-agent="Codex"]) .cl-cover {
+body[data-look="panel"] .cl-cover {
   --cl-top: 8px;
 }
 @media (min-height: 600px) {
-  body:not([data-agent="Codex"]) .cl-cover {
+  body[data-look="panel"] .cl-cover {
     --cl-top: 43px;
   }
 }
-body:not([data-agent="Codex"]) .cl-cover:is(.cl-export-cover, .cl-switch-cover) {
+body[data-look="panel"] .cl-cover:is(.cl-export-cover, .cl-switch-cover) {
   --cl-top: 8px;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box {
+body[data-look="panel"] .cl-cover > .cl-dialog-box {
   max-height: calc(100vh - var(--cl-top) - 8px);
   margin: var(--cl-top) 16px 8px;
   /* 8px at the right and the 8px the panel's scroll bar keeps there: what is in the dialog ends 16px from its edge,
      and × 8px from it. */
   padding: 16px 8px 16px 16px;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box > :not(.cl-dialog-head, .cl-subcover) {
+body[data-look="panel"] .cl-cover > .cl-dialog-box > :not(.cl-dialog-head, .cl-subcover) {
   margin-right: 8px;
 }
 /* Its head as the panel's new look draws a dialog's: the title from the top, in 15px at the usual font size, its line
    1.5 high and 12px from the top, in the strong ink; × 28px square with corners of 6px, 8px from the right edge. */
-body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box > .cl-dialog-head {
+body[data-look="panel"] .cl-cover > .cl-dialog-box > .cl-dialog-head {
   align-items: flex-start;
   gap: 4px;
   min-height: 24px;
   margin: -4px 0 7px;
 }
-body:not([data-agent="Codex"]) .cl-cover .cl-dialog-head > .cl-dialog-title {
+body[data-look="panel"] .cl-cover .cl-dialog-head > .cl-dialog-title {
   padding-top: max(0px, 12px - .5lh);
   font-size: calc(var(--vscode-chat-font-size, 13px) + 2px);
   line-height: 1.5;
   color: var(--at-ink-strong);
 }
-body:not([data-agent="Codex"]) .cl-cover .cl-dialog-head > .cl-icon-btn {
+body[data-look="panel"] .cl-cover .cl-dialog-head > .cl-icon-btn {
   width: 28px;
   height: 28px;
   border-radius: 6px;
 }
-body:not([data-agent="Codex"]) .cl-cover .cl-dialog-head > .cl-icon-btn:last-child {
+body[data-look="panel"] .cl-cover .cl-dialog-head > .cl-icon-btn:last-child {
   margin: -2px 0 -2px -3px;
 }
 /* The answers at a dialog's foot (Export session's, the bypass question's) as the panel's: at least 28px high, 5px over
    and under the words, a line 1.35 high, corners of 6px, their edge drawn inside them so that it takes no room. */
-body:not([data-agent="Codex"]) .cl-cover :is(.cl-export-actions, .cl-switch-choices) > button {
+body[data-look="panel"] .cl-cover :is(.cl-export-actions, .cl-switch-choices) > button {
   box-sizing: border-box;
   min-height: 28px;
   padding: 5px 8px;
@@ -404,14 +404,14 @@ body:not([data-agent="Codex"]) .cl-cover :is(.cl-export-actions, .cl-switch-choi
   box-shadow: inset 0 0 0 1px var(--at-quiet-button-border);
   line-height: 1.35;
 }
-body:not([data-agent="Codex"]) .cl-cover :is(.cl-export-actions, .cl-switch-choices) > button.primary {
+body[data-look="panel"] .cl-cover :is(.cl-export-actions, .cl-switch-choices) > button.primary {
   box-shadow: inset 0 0 0 1px var(--at-main-button-fill);
 }
 /* Two side by side at least 7em wide each; the bypass question's, sentences, from the left with 10px at each end. */
-body:not([data-agent="Codex"]) .cl-cover .cl-export-actions > button {
+body[data-look="panel"] .cl-cover .cl-export-actions > button {
   min-width: 7em;
 }
-body:not([data-agent="Codex"]) .cl-cover .cl-switch-choices > button {
+body[data-look="panel"] .cl-cover .cl-switch-choices > button {
   padding-inline: 10px;
 }
 .cl-dialog-content {
@@ -448,18 +448,18 @@ body:not([data-agent="Codex"]) .cl-cover .cl-switch-choices > button {
 /* As the panel's dialog that scrolls: the 8px room at its right kept for a scroll bar 8px wide whether or not it shows,
    in place of the 8px its parts keep there in the other dialogs, so that the answers stay as wide; an answer reached
    with the keys stops 20px from the box's top or foot, so that its ring is not cut off there either. */
-body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-switch-box {
+body[data-look="panel"] .cl-cover > .cl-dialog-box.cl-switch-box {
   scrollbar-gutter: stable;
   scrollbar-color: auto;
   scroll-padding-block: 20px;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-switch-box > :not(.cl-dialog-head) {
+body[data-look="panel"] .cl-cover > .cl-dialog-box.cl-switch-box > :not(.cl-dialog-head) {
   margin-right: 0;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-switch-box::-webkit-scrollbar {
+body[data-look="panel"] .cl-cover > .cl-dialog-box.cl-switch-box::-webkit-scrollbar {
   width: 8px;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-switch-box::-webkit-scrollbar-thumb {
+body[data-look="panel"] .cl-cover > .cl-dialog-box.cl-switch-box::-webkit-scrollbar-thumb {
   min-height: 24px;
   border: 2px solid transparent;
   border-radius: 4px;
@@ -584,7 +584,7 @@ body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-switch-box::-webkit
 /* The Feedback dialog keeps its words and its buttons in the part that scrolls, as the panel's does, and as there that
    part keeps 8px at its sides and 4px under its last line for the ring round what has the focus, so that nothing cuts
    off the ring of the main button at the right or at the foot; the room comes out of its margins, so nothing moves. */
-body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box > .cl-dialog-content:has(> .cl-feedback-actions) {
+body[data-look="panel"] .cl-cover > .cl-dialog-box > .cl-dialog-content:has(> .cl-feedback-actions) {
   margin-right: 0;
   margin-bottom: -4px;
   margin-left: -8px;
@@ -785,7 +785,7 @@ body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box > .cl-dialog-content:h
   grid-area: 1 / 1;
   margin-bottom: 0;
 }
-body:not([data-agent="Codex"]) .cl-search-box::before {
+body[data-look="panel"] .cl-search-box::before {
   content: "";
   z-index: 1;
   grid-area: 1 / 1;
@@ -797,11 +797,11 @@ body:not([data-agent="Codex"]) .cl-search-box::before {
   mask: var(--cl-sign-search) center / contain no-repeat;
   pointer-events: none;
 }
-body:not([data-agent="Codex"]) .cl-search-box > .cl-search {
+body[data-look="panel"] .cl-search-box > .cl-search {
   padding-left: calc(var(--cc-icon, 16px) + 13px);
 }
 @media (forced-colors: active) {
-  body:not([data-agent="Codex"]) .cl-search-box::before {
+  body[data-look="panel"] .cl-search-box::before {
     forced-color-adjust: none;
     background: CanvasText;
   }
@@ -1268,7 +1268,7 @@ button.cl-skill-state:hover:not(:disabled) {
   color: var(--muted);
 }
 
-/* /rewind's list (claude-extras.js drawRewind): a narrower box of rows, each message on up to two lines with how long
+/* /rewind's list (rewind-list.js draw): a narrower box of rows, each message on up to two lines with how long
    ago it was sent at the right; the current row and the one under the pointer on the list's hover fill (the text colour
    at 10%), and a row reached with the keyboard framed. Each row reaches 8px into the box's padding at either side, at
    least 28px high, the time a step smaller than the message. */
@@ -1280,7 +1280,7 @@ button.cl-skill-state:hover:not(:disabled) {
   padding-inline: 8px;
   overflow-y: auto;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-rewind-box > .cl-dialog-content {
+body[data-look="panel"] .cl-cover > .cl-dialog-box.cl-rewind-box > .cl-dialog-content {
   margin-right: 0;
 }
 .cl-rewind-list {
@@ -1501,7 +1501,7 @@ body:not(.vscode-high-contrast) .cl-style-menu:not([data-pointer-leads]) .cl-sty
   outline: 1px solid var(--at-accent);
   outline-offset: -1px;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .cl-style-menu .cl-style-list .cl-style-row.active:not(:hover) {
+body.vscode-high-contrast[data-look="panel"] .cl-style-menu .cl-style-list .cl-style-row.active:not(:hover) {
   outline: 2px solid var(--at-accent);
   outline-offset: -2px;
 }
@@ -1974,21 +1974,21 @@ textarea.cl-memory-text {
 }
 /* Where the page follows Claude Code's panel, its dialogs as wide as the panel's: MCP servers 600px, Account and usage
    426px, both at most the page less 32px. */
-body:not([data-agent="Codex"]) .cl-dialog-box.cl-mcp-box {
+body[data-look="panel"] .cl-dialog-box.cl-mcp-box {
   width: min(600px, calc(100vw - 32px));
   max-width: none;
 }
-body:not([data-agent="Codex"]) .cl-dialog-box.cl-usage-box {
+body[data-look="panel"] .cl-dialog-box.cl-usage-box {
   width: min(426px, calc(100vw - 32px));
 }
 /* Account and usage as the panel lays it out: the words Account and Usage for a screen reader alone; each value right
    after its name and set to the right edge, the names whole and a long value broken into lines; Session and Usage by
    model in the reading ink, and each model's counts a step smaller, broken between its pieces. With no MCP server the
    MCP servers dialog says so in the middle, in the quiet ink. */
-body:not([data-agent="Codex"]) .cl-usage-box .cl-section {
+body[data-look="panel"] .cl-usage-box .cl-section {
   position: relative;
 }
-body:not([data-agent="Codex"]) .cl-usage-box .cl-section > .cl-section-title {
+body[data-look="panel"] .cl-usage-box .cl-section > .cl-section-title {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -1996,28 +1996,28 @@ body:not([data-agent="Codex"]) .cl-usage-box .cl-section > .cl-section-title {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-body:not([data-agent="Codex"]) .cl-usage-box .cl-rows {
+body[data-look="panel"] .cl-usage-box .cl-rows {
   grid-template-columns: max-content minmax(0, 1fr);
 }
-body:not([data-agent="Codex"]) .cl-usage-box .cl-rows > .cl-value {
+body[data-look="panel"] .cl-usage-box .cl-rows > .cl-value {
   text-align: right;
   text-wrap: balance;
 }
-body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-sub {
+body[data-look="panel"] .cl-usage-box .cl-usage-sub {
   color: var(--at-ink-read);
 }
-body:not([data-agent="Codex"]) .cl-usage-models > .cl-label {
+body[data-look="panel"] .cl-usage-models > .cl-label {
   color: var(--at-ink-read);
   font-weight: 600;
 }
-body:not([data-agent="Codex"]) .cl-usage-counts {
+body[data-look="panel"] .cl-usage-counts {
   font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
   line-height: 1.4;
 }
-body:not([data-agent="Codex"]) .cl-usage-counts > span {
+body[data-look="panel"] .cl-usage-counts > span {
   white-space: nowrap;
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-none {
+body[data-look="panel"] .cl-mcp-box .cl-mcp-none {
   margin-bottom: 0;
   padding-block: 24px;
   color: var(--at-ink-quiet);
@@ -2025,35 +2025,35 @@ body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-none {
 }
 /* Learn more about MCP is only as wide as its words. In a high contrast theme the link and Add server are
    underlined. */
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-foot > .cl-link {
+body[data-look="panel"] .cl-mcp-box .cl-hook-foot > .cl-link {
   align-self: flex-start;
 }
-body:not([data-agent="Codex"]) :is(.cl-mcp-box, .cl-hooks-box) .cl-dialog-head-slot > .cl-hook-add {
+body[data-look="panel"] :is(.cl-mcp-box, .cl-hooks-box) .cl-dialog-head-slot > .cl-hook-add {
   padding: 3px 4px;
   border-radius: 4px;
   font-weight: 500;
 }
-body:not([data-agent="Codex"]) :is(.cl-mcp-box, .cl-hooks-box) .cl-dialog-head-slot > .cl-hook-add:hover {
+body[data-look="panel"] :is(.cl-mcp-box, .cl-hooks-box) .cl-dialog-head-slot > .cl-hook-add:hover {
   background: var(--at-fill-hover);
   text-decoration: none;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .cl-mcp-box :is(.cl-hook-foot > .cl-link, .cl-dialog-head-slot > .cl-hook-add, .cl-text-btn.cl-mcp-tools-toggle) {
+body.vscode-high-contrast[data-look="panel"] .cl-mcp-box :is(.cl-hook-foot > .cl-link, .cl-dialog-head-slot > .cl-hook-add, .cl-text-btn.cl-mcp-tools-toggle) {
   text-decoration: underline;
 }
 /* The Add MCP server form and a server's page, as on the panel's new look: the back button shaped like the dialog's
    close button; the fields' names and descriptions a step under the chat's size, the names in the primary ink at a
    medium weight. */
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-dialog-head .cl-step-back {
+body[data-look="panel"] .cl-mcp-box .cl-dialog-head .cl-step-back {
   width: 28px;
   height: 28px;
   border-radius: 6px;
 }
 /* The back button as the panel's: 10px further out than the title bar's edge and 2px over and under it, so that the
    title bar stays as high as the title and the name starts 4px after the button; its chevron the panel's drawing. */
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-dialog-head .cl-step-back {
+body[data-look="panel"] .cl-mcp-box .cl-dialog-head .cl-step-back {
   margin: -2px -1px -2px -10px;
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-dialog-head .cl-step-back > .codicon {
+body[data-look="panel"] .cl-mcp-box .cl-dialog-head .cl-step-back > .codicon {
   width: 16px;
   height: 16px;
   font-size: 0;
@@ -2062,26 +2062,26 @@ body:not([data-agent="Codex"]) .cl-mcp-box .cl-dialog-head .cl-step-back > .codi
   transform: scaleX(-1);
 }
 @media (forced-colors: active) {
-  body:not([data-agent="Codex"]) .cl-mcp-box .cl-dialog-head .cl-step-back > .codicon {
+  body[data-look="panel"] .cl-mcp-box .cl-dialog-head .cl-step-back > .codicon {
     forced-color-adjust: none;
     background: ButtonText;
   }
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-label {
+body[data-look="panel"] .cl-mcp-box .cl-hook-label {
   color: var(--cc-primary);
   font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
   font-weight: 500;
 }
-body:not([data-agent="Codex"]) .cl-mcp-box :is(.cl-hook-label-more, .cl-hook-note) {
+body[data-look="panel"] .cl-mcp-box :is(.cl-hook-label-more, .cl-hook-note) {
   font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
 }
 /* In a view under 340px wide the title stays on one line and Add server shows its plus alone, its words kept for a
    screen reader, as the panel's narrow dialog has them. */
 @media (max-width: 339.98px) {
-  body:not([data-agent="Codex"]) .cl-mcp-box > .cl-dialog-head > .cl-dialog-title {
+  body[data-look="panel"] .cl-mcp-box > .cl-dialog-head > .cl-dialog-title {
     white-space: nowrap;
   }
-  body:not([data-agent="Codex"]) .cl-mcp-box .cl-dialog-head-slot > .cl-hook-add > .cl-hook-add-words {
+  body[data-look="panel"] .cl-mcp-box .cl-dialog-head-slot > .cl-hook-add > .cl-hook-add-words {
     position: absolute;
     overflow: hidden;
     clip-path: inset(50%);
@@ -2096,58 +2096,58 @@ body:not([data-agent="Codex"]) .cl-mcp-box :is(.cl-hook-label-more, .cl-hook-not
    the dialog, under No MCP servers configured too. The marks: a green dot for a connected server, the panel's crossed
    circle in its error mark for a failed one (its state word in the error ink); the mark's own character stays for a
    screen reader. */
-body:not([data-agent="Codex"]) .cl-mcp-box {
+body[data-look="panel"] .cl-mcp-box {
   --cl-sign-error: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='6.377'/%3E%3Cpath d='M5.947 5.95L10.053 10.05M10.053 5.95L5.947 10.05'/%3E%3C/svg%3E");
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-scope {
+body[data-look="panel"] .cl-mcp-box .cl-mcp-scope {
   color: var(--at-ink-strong);
   font-size: var(--vscode-chat-font-size, 13px);
   font-weight: 600;
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-row {
+body[data-look="panel"] .cl-mcp-box .cl-mcp-row {
   justify-content: flex-start;
   padding-inline: 0;
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-row:hover {
+body[data-look="panel"] .cl-mcp-box .cl-mcp-row:hover {
   background: none;
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-row > .cl-mcp-name {
+body[data-look="panel"] .cl-mcp-box .cl-mcp-row > .cl-mcp-name {
   color: var(--at-ink-strong);
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-row > .cl-mcp-badge {
+body[data-look="panel"] .cl-mcp-box .cl-mcp-row > .cl-mcp-badge {
   margin-left: auto;
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-row::after {
+body[data-look="panel"] .cl-mcp-box .cl-mcp-row::after {
   content: "\203A" / "";
   flex: none;
   color: var(--at-ink-quiet);
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-badge {
+body[data-look="panel"] .cl-mcp-box .cl-mcp-badge {
   gap: 6px;
   color: var(--at-ink-quiet);
   font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-badge[data-state="failed"] {
+body[data-look="panel"] .cl-mcp-box .cl-mcp-badge[data-state="failed"] {
   color: var(--cc-error-text, var(--vscode-errorForeground));
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-badge:is([data-state="connected"], [data-state="failed"]) > .cl-mcp-badge-mark {
+body[data-look="panel"] .cl-mcp-box .cl-mcp-badge:is([data-state="connected"], [data-state="failed"]) > .cl-mcp-badge-mark {
   flex: none;
   overflow: hidden;
   font-size: 0;
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-badge[data-state="connected"] > .cl-mcp-badge-mark {
+body[data-look="panel"] .cl-mcp-box .cl-mcp-badge[data-state="connected"] > .cl-mcp-badge-mark {
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: var(--cc-success-mark, var(--ok));
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-badge[data-state="failed"] > .cl-mcp-badge-mark {
+body[data-look="panel"] .cl-mcp-box .cl-mcp-badge[data-state="failed"] > .cl-mcp-badge-mark {
   width: calc(var(--vscode-chat-font-size, 13px) + 1px);
   height: calc(var(--vscode-chat-font-size, 13px) + 1px);
   background: var(--cc-error-mark, var(--vscode-errorForeground));
   mask: var(--cl-sign-error) center / contain no-repeat;
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-foot {
+body[data-look="panel"] .cl-mcp-box .cl-hook-foot {
   padding-top: 12px;
   border-top: 1px solid var(--at-hairline);
 }
@@ -2155,34 +2155,34 @@ body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-foot {
    smaller beside it, or under it where there is no room; Reconnect and Disable at the left and Remove at the right end,
    all three the same quiet buttons, none filled under the pointer; its error under them in an error box with the
    crossed circle; Tools (N) in the quiet ink with a "⌄", the tools' names in the reading ink on lines 1.6 high. */
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-step-title {
+body[data-look="panel"] .cl-mcp-box .cl-step-title {
   font-size: calc(var(--vscode-chat-font-size, 13px) + 2px);
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-facts {
+body[data-look="panel"] .cl-mcp-box .cl-mcp-facts {
   grid-template-columns: max-content minmax(0, 1fr);
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-facts > .cl-value {
+body[data-look="panel"] .cl-mcp-box .cl-mcp-facts > .cl-value {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   column-gap: 8px;
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-facts .cl-help {
+body[data-look="panel"] .cl-mcp-box .cl-mcp-facts .cl-help {
   font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-actions.cl-mcp-detail-actions {
+body[data-look="panel"] .cl-mcp-box .cl-mcp-actions.cl-mcp-detail-actions {
   flex-wrap: wrap;
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-detail-actions > .cl-mcp-remove {
+body[data-look="panel"] .cl-mcp-box .cl-mcp-detail-actions > .cl-mcp-remove {
   margin-left: auto;
   border-color: var(--at-quiet-button-border);
   background: var(--at-quiet-button-fill);
   color: var(--at-quiet-button-text);
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-detail-actions > .cl-action:not(.primary):hover:not(:disabled) {
+body[data-look="panel"] .cl-mcp-box .cl-mcp-detail-actions > .cl-action:not(.primary):hover:not(:disabled) {
   background: var(--at-quiet-button-fill);
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-error {
+body[data-look="panel"] .cl-mcp-box .cl-mcp-error {
   position: relative;
   margin: 0 0 12px;
   padding: 8px 10px 8px calc(var(--vscode-chat-font-size, 13px) + 20px);
@@ -2192,7 +2192,7 @@ body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-error {
   color: var(--at-ink-read);
   line-height: 1.45;
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-error::before {
+body[data-look="panel"] .cl-mcp-box .cl-mcp-error::before {
   content: "";
   position: absolute;
   top: 9px;
@@ -2202,30 +2202,30 @@ body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-error::before {
   background: var(--cc-error-mark, var(--vscode-errorForeground));
   mask: var(--cl-sign-error) center / contain no-repeat;
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-text-btn.cl-mcp-tools-toggle {
+body[data-look="panel"] .cl-mcp-box .cl-text-btn.cl-mcp-tools-toggle {
   color: var(--at-ink-quiet);
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-text-btn.cl-mcp-tools-toggle::after {
+body[data-look="panel"] .cl-mcp-box .cl-text-btn.cl-mcp-tools-toggle::after {
   content: " \2304" / "";
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-tool {
+body[data-look="panel"] .cl-mcp-box .cl-mcp-tool {
   line-height: 1.6;
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-tool-name {
+body[data-look="panel"] .cl-mcp-box .cl-mcp-tool-name {
   color: var(--at-ink-read);
 }
 /* The panel's drawings this page uses in its dialogs: the magnifier of a search box, the plus of Add server, the
    chevron of a back button (turned round where it is drawn) and the ticked circle of a change that was applied. */
-body:not([data-agent="Codex"]) .cl-dialog-box {
+body[data-look="panel"] .cl-dialog-box {
   --cl-sign-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.361 10.36L13.375 13.38M11.689 7.16C11.689 9.66 9.66 11.69 7.157 11.69C4.654 11.69 2.625 9.66 2.625 7.16C2.625 4.65 4.654 2.62 7.157 2.62C9.66 2.62 11.689 4.65 11.689 7.16Z'/%3E%3C/svg%3E");
   --cl-sign-add: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2.625L8 13.375M2.625 8L13.375 8'/%3E%3C/svg%3E");
   --cl-sign-back: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 4L10 8L6 12'/%3E%3C/svg%3E");
   --cl-sign-done: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='6.375'/%3E%3Cpath d='M5.25 8.25L7.25 10.5L10.75 5.75'/%3E%3C/svg%3E");
 }
-body:not([data-agent="Codex"]) :is(.cl-mcp-box, .cl-hooks-box) .cl-dialog-head-slot {
+body[data-look="panel"] :is(.cl-mcp-box, .cl-hooks-box) .cl-dialog-head-slot {
   margin-right: 2px;
 }
-body:not([data-agent="Codex"]) :is(.cl-mcp-box, .cl-hooks-box) .cl-dialog-head-slot > .cl-hook-add {
+body[data-look="panel"] :is(.cl-mcp-box, .cl-hooks-box) .cl-dialog-head-slot > .cl-hook-add {
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -2234,7 +2234,7 @@ body:not([data-agent="Codex"]) :is(.cl-mcp-box, .cl-hooks-box) .cl-dialog-head-s
   color: var(--cc-primary);
   line-height: 1.4;
 }
-body:not([data-agent="Codex"]) :is(.cl-mcp-box, .cl-hooks-box) .cl-dialog-head-slot > .cl-hook-add > .codicon {
+body[data-look="panel"] :is(.cl-mcp-box, .cl-hooks-box) .cl-dialog-head-slot > .cl-hook-add > .codicon {
   flex: none;
   width: 16px;
   height: 16px;
@@ -2243,35 +2243,35 @@ body:not([data-agent="Codex"]) :is(.cl-mcp-box, .cl-hooks-box) .cl-dialog-head-s
   mask: var(--cl-sign-add) center / contain no-repeat;
 }
 @media (forced-colors: active) {
-  body:not([data-agent="Codex"]) :is(.cl-mcp-box, .cl-hooks-box) .cl-dialog-head-slot > .cl-hook-add > .codicon {
+  body[data-look="panel"] :is(.cl-mcp-box, .cl-hooks-box) .cl-dialog-head-slot > .cl-hook-add > .codicon {
     forced-color-adjust: none;
     background: ButtonText;
   }
 }
 /* Learn more about MCP as the panel's footer link: under a hairline, with a hover area a little larger than its words
    that does not move them; in a dark theme the link's colour no darker than .76, as the panel's dialogs have it. */
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-foot {
+body[data-look="panel"] .cl-mcp-box .cl-hook-foot {
   display: block;
   margin-top: 12px;
 }
 /* 4px of room under the dialog's content, inside its scrolling area and taken back outside it, as on the panel: room
    for the link's padding under its line, so that a dialog whose page fits does not scroll by those pixels. */
-body:not([data-agent="Codex"]) .cl-mcp-box > .cl-dialog-content {
+body[data-look="panel"] .cl-mcp-box > .cl-dialog-content {
   padding-bottom: 4px;
   margin-bottom: -4px;
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-foot > .cl-link {
+body[data-look="panel"] .cl-mcp-box .cl-hook-foot > .cl-link {
   margin: -4.5px -4px;
   padding: 4.5px 4px;
   border-radius: 4px;
 }
-body.vscode-dark:not([data-agent="Codex"]) .cl-dialog-box .cl-link {
+body.vscode-dark[data-look="panel"] .cl-dialog-box .cl-link {
   color: oklab(from color-mix(in srgb, var(--vscode-textLink-foreground), var(--cc-lift, transparent)) max(l, .76) a b / 1);
 }
 /* The result of a change, worded and drawn as on the panel's new look: in a box of the success mark, 80% at its edge
    and 10% under its words, the ticked circle before the words in the reading ink; the edge whole and no fill in a high
    contrast theme. */
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-done:not(.warn):not(.quiet) {
+body[data-look="panel"] .cl-mcp-box .cl-done:not(.warn):not(.quiet) {
   position: relative;
   margin: 0 0 12px;
   padding: 8px 10px 8px calc(var(--cc-icon, 16px) + 17px);
@@ -2282,11 +2282,11 @@ body:not([data-agent="Codex"]) .cl-mcp-box .cl-done:not(.warn):not(.quiet) {
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .cl-mcp-box .cl-done:not(.warn):not(.quiet) {
+body.vscode-high-contrast[data-look="panel"] .cl-mcp-box .cl-done:not(.warn):not(.quiet) {
   border-color: var(--cc-success-mark, var(--ok));
   background: none;
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-done:not(.warn):not(.quiet)::before {
+body[data-look="panel"] .cl-mcp-box .cl-done:not(.warn):not(.quiet)::before {
   content: "";
   position: absolute;
   top: round(8px + .5lh - var(--cc-icon, 16px) / 2, 1px);
@@ -2297,7 +2297,7 @@ body:not([data-agent="Codex"]) .cl-mcp-box .cl-done:not(.warn):not(.quiet)::befo
   mask: var(--cl-sign-done) center / contain no-repeat;
 }
 @media (forced-colors: active) {
-  body:not([data-agent="Codex"]) .cl-mcp-box .cl-done:not(.warn):not(.quiet)::before {
+  body[data-look="panel"] .cl-mcp-box .cl-done:not(.warn):not(.quiet)::before {
     forced-color-adjust: none;
     background: CanvasText;
   }
@@ -2305,22 +2305,22 @@ body:not([data-agent="Codex"]) .cl-mcp-box .cl-done:not(.warn):not(.quiet)::befo
 /* The Add MCP server form's fields: each box with the settings' input edge, filled with the dialog's well in a dark
    theme (the panel's scrim at .19); the two choices the panel's own, the description of the picked one 1px further
    down. */
-body:not([data-agent="Codex"]) .cl-mcp-box {
+body[data-look="panel"] .cl-mcp-box {
   --cl-field-fill: transparent;
   --cl-example: 100%;
 }
-body.vscode-dark:not([data-agent="Codex"]) .cl-mcp-box {
+body.vscode-dark[data-look="panel"] .cl-mcp-box {
   --cl-field-fill: oklch(from var(--cc-scrim) l c h / .19);
   --cl-example: 90%;
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-field {
+body[data-look="panel"] .cl-mcp-box .cl-hook-field {
   margin-bottom: 12px;
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-note {
+body[data-look="panel"] .cl-mcp-box .cl-hook-note {
   margin-top: 1px;
   line-height: 1.4;
 }
-body:not([data-agent="Codex"]) .cl-mcp-box :is(.cl-hook-input, .cl-hook-select) {
+body[data-look="panel"] .cl-mcp-box :is(.cl-hook-input, .cl-hook-select) {
   box-sizing: border-box;
   min-height: 26px;
   padding: 3px 8px;
@@ -2331,39 +2331,39 @@ body:not([data-agent="Codex"]) .cl-mcp-box :is(.cl-hook-input, .cl-hook-select) 
   font-size: var(--vscode-chat-font-size, 13px);
   line-height: 1.4;
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-input {
+body[data-look="panel"] .cl-mcp-box .cl-hook-input {
   font-family: var(--mono);
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-input::placeholder {
+body[data-look="panel"] .cl-mcp-box .cl-hook-input::placeholder {
   color: color-mix(in srgb, var(--cc-dialog-quiet, var(--at-ink-quiet)) var(--cl-example), transparent);
   opacity: 1;
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-input.multi {
+body[data-look="panel"] .cl-mcp-box .cl-hook-input.multi {
   padding-block: 6px;
   min-height: calc(3lh + 14px);
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-select {
+body[data-look="panel"] .cl-mcp-box .cl-hook-select {
   --cl-stroke: transparent calc(50% - 1px), var(--cc-dialog-quiet, var(--at-ink-quiet)) calc(50% - .5px), var(--cc-dialog-quiet, var(--at-ink-quiet)) calc(50% + .5px), transparent calc(50% + 1px);
   appearance: none;
   padding-right: 28px;
   background: linear-gradient(45deg, var(--cl-stroke)) right 14px center / 5px 5px no-repeat, linear-gradient(-45deg, var(--cl-stroke)) right 10px center / 5px 5px no-repeat var(--cl-field-fill);
   font-family: inherit;
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-select > option {
+body[data-look="panel"] .cl-mcp-box .cl-hook-select > option {
   background: var(--at-raised);
 }
 @media (forced-colors: active) {
-  body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-select {
+  body[data-look="panel"] .cl-mcp-box .cl-hook-select {
     appearance: auto;
   }
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-actions {
+body[data-look="panel"] .cl-mcp-box .cl-hook-actions {
   position: static;
   margin-top: 16px;
   padding: 0;
   background: none;
 }
-body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-actions > .cl-action {
+body[data-look="panel"] .cl-mcp-box .cl-hook-actions > .cl-action {
   line-height: 1.4;
 }
 .cl-mcp-list {
@@ -2520,95 +2520,95 @@ body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-actions > .cl-action {
    Shared: descriptions and sources a step under the chat's size; the title bar's buttons (Add hook, Add rule) and the
    Plugins tabs at 500, the buttons in the primary ink; what is in the dialog scrolls with the 8px bar of Status and
    Sandbox. */
-body:not([data-agent="Codex"]) .cl-cover > :is(.cl-hooks-box, .cl-settings-box, .cl-plugins-box, .cl-sandbox-box) :is(.cl-help, .cl-option-desc, .cl-hook-event-summary, .cl-hook-badge, .cl-hook-disabled, .cl-memory-desc, .cl-rule-desc, .cl-plugin-from) {
+body[data-look="panel"] .cl-cover > :is(.cl-hooks-box, .cl-settings-box, .cl-plugins-box, .cl-sandbox-box) :is(.cl-help, .cl-option-desc, .cl-hook-event-summary, .cl-hook-badge, .cl-hook-disabled, .cl-memory-desc, .cl-rule-desc, .cl-plugin-from) {
   font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
 }
-body:not([data-agent="Codex"]) .cl-cover > :is(.cl-hooks-box, .cl-settings-box, .cl-plugins-box, .cl-sandbox-box) :is(.cl-dialog-head-slot .cl-text-btn, .cl-text-btn.cl-rule-add) {
+body[data-look="panel"] .cl-cover > :is(.cl-hooks-box, .cl-settings-box, .cl-plugins-box, .cl-sandbox-box) :is(.cl-dialog-head-slot .cl-text-btn, .cl-text-btn.cl-rule-add) {
   color: var(--cc-primary);
   font-weight: 500;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-tab {
+body[data-look="panel"] .cl-cover > .cl-plugins-box .cl-tab {
   font-weight: 500;
 }
-body:not([data-agent="Codex"]) .cl-cover > :is(.cl-hooks-box, .cl-settings-box, .cl-plugins-box) > .cl-dialog-content {
+body[data-look="panel"] .cl-cover > :is(.cl-hooks-box, .cl-settings-box, .cl-plugins-box) > .cl-dialog-content {
   scrollbar-color: auto;
 }
-body:not([data-agent="Codex"]) .cl-cover > :is(.cl-hooks-box, .cl-settings-box, .cl-plugins-box) > .cl-dialog-content::-webkit-scrollbar {
+body[data-look="panel"] .cl-cover > :is(.cl-hooks-box, .cl-settings-box, .cl-plugins-box) > .cl-dialog-content::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
-body:not([data-agent="Codex"]) .cl-cover > :is(.cl-hooks-box, .cl-settings-box, .cl-plugins-box) > .cl-dialog-content::-webkit-scrollbar-thumb {
+body[data-look="panel"] .cl-cover > :is(.cl-hooks-box, .cl-settings-box, .cl-plugins-box) > .cl-dialog-content::-webkit-scrollbar-thumb {
   min-height: 24px;
   border: 2px solid transparent;
   border-radius: 4px;
   background-clip: padding-box;
 }
-body:not([data-agent="Codex"]) .cl-cover > :is(.cl-hooks-box, .cl-settings-box, .cl-plugins-box) > .cl-dialog-content::-webkit-scrollbar-corner {
+body[data-look="panel"] .cl-cover > :is(.cl-hooks-box, .cl-settings-box, .cl-plugins-box) > .cl-dialog-content::-webkit-scrollbar-corner {
   background: transparent;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-hooks-box .cl-hook-text {
+body[data-look="panel"] .cl-cover > .cl-hooks-box .cl-hook-text {
   color: var(--at-ink-strong);
   font-size: calc(var(--vscode-chat-font-size, 13px) * 0.9);
   line-height: 1.45;
 }
 /* Permission rules with none saved: the two lines in the middle, 20px lower, the first at 500 in the primary ink. */
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-empty {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-rule-empty {
   margin-top: 24px;
   text-align: center;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-empty > p:first-child {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-rule-empty > p:first-child {
   color: var(--cc-primary);
   font-weight: 500;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-memory-label {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-memory-label {
   color: var(--at-ink-read);
   font-weight: 500;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-plugin-name {
+body[data-look="panel"] .cl-cover > .cl-plugins-box .cl-plugin-name {
   color: var(--at-ink-strong);
   font-weight: 400;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-plugin-desc {
+body[data-look="panel"] .cl-cover > .cl-plugins-box .cl-plugin-desc {
   line-height: 1.4;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-sandbox-box .cl-option-label {
+body[data-look="panel"] .cl-cover > .cl-sandbox-box .cl-option-label {
   color: var(--at-ink-read);
   font-weight: 500;
   line-height: 1.35;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-sandbox-box .cl-options {
+body[data-look="panel"] .cl-cover > .cl-sandbox-box .cl-options {
   margin-left: -8px;
 }
 /* Permission rules: with none saved, two balanced lines of text in the chat's size; each kind's heading with Add rule
    beside it, the plus hanging 3px into the space before the button but no taller than the heading's words; the first
    rule right under its heading, in the strong ink. */
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-empty {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-rule-empty {
   margin: 0;
   padding: 24px 0;
   text-wrap: balance;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-empty > .cl-help {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-rule-empty > .cl-help {
   margin: 0;
   padding: 0 16px;
   font-size: var(--vscode-chat-font-size, 13px);
   line-height: 1.4;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-section {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-rule-section {
   margin: 0;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-heading {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-rule-heading {
   align-items: center;
   margin: 12px -8px 0;
   padding: 4px 8px 8px;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-text-btn.cl-rule-add {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-text-btn.cl-rule-add {
   gap: 2px;
   margin: -3px -6px;
   padding: 3px 6px;
   border-radius: 4px;
   line-height: 1.4;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-text-btn.cl-rule-add > .codicon {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-text-btn.cl-rule-add > .codicon {
   flex: none;
   width: 16px;
   margin-left: -3px;
@@ -2618,70 +2618,70 @@ body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-text-btn.cl-rule
   mask: var(--cl-sign-add) center / contain no-repeat;
 }
 @media (forced-colors: active) {
-  body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-text-btn.cl-rule-add > .codicon {
+  body[data-look="panel"] .cl-cover > .cl-settings-box .cl-text-btn.cl-rule-add > .codicon {
     forced-color-adjust: none;
     background: ButtonText;
   }
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-text {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-rule-text {
   color: var(--at-ink-strong);
   font-size: 0.9em;
   line-height: 1.5;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-heading + .cl-rule-item {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-rule-heading + .cl-rule-item {
   padding-top: 0;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-main {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-rule-main {
   gap: 2px;
 }
 /* Memory: the names at weight 400 and 8px in from the dialog's edge, as the title is; with no memory, the message that
    says so in the chat's size. */
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-memory-list:last-child {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-memory-list:last-child {
   margin-bottom: 0;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-memory-row {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-memory-row {
   padding: 4px 7px;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-memory-row.toggle {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-memory-row.toggle {
   padding-block: 3px;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-memory-row:is(.toggle, .folder) .cl-memory-label {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-memory-row:is(.toggle, .folder) .cl-memory-label {
   font-weight: 400;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-memory-desc {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-memory-desc {
   line-height: 1.4;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-memory-meta {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-memory-meta {
   font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-memory-sep {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-memory-sep {
   margin-block: 5.5px;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-help.cl-memory-empty {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-help.cl-memory-empty {
   margin: 22px 0;
   font-size: var(--vscode-chat-font-size, 13px);
   line-height: 1.5;
 }
 /* Plugins: the tabs' line over the bar's; the search filled with the dialog's well in a dark theme; no line under
    Installed; where a plugin comes from at the smaller size, under its description. */
-body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-tabs {
+body[data-look="panel"] .cl-cover > .cl-plugins-box .cl-tabs {
   gap: 16px;
   margin-bottom: 12px;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-tab {
+body[data-look="panel"] .cl-cover > .cl-plugins-box .cl-tab {
   margin-bottom: -1px;
   padding: 4px 0 8px;
   line-height: normal;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-tab-count {
+body[data-look="panel"] .cl-cover > .cl-plugins-box .cl-tab-count {
   padding: 2px 0.5em;
   font-weight: 400;
   line-height: normal;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-search-box {
+body[data-look="panel"] .cl-cover > .cl-plugins-box .cl-search-box {
   margin-bottom: 12px;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-search-box > .cl-search {
+body[data-look="panel"] .cl-cover > .cl-plugins-box .cl-search-box > .cl-search {
   min-height: 26px;
   padding-block: 3px;
   border-color: var(--vscode-settings-textInputBorder, var(--vscode-input-border, var(--at-hairline-strong)));
@@ -2689,46 +2689,46 @@ body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-search-box > .cl-
   color: var(--at-ink-strong);
   line-height: 1.4;
 }
-body.vscode-dark:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-search-box > .cl-search {
+body.vscode-dark[data-look="panel"] .cl-cover > .cl-plugins-box .cl-search-box > .cl-search {
   background: oklch(from var(--cc-scrim) l c h / .19);
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-section {
+body[data-look="panel"] .cl-cover > .cl-plugins-box .cl-section {
   padding-bottom: 0;
   border-bottom: none;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-plugin-side > .cl-action {
+body[data-look="panel"] .cl-cover > .cl-plugins-box .cl-plugin-side > .cl-action {
   box-sizing: border-box;
   height: 24px;
   padding: 0 8px;
   font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
   line-height: normal;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-plugin-from {
+body[data-look="panel"] .cl-cover > .cl-plugins-box .cl-plugin-from {
   font-size: var(--small);
   line-height: 1.5;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-plugin-desc + .cl-plugin-from {
+body[data-look="panel"] .cl-cover > .cl-plugins-box .cl-plugin-desc + .cl-plugin-from {
   margin-top: 4px;
 }
 /* Hooks, Permission rules and Memory as wide as the panel's: their content reaches 8px into the dialog's padding at
    either side and keeps the 8px at its right for its scroll bar whether or not it shows, so that a row's words end 16px
    from the dialog's edge and its highlight 8px from it, whether or not it scrolls. */
-body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box:is(.cl-settings-box, .cl-hooks-box) > .cl-dialog-content {
+body[data-look="panel"] .cl-cover > .cl-dialog-box:is(.cl-settings-box, .cl-hooks-box) > .cl-dialog-content {
   margin-right: -8px;
   scrollbar-gutter: stable;
 }
 /* In Plugins the tabs sit right under the title, without the 3px the other dialogs leave there, and stay there while
    the list scrolls under them; the content keeps 5px and its 8px scroll bar at its right, 13px into the dialog's
    padding, so the tabs, the search and the list keep one width whether the list scrolls or not. */
-body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box > .cl-dialog-head + .cl-dialog-content {
+body[data-look="panel"] .cl-cover > .cl-plugins-box > .cl-dialog-head + .cl-dialog-content {
   margin-top: 0;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-plugins-box > .cl-dialog-content {
+body[data-look="panel"] .cl-cover > .cl-dialog-box.cl-plugins-box > .cl-dialog-content {
   margin-right: -5px;
   padding-right: 5px;
   scrollbar-gutter: stable;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box > .cl-dialog-content > .cl-tabs {
+body[data-look="panel"] .cl-cover > .cl-plugins-box > .cl-dialog-content > .cl-tabs {
   position: sticky;
   top: 0;
   z-index: 1;
@@ -2736,51 +2736,51 @@ body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box > .cl-dialog-content 
 }
 /* Permission rules with rules saved: a rule's words and Remove share its first line, and what the rule does runs under
    them across the whole row (100cqw); Remove's edge is drawn inside it. */
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-dialog-content > .cl-rule-section:first-child > .cl-rule-heading {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-dialog-content > .cl-rule-section:first-child > .cl-rule-heading {
   margin-top: 0;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-item {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-rule-item {
   padding: 8px 0;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-item.source {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-rule-item.source {
   gap: 0;
   padding-bottom: 1px;
   line-height: 1.4;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-item.source > .cl-rule-source {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-rule-item.source > .cl-rule-source {
   font-weight: 500;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-item.source + .cl-rule-item {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-rule-item.source + .cl-rule-item {
   padding-top: 5px;
 }
 @media (forced-colors: none) {
-  body:not([data-agent="Codex"], .vscode-high-contrast) .cl-cover > .cl-settings-box .cl-rule-item + .cl-rule-item.source {
+  body:not([data-look="codex"], .vscode-high-contrast) .cl-cover > .cl-settings-box .cl-rule-item + .cl-rule-item.source {
     margin-top: 2px;
     padding-top: 10px;
     border-top: 1px solid var(--at-hairline);
   }
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-item.rule {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-rule-item.rule {
   container-type: inline-size;
   flex-flow: wrap;
   align-items: baseline;
   gap: 6px 12px;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-item.rule > .cl-rule-main {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-rule-item.rule > .cl-rule-main {
   gap: 4px;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-item.rule .cl-rule-desc {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-rule-item.rule .cl-rule-desc {
   width: 100cqw;
   margin-right: -100cqw;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-item.rule > .cl-rule-source {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-rule-item.rule > .cl-rule-source {
   margin-left: auto;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-desc strong {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-rule-desc strong {
   color: var(--cc-primary);
   font-weight: 500;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-item.rule > .cl-rule-remove {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-rule-item.rule > .cl-rule-remove {
   margin: -3px 0 -3px auto;
   padding: 3px 8px;
   border: 0;
@@ -2792,26 +2792,26 @@ body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-item.rule >
   outline-offset: 1px;
 }
 @media (forced-colors: active) {
-  body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-item.rule > .cl-rule-remove {
+  body[data-look="panel"] .cl-cover > .cl-settings-box .cl-rule-item.rule > .cl-rule-remove {
     border: 1px solid;
   }
 }
 /* In Memory, a row's chevron sits 6px from the row's right edge and 4px after its words. */
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-memory-row:has(> .codicon) {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-memory-row:has(> .codicon) {
   gap: 4px;
   padding-right: 5px;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-memory-row > .cl-switch {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-memory-row > .cl-switch {
   width: 32px;
   height: 18px;
   border-radius: 9px;
 }
-body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-memory-row > .cl-switch::after {
+body[data-look="panel"] .cl-cover > .cl-settings-box .cl-memory-row > .cl-switch::after {
   width: 14px;
   height: 14px;
 }
 /* In Status, a section's names take 40% of the dialog, or their longest word where that is wider, and its values take
    what is left. */
-body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) .cl-rows {
+body[data-look="panel"] .cl-cover > .cl-status-box:not(.cl-mcp-box) .cl-rows {
   grid-template-columns: minmax(min-content, 40%) minmax(0, 1fr);
 }

@@ -1,0 +1,15 @@
+{
+  "id": "claude-diff-size",
+  "what": "How big the lines of an edit's or a write's row are once its request is answered, as Claude Code's panel sizes them in its new look by the width of the row's box: in a box at least 448px wide the editor's font size, never under 12/13 of the chat's size, side by side and in one column alike, and 12/13 of the chat's size for a change not applied; in a narrower box 0.85 of the chat's size; 1.5 of the size high, 10px in from the left and 8px from the right, 6px above and below the lines with a red or green line at either end filling them, and no space between one line and the next; with chat.editor.fontSize set in the user's settings while the page is open, a size the user chose for the chat's code as the panel takes it, every change's lines are in that size at once, wide or narrow, applied or not, in Dark Modern, Light Modern and Default High Contrast, and back at their sizes with the setting gone",
+  "steps": [
+    "claude-diff-size"
+  ],
+  "looks": [
+    "diff-size-01-wide",
+    "diff-size-02-narrow",
+    "diff-size-03-chosen"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

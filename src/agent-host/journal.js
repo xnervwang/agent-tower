@@ -8,7 +8,9 @@
  * crash, an upgrade or a restart) takes the conversation on with the same numbers. One folder per conversation,
  * run/<host>/conversations/<hash of "<engine>:<id>">/ (0700, files 0600):
  *
- *   meta.json              { format, key, engine, id, epoch, cwd, at }
+ *   meta.json              { format, key, engine, id, epoch, cwd, at, writer?, handedOver? }: `writer` the stamp of
+ *                          the host that writes the folder (setWriter(), as runners.js stamps a checkpoint), and
+ *                          `handedOver` set once that host let go of the conversation for the next host (handOver())
  *   history-<epoch>.jsonl  the events the conversation had when the host opened it, one per line ({ e }), then the
  *                          events trimmed off the log ({ s, e })
  *   events-<epoch>.jsonl   one line per event since then, { s: seq, e: event }, written before any window gets it
@@ -18,7 +20,9 @@
  *
  * Seq numbers run on from 1 within an epoch. When the log passes maxBytes (32 MB) the oldest whole turns (up to a
  * turnEnd) move into the history file, so that the newest turn always stays in the log. A host that finds a folder
- * reads it with load(); a folder whose files do not agree (a seq missing, an epoch with no history) is not taken.
+ * reads it with load(); a folder whose files do not agree (a seq missing, an epoch with no history) is not taken. A host
+ * that takes a folder on (load()'s writer()) writes its own stamp into meta.json, so that the folder names the host
+ * that writes it now.
  *
  * A conversation a host relays from an earlier host that still runs it (relay.js) keeps no folder: that host writes
  * the conversation's own, and memory() gives a writer of the same calls that keeps the open requests and the
@@ -190,13 +194,30 @@ function createJournal({ dir, maxBytes = MAX_BYTES, log = () => {} }) {
       /* The open requests and running background commands, as events. */
       pending: () => ({ open: [...state.open.values()], background: [...state.background.values()] }),
       close() { closed = true; if (fd !== null) { try { fs.closeSync(fd); } catch (_) { /* closed */ } fd = null; } },
+      /* Notes that this host lets go of the conversation for the next host, which may remove the folder when it does not
+         take the conversation on, whether this host still runs or not. */
+      handOver() {
+        if (closed || !meta.writer || meta.handedOver === true || !fs.existsSync(folder)) return;
+        meta = { ...meta, handedOver: true };
+        try { writeAtomic(path.join(folder, 'meta.json'), JSON.stringify(meta)); } catch (e) { log(`noting that ${key} was handed over: ${e.message}`); }
+      },
       /* Removes the folder: the conversation is no longer open in any host. */
       remove() { this.close(); try { fs.rmSync(folder, { recursive: true, force: true }); } catch (_) { /* left for the next host */ } },
     };
   }
 
+  /* The stamp each meta.json written from now on carries (setWriter()), null until it is set. */
+  let stamp = null;
+  /* `meta` as this host writes it: with its stamp, and not handed over. */
+  const stamped = (meta) => {
+    const { writer: _w, handedOver: _h, ...rest } = meta;
+    return stamp ? { ...rest, writer: stamp } : rest;
+  };
+
   return {
     folderOf,
+    /* The stamp of this host (runners.js setWriter()), which the folders it writes carry. */
+    setWriter(s) { stamp = s && typeof s === 'object' ? { ...s } : null; },
     /*
      * Starts the files of a conversation opened with `base` as its history, under `epoch`; the folder's earlier
      * files go. Returns its writer.
@@ -205,7 +226,7 @@ function createJournal({ dir, maxBytes = MAX_BYTES, log = () => {} }) {
       const folder = folderOf(key);
       try { fs.rmSync(folder, { recursive: true, force: true }); } catch (_) { /* none */ }
       privateDir(folder);
-      const meta = { format: FORMAT, key, engine, id: String(id), epoch, cwd: String(cwd || ''), at: Date.now() };
+      const meta = stamped({ format: FORMAT, key, engine, id: String(id), epoch, cwd: String(cwd || ''), at: Date.now() });
       try {
         fs.writeFileSync(path.join(folder, `history-${safeEpoch(epoch)}.jsonl`), base.map((e) => `${JSON.stringify({ e })}\n`).join(''), { mode: 0o600 });
         fs.writeFileSync(path.join(folder, `events-${safeEpoch(epoch)}.jsonl`), '', { mode: 0o600 });
@@ -221,9 +242,13 @@ function createJournal({ dir, maxBytes = MAX_BYTES, log = () => {} }) {
      * `base` the history (its trimmed part included), `start` the seq before the first logged event, `size` the length
      * of the event's JSON as its line gives it (undefined when the line does not say); or null when the
      * files do not agree. With `cutAt` (a turnId) the log is cut before the last turnStart of that turn and the
-     * conversation goes on under `epoch` (a new one): its windows read it again whole.
+     * conversation goes on under `epoch` (a new one): its windows read it again whole. With `cutAfter` ({ epoch, seq },
+     * where an engine's checkpoint says the log stood when it was written: host.js markOf()) the events after that seq
+     * are cut, and the conversation goes on under `epoch` (a new one), `cut` true; when the log ends there it stays as it
+     * is, under its epoch; when the mark is of another epoch, before the events still logged, or past the last one, the log
+     * stays as it is and `unplaced` is true.
      */
-    load(folder, { cutAt = '', epoch = '' } = {}) {
+    load(folder, { cutAt = '', cutAfter = null, epoch = '' } = {}) {
       const at = path.join(dir, folder);
       const meta = readJson(path.join(at, 'meta.json'));
       if (!meta || meta.format !== FORMAT || !meta.key || !meta.epoch) return null;
@@ -240,17 +265,29 @@ function createJournal({ dir, maxBytes = MAX_BYTES, log = () => {} }) {
       if (events.length && lastTrimmed && events[0].seq !== lastTrimmed + 1) return null;
       let kept = events;
       let m = meta;
-      if (cutAt) {
-        let i = events.length - 1;
-        while (i >= 0 && !(events[i].ev && events[i].ev.type === 'turnStart' && events[i].ev.turnId === cutAt)) i -= 1;
-        if (i >= 0) kept = events.slice(0, i);
+      /* The seq before the first event logged, and the last one. */
+      const first = events.length ? events[0].seq - 1 : lastTrimmed;
+      const last = events.length ? events[events.length - 1].seq : lastTrimmed;
+      let unplaced = false;
+      let cut = false;
+      if (cutAfter && !cutAt) {
+        const at = Number(cutAfter.seq);
+        if (String(cutAfter.epoch || '') !== String(meta.epoch) || !Number.isSafeInteger(at) || at < first || at > last) unplaced = true;
+        else if (at < last) { kept = events.filter((x) => x.seq <= at); cut = true; }
+      }
+      if (cutAt || cut) {
+        if (cutAt) {
+          let i = events.length - 1;
+          while (i >= 0 && !(events[i].ev && events[i].ev.type === 'turnStart' && events[i].ev.turnId === cutAt)) i -= 1;
+          if (i >= 0) kept = events.slice(0, i);
+        }
         m = { ...meta, epoch: epoch || `${meta.epoch}.r` };
         try {
           fs.renameSync(path.join(at, `history-${safeEpoch(meta.epoch)}.jsonl`), path.join(at, `history-${safeEpoch(m.epoch)}.jsonl`));
           writeAtomic(path.join(at, `events-${safeEpoch(m.epoch)}.jsonl`), linesOf(kept, spans, more.buf));
           try { fs.unlinkSync(path.join(at, `events-${safeEpoch(meta.epoch)}.jsonl`)); } catch (_) { /* gone */ }
           writeAtomic(path.join(at, 'meta.json'), JSON.stringify(m));
-        } catch (e) { log(`starting ${meta.key} again from the turn it runs: ${e.message}`); return null; }
+        } catch (e) { log(`starting ${meta.key} again ${cut ? 'from where its program was checkpointed' : 'from the turn it runs'}: ${e.message}`); return null; }
       }
       /* The seq before the first event kept: where a cut log goes on from, or the last trimmed one. */
       const start = events.length ? events[0].seq - 1 : lastTrimmed;
@@ -261,7 +298,13 @@ function createJournal({ dir, maxBytes = MAX_BYTES, log = () => {} }) {
       const ops = opsFile && Array.isArray(opsFile.ops) ? opsFile.ops.map(String) : [];
       let bytes = 0;
       try { bytes = fs.statSync(path.join(at, `events-${safeEpoch(m.epoch)}.jsonl`)).size; } catch (_) { bytes = 0; }
-      return { meta: m, base, start, events: kept, ops, writer: () => writer(m.key, m, { bytes, pending, ops }) };
+      /* Taken on: the folder names this host from now on. */
+      const take = () => {
+        const own = stamped(m);
+        if (own.writer || m.writer || m.handedOver) { try { writeAtomic(path.join(at, 'meta.json'), JSON.stringify(own)); } catch (e) { log(`noting that this host has ${m.key}: ${e.message}`); } }
+        return writer(own.key, own, { bytes, pending, ops });
+      };
+      return { meta: m, base, start, events: kept, ops, writer: take, ...(cut ? { cut: true } : {}), ...(unplaced ? { unplaced: true } : {}) };
     },
 
     /* A writer that writes nothing to disk, for a conversation relayed from an earlier host (relay.js). */
@@ -279,6 +322,7 @@ function createJournal({ dir, maxBytes = MAX_BYTES, log = () => {} }) {
         ops: () => kept.slice(),
         pending: () => ({ open: [...state.open.values()], background: [...state.background.values()] }),
         close() { closed = true; },
+        handOver() {},
         remove() { closed = true; },
       };
     },

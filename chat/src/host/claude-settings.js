@@ -10,7 +10,7 @@
  *   detachedEndNotices   whether a conversation is told, in a turn of its own, when a command it left running
  *                        detached stops or a `claude --bg` session it started has news (src/engines/claude/notices.js).
  *                        That starts a turn nobody asked for, so it is off in Restricted Mode. Otherwise the token mode
- *                        decides (src/shared/token-mode.js): outside Custom its table, and in Custom
+ *                        decides (../src/token-mode.js): outside Custom its table, and in Custom
  *                        agentTower.chat.claude.detachedEndNotices, on until it is turned off
  *   initialPermissionMode  the mode a new conversation starts in, as Claude Code's own claudeCode.initialPermissionMode
  *                        has it: agentTower.chat.claude.initialPermissionMode, and while that is '' (last used) the mode
@@ -47,7 +47,7 @@
  * values of the window's latest configure, which the window sends again then (src/agent-host/remote.js).
  */
 const brand = require('../brand');
-const tokenMode = require('../shared/token-mode');
+const tokenMode = require('../../../src/token-mode');
 const { EXTENSION_ID } = require('../../../src/engines/claude/launch');
 
 const KEYS = Object.freeze({

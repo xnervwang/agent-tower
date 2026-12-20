@@ -29,6 +29,12 @@
  * once. What still runs in it does not hold that back: closing its page stopped its turn, and deleting it stops the
  * rest. Every refresh asks the sources to delete those past due. The window that closed it tells the user and offers
  * Keep, Delete Now and Open; the list's own lines above its sections offer the same while the countdown runs.
+ *
+ * With `host.resources` (src/resources.js), a deletion also removes what the conversation registered as its own, and
+ * its scratch folder, which the source then leaves in place (`keepScratch`, docs/protocol.md Actions): Delete... lists
+ * them in a confirmation that ticks those resources.js ticks by default; a temporary conversation, and an archived one
+ * deleted on its own, lose only those. Nothing is removed for a conversation its source did not delete, and its
+ * registration goes once its resources are removed.
  */
 const fs = require('fs');
 const path = require('path');
@@ -38,6 +44,7 @@ const { createStore, projectOf, keyOf, storeKey, tempsIn, COLORS } = require('./
 const { createClosedHistory } = require('./closed-history');
 const earlierClosed = require('./earlier-closed');
 const sourceIds = require('./source-ids');
+const engineRegistry = require('./engines/registry');
 /* The marks the store keeps for Agent Tower's one import from a source (importOnce), apart from the one Agent Plus's
    list kept for its own: importMark for the archive, groups, pins and colours, and viewMark for the unread marks and
    the groups' folds. Those two were added to the import later and have a mark of their own, so a project imported
@@ -46,6 +53,8 @@ const importMark = (sourceId) => `agent-tower:${sourceIds.canonical(String(sourc
 const viewMark = (sourceId) => `agent-tower-view:${sourceIds.canonical(String(sourceId))}`;
 const IMPORT_AT = 1;
 const { elsewhere: otherWindows, windowLabel } = require('./session-windows');
+const { fileName: windowEntryName, checkable: checkableEntry } = require('../chat/src/shared/window-entries');
+const { ownDomain } = require('../chat/src/claude-workplan/pythons');
 const processLines = require('./process-lines');
 const { sharedHome } = require('./files');
 const { withoutMarks } = require('./title-marks');
@@ -53,6 +62,7 @@ const noticeTime = require('./notice-time');
 const supervisorLabel = require('./supervisor-label');
 const { createTempRetry, waitText } = require('./temp-retry');
 const tempWords = require('./temp-words');
+const { sizeLabel } = require('./resources');
 /* How long ago, as Claude Code's own session list writes it: now, then whole minutes, hours, days, months of 30 days
    and years. The same rule as agentTowerKit.age in shared/page/kit.js, which the package does not carry. */
 function age(ms, now) {
@@ -89,12 +99,15 @@ const LAST_NEW_KEY = 'agentTower.sessions.lastNew';
    (host.newDefault): the first of these that is registered and can start conversations, then any other source that can,
    in the registry's order. The ids are the agents' source ids. Every list of the agents in a window uses this order too
    (byAgent), any other source after them in the registry's order. */
-const NEW_ORDER = ['claude-code', 'codex', ...sourceIds.OPENCODE_IDS];
+const NEW_ORDER = Object.freeze(engineRegistry.ENGINES.filter((d) => d.settingsDeclared).flatMap((d) => d.sourceIds));
 const agentRank = (id) => { const i = NEW_ORDER.indexOf(id); return i < 0 ? NEW_ORDER.length : i; };
 /* `list` (entries or sources, each with its `id`) in NEW_ORDER, the others after them as they were. */
 const byAgent = (list) => list.map((x, i) => [x, i]).sort((a, b) => agentRank(a[0].id) - agentRank(b[0].id) || a[1] - b[1]).map(([x]) => x);
-/* Sources whose conversations the chat pages can also open. */
-const CHAT_SOURCES = ['claude-code', 'codex'];
+/* Sources whose conversations the chat pages can also open: those of the agents the chat pages register a source of
+   their own for (src/engines/registry.js ownSource). */
+const CHAT_SOURCES = Object.freeze(engineRegistry.ENGINES.filter((d) => d.ownSource).flatMap((d) => d.sourceIds));
+/* The agents with an extension of their own, whose panel a row may say has the conversation open. */
+const OFFICIAL = Object.freeze(engineRegistry.ids((d) => !!d.officialExtension));
 /* The levels a source may grade an Account & usage bar at (docs/protocol.md): below its warning, from it, and at its
    limit. */
 const BAR_LEVELS = Object.freeze(['normal', 'high', 'full']);
@@ -139,7 +152,7 @@ function sessionOf(raw) {
     kind: ELSEWHERE_KINDS.includes(sources.get(e, 'kind')) ? sources.get(e, 'kind') : 'other',
     label: str(sources.get(e, 'label'), 80) || 'another program',
     detail: lines(sources.get(e, 'detail'), 6, 200), running: sources.get(e, 'running') === true,
-    ...(['claude', 'codex'].includes(sources.get(e, 'official')) ? { official: sources.get(e, 'official') } : {}),
+    ...(OFFICIAL.includes(sources.get(e, 'official')) ? { official: sources.get(e, 'official') } : {}),
     ...(sources.get(e, 'thisWindow') === true ? { thisWindow: true } : {}),
     ...(Number.isInteger(sources.get(e, 'pid')) && sources.get(e, 'pid') > 0 ? { pid: sources.get(e, 'pid') } : {}),
     /* The agent's own background process, which lets go of the conversation when this window opens it (opening()). */
@@ -253,7 +266,8 @@ function resultsOf(answer, ids, why) {
  * (sourceId, sessionId) that answers { waitingFor } while another window reports that conversation waiting for the user,
  * else null; `open` brings another window's conversation forward (src/window-open.js).
  */
-function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = ACTION_MS, relistMs = RELIST_MS, since = 0, pid = process.pid } = {}) {
+function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = ACTION_MS, relistMs = RELIST_MS, since = 0, pid = process.pid,
+  domain = ownDomain() } = {}) {
   const { vscode, registry, say = () => {} } = host;
   const shared = host.shared || ((name) => path.join(sharedHome(), name));
   const folders = () => (vscode.workspace.workspaceFolders || []).map((f) => { try { return fs.realpathSync(f.uri.fsPath); } catch (_) { return f.uri.fsPath; } });
@@ -737,14 +751,21 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   watchStore();
 
   /* ── which projects the open windows list, for archive() ── */
-  /* Each window writes its list's project and the keys of the rows it shows to
-     shared('session-list')/windows/<pid>.json, when they change and every SHOWN_EVERY_MS. An entry older than
-     SHOWN_STALE_MS, or whose process is gone, counts as closed. One not written for SHOWN_DROP_MS was left by a window
-     that did not close cleanly, and a window that may write removes it when it reads the folder; one that cannot be
-     read is judged by its modification time. Removal goes by time alone, since the shared folder can be on a home
-     folder that other machines use too. */
+  /* Each window writes its list's project and the keys of the rows it shows to shared('session-list')/windows/, when
+     they change and every SHOWN_EVERY_MS. An entry older than SHOWN_STALE_MS, or whose process is gone, counts as
+     closed. One not written for SHOWN_DROP_MS was left by a window that did not close cleanly, and a window that may
+     write removes it when it reads the folder; one that cannot be read is judged by its modification time. Removal goes
+     by time alone, since the shared folder can be on a home folder that other machines use too.
+     A pid names a process only on the machine that wrote it, so a window writes its pid domain (`domain`,
+     chat/src/claude-workplan/pythons.js ownDomain()) in its entry and names the file <pid>-<machine>.json
+     (chat/src/shared/window-entries.js fileName()), and two windows of one pid on two machines keep a file each. An
+     entry of another domain is open by its time alone and is not one of the windows given by pid (`pids`, `windows`),
+     which only this machine's process ids can name; one without a domain, <pid>.json from an earlier build, is checked
+     by its pid as before. */
   const SHOWN_EVERY_MS = 30000, SHOWN_STALE_MS = 120000, SHOWN_DROP_MS = 10 * 60000;
-  const shownFile = () => path.join(shared('session-list'), 'windows', `${pid}.json`);
+  const SHOWN_ENTRY = /^(\d+)(?:-[A-Za-z0-9._-]+)?\.json$/;
+  const shownDir = () => path.join(shared('session-list'), 'windows');
+  const shownFile = () => path.join(shownDir(), windowEntryName(pid, domain));
   let shownSig = '', shownAt = 0;
   function publishShown(force) {
     /* Nothing is written to the shared folder in Restricted Mode. */
@@ -757,7 +778,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     try {
       fs.mkdirSync(path.dirname(file), { recursive: true });
       const tmp = `${file}.${pid}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify({ format: 1, at: now(), project: project.key, label: project.label, keys: keys.map((k) => JSON.parse(k)) }));
+      fs.writeFileSync(tmp, JSON.stringify(Object.assign({ format: 1, at: now() }, domain ? { domain: String(domain) } : {},
+        { project: project.key, label: project.label, keys: keys.map((k) => JSON.parse(k)) })));
       fs.renameSync(tmp, file);
       shownSig = sig;
       shownAt = now();
@@ -766,37 +788,40 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   const shownTimer = setInterval(() => publishShown(true), SHOWN_EVERY_MS);
   if (shownTimer.unref) shownTimer.unref();
   /* project key -> Set of row keys; `labels`: project key -> name; `pids`: row key -> the process ids of the windows
-     whose list has it; `windows`: process id -> { project, label } of that window's list. */
+     of this machine whose list has it; `windows`: process id -> { project, label } of that window's list. */
   function shownElsewhere() {
     const out = new Map();
     out.labels = new Map();
     out.pids = new Map();
     out.windows = new Map();
-    const dir = path.dirname(shownFile());
+    const dir = shownDir();
     const mayDrop = !(host.trusted && !host.trusted());
     let names = [];
-    try { names = fs.readdirSync(dir).filter((n) => /^\d+\.json$/.test(n)); } catch (_) { return out; }
+    try { names = fs.readdirSync(dir).filter((n) => SHOWN_ENTRY.test(n)); } catch (_) { return out; }
     for (const n of names) {
-      const other = Number(n.slice(0, -5));
-      if (other === pid) continue;
       const file = path.join(dir, n);
       let d = null;
       try { d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { d = null; }
+      const theirs = d && typeof d.domain === 'string' ? d.domain : '';
+      const local = checkableEntry(theirs, domain);
+      const other = Number(SHOWN_ENTRY.exec(n)[1]);
+      if (other === pid && local) continue;
       if (mayDrop) {
         let at = d && Number.isFinite(d.at) ? d.at : NaN;
         if (!Number.isFinite(at)) { try { at = fs.statSync(file).mtimeMs; } catch (_) { at = NaN; } }
         if (now() - at >= SHOWN_DROP_MS) { try { fs.unlinkSync(file); } catch (_) { /* already gone */ } continue; }
       }
       if (!d || d.format !== 1 || typeof d.project !== 'string' || !Array.isArray(d.keys) || !(now() - d.at < SHOWN_STALE_MS)) continue;
-      try { process.kill(other, 0); } catch (e) { if (e.code !== 'EPERM') continue; }
+      if (local) { try { process.kill(other, 0); } catch (e) { if (e.code !== 'EPERM') continue; } }
       if (!out.has(d.project)) out.set(d.project, new Set());
       if (typeof d.label === 'string' && d.label) out.labels.set(d.project, d.label.slice(0, 120));
-      out.windows.set(other, { project: d.project, label: typeof d.label === 'string' && d.label ? d.label.slice(0, 120) : d.project });
+      if (local) out.windows.set(other, { project: d.project, label: typeof d.label === 'string' && d.label ? d.label.slice(0, 120) : d.project });
       for (const k of d.keys) {
         if (!Array.isArray(k) || k.length !== 2) continue;
         /* Another window may list OpenCode's conversations under its other id. */
         const key = keyOf(localId(k[0]), k[1]);
         out.get(d.project).add(key);
+        if (!local) continue;
         if (!out.pids.has(key)) out.pids.set(key, []);
         if (!out.pids.get(key).includes(other)) out.pids.get(key).push(other);
       }
@@ -804,7 +829,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return out;
   }
   /* Archives conversations of `sourceId` the way a row's Archive button does, in the record of every project whose list
-     in any open window on this machine shows them. */
+     in any open window that shares this folder shows them. */
   async function archiveFor(sourceId, ids) {
     const ro = !!(host.trusted && !host.trusted());
     const others = ro ? new Map() : shownElsewhere();
@@ -861,6 +886,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /* `now` skips the hour since the last pass, as when the user has just changed when to archive or delete. */
   async function sweep({ now: soon = false } = {}) {
     if (sweeping || closed || !(host.trusted ? host.trusted() : true)) return { ran: false, why: 'busy or not trusted' };
+    /* The pass archives by the record and writes to it; one a later build keeps in a newer format is that build's to
+       go by (session-store.js). */
+    if (store.newer()) return { ran: false, why: 'a later build keeps this project\'s record in a newer format' };
     if (!soon && now() - store.sweepAt() < SWEEP_EVERY_MS) return { ran: false, why: 'done lately' };
     const release = sweepLock();
     if (!release) return { ran: false, why: 'another window is on it' };
@@ -877,7 +905,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
           if (due.length) { store.archive(due.map((r) => [r.sourceId, r.sessionId]), true, { keepPin: true }); archived.push(...due); }
           const gone = mine.filter((r) => rules.deleteDue(r, { days: +s.deleteAfterDays, on: s.deleteArchived !== false, now: now() }));
           if (gone.length && capsOf(e.source).delete) {
-            const results = await runAction(e, 'delete', gone.map((r) => r.sessionId), {});
+            const results = await deleteWithResources(e, gone.map((r) => r.sessionId), {});
             for (const r of results) (r.outcome === 'done' ? deleted : refused).push(Object.assign({ title: (rows.get(keyOf(e.id, r.sessionId)) || {}).title || r.sessionId }, r));
             dropDeleted(e, results);
           }
@@ -1218,7 +1246,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       for (const e of entries()) {
         const mine = due.filter((d) => d.sourceId === e.id);
         if (!mine.length || !sources.supports(e.source, 'temporary')) continue;
-        const results = await runAction(e, 'delete', mine.map((d) => d.sessionId), { temporary: true });
+        const results = await deleteWithResources(e, mine.map((d) => d.sessionId), { temporary: true });
         for (const res of results) {
           const k = keyOf(e.id, res.sessionId);
           const d = mine.find((x) => x.sessionId === res.sessionId) || { title: res.sessionId };
@@ -1520,43 +1548,181 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const one = go.length === 1;
     const lines2 = [`This removes ${one ? 'it' : 'them'} from this computer. You can’t undo this. `
       + `Files that ${listed([...new Set(go.map((r) => agentWord(r.sourceId)))])} changed stay as they are.`];
-    /* What each agent says deleting removes: for one conversation after its agent's name, for several after each title. */
+    /* What each agent says deleting removes: for one conversation after its agent's name, for several after each title.
+       A source that answered for each of its conversations is sent keepScratch, as its answer names the scratch
+       folders, which the confirmation then lists. */
     const whatLines = [];
+    const told = new Map();
+    const keeps = new Set();
+    const heading = new Map();
     for (const e of entries()) {
       const mine = go.filter((r) => r.sourceId === e.id);
       if (!mine.length) continue;
-      let what = null;
-      const fn = sources.get(e.source, 'describeDeletion');
-      if (typeof fn === 'function') { try { what = await settle(fn.call(e.source, mine.map((r) => r.sessionId)), pageMs, null); } catch (_) { what = null; } }
-      const said = new Map((Array.isArray(what) ? what : []).map((w) => [sources.get(w, 'sessionId'), str(sources.get(w, 'what'), 300)]));
+      const said = await deletionOf(e, mine.map((r) => r.sessionId));
+      if (resources && said && mine.every((r) => said.has(r.sessionId))) keeps.add(e.id);
       for (const r of mine) {
-        const w = said.get(r.sessionId);
-        if (!one) whatLines.push(`${quoted(r)} (${sources.labelOf(e.source)})${w ? `: ${w}` : ''}`);
-        else if (w) whatLines.push(`${sources.labelOf(e.source)}: ${w}`);
+        const w = (said && said.get(r.sessionId)) || { what: '', scratch: [] };
+        told.set(r.key, w);
+        const line = !one ? `${quoted(r)} (${sources.labelOf(e.source)})${w.what ? `: ${w.what}` : ''}` : w.what ? `${sources.labelOf(e.source)}: ${w.what}` : '';
+        if (line) whatLines.push(line);
+        heading.set(r.key, line || (one ? '' : `${quoted(r)} (${sources.labelOf(e.source)})`));
       }
     }
-    if (whatLines.length) lines2.push('', ...whatLines);
-    if (blocked.length) lines2.push('', ...blocked.map(([r, why]) => `Left alone: ${quoted(r)}: ${why}`));
-    let pick;
-    try {
-      pick = await vscode.window.showWarningMessage(one ? `Delete ${quoted(go[0])}?` : `Delete ${go.length} conversations?`,
-        { modal: true, detail: lines2.join('\n') }, 'Delete');
-    } catch (_) { pick = undefined; }
-    if (pick !== 'Delete') return 'cancelled';
+    const planned = resources ? await resources.plan(go.map((r) => ({ sourceId: r.sourceId, sessionId: r.sessionId, scratch: keeps.has(r.sourceId) ? told.get(r.key).scratch : [] })),
+      { workspace: folders() }).catch((err) => { say(`session list: reading what the conversations registered: ${(err && err.message) || err}`); return null; }) : null;
+    let chosen = [];
+    if (planned && planned.some((p) => p.items.length)) {
+      const sizes = await sizesOf(planned.flatMap((p) => p.items));
+      const groups = go.map((r, i) => ({ heading: heading.get(r.key) || '', items: (planned[i] || { items: [] }).items.map((it) => ({ it, description: itemWords(it, sizes) })) }));
+      if (blocked.length) groups.push({ heading: blocked.map(([r, why]) => `Left alone: ${quoted(r)}: ${why}`).join('; '), items: [] });
+      chosen = await pickResources({ title: one ? `Delete ${quoted(go[0])}?` : `Delete ${go.length} conversations?`,
+        placeholder: `Checked items are removed with ${one ? 'it' : 'them'}. You can’t undo deleting ${one ? 'the conversation' : 'the conversations'}.`, groups });
+      if (!chosen) return 'cancelled';
+    } else {
+      if (whatLines.length) lines2.push('', ...whatLines);
+      if (blocked.length) lines2.push('', ...blocked.map(([r, why]) => `Left alone: ${quoted(r)}: ${why}`));
+      let pick;
+      try {
+        pick = await vscode.window.showWarningMessage(one ? `Delete ${quoted(go[0])}?` : `Delete ${go.length} conversations?`,
+          { modal: true, detail: lines2.join('\n') }, 'Delete');
+      } catch (_) { pick = undefined; }
+      if (pick !== 'Delete') return 'cancelled';
+    }
     const failed = [];
+    const kept = [];
     /* A row that came to be held, pinned or running while the confirmation was up is left alone, and said so. */
     for (const r of go) { const why = rules.deleteBlocker(rows.get(r.key) || r); if (why) failed.push([r, why]); }
     for (const e of entries()) {
       const mine = go.filter((r) => r.sourceId === e.id && !rules.deleteBlocker(rows.get(r.key) || r));
       if (!mine.length) continue;
-      const results = await runAction(e, 'delete', mine.map((r) => r.sessionId), {});
+      const results = await runAction(e, 'delete', mine.map((r) => r.sessionId), keeps.has(e.id) ? { keepScratch: true } : {});
       /* An agent's own refusal may already begin with the words the message begins with. */
       for (const res of results) if (res.outcome !== 'done') failed.push([rows.get(keyOf(e.id, res.sessionId)) || { sessionId: res.sessionId }, String(res.reason || res.outcome).replace(/^Not deleted:\s*/, '')]);
+      /* Only what the user left ticked, and only for a conversation its source deleted. */
+      for (const res of results) {
+        if (res.outcome !== 'done' || !planned) continue;
+        const i = go.findIndex((r) => r.sourceId === e.id && r.sessionId === res.sessionId);
+        const p = i >= 0 ? planned[i] : null;
+        if (!p) continue;
+        const mineChosen = (chosen || []).filter((it) => p.items.includes(it));
+        kept.push(...(await cleanUp(e.id, res.sessionId, mineChosen)));
+      }
       dropDeleted(e, results);
     }
     if (failed.length) notDeleted(failed);
+    if (kept.length) notRemoved(kept);
     schedule();
     return failed.length ? 'partly' : 'done';
+  }
+
+  /* ── what a deletion removes besides the conversation (src/resources.js) ── */
+  const resources = host.resources || null;
+  /* What source `e` says deleting each of `ids` removes: id -> { what, scratch }, or null when it says nothing in time. */
+  async function deletionOf(e, ids) {
+    const fn = sources.get(e.source, 'describeDeletion');
+    if (typeof fn !== 'function' || !ids.length) return null;
+    let what = null;
+    try { what = await settle(fn.call(e.source, ids), pageMs, null); } catch (_) { what = null; }
+    if (!Array.isArray(what)) return null;
+    const out = new Map();
+    for (const w of what) {
+      const id = sources.get(w, 'sessionId');
+      if (typeof id !== 'string' || !ids.includes(id)) continue;
+      const sc = sources.get(w, 'scratch');
+      out.set(id, { what: str(sources.get(w, 'what'), 300), scratch: Array.isArray(sc) ? sc.filter((x) => typeof x === 'string' && path.isAbsolute(x)).slice(0, 20) : [] });
+    }
+    return out;
+  }
+  /* Deletes `ids` of source `e` as runAction does, and removes for each one deleted what resources.js ticks by default,
+     with no confirmation: the temporary conversations and the archived ones deleted on their own. */
+  async function deleteWithResources(e, ids, args) {
+    if (!resources || !ids.length) return runAction(e, 'delete', ids, args);
+    const said = await deletionOf(e, ids);
+    const keep = !!said && ids.every((id) => said.has(id));
+    const planned = await resources.plan(ids.map((id) => ({ sourceId: e.id, sessionId: id, scratch: keep ? said.get(id).scratch : [] })), { workspace: folders() })
+      .catch((err) => { say(`session list: reading what the conversations registered: ${(err && err.message) || err}`); return []; });
+    const results = await runAction(e, 'delete', ids, keep ? Object.assign({}, args, { keepScratch: true }) : args);
+    for (const res of results) {
+      if (res.outcome !== 'done') continue;
+      const p = planned.find((x) => x.sessionId === res.sessionId);
+      if (p) await cleanUp(e.id, res.sessionId, resources.checked([p]));
+    }
+    return results;
+  }
+  /* Removes `items` of a conversation just deleted, then its registration; resolves to the items kept, [{ path, reason }]. */
+  async function cleanUp(sourceId, sessionId, items) {
+    let out = [];
+    try { out = await resources.removeAll(items); } catch (err) { say(`resources: ${(err && err.message) || err}`); }
+    try { await resources.forget(sourceId, sessionId); } catch (err) { say(`resources: the registration of ${sessionId} could not be removed: ${(err && err.message) || err}`); }
+    return out.filter((r) => r.outcome === 'kept').map((r) => ({ path: r.path, reason: r.reason }));
+  }
+  async function sizesOf(items) {
+    const out = new Map();
+    await Promise.all(items.filter((it) => !it.missing).map((it) => resources.sizeOf(it.path).then((s) => out.set(it.path, s), () => {})));
+    return out;
+  }
+  const KIND_WORDS = Object.freeze({ scratch: 'scratch folder', worktree: 'worktree', dir: 'dir', file: 'file' });
+  /* A title for the conversation of `sourceId` and `sessionId`, quoted, from its row, else its id. */
+  function titleOf(sourceId, sessionId) {
+    const lower = String(sessionId).toLowerCase();
+    for (const r of rows.values()) if (sourceIds.same(r.sourceId, sourceId) && String(r.sessionId).toLowerCase() === lower) return quoted(r);
+    return `“${sessionId}”`;
+  }
+  /* The same for a plan key: a Claude Code session id alone, or <source id>:<session id>. */
+  const titleOfKey = (key) => { const s = String(key || ''); const i = s.indexOf(':'); return i > 0 ? titleOf(s.slice(0, i), s.slice(i + 1)) : titleOf('claude-code', s); };
+  /* "worktree · 1.2 GB · made by this conversation", as the confirmation describes an item. */
+  function itemWords(it, sizes) {
+    const parts = [KIND_WORDS[it.kind] || it.kind];
+    if (it.missing) return [...parts, 'no longer there'].join(' · ');
+    if (sizes && sizes.get(it.path)) parts.push(sizeLabel(sizes.get(it.path)));
+    if (it.holders && it.holders.length) parts.push(`kept: ${listed(it.holders.map((h) => titleOf(h.sourceId, h.sessionId)))} also ${it.holders.length === 1 ? 'holds' : 'hold'} it`);
+    else if (it.locked) parts.push(`kept: ${it.why}`);
+    else {
+      parts.push(it.entry && it.entry.from ? `from ${titleOfKey(it.entry.from)}` : 'made by this conversation');
+      if (!it.picked && it.why) parts.push(it.why);
+    }
+    return parts.join(' · ');
+  }
+  /*
+   * The confirmation of a deletion that has resources to remove: a QuickPick that ticks many, its groups' headings as
+   * separators. An item resources.js locked cannot be ticked. Resolves to the items ticked when the user confirms, with
+   * Enter, OK or the Delete button, and null when the box is closed.
+   */
+  function pickResources({ title, placeholder, groups }) {
+    const qp = vscode.window.createQuickPick();
+    const SEPARATOR = vscode.QuickPickItemKind ? vscode.QuickPickItemKind.Separator : -1;
+    qp.canPickMany = true;
+    qp.ignoreFocusOut = true;
+    qp.title = title;
+    qp.placeholder = placeholder;
+    const items = [];
+    for (const g of groups) {
+      if (g.heading) items.push({ label: g.heading, kind: SEPARATOR });
+      for (const x of g.items) items.push({ label: x.it.path, description: x.description, picked: !!x.it.picked && !x.it.locked, it: x.it, locked: !!x.it.locked });
+    }
+    qp.items = items;
+    qp.selectedItems = items.filter((i) => i.picked);
+    const button = { iconPath: vscode.ThemeIcon ? new vscode.ThemeIcon('trash') : undefined, tooltip: 'Delete' };
+    qp.buttons = [button];
+    return new Promise((resolve) => {
+      let over = false;
+      const end = (v) => { if (over) return; over = true; resolve(v); try { qp.hide(); } catch (_) { /* gone */ } try { qp.dispose(); } catch (_) { /* gone */ } };
+      const ticked = () => (qp.selectedItems || []).filter((i) => i && i.it && !i.locked).map((i) => i.it);
+      if (typeof qp.onDidChangeSelection === 'function') {
+        qp.onDidChangeSelection((sel) => { if ((sel || []).some((i) => i && i.locked)) qp.selectedItems = sel.filter((i) => i && !i.locked); });
+      }
+      if (typeof qp.onDidTriggerButton === 'function') qp.onDidTriggerButton((b) => { if (b === button) end(ticked()); });
+      qp.onDidAccept(() => end(ticked()));
+      qp.onDidHide(() => end(null));
+      qp.show();
+    });
+  }
+  /* Tells the user of the resources a deletion kept, [{ path, reason }], as notDeleted() tells of conversations; the
+     output channel has a line for each (resources.js removeAll). */
+  function notRemoved(kept) {
+    const text = kept.length === 1 ? `Couldn’t remove ${kept[0].path}: ${kept[0].reason}`
+      : `Couldn’t remove ${kept.length} items the conversations registered. The Agent Tower output channel lists them with the reasons.`;
+    try { noticeTime.warning(vscode, text); } catch (_) { /* nothing to show it in */ }
   }
   /*
    * Tells the user of the conversations not deleted, [[row, reason]]. One is told as the Claude Code panel tells each,
@@ -1664,7 +1830,21 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       case 'renameGroup': return 'rename';
       case 'moveGroupUp': if (at > 0) store.moveGroup(groupId, order[at - 1].id); break;
       case 'moveGroupDown': if (at >= 0 && at < order.length - 1) store.moveGroup(groupId, order[at + 2] ? order[at + 2].id : null); break;
-      case 'deleteGroup': store.deleteGroup(groupId); break;
+      case 'deleteGroup': {
+        /* A group that holds conversations goes once the user confirms, in a modal like Delete...'s; its
+           conversations move to Ungrouped. An empty one goes at once. */
+        const inside = [...rows.values()].filter((r) => !r.hidden && !r.archived && r.group === groupId).length;
+        if (inside && at >= 0) {
+          let pick;
+          try {
+            pick = await vscode.window.showWarningMessage(`Delete group ${quoted({ title: order[at].name })}?`, { modal: true,
+              detail: `Only the group is deleted. ${inside === 1 ? 'Its conversation moves' : `Its ${inside} conversations move`} to Ungrouped.` }, 'Delete');
+          } catch (_) { pick = undefined; }
+          if (pick !== 'Delete') return 'cancelled';
+        }
+        store.deleteGroup(groupId);
+        break;
+      }
       case 'newInGroup': return create(pick || newAgent(), lastNew().where, groupId);
       default: return 'nothing';
     }
@@ -1767,7 +1947,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       color: THEME_COLOR[r.color] || '', pinned: r.pinned, unread, steward: r.steward,
       badges: r.badges, branch: r.branch, worktree: r.worktree, project: r.project, processes: r.processes, depth: depth || 0, hover: hover.join('\n'),
       archived: r.archived, grouped: !!r.group && per.groups.has(r.group),
-      here: r.here, elsewhere: r.elsewhere.length > 0, away: awayOf(r.elsewhere), runs: rules.runs(r), needs: rules.passes(r, 'needs'),
+      here: r.here, elsewhere: r.elsewhere.length > 0, away: awayOf(r.elsewhere), runs: rules.runs(r), needs: rules.passes(r, 'needs'), open: rules.isOpen(r),
       /* The panel that has it, as its source names it, for the hover of the icon at the row's end. */
       ...(awayOf(r.elsewhere) === 'panel' ? { awayWhere: panelHere(r.elsewhere).label } : {}),
       ctx: { row: true, here: r.here, opened: r.here || r.elsewhere.some((x) => x.kind === 'vscode'), canOpen: caps.open.length > 0,
@@ -1837,7 +2017,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         p.key === 'closed' ? { time: `closed ${age(r.closedAt, now())}` } : {})),
     }));
     const shown = byAgent(entries());
-    const srcs = shown.map((e) => { const c = per.sources.get(e.id).caps; return { id: e.id, label: per.sources.get(e.id).label, logo: sources.logoOf(e.source), create: c.create,
+    const srcs = shown.map((e) => { const c = per.sources.get(e.id).caps; return { id: e.id, label: per.sources.get(e.id).label, logo: sources.logoOf(e.source), rowIcons: sources.rowIconsOf(e.source), create: c.create,
       temporary: c.temporary.length > 0, temporaryAt: c.temporary }; });
     const accounts = [];
     for (const e of shown) {

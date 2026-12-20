@@ -18,10 +18,11 @@ const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
 const planOffer = require('../../src/host/plan-offer');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
 const PROPS = Object.assign({}, ...[].concat(PKG.contributes.configuration).map((c) => c.properties));
@@ -154,7 +155,7 @@ test('agentTower.chat.turnFigures hides the line over a reply on every page, Cod
   assert.ok(CSS.includes('body[data-off~="replyDuration"] .figures .dur,'), 'which replyDuration still hides');
   assert.match(PAGE, /entry\.el\.title = parts\.join\('\\n'\);/);
   /* A reply's text row shows its figures as words in its hover. */
-  assert.match(PAGE, /const tip = item && item\.kind === 'text' \? \[\.\.\.entry\.callFigures\.children\]\.map\(\(c\) => c\.textContent\)\.join\(''\) : '';/);
+  assert.match(PAGE, /const says = !!item && \(item\.kind === 'text' \|\| narrationSaid\(item\)\);[\s\S]{0,800}const tip = says \? \[\.\.\.entry\.callFigures\.children\]\.map\(\(c\) => c\.textContent\)\.join\(''\) : '';/);
 });
 
 test('on every page, in a narrow log, the time line under a reply keeps its time, duration and context share whole and leaves out the cost and the model with the "·" before each; a reply\'s row with neither the duration nor the context share leaves its figures out', () => {

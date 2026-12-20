@@ -34,6 +34,7 @@ const { ownDomain } = require('../../chat/src/claude-workplan/pythons');
 const owner = require('../agent-host/owner');
 const { engineOfSource } = require('../agent-host/module-api');
 const brand = require('../../chat/src/brand');
+const engineRegistry = require('../engines/registry');
 const { createLastTyped } = require('./typed');
 const windowEvents = require('./window-events');
 const processStop = require('./process-stop');
@@ -42,9 +43,10 @@ const { mergeEnded } = require('./turn-ends');
 const CONTEXT = 'agentTower.supervisorsKept';
 /* The id of this extension, which the sources of its own chat pages give as theirs. */
 const SELF = `${brand.publisher}.${brand.packageName}`;
-/* The agents' names, for a conversation only the conversation host's state file names. */
-const HOST_LABELS = Object.freeze({ claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' });
 const STEP_MS = 30000;
+/* How long after a judgment that changed with the conversations the window judges again before it asks the host to
+   switch (steer()). */
+const CONFIRM_MS = 5000;
 const PASS_MS = 3000;
 const READY_MS = 60000;
 const ACTION_MS = 60000;
@@ -67,7 +69,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * the background work it started that ended without finishing, as this window's chat pages heard of it, src/views.js);
  * test seams: hostEngines (in place of
  * remote.js HOST_ENGINES), link(options) (in place of remote.js connectWindow), onEvent(fn) (in place of window-events.js
- * onEvent).
+ * onEvent), confirmMs (in place of CONFIRM_MS).
  */
 function create(deps) {
   const { vscode, host } = deps;
@@ -195,7 +197,7 @@ function create(deps) {
       /* A conversation with no message yet that no window shows, such as a New Conversation tab closed before its first
          message, is left out; the host keeps it for a while like any conversation no window shows. */
       if (h.empty === true && !(Number(h.attached) > 0)) continue;
-      add(h.sourceId, h.sessionId, { title: h.title, cwd: h.cwd, lastActiveAt: h.lastActiveAt, label: HOST_LABELS[h.engine] || '', empty: h.empty === true },
+      add(h.sourceId, h.sessionId, { title: h.title, cwd: h.cwd, lastActiveAt: h.lastActiveAt, label: engineRegistry.labelOf(h.engine), empty: h.empty === true },
         { activity: h.state, waitingFor: h.waitingFor || null, lastReplyAt: h.lastReplyAt || 0, quietAt: h.quietAt || 0, lastActiveAt: h.lastActiveAt, endedWork: h.endedWork });
       if (Number(h.attached) > 0) out.get(key).onPanel = true;
     }
@@ -335,15 +337,39 @@ function create(deps) {
      requests nor reach it. Null while no conversation is known yet, as when the window has just started and its
      sources have not listed theirs: that tells nothing either way. */
   const ownSource = (sourceId) => { try { return sources.extensionOf(host.registry.get(sourceId)) === SELF; } catch (_) { return false; } };
-  const wantHost = () => {
+  /* The judgment as the comment above says, { want, setting }: `setting` whether agentTower.chat.runInBackground was on
+     for it; null while no conversation is known. */
+  const judge = () => {
     let on = true;
     try { on = vscode.workspace.getConfiguration('agentTower.chat').get('runInBackground', true) !== false; } catch (_) { on = true; }
-    if (!on) return false;
+    if (!on) return { want: false, setting: false };
     const inHost = deps.hostEngines || require('../agent-host/remote').HOST_ENGINES;
     let all = [];
-    try { all = (api() && api().allConversations()) || []; } catch (_) { return false; }
+    try { all = (api() && api().allConversations()) || []; } catch (_) { return { want: false, setting: true }; }
     if (!all.length) return null;
-    return all.every((c) => !!c && inHost.includes(engineOfSource(c.sourceId)) && ownSource(c.sourceId));
+    return { want: all.every((c) => !!c && inHost.includes(engineOfSource(c.sourceId)) && ownSource(c.sourceId)), setting: true };
+  };
+  /* The judgment this window last acted on, and one that changed with the conversations since, waiting for the next
+     to agree: a list that lacks a conversation for a moment, or has one only for a moment, asks the host nothing. A
+     window's first judgment, and one that changed with the setting, which the user turned, are acted on at once. */
+  const confirmMs = deps.confirmMs >= 0 ? deps.confirmMs : CONFIRM_MS;
+  let judged = null, changed = null, confirmTimer = 0;
+  const confirmLater = (ms) => {
+    if (confirmTimer || closed) return;
+    confirmTimer = setTimeout(() => { confirmTimer = 0; if (!closed && host.trusted()) steer().catch((e) => say(`supervisors: ${(e && e.message) || e}`)); }, Math.max(0, ms));
+  };
+  /* The judgment to act on now: true or false, or null when there is none yet (judge() says nothing, or one that
+     changed waits for the next). */
+  const settled = () => {
+    const j = judge();
+    if (!j) return null;
+    if (!judged || j.want === judged.want || j.setting !== judged.setting) { changed = null; judged = j; return j.want; }
+    if (!changed || changed.want !== j.want) changed = { want: j.want, at: now() };
+    const left = confirmMs - (now() - changed.at);
+    if (left > 0) { confirmLater(left); return null; }
+    changed = null;
+    judged = j;
+    return j.want;
   };
   const linkNow = () => {
     if (!link) {
@@ -352,16 +378,23 @@ function create(deps) {
     }
     return link;
   };
-  /* Asks the host to take over or to hand back, as wantHost() says. A host that does not run takes nothing over. */
+  /* Asks the host to take over or to hand back, as the settled judgment says. A host that does not run takes nothing
+     over. A host that listens to another window answers with why it is not as asked; the same answer again is not
+     logged again. */
+  let lastSaid = '';
   const steer = async () => {
-    const want = wantHost();
+    const want = settled();
     readHost();
     wantNow = want === null ? hostKeeps : want;
     /* While the host keeps them it may ask this window for what only a window can do, so this window stays connected. */
     if (wantNow === hostKeeps) { if (hostKeeps && !linkNow().connected) await linkNow().running().catch(() => false); return; }
     let r = null;
     try { r = await linkNow().module('modules.run', { on: wantNow }); } catch (e) { r = null; if (!(e && ['ENOENT', 'ECONNREFUSED', 'closed', 'noSecret', 'timedOut', 'unsupported'].includes(e.code))) say(`supervisors: the conversation host: ${(e && e.message) || e}`); }
-    if (r) say(`supervisors: the conversation host ${r.running ? 'carries the requests out' : 'handed them back'}${r.reason ? ` (${r.reason})` : ''}`);
+    if (r) {
+      const line = `supervisors: the conversation host ${r.running ? 'carries the requests out' : 'handed them back'}${r.reason ? ` (${r.reason})` : ''}`;
+      if (line !== lastSaid) say(line);
+      lastSaid = line;
+    }
     readHost();
   };
   /* A conversation of an agent that does not run in the host may have appeared: ask again soon, not at the next step. */
@@ -450,6 +483,7 @@ function create(deps) {
     dispose() {
       closed = true;
       clearTimeout(steerTimer);
+      clearTimeout(confirmTimer);
       if (link) { try { link.dispose(); } catch (_) { /* gone */ } link = null; }
       clearInterval(timer);
       clearInterval(stepTimer);

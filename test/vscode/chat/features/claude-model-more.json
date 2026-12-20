@@ -1,0 +1,19 @@
+{
+  "id": "claude-model-more",
+  "what": "Given a model list in the shape Claude Code's protocol uses for a claude.ai account, a Claude Code conversation's model menu lists it as Claude Code's panel does: the models on offer first, then a row that says it is an alias, then the models the account cannot use; the rows marked overflow are folded into a More models row; a click on it shows them after it, and the row is then lit and named expanded; models the account cannot use are marked disabled, with a lock in the check's place and their names in the menu's quiet ink, and neither a click nor Enter on one selects it; when the menu reopens after a folded row was picked, that row shows checked in its place above More models",
+  "steps": [
+    "claude-model-more"
+  ],
+  "looks": [
+    "model-more-01-shut",
+    "model-more-02-open",
+    "model-more-03-picked"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

@@ -12,7 +12,9 @@
  *
  * It also gives the sources that src/messages.js and src/confirm-request.js ask in a window, one per agent whose
  * engine runs in the host (`registry`): madeRequest() is these checks, deliverAnswer() the host's deliver(), and
- * canDeliver() whether the host has the conversation open. confirm() is confirmRequest() over them.
+ * canDeliver() whether the host has the conversation open. confirm() is confirmRequest() over them. A send from a
+ * Claude Code conversation the host does not run, such as a claude --bg session, is confirmed from its transcript, as a
+ * window confirms it.
  *
  * No editor API here.
  */
@@ -21,14 +23,19 @@ const { createSuperviseChecks } = require('../../chat/src/host/supervise');
 const confirmRequest = require('../confirm-request');
 const sourceIds = require('../source-ids');
 const codexPlanOn = require('../codex-plan-on');
+const antigravityPlanOn = require('../antigravity-plan-on');
+const engineRegistry = require('../engines/registry');
 
-const LABELS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
+/* The transcript of Claude Code conversation `id` in the Claude Code folder of the host's environment, or ''. */
+const claudeTranscriptOf = (id) => require('../engines/claude/sessions').transcriptOf(id, { env: process.env });
 
 /*
  * api: the host's moduleApi(); engines: the engine ids running in the host; confirmMs, pollMs (test seams), log(line);
- * codexHome() (a test seam), the Codex home whose plugin and work plan settings the Codex source's 'supervise' follows.
+ * codexHome() and antigravityHome() (test seams), the Codex home and the Antigravity folder whose plugin and work plan
+ * settings the Codex and Antigravity sources' 'supervise' follow; transcriptOf(id) (a test seam), the path of a Claude
+ * Code conversation's transcript.
  */
-function createChecks(api, { engines = ['opencode'], confirmMs, pollMs, log = () => {}, codexHome } = {}) {
+function createChecks(api, { engines = ['opencode'], confirmMs, pollMs, log = () => {}, codexHome, antigravityHome, transcriptOf = claudeTranscriptOf } = {}) {
   const say = (l) => { try { log(l); } catch (_) { /* not logged */ } };
   /* session id -> engine, for the conversations the host has open */
   const engineById = new Map();
@@ -37,11 +44,12 @@ function createChecks(api, { engines = ['opencode'], confirmMs, pollMs, log = ()
     try { for (const c of api.conversations() || []) engineById.set(c.id, c.engine); } catch (_) { /* none */ }
   };
   const isOpen = (id) => { refreshOpen(); return engineById.has(id); };
-  const engineOf = (id) => { if (!engineById.has(id)) refreshOpen(); return engineById.get(id) || 'opencode'; };
+  /* '' for a conversation the host does not have open: the checks then judge its calls as no agent's own. */
+  const engineOf = (id) => { if (!engineById.has(id)) refreshOpen(); return engineById.get(id) || ''; };
   const opts = { isOpen, engineOf, log: say };
   if (confirmMs !== undefined) opts.confirmMs = confirmMs;
   if (pollMs !== undefined) opts.pollMs = pollMs;
-  const messageChecks = createMessageChecks(opts);
+  const messageChecks = createMessageChecks({ ...opts, transcriptOf });
   const superviseChecks = createSuperviseChecks(opts);
 
   /* id -> Set of listeners, the conversations' on() as the checks see them */
@@ -77,24 +85,37 @@ function createChecks(api, { engines = ['opencode'], confirmMs, pollMs, log = ()
     superviseChecks.forget(ids);
   }
 
-  const madeRequest = (id, kind, text, details) => (kind === 'send' ? messageChecks.madeRequest(id, kind, text, details) : superviseChecks.madeRequest(id, kind, text, details));
+  /* `engine`: the agent of the source that asks, so that a send from a Claude Code conversation the host does not run
+     is looked for in its transcript. */
+  const madeRequest = (id, kind, text, details, engine) => (kind === 'send' ? messageChecks.madeRequest(id, kind, text, details, { engine })
+    : superviseChecks.madeRequest(id, kind, text, details));
 
   /* The sources, by the source id each engine's conversations have; OpenCode's under either of its ids. */
   const sourceOf = new Map();
-  /* A Codex conversation supervises while the work plan runs in Codex: the plugin is installed and the settings a
-     window wrote for its hooks keep the plan on. */
+  /* A Codex or Antigravity conversation supervises while the work plan runs in its agent: the plugin is installed (in
+     Antigravity, this build's copy, and loaded) and the settings a window wrote for its hooks keep the plan on, as a
+     window's planOn with `full` has it (chat/index.js). */
   const codexPlan = codexPlanOn.createCodexPlanOn(codexHome ? { home: codexHome } : {});
   const homeOfCodex = codexHome || (() => require('../engines/codex/plugin-names').codexHomeIn(process.env));
+  const homeOfAntigravity = antigravityHome || (() => require('../engines/antigravity/plugin').homeIn(process.env));
+  const agyPlan = antigravityPlanOn.createAntigravityPlanOn({ home: homeOfAntigravity });
   const BOTH = Object.freeze(['messages', 'supervise']);
   const MESSAGES = Object.freeze(['messages']);
-  const featuresOf = (engine) => (engine !== 'codex' || (codexPlan.on(codexPlanOn.valuesIn(homeOfCodex())) && codexPlan.loaded()) ? BOTH : MESSAGES);
+  /* Where a work plan runs in an agent (src/engines/registry.js workPlan), Codex's and Antigravity's plugins can still be
+     off or not loaded: whether each runs. */
+  const PLUGIN_RUNS = Object.freeze({
+    codex: () => codexPlan.on(codexPlanOn.valuesIn(homeOfCodex())) && codexPlan.loaded(),
+    antigravity: () => agyPlan.on(antigravityPlanOn.valuesIn(homeOfAntigravity())) && agyPlan.loaded(),
+  });
+  const planOff = (engine) => !!engineRegistry.byId(engine) && !engineRegistry.byId(engine).workPlan;
+  const featuresOf = (engine) => (!planOff(engine) && (!Object.prototype.hasOwnProperty.call(PLUGIN_RUNS, engine) || PLUGIN_RUNS[engine]()) ? BOTH : MESSAGES);
   const sourceFor = (engine) => {
     if (sourceOf.has(engine)) return sourceOf.get(engine);
     const id = api.sourceIdOf(engine);
     const source = Object.freeze({
-      id, protocol: 1, label: LABELS[engine] || engine, get features() { return featuresOf(engine); },
+      id, protocol: 1, label: engineRegistry.labelOf(engine) || engine, get features() { return featuresOf(engine); },
       messaging: Object.freeze({ generic: true, channels: Object.freeze([]) }),
-      madeRequest: (sessionId, kind, text, details) => madeRequest(sessionId, kind, text, details),
+      madeRequest: (sessionId, kind, text, details) => madeRequest(sessionId, kind, text, details, engine),
       canDeliver: (sessionId) => !!api.record(`${engine}:${sessionId}`),
       deliverAnswer: (sessionId, text) => api.deliver(`${engine}:${sessionId}`, text),
     });

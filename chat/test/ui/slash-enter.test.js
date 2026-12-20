@@ -16,8 +16,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const C = require('../../media/composer.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const COMPOSER = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'composer.js'), 'utf8');
 
 const AGENT_COMMANDS = [{ name: 'compact', description: 'Clear conversation history but keep a summary in context', aliases: ['squash'] },
@@ -85,7 +86,7 @@ test('with no row lit and no words after the slash, Enter does nothing and the m
 });
 
 test('the / button opens the menu over words in the box with no row lit outside a Codex page, as Claude Code\'s panel opens it', () => {
-  assert.match(PAGE, /if \(NEW_LOOK && !input\.value\.startsWith\('\/'\)\) \{\n\s*const items = slashCommands\(''\);[\s\S]*?menu = \{ kind: 'slash', items, index: AGENT === 'Codex' \? 0 : -1, token: \{ start: 0, end: 0, query: '' \} \};/);
+  assert.match(PAGE, /if \(NEW_LOOK && !input\.value\.startsWith\('\/'\)\) \{\n\s*const items = slashCommands\(''\);[\s\S]*?menu = \{ kind: 'slash', items, index: LOOK === 'codex' \? 0 : -1, token: \{ start: 0, end: 0, query: '' \} \};/);
 });
 
 test('the page gives slashEnter the row lit and whether taking an agent\'s command fills the box, and keeps no mark of a moved highlight', () => {

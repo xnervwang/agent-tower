@@ -1,0 +1,294 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A stand-in for agy, the command line of Google Antigravity, for the Antigravity engine's checks: `--version` prints
+ * 1.5.32, and `acp` speaks the Agent Client Protocol over its standard input and output, answering initialize as agy
+ * 1.5.32 does before a sign-in (INITIALIZE_RESULT). A channel runs it as `node test/fake-agy.js`. Other arguments
+ * fail.
+ *
+ * Its environment picks what it plays:
+ *   FAKE_AGY_SIGNED_IN=0   every session request answers -32000 "Authentication required", as agy does before a sign-in
+ *   FAKE_AGY_SESSIONS=<n>  n saved conversations, one turn each, in FAKE_AGY_CWD (/work/project when not set)
+ *   FAKE_AGY_PAGE=<n>      session/list gives n rows a page, with a cursor to the next (50 when not set)
+ *   FAKE_AGY_TURN=<kind>   what a prompt does when its first word names no kind (text when not set)
+ *   FAKE_AGY_STATE=<file>  the conversations, kept in the file after each change, for a stand-in started again
+ *   FAKE_AGY_LOG=<file>    each line it reads, appended to the file
+ *
+ * A prompt's first word names what its turn does:
+ *   text        replies "you said <text>"
+ *   tools       a thought, a read of a file and a reply, then the turn's usage
+ *   permission  asks permission to run a command, then says "allowed" or "denied" as answered
+ *   form        asks for a colour with a form (elicitation/create), then says the colour, or "no answer" when the form
+ *               is declined; a cancelled form ends the turn as cancelled
+ *   steer       says "working." and waits for the conversation's next prompt
+ *   hold        waits for session/cancel
+ * A prompt that comes while a turn runs joins that turn, as agy takes it: the turn says "noted: <its text>" before it
+ * ends, and answers every prompt it took then. session/cancel ends the turn that runs as cancelled.
+ *
+ * serve({ input, output, env, store }) plays the same over two streams in the calling process; `store`, a Map, is where
+ * the conversations are kept, shared by stand-ins started one after another.
+ */
+const fs = require('fs');
+
+const VERSION = '1.5.32';
+const INITIALIZE_RESULT = Object.freeze({
+  protocolVersion: 1,
+  agentCapabilities: {
+    loadSession: true,
+    load_session: true,
+    promptCapabilities: { image: true, audio: true, embeddedContext: true },
+    sessionCapabilities: { resume: {}, close: {}, load: {}, list: {}, additionalDirectories: {}, fork: {} },
+    session_capabilities: { resume: {}, close: {}, load: {}, list: {}, additionalDirectories: {}, fork: {} },
+    mcpCapabilities: { http: true },
+    mcp_capabilities: { http: true },
+    auth: { logout: {} },
+    _meta: { antigravity: { tier: true, systemPrompt: { append: true }, autoReview: true, turnUsage: true } },
+  },
+  agentInfo: { name: 'Antigravity ACP Server', version: VERSION },
+  authMethods: [
+    { id: 'oauth-personal', name: 'Continue with Google', description: 'Log in with your Google account' },
+    { id: 'gemini-api-key', name: 'Gemini API key', description: 'Use an API key with Gemini Developer API' },
+    { id: 'agent-platform', name: 'Gemini Enterprise Agent Platform', description: 'Use Gemini Enterprise Agent Platform (formerly Vertex AI) with Application Default Credentials' },
+  ],
+});
+const AUTH_REQUIRED = Object.freeze({ code: -32000, message: 'Authentication required' });
+const SIGNED_IN_ONLY = new Set(['session/new', 'session/list', 'session/load', 'session/resume', 'session/prompt', 'session/fork', 'session/set_config_option']);
+const KINDS = new Set(['text', 'tools', 'permission', 'form', 'steer', 'hold']);
+const COMMANDS = Object.freeze([{ name: 'help', description: 'Show what agy can do' }]);
+/* The made-up conversations are dated a minute apart from here, the newest last. */
+const EPOCH = Date.parse('2026-01-01T00:00:00.000Z');
+
+/* A made-up UUID of version 4 for conversation `n`. */
+const idOf = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+function configOptions(s) {
+  return [
+    { id: 'model', name: 'Model', category: 'model', type: 'select', currentValue: s.model,
+      options: [{ value: 'gemini-pro', name: 'Gemini Pro' }, { value: 'gemini-flash', name: 'Gemini Flash', description: 'Faster answers' }] },
+    { id: 'thought_level', name: 'Thinking', category: 'thought_level', type: 'select', currentValue: s.thought,
+      options: [{ value: 'low', name: 'Low' }, { value: 'high', name: 'High' }] },
+    { id: 'mode', name: 'Mode', category: 'mode', type: 'select', currentValue: s.mode,
+      options: [{ value: 'agent', name: 'Agent' }, { value: 'plan', name: 'Plan' }] },
+  ];
+}
+
+function serve({ input, output, env = {}, store, onEnd = () => {} }) {
+  const stateFile = env.FAKE_AGY_STATE || '';
+  const signedIn = env.FAKE_AGY_SIGNED_IN !== '0';
+  const pageSize = Math.max(1, Number(env.FAKE_AGY_PAGE) || 50);
+  const defaultKind = KINDS.has(env.FAKE_AGY_TURN) ? env.FAKE_AGY_TURN : 'text';
+  const received = [];
+  const sessions = store instanceof Map ? store : new Map();
+  if (stateFile) {
+    try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(stateFile, 'utf8')))) sessions.set(k, v); } catch (_) { /* none yet */ }
+  }
+  let made = sessions.size;
+  const newSession = (cwd, dirs, title = '') => {
+    made += 1;
+    const s = { id: idOf(made), cwd, dirs, title, updatedAt: new Date(EPOCH + made * 60000).toISOString(), model: 'gemini-pro', thought: 'high', mode: 'agent', turns: [] };
+    sessions.set(s.id, s);
+    return s;
+  };
+  const wanted = Number(env.FAKE_AGY_SESSIONS) || 0;
+  while (sessions.size < wanted) {
+    const i = sessions.size + 1;
+    const s = newSession(env.FAKE_AGY_CWD || '/work/project', [], `Saved conversation ${i}`);
+    s.turns.push({ user: `question ${i}`, updates: [
+      { sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: `thinking about ${i}` } },
+      { sessionUpdate: 'tool_call', toolCallId: `call_saved_${i}`, title: 'Read notes.txt', kind: 'read', status: 'completed', rawInput: { path: '/work/project/notes.txt' },
+        content: [{ type: 'content', content: { type: 'text', text: 'notes' } }] },
+      { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: `answer ${i}` } },
+    ] });
+  }
+  const keep = () => {
+    if (!stateFile) return;
+    const tmp = `${stateFile}.${process.pid}.tmp`;
+    try { fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries([...sessions].map(([k, s]) => [k, { ...s, running: undefined }])))); fs.renameSync(tmp, stateFile); } catch (_) { /* not kept */ }
+  };
+  keep();
+
+  let closed = false;
+  const send = (msg) => { if (!closed) output.write(`${JSON.stringify({ jsonrpc: '2.0', ...msg })}\n`); };
+  const update = (s, u, turn) => {
+    if (turn) turn.updates.push(u);
+    send({ method: 'session/update', params: { sessionId: s.id, update: u } });
+  };
+  let agentId = 9000;
+  const waiting = new Map();
+  const ask = (method, params) => new Promise((resolve) => { const id = agentId++; waiting.set(id, resolve); send({ id, method, params }); });
+  const textOf = (prompt) => (Array.isArray(prompt) ? prompt : []).map((b) => (b && b.type === 'text' ? b.text : '')).join('');
+  /* Resolves once `pred()` holds, checked again whenever the conversation's turn hears something. */
+  const until = (run, pred) => new Promise((resolve) => {
+    const check = () => { if (pred()) { run.checks.delete(check); resolve(); } };
+    run.checks.add(check);
+    check();
+  });
+  const poke = (run) => { for (const c of [...run.checks]) c(); };
+
+  async function turn(s, rpcId, text) {
+    const kind = KINDS.has(text.split(/\s+/)[0]) ? text.split(/\s+/)[0] : defaultKind;
+    const t = { user: text, updates: [] };
+    const run = { prompts: [rpcId], joined: [], cancelled: false, checks: new Set() };
+    s.running = run;
+    s.turns.push(t);
+    const say = (words) => update(s, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: words } }, t);
+    let result = { stopReason: 'end_turn' };
+    if (kind === 'tools') {
+      update(s, { sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: 'Looking at the file.' } }, t);
+      update(s, { sessionUpdate: 'tool_call', toolCallId: `call_${s.turns.length}_read`, title: 'Read a.js', kind: 'read', status: 'in_progress', rawInput: { path: `${s.cwd}/a.js` } }, t);
+      update(s, { sessionUpdate: 'tool_call_update', toolCallId: `call_${s.turns.length}_read`, status: 'completed', content: [{ type: 'content', content: { type: 'text', text: 'const a = 1;' } }] }, t);
+      say('a.js sets a to 1.');
+      update(s, { sessionUpdate: 'usage_update', used: 2048, size: 1000000 });
+      result = { stopReason: 'end_turn', usage: { inputTokens: 1800, outputTokens: 248, cachedReadTokens: 0, cachedWriteTokens: 0 } };
+    } else if (kind === 'permission') {
+      const toolCall = { toolCallId: `call_${s.turns.length}_run`, title: 'echo hi', kind: 'execute', status: 'pending', rawInput: { command: 'echo hi' } };
+      update(s, { sessionUpdate: 'tool_call', ...toolCall }, t);
+      const r = await ask('session/request_permission', { sessionId: s.id, toolCall,
+        options: [{ optionId: 'once', kind: 'allow_once', name: 'Allow once' }, { optionId: 'always', kind: 'allow_always', name: 'Always allow' }, { optionId: 'reject', kind: 'reject_once', name: 'Reject' }] });
+      const outcome = r && r.outcome && r.outcome.outcome === 'selected' ? r.outcome.optionId : 'cancelled';
+      const yes = outcome === 'once' || outcome === 'always';
+      update(s, { sessionUpdate: 'tool_call_update', toolCallId: toolCall.toolCallId, status: yes ? 'completed' : 'failed',
+        content: [{ type: 'content', content: { type: 'text', text: yes ? 'hi' : 'The user rejected the command' } }] }, t);
+      if (!run.cancelled) say(yes ? 'allowed' : 'denied');
+    } else if (kind === 'form') {
+      const r = await ask('elicitation/create', { sessionId: s.id, mode: 'form', message: 'Which colour?',
+        requestedSchema: { type: 'object', properties: { colour: { type: 'string', title: 'Colour', enum: ['red', 'blue'] } }, required: ['colour'] } });
+      if (r && r.action === 'accept') say(`you picked ${r.content && r.content.colour}`);
+      else if (r && r.action === 'decline') say('no answer');
+      else run.cancelled = true;
+    } else if (kind === 'steer') {
+      say('working.');
+      await until(run, () => run.joined.length > 0 || run.cancelled);
+    } else if (kind === 'hold') {
+      await until(run, () => run.cancelled);
+    } else {
+      say(`you said ${text}`);
+    }
+    for (const j of run.joined) if (!run.cancelled) say(`noted: ${j}`);
+    if (run.cancelled) result = { stopReason: 'cancelled' };
+    s.running = null;
+    s.updatedAt = new Date(Date.parse(s.updatedAt) + 1000).toISOString();
+    if (!s.title) {
+      s.title = text.slice(0, 60);
+      update(s, { sessionUpdate: 'session_info_update', title: s.title });
+    }
+    keep();
+    for (const id of run.prompts) send({ id, result });
+  }
+
+  function replay(s) {
+    s.turns.forEach((t, i) => {
+      update(s, { sessionUpdate: 'user_message_chunk', messageId: `${s.id}:u${i + 1}`, content: { type: 'text', text: t.user } });
+      for (const u of t.updates) update(s, u);
+    });
+  }
+  const loaded = (s) => {
+    send({ method: 'session/update', params: { sessionId: s.id, update: { sessionUpdate: 'available_commands_update', availableCommands: COMMANDS } } });
+  };
+
+  function onMessage(msg) {
+    if (msg.id !== undefined && !msg.method) { const w = waiting.get(msg.id); if (w) { waiting.delete(msg.id); w(msg.result); } return; }
+    const p = msg.params || {};
+    if (!signedIn && SIGNED_IN_ONLY.has(msg.method)) { if (msg.id !== undefined) send({ id: msg.id, error: AUTH_REQUIRED }); return; }
+    const s = typeof p.sessionId === 'string' ? sessions.get(p.sessionId) : null;
+    const needs = () => { if (!s) send({ id: msg.id, error: { code: -32602, message: `Session not found: ${p.sessionId}` } }); return !!s; };
+    switch (msg.method) {
+      case 'initialize':
+        send({ id: msg.id, result: INITIALIZE_RESULT });
+        return;
+      case 'session/new': {
+        const made1 = newSession(p.cwd || '', Array.isArray(p.additionalDirectories) ? p.additionalDirectories : []);
+        keep();
+        send({ id: msg.id, result: { sessionId: made1.id, configOptions: configOptions(made1) } });
+        loaded(made1);
+        return;
+      }
+      case 'session/list': {
+        const rows = [...sessions.values()].filter((x) => !p.cwd || x.cwd === p.cwd).reverse();
+        const from = Number(p.cursor) || 0;
+        const page = rows.slice(from, from + pageSize).map((x) => ({ sessionId: x.id, cwd: x.cwd, title: x.title, updatedAt: x.updatedAt }));
+        send({ id: msg.id, result: { sessions: page, ...(from + pageSize < rows.length ? { nextCursor: String(from + pageSize) } : {}) } });
+        return;
+      }
+      case 'session/load':
+        if (!needs()) return;
+        replay(s);
+        send({ id: msg.id, result: { configOptions: configOptions(s) } });
+        loaded(s);
+        return;
+      case 'session/resume':
+        if (!needs()) return;
+        send({ id: msg.id, result: { configOptions: configOptions(s) } });
+        return;
+      case 'session/prompt': {
+        if (!needs()) return;
+        const text = textOf(p.prompt);
+        if (s.running) { s.running.prompts.push(msg.id); s.running.joined.push(text); poke(s.running); return; }
+        turn(s, msg.id, text);
+        return;
+      }
+      case 'session/cancel':
+        if (s && s.running) { s.running.cancelled = true; poke(s.running); }
+        return;
+      case 'session/fork': {
+        if (!needs()) return;
+        const f = newSession(p.cwd || s.cwd, s.dirs, `${s.title || 'Conversation'} (fork)`);
+        f.turns = JSON.parse(JSON.stringify(s.turns));
+        keep();
+        send({ id: msg.id, result: { sessionId: f.id, configOptions: configOptions(f) } });
+        return;
+      }
+      case 'session/close':
+        if (!needs()) return;
+        send({ id: msg.id, result: {} });
+        return;
+      case 'session/set_config_option': {
+        if (!needs()) return;
+        const field = { model: 'model', thought_level: 'thought', mode: 'mode' }[p.configId];
+        const o = configOptions(s).find((x) => x.id === p.configId);
+        if (!field || !o.options.some((x) => x.value === p.value)) { send({ id: msg.id, error: { code: -32602, message: `Invalid value for ${p.configId}: ${p.value}` } }); return; }
+        s[field] = p.value;
+        keep();
+        send({ id: msg.id, result: { configOptions: configOptions(s) } });
+        return;
+      }
+      default:
+        if (msg.id !== undefined) send({ id: msg.id, error: { code: -32601, message: `Method not found: ${msg.method}` } });
+    }
+  }
+
+  let buf = '';
+  input.setEncoding('utf8');
+  input.on('data', (d) => {
+    buf += d;
+    for (let i = buf.indexOf('\n'); i >= 0; i = buf.indexOf('\n')) {
+      const line = buf.slice(0, i);
+      buf = buf.slice(i + 1);
+      if (!line.trim()) continue;
+      received.push(line);
+      if (env.FAKE_AGY_LOG) { try { fs.appendFileSync(env.FAKE_AGY_LOG, `${line}\n`); } catch (_) { /* not logged */ } }
+      let msg;
+      try { msg = JSON.parse(line); } catch (_) { continue; }
+      onMessage(msg);
+    }
+  });
+  input.on('end', () => { closed = true; onEnd(); });
+  return {
+    received,
+    /* The messages read so far, parsed. */
+    messages: () => received.map((l) => JSON.parse(l)),
+    close() { closed = true; },
+  };
+}
+
+if (require.main === module) {
+  const args = process.argv.slice(2);
+  if (args[0] === '--version') { process.stdout.write(`${VERSION}\n`); process.exit(0); }
+  if (args[0] !== 'acp') { process.stderr.write(`fake agy: ${args.join(' ')} is not here\n`); process.exit(1); }
+  serve({ input: process.stdin, output: process.stdout, env: process.env, onEnd: () => process.exit(0) });
+}
+
+module.exports = { serve, VERSION, INITIALIZE_RESULT, idOf };

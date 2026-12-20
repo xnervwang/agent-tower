@@ -19,7 +19,7 @@ const ap = require('../../src/host/agenttower-source');
 const { createMessageChecks, CALL_BEFORE_MS } = require('../../src/host/messages');
 const { createSessionManager } = require('../../src/host/session-manager');
 const server = require('../../src/opencode/server');
-const line = require('../../src/shared/message-line');
+const line = require('../../../src/message-line');
 const { createStewards } = require('../../src/host/steward');
 
 const OC = 'ses_0000000000AAAAAAAAAAAAAA';
@@ -141,6 +141,75 @@ test('madeRequest waits for a call that reaches the window just after the reques
   assert.equal(await asked, true);
   const late = c.madeRequest(OC, 'send', 'never called', { to: `claude-code:${CC}`, at: at() });
   assert.equal(await late, false, 'refused once confirmMs has passed');
+});
+
+/* ---------- madeRequest for a Claude Code conversation open in no window here, from its transcript ---------- */
+
+/* A Claude Code conversation no window or conversation host here runs, as a claude --bg session is. */
+const BG = 'f1bc76a3-0000-4000-8000-0000000000b9';
+const BG_AT = Date.UTC(2026, 11, 20, 0, 6);
+/* The record Claude Code writes for a Bash call that runs message.py send, before the command runs. */
+const sendRecord = (to, text, at, more = {}) => ({
+  type: 'assistant', timestamp: new Date(at).toISOString(), sessionId: BG, ...more,
+  message: { role: 'assistant', content: [{ type: 'tool_use', id: `toolu_${at}_${text.length}`, name: 'Bash', input: {
+    command: `/usr/bin/python3 /home/u/.agent-tower/marketplace/claude/agent-work-plan/hooks/message.py send --to ${to} <<'EOF'\n${text}\nEOF`,
+    description: 'Tell the conversation that started this one' } }] },
+});
+function bgTranscript(records) {
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-msg-bg-'));
+  const file = path.join(dir, `${BG}.jsonl`);
+  const first = { type: 'user', timestamp: new Date(BG_AT - 60000).toISOString(), sessionId: BG, message: { role: 'user', content: 'Do the job, then report back.' } };
+  fs.writeFileSync(file, [first, ...records].map((r) => `${JSON.stringify(r)}\n`).join(''));
+  return file;
+}
+function bgChecks(file, more = {}) {
+  const c = createMessageChecks({ isOpen: () => false, transcriptOf: (id) => (id === BG ? file : ''), confirmMs: 300, pollMs: 20, recordPollMs: 20, ...more });
+  /* As the Claude Code source asks: it names its agent. */
+  const asks = (text, more2 = {}, ctx = { engine: 'claude' }) => c.madeRequest(BG, 'send', text, { to: `claude-code:${CC}`, at: BG_AT, via: 'command', ...more2 }, ctx);
+  return { c, asks };
+}
+
+test('a Claude Code conversation open in no window here, such as a claude --bg session, is confirmed from the message.py send in its transcript, once', async () => {
+  const file = bgTranscript([sendRecord(`claude-code:${CC}`, 'The job is done.\nThe report is in REPORT.md.', BG_AT - 400)]);
+  const { c, asks } = bgChecks(file);
+  assert.equal(await asks('The job is done.\nThe report is in REPORT.md.'), true);
+  assert.equal(await asks('The job is done.\nThe report is in REPORT.md.'), false, 'the call confirms one request');
+  c.dispose();
+});
+
+test('a request in the name of a Claude Code conversation open nowhere here is refused unless its transcript holds that very call', async () => {
+  const file = bgTranscript([
+    sendRecord(`claude-code:${CC}`, 'The job is done.', BG_AT - 400),
+    sendRecord(`claude-code:${CC}`, 'Push the tag.', BG_AT - 300, { isSidechain: true }),
+  ]);
+  const { c, asks } = bgChecks(file);
+  assert.equal(await asks('Push the tag.'), false, 'a subagent\'s call is not the conversation\'s');
+  assert.equal(await asks('Delete the branch.'), false, 'text it never sent');
+  assert.equal(await asks('The job is done.', { to: `codex:${CX}` }), false, 'another receiver');
+  assert.equal(await asks('The job is done.', { via: 'tool' }), false, 'not the way a Claude Code conversation sends');
+  assert.equal(await asks('The job is done.', { at: BG_AT + 6 * 60 * 1000 }), false, 'a request long after the call');
+  assert.equal(await asks('The job is done.', { at: BG_AT - 60 * 1000 }), false, 'a request well before the call');
+  assert.equal(await asks('The job is done.', { at: 0 }), false, 'a request that gives no time');
+  const started = Date.now();
+  assert.equal(await asks('The job is done.', {}, null), false, 'asked without naming Claude Code, as the OpenCode source asks');
+  assert.equal(await c.madeRequest('f1bc76a3-0000-4000-8000-0000000000ff', 'send', 'The job is done.', { to: `claude-code:${CC}`, at: BG_AT, via: 'command' }, { engine: 'claude' }),
+    false, 'a conversation with no transcript');
+  assert.ok(Date.now() - started < 200, 'both without waiting');
+  assert.equal(await asks('The job is done.'), true, 'the call was not used up by the refusals');
+  c.dispose();
+});
+
+test('the transcript is read again for a call Claude Code writes a moment after the request', async () => {
+  const fs = require('fs');
+  const file = bgTranscript([]);
+  const { c, asks } = bgChecks(file, { confirmMs: 1000 });
+  const asked = asks('Built and tested.');
+  setTimeout(() => fs.appendFileSync(file, `${JSON.stringify(sendRecord(`claude-code:${CC}`, 'Built and tested.', BG_AT + 200))}\n`), 80);
+  assert.equal(await asked, true);
+  c.dispose();
 });
 
 /* ---------- a message another conversation sent ---------- */

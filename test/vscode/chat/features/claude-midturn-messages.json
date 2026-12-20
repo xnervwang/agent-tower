@@ -1,0 +1,20 @@
+{
+  "id": "claude-midturn-messages",
+  "what": "Messages that come while a Claude Code turn runs, a message of yours and a supervisor's notice: they wait in the queue under the log, and once the program takes them up into the turn after a call's result, as Claude Code does, each is in the log once, where it was taken up, the notice drawn as a notice and not as your message, the queue empty; with Focus view on both still show; drawn again from the transcript after a window reload, the same; a command run in the background that ends between two turns shows its end as the Claude Code panel does, its row no longer saying Running and its dot the success mark, with no line of the end in the log, and its notice leaves the next turn timed from your message",
+  "steps": [
+    "claude-midturn-messages"
+  ],
+  "looks": [
+    "claude-midturn-messages-01-taken-up"
+  ],
+  "settings": [
+    "agentTower.chat.focusView",
+    "agentTower.chat.claude.channels",
+    "agentTower.chat.runInBackground"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.toggleFocusView"
+  ],
+  "views": []
+}

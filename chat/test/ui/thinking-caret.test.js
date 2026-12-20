@@ -12,10 +12,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 /* The body of the CSS rule whose selector is exactly `selector`. */
 function rule(selector) {
@@ -43,7 +44,7 @@ test("the caret is the panel's: a right-pointing chevron in a 16-unit box, drawn
 });
 
 test('only a Claude Code or OpenCode page draws it after the words; a Codex page keeps its own arrow', () => {
-  assert.match(PAGE, /summary\.append\(entry\.time, entry\.label\);\n\s*if \(AGENT !== 'Codex'\) summary\.append\(thoughtCaret\(\)\);/);
+  assert.match(PAGE, /summary\.append\(entry\.time, entry\.label\);\n\s*if \(LOOK === 'panel'\) summary\.append\(thoughtCaret\(\)\);/);
   assert.match(rule('details.reasoning > summary:has(> .thought-caret) .label::after'), /content: none;/, 'not two arrows');
   assert.match(rule('details.reasoning > summary .label::after'), /content: ' \\eab6';/, "the Codex page's arrow is still drawn");
 });

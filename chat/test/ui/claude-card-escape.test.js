@@ -21,9 +21,10 @@ const path = require('path');
 const RC = require('../../media/claude-request-card.js');
 const C = require('../../media/composer.js');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 function slice(from, to) {
   const a = PAGE.indexOf(from);
@@ -53,7 +54,7 @@ const HANDLER = slice('  /* Esc closes the open box or list, and otherwise decli
 const BODY = HANDLER.slice(HANDLER.indexOf(HEAD) + HEAD.length);
 const NAMES = ['openPermission', 'dockedAsk', 'C', 'infoBox', 'bgEl', 'subMenu', 'ctxBox', 'menu', 'outlineOpen', 'outlineEl', 'head', 'composerSet',
   'CESC', 'NEW_LOOK', 'document', 'P', 'foldedAsks', 'escapeFromDeny', 'mapDetail', 'showDetail', 'closeInfo', 'closeSubMenu', 'closeCtxBox',
-  'closeMenu', 'closeOutline', 'stopTurn', 'answer', 'answerAsk', 'AGENT', 'input', 'canFocus', 'selectedInLog'];
+  'closeMenu', 'closeOutline', 'stopTurn', 'answer', 'answerAsk', 'AGENT', 'LOOK', 'input', 'canFocus', 'selectedInLog'];
 
 function page(o = {}) {
   const calls = [];
@@ -80,7 +81,7 @@ function page(o = {}) {
     mapDetail: '', showDetail: rec('showDetail'), closeInfo: rec('closeInfo'), closeSubMenu: rec('closeSubMenu'), closeCtxBox: rec('closeCtxBox'),
     closeMenu: rec('closeMenu'), closeOutline: rec('closeOutline'), stopTurn: rec('stopTurn'),
     answer: (en, d, op) => calls.push(`answer ${d}${op && op.withoutWords ? ' without words' : ''}`), answerAsk: rec('answerAsk'),
-    AGENT: 'Claude Code', input, canFocus: () => true, selectedInLog: () => false,
+    AGENT: 'Claude Code', LOOK: 'panel', input, canFocus: () => true, selectedInLog: () => false,
   };
   const onKey = new Function(...NAMES, `return (e) => {${BODY}};`)(...NAMES.map((n) => env[n]));
   const ev = { key: 'Escape', ctrlKey: !!o.ctrl, metaKey: !!o.meta, altKey: !!o.alt, repeat: !!o.repeat, isComposing: false, defaultPrevented: false, prevented: false,
@@ -131,7 +132,7 @@ test('with the page\'s own escapeFromDeny: the words go to the message box and t
 });
 
 test('the card takes Esc on a Claude Code and an OpenCode page alike, a Codex page keeping its own', () => {
-  assert.match(PAGE, /const CESC = AGENT !== 'Codex' && window\.ClaudeRequestCard \? window\.ClaudeRequestCard : null;/);
+  assert.match(PAGE, /const CESC = LOOK === 'panel' && window\.ClaudeRequestCard \? window\.ClaudeRequestCard : null;/);
   assert.match(PAGE, /const onCard = CESC && NEW_LOOK && \(act === 'abort' \|\| act === 'deny'\) \? openPermission\(document\.activeElement\) : null;/);
   assert.doesNotMatch(slice('  function escapeFromDeny(entry) {', "\n  /* As in Claude Code's panel, the message box takes the focus back 100 ms"), /\bRC\b/, 'escapeFromDeny asks nothing of the Claude Code page alone');
 });

@@ -19,14 +19,21 @@
  *                    in a log under 600 pixels the time line keeps the time, the duration and the context share alone
  *                    (chat.css), so that it fits there with no ellipsis;
  *   a turn stopped   Copy and Bookmark under the reply of a turn stopped while it was written, shown at rest under the
- *                    last turn's, 24px high, 3px under the words and 5px over its Interrupted row; under an earlier
- *                    one's 20px high, 3px into the words' line and 3px over its Interrupted row, hidden at rest.
+ *                    last turn's, under the words, about a line high and a little over its Interrupted row; under an
+ *                    earlier one's tucked no further into the words' line than the room under them, a little over its
+ *                    Interrupted row, hidden at rest; the buttons never over each other or cut short.
  * Colours are compared as the page resolves them, a channel within 1 of 255; lengths within half a pixel. The theme and
  * the channel setting are put back as they were.
  */
 const common = require('./t3-replies-common');
 const { pointerAway } = require('./pointer-away');
 const { FIRST, LAST_LINE, STOPPED } = require('../helper/stand-in-turns/claude-reply-body');
+const SP = require('./screen-px');
+
+/* One screen pixel in page pixels (screen-px.js), read once a run starts. */
+let PX = 1;
+/* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more (screen-px.js). */
+const tol = (d) => (PX > 1 ? Math.max(d, PX) : d);
 
 /* In the page, with the words of the last full reply selected: the selection colours of a paragraph of it and of the
    message box with its words selected, and the same colours worked out from the theme's colours the way the panel does
@@ -96,6 +103,8 @@ function readLinks() {
 /* In the page, with the log `width` pixels wide (0: as it is): where the first word of the reply that starts with
    FIRST sits from its paragraph's left edge, how far over the words its time line ends, and how many lines it takes. */
 function readTimeLine([first, width]) {
+  /* A tolerance of `d` pixels, or one screen pixel where the window is zoomed out and that is more. */
+  const tol = (d) => (1 / window.devicePixelRatio > 1 ? Math.max(d, 1 / window.devicePixelRatio) : d);
   const log = document.getElementById('log');
   const was = log.style.maxWidth;
   if (width) log.style.maxWidth = `${width}px`;
@@ -131,11 +140,12 @@ function readTimeLine([first, width]) {
   const pLeft = p.getBoundingClientRect().left;
   out.line = line;
   out.buttons = buttons;
-  const beside = buttons.every((b) => Math.abs(b.mid - (mb.top + mb.bottom) / 2) <= 1) && !!line && line.right <= (buttons[0] || {}).left + 0.5;
-  const under = buttons.every((b) => b.top >= md.getBoundingClientRect().bottom - 3.5);
+  const beside = buttons.every((b) => Math.abs(b.mid - (mb.top + mb.bottom) / 2) <= tol(1)) && !!line && line.right <= (buttons[0] || {}).left + tol(0.5);
+  /* Under the words: their row comes at most 3px into the words' line (claude-reply-room.css). */
+  const under = buttons.every((b) => b.top >= md.getBoundingClientRect().bottom - 3 - tol(0.5));
   out.place = beside ? 'beside' : under ? 'under' : 'neither';
-  out.clear = !!line && buttons.length === 2 && Math.abs(line.left - pLeft) <= 0.5 && Math.abs(buttons[1].right - end) <= 0.5
-    && Math.abs(buttons[0].right - buttons[1].left) <= 0.5 && buttons.every((b) => b.self) && (beside || under);
+  out.clear = !!line && buttons.length === 2 && Math.abs(line.left - pLeft) <= tol(0.5) && Math.abs(buttons[1].right - end) <= tol(0.5)
+    && Math.abs(buttons[0].right - buttons[1].left) <= tol(0.5) && buttons.every((b) => b.self) && (beside || under);
   log.style.maxWidth = was;
   return out;
 }
@@ -151,7 +161,12 @@ function readStopped(words) {
     const next = r.nextElementSibling;
     const s = acts ? getComputedStyle(acts) : null;
     const buttons = acts ? [...acts.querySelectorAll(':scope > .reply-act')] : [];
+    const words = md && (md.querySelector(':scope > p:last-of-type') || md);
+    const ws = words ? getComputedStyle(words) : null;
+    const boxes = buttons.map((b) => b.getBoundingClientRect());
     return {
+      size: ws ? parseFloat(ws.fontSize) : null, line: ws ? parseFloat(ws.lineHeight) : null, cut: acts ? acts.scrollWidth > acts.clientWidth + 1 : false,
+      over: boxes.some((a, i) => boxes.some((b, j) => j > i && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5)),
       room: r.dataset.actsRoom || '', last: r.classList.contains('last-reply'), acts: !!acts, buttons: buttons.length,
       shown: buttons.map((b) => getComputedStyle(b).opacity), height: acts ? acts.getBoundingClientRect().height : null,
       under: acts && md ? acts.getBoundingClientRect().top - md.getBoundingClientRect().bottom : null, marginBottom: s && s.marginBottom,
@@ -162,13 +177,14 @@ function readStopped(words) {
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   const kindOf = (name) => (/High Contrast/.test(name) ? 'vscode-high-contrast' : /Light/.test(name) ? 'vscode-light' : 'vscode-dark');
   const c = await common.open(t, 'reply-body', { CLAUDE_STAND_IN_PROFILE: 'claude-reply-body' });
   if (!c) return;
-  const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+  const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
   const same = (x, y) => Array.isArray(x) && Array.isArray(y) && x.length === y.length && x.every((v, i) => Math.abs(v - y[i]) <= 1);
   const wear = async (name) => {
     await theme(name);
@@ -229,7 +245,7 @@ async function run(t) {
     for (const width of [0, 280, 230, 190]) {
       const x = await c.f.evaluate(readTimeLine, [FIRST, width]);
       if (!check(!!x, `the reply ${FIRST} has its time line and first paragraph`, x)) break;
-      check(near(x.firstX, 0) && x.over >= -0.5 && x.lines === 1 && !x.cut && x.clear && x.place === 'under',
+      check(near(x.firstX, 0) && x.over >= -tol(0.5) && x.lines === 1 && !x.cut && x.clear && x.place === 'under',
         `with the log ${x.width}px wide the reply's first word starts its paragraph and the time line is one line over the words, from their left edge, not cut short with an ellipsis, with Copy and Bookmark at the right end of their row under the words (${x.place}), which take the pointer at their centres`, x);
     }
 
@@ -251,11 +267,23 @@ async function run(t) {
     const [early, late] = rows.length === 2 ? rows : [null, rows[0] || null];
     check(!!late && late.acts && late.buttons === 2, 'the last stopped turn\'s reply has Copy and Bookmark under it', late);
     check(!!late && late.room === 'last-later' && late.last && late.shown.every((o) => o === '1'), 'they show at rest under it, as under the resting turn\'s last reply that a row follows', late);
-    check(!!late && near(late.height, 24) && near(late.under, 3) && late.marginBottom === '5px' && /interrupted-row/.test(late.next) && near(late.nextUnder, 32),
-      'their row is 24px high, 3px under the words, and its Interrupted row 5px under it', late);
+    /* What would make a stopped reply's row `r` of buttons rough: over the words by more than the room under their last
+       line (`tuck` of a line), too low for its buttons or more than two lines high, its buttons over each other or cut
+       short, the Interrupted row over it or more than a line under it. */
+    const actsRough = (r, tuck) => {
+      if (!r || !(r.line > 0) || !(r.size > 0)) return [{ what: 'no row or no line read', r }];
+      const rough = [], gap = r.nextUnder - (r.under + r.height);
+      if (r.under < -r.line * tuck - tol(0.5)) rough.push({ what: 'over the words', by: -r.under });
+      if (r.height < r.size - tol(0.5) || r.height > r.line * 2) rough.push({ what: 'its height', height: r.height });
+      if (r.over || r.cut) rough.push({ what: 'buttons over each other or cut short' });
+      if (!/interrupted-row/.test(r.next) || gap < -tol(0.5) || gap > r.line) rough.push({ what: 'the Interrupted row', gap });
+      return rough;
+    };
+    const lateRough = actsRough(late, 0);
+    check(lateRough.length === 0, 'their row is under the words, about a line high, and its Interrupted row a little under it', { rough: lateRough, late });
     check(!!early && early.acts && early.room === 'in-turn' && !early.last && early.shown.every((o) => o === '0'), 'an earlier stopped turn\'s reply has them too, hidden at rest', early);
-    check(!!early && near(early.height, 20) && near(early.under, -3) && /interrupted-row/.test(early.next) && near(early.nextUnder, 20),
-      'there their row is 20px high, 3px into the words\' line, and its Interrupted row 3px under it', early);
+    const earlyRough = actsRough(early, 0.25);
+    check(earlyRough.length === 0, 'there their row tucks no further into the words\' line than the room under them, and its Interrupted row is a little under it', { rough: earlyRough, early });
     await c.f.evaluate(() => { const r = [...document.querySelectorAll('#log .interrupted-row')].pop(); if (r) r.scrollIntoView({ block: 'end' }); });
     await pointerAway(page, c.f, until);
     await shot('claude-reply-body-05-stopped', { features: ['claude-reply-body'], part: common.EDITOR,

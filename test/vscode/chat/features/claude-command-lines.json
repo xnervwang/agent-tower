@@ -1,0 +1,22 @@
+{
+  "id": "claude-command-lines",
+  "what": "Shell commands of several lines in their call's box on a Claude Code page, folded by their lines as the Claude Code panel's new look folds them: each line a block of its own showing two rows at most, the box with no scroll bar; twelve lines show their first three and 3px under them a row in the quiet ink and the chat's text at .85 of its size with '9 more lines' where the words start and 'Open in editor' underlined at the right, in the text's colour in a high contrast theme; a script written with a here-document and run shows its first three lines, a row with '9 more lines', a line across the box in the page's hairline and 'Open in editor', then the line that runs it with a quiet '$' before it; a long line of three shows two rows with 'Show more' under them; two hundred lines count 197; the count shows all twelve under 'Show less', which keeps the focus and folds them again, shows forty more of the two hundred and still counts 157 with 'Show less' after it, and shows the script's lines with 'Show less' under the box; 'Show more' shows all the rows of the long line; 'Open in editor' opens the command alone in an editor tab labelled Command; in Dark Modern, Light Modern and Default High Contrast; and on an OpenCode page, from a turn posted to it, the twelve lines and the script folded the same way, the count showing the twelve under 'Show less'",
+  "steps": [
+    "claude-command-lines"
+  ],
+  "looks": [
+    "claude-command-lines-01-dark",
+    "claude-command-lines-02-light",
+    "claude-command-lines-03-high-contrast",
+    "claude-command-lines-04-dark-open",
+    "claude-command-lines-05-opencode"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.newConversation"
+  ],
+  "views": []
+}

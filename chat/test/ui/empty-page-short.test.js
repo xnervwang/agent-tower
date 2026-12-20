@@ -12,10 +12,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CSS = chatText.style();
+const PAGE = chatText.script();
 
 function pageHtml(engine) {
   const { ChatPanel } = require('../../src/ui/chat-panel');
@@ -107,16 +108,16 @@ function shortRules() {
 
 test("on a page at most 350px high a Claude Code or OpenCode page's header and message box take less room, as the panel's, and the empty page's words keep their room over the box", () => {
   assert.deepEqual(shortRules(), {
-    'body:not([data-agent="Codex"]) #pageHead': { height: '31px' },
-    'body:not([data-agent="Codex"]) #bottom': { 'padding-bottom': '8px' },
-    'body:not([data-agent="Codex"]) #welcome': { bottom: 'calc(var(--box-h, calc(var(--float-h, var(--fade)) - var(--fade))) + 8px)' },
-    'body:not([data-agent="Codex"]) #composer :is(#input, .input-marks)': { 'padding-top': '6px', 'padding-bottom': '8px' },
-    'body:not([data-agent="Codex"]) #composer #input': { 'min-height': '0', 'max-height': 'calc(36vh + 14px)' },
-    'body:not([data-agent="Codex"]) #composer #input:placeholder-shown + .input-hint': { top: '6px' },
+    'body[data-look="panel"] #pageHead': { height: '31px' },
+    'body[data-look="panel"] #bottom': { 'padding-bottom': '8px' },
+    'body[data-look="panel"] #welcome': { bottom: 'calc(var(--box-h, calc(var(--float-h, var(--fade)) - var(--fade))) + 8px)' },
+    'body[data-look="panel"] #composer :is(#input, .input-marks)': { 'padding-top': '6px', 'padding-bottom': '8px' },
+    'body[data-look="panel"] #composer #input': { 'min-height': '0', 'max-height': 'calc(36vh + 14px)' },
+    'body[data-look="panel"] #composer #input:placeholder-shown + .input-hint': { top: '6px' },
   });
   /* Over the rows' spacing, which comes later. */
   const rows = fs.readFileSync(path.join(ROOT, 'media', 'claude-composer-rows.css'), 'utf8');
-  assert.match(rows, /\nbody:not\(\[data-agent="Codex"\]\) #input \{\n\s*padding-top: 12px;/);
+  assert.match(rows, /\nbody\[data-look="panel"\] #input \{\n\s*padding-top: 12px;/);
   assert.equal(declsOf('#pageHead').height, '35px');
 });
 

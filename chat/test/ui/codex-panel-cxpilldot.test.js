@@ -13,11 +13,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
-const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const CSS = chatText.style().replace(/\/\*[\s\S]*?\*\//g, '');
 
-/* The selectors that style the pill's dot, as [agent or '', dot or ''], with the rule's declarations and order. */
-const DOT_SEL = /^(?:body\[data-agent="([^"]+)"\]\s+)?#background(?:\[data-dot="([^"]+)"\])?\s*>\s*summary::before$/;
+/* The selectors that style the pill's dot, as [agent or '', dot or ''], with the rule's declarations and order; a rule
+   on the Codex look is a Codex page's. */
+const DOT_SEL = /^(?:body\[data-(?:agent="([^"]+)"|look="(codex)")\]\s+)?#background(?:\[data-dot="([^"]+)"\])?\s*>\s*summary::before$/;
 const rules = [];
 let order = 0;
 for (const m of CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
@@ -31,8 +33,9 @@ for (const m of CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     if (!/#background\b/.test(sel) || !/summary::before$/.test(sel)) continue;
     const s = DOT_SEL.exec(sel);
     assert.ok(s, `a selector of the pill's dot this check knows how to match: ${sel}`);
-    rules.push({ sel, agent: s[1] || '', dot: s[2] || '', decl, order: order++,
-      spec: [1, (s[1] ? 1 : 0) + (s[2] ? 1 : 0), 2 + (s[1] ? 1 : 0)] });
+    const agent = s[1] || (s[2] ? 'Codex' : '');
+    rules.push({ sel, agent, dot: s[3] || '', decl, order: order++,
+      spec: [1, (agent ? 1 : 0) + (s[3] ? 1 : 0), 2 + (agent ? 1 : 0)] });
   }
 }
 
@@ -50,9 +53,9 @@ const RED = 'var(--vscode-charts-red, #ef4444)';
 
 test('a Codex page\'s pill: its own green while work runs, its own red while a sub-agent waits', () => {
   assert.deepEqual(computed('Codex', 'working', 'background'),
-    { value: 'var(--cx-green)', sel: 'body[data-agent="Codex"] #background[data-dot="working"] > summary::before' });
+    { value: 'var(--cx-green)', sel: 'body[data-look="codex"] #background[data-dot="working"] > summary::before' });
   assert.deepEqual(computed('Codex', 'waiting', 'background'),
-    { value: '#ef4444', sel: 'body[data-agent="Codex"] #background[data-dot="waiting"] > summary::before' });
+    { value: '#ef4444', sel: 'body[data-look="codex"] #background[data-dot="waiting"] > summary::before' });
 });
 
 test('a Codex page\'s pill with only a wake-up left is the shared orange, not green', () => {

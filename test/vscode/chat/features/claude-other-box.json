@@ -1,0 +1,15 @@
+{
+  "id": "claude-other-box",
+  "what": "The box for an answer of one's own on Claude Code's question card, open once Other is picked, in Dark Modern, Light Modern and Default High Contrast, as the Claude Code panel's new look draws it: under Other's name and as wide as it, 4px under it and 3px over the foot of the row, its words 6px from its top and 8px in inside a 1px edge on lines 1.4 high, corners of 6px; its placeholder 'Type your answer…' in the panel's quiet ink, not faded (the text colour at .7 in high contrast), half the difference between lines 1.5 and 1.4 high lower than the words; the words written in it in the panel's strong ink; with the focus its edge and a ring inside it in the page's accent, 1px (2px in high contrast), and the focus elsewhere the control's edge colour and no ring; on the card's dark well in a dark theme, and in the others on the input's own background with the focus and the raised surface without; the words written are the answer the turn gets",
+  "steps": [
+    "claude-other-box"
+  ],
+  "looks": [
+    "claude-other-box-01-dark",
+    "claude-other-box-02-light",
+    "claude-other-box-03-high-contrast"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

@@ -15,13 +15,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const MEDIA = path.join(ROOT, 'media');
-const CSS = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
+const CSS = chatText.style();
 const LOOK = fs.readFileSync(path.join(MEDIA, 'claude-look.css'), 'utf8');
 const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const SHEETS = fs.readdirSync(MEDIA).filter((f) => f.endsWith('.css')).map((f) => [f, fs.readFileSync(path.join(MEDIA, f), 'utf8')]);
 
 /* Every rule of `css` outside at-rules' own lines: { selectors, decls } with the comments taken out. */
@@ -116,7 +117,7 @@ test("on every agent's page: no other rule puts either menu back in the flow or 
 test("each keeps the gap to the box's panel it had over it in the flow", () => {
   assert.equal(ruleOf('#menu')['margin-bottom'], '7px', 'the / and @ lists 7px over the box');
   assert.equal(ruleOf('#modelMenu')['margin-bottom'], '4px', "the model menu 4px over it on a Codex page");
-  const cc = rules(LOOK).find((r) => r.selectors.join(', ') === 'body:not([data-agent="Codex"]) #modelMenu');
+  const cc = rules(LOOK).find((r) => r.selectors.join(', ') === 'body[data-look="panel"] #modelMenu');
   assert.ok(cc, 'claude-look.css has the model menu of a Claude Code or OpenCode page');
   assert.equal(cc.decls['margin-bottom'], '8px', 'and 8px over it on a Claude Code or OpenCode page');
 });

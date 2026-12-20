@@ -1,0 +1,20 @@
+{
+  "id": "side-sketch",
+  "what": "Sketch on the empty chat sidebar, as on Codex's own blank page: with OpenCode for new conversations the home page's \"+\" at the bottom left of its box has Attach file and Sketch, Sketch's drawer drawn on and attached putting the picture in a card over the box, a picture pasted going in a card after it, an image dragged from VS Code's Explorer going in a third card and a text file dragged with it named in the banner over the box, and the sketch's card opening the editor again, and the message sent starting an OpenCode conversation whose first message holds the three pictures; with Claude Code and Codex the sidebar's own page for a new conversation lists Sketch in its \"+\" (Codex's after Plan mode), and the sketch attached there goes with the message that starts the conversation, Codex's as its first turn's image input",
+  "steps": [
+    "side-sketch"
+  ],
+  "looks": [
+    "side-sketch-01-opencode",
+    "side-sketch-02-opencode",
+    "side-sketch-03-opencode",
+    "side-sketch-01-claude",
+    "side-sketch-01-codex",
+    "side-sketch-02-codex"
+  ],
+  "settings": [
+    "agentTower.chat.engine"
+  ],
+  "commands": [],
+  "views": []
+}

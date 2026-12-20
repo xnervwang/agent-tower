@@ -17,9 +17,10 @@ const path = require('path');
 const B = require('../../media/claude-box-cap.js');
 const L = require('../../media/claude-line-cut.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 /* claude-box-cap.css applies to a request card's change on every page. */
 const CARD = 'body[data-agent] .permission:not(.settled)';
 
@@ -335,7 +336,7 @@ test('the note over the box and its button are the panel\'s notes on the card', 
 });
 
 test('the page lays out the card\'s lines once its folder line is drawn and before the box is held', () => {
-  const src = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+  const src = chatText.script();
   /* An OpenCode page draws its own file line there instead (paintOcFileLine), so the call may follow an else. */
   const file = src.search(/\n {8}(?:else )?paintFileCard\(entry, file\);/);
   const call = src.indexOf("if (RC && window.ClaudeBoxCap) window.ClaudeBoxCap.lines(entry.el, file ? shown : null, { doc: document, open: () => { const text = window.ClaudeBoxCap.proposedText(call && call.item ? call.item.input : null); return text ? () => api.postMessage({ type: 'openProposedChange', text }) : null; } });");

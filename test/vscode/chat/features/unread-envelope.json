@@ -1,0 +1,14 @@
+{
+  "id": "unread-envelope",
+  "what": "A reply in a chat tab not in front puts an envelope after the tab's title, gone once the tab is shown",
+  "steps": [
+    "rename"
+  ],
+  "looks": [
+    "15-unread-envelope",
+    "15b-envelope-gone"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

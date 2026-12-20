@@ -16,10 +16,11 @@ const fs = require('fs');
 const path = require('path');
 const pageFiles = require('../../src/ui/page-files');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const MEDIA = path.join(ROOT, 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const EVERY_PAGE = 'body[data-agent]';
 const CARD = `${EVERY_PAGE} .permission:not(.settled)`;
 /* The open card's rules shared by every page: its frame, title, fold button and spacing. */
@@ -79,7 +80,7 @@ const LOOK = SHEETS.find((s) => s.file === 'claude-look.css');
 /* The declarations of claude-look.css's top-level rules for `selector`, merged in order. */
 const declOf = (selector) => Object.assign({}, ...LOOK.rules.filter((r) => r.selector === selector && !r.at.length).map((r) => r.decl));
 /* Whether `selector` reaches a Codex page only. */
-const codexOnly = (selector) => /\[data-agent="Codex"\]/.test(selector.split(EVERY_PAGE).join(''));
+const codexOnly = (selector) => /\[data-look="(?:codex|panel)"\]/.test(selector.split(EVERY_PAGE).join(''));
 /* The rules of every sheet whose selector ends at a card's description itself (not at a pseudo-element or a part in it). */
 const descRules = () => SHEETS.flatMap((s) => s.rules.filter((r) => /\.perm-desc(:[a-z-]+(\([^)]*\))?)*$/.test(r.selector) && !/::/.test(r.selector)).map((r) => ({ file: s.file, ...r })));
 

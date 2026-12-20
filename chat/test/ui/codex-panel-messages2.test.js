@@ -19,9 +19,10 @@ const path = require('path');
 const M = require('../../media/codex-messages.js');
 const P = require('../../media/chat.js');
 const { el, icon } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = ['chat.css', 'codex-messages.css'].map((f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8')).join('\n');
 
 /* chat.js's showRewind, which shows a user message's Rewind, Fork from here and Edit message, as the page has it. */

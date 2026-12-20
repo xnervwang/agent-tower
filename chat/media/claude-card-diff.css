@@ -109,7 +109,7 @@ body.vscode-high-contrast-light {
 :is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre code) .cc-code-styleValue { color: var(--cc-code-styleValue); }
 /* A reply's code block, on any page but Codex's, has its plain text in the editor's text colour rather than the
    page's, as the Claude Code panel's new look draws it; the kinds above colour the pieces of it they name. */
-body:not([data-agent="Codex"]) .md pre code {
+body[data-look="panel"] .md pre code {
   color: var(--cc-code-foreground);
 }
 /* A theme that makes its modifiers bold makes declarations bold too. */
@@ -123,12 +123,12 @@ body[data-cc-bold-keywords] :is(.perm-diff.cc-card, .tool-diff.cc-row, .md pre c
    chroma. On a Codex page only a request card's change is drawn so. */
 @media (forced-colors: none) {
   @supports (writing-mode: sideways-lr) {
-    body.vscode-light[data-agent="Codex"] .perm-diff .diff-rows,
-    body.vscode-light:not([data-agent="Codex"]) .tool-diff .diff-rows {
+    body.vscode-light[data-look="codex"] .perm-diff .diff-rows,
+    body.vscode-light[data-look="panel"] .tool-diff .diff-rows {
       -webkit-text-fill-color: oklab(from currentColor min(l, .48) a b / alpha);
     }
-    body.vscode-dark[data-agent="Codex"] .perm-diff .diff-rows:not(.whole-file) :is(.d-add, .d-del) > .diff-text,
-    body.vscode-dark:not([data-agent="Codex"]) .tool-diff .diff-rows:not(.whole-file) :is(.d-add, .d-del) > .diff-text {
+    body.vscode-dark[data-look="codex"] .perm-diff .diff-rows:not(.whole-file) :is(.d-add, .d-del) > .diff-text,
+    body.vscode-dark[data-look="panel"] .tool-diff .diff-rows:not(.whole-file) :is(.d-add, .d-del) > .diff-text {
       -webkit-text-fill-color: oklab(from currentColor max(l, .78) calc(a * min(1, .15 / hypot(a, b))) calc(b * min(1, .15 / hypot(a, b))) / alpha);
     }
     body.vscode-dark[data-agent] .permission .perm-diff .diff-row:is(.d-add, .d-del, .d-ctx) {
@@ -200,37 +200,37 @@ body.vscode-high-contrast :is(.perm-diff.cc-card, .tool-diff.cc-row).not-applied
 body[data-agent] .perm-diff > .diff-rows > .diff-row:is(.d-add, .d-del, .d-ctx) {
   padding-left: 10px;
 }
-body[data-agent="Codex"] .permission .perm-diff:not(.not-applied) > .diff-rows:not(.whole-file) > .diff-row:is(.d-add, .d-del),
-body[data-agent="Codex"] .permission .perm-diff:not(.not-applied) > .diff-rows:not(.whole-file) > .diff-split > .diff-row:is(.d-add, .d-del),
-body:not([data-agent="Codex"]) :is(.tool-diff.cc-row, .perm-diff):not(.not-applied) > .diff-rows:not(.whole-file) > .diff-row:is(.d-add, .d-del),
-body:not([data-agent="Codex"]) :is(.tool-diff.cc-row, .perm-diff):not(.not-applied) > .diff-rows:not(.whole-file) > .diff-split > .diff-row:is(.d-add, .d-del) {
+body[data-look="codex"] .permission .perm-diff:not(.not-applied) > .diff-rows:not(.whole-file) > .diff-row:is(.d-add, .d-del),
+body[data-look="codex"] .permission .perm-diff:not(.not-applied) > .diff-rows:not(.whole-file) > .diff-split > .diff-row:is(.d-add, .d-del),
+body[data-look="panel"] :is(.tool-diff.cc-row, .perm-diff):not(.not-applied) > .diff-rows:not(.whole-file) > .diff-row:is(.d-add, .d-del),
+body[data-look="panel"] :is(.tool-diff.cc-row, .perm-diff):not(.not-applied) > .diff-rows:not(.whole-file) > .diff-split > .diff-row:is(.d-add, .d-del) {
   border-left: 2px solid transparent;
   padding-left: 8px;
 }
-body.vscode-high-contrast[data-agent="Codex"] .permission .perm-diff:not(.not-applied) > .diff-rows:not(.whole-file) .diff-row:is(.d-add, .d-del),
-body.vscode-high-contrast:not([data-agent="Codex"]) :is(.tool-diff.cc-row, .perm-diff):not(.not-applied) > .diff-rows:not(.whole-file) .diff-row:is(.d-add, .d-del) {
+body.vscode-high-contrast[data-look="codex"] .permission .perm-diff:not(.not-applied) > .diff-rows:not(.whole-file) .diff-row:is(.d-add, .d-del),
+body.vscode-high-contrast[data-look="panel"] :is(.tool-diff.cc-row, .perm-diff):not(.not-applied) > .diff-rows:not(.whole-file) .diff-row:is(.d-add, .d-del) {
   border-left: 3px solid var(--cc-diff-add);
   padding-left: 7px;
 }
-body.vscode-high-contrast[data-agent="Codex"] .permission .perm-diff:not(.not-applied) > .diff-rows:not(.whole-file) .diff-row.d-del,
-body.vscode-high-contrast:not([data-agent="Codex"]) :is(.tool-diff.cc-row, .perm-diff):not(.not-applied) > .diff-rows:not(.whole-file) .diff-row.d-del {
+body.vscode-high-contrast[data-look="codex"] .permission .perm-diff:not(.not-applied) > .diff-rows:not(.whole-file) .diff-row.d-del,
+body.vscode-high-contrast[data-look="panel"] :is(.tool-diff.cc-row, .perm-diff):not(.not-applied) > .diff-rows:not(.whole-file) .diff-row.d-del {
   border-left-color: var(--cc-diff-del);
 }
-body.vscode-high-contrast[data-agent="Codex"] .permission .perm-diff:not(.not-applied) > .diff-rows:not(.whole-file) > .diff-row.d-del,
-body.vscode-high-contrast:not([data-agent="Codex"]) :is(.tool-diff.cc-row, .perm-diff):not(.not-applied) > .diff-rows:not(.whole-file) > .diff-row.d-del {
+body.vscode-high-contrast[data-look="codex"] .permission .perm-diff:not(.not-applied) > .diff-rows:not(.whole-file) > .diff-row.d-del,
+body.vscode-high-contrast[data-look="panel"] :is(.tool-diff.cc-row, .perm-diff):not(.not-applied) > .diff-rows:not(.whole-file) > .diff-row.d-del {
   --cc-del-over: 1px;
   --cc-del-under: 1px;
   box-shadow: inset 0 var(--cc-del-over) var(--cc-diff-del), inset 0 calc(-1 * var(--cc-del-under)) var(--cc-diff-del);
 }
-body.vscode-high-contrast[data-agent="Codex"] .permission .perm-diff:not(.not-applied) > .diff-rows:not(.whole-file) > .diff-row.d-del:is(:first-child, .d-del + .d-del),
-body.vscode-high-contrast:not([data-agent="Codex"]) :is(.tool-diff.cc-row, .perm-diff):not(.not-applied) > .diff-rows:not(.whole-file) > .diff-row.d-del:is(:first-child, .d-del + .d-del) {
+body.vscode-high-contrast[data-look="codex"] .permission .perm-diff:not(.not-applied) > .diff-rows:not(.whole-file) > .diff-row.d-del:is(:first-child, .d-del + .d-del),
+body.vscode-high-contrast[data-look="panel"] :is(.tool-diff.cc-row, .perm-diff):not(.not-applied) > .diff-rows:not(.whole-file) > .diff-row.d-del:is(:first-child, .d-del + .d-del) {
   --cc-del-over: 0px;
 }
-body.vscode-high-contrast[data-agent="Codex"] .permission .perm-diff:not(.not-applied) > .diff-rows:not(.whole-file) > .diff-row.d-del:is(:last-child, :has(+ .d-del)),
-body.vscode-high-contrast:not([data-agent="Codex"]) :is(.tool-diff.cc-row, .perm-diff):not(.not-applied) > .diff-rows:not(.whole-file) > .diff-row.d-del:is(:last-child, :has(+ .d-del)) {
+body.vscode-high-contrast[data-look="codex"] .permission .perm-diff:not(.not-applied) > .diff-rows:not(.whole-file) > .diff-row.d-del:is(:last-child, :has(+ .d-del)),
+body.vscode-high-contrast[data-look="panel"] :is(.tool-diff.cc-row, .perm-diff):not(.not-applied) > .diff-rows:not(.whole-file) > .diff-row.d-del:is(:last-child, :has(+ .d-del)) {
   --cc-del-under: 0px;
 }
-body.vscode-high-contrast[data-agent="Codex"] .permission .perm-diff:not(.not-applied) > .diff-rows:not(.whole-file) > .diff-row.d-del:not(:last-child, :has(+ .d-del)),
-body.vscode-high-contrast:not([data-agent="Codex"]) :is(.tool-diff.cc-row, .perm-diff):not(.not-applied) > .diff-rows:not(.whole-file) > .diff-row.d-del:not(:last-child, :has(+ .d-del)) {
+body.vscode-high-contrast[data-look="codex"] .permission .perm-diff:not(.not-applied) > .diff-rows:not(.whole-file) > .diff-row.d-del:not(:last-child, :has(+ .d-del)),
+body.vscode-high-contrast[data-look="panel"] :is(.tool-diff.cc-row, .perm-diff):not(.not-applied) > .diff-rows:not(.whole-file) > .diff-row.d-del:not(:last-child, :has(+ .d-del)) {
   padding-bottom: 2px;
 }

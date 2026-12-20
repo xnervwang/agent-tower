@@ -1,0 +1,19 @@
+{
+  "id": "claude-message-recorded-time",
+  "what": "The message row of a Claude Code conversation takes the time the program recorded the message at, which the program's replay of it gives, in place of the time the page sent it, as the Claude Code panel does: with a program slow to start that records the message seconds after it was sent, the row shows the recorded time, each reply's delay is counted from it, and after a window reload the conversation in the conversation host shows the message and every row with the same time and delay as before",
+  "steps": [
+    "t3-replies-reload"
+  ],
+  "looks": [
+    "t3-reload-before",
+    "t3-reload-after"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels",
+    "agentTower.chat.runInBackground"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

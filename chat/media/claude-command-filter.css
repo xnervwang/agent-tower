@@ -17,7 +17,7 @@
      it; in a high contrast theme no fill and the dashed ring of the focus colour it has under the pointer.
    After chat.css, claude-command-rows.css, claude-command-sections.css and claude-composer-footer.css, whose rules for
    the menu and the button it replaces here. A Codex page keeps Codex's. */
-body:not([data-agent="Codex"]) #menu[data-kind="slash"][data-filter] {
+body[data-look="panel"] #menu[data-kind="slash"][data-filter] {
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -25,7 +25,7 @@ body:not([data-agent="Codex"]) #menu[data-kind="slash"][data-filter] {
   scrollbar-gutter: auto;
 }
 /* The list holds the fades at its ends (claude-menu-look.css), drawn in its fill, which it inherits from the menu. */
-body:not([data-agent="Codex"]) #menu[data-kind="slash"][data-filter] > .menu-list {
+body[data-look="panel"] #menu[data-kind="slash"][data-filter] > .menu-list {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -34,16 +34,16 @@ body:not([data-agent="Codex"]) #menu[data-kind="slash"][data-filter] > .menu-lis
   scrollbar-gutter: stable;
   scrollbar-color: auto;
 }
-body:not([data-agent="Codex"]) #menu[data-kind="slash"][data-filter]:not([data-words=""]) > .menu-list {
+body[data-look="panel"] #menu[data-kind="slash"][data-filter]:not([data-words=""]) > .menu-list {
   scrollbar-gutter: auto;
 }
-body:not([data-agent="Codex"]) #menu[data-kind="slash"][data-filter] > .menu-list::-webkit-scrollbar {
+body[data-look="panel"] #menu[data-kind="slash"][data-filter] > .menu-list::-webkit-scrollbar {
   width: calc(8px + var(--bar-reach, 0px));
 }
-body:not([data-agent="Codex"]) #menu[data-kind="slash"][data-filter] > .menu-list::-webkit-scrollbar-track {
+body[data-look="panel"] #menu[data-kind="slash"][data-filter] > .menu-list::-webkit-scrollbar-track {
   margin-block: 8px;
 }
-body:not([data-agent="Codex"]) #menu[data-kind="slash"][data-filter] > .menu-list::-webkit-scrollbar-thumb {
+body[data-look="panel"] #menu[data-kind="slash"][data-filter] > .menu-list::-webkit-scrollbar-thumb {
   min-height: 24px;
   border: 2px solid transparent;
   border-left-width: calc(2px + var(--bar-reach, 0px));
@@ -51,13 +51,13 @@ body:not([data-agent="Codex"]) #menu[data-kind="slash"][data-filter] > .menu-lis
   background-clip: padding-box;
 }
 @media (forced-colors: active) {
-  body:not([data-agent="Codex"]) #menu[data-kind="slash"][data-filter] > .menu-list::-webkit-scrollbar-thumb {
+  body[data-look="panel"] #menu[data-kind="slash"][data-filter] > .menu-list::-webkit-scrollbar-thumb {
     background-color: CanvasText;
     border-color: Canvas;
   }
 }
 
-body:not([data-agent="Codex"]) #menu[data-filter] > .menu-filter {
+body[data-look="panel"] #menu[data-filter] > .menu-filter {
   flex: none;
   min-width: 0;
   margin: 0;
@@ -71,35 +71,35 @@ body:not([data-agent="Codex"]) #menu[data-filter] > .menu-filter {
   line-height: calc(1em + 5px);
   outline: none;
 }
-body:not([data-agent="Codex"]) #menu[data-filter] > .menu-filter:is(:focus, :focus-visible) {
+body[data-look="panel"] #menu[data-filter] > .menu-filter:is(:focus, :focus-visible) {
   border-bottom-color: var(--cc-control-border);
   outline: none;
 }
-body:not([data-agent="Codex"]) #menu[data-filter] > .menu-filter::placeholder {
+body[data-look="panel"] #menu[data-filter] > .menu-filter::placeholder {
   color: var(--cc-menu-quiet);
   opacity: 1;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #menu[data-filter] > .menu-filter {
+body.vscode-high-contrast[data-look="panel"] #menu[data-filter] > .menu-filter {
   margin: var(--inset, 5px) var(--inset, 5px) 4px;
   padding: 4px 6px;
   border: 1px solid var(--at-hairline-strong);
   border-radius: 6px;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #menu[data-filter] > .menu-filter::placeholder {
+body.vscode-high-contrast[data-look="panel"] #menu[data-filter] > .menu-filter::placeholder {
   color: var(--cc-quiet);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #menu[data-filter] > .menu-filter:focus:not([aria-activedescendant*="-option-"]) {
+body.vscode-high-contrast[data-look="panel"] #menu[data-filter] > .menu-filter:focus:not([aria-activedescendant*="-option-"]) {
   border-color: var(--at-accent);
 }
 
-body:not([data-agent="Codex"]) #tools #slashBtn[aria-expanded="true"] {
+body[data-look="panel"] #tools #slashBtn[aria-expanded="true"] {
   background: var(--cc-ghost-hover);
   box-shadow: inset 0 0 0 1px var(--cc-fill-border);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #tools #slashBtn[aria-expanded="true"] {
+body.vscode-high-contrast[data-look="panel"] #tools #slashBtn[aria-expanded="true"] {
   background: transparent;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #tools #slashBtn[aria-expanded="true"]:not(:focus-visible) {
+body.vscode-high-contrast[data-look="panel"] #tools #slashBtn[aria-expanded="true"]:not(:focus-visible) {
   outline: 1px dashed var(--at-accent);
   outline-offset: -1px;
 }
@@ -108,53 +108,53 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #tools #slashBtn[aria-expand
    more, each command's name in a column 12.5em wide with its description and source beside it, the name and its
    description on one baseline; in a narrower list, the name on a line of its own with its description under it across
    the row. */
-body:not([data-agent="Codex"]) .cl-slash-box > .cl-dialog-content {
+body[data-look="panel"] .cl-slash-box > .cl-dialog-content {
   container-type: inline-size;
 }
-body:not([data-agent="Codex"]) .cl-slash-box .cl-skill-words {
+body[data-look="panel"] .cl-slash-box .cl-skill-words {
   grid-template-columns: minmax(0, 1fr);
   align-items: baseline;
 }
-body:not([data-agent="Codex"]) .cl-slash-box .cl-skill-words .cl-skill-name {
+body[data-look="panel"] .cl-slash-box .cl-skill-words .cl-skill-name {
   grid-row: auto;
 }
 /* A command's row as tight as the panel's. The name's 12px of padding inside its column keeps it clear of the line
    beside it, so that the line starts where the column ends. The name keeps to the first of the row's lines: spanning
    the line and the source under it as well, it would spread the grid's height over both and the row would grow by half
    a line. */
-body:not([data-agent="Codex"]) .cl-slash-box .cl-skill-list:has(> .cl-skill > .cl-option) {
+body[data-look="panel"] .cl-slash-box .cl-skill-list:has(> .cl-skill > .cl-option) {
   gap: 0;
 }
-body:not([data-agent="Codex"]) .cl-slash-box .cl-skill-words.cl-option {
+body[data-look="panel"] .cl-slash-box .cl-skill-words.cl-option {
   padding: 4px 8px;
   column-gap: 0;
 }
-body:not([data-agent="Codex"]) .cl-slash-box .cl-skill-words.cl-option .cl-skill-name {
+body[data-look="panel"] .cl-slash-box .cl-skill-words.cl-option .cl-skill-name {
   grid-row: auto;
   padding-inline-end: 12px;
   line-height: 1.5;
 }
 @container (width >= 40em) {
-  body:not([data-agent="Codex"]) .cl-slash-box .cl-skill-words {
+  body[data-look="panel"] .cl-slash-box .cl-skill-words {
     grid-template-columns: minmax(0, 12.5em) minmax(0, 1fr);
   }
-  body:not([data-agent="Codex"]) .cl-slash-box .cl-skill-words .cl-skill-name {
+  body[data-look="panel"] .cl-slash-box .cl-skill-words .cl-skill-name {
     grid-row: 1 / span 2;
   }
 }
 
 /* The Slash commands dialog's filter, drawn as on the panel: a 16px magnifier in the dialog's quiet ink 8px in from the
    field's left, the words 29px in. */
-body:not([data-agent="Codex"]) .cl-slash-box > .cl-search-field {
+body[data-look="panel"] .cl-slash-box > .cl-search-field {
   position: relative;
   flex-shrink: 0;
   margin-bottom: 10px;
 }
-body:not([data-agent="Codex"]) .cl-slash-box > .cl-search-field > .cl-search {
+body[data-look="panel"] .cl-slash-box > .cl-search-field > .cl-search {
   margin-bottom: 0;
   padding-left: 29px;
 }
-body:not([data-agent="Codex"]) .cl-slash-box > .cl-search-field::before {
+body[data-look="panel"] .cl-slash-box > .cl-search-field::before {
   content: "";
   position: absolute;
   top: 50%;

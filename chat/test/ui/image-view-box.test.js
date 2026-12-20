@@ -20,10 +20,11 @@ const tab = require('../../src/host/diagram-tab');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 /* An 8x8 red PNG. */
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR4nGP4z8CAFWEXHbQSACj/P8Fu7N9hAAAAAElFTkSuQmCC';
 
@@ -49,7 +50,7 @@ test('Open in editor is offered for a PNG, JPEG, GIF or WebP given as base64, as
 
 test("on a Claude Code or OpenCode page the view is a box like the panel's, with the name as its header and Open in editor and Close preview", () => {
   const build = PAGE.slice(PAGE.indexOf('function buildImageView() {'), PAGE.indexOf('function opensLarger(img) {'));
-  assert.match(build, /if \(AGENT === 'Codex'\) box\.append\(stage, tools, prev, next, foot\);/, "a Codex page's view as it was");
+  assert.match(build, /if \(LOOK === 'codex'\) box\.append\(stage, tools, prev, next, foot\);/, "a Codex page's view as it was");
   assert.match(build, /open = ivButton\('iv-open', 'screen-full', 'Open in editor', \(\) => openShownPicture\(\)\);/);
   assert.match(build, /close = ivButton\('iv-close', 'close', 'Close preview \(Esc\)', \(\) => closeImage\(\)\);/);
   assert.match(build, /head\.append\(title, open, close\);\n\s*card\.append\(head, stage\);/, 'the name, then the two buttons, the image under them');
@@ -73,12 +74,12 @@ test("the box's look: centred, at least 220 by 150, framed on the raised backgro
   const rule = (sel) => { const i = CSS.indexOf(`\n${sel} {`); assert.ok(i >= 0, sel); return CSS.slice(i, CSS.indexOf('}', i)); };
   const card = rule('.iv-card');
   for (const d of ['min-width: min(220px, 100%);', 'min-height: min(150px, 100%);', 'border-radius: 10px;', 'background: var(--at-raised, var(--vscode-editorWidget-background));', 'overflow: hidden;']) assert.ok(card.includes(d), d);
-  assert.match(rule('body:not([data-agent="Codex"]) #imageView.iv-boxed'), /align-items: center;\n\s*justify-content: center;\n\s*cursor: default;/);
+  assert.match(rule('body[data-look="panel"] #imageView.iv-boxed'), /align-items: center;\n\s*justify-content: center;\n\s*cursor: default;/);
   const title = rule('.iv-title');
   for (const d of ['text-overflow: ellipsis;', 'white-space: nowrap;', 'font-weight: 600;']) assert.ok(title.includes(d), d);
   assert.match(rule('.iv-head'), /border-bottom: 1px solid var\(--at-hairline, var\(--rule\)\);/);
   assert.match(rule('.iv-head button.iv-ctl'), /background: transparent;/);
-  assert.match(rule('body:not([data-agent="Codex"]) .iv-card .image-view-img'), /repeating-conic-gradient/, 'a transparent picture on a checkerboard');
+  assert.match(rule('body[data-look="panel"] .iv-card .image-view-img'), /repeating-conic-gradient/, 'a transparent picture on a checkerboard');
 });
 
 test("a picture sent with a message is a button that opens the view, by a click or Enter or Space", () => {

@@ -1,0 +1,15 @@
+{
+  "id": "claude-hairline",
+  "what": "The colour of a Claude Code page's thin lines as the Claude Code panel's new look works its own out: the hairline and the strong hairline are 11% and 19% of the panel's text colour, the theme's lifted to a lightness of at least .79 in a dark theme and held to at most .5 in a light one, not of the theme's own text colour; so with a middling grey text colour the line under the header is lighter in a dark theme and darker in a light one than the grey's would be; the message box's edge at rest is not a hairline but the page's orange of the extension's icon (#ff8a5b, the deeper #c35422 in a light theme) 30% into the box's ground; in a high contrast theme the lines and the box's edge are the contrast border",
+  "steps": [
+    "claude-hairline"
+  ],
+  "looks": [
+    "claude-hairline-01-dark-grey",
+    "claude-hairline-02-light-grey",
+    "claude-hairline-03-high-contrast"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

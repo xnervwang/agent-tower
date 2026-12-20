@@ -19,6 +19,7 @@ const recent = require('../../src/host/recent-models');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('../ui/fake-vscode');
 const { createFakeConversation } = require('../ui/fake-conversation');
+const chatText = require('../ui/page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const OC_KEY = 'agentTower.chat.openCodeRecentModels';
@@ -213,9 +214,9 @@ test('the page loads media/recent-models.js before chat.js, and an OpenCode page
   const at = (name) => files.SCRIPTS.findIndex((e) => e[0] === 'media' && e[1] === name);
   assert.ok(at('recent-models.js') >= 0 && at('recent-models.js') < at('chat.js'), 'window.RecentModels is there when chat.js starts');
   const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
-  assert.match(INDEX, /const ocRecent = \(conv\.engine \|\| 'opencode'\) === 'opencode' \? createRecentPicks\(\{ memo, conversation: conv,/);
+  assert.match(INDEX, /const ocRecent = conv\.engine === 'opencode' \? createRecentPicks\(\{ memo, conversation: conv,/);
   assert.match(INDEX, /recentPicks: ocRecent \|\| undefined,/);
-  const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const PAGE = chatText.script();
   assert.match(PAGE, /const RM = AGENT === 'OpenCode' && window\.RecentModels \? window\.RecentModels : null;/);
   assert.match(PAGE, /RM\.recentRows\(\{ kind: 'opencode', recent: recentKept, models: models\.list,/, 'its rows from the models the page lists');
 });

@@ -11,13 +11,21 @@
  *                         into the log's left padding and takes it back as its own padding, so the buttons stay in it
  *   Hook feedback         6px past the reply's edge; its row reaches 6px into the log's right padding the same way
  *   a declined command    the shield's cell starts at the row's left edge, its middle 6px in, where it was
+ * A block of a long conversation's older rows clips its rows to its own box in the same way, and a row that reaches
+ * into the log's padding reaches past the block's box too. So every child of a Codex log, a block as much as a row,
+ * keeps the log's side room to paint what stands out of it, as a reply and a block do on the other pages
+ * (claude-reply-prose.css), and each reach into the log's padding is within that room.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
-const TL = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'codex-timeline.css'), 'utf8');
+const MEDIA = path.join(__dirname, '..', '..', 'media');
+const TL = fs.readFileSync(path.join(MEDIA, 'codex-timeline.css'), 'utf8');
+const CHAT = chatText.style();
+const PROSE = fs.readFileSync(path.join(MEDIA, 'claude-reply-prose.css'), 'utf8');
 
 const quoted = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /* The declarations of every rule whose selector list is `sel`, one after the other, or null. */
@@ -48,8 +56,8 @@ function sides(v) {
 const neg = (v) => `calc(-1 * ${v})`;
 
 test('a Codex reply\'s buttons start before its words inside the row, which reaches as far into the log\'s padding', () => {
-  const row = rule('body[data-agent="Codex"] .msg.reply.tl:is(.last-reply, :has(> .reply-acts)):not(.remark)');
-  const acts = rule('body[data-agent="Codex"] .msg.reply.tl:not(.remark) > .reply-acts');
+  const row = rule('body[data-look="codex"] .msg.reply.tl:is(.last-reply, :has(> .reply-acts)):not(.remark)');
+  const acts = rule('body[data-look="codex"] .msg.reply.tl:not(.remark) > .reply-acts');
   assert.ok(row && acts);
   const out = sides(value(acts, 'margin')).left;
   assert.equal(out, neg('var(--acts-out)'), 'the buttons start --acts-out before the words');
@@ -73,4 +81,20 @@ test('a declined command\'s shield is inside its row, its middle 6px in', () => 
   const width = parseFloat(value(shield, 'width'));
   assert.ok(left >= 0, 'no offset before the row\'s left edge');
   assert.equal(left + width / 2, 6);
+});
+
+test('every child of a Codex log, a block of older rows as much as a row, paints what stands out of it in the log\'s side room', () => {
+  const room = value(rule('body[data-look="codex"] #log > *'), 'overflow-clip-margin');
+  assert.equal(room, 'var(--page-side, 16px)', 'a row or a block of a Codex log keeps the log\'s side room to paint in');
+  const other = /body\[data-look="panel"\] #log > \.log-block \{\n\s*overflow-clip-margin:\s*([^;]+);/.exec(PROSE);
+  assert.ok(other, 'the other pages give a block of the log its room too (claude-reply-prose.css)');
+  assert.equal(other[1].trim(), room, 'and the same room');
+  const sides = [...CHAT.matchAll(/--page-side:\s*([\d.]+)px;/g)].map((m) => Number(m[1]));
+  assert.deepEqual(sides, [16], 'the log\'s side room is 16px (chat.css), the fallback of the rule');
+  const reaches = [...TL.matchAll(/--acts-out:\s*([\d.]+)px;/g)].map((m) => Number(m[1]));
+  assert.ok(reaches.length >= 2, 'a reply\'s buttons reach into the log\'s padding on wide and narrow pages');
+  reaches.push(-parseFloat(value(rule('.cx-hook-label'), 'margin-right')));
+  for (const px of reaches) {
+    assert.ok(px > 0 && px <= sides[0], `a row that reaches ${px}px into the log's padding is whole in a block, whose box it reaches past`);
+  }
 });

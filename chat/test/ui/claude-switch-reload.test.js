@@ -20,9 +20,10 @@ const N = require('../../media/claude-model-name.js');
 const C = require('../../media/composer.js');
 const P = require('../../media/chat.js');
 const vm = require('../../src/ui/view-model');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* The list as Claude Code gives it when its settings pick a model for each family: the family's alias is the row. */
 const LIST = [
@@ -50,7 +51,7 @@ function pageOf(agent) {
   const keeps = /\n  const keepsModelName = \(id\) => [\s\S]*?;\n/.exec(PAGE)[0];
   assert.ok(branch.length > 0 && apply.length > 0 && listed && keeps, 'chat.js contains the switch branch, applyModels, listedName and keepsModelName');
   // eslint-disable-next-line no-new-func
-  return new Function('C', 'P', 'N', 'AGENT', `
+  return new Function('C', 'P', 'N', 'AGENT', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n
     let models = { list: [], free: false, error: '', selection: '' };
     const head = null;
     const modelSel = { dataset: {} };
@@ -136,5 +137,5 @@ test('an OpenCode page keeps its names, a Codex page draws no lines again', () =
   codex.draw(item);
   codex.applyModels({ models: LIST, current: '' });
   assert.deepEqual(codex.lines(), ['Switched to sonnet'], 'applyModels leaves a Codex page\'s lines alone');
-  assert.match(PAGE, /if \(AGENT !== 'Codex'\) for \(const x of nodes\.values\(\)\) if \(x\.line === 'switch' && x\.item\) fillOther\(x, x\.item\);/);
+  assert.match(PAGE, /if \(LOOK === 'panel'\) for \(const x of nodes\.values\(\)\) if \(x\.line === 'switch' && x\.item\) fillOther\(x, x\.item\);/);
 });

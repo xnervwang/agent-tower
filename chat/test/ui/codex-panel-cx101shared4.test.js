@@ -18,16 +18,17 @@
  *     (claude-call-parts.css), with the edge that command-odd.css gives that row.
  *
  * On Claude Code and OpenCode pages each rule keeps its specificity: `[data-agent]` weighs the same as
- * `:not([data-agent="Codex"])`, and each part for a Codex page is an extra entry in a selector list.
+ * `[data-look="panel"]`, and each part for a Codex page is an extra entry in a selector list.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (name) => fs.readFileSync(path.join(MEDIA, name), 'utf8');
-const NOT_CODEX = ':not([data-agent="Codex"])';
+const NOT_CODEX = '[data-look="panel"]';
 
 /* Every style rule in a sheet, including those inside @media, as its selectors and its declarations. */
 function rules(css) {
@@ -76,13 +77,13 @@ test('the request card\'s frame, title and fold button apply on a Codex page', (
 
 test('a Codex page\'s request card gets the tokens of the card\'s look', () => {
   const all = rules(read('claude-look.css'));
-  const tokens = all.filter((r) => onlyTokens(r.body) && r.sels.some((s) => /\[data-agent="Codex"\] \.tool\.cc-shell$/.test(s)));
+  const tokens = all.filter((r) => onlyTokens(r.body) && r.sels.some((s) => /\[data-look="codex"\] \.tool\.cc-shell$/.test(s)));
   assert.ok(tokens.length >= 9, 'token rules with a Codex shell row: ' + tokens.length);
   for (const r of tokens) {
-    const shell = r.sels.find((s) => /\[data-agent="Codex"\] \.tool\.cc-shell$/.test(s));
+    const shell = r.sels.find((s) => /\[data-look="codex"\] \.tool\.cc-shell$/.test(s));
     assert.ok(r.sels.includes(shell.replace(/\.tool\.cc-shell$/, '.permission')), r.sels.join(', '));
   }
-  const base = tokens.find((r) => r.sels.includes('body:not([data-agent="Codex"])'));
+  const base = tokens.find((r) => r.sels.includes('body[data-look="panel"]'));
   assert.ok(base && r0(base, '--cc-card-shadow') && r0(base, '--cc-quiet'), 'the base token rule gives the card shadow and quiet ink');
   function r0(r, p) { return decl(r.body, p) !== null; }
 });
@@ -91,7 +92,7 @@ test('codex-timeline.css does not place the fold button in the title of a Codex 
   const all = rules(read('codex-timeline.css'));
   for (const r of all) for (const s of r.sels) {
     assert.ok(!/\.perm-fold/.test(s), s + ' draws the fold button its own way');
-    if (/\[data-agent="Codex"\] \.permission:not\(\.settled\) \.perm-title$/.test(s)) {
+    if (/\[data-look="codex"\] \.permission:not\(\.settled\) \.perm-title$/.test(s)) {
       assert.equal(decl(r.body, 'padding-right'), null, s);
       assert.equal(decl(r.body, 'position'), null, s);
     }
@@ -119,7 +120,7 @@ test('a Codex page\'s shell call has the exit code pill, the failed edge and the
   for (const r of pill) {
     const theirs = r.sels.find((s) => s.includes(NOT_CODEX));
     assert.ok(theirs, 'the Claude Code and OpenCode pages keep their selector');
-    assert.ok(r.sels.includes(theirs.replace(NOT_CODEX + ' .tool-head', '[data-agent="Codex"] .tool.cc-shell > .tool-head')), r.sels.join(', '));
+    assert.ok(r.sels.includes(theirs.replace(NOT_CODEX + ' .tool-head', '[data-look="codex"] .tool.cc-shell > .tool-head')), r.sels.join(', '));
   }
   assert.equal(decl(pill[0].body, 'border-radius'), '1em');
   const edge = all.find((r) => r.sels.some((s) => /\.tool\.cc-shell\.state-error(:not\(:has\(> \.tool-head > \.tool-state\.declined\)\))?$/.test(s)));
@@ -134,22 +135,22 @@ test('a Codex page\'s shell call row gets the error inks its exit code pill uses
     const all = rules(read(name)).filter((r) => onlyTokens(r.body) && props.some((p) => decl(r.body, p)));
     assert.ok(all.length >= 3, name + ': ' + all.length);
     for (const r of all) for (const s of r.sels.filter((x) => x.includes(NOT_CODEX))) {
-      assert.ok(r.sels.includes(s.replace(NOT_CODEX, '[data-agent="Codex"]') + ' .tool.cc-shell'), name + ': ' + r.sels.join(', '));
+      assert.ok(r.sels.includes(s.replace(NOT_CODEX, '[data-look="codex"]') + ' .tool.cc-shell'), name + ': ' + r.sels.join(', '));
     }
   }
 });
 
 test('the odd characters in a Codex page\'s shell command are boxed with the edge that command-odd.css gives its row', () => {
   const odd = rules(read('command-odd.css')).find((r) => decl(r.body, '--cc-odd-character-border'));
-  assert.ok(odd.sels.includes('body[data-agent="Codex"] .tool.cc-shell'), odd.sels.join(', '));
-  assert.ok(odd.sels.includes('body:not([data-agent="Codex"])'));
+  assert.ok(odd.sels.includes('body[data-look="codex"] .tool.cc-shell'), odd.sels.join(', '));
+  assert.ok(odd.sels.includes('body[data-look="panel"]'));
   const box = rules(read('claude-call-parts.css')).find((r) => r.sels.some((s) => /\.tool-in pre \[data-odd\]$/.test(s)));
-  assert.deepEqual(box.sels, ['body:is([data-agent="Claude Code"], [data-agent="Codex"]) .tool .tool-in pre [data-odd]']);
+  assert.deepEqual(box.sels, ['body:is([data-agent="Claude Code"], [data-look="codex"]) .tool .tool-in pre [data-odd]']);
   assert.equal(decl(box.body, 'outline'), '1px solid var(--cc-odd-character-border)');
 });
 
 test('chat.js marks a shell command without a line break on every page', () => {
-  const src = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+  const src = chatText.script();
   const line = src.split('\n').find((l) => /classList\.toggle\('one-line', ccShell/.test(l));
   assert.ok(line, 'the one-line toggle');
   assert.doesNotMatch(line, /AGENT/);

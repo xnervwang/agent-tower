@@ -34,10 +34,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const CH = require('../../media/codex-chrome.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
-const CSS = read('media', 'chat.css');
+const CSS = chatText.style();
 const CHROME = read('media', 'codex-chrome.css');
 const OWN = read('media', 'codex-chrome.js');
 
@@ -313,13 +314,13 @@ test("codex-chrome.css: Full access uses Codex's warning colour, the theme's cha
 /* ---- the model's effort ---- */
 
 test("codex-chrome.css: the effort takes the model's colour under the pointer and while the model's menu is open, as on a Claude Code page", () => {
-  const hot = 'body[data-agent="Codex"] #tools .model-pill #model:is(:hover, [aria-expanded="true"]) .model-effort';
+  const hot = 'body[data-look="codex"] #tools .model-pill #model:is(:hover, [aria-expanded="true"]) .model-effort';
   assert.equal(value(rule(CHROME, hot), 'color'), 'inherit', "the colour of the model's name");
-  assert.equal(value(rule(CHROME, 'body[data-agent="Codex"] #tools .model-pill #model .model-effort'), 'color'), 'var(--at-ink-quiet)', 'the quiet ink at rest');
+  assert.equal(value(rule(CHROME, 'body[data-look="codex"] #tools .model-pill #model .model-effort'), 'color'), 'var(--at-ink-quiet)', 'the quiet ink at rest');
   const cc = read('media', 'claude-model-pill.css');
-  assert.equal(value(rule(cc, 'body:not([data-agent="Codex"]) #tools .model-pill #model:is(:hover, [aria-expanded="true"]) .model-effort'), 'color'), 'var(--cc-primary)', 'as a Claude Code page, whose model\'s name is --cc-primary');
-  assert.equal(value(rule(cc, 'body:not([data-agent="Codex"]) #tools .model-pill #model'), 'color'), 'var(--cc-primary)');
-  assert.ok(CHROME.indexOf(hot) > CHROME.indexOf('body[data-agent="Codex"] #tools .model-pill #model .model-effort {'), 'after the rule at rest');
+  assert.equal(value(rule(cc, 'body[data-look="panel"] #tools .model-pill #model:is(:hover, [aria-expanded="true"]) .model-effort'), 'color'), 'var(--cc-primary)', 'as a Claude Code page, whose model\'s name is --cc-primary');
+  assert.equal(value(rule(cc, 'body[data-look="panel"] #tools .model-pill #model'), 'color'), 'var(--cc-primary)');
+  assert.ok(CHROME.indexOf(hot) > CHROME.indexOf('body[data-look="codex"] #tools .model-pill #model .model-effort {'), 'after the rule at rest');
 });
 
 /* ---- the placeholder ---- */

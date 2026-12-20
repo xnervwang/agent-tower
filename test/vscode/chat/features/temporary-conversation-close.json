@@ -1,0 +1,15 @@
+{
+  "id": "temporary-conversation-close",
+  "what": "For each agent, with its conversations in the conversation host, closing a temporary conversation while it is empty, idle, running a turn, or waiting for a permission or an answer deletes it at once if it has no messages; otherwise, closing it stops any running turn and shows a notification within a second with Keep, Delete Now and Open, a message for it is refused during the ten-minute countdown to its deletion, and Keep makes it a regular conversation without starting anything; if the Claude Code program starts a turn on its own after the conversation closes, the turn stops as soon as it starts; a tab moved with Move into New Window stays open and its turn runs on; a temporary conversation in the Codex sidebar is closed by showing another conversation there; the countdown's line appears at the top of the Conversations list and is still there after a reload, and its Delete Now deletes the conversation at once",
+  "steps": [
+    "temp-close"
+  ],
+  "looks": [
+    "tc1-countdown-line"
+  ],
+  "settings": [
+    "agentTower.chat.runInBackground"
+  ],
+  "commands": [],
+  "views": []
+}

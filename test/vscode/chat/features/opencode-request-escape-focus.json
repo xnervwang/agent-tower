@@ -1,0 +1,16 @@
+{
+  "id": "opencode-request-escape-focus",
+  "what": "Esc on an OpenCode request card that waits leaves its command not run, the reply word never given: with the focus on the card's first answer, after the first answer is pressed and let go over the log above the card (the answer then has the focus, nothing answered), and after a click on the card's fourth row, the box for other words, left empty, Esc denies the request and the turn says the command was not run; a click on the card's title leaves the focus in the message box, as a click on the Claude Code panel's card does, and Esc then stops the turn, which ends in an Interrupted row, the request not denied; after such a click Enter in the empty box allows the request with its first answer and the command runs",
+  "steps": [
+    "opencode-request-escape-focus"
+  ],
+  "looks": [
+    "opencode-request-escape-focus-01-title",
+    "opencode-request-escape-focus-02-after"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newOpenCodeConversation"
+  ],
+  "views": []
+}

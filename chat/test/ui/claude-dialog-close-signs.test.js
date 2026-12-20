@@ -21,6 +21,7 @@ const U = require('../../media/context-usage.js');
 const R = require('../../media/claude-chrome.js');
 const E = require('../../media/claude-export.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (name) => fs.readFileSync(path.join(ROOT, 'media', name), 'utf8');
@@ -291,7 +292,7 @@ test('the page loads claude-signs.js before each file that takes it as it starts
 
 test('a mark is the panel\'s icon size, stroked 1.25 of its 16 units with round ends in the colour of the words, and no Codex page has the rule', () => {
   const look = read('claude-look.css').replace(/\/\*[\s\S]*?\*\//g, '');
-  const m = /\nbody:not\(\[data-agent="Codex"\]\) \.cl-sign \{([^}]*)\}/.exec(look);
+  const m = /\nbody\[data-look="panel"\] \.cl-sign \{([^}]*)\}/.exec(look);
   assert.ok(m, 'claude-look.css has the rule, for Claude Code and OpenCode pages');
   const decl = Object.fromEntries(m[1].split(';').map((s) => s.trim()).filter(Boolean).map((s) => [s.slice(0, s.indexOf(':')).trim(), s.slice(s.indexOf(':') + 1).trim()]));
   assert.deepEqual(decl, {
@@ -302,8 +303,8 @@ test('a mark is the panel\'s icon size, stroked 1.25 of its 16 units with round 
   assert.match(look, /\n {2}--cc-icon: clamp\(16px, round\(down, var\(--vscode-chat-font-size, 13px\) \+ 3px, 2px\), 20px\);/);
   /* The × in a dialog's header uses the button's colour: the dialog's quiet text colour, or the text colour on hover,
      when the button gets the panel's hover background. */
-  assert.match(look, /\nbody:not\(\[data-agent="Codex"\]\) \.cl-cover \.cl-dialog-head > \.cl-icon-btn \{\s*color: var\(--cc-dialog-quiet\);\s*\}/);
-  assert.match(look, /\nbody:not\(\[data-agent="Codex"\]\) \.cl-cover \.cl-dialog-head > \.cl-icon-btn:hover \{\s*color: var\(--cc-primary\);\s*(?:\/\*[^*]*\*\/\s*)?background: var\(--at-fill-hover\);\s*\}/);
+  assert.match(look, /\nbody\[data-look="panel"\] \.cl-cover \.cl-dialog-head > \.cl-icon-btn \{\s*color: var\(--cc-dialog-quiet\);\s*\}/);
+  assert.match(look, /\nbody\[data-look="panel"\] \.cl-cover \.cl-dialog-head > \.cl-icon-btn:hover \{\s*color: var\(--cc-primary\);\s*(?:\/\*[^*]*\*\/\s*)?background: var\(--at-fill-hover\);\s*\}/);
   /* The one rule for the marks: none is left in Export session's own sheet, nor anywhere else. */
   for (const sheet of fs.readdirSync(path.join(ROOT, 'media')).filter((f) => f.endsWith('.css') && f !== 'claude-look.css')) {
     assert.doesNotMatch(read(sheet).replace(/\/\*[\s\S]*?\*\//g, ''), /\.cl-sign\s*[{,]/, `${sheet} has no rule of its own for a mark`);
@@ -311,12 +312,12 @@ test('a mark is the panel\'s icon size, stroked 1.25 of its 16 units with round 
 });
 
 test('the dialogs that draw it are on a Claude Code or OpenCode page only, and a Codex page\'s own dialogs keep theirs', () => {
-  const chat = read('chat.js');
+  const chat = chatText.script();
   assert.match(chat, /const CL = AGENT === 'Claude Code' && window\.ClaudeExtras \? window\.ClaudeExtras\.create\(/);
   assert.match(chat, /const CR = AGENT === 'Claude Code' && window\.ClaudeChrome \? window\.ClaudeChrome\.create\(/);
   assert.match(chat, /const EX = AGENT === 'Claude Code' && window\.ClaudeExport \? window\.ClaudeExport\.create\(/);
   assert.match(chat, /const SD = AGENT === 'Claude Code' && window\.ClaudeSlashDialog \? window\.ClaudeSlashDialog\.create\(/);
-  assert.match(chat, /const usage = AGENT !== 'Codex' && CU \? CU\.create\(/);
+  assert.match(chat, /const usage = LOOK === 'panel' && CU \? CU\.create\(/);
   for (const f of fs.readdirSync(path.join(ROOT, 'media')).filter((n) => /^codex-.*\.js$/.test(n))) {
     assert.doesNotMatch(read(f), /ClaudeSigns|claude-signs/, `${f} draws its own marks`);
   }

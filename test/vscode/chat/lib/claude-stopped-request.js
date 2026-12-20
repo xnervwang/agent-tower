@@ -17,6 +17,7 @@ const path = require('path');
 const C = require('./t2-cards');
 const { helpers } = require('./window');
 const { pointerAway } = require('./pointer-away');
+const palette = require('../../../../chat/test/ui/palette');
 
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const MESSAGE = '[turn:claude-stopped-request] Count each item in the total.';
@@ -109,8 +110,9 @@ async function run(t) {
     for (const [name, light, tag] of [['Default High Contrast', false, 'hc'], ['Default High Contrast Light', true, 'hcl']]) {
       await theme(name);
       const v = await until(async () => { const x = await stopLook(); return x.hc && x.light === light ? x : null; }, 15000, 200) || await stopLook();
-      check(v.background === 'rgb(195, 84, 34)' && v.edge === 'rgb(195, 84, 34)' && v.mark === 'rgb(250, 249, 245)',
-        `${name}: the Stop button is the page's deeper orange, rgb(195, 84, 34), edge included, with an ivory mark, rgb(250, 249, 245)`, v);
+      const deep = palette.rgbText(palette.colour('claude-code', 'deep'));
+      check(v.background === deep && v.edge === deep && v.mark === 'rgb(250, 249, 245)',
+        `${name}: the Stop button is the page's deeper orange, ${deep}, edge included, with an ivory mark, rgb(250, 249, 245)`, v);
       await pointerAway(page, f, until);
       const expect = `${name}: the Edit of total.js asks with its card, and the square Stop button at the message box's lower right is filled in an orange clay with a pale square mark and no white or blue edge. Not: a black or dark blue Stop button, or a white edge round it.`;
       if (tag === 'hc') await shot('stopped-request-00-stop-hc', { features: ['claude-stop-high-contrast'], part: C.EDITOR, expect });

@@ -15,8 +15,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const RC = require('../../media/claude-request-card.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const cwdFrom = PAGE.indexOf('  const CWDS = (document.body.dataset.cwd');
 const cwdTo = PAGE.indexOf('\n', PAGE.indexOf('  const inFolder = ', cwdFrom)) + 1;
 /* The page's inFolder for the conversation's folder `cwd` (data-cwd). */

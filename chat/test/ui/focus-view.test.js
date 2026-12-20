@@ -17,10 +17,11 @@ const FV = require('../../media/focus-view.js');
 const { fakeEl, fakeDocument, fire } = require('./codex-fake-page');
 /* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 let n = 0;
 const call = (name, more = {}) => ({ id: `c${++n}`, kind: 'tool', turn: 't1', name, state: 'done', at: 1000 + n, doneAt: 2000 + n, ...more });
@@ -261,7 +262,7 @@ test("the working line's right end takes the long words where they fit, else the
 
 test("a call's row stays hidden in Focus view when it is drawn again while it runs", () => {
   assert.match(PAGE, /markSubOut\(entry\);\n\s*markFocusOut\(entry\);/, 'every drawing of a row, which sets its class names again');
-  assert.match(PAGE, /function markFocusOut\(e\) \{\n\s*if \(!focusMarked \|\| !e\.item\) return;\n\s*const hides = e\.item\.kind === 'tool' \|\| \(e\.item\.kind === 'reasoning' && !P\.thoughtSaid\(e\.item\)\) \|\| \(!!focusOut && focusOut\.has\(e\.item\.id\)\);\n\s*const out = hides && !focusOpen\.has\(focusRunKey\(e\)\);/, 'a new call is hidden from the first time it is drawn');
+  assert.match(PAGE, /function markFocusOut\(e\) \{\n\s*if \(!focusMarked \|\| !e\.item\) return;\n\s*const hides = \(e\.item\.kind === 'tool' \|\| \(e\.item\.kind === 'reasoning' && \(!!FF \|\| !P\.thoughtSaid\(e\.item\)\)\) \|\| \(!!focusOut && focusOut\.has\(e\.item\.id\)\)\)\n\s*&& !\(e\.item\.narration === true && P\.thoughtSaid\(e\.item\)\);\n\s*const out = hides && !focusOpen\.has\(focusRunKey\(e\)\);/, 'a new call is hidden from the first time it is drawn');
   assert.match(PAGE, /function focusRunKey\(e\) \{\n\s*const key = focusRunOf\.get\(e\.item\.id\);\n\s*if \(key !== undefined\) return key;\n\s*const prev = ordered\[ordered\.length - 1\] === e \? ordered\[ordered\.length - 2\] : null;\n\s*return prev && prev\.item && prev\.item\.turn === e\.item\.turn \? focusRunOf\.get\(prev\.item\.id\) : undefined;/, 'in the run of the row drawn just before it');
   const P = require('../../media/chat.js');
   const items = [{ id: 'u', kind: 'user', turn: 't' }, { id: 'k', kind: 'reasoning', turn: 't' }, { id: 'c', kind: 'tool', turn: 't', state: 'running' }, { id: 'x', kind: 'text', turn: 't' }];
@@ -275,7 +276,7 @@ test('the page loads the words before chat.js and draws them in its log, working
   assert.ok(pageAt('focus-view.js') > 0 && pageAt('focus-view.js') < pageAt('chat.js'));
   assert.match(PAGE, /const focusLineOf = FV \? FV\.rows\(\{/);
   assert.match(PAGE, /post: \(m\) => api\.postMessage\(m\),/, 'Run in background sends what the call row sends');
-  assert.match(PAGE, /function placeFocusLines\(out\) \{\n\s*const lines = out \? P\.focusLines\(ordered\.map\(\(e\) => e\.item\), out\) : new Map\(\);\n\s*focusLinesNow = lines;\n\s*if \(!out\) focusOpen\.clear\(\);\n\s*focusRuns\(lines\);\n\s*paintFocusAgents\(lines, !!out\);\n\s*focusLineOf\.place\(lines\);/);
+  assert.match(PAGE, /function placeFocusLines\(out\) \{\n\s*const items = out \? ordered\.map\(\(e\) => e\.item\) : null;\n\s*const lines = !out \? new Map\(\) : FF \? FF\.lines\(items, out, \{ busy: !!head && head\.status !== 'idle', thoughtMs: foldThoughtMs \}\) : P\.focusLines\(items, out\);\n\s*focusLinesNow = lines;\n\s*if \(!out\) focusOpen\.clear\(\);\n\s*focusRuns\(lines\);\n\s*paintFocusAgents\(lines, !!out\);\n\s*focusLineOf\.place\(lines\);/);
   assert.match(PAGE, /paintWorking\(lead, \[P\.workedWords\(worked\.ms\), thinking\]\.filter\(Boolean\)\.join\(' · '\), tail\);\n\s*paintFocusClock\(right\);/);
   assert.match(PAGE, /FV\.fitClock\(c\.end, c\.long, c\.short, words\.right \+ 12, statusEl\.getBoundingClientRect\(\)\.right - 8\);/);
   assert.doesNotMatch(PAGE, /focusDoing|focusLineWords/, 'the call is no longer written after the working line\'s words');

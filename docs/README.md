@@ -5,11 +5,12 @@
 - [Getting started](getting-started.md): from installing to your first conversation
 - [Coming from another extension](migrate.md): Claude Code Plus, Codex Plus, OpenCode Agent Plus, or the Claude Code and Codex extensions
 
-## The three agents
+## The four agents
 
-- [Chat pages](chat.md): starting and opening conversations, and the parts of the page all three agents share
+- [Chat pages](chat.md): starting and opening conversations, and the parts of the page all four agents share
 - [Claude Code](claude.md): where `claude` comes from, signing in, and what a Claude Code page adds
 - [Codex](codex.md): `codex app-server`, approvals and sandboxes, goals, and Codex Settings
+- [Antigravity](antigravity.md): installing `agy`, signing it in with a Google account or an API key, and its channels
 - [OpenCode](opencode.md): installing OpenCode and connecting it to a model provider such as Amazon Bedrock
 - [Conversations in the background](background.md): why a turn keeps going when you close its tab
 
@@ -19,6 +20,7 @@
 - [Organize conversations](organize-conversations.md): pins, title colours, read marks and groups
 - [Archive and delete conversations](archive-and-delete.md): archiving, restoring, and how conversations without a message for some days are archived and later deleted on their own
 - [Temporary conversations](temporary-conversations.md): conversations deleted a few minutes after you close them
+- [Resources](resources.md): files, folders and worktrees a conversation registers, removed when you delete it, and the Resources view
 - [Work plan](work-plan.md): the Work plan view, its rows and their states
 - [Plan bar](plan-bar.md): the plan's row counts, questions and supervisor, above the message box
 - [Conversations panel](conversations-panel.md): questions from your plans, the Answer view where you reply to them, and each conversation's brief on where it stands

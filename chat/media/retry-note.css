@@ -9,10 +9,10 @@
    and 7px after them); a row that names a reason has its dots in the quiet ink, or in the warning colour with its
    words in the strong ink for no answer from the server, and its dots stand still, as with reduced motion, until the
    retry is under way. */
-body:not([data-agent="Codex"]) #status[data-retry-note] {
+body[data-look="panel"] #status[data-retry-note] {
   flex-wrap: wrap;
 }
-body:not([data-agent="Codex"]) #status > .st-note {
+body[data-look="panel"] #status > .st-note {
   flex: 0 0 100%;
   box-sizing: border-box;
   padding-left: 20px;
@@ -20,25 +20,25 @@ body:not([data-agent="Codex"]) #status > .st-note {
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
   font-variant-numeric: tabular-nums;
 }
-body:not([data-agent="Codex"]) #status.working[data-retry] {
+body[data-look="panel"] #status.working[data-retry] {
   --st-dots: var(--cc-quiet);
 }
-body:not([data-agent="Codex"]) #status.working[data-retry="warns"] {
+body[data-look="panel"] #status.working[data-retry="warns"] {
   --st-dots: var(--cc-warning-mark);
 }
-body:not([data-agent="Codex"]) #status.working[data-retry="warns"] > .st-word {
+body[data-look="panel"] #status.working[data-retry="warns"] > .st-word {
   color: var(--cc-ink-strong);
 }
-body:not([data-agent="Codex"]) #status[data-retry-still] .st-dots i {
+body[data-look="panel"] #status[data-retry-still] .st-dots i {
   animation: none;
   transform: scale(0.65);
 }
-body:not([data-agent="Codex"]) #status[data-retry-still] .st-dots i:nth-child(2) {
+body[data-look="panel"] #status[data-retry-still] .st-dots i:nth-child(2) {
   transform: scale(1.3);
 }
 /* With the note under it, the row's two lines keep the padding of a one-line row, as the panel's new look pads a
    spinner row that wraps: 0.175em is half of what a 1.85em row leaves around a line of the chat's text. */
-body:not([data-agent="Codex"]) #log > #status[data-retry-note] {
+body[data-look="panel"] #log > #status[data-retry-note] {
   box-sizing: border-box;
   min-height: 1.85em;
   padding-block: 0.175em;

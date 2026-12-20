@@ -323,7 +323,7 @@ test('the tip is drawn as the panel draws one, in the tokens of claude-look.css,
     const body = text.slice(text.indexOf('{', i) + 1, text.indexOf('}', i));
     return Object.fromEntries(body.split(';').map((d) => d.trim()).filter(Boolean).map((d) => [d.slice(0, d.indexOf(':')).trim(), d.slice(d.indexOf(':') + 1).trim()]));
   };
-  const TIP = 'body:not([data-agent="Codex"]) .cc-place-tip';
+  const TIP = 'body[data-look="panel"] .cc-place-tip';
   const r = rule(TIP);
   for (const [k, v] of Object.entries({
     position: 'fixed', 'box-sizing': 'border-box', width: 'max-content', 'max-width': 'min(26em, 100vw - 16px)', 'max-height': 'calc(100vh - 16px)', padding: '5px 10px',
@@ -332,10 +332,10 @@ test('the tip is drawn as the panel draws one, in the tokens of claude-look.css,
     'pointer-events': 'none', animation: 'cc-place-tip-in 0.12s cubic-bezier(0.165, 0.84, 0.44, 1)',
   })) assert.equal(r[k], v, k);
   assert.equal(rule(`${TIP}[hidden]`).display, 'none');
-  assert.equal(rule('body:not([data-agent="Codex"]) .cc-place-item > .cc-place-label').flex, 'auto', 'a place\'s label, where the pointer shows its tip, fills its row up to the check');
-  assert.equal(rule('body.vscode-reduce-motion:not([data-agent="Codex"]) .cc-place-tip').animation, 'none');
-  assert.match(text, /@media \(prefers-reduced-motion: reduce\) \{\s*body:not\(\[data-agent="Codex"\]\) \.cc-place-tip \{\s*animation: none;\s*\}\s*\}/);
+  assert.equal(rule('body[data-look="panel"] .cc-place-item > .cc-place-label').flex, 'auto', 'a place\'s label, where the pointer shows its tip, fills its row up to the check');
+  assert.equal(rule('body.vscode-reduce-motion[data-look="panel"] .cc-place-tip').animation, 'none');
+  assert.match(text, /@media \(prefers-reduced-motion: reduce\) \{\s*body\[data-look="panel"\] \.cc-place-tip \{\s*animation: none;\s*\}\s*\}/);
   assert.match(text, /@keyframes cc-place-tip-in \{\s*from \{\s*opacity: 0;\s*\}\s*\}/);
   const heads = text.replace(/@keyframes[^{]*\{\s*from \{[^}]*\}\s*\}/, '').split('{').slice(0, -1).map((h) => h.split('}').pop().trim()).filter((h) => !h.startsWith('@media'));
-  assert.deepEqual(heads.filter((h) => !/^body(\.vscode-reduce-motion)?:not\(\[data-agent="Codex"\]\) /.test(h)), [], 'no rule reaches a Codex page');
+  assert.deepEqual(heads.filter((h) => !/^body(\.vscode-reduce-motion)?\[data-look="panel"\] /.test(h)), [], 'no rule reaches a Codex page');
 });

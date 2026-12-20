@@ -23,11 +23,12 @@ const path = require('path');
 const CD = require('../../media/claude-card-diff.js');
 const { fakeEl, el, findAll } = require('./codex-fake-page');
 const { STYLES } = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const MEDIA = path.join(ROOT, 'media');
 const read = (file) => fs.readFileSync(path.join(MEDIA, file), 'utf8');
-const PAGE = read('chat.js');
+const PAGE = chatText.script();
 /* highlight.js's browser build, as the page loads it; without it the marks are drawn all the same, uncoloured. */
 const HLJS = path.join(ROOT, '..', 'node_modules', '@highlightjs', 'cdn-assets', 'highlight.min.js');
 const hl = fs.existsSync(HLJS) ? require(HLJS) : null;
@@ -304,7 +305,7 @@ const linkOf = (e) => link(e.tagName.toLowerCase(), String(e.className || '').sp
   Object.fromEntries(Object.entries(e.attrs || {}).map(([k, v]) => [k, String(v)])));
 
 /* The page's body for agent `agent` in theme `theme`. */
-const bodyOf = (agent, theme) => link('body', THEMES[theme], { 'data-agent': agent, 'data-vscode-theme-kind': KIND_OF[theme] });
+const bodyOf = (agent, theme) => link('body', THEMES[theme], { 'data-agent': agent, 'data-look': agent === 'Codex' ? 'codex' : 'panel', 'data-vscode-theme-kind': KIND_OF[theme] });
 
 /* The change drawn in a box with classes `box` (in one column, or side by side when `sides`), on agent `agent`'s page in
    theme `theme`: each marked character as { k ('+' or '-'), text, chain }, `chain` from the root to it. */
@@ -420,7 +421,7 @@ test('the underline takes the same green and red as the high contrast bar of its
 });
 
 test('a Codex page draws none of these boxes, and a box of its own underlines nothing', () => {
-  assert.match(PAGE, /const CD = AGENT !== 'Codex' && window\.ClaudeCardDiff \? window\.ClaudeCardDiff : null;/);
+  assert.match(PAGE, /const CD = LOOK === 'panel' && window\.ClaudeCardDiff \? window\.ClaudeCardDiff : null;/);
   assert.match(PAGE, /entry\.diffBox\.classList\.toggle\('cc-row', !!CD\);/, 'a row is a cc-row only where the painter is');
   assert.match(PAGE, /const RC = AGENT === 'Claude Code' && window\.ClaudeRequestCard \? window\.ClaudeRequestCard : null;/);
   assert.match(PAGE, /const file = RC && NEW_LOOK && !decided \? fileCardOf\(entry, req, change\) \|\| RC\.readCard\(req, winCwds\.length > 0\) : null;/);

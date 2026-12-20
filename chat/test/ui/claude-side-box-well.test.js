@@ -28,6 +28,7 @@ const fs = require('fs');
 const path = require('path');
 const { rulesOf, of, specificity, compare, topLevel } = require('./css-rules');
 const pageFiles = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 /* The page's own sheets (the media folder's), in the order the page loads them. */
@@ -112,7 +113,7 @@ function picks(tail, kind) {
    is what wins. */
 function valueOf(kind, prop, { place, classes, agent, ground }) {
   const root = { classes: [], attrs: { 'data-place': place, lang: 'en' } };
-  const body = { classes, attrs: { 'data-agent': agent, ...(ground ? { 'data-ground': ground } : {}) } };
+  const body = { classes, attrs: { 'data-agent': agent, 'data-look': agent === 'Codex' ? 'codex' : 'panel', ...(ground ? { 'data-ground': ground } : {}) } };
   let best = null;
   for (const r of RULES) {
     const name = SETS[prop].filter((n) => n in r.decl).pop();
@@ -143,7 +144,7 @@ test('in a dark side bar a command\'s box and a code block are the page\'s well,
     }
   }
   const look = rulesOf(fs.readFileSync(path.join(MEDIA, 'claude-look.css'), 'utf8'));
-  assert.equal(of(look, 'body:not([data-agent="Codex"])')['--cc-well'], '#00000042', 'the dark well');
+  assert.equal(of(look, 'body[data-look="panel"]')['--cc-well'], '#00000042', 'the dark well');
 });
 
 test("a light side bar's code block and a tab keep what they had; in a high contrast theme a command's box is the page's well, which is nothing there", () => {
@@ -197,8 +198,8 @@ test("in a light side bar a command's box is the page's well, the editor's backg
     for (const ground of ['editor', 'side-bar']) assert.equal(fillOf('bash', { place: 'sidebar', classes: KINDS.light, agent, ground }), 'var(--at-well)', `${agent}, light, ${ground}`);
   }
   const look = rulesOf(fs.readFileSync(path.join(MEDIA, 'claude-look.css'), 'utf8'));
-  assert.equal(of(look, 'body.vscode-light:not([data-agent="Codex"])')['--cc-well'], 'var(--vscode-editor-background)', "a light side bar's well");
-  assert.equal(of(look, 'body:not([data-agent="Codex"])')['--at-hairline'], 'color-mix(in srgb, var(--cc-primary) 11%, transparent)', 'the thin line');
+  assert.equal(of(look, 'body.vscode-light[data-look="panel"]')['--cc-well'], 'var(--vscode-editor-background)', "a light side bar's well");
+  assert.equal(of(look, 'body[data-look="panel"]')['--at-hairline'], 'color-mix(in srgb, var(--cc-primary) 11%, transparent)', 'the thin line');
   assert.equal(fillOf('bash', { place: 'sidebar', classes: KINDS.light, agent: 'Codex' }), WELL, 'Codex, a command\'s fill');
   assert.equal(valueOf('bash', 'border-color', { place: 'sidebar', classes: KINDS.light, agent: 'Codex' }), 'var(--at-hairline)', 'Codex, its edge');
 });
@@ -232,7 +233,7 @@ test("a code block's copy button: at rest no fill, no edge, the quiet ink; over 
   /* Pressed it is as pointed at: no rule of the page's own sheets draws a pressed copy button otherwise. */
   const pressed = RULES.filter((r) => /:active/.test(r.selector) && /\.copy\b/.test(r.selector)).map((r) => r.selector);
   assert.deepEqual(pressed, [], 'no rule for a pressed copy button');
-  const chat = rulesOf(fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8'));
+  const chat = rulesOf(chatText.style());
   assert.equal(of(chat, '.code .copy.copied').color, 'var(--ok)', "just after a copy its tick keeps the colour of success");
   const codex = { place: 'sidebar', classes: KINDS.dark, agent: 'Codex' };
   assert.equal(valueOf('copy', 'background', codex), 'var(--vscode-editor-background)', 'Codex, its fill');

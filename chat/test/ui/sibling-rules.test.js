@@ -25,10 +25,11 @@ const fs = require('fs');
 const path = require('path');
 const pageFiles = require('../../src/ui/page-files');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 /* The parts of `text` between `sep` characters outside brackets and quotes. */
 function split(text, sep) {
@@ -244,15 +245,15 @@ test('lastReplies picks the replies that no step of a turn or message of the use
 test('a page marks those replies the same way as the lines, and shows their Copy and Bookmark based on that mark', () => {
   const from = PAGE.indexOf('  function markLines() {');
   const body = PAGE.slice(from, PAGE.indexOf('\n  function showStaged(', from));
-  assert.match(body, /const last = new Set\(P\.lastReplies\(kids\.map\([\s\S]*if \(AGENT !== 'Codex'\) \{/, 'on every page, before the extra space that only a Claude Code or OpenCode page keeps');
+  assert.match(body, /const last = new Set\(P\.lastReplies\(kids\.map\([\s\S]*if \(LOOK === 'panel'\) \{/, 'on every page, before the extra space that only a Claude Code or OpenCode page keeps');
   /* A step ends the replies before it, and so does your next message, except for the Interrupted row of a turn you
      stopped on a Claude Code or OpenCode page and a hidden row on a Codex page (claude-reply-room.test.js covers what
      the Interrupted row does). */
-  assert.match(body, /const ends = \(c, n\) => \(c\.contains\('tl'\) && \(AGENT === 'Codex' \? shown\(n\) : !c\.contains\('interrupted-row'\)\)\) \|\| \(c\.contains\('msg'\) && c\.contains\('user'\) && !c\.contains\('queued-msg'\)\);/);
+  assert.match(body, /const ends = \(c, n\) => \(c\.contains\('tl'\) && \(LOOK === 'codex' \? shown\(n\) : !c\.contains\('interrupted-row'\)\)\) \|\| \(c\.contains\('msg'\) && c\.contains\('user'\) && !c\.contains\('queued-msg'\)\);/);
   assert.match(body, /P\.lastReplies\(kids\.map\(\(n\) => \{\n\s*const c = n\.classList;\n\s*return \{ reply: said\(c\), ends: ends\(c, n\) \};/);
   assert.match(body, /n\.classList\.toggle\('last-reply', last\.has\(n\)\)/);
-  const SHOWN = ['body[data-agent="Codex"] .msg.reply.last-reply > .reply-acts > .reply-act,',
-    'body[data-agent]:not([data-agent="Codex"]) .msg.reply.last-reply.turn-tail > .reply-acts > .reply-act,'];
+  const SHOWN = ['body[data-look="codex"] .msg.reply.last-reply > .reply-acts > .reply-act,',
+    'body[data-agent][data-look="panel"] .msg.reply.last-reply.turn-tail > .reply-acts > .reply-act,'];
   assert.ok(SHOWN.every((x) => CSS.includes(x)));
   assert.ok(!/last-reply/.test(SHOWN.reduce((t, x) => t.split(x).join(''), CSS).replace(/\(\.last-reply, chat\.js markLines\)/g, '')), 'nothing else reads the mark');
 });

@@ -17,9 +17,10 @@ const path = require('path');
 const C = require('../../media/composer');
 const MX = require('../../media/agent-map-detail.js');
 const { fakeEl } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const MEDIA = path.join(ROOT, 'media');
 const SHEETS = fs.readdirSync(MEDIA).filter((f) => f.endsWith('.css')).map((f) => [f, fs.readFileSync(path.join(MEDIA, f), 'utf8')]);
 
@@ -62,7 +63,7 @@ function mapPage(agent) {
   const document = { createElementNS: (ns, tag) => mk(tag) };
   const make = new Function('el', 'icon', 'hoverOn', 'bgList', 'C', 'MX', 'KIT', 'hostNow', 'AGENT', 'cutTo', 'CMD_SHOWN', 'UNSEEN_NOTE',
     'SUB_REPORT_NOTE', 'agentMap', 'rowOf', 'subWaiting', 'subStep', 'subDot', 'MS', 'fillMeta', 'timedMeta', 'ML', 'document', 'SVG_NS', 'SPROG',
-    `${parts.join('\n')}\nreturn { subItem, tickMap, mapCard, tickedMeta };`);
+    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${parts.join('\n')}\nreturn { subItem, tickMap, mapCard, tickedMeta };`);
   const page = make(el, icon, (node, text) => { node.dataset.tip = text || ''; }, bgList, C, MX, KIT, () => clock.now, agent,
     (t, n) => (t.length > n ? `${t.slice(0, n - 1)}…` : t), 120, 'Has a reply you have not read.', 'Click to read its report.', null, () => '',
     () => false, () => '', () => 'working', null, () => {}, () => el('span', 'map-meta'),

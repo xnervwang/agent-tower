@@ -77,6 +77,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const brand = require('../brand');
+const engineRegistry = require('../../../src/engines/registry');
 const { pluginsForPage, mentionsOf, statusForPage, feedbackOf, FEEDBACK_KINDS, SEND } = require('./codex-composer');
 const { serverForPage, hiddenForPage } = require('./codex-chrome');
 const { createCodexMcpReauth } = require('./codex-mcp-reauth');
@@ -113,9 +114,9 @@ const TAB_IN_FRONT = `${brand.prefix}.codexTabInFront`;
 const COMPOSER_FOCUS = `${brand.prefix}.codexComposerFocus`;
 /* The chat sidebar shows a Codex conversation. */
 const SIDEBAR_CODEX = `${brand.prefix}.sidebarCodex`;
-/* The engine ids agentTower.chat.commentCodeLens can name, each with the agent name the TODO link shows; the setting's
-   only other value is `off`. */
-const LENS_AGENTS = Object.freeze({ claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' });
+/* The engine ids agentTower.chat.commentCodeLens can name (src/engines/registry.js commentLens), each with the agent
+   name the TODO link shows; the setting's only other value is `off`. */
+const LENS_AGENTS = Object.freeze(Object.fromEntries(engineRegistry.ENGINES.filter((d) => d.commentLens).map((d) => [d.id, d.label])));
 const LENS_SETTING = 'commentCodeLens';
 const LENS_DEFAULT = 'codex';
 const lensTitle = (engine) => `Implement with ${LENS_AGENTS[engine] || LENS_AGENTS[LENS_DEFAULT]}`;
@@ -211,8 +212,9 @@ Once you are done, remove the comment.`;
 
 /* The status bar's words after the chat tabs VS Code did not restore were opened again: "Codex tabs" when `engines`,
    the agents of the tabs reopened, are all Codex, "Claude Code tabs" when they are all Claude, as each agent's own
-   extension words it, else "conversation tabs". */
-const DROPPED_AGENT_WORDS = { codex: 'Codex', claude: 'Claude Code' };
+   extension words it, else "conversation tabs": the agents with an extension of their own (src/engines/registry.js
+   officialExtension). */
+const DROPPED_AGENT_WORDS = Object.freeze(Object.fromEntries(engineRegistry.ENGINES.filter((d) => d.officialExtension).map((d) => [d.id, d.label])));
 const droppedNote = (n, engines = []) => {
   const one = Array.isArray(engines) && engines.length > 0 && engines.every((e) => e === engines[0]) ? engines[0] : null;
   const agent = (one && Object.prototype.hasOwnProperty.call(DROPPED_AGENT_WORDS, one) && DROPPED_AGENT_WORDS[one]) || 'conversation';

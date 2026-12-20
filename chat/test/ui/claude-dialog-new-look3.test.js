@@ -17,7 +17,7 @@ const path = require('path');
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const EX = fs.readFileSync(path.join(MEDIA, 'claude-extras.css'), 'utf8');
 const JS = fs.readFileSync(path.join(MEDIA, 'claude-extras.js'), 'utf8');
-const SCOPE = 'body:not([data-agent="Codex"]) ';
+const SCOPE = 'body[data-look="panel"] ';
 const COVER = `${SCOPE}.cl-cover > `;
 const RULES = `${COVER}.cl-settings-box`;
 
@@ -77,7 +77,7 @@ test('Permission rules: 8px above and below a rule, the line naming where rules 
   assert.deepEqual([src.gap, src['padding-bottom'], src['line-height']], ['0', '1px', '1.4']);
   assert.equal(rule(`${RULES} .cl-rule-item.source > .cl-rule-source`)['font-weight'], '500');
   assert.equal(rule(`${RULES} .cl-rule-item.source + .cl-rule-item`)['padding-top'], '5px');
-  const again = rule('body:not([data-agent="Codex"], .vscode-high-contrast) .cl-cover > .cl-settings-box .cl-rule-item + .cl-rule-item.source', '@media (forced-colors: none)');
+  const again = rule('body:not([data-look="codex"], .vscode-high-contrast) .cl-cover > .cl-settings-box .cl-rule-item + .cl-rule-item.source', '@media (forced-colors: none)');
   assert.deepEqual([again['margin-top'], again['padding-top'], again['border-top']], ['2px', '10px', '1px solid var(--at-hairline)']);
 });
 

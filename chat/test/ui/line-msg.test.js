@@ -16,9 +16,10 @@ const LM = require('../../media/line-msg.js');
 const P = require('../../media/chat.js');
 const VM = require('../../src/ui/view-model.js');
 const { fakeEl, fakeDocument, fire } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 test('a wake-up, another conversation\'s message and a subagent\'s fold to a line; your own and a supervisor\'s passed on do not', () => {
   const wake = LM.lineOf({ kind: 'user', wakeup: true, fired: 'Loop woke up', text: 'Look at the\ndeploy again.' });
@@ -120,8 +121,10 @@ test("Agent Tower's notice to a supervisor says in one line which conversations 
     '"Docs pass" is waiting for the user · "Plan review" no longer asks the user this question', 'each conversation the notice mentions, without its id');
   assert.equal(P.towerSummary(`${head}Something else happened. And more.`), 'Conversations you manage changed: Something else happened.', 'else its first sentence');
   assert.ok(P.TOWER_NOTICE.test('Supervisor notice from Agent Tower') && P.TOWER_NOTICE.test('Steward notice from Agent Tower'));
-  assert.ok(!P.TOWER_NOTICE.test('Agent Tower notice'), "Agent Tower's notice of work left running keeps the program's line style");
-  assert.match(PAGE, /const tower = item\.system === true && P\.TOWER_NOTICE\.test\(String\(item\.label \|\| ''\)\);\n\s*entry\.el\.classList\.toggle\('sys-line', item\.system === true && !tower\);/);
+  assert.ok(!P.TOWER_NOTICE.test('Agent Tower notice'), "Agent Tower's notice of work left running is no notice to a supervisor");
+  assert.ok(P.TOWER_CARD.test('Agent Tower notice') && P.TOWER_CARD.test('Supervisor notice from Agent Tower'), 'both are drawn as Agent Tower\'s card');
+  assert.ok(!P.TOWER_CARD.test('Hook feedback') && !P.TOWER_CARD.test('Event from outside the conversation'), "the program's other lines keep their style");
+  assert.match(PAGE, /const tower = item\.system === true && P\.TOWER_CARD\.test\(String\(item\.label \|\| ''\)\);\n\s*entry\.el\.classList\.toggle\('sys-line', item\.system === true && !tower\);/);
   assert.match(PAGE, /const tpl = \$\('towerMark'\);/, "the mark from the page's template");
   assert.match(CSS, /#log details\.aside\.tower-notice \.tn-words \{[^}]*overflow: hidden;\s*text-overflow: ellipsis;\s*white-space: nowrap;/);
 });

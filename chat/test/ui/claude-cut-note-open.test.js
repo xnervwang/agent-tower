@@ -16,8 +16,9 @@ const fs = require('fs');
 const path = require('path');
 const B = require('../../media/claude-box-cap.js');
 const { openContent } = require('../../src/host/open-content.js');
+const chatText = require('./page-text');
 
-const SRC = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const SRC = chatText.script();
 const HOST = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'chat-panel.js'), 'utf8');
 const CALL = 'window.ClaudeBoxCap.lines(entry.el, file ? shown : null, { doc: document, open: ';
 
@@ -56,7 +57,7 @@ test('the note\'s button posts the change\'s text to open, also while View diff 
   assert.equal(open({ hasDiff: true }, null, api), null, 'none while the call is not on the page');
   const at = SRC.indexOf(CALL);
   assert.ok(!SRC.slice(at, SRC.indexOf(' });\n', at)).includes('diffBtn'), 'it does not follow View diff, which the new look\'s open card hides');
-  assert.ok(SRC.includes("entry.diffBtn.hidden = !req.hasDiff || (!decided && NEW_LOOK && AGENT === 'Claude Code');"));
+  assert.ok(SRC.includes("entry.diffBtn.hidden = !req.hasDiff || (!!opensItself && opensItself(decided, NEW_LOOK));"));
 });
 
 test('the host opens it read-only, titled Proposed change, in the group beside the conversation that shows a request diff, otherwise beside the conversation', async () => {

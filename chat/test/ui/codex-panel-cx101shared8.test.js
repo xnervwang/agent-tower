@@ -16,10 +16,11 @@ const fs = require('fs');
 const path = require('path');
 const F = require('../../media/claude-diff-fold.js');
 const { STYLES } = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (f) => fs.readFileSync(path.join(MEDIA, f), 'utf8');
-const PAGE = read('chat.js');
+const PAGE = chatText.script();
 
 /* Splits selector list `head` at the commas that are not inside brackets. */
 function topLevel(head) {
@@ -62,13 +63,13 @@ function weights(s) {
 const specificity = (s) => weights(s).join();
 
 test("a Codex page's request card fills added and removed lines as the other pages do, while its call rows keep the theme's fills", () => {
-  const chat = rulesOf(read('chat.css'));
+  const chat = rulesOf(chatText.style());
   const look = rulesOf(read('claude-look.css'));
   const fills = (set) => [set['--at-diff-add-bg'], set['--at-diff-del-bg']];
   /* The three selectors chat.css sets the fills on for the other pages, each paired with the card's selector that
      takes its place. */
-  const pairs = [[':root', 'body[data-agent="Codex"] .permission'], ['body.vscode-light', 'body.vscode-light[data-agent="Codex"] .permission'],
-    ['body.vscode-high-contrast', 'body.vscode-high-contrast[data-agent="Codex"] .permission']];
+  const pairs = [[':root', 'body[data-look="codex"] .permission'], ['body.vscode-light', 'body.vscode-light[data-look="codex"] .permission'],
+    ['body.vscode-high-contrast', 'body.vscode-high-contrast[data-look="codex"] .permission']];
   for (const [page, card] of pairs) {
     assert.ok(fills(setBy(chat, page)).every(Boolean), `chat.css gives ${page} both fills`);
     assert.deepEqual(fills(setBy(look, card)), fills(setBy(chat, page)), `${card}: the same fills as ${page} gives the other pages`);
@@ -78,7 +79,7 @@ test("a Codex page's request card fills added and removed lines as the other pag
   assert.equal(specificity(pairs[1][1]), specificity(pairs[2][1]), 'the light and high contrast fills have the same specificity, as on the other pages');
   assert.deepEqual(look.filter((r) => r.decl['--at-diff-add-bg'] || r.decl['--at-diff-del-bg']).map((r) => r.selector), pairs.map((p) => p[1]),
     'claude-look.css sets these fills on nothing else');
-  assert.deepEqual(fills(setBy(chat, 'body[data-agent="Codex"]')),
+  assert.deepEqual(fills(setBy(chat, 'body[data-look="codex"]')),
     ['var(--vscode-diffEditor-insertedLineBackground, rgba(155, 185, 85, 0.2))', 'var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.2))'],
     "the rest of a Codex page, call rows included, keeps the theme's fills for inserted and removed lines");
   assert.equal(setBy(chat, '.diff-row.d-add').background, 'var(--at-diff-add-bg)');
@@ -89,19 +90,19 @@ test("the card's cut-off note is drawn on a Codex page too, in the page's own fo
   const css = read('claude-card-cut.css');
   const rules = rulesOf(css);
   assert.deepEqual(rules.map((r) => r.selector), ['body[data-agent] .tool-diff.perm-diff .diff-cut', 'body[data-agent] .tool-diff.perm-diff .diff-cut-end']);
-  assert.ok(!/data-agent="Codex"/.test(css.replace(/\/\*[\s\S]*?\*\//g, '')), 'no rule excludes a Codex page');
+  assert.ok(!/data-look="(?:codex|panel)"/.test(css.replace(/\/\*[\s\S]*?\*\//g, '')), 'no rule excludes a Codex page');
   for (const r of rules) {
-    assert.equal(specificity(r.selector), specificity(r.selector.replace('body[data-agent]', 'body:not([data-agent="Codex"])')), `${r.selector}: the same specificity as with :not([data-agent="Codex"])`);
+    assert.equal(specificity(r.selector), specificity(r.selector.replace('body[data-agent]', 'body[data-look="panel"]')), `${r.selector}: the same specificity as with [data-look="panel"]`);
   }
   assert.deepEqual(rules[0].decl, { color: 'var(--cc-quiet)', 'font-family': 'var(--at-page-font)', 'font-size': 'calc(var(--vscode-chat-font-size, 13px) * .85)',
     'white-space': 'nowrap', 'user-select': 'none' });
   /* --at-page-font is set on the body only. On a Claude Code or OpenCode page it is the chat font; on a Codex page it
      is the workbench font, the same as the rest of its card. */
-  const chat = rulesOf(read('chat.css'));
+  const chat = rulesOf(chatText.style());
   assert.deepEqual(chat.filter((r) => r.decl['--at-page-font']).map((r) => [r.selector, r.decl['--at-page-font']]),
-    [['body', 'var(--vscode-font-family)'], ['body:not([data-agent="Codex"])', 'var(--vscode-chat-font-family, var(--vscode-font-family))']]);
+    [['body', 'var(--vscode-font-family)'], ['body[data-look="panel"]', 'var(--vscode-chat-font-family, var(--vscode-font-family))']]);
   const look = rulesOf(read('claude-look.css'));
-  assert.ok(look.some((r) => r.selector === 'body[data-agent="Codex"] .permission' && r.decl['--cc-quiet']), 'a Codex page\'s card sets --cc-quiet, the colour of the note');
+  assert.ok(look.some((r) => r.selector === 'body[data-look="codex"] .permission' && r.decl['--cc-quiet']), 'a Codex page\'s card sets --cc-quiet, the colour of the note');
 });
 
 /* ---------- a stand-in DOM for drawChange and the cut-off note ---------- */
@@ -147,9 +148,9 @@ const cutsOf = (box) => {
 };
 
 test("only a Codex page's request card cuts its long lines, with the note, as the cards on the other pages do", () => {
-  assert.match(PAGE, /\n {2}const CARD_CUT = AGENT === 'Codex' && window\.ClaudeDiffFold \? window\.ClaudeDiffFold\.folds\(window, SIDES \? SIDES\.widthOf : null\) : null;\n/,
+  assert.match(PAGE, /\n {2}const CARD_CUT = LOOK === 'codex' && window\.ClaudeDiffFold \? window\.ClaudeDiffFold\.folds\(window, SIDES \? SIDES\.widthOf : null\) : null;\n/,
     "CARD_CUT exists only on a Codex page, which has no DF");
-  assert.match(PAGE, /\n {2}const DF = AGENT !== 'Codex' && CD && window\.ClaudeDiffFold \? /, "DF is off on a Codex page, so its call rows are not cut");
+  assert.match(PAGE, /\n {2}const DF = LOOK === 'panel' && CD && window\.ClaudeDiffFold \? /, "DF is off on a Codex page, so its call rows are not cut");
   const given = PAGE.match(/drawChange\([^\n]*CARD_CUT\)/g) || [];
   assert.deepEqual(given, ['drawChange(entry.cardDiff, shown, false, file ? RC.signOf : null, file ? cardPainter(req.path) : null, CARD_CUT)'], 'only the card gets CARD_CUT');
   assert.ok(/\n    const cuts = typeof DF !== 'undefined' && DF \? DF : cut;\n/.test(PAGE), 'drawChange uses DF where there is one');

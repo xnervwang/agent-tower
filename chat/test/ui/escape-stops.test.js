@@ -16,9 +16,10 @@ const C = require('../../media/composer.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const HOST = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
 
@@ -34,7 +35,7 @@ test('the setting goes from package.json through the panel to the page\'s Esc an
   const props = Object.assign({}, ...[].concat(PKG.contributes.configuration).map((c) => c.properties || {}));
   assert.equal(props['agentTower.chat.escapeStops'].default, true);
   assert.match(HOST, /escapeStops: cfg\(\)\.get\('escapeStops'\) !== false/);
-  assert.match(HOST, /\['useCtrlEnterToSend', 'ctrlJInsertsNewline', 'escapeStops', 'contextUsageThreshold', 'attachOpenFile', 'attachSelection', 'hideOnboarding', 'codex\.followUpQueueMode'\]/, 'a change reaches the open pages');
+  assert.match(HOST, /\['useCtrlEnterToSend', 'ctrlJInsertsNewline', 'escapeStops', 'contextUsageThreshold', 'attachOpenFile', 'attachSelection', 'hideOnboarding', 'replyStreaming', 'codex\.followUpQueueMode'\]/, 'a change reaches the open pages');
   const panel = createFakePanel();
   const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation: createFakeConversation({ turns: [] }),
     listModels: async () => [], respond() {}, composer: () => ({ escapeStops: false }) });
@@ -70,7 +71,7 @@ test('Esc declines a waiting permission request and cancels a waiting question w
   assert.match(PAGE, /request: !!waiting, ask: !!asked \}\);/);
   assert.match(PAGE, /else if \(act === 'deny'\) \{ e\.preventDefault\(\); answer\(waiting, 'deny', \{ byEscape: true \}\); \}/);
   assert.match(PAGE, /else if \(act === 'cancelAsk'\) \{ e\.preventDefault\(\); answerAsk\(asked, false\); \}/);
-  assert.match(PAGE, /if \(no && \(NEW_LOOK \|\| AGENT === 'Codex'\)\) no\.dataset\.esc = 'Esc';/,
+  assert.match(PAGE, /if \(no && \(NEW_LOOK \|\| LOOK === 'codex'\)\) no\.dataset\.esc = 'Esc';/,
     'No names Esc on a Claude Code or OpenCode page, whose card takes Esc in its box and on its answers, and on a Codex page, whose Esc declines it');
   assert.match(PAGE, /\|\| \(AGENT === 'Codex' \? \(entry\.decide \|\| \[\]\)\.find\(\(b\) => b\.dataset\.decision === 'decline'\) : null\);/, "on a Codex page the answer that declines is Codex's own Deny");
   const props = Object.assign({}, ...[].concat(PKG.contributes.configuration).map((c) => c.properties || {}));

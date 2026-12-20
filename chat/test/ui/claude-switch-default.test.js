@@ -19,9 +19,10 @@ const path = require('path');
 
 const N = require('../../media/claude-model-name.js');
 const vm = require('../../src/ui/view-model');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 const DEFAULT = { id: 'claude/default', name: 'Default (recommended)', description: 'Opus 5.5 · Most capable for complex work', resolvedModel: 'claude-opus-5-5' };
 const SONNET = { id: 'claude/sonnet', name: 'Sonnet', description: 'Sonnet 5.5 · Best for everyday tasks', resolvedModel: 'claude-sonnet-5-5' };
@@ -61,13 +62,13 @@ test('any other model keeps the name its row gives it', () => {
    edge, 1px where not given) in a dock whose foot is the box's: the menu's foot, 8px of margin under what it sets, or
    null when it sets nothing. */
 function menuFoot(agent, box) {
-  const at = PAGE.indexOf("    if (f.height && AGENT !== 'Codex') {");
+  const at = PAGE.indexOf("    if (f.height && LOOK === 'panel') {");
   assert.ok(at > 0, 'floatH places the model menu');
   const code = PAGE.slice(at, PAGE.indexOf('\n    }\n', at) + 6);
   const f = { height: box.height, bottom: box.top + box.height };
   const set = {};
   const edge = `${box.edge || 1}px`;
-  const run = new Function('f', 'AGENT', 'form', 'dock', 'modelMenu', 'putVar', 'getComputedStyle', 'mid', code);
+  const run = new Function('f', 'AGENT', 'form', 'dock', 'modelMenu', 'putVar', 'getComputedStyle', 'mid', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n` + code);
   run(f, agent, { clientHeight: box.inner }, { getBoundingClientRect: () => ({ bottom: f.bottom }) }, 'menu', (e, name, value) => { set[`${e} ${name}`] = value; },
     () => ({ borderTopWidth: edge, borderBottomWidth: edge }), null);
   const over = set['menu --over-box'];

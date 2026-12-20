@@ -29,7 +29,7 @@ const fs = require('fs');
 const path = require('path');
 const brand = require('../brand');
 const ownId = require('./source-id');
-const ids = require('../shared/source-ids');
+const ids = require('../../../src/source-ids');
 
 const FORMAT = 1;
 const SUFFIX = '.steward.json';

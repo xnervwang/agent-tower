@@ -1,0 +1,14 @@
+{
+  "id": "codex-hooks-wait",
+  "what": "A Codex page's own message while the work plan hooks wait for trust goes into the log and is answered at once, with no dialog, while the page asks to trust them over its message box, naming the same number of hooks as the Review hooks button under the box counts; Show the hooks opens Work plan hooks and leaves the card; Not now puts it away, nothing trusted and Review hooks still counting them, and a later message goes with nothing asked again in the window. Before a message's turn starts, while the window's first pass sets the work plan plugin up in Codex, as after an update, the line over the message box says Waiting for the work plan plugin to be set up in Codex with the spinner of the page's running line (held by the unit check chat/test/ui/codex-panel-hookwait.test.js)",
+  "steps": [
+    "cx-hookwait"
+  ],
+  "looks": [
+    "cxhw1-page-ask",
+    "cxhw2-declined"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

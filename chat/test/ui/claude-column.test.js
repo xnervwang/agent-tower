@@ -19,11 +19,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-row-look.css'), 'utf8');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-const PAGE = 'body:not([data-agent="Codex"])';
+const CHAT_CSS = chatText.style();
+const PAGE = 'body[data-look="panel"]';
 const OFF = `${PAGE}[data-off~="conversationNavigation"]`;
 const { RAIL_NARROW } = require('../../media/rail-peek.js');
 
@@ -240,18 +241,18 @@ test('with the list of your messages open on such a page, the log\'s column, the
 });
 
 test('chat.js keeps the row being read in place when the list of your messages opens or closes and a narrow page\'s lines wrap again, on a Claude Code or OpenCode page that is not following the log\'s end', () => {
-  const js = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const js = chatText.script();
   const at = js.indexOf("document.body.classList.toggle('outline-open'");
   assert.ok(at > 0, 'chat.js marks the page while the list is open');
   const around = js.slice(js.lastIndexOf('\n', js.lastIndexOf('if (', at)), js.indexOf('\n    }\n', at) + 6);
   assert.match(around, /if \(document\.body\.classList\.contains\('outline-open'\) !== (\w+)\) \{/, 'only as the mark changes');
-  assert.match(around, /const reading = AGENT !== 'Codex' && !stick \? readingAt\(\) : null;\s*document\.body\.classList\.toggle\('outline-open', \w+\);/, 'the row being read, taken before the mark changes');
+  assert.match(around, /const reading = LOOK === 'panel' && !stick \? readingAt\(\) : null;\s*document\.body\.classList\.toggle\('outline-open', \w+\);/, 'the row being read, taken before the mark changes');
   assert.match(around, /const entry = reading && nodes\.get\(reading\.id\);\s*if \(entry\) placeRow\(entry, reading\.offset\);/, 'and put back as far under the log\'s top after');
 });
 
 test('on such a page the rail is not drawn at rest and takes no clicks: it shows while rail-peek.js has rail-peek on it, while one of its buttons has the keyboard\'s focus and while its list is open', () => {
   const block = narrowBlock().replace(/\s+/g, ' ');
-  assert.match(block, /body:not\(\[data-agent="Codex"\]\) #rail:not\(\.rail-peek, :focus-within, :has\(> #navBtn\[aria-pressed="true"\]\)\) \{ opacity: 0; pointer-events: none; transition: opacity 0\.2s; \}/);
+  assert.match(block, /body\[data-look="panel"\] #rail:not\(\.rail-peek, :focus-within, :has\(> #navBtn\[aria-pressed="true"\]\)\) \{ opacity: 0; pointer-events: none; transition: opacity 0\.2s; \}/);
   assert.doesNotMatch(SHEET.replace(/\/\*[\s\S]*?\*\//g, '').replace(narrowBlock(), ''), /#rail:not\(\.rail-peek/, 'only on those pages');
 });
 
@@ -259,7 +260,7 @@ test('the rail\'s place over the topmost open request, and without one', () => {
   const top = declsAll(`${PAGE} #rail`).top;
   assert.match(top, /var\(--rail-ask-top, 100%\) - 4px - var\(--rail-h\) \/ 2/, 'the rail\'s top uses where the topmost request starts');
   const at = (h, vars) => length(top, h, { '--rail-h': `${RAIL_H}px`, '--fade': '24px', '--float-h': '133px', '--mid-top': '0px', ...vars });
-  const before = CHAT_CSS.match(/\nbody:not\(\[data-agent="Codex"\]\) #rail \{\n\s*top: ([^;]+);/);
+  const before = CHAT_CSS.match(/\nbody\[data-look="panel"\] #rail \{\n\s*top: ([^;]+);/);
   assert.ok(before, 'chat.css places the rail of a Claude Code or OpenCode page');
   const shared = (h) => length(before[1].replace(/\s+/g, ' '), h, { '--rail-h': `${RAIL_H}px`, '--fade': '24px', '--float-h': '133px', '--mid-top': '0px' });
   for (const h of [500, 760, 1000]) assert.equal(at(h, {}), shared(h), `${h}px: with no request the rail is where chat.css puts it`);

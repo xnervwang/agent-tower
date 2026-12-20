@@ -41,7 +41,7 @@ const MARK = 'officialTabs.keptBy';
    the reload VS Code's notice asks for after uninstalling an extension can, the next start opens them (resume()). */
 const PENDING = 'officialTabs.pending';
 const BUILD_MARK = 2;
-const noticeTime = require('../shared/notice-time');
+const noticeTime = require('../../../src/notice-time');
 const CLAUDE_VIEW = /(^|-)claudeVSCodePanel$/;
 const CODEX_EDITOR = 'chatgpt.conversationEditor';
 const CODEX_PANEL = /(^|-)chatgpt\.panelView$/;

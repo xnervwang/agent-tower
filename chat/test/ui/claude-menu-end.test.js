@@ -14,8 +14,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const VR = require('../../media/claude-version-row.js');
+const chatText = require('./page-text');
 
-const CHAT = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const CHAT = chatText.script();
 
 /* A list of `n` rows of the menu, each { cls }, and its querySelectorAll of '.menu-item'. */
 function listOf(classes) {
@@ -41,5 +42,5 @@ test('the page scrolls its command menu to its end once the lit row is placed, w
   assert.ok(at > 0, 'the line is in chat.js');
   const least = CHAT.lastIndexOf('else if (bottom > pane.scrollTop + pane.clientHeight) pane.scrollTop = bottom - pane.clientHeight;', at);
   assert.ok(least > 0 && at - least < 200, 'right after the lit row is brought into view the least way');
-  assert.match(CHAT, /const VR = AGENT !== 'Codex' && window\.ClaudeVersionRow \? window\.ClaudeVersionRow : null;/, 'a Codex page has no VR, its menu as before');
+  assert.match(CHAT, /const VR = LOOK === 'panel' && window\.ClaudeVersionRow \? window\.ClaudeVersionRow : null;/, 'a Codex page has no VR, its menu as before');
 });

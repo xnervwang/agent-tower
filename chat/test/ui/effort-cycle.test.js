@@ -12,8 +12,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const C = require('../../media/composer.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const LEVELS = [{ value: '', name: 'Default (Medium)' }, ...['low', 'medium', 'high', 'xhigh', 'max'].map((v) => ({ value: v, name: v }))];
 
 test('the next level after each, round to the lowest; the program\'s own counts as the level its name gives', () => {

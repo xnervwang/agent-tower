@@ -18,9 +18,10 @@ const fs = require('fs');
 const path = require('path');
 const { topLevel, rulesOf, specificity, compare } = require('./css-rules');
 const pageFiles = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CHAT_CSS = chatText.style();
 
 /* The page's own style sheets in the order it loads them, their rules in order: { selector, decl, at, sheet }. */
 const SHEETS = pageFiles.STYLES.filter(([folder]) => pageFiles.OWN.has(folder)).map(([folder, file]) => {
@@ -30,8 +31,8 @@ const SHEETS = pageFiles.STYLES.filter(([folder]) => pageFiles.OWN.has(folder)).
 const RULES = SHEETS.flatMap(({ file, css }) => rulesOf(css).map((r) => ({ ...r, sheet: file })));
 RULES.forEach((r, i) => { r.at = i; });
 
-const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
-const P = 'body:not([data-agent="Codex"])';
+const HC = 'body.vscode-high-contrast[data-look="panel"]';
+const P = 'body[data-look="panel"]';
 const DENY_RING = `${HC} .permission:not(.settled) .perm-deny-row:focus-within`;
 const DENY_FRAME = `${HC} .permission:not(.settled) :is(.perm-what.mono, .perm-deny-row)`;
 const DENY_FOCUS = `${P} .permission:not(.settled) .perm-deny-row:focus-within`;
@@ -70,7 +71,8 @@ const BODY = Object.freeze({ hc: ['vscode-high-contrast'], hcl: ['vscode-high-co
 /* Whether simple selector `s` of the body's compound holds on page `agent` ('Claude Code' or 'OpenCode') in theme
    `theme`: true, false, or null for one this reader does not know (its rule is then left out). */
 function bodyHolds(s, theme, agent = 'Claude Code') {
-  if (s === 'body' || s === ':not([data-agent="Codex"])') return true;
+  if (s === 'body' || s === '[data-look="panel"]') return true;
+  if (s === '[data-look="codex"]') return false;
   const named = /^(:not\()?\[data-agent="([^"]+)"\]\)?$/.exec(s);
   if (named) return (named[2] === agent) !== !!named[1];
   const cls = /^\.(vscode-[\w-]+)$/.exec(s);
@@ -153,7 +155,7 @@ test('the rules weighed are the page\'s own sheets in its order, claude-look.css
   assert.equal(reaches(DENY_RING, 'deny', 'dark'), false, 'a high contrast rule does not reach the box in a dark theme');
   assert.equal(reaches(DENY_FRAME, 'deny', 'hcl'), true, ':is() with the row in it reaches the row');
   assert.equal(reaches(`${HC} .permission:not(.settled) .perm-deny-row[data-lit]:not(:focus-within)`, 'deny', 'hc'), false, 'nor a rule for the box with the focus elsewhere');
-  assert.equal(reaches('body.vscode-high-contrast[data-agent="Codex"] .permission .perm-deny-row:focus-within', 'deny', 'hc'), false, 'nor a Codex page\'s');
+  assert.equal(reaches('body.vscode-high-contrast[data-look="codex"] .permission .perm-deny-row:focus-within', 'deny', 'hc'), false, 'nor a Codex page\'s');
   assert.equal(reaches(`${HC} ${OTHER}:focus`, 'other', 'hcl'), true);
   assert.ok(RULES.filter((r) => reaches(r.selector, 'deny', 'hc') === true).length >= 4, 'chat.css\'s and claude-look.css\'s rules for the row reach it');
 });
@@ -214,7 +216,7 @@ for (const theme of ['dark', 'light']) {
 test('the rule reaches a Claude Code or OpenCode page, not a Codex one, and only the open request card', () => {
   const ring = RULES.find((r) => r.selector === DENY_RING);
   assert.equal(ring.sheet, 'claude-look.css');
-  assert.ok(DENY_RING.startsWith('body.vscode-high-contrast:not([data-agent="Codex"]) '), 'every high contrast theme, every page but Codex\'s');
+  assert.ok(DENY_RING.startsWith('body.vscode-high-contrast[data-look="panel"] '), 'every high contrast theme, every page but Codex\'s');
   assert.ok(!DENY_RING.includes('[data-agent="Claude Code"]'), 'an OpenCode page shares the card and its ring');
   assert.ok(DENY_RING.includes('.permission:not(.settled) '), 'an answered card is left as it is');
   assert.equal(topLevel(DENY_RING).length, 1);
@@ -222,7 +224,7 @@ test('the rule reaches a Claude Code or OpenCode page, not a Codex one, and only
 
 test("an OpenCode page's request card has the box for other words for the rule to ring, as a Claude Code page's has", () => {
   const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
-  const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const PAGE = chatText.script();
   assert.match(PANEL, /const DENY_MESSAGE_ENGINES = new Set\(\['claude', 'opencode', 'codex'\]\);/, 'Claude Code, OpenCode and Codex take words with a denial');
   assert.match(PAGE, /entry\.denyBox\.hidden = !open \|\| !caps\.denyMessage;\n\s*entry\.denyBox\.disabled = !open \|\| !!entry\.sent;\n\s*if \(entry\.denyRow\) entry\.denyRow\.hidden = entry\.denyBox\.hidden;/, 'the row goes with the box');
 });
@@ -231,5 +233,5 @@ test("an OpenCode page's question card, without the new look's tabs, is not reac
   const ring = RULES.filter((r) => /\.q-other:focus$/.test(r.selector) && /vscode-high-contrast/.test(r.selector) && r.decl['outline-width'] === '2px');
   assert.ok(ring.length >= 1, "a high contrast rule rings Other's box");
   for (const r of ring) assert.ok(r.selector.includes('.cc-tabs'), `only the new look's card, which only a Claude Code page has (${r.selector})`);
-  assert.match(fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8'), /entry\.ccTabs = AGENT === 'Claude Code' && NEW_LOOK;/);
+  assert.match(chatText.script(), /const tabbed = hook\('askTabs'\);\n\s*entry\.ccTabs = !!tabbed && tabbed\(NEW_LOOK\);/);
 });

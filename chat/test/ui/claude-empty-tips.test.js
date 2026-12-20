@@ -15,6 +15,7 @@ const fs = require('fs');
 const path = require('path');
 const T = require('../../media/claude-empty-tips.js');
 const { STYLES, SCRIPTS } = require('../../src/ui/page-files.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
@@ -104,7 +105,7 @@ test('the page loads the tips before chat.js, which draws them on start and reco
   const files = SCRIPTS.map((f) => f[1]);
   assert.ok(files.includes('claude-empty-tips.js'));
   assert.ok(files.indexOf('claude-empty-tips.js') < files.indexOf('chat.js'));
-  const js = read('media', 'chat.js');
+  const js = chatText.script();
   assert.match(js, /const TIPS = AGENT === 'Claude Code' \? window\.ClaudeEmptyTips \|\| null : null;/);
   assert.match(js, /if \(TIPS\) TIPS\.paint\(\{ doc: document, store: tipStore, agent: AGENT, mac: \/\^Mac\/\.test\(navigator\.platform \|\| ''\) \}\);/);
   const send = js.indexOf("const msg = { type: 'send', text };");
@@ -116,16 +117,16 @@ test('the page loads the tips before chat.js, which draws them on start and reco
 test('the key caps look as they do in the panel', () => {
   const css = read('media', 'claude-empty-page.css');
   const rule = (sel) => { const i = css.indexOf(`${sel} {`); assert.ok(i >= 0, sel); return css.slice(i, css.indexOf('}', i)); };
-  const row = rule('body:not([data-agent="Codex"])[data-agent="Claude Code"] #welcome .welcome-words > p .empty-keys');
+  const row = rule('body[data-look="panel"][data-agent="Claude Code"] #welcome .welcome-words > p .empty-keys');
   assert.match(row, /display: inline-flex;/);
   assert.match(row, /gap: 6px;/);
   assert.match(row, /height: 1em;/);
-  const cap = rule('body:not([data-agent="Codex"])[data-agent="Claude Code"] #welcome .welcome-words > p .empty-key');
+  const cap = rule('body[data-look="panel"][data-agent="Claude Code"] #welcome .welcome-words > p .empty-key');
   assert.match(cap, /min-width: 16px;/);
   assert.match(cap, /padding: 0 4px;/);
   assert.match(cap, /font-size: calc\(var\(--vscode-chat-font-size, 13px\) - 2px\);/);
   assert.match(cap, /font-weight: 500;/);
-  const frame = rule('body:not([data-agent="Codex"])[data-agent="Claude Code"] #welcome .welcome-words > p .empty-key::before');
+  const frame = rule('body[data-look="panel"][data-agent="Claude Code"] #welcome .welcome-words > p .empty-key::before');
   assert.match(frame, /inset: 1px 0 0;/);
   assert.match(frame, /border: 1px solid currentColor;/);
   assert.match(frame, /border-bottom-width: 2px;/);

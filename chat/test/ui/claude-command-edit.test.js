@@ -22,8 +22,9 @@ const MODULE = path.join(ROOT, 'media', 'claude-command-edit.js');
 const E = require(MODULE);
 const CAP = require(path.join(ROOT, 'media', 'claude-command-cap.js'));
 const LINES = require(path.join(ROOT, 'media', 'command-lines.js'));
+const chatText = require('./page-text');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-command-edit.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CAP_SRC = fs.readFileSync(path.join(ROOT, 'media', 'claude-command-cap.js'), 'utf8');
 
 /* ---------- a stand-in page ---------- */
@@ -369,7 +370,7 @@ function rulesOf(css) {
   return out;
 }
 const RULES = rulesOf(CSS);
-const P = 'body:not([data-agent="Codex"]) .permission:not(.settled)';
+const P = 'body[data-look="panel"] .permission:not(.settled)';
 const rule = (sel) => { const r = RULES.find((x) => x.selector === sel); assert.ok(r, `a rule for ${sel}`); return r.decl; };
 
 test('the box\'s edge: the strong hairline under the pointer, a 1px ring of the accent with the focus, 2px in a high contrast theme', () => {
@@ -377,7 +378,7 @@ test('the box\'s edge: the strong hairline under the pointer, a 1px ring of the 
   assert.deepEqual(rule(`${P} > .perm-what.mono[contenteditable]:hover + .cmd-row`),
     { 'border-right-color': 'var(--at-hairline-strong)', 'border-bottom-color': 'var(--at-hairline-strong)', 'border-left-color': 'var(--at-hairline-strong)' }, 'the row\'s sides and foot, not its top');
   assert.deepEqual(rule(`${P} .perm-what.mono[role="textbox"]:focus`), { 'border-color': 'var(--at-accent)', outline: '1px solid var(--at-accent)', 'outline-offset': '-1px' });
-  assert.deepEqual(rule(`body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono[role="textbox"]:focus`), { 'outline-width': '2px' });
+  assert.deepEqual(rule(`body.vscode-high-contrast[data-look="panel"] .permission:not(.settled) .perm-what.mono[role="textbox"]:focus`), { 'outline-width': '2px' });
   const ring = 'color-mix(in srgb, var(--at-accent) 99%, transparent)';
   assert.deepEqual(rule(`${P} > .perm-what.mono[role="textbox"]:focus + .cmd-row`),
     { 'border-right-color': ring, 'border-bottom-color': ring, 'border-left-color': ring });

@@ -144,7 +144,7 @@ test("the page's messages from its host reach it", () => {
 });
 
 test("a Codex sign-in's terminal closing has Codex's engine read its account again", () => {
-  assert.match(INDEX, /onClosed: \(engineId\) => \{ if \(engineId === 'claude'\) claudeAccountChanged\(\); else if \(engineId === 'codex'\) codexAccountChanged\(\); \}/);
+  assert.match(INDEX, /onClosed: \(engineId\) => \{\n\s*if \(engineId === 'claude'\) claudeAccountChanged\(\); else if \(engineId === 'codex'\) codexAccountChanged\(\);/);
   const at = INDEX.indexOf('const codexAccountChanged = () => {');
   assert.ok(at > 0, 'the window has codexAccountChanged');
   const fn = INDEX.slice(at, INDEX.indexOf('};', at));

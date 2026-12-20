@@ -19,6 +19,7 @@ const C = require('../../media/composer.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const fake = require('./codex-fake-page');
+const chatText = require('./page-text');
 const { fire } = fake;
 /* The page's elements, whose closest() also finds the × of a card by its button[data-remove]. */
 const el = (tag, cls, text) => {
@@ -34,8 +35,8 @@ const el = (tag, cls, text) => {
 const icon = (n) => el('span', `codicon codicon-${n}`);
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 const words = (n, line = '') => (line ? Array.from({ length: Math.ceil(n / line.length) }, () => line).join('').slice(0, n) : 'x'.repeat(n));
 
@@ -96,7 +97,7 @@ function page(agent = 'Claude Code', { text = true, contextWindow = 0 } = {}) {
   const selections = [];
   const opened = [];
   const deps = {
-    AGENT: agent, caps: { text, pdf: true, images: true, files: true }, input, attachEl, documents, images, selections, C,
+    AGENT: agent, LOOK: agent === 'Codex' ? 'codex' : 'panel', caps: { text, pdf: true, images: true, files: true }, input, attachEl, documents, images, selections, C,
     head: contextWindow ? { contextWindow } : { status: 'idle' }, CM: null, el, icon, imageLabel: (i) => i.name,
     renderCtx: () => {}, paintSend: () => {}, openImage: (img) => opened.push(img), addFiles: () => {},
     showLeftOut: (note) => { if (note) banners.push(note); }, sayToReader: (w) => said.push(w),
@@ -192,7 +193,7 @@ test('an image\'s card in the box shows the zoom-in pointer, its × a button\'s,
   assert.match(CSS, /\.att-chip\.att-image\.zoomable \{\n {2}cursor: zoom-in;\n\}/);
   assert.match(CSS, /\nbutton \{[^}]*\n {2}cursor: pointer;/, 'the × has a button\'s pointer cursor');
   assert.match(CSS, /\.att-chip\.att-image:focus-visible \{\n {2}outline: var\(--at-focus-outline, 1px solid var\(--vscode-focusBorder\)\);\n {2}outline-offset: -1px;\n\}/);
-  assert.doesNotMatch(PAGE, /AGENT === 'Codex' && e\.target\.closest\('\.att-image'\)/, 'on every agent\'s page, not only Codex\'s');
+  assert.doesNotMatch(PAGE, /LOOK === 'codex' && e\.target\.closest\('\.att-image'\)/, 'on every agent\'s page, not only Codex\'s');
 });
 
 test('a long paste replaces the selection; one past the limit or with no room adds nothing and says why', async () => {

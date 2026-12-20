@@ -16,8 +16,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 function slice(from, to) {
   const a = PAGE.indexOf(from);
@@ -35,7 +36,7 @@ function page(agent) {
   const ordered = [];
   let now = 0;
   const put = (node, text) => { node.textContent = text; };
-  const rows = new Function('ordered', 'resetting', 'hostNow', 'put', 'P', 'AGENT', `let head = { status: 'idle' };
+  const rows = new Function('ordered', 'resetting', 'hostNow', 'put', 'P', 'AGENT', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\nlet head = { status: 'idle' };
 ${code}
 return { paintThought, paintThinking, thoughtWithHead, thinking, take: (h) => { head = h; } };`)(ordered, false, () => now, put, P, agent);
   /* A Codex page opens and folds a thinking row (liveThought): a details element as far as that goes. */

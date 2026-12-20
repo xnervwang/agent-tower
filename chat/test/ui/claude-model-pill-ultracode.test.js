@@ -16,22 +16,23 @@ const fs = require('fs');
 const path = require('path');
 const { at } = require('./page-order');
 const css = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-model-pill.css'), 'utf8');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CHAT_CSS = chatText.style();
+const PAGE = chatText.script();
 
 const RULES = css.rulesOf(CSS);
 const CHAT_RULES = css.rulesOf(CHAT_CSS);
 const of = (selector, rules = RULES) => css.of(rules, selector);
 const { specificity, compare } = css;
 
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 const TAIL = '#tools .model-pill #model .model-ultracode';
 const WORDS = `${P} ${TAIL}`;
-const LIGHT = `body.vscode-light:not([data-agent="Codex"]) ${TAIL}`;
-const HC_LIGHT = `body.vscode-high-contrast-light:not([data-agent="Codex"]) ${TAIL}`;
+const LIGHT = `body.vscode-light[data-look="panel"] ${TAIL}`;
+const HC_LIGHT = `body.vscode-high-contrast-light[data-look="panel"] ${TAIL}`;
 const DARK_FORMULA = 'oklab(from var(--cc-ultracode) max(l, .78) a b / 1)';
 const LIGHT_FORMULA = 'oklab(from var(--cc-ultracode) min(l, .45) a b / 1)';
 
@@ -65,6 +66,6 @@ test("the rules win over chat.css's for the words, which the page puts inside th
   assert.match(PAGE, /const modelSel = \$\('model'\);/);
   assert.match(PAGE, /modelSel\.replaceChildren\(el\('span', 'model-name', name\), [^\n]*\n\s*\.\.\.\(ultra \? \[el\('span', 'model-ultracode', ' · Ultracode'\)\] : \[\]\)\);/,
     'the words are a span of the model button');
-  assert.ok(RULES.filter((r) => /model-ultracode|--cc-ultracode/.test(r.selector + Object.keys(r.decl).join())).every((r) => r.selector.startsWith('body') && r.selector.includes(':not([data-agent="Codex"])')),
+  assert.ok(RULES.filter((r) => /model-ultracode|--cc-ultracode/.test(r.selector + Object.keys(r.decl).join())).every((r) => r.selector.startsWith('body') && r.selector.includes('[data-look="panel"]')),
     'no rule reaches a Codex page');
 });

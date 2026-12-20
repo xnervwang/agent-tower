@@ -80,17 +80,19 @@ test('the context key agentTower.chat.newEngine follows the agent New Conversati
   assert.strictEqual(control.state.context['agentTower.chat.newEngine'], 'codex');
 });
 
-test('at auto, New Conversation starts the first of Claude Code, Codex and OpenCode whose program is found', async () => {
+test('at auto, New Conversation starts the first of Claude Code, Codex, Antigravity and OpenCode whose program is found', async () => {
   const { ORDER, pick } = require('../../src/host/new-engine');
   const engine = (id, program, channels = []) => ({ id, channels: () => channels, program: async () => { if (program instanceof Error) throw program; return program; } });
-  assert.deepStrictEqual(ORDER, ['claude', 'codex', 'opencode'], 'the New bar\'s order');
+  assert.deepStrictEqual(ORDER, ['claude', 'codex', 'antigravity', 'opencode'], 'the New bar\'s order');
   assert.strictEqual(await pick([engine('opencode', '/bin/opencode'), engine('codex', '/bin/codex'), engine('claude', '/bin/claude')]), 'claude');
   assert.strictEqual(await pick([engine('claude', ''), engine('codex', '/bin/codex'), engine('opencode', '/bin/opencode')]), 'codex', 'Claude Code not found');
   assert.strictEqual(await pick([engine('claude', new Error('no')), engine('codex', ''), engine('opencode', '/bin/opencode')]), 'opencode',
     'a lookup that fails counts as not found');
   assert.strictEqual(await pick([engine('claude', '', [{ name: 'Mine', program: '/opt/claude' }]), engine('codex', '/bin/codex')]), 'claude',
     'a channel that names its program counts as found');
-  assert.strictEqual(await pick([engine('claude', ''), engine('codex', '')]), 'opencode', 'none found: OpenCode, which can be downloaded');
+  assert.strictEqual(await pick([engine('opencode', '/bin/opencode'), engine('antigravity', '/bin/agy'), engine('codex', ''), engine('claude', '')]), 'antigravity',
+    'Antigravity after Codex, before OpenCode');
+  assert.strictEqual(await pick([engine('claude', ''), engine('codex', ''), engine('antigravity', '')]), 'opencode', 'none found: OpenCode, which can be downloaded');
   assert.strictEqual(await pick(null), 'opencode');
 
   control.setConfig('agentTower.chat.model', '');
@@ -109,7 +111,17 @@ test("the New bar's agent comes first, then the engine setting, then the agent a
   assert.deepStrictEqual([of('codex', 'opencode'), of('opencode', 'auto'), of('claude', 'codex')], ['codex', 'opencode', 'claude'], "the New bar's agent, whatever the setting");
   assert.deepStrictEqual([of('', 'opencode'), of('', 'codex'), of('', 'auto'), of('', undefined), of('other', 'auto'), of('', 'nope')],
     ['opencode', 'codex', 'claude', 'claude', 'claude', 'claude'], "with no known agent on the bar, the setting's agent; at auto or an unknown value, the one auto found");
-  assert.deepStrictEqual(['claude', 'codex', 'opencode', 'auto', ''].map(sourceOf), ['claude-code', 'codex', 'opencode', '', '']);
-  assert.deepStrictEqual(['claude-code', 'codex', 'opencode', 'opencode-plus', 'other', ''].map(engineOfSource), ['claude', 'codex', 'opencode', 'opencode', '', ''],
+  assert.deepStrictEqual([of('antigravity', 'codex'), of('', 'antigravity')], ['antigravity', 'antigravity'], 'Antigravity on the bar or in the setting');
+  assert.deepStrictEqual(['claude', 'codex', 'antigravity', 'opencode', 'auto', ''].map(sourceOf), ['claude-code', 'codex', 'antigravity', 'opencode', '', '']);
+  assert.deepStrictEqual(['claude-code', 'codex', 'antigravity', 'opencode', 'opencode-plus', 'other', ''].map(engineOfSource), ['claude', 'codex', 'antigravity', 'opencode', 'opencode', '', ''],
     "OpenCode's earlier source id is OpenCode too");
+});
+
+test("the window names an engine's session list source through sourceOf alone, so a new engine is not taken for OpenCode", () => {
+  const fs = require('fs');
+  const path = require('path');
+  const text = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
+  assert.deepStrictEqual(text.match(/\{ claude: 'claude-code', codex: 'codex' \}/g), null, 'no map of its own that leaves an engine out');
+  const { sourceOf } = require('../../src/host/new-engine');
+  assert.strictEqual(sourceOf('antigravity'), 'antigravity');
 });

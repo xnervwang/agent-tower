@@ -19,9 +19,12 @@ const fs = require('fs');
 const path = require('path');
 const { fakeEl, matches } = require('./codex-fake-page');
 const P = require('../../media/chat.js');
+/* The log's rows as the page walks them (media/chat.js LB). */
+const { logRows } = require('./log-rows');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const WORD = 'BOOM';
 
 function slice(from, to) {
@@ -105,14 +108,14 @@ function page(agent) {
     body.textContent = text;
   };
   const names = ['nodes', 'ordered', 'userEntries', 'turnLast', 'toRender', 'plainOpen', 'thinking', 'resetting', 'entriesDrawn', 'create', 'fill', 'log',
-    'staged', 'keepQueuedLast', 'paintThinking', 'el', 'icon', 'api', 'console', 'AGENT', 'document', 'earlierEl', 'P', 'head', 'CH', 'CM',
+    'staged', 'keepQueuedLast', 'paintThinking', 'el', 'icon', 'api', 'console', 'AGENT', 'LOOK', 'document', 'earlierEl', 'P', 'head', 'CH', 'CM',
     'renderMarkdown', 'filesSeen', 'linksSeen', 'convLinksHere', 'unlinked', 'repaintPlanMarks', 'frame', 'requestAnimationFrame', 'drawFrame',
-    'held', 'paintFolds', 'letGo', 'schedulePin', 'statusEl', 'queuedEl'];
+    'held', 'paintFolds', 'letGo', 'schedulePin', 'statusEl', 'queuedEl', 'LB'];
   const values = [new Map(), [], [], new Map(), toRender, new Set(), new Set(), false, 0, create, fill, log,
     node('div'), () => {}, () => {}, (tag, cls, text) => node(tag, cls, text), (n) => node('span', `codicon codicon-${n}`),
-    { postMessage: () => {} }, { error: () => {} }, agent, document, node('div', 'earlier'), P, head, null, null,
+    { postMessage: () => {} }, { error: () => {} }, agent, agent === 'Codex' ? 'codex' : 'panel', document, node('div', 'earlier'), P, head, null, null,
     renderMarkdown, null, null, true, new Set(), () => {}, 0, () => 1, () => {},
-    null, () => {}, () => {}, () => {}, node('div', 'status'), node('div', 'queued')];
+    null, () => {}, () => {}, () => {}, node('div', 'status'), node('div', 'queued'), logRows(log, { doc: document })];
   const rows = new Function(...names, `${code}
 return { upsert, markLines, drawEntry, scheduleRender,
   reset: (items) => { resetting = true; try { for (const it of items) upsert(it); } finally { resetting = false; } showStaged(); } };`)(...values);

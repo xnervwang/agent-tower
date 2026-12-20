@@ -22,8 +22,9 @@ const { createFakeVscode } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
 /* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
-const PAGE_JS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE_JS = chatText.script();
 const how = { agentName: 'Claude Code' };
 const AGENT = [{ name: 'compact', description: 'Clear conversation history but keep a summary in context' },
   { name: 'config', description: 'Set a setting by key' }, { name: 'update-config', description: 'Change settings: hooks, permissions' },
@@ -87,7 +88,7 @@ test("an OpenCode conversation's menu is laid out as a Claude Code one's, in its
   const cx = C.slashItems(AGENT, PAGE, '', { agentName: 'Codex' });
   assert.ok(cx.filter((c) => c.section === 'Codex').length && cx.filter((c) => c.section === 'Codex').every((c) => !c.panel), "a Codex page's own commands under Codex, as Codex draws them");
   assert.ok(cx.filter((c) => c.section !== 'Codex').every((c) => c.panel), "the panel's actions it shares as the panel's rows (codex-shared-menus.test.js)");
-  assert.match(PAGE_JS, /\/\* As Claude Code's panel lists them, on an OpenCode page too: [^*]*\*\/\n\s*if \(AGENT !== 'Codex'\) \{\n\s*const model = list\.find/,
+  assert.match(PAGE_JS, /\/\* As Claude Code's panel lists them, on an OpenCode page too: [^*]*\*\/\n\s*if \(LOOK === 'panel'\) \{\n\s*const model = list\.find/,
     'Switch model with the model at its right and Focus view as a switch on an OpenCode page too');
 });
 
@@ -335,7 +336,7 @@ test('picking a command closes the dialog and takes it as the menu does; Esc and
 });
 
 test("/help and Customize's Slash commands open the dialog, which lists the Slash Commands section; a command picked is taken as the menu takes it", () => {
-  assert.match(PAGE_JS, /const SD = AGENT === 'Claude Code' && window\.ClaudeSlashDialog \? window\.ClaudeSlashDialog\.create\(\{ el, icon, post: \(m\) => api\.postMessage\(m\),\n\s*commands: \(typed\) => slashSection\(typed\), pick: \(it\) => setTimeout\(\(\) => pickSlash\(it\), 0\), after: \(\) => input\.focus\(\),\n\s*before: \(\) => \{ closeMenu\(\); if \(CL && CL\.dialogOpen\(\)\) CL\.closeDialog\(\); \} \}\) : null;/);
+  assert.match(PAGE_JS, /const SD = AGENT === 'Claude Code' && window\.ClaudeSlashDialog \? window\.ClaudeSlashDialog\.create\(\{ el, icon, post: \(m\) => api\.postMessage\(m\),\n\s*commands: \(typed\) => slashSection\(typed\), pick: \(it\) => setTimeout\(\(\) => pickSlash\(it\), 0\), after: \(\) => input\.focus\(\),\n\s*before: \(\) => \{ closeMenu\(\); if \(CL && CL\.dialogOpen\(\)\) CL\.closeDialog\(\); \} \}\)\n/);
   assert.match(PAGE_JS, /list\.push\(\{ name: 'help', description: '', menuDescription: 'Browse slash commands', menuId: 'help-alias', sortPriority: 0, icon: 'question', filterOnly: true, over: true,\n\s*run: \(\) => \{ if \(SD\) \{ SD\.open\(\); return; \} input\.value = '\/';/);
   assert.match(PAGE_JS, /if \(SD\) list\.push\(\{ name: 'browse-slash-commands', description: 'Browse slash commands', icon: 'list-flat', run: \(\) => SD\.open\(\) \}\);/);
   assert.match(PAGE_JS, /const slashSection = \(typed\) => C\.slashItems\(commands, pageCommands\(\)\.map\(\(c\) => \(typed && c\.filterOnly \? \{ \.\.\.c, filterOnly: false \} : c\)\), '', \{ agentName: AGENT \}\)\n\s*\.filter\(\(c\) => c\.section === 'Slash Commands' && !\(c\.page && c\.name === 'help'\)\);/);

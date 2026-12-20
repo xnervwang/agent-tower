@@ -17,9 +17,10 @@ const P = require('../../media/chat.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { FROM_PAGE } = require('../../src/host/plan-preview');
 const { targetOfHref } = require('../../../src/conversation-uri');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const PLAN_TAB = fs.readFileSync(path.join(ROOT, 'media', 'plan-preview.js'), 'utf8');
 const CL = '40b00000-0000-4000-8000-0000000000a1';
 const OLD = `vscode://xnervwang.claude-code-plus/open?session=${CL}`;

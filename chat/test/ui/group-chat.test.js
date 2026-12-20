@@ -14,8 +14,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('../../src/ui/view-model');
 const P = require('../../media/chat.js');
-const messageLine = require('../../src/shared/message-line');
-const supervisorLine = require('../../src/shared/supervisor-line');
+const messageLine = require('../../../src/message-line');
+const supervisorLine = require('../../../src/supervisor-line');
 const claudeNotices = require('../../../src/engines/claude/notices');
 const { splitEnd } = require('../../src/notices');
 
@@ -172,7 +172,7 @@ test('a message a claude --bg session sends with SendMessage is named by the ses
     { kind: 'session', id: 'aa11bb22', title: 'Older', pid: 0, since: 1, state: 'working' },
   ] }, {}, {});
   assert.deepEqual(m.sessions.map((x) => [x.id, x.sessionId]), [['aa11bb22', undefined], ['c00adc6b', SES]].sort(), 'the map carries the session id the engine gave');
-  const PAGE = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  const PAGE = require('./page-text').script();
   const MANAGER = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'src', 'host', 'session-manager.js'), 'utf8');
   assert.match(MANAGER, /if \(text\(ev\.sessionId, 200\)\) out\.sessionId = text\(ev\.sessionId, 200\);/, 'the session manager keeps it from the background event');
   assert.match(PAGE, /const job = listOf\(agentMap\.sessions\)\.find\(\(x\) => x && typeof x\.sessionId === 'string' && x\.sessionId\.toLowerCase\(\) === sid\);\n\s*return job \? \{ kind: 'job', sourceId: '', sessionId: '', title: String\(job\.title \|\| job\.id\), job: String\(job\.id\) \} : s;/,
@@ -209,13 +209,13 @@ test('what a subagent sends while it runs is the subagent\'s message without its
 
 test("on a Codex page the hover of a conversation's name, a supervisor's included, is Codex's Open this conversation", () => {
   const peer = { sourceId: 'codex', sessionId: CX };
-  assert.deepEqual([P.speakerTip('en', peer, false, 'Codex'), P.speakerTip('en', peer, true, 'Codex'), P.speakerTip('zh', peer, true, 'Codex'), P.speakerTip('zh-tw', peer, false, 'Codex')],
+  assert.deepEqual([P.speakerTip('en', peer, false, 'codex'), P.speakerTip('en', peer, true, 'codex'), P.speakerTip('zh', peer, true, 'codex'), P.speakerTip('zh-tw', peer, false, 'codex')],
     ['Open this conversation', 'Open this conversation', '打开这个对话', '打開這個對話']);
-  assert.equal(P.speakerTip('en', peer, false, 'Claude Code'), "Click to open the sender's conversation.");
-  assert.equal(P.speakerTip('en', { kind: 'subagent' }, false, 'Codex'), 'Click to show its card.', 'a subagent is no conversation');
-  assert.deepEqual([P.relayWords('en', 'Fleet lead', 'Codex').tip, P.relayWords('zh', 'Fleet lead', 'Codex').tip, P.relayWords('en', 'Fleet lead', 'OpenCode').tip],
+  assert.equal(P.speakerTip('en', peer, false, 'panel'), "Click to open the sender's conversation.");
+  assert.equal(P.speakerTip('en', { kind: 'subagent' }, false, 'codex'), 'Click to show its card.', 'a subagent is no conversation');
+  assert.deepEqual([P.relayWords('en', 'Fleet lead', 'codex').tip, P.relayWords('zh', 'Fleet lead', 'codex').tip, P.relayWords('en', 'Fleet lead', 'panel').tip],
     ['Open this conversation', '打开这个对话', "Click to open the supervisor's conversation."]);
-  const PAGE = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-  assert.match(PAGE, /p\.name\.title = P\.speakerTip\(lang, s, sup, AGENT\);/);
-  assert.match(PAGE, /const w = P\.relayWords\(lang, P\.senderName\(sup, titleBy\) \|\| sup\.title, AGENT\);/);
+  const PAGE = require('./page-text').script();
+  assert.match(PAGE, /p\.name\.title = P\.speakerTip\(lang, s, sup, LOOK\);/);
+  assert.match(PAGE, /const w = P\.relayWords\(lang, P\.senderName\(sup, titleBy\) \|\| sup\.title, LOOK\);/);
 });

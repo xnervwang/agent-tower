@@ -365,3 +365,20 @@ test('the remover deletes OpenCode\'s session and, for it and its subagents, the
   await temporary.remover({ deleteSession: async (id) => again.push(id), removePlan: () => [], removeScratch: () => false })(OTHER, { gone: true });
   assert.deepEqual(again, [], 'OpenCode is not asked to delete a session it no longer has');
 });
+
+test('the remover with keepScratch leaves the scratch folders of it and its subagents, for Agent Tower to remove', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'na-temp-keep-'));
+  const plans = path.join(home, 'plans');
+  fs.mkdirSync(plans, { recursive: true });
+  for (const id of [ID, KID]) {
+    fs.writeFileSync(path.join(plans, `${id}.json`), '{}');
+    fs.mkdirSync(path.join(home, 'scratch', id), { recursive: true });
+  }
+  const removed = await temporary.remover({ deleteSession: async () => {}, removePlan: (id) => workplan.removePlan(id, plans), removeScratch: (id) => workplan.removeScratch(id, home) })(ID, { children: [KID], keepScratch: true });
+  for (const id of [ID, KID]) {
+    assert.ok(!fs.existsSync(path.join(plans, `${id}.json`)), `the plan of ${id} is removed`);
+    assert.ok(fs.existsSync(path.join(home, 'scratch', id)), `the scratch folder of ${id} stays`);
+  }
+  assert.ok(!removed.some((n) => n.startsWith('scratch')), removed.join(', '));
+  fs.rmSync(home, { recursive: true, force: true });
+});

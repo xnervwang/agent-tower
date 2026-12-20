@@ -13,8 +13,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const C = require('../../media/composer.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const H = ['first', 'second\nwith two lines', 'third'];
 
 test('Up in an empty box brings back the last message, then the ones before; Down goes back to the newest and the empty box', () => {
@@ -64,8 +65,8 @@ test('a mode the requirements or config.toml keep from being picked (its disable
 });
 
 test("Backspace with the caret at the start of a Codex conversation's box turns plan mode off, as Codex's composer does", () => {
-  assert.match(PAGE, /if \(AGENT === 'Codex' && e\.key === 'Backspace' && !composing && !e\.shiftKey && !e\.ctrlKey && !e\.metaKey && !e\.altKey\n\s*&& input\.selectionStart === 0 && input\.selectionEnd === 0 && !planBtn\.hidden && T\.planOn\(lastOptions\)\) \{\n\s*e\.preventDefault\(\);\n\s*planBtn\.click\(\);\n\s*return;\n\s*\}/);
-  const at = PAGE.indexOf("if (AGENT === 'Codex' && e.key === 'Backspace'");
+  assert.match(PAGE, /if \(LOOK === 'codex' && e\.key === 'Backspace' && !composing && !e\.shiftKey && !e\.ctrlKey && !e\.metaKey && !e\.altKey\n\s*&& input\.selectionStart === 0 && input\.selectionEnd === 0 && !planBtn\.hidden && T\.planOn\(lastOptions\)\) \{\n\s*e\.preventDefault\(\);\n\s*planBtn\.click\(\);\n\s*return;\n\s*\}/);
+  const at = PAGE.indexOf("if (LOOK === 'codex' && e.key === 'Backspace'");
   assert.ok(at > PAGE.indexOf("input.addEventListener('keydown', (e) => {"), 'in the box\'s own keys');
 });
 

@@ -1,0 +1,17 @@
+{
+  "id": "claude-menu-settings",
+  "what": "A Claude Code conversation's command menu laid out as Claude Code's panel's new look: its Settings section opens with Extension settings, nothing beside it, found by /general too; the program's commands under Slash commands; the menu half the page high, at least 24em and at most 32em, within the room over the message box",
+  "steps": [
+    "t1-menu-picks"
+  ],
+  "looks": [
+    "t1-menu-03-settings"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

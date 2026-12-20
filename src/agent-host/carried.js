@@ -73,11 +73,12 @@ function write(d, { at, from = '', to = '', conversations }) {
 
 /* Takes the file an earlier host left, removing it: null when there is none or it cannot be read; { stale, age, count }
    when it is older than CARRY_MAX_MS at `now` (or from later than `now`); otherwise { at, from, to, conversations }, each
-   message with its text. */
+   message with its text. A file of a higher format than FORMAT, a newer build's, is left as it is: null. */
 function take(d, now = Date.now()) {
   const file = fileOf(d);
   if (!exists(d)) return null;
   const v = readJson(file);
+  if (v && Number(v.format) > FORMAT) return null;
   try { fs.rmSync(file, { force: true }); } catch (_) { /* taken all the same: it is not gone on with twice */ }
   if (!v || v.format !== FORMAT || !Array.isArray(v.conversations)) return null;
   const conversations = v.conversations.filter((c) => c && typeof c.id === 'string' && c.id && Array.isArray(c.messages)).map((c) => ({

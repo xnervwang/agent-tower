@@ -10,9 +10,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CSS = chatText.style();
 
 /* The declarations of the rules of chat.css whose selector is `sel` exactly, a later rule's over an earlier one's, each
    value with its runs of white space made one space. */
@@ -30,7 +31,7 @@ function declsOf(sel) {
 }
 
 test("with nothing to send in a high contrast theme, a Claude Code or OpenCode page's send button has no fill and a dashed edge in the contrast border, its arrow in the disabled ink", () => {
-  assert.deepEqual(declsOf('body.vscode-high-contrast:not([data-agent="Codex"]) #send.empty'), {
+  assert.deepEqual(declsOf('body.vscode-high-contrast[data-look="panel"] #send.empty'), {
     opacity: '1', background: 'transparent', 'border-style': 'dashed', 'border-color': 'var(--vscode-contrastBorder, transparent)',
     color: 'color-mix(in srgb, var(--vscode-disabledForeground) 60%, var(--page-bg))',
   });

@@ -17,9 +17,10 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const pageFiles = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* ---------- the page's sheets ---------- */
 
@@ -166,7 +167,7 @@ function valueOf(e, prop, word) {
 function pageWith(agent, kind, place = 'sidebar') {
   const themes = { dark: ['vscode-dark'], light: ['vscode-light'], hc: ['vscode-high-contrast'], hcLight: ['vscode-high-contrast', 'vscode-high-contrast-light'] }[kind];
   const html = node('html', { attrs: { 'data-place': place } });
-  const body = node('body', { classes: themes, attrs: { 'data-agent': agent } }, html);
+  const body = node('body', { classes: themes, attrs: { 'data-agent': agent, 'data-look': agent === 'Codex' ? 'codex' : 'panel' } }, html);
   const menu = node('div', { id: 'modelMenu', classes: ['model-menu'] }, body);
   const effortBox = node('div', { classes: ['model-effort-box'] }, menu);
   const slider = node('div', { classes: ['model-effort-steps'], attrs: { role: 'slider' } }, effortBox);

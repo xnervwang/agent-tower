@@ -1,0 +1,15 @@
+{
+  "id": "failed-row-fold",
+  "what": "A failed command's row folded by a click on its head on each agent's page: with the pointer on it, Copy command, the arrow and the \"Exit code 1\" pill stand apart, none over another or over the row's words, and opened again Copy command and the pill are apart too (chat/media/claude-call-heads.css)",
+  "steps": [
+    "failed-row-fold"
+  ],
+  "looks": [
+    "failed-row-fold-01-claude",
+    "failed-row-fold-02-opencode",
+    "failed-row-fold-03-codex"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

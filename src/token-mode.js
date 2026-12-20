@@ -29,7 +29,7 @@ const MODES = Object.freeze([
   { id: 'essential', label: 'Essential features', short: 'Essential', note: '',
     detail: 'Adds the work plan and the time-zone, image and supervisor notes.' },
   { id: 'all', label: 'All features', short: 'All', note: 'default',
-    detail: 'Essential, plus the brief, wake-ups and detached-command notices.' },
+    detail: 'Essential, plus brief, wake-ups, detached-command notices, resources.' },
   { id: CUSTOM, label: 'Custom', short: 'Custom', note: '',
     detail: 'Each feature follows its own setting; all are on until you turn one off.' },
 ].map((m) => Object.freeze(m)));
@@ -41,15 +41,17 @@ const FEATURES = Object.freeze([
   { id: 'conversationBrief', name: 'conversation brief', modes: ['all'] },
   { id: 'wakeUps', name: 'wake-ups', modes: ['all'] },
   { id: 'detachedEndNotices', name: 'notices when a detached command stops', modes: ['all'] },
+  { id: 'resources', name: 'resource registration', modes: ['all'] },
 ].map((f) => Object.freeze(f)));
 
 /* Each extension's own setting for each of those features. Agent Tower reads this list to carry an earlier install's
    choices over, so a setting added to a feature extension is added here too. The status bar entry's hover names the
-   agents of the time-zone settings in this order: Claude Code, Codex, OpenCode. */
+   agents of the time-zone settings in this order: Claude Code, Codex, Antigravity, OpenCode. */
 const SWITCHES = Object.freeze([
   { key: 'agentTower.chat.workPlan', feature: 'workPlan', extension: 'xnervwang.agent-tower', default: true },
   { key: 'agentTower.chat.tellClaudeYourTimeZone', feature: 'timeZone', extension: 'xnervwang.agent-tower', default: true },
   { key: 'agentTower.chat.tellCodexYourTimeZone', feature: 'timeZone', extension: 'xnervwang.agent-tower', default: true },
+  { key: 'agentTower.chat.tellAntigravityYourTimeZone', feature: 'timeZone', extension: 'xnervwang.agent-tower', default: true },
   { key: 'agentTower.chat.tellOpenCodeYourTimeZone', feature: 'timeZone', extension: 'xnervwang.agent-tower', default: true },
   { key: 'agentTower.chat.conversationBrief', feature: 'conversationBrief', extension: 'xnervwang.agent-tower', default: true },
   { key: 'agentTower.chat.codex.wakeUps', feature: 'wakeUps', extension: 'xnervwang.agent-tower', default: true },
@@ -57,6 +59,7 @@ const SWITCHES = Object.freeze([
   { key: 'agentTower.chat.claude.detachedEndNotices', feature: 'detachedEndNotices', extension: 'xnervwang.agent-tower', default: true },
   { key: 'agentTower.chat.opencode.wakeUps', feature: 'wakeUps', extension: 'xnervwang.agent-tower', default: true },
   { key: 'agentTower.chat.opencode.detachedEndNotices', feature: 'detachedEndNotices', extension: 'xnervwang.agent-tower', default: true },
+  { key: 'agentTower.chat.resources', feature: 'resources', extension: 'xnervwang.agent-tower', default: true },
 ].map((s) => Object.freeze(s)));
 
 /* The sentence each of those settings ends its description with. */

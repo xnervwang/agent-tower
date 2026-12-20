@@ -21,9 +21,10 @@ const vm = require('../../src/ui/view-model');
 const { el, icon, findIn, findAll } = require('./codex-fake-page');
 /* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'agent-map-detail.css'), 'utf8');
 const map = (o) => ({ shown: true, me: { title: 'T', dot: 'stopped' }, background: [], detached: [], runs: [], subagents: [], ...o });
 const sub = (o = {}) => ({ key: 'subagent:0:t1', kind: 'subagent', id: 't1', title: 'Sleep then report', startMs: 1000, ...o });
@@ -151,7 +152,7 @@ test('the host gives the page the file of a task\'s output and a subagent that w
 });
 
 test('the page draws a Claude Code or OpenCode conversation\'s subagents and background tasks as rows, and a task\'s details hold its Stop', () => {
-  assert.match(PAGE, /if \(e\.kind === 'command' && MX && AGENT !== 'Codex'\) return taskRow\(e, title, notes\);/, "a Codex conversation's keep Codex's card");
+  assert.match(PAGE, /if \(e\.kind === 'command' && MX && LOOK === 'panel'\) return taskRow\(e, title, notes\);/, "a Codex conversation's keep Codex's card");
   const ROW = PAGE.slice(PAGE.indexOf('  function taskRow(e, title, notes) {'), PAGE.indexOf('  function detailTask(m) {'));
   assert.match(ROW, /c\.dataset\.detail = e\.key;/);
   assert.doesNotMatch(ROW, /withStop|stopButton/, 'no Stop on the row');
@@ -182,5 +183,5 @@ test('a turn an Agent Tower notice of a detached command began does not show the
   const own = s.items.find((i) => i.kind === 'notice' && /started this turn on its own/.test(i.text || ''));
   assert.equal(!!own && own.hidden, true, 'the line is kept hidden');
   assert.match(PAGE, /if \(item\.hidden === true\) entry\.el\.hidden = true;/, 'and its row is drawn hidden');
-  assert.match(fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8'), /\[hidden\] \{\n\s+display: none !important;/);
+  assert.match(chatText.style(), /\[hidden\] \{\n\s+display: none !important;/);
 });

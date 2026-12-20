@@ -7,15 +7,15 @@
    place of the font's glyphs. The add button's plus; the commands button's slash in a box with round corners and the
    send button's arrow in lines of 1.56, the panel's own SlashShortcutCommand and ArrowUp (ThirdPartyNotices.txt);
    the notice's info sign and its ×. After claude-composer-footer.css; a Codex page keeps chat.css's. */
-body:not([data-agent="Codex"]) {
+body[data-look="panel"] {
   --mark-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round'%3E%3Cpath d='M8 2.6v10.8M2.6 8h10.8'/%3E%3C/svg%3E");
   --mark-slash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.675 2.125L5.325 2.125C4.205 2.125 3.645 2.125 3.217 2.343C2.841 2.535 2.535 2.841 2.343 3.217C2.125 3.645 2.125 4.205 2.125 5.325L2.125 10.675C2.125 11.795 2.125 12.355 2.343 12.783C2.535 13.159 2.841 13.465 3.217 13.657C3.645 13.875 4.205 13.875 5.325 13.875L5.325 13.875L10.675 13.875C11.795 13.875 12.355 13.875 12.783 13.657C13.159 13.465 13.465 13.159 13.657 12.783C13.875 12.355 13.875 11.795 13.875 10.675L13.875 5.325L13.875 5.325C13.875 4.205 13.875 3.645 13.657 3.217C13.465 2.841 13.159 2.535 12.783 2.343C12.355 2.125 11.795 2.125 10.675 2.125Z'/%3E%3Cline x1='9.875' y1='5.375' x2='6.125' y2='10.625'/%3E%3C/svg%3E");
   --mark-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.56' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 13.375L8 3M4 7L8 3L12 7'/%3E%3C/svg%3E");
   --mark-info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='6.4'/%3E%3Cpath d='M8 7.9v3.2'/%3E%3Ccircle cx='8' cy='5' r='.4' fill='%23000'/%3E%3C/svg%3E");
   --mark-cross: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round'%3E%3Cpath d='M3.6 3.6l8.8 8.8M12.4 3.6l-8.8 8.8'/%3E%3C/svg%3E");
 }
-body:not([data-agent="Codex"]) :is(#attach, #send, .cl-mode-line, .cl-mode-line-close) > .codicon,
-body:not([data-agent="Codex"]) #slashBtn > span {
+body[data-look="panel"] :is(#attach, #send, .cl-mode-line, .cl-mode-line-close) > .codicon,
+body[data-look="panel"] #slashBtn > span {
   display: block;
   flex: none;
   box-sizing: border-box;
@@ -28,32 +28,32 @@ body:not([data-agent="Codex"]) #slashBtn > span {
   -webkit-mask: var(--mark) center / 100% 100% no-repeat;
   mask: var(--mark) center / 100% 100% no-repeat;
 }
-body:not([data-agent="Codex"]) :is(#attach, #send, .cl-mode-line, .cl-mode-line-close) > .codicon::before {
+body[data-look="panel"] :is(#attach, #send, .cl-mode-line, .cl-mode-line-close) > .codicon::before {
   content: none;
 }
 /* The mark takes the button's ink: the mask cuts the box's fill, which is that ink. */
-body:not([data-agent="Codex"]) #attach > .codicon {
+body[data-look="panel"] #attach > .codicon {
   --mark: var(--mark-plus);
 }
 /* On a screen of one device pixel to the CSS pixel the plus sits half a pixel right of and below the button's middle,
    as the plus of the panel's add button does there. */
 @media (max-resolution: 1.1dppx) {
-  body:not([data-agent="Codex"]) #attach > .codicon {
+  body[data-look="panel"] #attach > .codicon {
     translate: 0.5px 0.5px;
   }
 }
-body:not([data-agent="Codex"]) #slashBtn > span {
+body[data-look="panel"] #slashBtn > span {
   --mark: var(--mark-slash);
 }
-body:not([data-agent="Codex"]) #send > .codicon {
+body[data-look="panel"] #send > .codicon {
   --mark: var(--mark-arrow);
   background: var(--send-mark, currentColor);
 }
-body:not([data-agent="Codex"]) .cl-mode-line > .codicon-info {
+body[data-look="panel"] .cl-mode-line > .codicon-info {
   --mark: var(--mark-info);
   background: var(--cl-info-mark);
 }
-body:not([data-agent="Codex"]) .cl-mode-line-close > .codicon {
+body[data-look="panel"] .cl-mode-line-close > .codicon {
   --mark: var(--mark-cross);
 }
 
@@ -66,10 +66,10 @@ body[data-agent="Claude Code"]:not(.vscode-high-contrast) #send.empty {
 /* In a light theme the message box is white 40% into the editor's background, or into the side bar's on a page drawn
    on the side bar's ground, as the panel's raised surface is; not into the page's own ground, which in a side bar is
    the side bar's. */
-body.vscode-light:not([data-agent="Codex"]) #composer {
+body.vscode-light[data-look="panel"] #composer {
   --box-raised: color-mix(in srgb, white 40%, var(--vscode-editor-background, var(--page-bg)));
 }
-body.vscode-light[data-ground="side-bar"]:not([data-agent="Codex"]) #composer {
+body.vscode-light[data-ground="side-bar"][data-look="panel"] #composer {
   --box-raised: color-mix(in srgb, white 40%, var(--vscode-sideBar-background, var(--page-bg)));
 }
 
@@ -78,23 +78,23 @@ body.vscode-light[data-ground="side-bar"]:not([data-agent="Codex"]) #composer {
    resting border: the mode's colour marks the box only while the text field has the focus, or while the / menu or the
    model menu opened from the row is open, since the keys then move through that menu's rows as through the box's
    own. */
-body:not([data-agent="Codex"]) #tools :is(button, summary):not(.send-btn):not(.ctx-drop):focus-visible,
-body:not([data-agent="Codex"]) #tools select:focus-visible {
+body[data-look="panel"] #tools :is(button, summary):not(.send-btn):not(.ctx-drop):focus-visible,
+body[data-look="panel"] #tools select:focus-visible {
   outline-offset: -2px;
 }
-body:not([data-agent="Codex"]) #dock:not(:has(> :is(#menu, #modelMenu):not([hidden]))) > #composer:focus-within:has(#tools :focus-visible) {
+body[data-look="panel"] #dock:not(:has(> :is(#menu, #modelMenu):not([hidden]))) > #composer:focus-within:has(#tools :focus-visible) {
   border-color: var(--box-at-rest, var(--at-hairline-strong));
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #dock:not(:has(> :is(#menu, #modelMenu):not([hidden]))) > #composer:focus-within:has(#tools :focus-visible) {
+body.vscode-high-contrast[data-look="panel"] #dock:not(:has(> :is(#menu, #modelMenu):not([hidden]))) > #composer:focus-within:has(#tools :focus-visible) {
   outline-color: var(--box-at-rest, var(--at-hairline-strong));
 }
 
 /* The arrow of a held message's Send now and of the side question box's send button, the panel's ArrowUp in its
    lines of 1.25 at a mark's size, as the panel draws both buttons' arrows; the button's ink is the arrow's. */
-body:not([data-agent="Codex"]) {
+body[data-look="panel"] {
   --mark-arrow-thin: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 13.375L8 3M4 7L8 3L12 7'/%3E%3C/svg%3E");
 }
-body:not([data-agent="Codex"]) :is(.queued-act[data-action="send"], .side-q-send) > .codicon-arrow-up {
+body[data-look="panel"] :is(.queued-act[data-action="send"], .side-q-send) > .codicon-arrow-up {
   display: block;
   flex: none;
   width: var(--cc-icon, 16px);
@@ -104,7 +104,7 @@ body:not([data-agent="Codex"]) :is(.queued-act[data-action="send"], .side-q-send
   -webkit-mask: var(--mark-arrow-thin) center / 100% 100% no-repeat;
   mask: var(--mark-arrow-thin) center / 100% 100% no-repeat;
 }
-body:not([data-agent="Codex"]) :is(.queued-act[data-action="send"], .side-q-send) > .codicon-arrow-up::before {
+body[data-look="panel"] :is(.queued-act[data-action="send"], .side-q-send) > .codicon-arrow-up::before {
   content: none;
 }
 /* On a Claude Code page the command menu opened from the / button takes the focus into its filter, which sits outside

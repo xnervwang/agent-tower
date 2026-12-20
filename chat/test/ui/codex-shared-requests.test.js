@@ -18,11 +18,12 @@ const path = require('path');
 const vm = require('../../src/ui/view-model.js');
 const CT = require('../../media/codex-timeline.js');
 const { el, icon, findIn, fire, fakeDocument } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (name) => fs.readFileSync(path.join(ROOT, 'media', name), 'utf8');
-const PAGE = read('chat.js');
-const CSS = read('chat.css');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const TL = read('codex-timeline.js');
 const TL_CSS = read('codex-timeline.css');
 
@@ -72,10 +73,10 @@ test("a Codex permission request asks in the Claude Code panel's words, on the c
   assert.deepEqual(CT.askWords({ heading: 'Edit files', title: 'Allow Codex to edit the following file?', path: '/w/NOTES.md' }), { label: 'Make this edit to', tool: 'NOTES.md?' });
   assert.match(PAGE, /if \(cxAsk\) Object\.assign\(lines, cxAsk\);/);
   assert.ok(CSS.includes('\nbody .permission:not(.settled),\nbody .question:not(.settled) {\n  padding: 12px;'), "the raised card of the other agents' pages");
-  assert.doesNotMatch(CSS, /body:not\(\[data-agent="Codex"\]\) \.(?:permission|question|perm-)/, 'no rule of it kept from a Codex page');
+  assert.doesNotMatch(CSS, /body\[data-look="panel"\] \.(?:permission|question|perm-)/, 'no rule of it kept from a Codex page');
   assert.doesNotMatch(TL_CSS, /cx-request-open #composer \{\n  display: none;/, 'the message box stays under it');
   assert.ok(!TL.includes("'cx-req-acts'") && !TL.includes("'cx-cmd-toggle'") && !TL.includes("'cx-req-files'"), "none of Codex's own page's buttons, command box or file list over it");
-  assert.doesNotMatch(PAGE, /if \(entry && AGENT === 'Codex'\) return;/, 'the number keys answer it');
+  assert.doesNotMatch(PAGE, /if \(entry && LOOK === 'codex'\) return;/, 'the number keys answer it');
 });
 
 test("an MCP server's form on a Codex page is the Claude Code panel's form: its question, its words, its fields, Send and Decline, no row once answered", () => {
@@ -89,7 +90,7 @@ test("an MCP server's form on a Codex page is the Claude Code panel's form: its 
 });
 
 test("a plan Codex proposes is a row of the turn that opens it, and Implement this plan? is asked as the Claude Code panel asks about a plan", () => {
-  assert.match(PAGE, /if \(style === 'plan' && AGENT === 'Codex'\) \{ createPlanRow\(entry\); return; \}/);
+  assert.match(PAGE, /if \(style === 'plan' && LOOK === 'codex'\) \{ createPlanRow\(entry\); return; \}/);
   assert.match(PAGE, /entry\.el = el\('div', 'tool tl bare-row plan-row'\);/);
   const box = el('div', 'implement-ask');
   box.append(el('div', 'implement-q'), el('button', 'implement-yes'), el('button', 'implement-no'));

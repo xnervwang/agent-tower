@@ -1,0 +1,21 @@
+{
+  "id": "claude-map-layout",
+  "what": "The Agent map of a Claude Code conversation as the Claude Code panel's new look lays it out, in Dark Modern, Light Modern and Default High Contrast: 43px under the top of a view at least 600px high, in the middle across it, 520px wide (528px in high contrast); its title 2px over the chat's size; under it Agents and tasks show here while they run. in the dialog's quiet ink at 12/13 of the chat's size; no section heading; this conversation's row This session in a semibold weight, its dot, a chevron 7px from its edge, 8px out to the left of the words but in high contrast, its second line Main agent, the model and 0 tokens in context in that quiet ink and size; a click on it shows its details, Idle, the model and the context in use, and the back button goes back; with its turn over and a subagent it started in the background running, the dialog on the raised surface inside its edge with its shadow, the titles in the strong and read inks, the close cross and chevrons in the quiet ink, this conversation's dot a ring 12px across in the tab marks' green on its row and in its details, the subagent's the running mark 12px across in that green, its time and tokens ending the mark's size and 10px from the row's edge",
+  "steps": [
+    "claude-map-layout"
+  ],
+  "looks": [
+    "claude-map-layout-01-dark",
+    "claude-map-layout-02-light",
+    "claude-map-layout-03-high-contrast",
+    "claude-map-layout-04-details",
+    "claude-map-layout-05-running"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

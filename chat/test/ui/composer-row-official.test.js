@@ -18,12 +18,13 @@ const fs = require('fs');
 const path = require('path');
 const C = require('../../media/composer');
 const FILES = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, ...f.split('/')), 'utf8');
-const PAGE = read('media/chat.js');
+const PAGE = chatText.script();
 const PANEL = read('src/ui/chat-panel.js');
-const CSS = read('media/chat.css');
+const CSS = chatText.style();
 const FOOTER = read('media/claude-composer-footer.css');
 const MODES = read('media/claude-send-modes.css');
 const PLAN = read('media/claude-plan-states.css');
@@ -73,7 +74,7 @@ test('a file name splits before its extension so that a narrow pill cuts the fir
   assert.deepEqual(C.nameParts('a.py'), ['a.py', ''], 'too short a first part keeps the name whole');
   assert.deepEqual(C.nameParts('Makefile'), ['Makefile', '']);
   assert.deepEqual(C.nameParts(''), ['', '']);
-  assert.match(PAGE, /else if \(item\.kind === 'file' && AGENT !== 'Codex'\) \{\n\s*const \[start, end\] = C\.nameParts\(item\.label\);/);
+  assert.match(PAGE, /else if \(item\.kind === 'file' && LOOK === 'panel'\) \{\n\s*const \[start, end\] = C\.nameParts\(item\.label\);/);
   assert.match(CSS, /\.ctx-pill #addSelection > \.ctx-name-start \{\n {2}min-width: 0;\n {2}overflow: hidden;\n {2}text-overflow: ellipsis;/);
   assert.match(CSS, /\.ctx-pill #addSelection > \.ctx-name-end \{\n {2}flex: none;/);
 });
@@ -124,7 +125,7 @@ test('a screen reader hears that Esc stops the turn while the working line shows
 });
 
 test('the cold clock is the panel\'s 16px line clock, a 12.75px ring drawn in a 1.25px line, and the warm clock keeps its small face', () => {
-  const rule = EXTRAS_CSS.match(/body:not\(\[data-agent="Codex"\]\) \.cl-cache\.cold > \.codicon-watch::before \{([\s\S]*?)\}/);
+  const rule = EXTRAS_CSS.match(/body\[data-look="panel"\] \.cl-cache\.cold > \.codicon-watch::before \{([\s\S]*?)\}/);
   assert.ok(rule, 'a rule for the cold clock');
   for (const mask of rule[1].match(/mask: url\("([^"]+)"\) center \/ 16px 16px no-repeat;/g)) {
     const svg = decodeURIComponent(mask.match(/url\("data:image\/svg\+xml,([^"]+)"\)/)[1]);
@@ -138,7 +139,7 @@ test('the cold clock is the panel\'s 16px line clock, a 12.75px ring drawn in a 
 });
 
 test('the mode button has the panel\'s spacing and in Plan takes the width it has in Auto', () => {
-  assert.match(FOOTER, /body:not\(\[data-agent="Codex"\]\) #tools \.send-group > \.mode-pick \{\n {2}padding: 0 6px 0 5px;\n\}/);
+  assert.match(FOOTER, /body\[data-look="panel"\] #tools \.send-group > \.mode-pick \{\n {2}padding: 0 6px 0 5px;\n\}/);
   assert.match(FOOTER, /\[data-cl-mode="plan"\] #tools \.send-group > \.mode-pick:not\(:has\(> #mode\[hidden\]\)\) \{\n {2}display: inline-grid;\n {2}grid-template-columns: auto auto;\n {2}justify-content: start;\n {2}column-gap: 4px;/);
   assert.match(FOOTER, /\[data-cl-mode="plan"\] #tools \.send-group > \.mode-pick > #mode \{\n {2}grid-area: 1 \/ 2;/);
   assert.match(FOOTER, /\[data-cl-mode="plan"\] #tools \.send-group > \.mode-pick::after \{\n {2}content: "Auto";\n {2}grid-area: 1 \/ 2;\n {2}height: 0;\n {2}overflow: hidden;\n {2}visibility: hidden;/);

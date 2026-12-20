@@ -1,6 +1,6 @@
 # Codex conversations
 
-In VS Code, you can use Agent Tower's chat page for Claude Code, Codex and OpenCode conversations. See [Chat pages](chat.md) for the features all three share. Codex conversations need only the `codex` program, which you can install with or without the Codex extension. Agent Tower starts Codex as a server with `codex app-server` and runs your conversations through it. The server uses Codex's own configuration file (`config.toml`) and `AGENTS.md`.
+In VS Code, you can use Agent Tower's chat page for Claude Code, Codex, Antigravity and OpenCode conversations. See [Chat pages](chat.md) for the features all four share. Codex conversations need only the `codex` program, which you can install with or without the Codex extension. Agent Tower starts Codex as a server with `codex app-server` and runs your conversations through it. The server uses Codex's own configuration file (`config.toml`) and `AGENTS.md`.
 
 ![A Codex conversation in an editor tab: the last reply shows a bar chart of October spending by category. Below the chart, Agent Tower's plan bar lists the conversation's work plan. Work locally is also visible, and the message box displays the model and approval mode.](../images/shots/codex-conversation.png)
 
@@ -104,7 +104,7 @@ Agent Tower opens a new conversation page only after Codex returns `config.toml`
 
 ## On the conversation page
 
-A Codex conversation uses the chat page all three agents share. Agent Tower adds Codex's own controls to it.
+A Codex conversation uses the chat page all four agents share. Agent Tower adds Codex's own controls to it.
 
 ![The same Codex conversation in the Agent Tower Chat sidebar, with Codex's header row above the log.](../images/shots/codex-sidebar.png)
 
@@ -126,7 +126,11 @@ Use **Chat actions** to rename or archive the conversation, or its **Copy** subm
 
 On a sub-agent's page, click the back arrow, the sub-agent's dot or its name in the header to open the conversation that started it.
 
-Under each reply are **Copy** and **Bookmark**. They stay visible under the last reply. Under an earlier reply, they appear only while your pointer is over that reply. To continue from that point in a new tab, open **More** and choose **Branch in new chat**. The new conversation includes everything up to that reply.
+The line above a reply shows its time and how long after your message it came; on the last reply in a turn, it also shows the turn's context share, cost and model. A 3px gap separates the line from the text, and the text stays in place as the figures arrive.
+
+In **Focus view**, only the last reply in each turn shows this line. While the turn is arriving, the line appears above the latest reply in the log. Earlier replies in the turn, thinking rows and steps you open have no time line.
+
+**Copy** and **Bookmark** stay visible below the last reply. Under an earlier reply, they appear only while your pointer is over that reply. To continue from that point in a new tab, open **More** and choose **Branch in new chat**. The new conversation includes everything up to that reply.
 
 When your pointer is over one of your messages, a row of buttons appears under it: **Copy message**, **Edit message** on your latest message, and **Fork from here** and **Rewind to here** when no turn is running. In a narrow page, such as a narrow sidebar, **Fork from here** and **Rewind to here** show only their icons. Hover over an icon to see its name. While you edit a message, only **Cancel** and **Send** are shown. The row comes back when you send or cancel the edit.
 
@@ -565,7 +569,7 @@ The first time the Conversations sidebar lists a project, it imports that projec
 
 ## Settings
 
-These are Agent Tower's settings for Codex conversations; the ones all three agents share are in [Chat pages](chat.md#settings).
+These are Agent Tower's settings for Codex conversations; the ones all four agents share are in [Chat pages](chat.md#settings).
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -584,7 +588,7 @@ These are Agent Tower's settings for Codex conversations; the ones all three age
 
 ## Commands
 
-In the Command Palette, each title starts with `Agent Tower: `. Commands all three agents share are in [Chat pages](chat.md#commands).
+In the Command Palette, each title starts with `Agent Tower: `. Commands all four agents share are in [Chat pages](chat.md#commands).
 
 | Command | What it does |
 | --- | --- |

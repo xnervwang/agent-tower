@@ -22,7 +22,8 @@ const fs = require('fs');
 const path = require('path');
 
 const C = require('../../media/composer.js');
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const chatText = require('./page-text');
+const PAGE = chatText.script();
 const key = (o) => ({ key: 'z', keyCode: 90, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, isComposing: false, ...o });
 
 /* The text of the function `name` declared in the page, from its line to the next one at its depth. */
@@ -132,7 +133,7 @@ test('Ctrl+Z or Cmd+Z takes the last Pasted text card off before VS Code undoes 
 
 test('Undo and Redo run in the page with document.execCommand and are kept from VS Code, after a Pasted text card is taken off', () => {
   const keys = boxKeys();
-  assert.match(keys, /const history = C\.historyKey\(e, MAC_KEYS, AGENT === 'Codex'\);\n {4}if \(history\) \{ e\.preventDefault\(\); e\.stopPropagation\(\); document\.execCommand\(history\); return; \}/);
+  assert.match(keys, /const history = C\.historyKey\(e, MAC_KEYS, LOOK === 'codex'\);\n {4}if \(history\) \{ e\.preventDefault\(\); e\.stopPropagation\(\); document\.execCommand\(history\); return; \}/);
   assert.ok(keys.indexOf('C.undoPasteKey(e) && undoPaste()') < keys.indexOf('C.historyKey('), 'the card check comes before the history keys');
 });
 

@@ -1,0 +1,17 @@
+{
+  "id": "page-menu-reveal-quote",
+  "what": "The chat page's right-click menu: on a file link in a reply, Reveal in Explorer View shows the file picked in the Explorer with no error; on words selected in a reply, Quote Reply Text quotes them in the box of that page",
+  "steps": [
+    "shared-page"
+  ],
+  "looks": [
+    "pt06-link-menu",
+    "pt07-revealed"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.revealLink",
+    "agentTower.chat.quoteSelection"
+  ],
+  "views": []
+}

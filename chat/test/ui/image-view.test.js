@@ -21,10 +21,11 @@ const { imageBytes } = require('../../src/host/reply-images');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const settle = (ms = 60) => new Promise((r) => setTimeout(r, ms));
 /* Waits for `ok()` for up to two seconds, so that a loaded machine does not fail the check. */
 async function until(ok) {
@@ -63,7 +64,7 @@ test('the view has Download image, the zoom, the alt text and Previous and Next 
   assert.match(PAGE, /put\(imageView\.alt, img\.alt \|\| ''\);/);
   assert.match(PAGE, /put\(imageView\.count, list\.length > 1 \? `\$\{i \+ 1\} of \$\{list\.length\}` : ''\);/);
   assert.match(PAGE, /imageView\.prev\.hidden = list\.length < 2;/, 'a reply with one image has no paging');
-  assert.match(PAGE, /const list = md && AGENT === 'Codex' \? \[\.\.\.md\.querySelectorAll\('img'\)\]\.filter\(\(x\) => x\.getAttribute\('src'\) && !x\.hidden\) : \[\];/, 'the images of its reply that are drawn');
+  assert.match(PAGE, /const list = md && LOOK === 'codex' \? \[\.\.\.md\.querySelectorAll\('img'\)\]\.filter\(\(x\) => x\.getAttribute\('src'\) && !x\.hidden\) : \[\];/, 'the images of its reply that are drawn');
   assert.match(PAGE, /else if \(e\.key === 'ArrowLeft' \|\| e\.key === 'ArrowRight'\) \{ e\.preventDefault\(\); showImageAt\(imageView\.at \+ \(e\.key === 'ArrowLeft' \? -1 : 1\)\); \}/);
   assert.match(PAGE, /else if \(e\.key === '\+' \|\| e\.key === '=' \|\| e\.key === '-' \|\| e\.key === '0'\) \{ e\.preventDefault\(\); if \(CM && CM\.viewerZoomKey\(\)\) zoomImage\(e\.key === '0' \? 0 : e\.key === '-' \? -1 : 1\); \}/,
     'a Codex page has no zoom keys, as Codex\'s own (codex-messages.js), and the other pages\' view has no zoom');
@@ -73,15 +74,15 @@ test('the view has Download image, the zoom, the alt text and Previous and Next 
 });
 
 test('on every agent\'s page an image drawn smaller than its size opens larger, as in the Claude Code panel; on a Claude Code or OpenCode page it opens in a box on black', () => {
-  assert.match(PAGE, /if \(AGENT === 'Codex'\) box\.append\(stage, tools, prev, next, foot\);\n\s*else \{\n\s*card = el\('div', 'iv-card'\);/, 'Download, the alt text and the zoom only on a Codex page, which has its own view; on the other pages the view is the box');
+  assert.match(PAGE, /if \(LOOK === 'codex'\) box\.append\(stage, tools, prev, next, foot\);\n\s*else \{\n\s*card = el\('div', 'iv-card'\);/, 'Download, the alt text and the zoom only on a Codex page, which has its own view; on the other pages the view is the box');
   assert.match(PAGE, /function opensLarger\(img\) \{\n\s*return !!img\.getAttribute\('src'\) && P\.imageShrunk\(img\);\n\s*\}/, 'one at its own size stays on a Codex page too');
   assert.match(PAGE, /const shown = target\.closest\('\.md img'\);\n\s*if \(shown && !shown\.hidden && opensLarger\(shown\)\) \{/, 'a click opens only such an image');
   assert.match(PAGE, /if \(img\) img\.classList\.toggle\('zoomable', opensLarger\(img\)\);/, 'and only such an image has the zoom-in pointer');
   assert.equal(P.imageShrunk({ naturalWidth: 1382, naturalHeight: 832, clientWidth: 640, clientHeight: 385 }), true);
   assert.equal(P.imageShrunk({ naturalWidth: 300, naturalHeight: 200, clientWidth: 300, clientHeight: 200 }), false, 'one at its own size stays');
   const rule = (sel) => { const i = CSS.indexOf(`\n${sel} {`); assert.ok(i >= 0, sel); return CSS.slice(i, CSS.indexOf('}', i)); };
-  assert.match(rule('body:not([data-agent="Codex"]) #imageView'), /padding: 16px;\n\s*background: color-mix\(in srgb, black 78%, transparent\);/);
-  assert.match(rule('body:not([data-agent="Codex"]) .image-view-img'), /border: none;\n\s*border-radius: 4px;/);
+  assert.match(rule('body[data-look="panel"] #imageView'), /padding: 16px;\n\s*background: color-mix\(in srgb, black 78%, transparent\);/);
+  assert.match(rule('body[data-look="panel"] .image-view-img'), /border: none;\n\s*border-radius: 4px;/);
 });
 
 test('the view\'s controls use theme colours, the small radius and the page\'s spacing', () => {

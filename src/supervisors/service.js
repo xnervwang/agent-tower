@@ -245,7 +245,7 @@ function create(deps) {
     const how = c.why === 'handover' ? 'it was moved to you' : c.why === 'panel' ? 'the user chose you in the Supervisor panel'
       : c.why === 'takeover' ? 'the user agreed that you take it over' : c.why === 'opened' ? 'you opened it'
         : c.from ? 'its lead supervisor is no longer open or no longer manages it' : 'it had no lead supervisor';
-    const tools = keys.isOther(c.to);
+    const tools = keys.usesTools(c.to);
     notice(c.to, `${table.NOTICE_HEAD}, not a message from the user: you now lead ${who(c.key)}, as ${how}. `
       + `Before you go on with what the user asked, send it a message with ${tools ? 'supervise_relay' : 'steward-relay.py'}; Agent Tower starts that `
       + 'message with a line saying how you came to lead it.');
@@ -312,6 +312,8 @@ function create(deps) {
   });
   const noticer = notices.create({
     dir, now: deps.now, log: deps.log, sessions: () => sessions, actsFor: (k) => deps.actsFor(k),
+    /* How long the changes that wait for a batch wait (notice-batch.js); a unit test gives 0 to see each one at once. */
+    ...(Number.isFinite(deps.noticeBatchMs) ? { batchMs: deps.noticeBatchMs } : {}),
     limits: () => (deps.limits ? deps.limits() : []),
     /* The message counts from when it reached the conversation, where its agent counts it as typed by the user: a
        turn it started is not taken for one the user started by typing after it. One that another place relayed, or

@@ -21,8 +21,9 @@ const { rulesOf, of } = require('./css-rules');
 
 const ROOT = path.join(__dirname, '..', '..');
 const F = require(path.join(ROOT, 'media', 'claude-out-less.js'));
+const chatText = require('./page-text');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-out-less.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* A stand-in for an element: its class list, its words and the parts they are in, and the calls made on it. Its words
    set as one run replace its parts, as an element's do. */
@@ -193,15 +194,15 @@ test('Show less\'s arrow points up and is not read out on every page, its words 
   const rules = rulesOf(CSS);
   assert.deepEqual(of(rules, 'body[data-agent] .out-more.out-foot-less::after'), { content: "'\\eab7' / ''" },
     'the codicon arrow up, with no words for a screen reader, on any agent\'s page: a Codex page\'s count has the icon font\'s chevron down (chat.css)');
-  assert.deepEqual(of(rules, 'body.vscode-high-contrast[data-agent]:not([data-agent="Codex"]) .out-more.out-foot-less > .out-words'), { 'text-decoration': 'underline', 'text-underline-offset': '2px' },
+  assert.deepEqual(of(rules, 'body.vscode-high-contrast[data-agent][data-look="panel"] .out-more.out-foot-less > .out-words'), { 'text-decoration': 'underline', 'text-underline-offset': '2px' },
     'its words underlined, not the arrow: a flex item would take the underline of the button too');
-  assert.deepEqual(of(rules, 'body.vscode-high-contrast[data-agent]:not([data-agent="Codex"]) .tool-out .out-foot > .out-more.out-foot-less'), { 'text-decoration': 'none' },
+  assert.deepEqual(of(rules, 'body.vscode-high-contrast[data-agent][data-look="panel"] .tool-out .out-foot > .out-more.out-foot-less'), { 'text-decoration': 'none' },
     'not the button itself, which claude-out-fold.css underlines as a count on a Claude Code or OpenCode page');
   for (const r of rules) assert.match(r.selector, /\.out-more\.out-foot-less/, `${r.selector}: this Show less alone`);
   /* On a Claude Code or OpenCode page claude-out-fold.css draws the arrow as the new look's caret, by a rule that comes
      first in its cascade: it names the box, one class more than this one. */
   const FOLD = fs.readFileSync(path.join(ROOT, 'media', 'claude-out-fold.css'), 'utf8');
-  assert.ok(FOLD.includes('body:not([data-agent="Codex"]) .tool-out .out-more.out-foot-less::after'), 'claude-out-fold.css has that rule');
+  assert.ok(FOLD.includes('body[data-look="panel"] .tool-out .out-more.out-foot-less::after'), 'claude-out-fold.css has that rule');
   /* claude-out-tail.css draws the page's other Show less by its own class, which this one does not take. */
   assert.ok(!CSS.replace(/\/\*[\s\S]*?\*\//g, '').includes('.out-less'), 'no rule of the other Show less');
 });

@@ -12,9 +12,9 @@
  * sizes and inodes, the names in two folders, and what the pass goes by.
  *   files    config.toml; every file and folder of Codex's copies of the plugin (plugin-names.js cacheDir) and of the
  *            marketplace this extension stages (stageDir); the folder of the plugins' data folders, where another copy's
- *            comes or goes; in this copy's data folder the files the pass writes or goes by (config.json,
- *            client-time-zone.json, the token mode's marker, the record of the plan copies taken in, the folder of the
- *            machines' Python files) and whether this machine's Python file is there, with its size (each pass marks it
+ *            comes or goes; in this copy's data folder the files the pass writes or goes by (config.json, this
+ *            machine's file of the reader's time zone, the token mode's marker, the record of the plan copies taken in,
+ *            the folder of the machines' Python files) and whether this machine's Python file is there, with its size (each pass marks it
  *            as still in use, which changes its time); by name, the plan copies an uninstall left in Codex's home; and
  *            each editor's extensions folder with its .obsolete and extensions.json, which say whether an installed
  *            extension still keeps another copy of the plugin (plugin-strays.js)
@@ -47,7 +47,8 @@ const path = require('path');
 const names = require('../../../src/engines/codex/plugin-names');
 const pythons = require('../claude-workplan/pythons');
 const copies = require('../shared/installed-copies');
-const { writeAtomic } = require('../shared/files');
+const { writeAtomic } = require('../../../src/files');
+const hookSettings = require('../shared/hook-settings');
 
 const STORE_FILE = 'codex-work-plan-pass.json';
 const FORMAT = 1;
@@ -105,7 +106,7 @@ function facts({ home, stage, inputs = {}, source = {}, homeDir = os.homedir() }
       stage: stage ? walk(stage) : [],
       dataRoot: stat(names.dataRoot(home)),
       settings: stat(path.join(data, 'config.json')),
-      zone: stat(path.join(data, 'client-time-zone.json')),
+      zone: stat(hookSettings.zoneFile(data, machine)),
       unloaded: stat(path.join(data, plugin.UNLOADED_MARKER)),
       taken: stat(path.join(data, plans.TAKEN_FILE)),
       pythons: stat(path.join(data, pythons.DIR)),

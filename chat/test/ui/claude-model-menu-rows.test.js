@@ -21,9 +21,10 @@ const vm = require('node:vm');
 const MN = require('../../media/claude-model-name.js');
 const C = require('../../media/composer.js');
 const PT = require('../../media/claude-page-tip.js');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const LOOK = fs.readFileSync(path.join(MEDIA, 'claude-look.css'), 'utf8');
 
 const ARN = 'arn:aws:bedrock:us-east-1:111122223333:application-inference-profile/abcd1234';
@@ -106,7 +107,7 @@ class El {
 }
 const grab = (from, to) => { const at = PAGE.indexOf(from); assert.ok(at >= 0, `chat.js has ${from.trim()}`); return PAGE.slice(at, PAGE.indexOf(to, at + from.length)); };
 function menu(list, current, selection = 'claude/default') {
-  const ctx = { AGENT: 'Claude Code', C, MN, models: { list, selection }, modelSel: { dataset: { current } }, modelOpen: new Set(),
+  const ctx = { AGENT: 'Claude Code', LOOK: 'panel', C, MN, models: { list, selection }, modelSel: { dataset: { current } }, modelOpen: new Set(),
     el: (tag, cls, text) => { const e = new El(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; },
     icon: () => new El('i'), drawnCheck: () => { const e = new El('svg'); e.className = 'model-check'; return e; } };
   vm.createContext(ctx);
@@ -137,7 +138,7 @@ test('the page draws each row with its name, its line and the tooltip of a profi
 });
 
 test('the head of a model\'s line is in the menu\'s ink', () => {
-  assert.match(LOOK, /body:not\(\[data-agent="Codex"\]\) #modelMenu \.menu-desc > \[data-head\] \{\n\s*color: var\(--cc-menu-ink\);\n\}/);
+  assert.match(LOOK, /body\[data-look="panel"\] #modelMenu \.menu-desc > \[data-head\] \{\n\s*color: var\(--cc-menu-ink\);\n\}/);
 });
 
 /* A stand-in page for the tip module: a model button that holds the keys and names the lit row. */

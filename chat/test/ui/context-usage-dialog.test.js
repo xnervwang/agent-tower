@@ -21,9 +21,10 @@ const { Doc } = require('./home-dom.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'context-usage.css'), 'utf8');
 
 test("the chat page loads the dialog's script after the kit and before chat.js, and its styles", () => {
@@ -410,12 +411,12 @@ test('Show N more shows the rest, keeps the focus on its button and can show few
 /* ---------- the page ---------- */
 
 test('chat.js gives the ring one share and the panel\'s name, and opens the dialog from the ring, /context and the Claude Code part', () => {
-  assert.match(PAGE, /const pct = AGENT !== 'Codex' && CU \? CU\.ringShare\(h\) : typeof h\.contextPct === 'number'/, "a Codex ring keeps the share Codex gives (contextPct)");
+  assert.match(PAGE, /const pct = LOOK === 'panel' && CU \? CU\.ringShare\(h\) : typeof h\.contextPct === 'number'/, "a Codex ring keeps the share Codex gives (contextPct)");
   assert.match(PAGE, /el, icon, head: \(\) => head, ask: \(\) => ctxAsk,/);
   assert.doesNotMatch(PAGE, /keeper\(|accountHead|heldAccount/, 'the view keeps the account itself');
-  assert.match(PAGE, /ring\.setAttribute\('aria-label', AGENT !== 'Codex' && CU \? CU\.ringName\(pct, usageCompacts\(\)\) :/);
+  assert.match(PAGE, /ring\.setAttribute\('aria-label', LOOK === 'panel' && CU \? CU\.ringName\(pct, usageCompacts\(\)\) :/);
   assert.match(PAGE, /const usageCompacts = \(\) => AGENT === 'Claude Code' \|\| agentHas\('compact'\) \|\| caps\.compact === true;/);
-  assert.match(PAGE, /const usage = AGENT !== 'Codex' && CU \? CU\.create\(\{/, 'a Codex page keeps its own meter box');
+  assert.match(PAGE, /const usage = LOOK === 'panel' && CU \? CU\.create\(\{/, 'a Codex page keeps its own meter box');
   const click = /ring\.addEventListener\('click', \(e\) => \{([\s\S]*?)\n  \}\);/.exec(PAGE)[1];
   assert.match(click, /^\s*if \(CH && CH\.ringClick\(e\)\) return;/, 'a Codex ring compacts as Codex\'s meter does');
   assert.match(click, /if \(usage\) \{ openUsage\(e\.detail === 0 \|\| ring\.matches\(':focus-visible'\) \? ring : null\); return; \}/);
