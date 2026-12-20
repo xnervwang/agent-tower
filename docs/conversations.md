@@ -262,7 +262,7 @@ Look in `Recently closed` for conversations you closed in this window, either in
 
 `Recently closed` shows up to 10 conversations by default. Set `agentTower.sessions.recentlyClosed` to change the number, or set it to 0 to hide the section. The most recently closed conversation comes first, and each row shows `closed <age>`.
 
-Agent Tower records a conversation as closed when its chat tab or the sidebar showing it closes. `Recently closed` includes conversations in this window's list that you closed in any VS Code window on this machine. For example, if you close a conversation in a window on one Git worktree, it also appears in `Recently closed` in a window on another worktree of the same repository (see [What the list shows](#what-the-list-shows)).
+Agent Tower records a conversation as closed when its chat tab closes, or when the chat sidebar stops showing it: you close it there with **Close the Sidebar's Conversation**, open another conversation in its place, or remove the **Agent Tower Chat** view from the side bar. Hiding the side bar doesn't close the conversation in it. It stays open in this window with a solid blue stripe, as a tab behind another tab does. `Recently closed` includes conversations in this window's list that you closed in any VS Code window on this machine. For example, if you close a conversation in a window on one Git worktree, it also appears in `Recently closed` in a window on another worktree of the same repository (see [What the list shows](#what-the-list-shows)).
 
 This section leaves out a conversation while it's open in this window, while another VS Code window on this machine shows it, or while its agent still runs it in the background.
 
