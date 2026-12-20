@@ -10,7 +10,7 @@ Click **Agent Tower - Conversations** in the activity bar to open the sidebar. L
 
 ### The badge on the icon
 
-The number on the **Agent Tower - Conversations** icon tells you how many conversations in this [project](#what-the-list-shows) are waiting for you. These conversations have a red dot in the list, except when a conversation's [work plan](work-plan.md) has a question for you and a turn is still running. In that case, the row keeps its green dot. Hover over the icon to see the count in words, such as `3 conversations need you`.
+The number on the **Agent Tower - Conversations** icon tells you how many conversations in this [project](#what-the-list-shows) are waiting for you. These conversations have a red dot in the list, but a row keeps its green dot if its [work plan](work-plan.md) has a question for you and a turn is still running. Hover over the icon to see the count in words, such as `3 conversations need you`.
 
 The badge includes conversations from agents you've hidden with the agent filter. [Temporary conversations](temporary-conversations.md) don't count. With `agentTower.sessions.hideBackground` on, background runs, sub-agents and empty conversations don't count either.
 
@@ -67,7 +67,7 @@ Click the hourglass to the right of the New bar to make your next conversation [
 
 Hover over the logo to see `New conversations start in <Agent>. Click to choose another agent`. Clicking the logo shows the agents you can choose from, limited to those that can start conversations, in the order Claude Code, Codex, OpenCode. A tick marks the current agent.
 
-Your choice applies in every VS Code window, including windows already open, and stays selected after a reload. Until you choose, the **New** bar uses `agentTower.chat.engine`. If you set it to `claude`, `codex` or `opencode`, the bar switches to that agent. Switching back to `auto` leaves the bar as it is. When you start a conversation without naming an agent, you use the agent shown on the **New** bar. This includes **New Conversation**. See [Start a conversation](chat.md#start-a-conversation) in the Chat pages chapter.
+Your choice applies in every VS Code window, including windows already open, and stays selected after a reload. Until you choose, the **New** bar uses `agentTower.chat.engine`. If you set it to `claude`, `codex` or `opencode`, the bar shows that agent; setting it back to `auto` leaves the current selection unchanged. When you use **New Conversation** or otherwise start a conversation without naming an agent, you use the agent shown on the **New** bar. See [Start a conversation](chat.md#start-a-conversation) in the Chat pages chapter.
 
 At first, **New in tab** uses your theme's primary button colour. Once you use the split button, the half you used last has the primary colour and the other has the secondary colour.
 
@@ -187,7 +187,7 @@ Ctrl+click (Cmd+click on macOS) and Shift+click select rows instead of opening t
 | Open only in Agent Tower's background process, in a window where `agentTower.chat.runInBackground` is off | The background process lets go of it, and it opens in this window. If that process can't let go yet, because a turn runs there, the conversation waits there for your answer, or work it started runs on there in the background, the tab shows the conversation's history with the reason and opens it once the process lets go. While a turn runs there, that tab answers its requests, stops it, queues a message for after it and, for a Claude Code conversation, moves a running command to the background |
 | Not open | It opens in this window. A Claude Code or OpenCode conversation on Agent Tower's chat pages opens where `agentTower.chat.preferredLocation` says, an editor tab by default. Any other conversation opens where you had it when you last closed it here, otherwise where its agent opens conversations first |
 
-If a conversation belongs to another worktree of the same Git repository, you can open its row, pick it in [**Find Conversation by Title or ID...**](#jump-to-a-conversation-by-title-or-id), or reach it with [**Next Conversation** or **Previous Conversation**](#move-to-the-next-or-previous-conversation). If that worktree's window is open and lists the conversation, it opens there and your status bar shows `Opened in <project>`. Otherwise it opens in your current window.
+If a conversation belongs to another worktree of the same Git repository, you can open it using its row, [**Find Conversation by Title or ID...**](#jump-to-a-conversation-by-title-or-id), or [**Next Conversation** or **Previous Conversation**](#move-to-the-next-or-previous-conversation). If that worktree's window is open and lists the conversation, it opens there and your status bar shows `Opened in <project>`. Otherwise it opens in your current window.
 
 If the row's agent can't open it, you'll see `<Agent> cannot open conversations from this list.` When opening fails, the message is `"<title>" could not be opened: <reason>`.
 
@@ -206,7 +206,7 @@ Point at the funnel to see `Filter by status`, or `Filter by status, <n> selecte
 | Choice | Keeps |
 | --- | --- |
 | `Active` | Conversations in `Needs input` or `Working`, conversations with a reply you haven't read, and the conversation in front |
-| `Needs input` (under `Status`) | Conversations with a red dot or with both a running turn and a plan question for you |
+| `Needs input` (under `Status`) | Conversations with a red dot, or conversations with a running turn and a plan question for you |
 | `Working` (under `Status`) | Conversations with a turn or background work in progress that aren't waiting for you: a green dot or green ring |
 | `Completed` (under `Status`) | Conversations in neither of the other two statuses |
 | `Open` (under `Tabs`) | Conversations open in this window |
@@ -283,7 +283,7 @@ You see one block in `Account & usage` for each agent that reports account and u
 
 ![The Account & usage section of the Conversations sidebar, with the account details of Claude Code, Codex and OpenCode](../images/shots/account-usage.png)
 
-Each block starts with the agent's logo and name and up to three links. Next come labels and their values, then up to four usage bars. Each bar shows its percentage and turns orange at 80%, except Claude Code's bars, which turn amber at the warning level Claude Code reports and red at the limit, and stay in view under the folded section header once they turn.
+Each block starts with the agent's logo and name and up to three links. Next come labels and their values, then up to four usage bars. Each bar shows its percentage. Bars turn orange at 80%, except for Claude Code's bars. Those turn amber at the warning level Claude Code reports and red at the limit. Once they turn amber or red, they stay visible under the folded section header.
 
 A bar shows the time until its reset as a duration, such as `resets 45m` or `resets 2h 15m`. For a reset a day or more away, you see a date and time, such as `resets 03/14 09:00`. A reset time that has passed says `resets now`.
 

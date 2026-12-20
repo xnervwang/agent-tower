@@ -2,7 +2,7 @@
 
 In VS Code, you can use Agent Tower's chat page for Claude Code, Codex and OpenCode conversations. See [Chat pages](chat.md) for the features all three share. Codex conversations need only the `codex` program, which you can install with or without the Codex extension. Agent Tower starts Codex as a server with `codex app-server` and runs your conversations through it. The server uses Codex's own configuration file (`config.toml`) and `AGENTS.md`.
 
-![A Codex conversation in an editor tab: the last reply shows a bar chart of October spending by category. Below the chart, Agent Tower's plan bar shows the conversation's work plan. You can also see Work locally and the message box, which shows the model and approval mode.](../images/shots/codex-conversation.png)
+![A Codex conversation in an editor tab: the last reply shows a bar chart of October spending by category. Below the chart are Agent Tower's plan bar with the conversation's work plan, Work locally, and the message box with the model and approval mode.](../images/shots/codex-conversation.png)
 
 Open an existing Codex conversation from the [Conversations sidebar](conversations.md). To start a new one, run **New Codex Conversation in a Tab** from the Command Palette, or use one of the [other ways to start](#start-a-codex-conversation). If you've used the Codex extension, see [what changes](#coming-from-the-codex-extension).
 
@@ -94,7 +94,7 @@ Run **New Codex Conversation in a Tab** to start in a chat tab. For a new conver
 
 With `agentTower.chat.commentCodeLens` set to its default, `codex`, select **Implement with Codex** above a TODO comment to start a Codex conversation in **Agent Tower Chat** in the sidebar. See [Start a conversation](chat.md#start-a-conversation) for when the link appears and what it asks Codex to do.
 
-Run **Open Codex** to start a conversation. It opens in a chat tab unless `agentTower.chat.tabBarButton` is `sidebar`, in which case it opens in the sidebar. **New Conversation** starts a Codex conversation when the **New** bar in the **Conversations** sidebar shows Codex. See [Start a conversation](chat.md#start-a-conversation).
+Run **Open Codex** to start a conversation. It opens in a chat tab unless `agentTower.chat.tabBarButton` is `sidebar`, in which case it opens in the sidebar. **New Conversation** starts a Codex conversation when the **New** bar in the **Conversations** sidebar shows Codex (see [Start a conversation](chat.md#start-a-conversation)).
 
 ### The first message of a new conversation
 
@@ -116,7 +116,7 @@ Codex lets one program at a time continue a conversation. If the conversation is
 
 In a chat tab, you see the shared header described in [Chat pages](chat.md#finding-your-way-in-a-conversation), with **Chat actions** and **Settings** before **Bookmarks**. Click the title button (`Untitled` until the conversation has a title) to rename the conversation: a box with the whole title selected takes its place. Press Enter or click outside the box to save the new title, or press Esc to keep the old one. To open another Codex conversation, use the **Conversations** sidebar, which also shows the ones running a turn.
 
-In the Agent Tower Chat view in the sidebar, the Codex header sits above the log and has four buttons: **Chat actions**, **Recent chats**, **Settings** and **New chat**. Click the title to open **Recent chats**, or choose **New chat** to start another Codex conversation. When you go back to a conversation there, its log opens where you left it, or at the latest message if you were reading the end. **Recent chats** leaves out the Codex conversations that Agent Tower has [archived](archive-and-delete.md), but its search also finds them and marks them **Archived**. The **Recent chats** icon spins while any Codex conversation is running a turn. A new conversation gets its sidebar header with its first message. A title too long for the header ends in `…`.
+In the Agent Tower Chat view in the sidebar, the Codex header sits above the log and has four buttons: **Chat actions**, **Recent chats**, **Settings** and **New chat**. Click the title to open **Recent chats**, or choose **New chat** to start another Codex conversation. When you go back to a conversation there, its log opens where you left it, or at the latest message if you were reading the end. **Recent chats** leaves out the Codex conversations that Agent Tower has [archived](archive-and-delete.md), but its search also finds them and marks them **Archived**. The **Recent chats** icon spins while any Codex conversation is running a turn. A new conversation gets its sidebar header with its first message, and a title too long for the header ends in `…`.
 
 ![The Settings menu in a Codex conversation's header: the signed-in email, Personal account, Codex settings, Keyboard shortcuts and Log out.](../images/shots/codex-header-menus.png)
 
@@ -142,7 +142,7 @@ The empty message box shows the same placeholder text as Codex's own page. When 
 
 With `agentTower.chat.codex.followUpQueueMode` at its default, `queue`, a message you send during a turn waits in Codex's queue. It appears at the end of the conversation with the label `Queued`. Hover over the queued message to see its buttons. **Delete queued message** removes it from the queue and leaves the message box as it is. As in the Codex extension, **Edit message** removes the message from the queue and adds its words and images after anything already in the message box. The edited message goes to Codex only when you send it again. **Submit without interrupting the model** sends the queued message into the turn in progress. The queued message's **...** menu has **Turn off queueing**.
 
-Before a new Codex conversation has a message of its own, pressing Up in its empty message box brings back the messages you sent in any Codex conversation, the latest first, as Codex's own new chat page does. A message you send again moves to the latest place; messages from a wake-up, a supervisor or another conversation are not included. A message sent in another VS Code window shows up within a minute, or as soon as that window closes. Once it has messages, Up brings back its own.
+Before a new Codex conversation has a message of its own, pressing Up in its empty message box brings back the messages you sent in any Codex conversation, the latest first, as Codex's own new chat page does. A message you send again becomes the latest; messages from a wake-up, a supervisor or another conversation are not included. A message sent in another VS Code window shows up within a minute, or as soon as that window closes. Once it has messages, Up brings back its own.
 
 The plan switch appears under the message box while [plan mode](#plan-mode) is on. If you have more than one [channel](#channels), you can see the conversation's channel in the message box and switch channels between turns.
 
@@ -262,7 +262,7 @@ To allow one retry, type `/approve` and choose an action from the ten latest den
 
 If automatic review denies too many requests in one turn, Codex ends the turn. The log shows `Turn ended by Auto-review` and `This turn reached the limit for denied requests. Add more context or ask Codex to continue without the blocked action.`
 
-In **Ask for approval**, the chat page asks `Want fewer approval prompts?` after your third manual approval in a conversation. After you answer it, the count starts again, and the question comes back after three more. As in Codex's own panel, only the approvals you give while the conversation uses Codex's default workspace sandbox count. Approvals don't count while the conversation runs read-only, such as while [the Windows sandbox](#the-windows-sandbox) is not set up, or uses Codex's granular approval policy. Choose **Approve for me** to switch that conversation to automatic review, or **Keep manual approvals** to stop the question for good in every conversation, which also removes the card from the other conversations that show it. Until you choose, the card takes the message box's place. If the conversation moves to another `codex app-server` before you choose, the card goes away and the count starts again. When the card appears, the focus moves to **Approve for me**, so Enter chooses it. If you're typing in another field, such as the Find bar, focus stays there. The [rail](chat.md#moving-between-messages-and-conversations) on the right edge of the page sits above the card, just as it does above a waiting permission request. If the window is too short for the rail to fit above the card, the rail is hidden.
+In **Ask for approval**, the chat page asks `Want fewer approval prompts?` after your third manual approval in a conversation. After you answer it, the count starts again, and the question comes back after three more. As in Codex's own panel, only the approvals you give while the conversation uses Codex's default workspace sandbox count. Approvals don't count while the conversation runs read-only, such as while [the Windows sandbox](#the-windows-sandbox) is not set up, or uses Codex's granular approval policy. Choose **Approve for me** to switch that conversation to automatic review, or **Keep manual approvals** to stop the question for good in every conversation, which also removes the card from the other conversations that show it. Until you choose, the card takes the message box's place. If the conversation moves to another `codex app-server` before you choose, the card goes away and the count starts again. When the card appears, the focus moves to **Approve for me**, so Enter chooses it. As with a permission request, a field you are typing in keeps the focus. The [rail](chat.md#moving-between-messages-and-conversations) on the right edge of the page sits above the card, just as it does above a waiting permission request. If the window is too short for the rail to fit above the card, the rail is hidden.
 
 ### The Windows sandbox
 
@@ -323,7 +323,7 @@ Choose **Turn plan mode on** or **Turn plan mode off** in the `/` menu.
 
 You can find the proposed plan in the turn, in a row labelled `Codex’s plan` with the plan's title. Click the title to read the plan in its own tab.
 
-While `Implement this plan?` waits, it takes the place of the message box, as on Codex's own page, and the message box comes back with your text once you answer or dismiss it. Press 1 to have Codex implement the plan, or type what you want instead. Pressing 1 also closes the plan's tab.
+As on Codex's own page, the `Implement this plan?` prompt replaces the message box while it waits for your answer. When you answer or dismiss the prompt, the message box returns with your text. Press 1 to have Codex implement the plan and close the plan's tab, or type what you want instead.
 
 ### Goals
 
@@ -361,7 +361,7 @@ In a git repository or a project folder, type `/review` and choose **Review unco
 
 ![The /review menu: Review uncommitted changes, and the branch main under Review against a base branch.](../images/shots/codex-review.png)
 
-Leave `agentTower.chat.codex.reviewDelivery` at its default, `inline`, to have Codex review your changes in the current conversation. If a turn is running there, the review starts in a new conversation. With `detached`, `/review` always starts a new conversation in its own tab, and the conversation you typed it in shows nothing about the review. Whenever the review starts in a new conversation, it uses the model and effort of the conversation where you typed `/review`. To read the findings, look for the `Code review` row in the log of the conversation where the review runs.
+Leave `agentTower.chat.codex.reviewDelivery` at its default, `inline`, to have Codex review your changes in the current conversation. If a turn is running there, the review starts in a new conversation. With `detached`, `/review` always starts a new conversation in its own tab, and the conversation you typed it in shows nothing about the review. In either case, the review uses the model and effort you were using when you typed `/review`. To read the findings, look for the `Code review` row in the log of the conversation where the review runs.
 
 ## Skills, plugins and AGENTS.md
 
@@ -403,11 +403,11 @@ Under the list, `Effort (<level>)` shows your current effort alongside one click
 
 When you choose `Ultra` or `Persistent` for a model other than `Default`, `Consumes usage limits faster` appears under the efforts for 2 seconds. While Codex offers a model with the `Persistent` effort, `/persistent` moves the conversation to such a model, on that effort.
 
-The model and effort you choose stay with that conversation. When you choose a different model from the list, Agent Tower saves the model and its effort in `config.toml` for later conversations, just as the Codex extension does. If you choose only an effort on a new conversation's page, Agent Tower writes that effort to `config.toml`. Your choices go into the profile named by `profile` if you set it in `config.toml`. The `Persistent` effort is not saved.
+The model and effort you choose stay with that conversation. When you choose a different model from the list, Agent Tower saves the model and its effort in `config.toml` for later conversations, just as the Codex extension does; choosing only an effort on a new conversation's page saves just that effort there. Your choices go into the profile named by `profile` if you set it in `config.toml`. The `Persistent` effort is not saved.
 
 A new conversation uses `agentTower.chat.model` if it names a Codex model (`codex/<model>`). Otherwise, it uses the `model` in `config.toml`, or Codex's default model if the file names none. If you sign in with ChatGPT and use Codex's built-in `openai` provider, Agent Tower checks the model from `config.toml` against Codex's model list. If the model is missing, Agent Tower uses Codex's default model and that model's default effort.
 
-If you use an API key or set your own provider in `config.toml` (such as Amazon Bedrock, a gateway, or a model on your machine), the model from `config.toml` stays. When you use a model outside Codex's list, it runs at the effort set by `model_reasoning_effort` in `config.toml`. Without that setting, the model uses the usual effort of Codex's default model, or `Medium` if Codex has no default model. The model button shows the effort after the model name, and Agent Tower sends that effort with each turn.
+If you use an API key or set your own provider in `config.toml` (such as Amazon Bedrock, a gateway, or a model on your machine), the model from `config.toml` stays. When you use a model outside Codex's list, it runs at the effort set by `model_reasoning_effort` in `config.toml`. Without that setting, the effort is the usual one for Codex's default model, or `Medium` if there is none. The model button shows the effort after the model name, and Agent Tower sends that effort with each turn.
 
 ### Speed
 
@@ -444,7 +444,7 @@ Only one Codex Settings tab can be open, and it shows one channel's settings, st
 
 | Section | What you do there |
 | --- | --- |
-| **General** | Adjust the Agent Tower settings that match those in Codex's **General** section: `Review delivery` (`agentTower.chat.codex.reviewDelivery`), `Show context usage` (`agentTower.chat.codex.contextMeter`), `Send message` (`agentTower.chat.codex.composerEnterBehavior`) and `Follow-up behavior` (`agentTower.chat.codex.followUpQueueMode`). These are in VS Code's Settings too ([Settings](#settings), [Chat pages](chat.md#settings)). `Show context usage` applies only to Codex pages. Until you set it, the ring is off unless you have set `agentTower.chat.contextMeter`. The **Speed** you pick here goes into Codex's configuration. **App language** has one choice, `Auto detect` |
+| **General** | Adjust the Agent Tower settings that match those in Codex's **General** section: `Review delivery` (`agentTower.chat.codex.reviewDelivery`), `Show context usage` (`agentTower.chat.codex.contextMeter`), `Send message` (`agentTower.chat.codex.composerEnterBehavior`) and `Follow-up behavior` (`agentTower.chat.codex.followUpQueueMode`). These are in VS Code's Settings too ([Settings](#settings), [Chat pages](chat.md#settings)). `Show context usage` applies only to Codex pages. Left unset, it follows `agentTower.chat.contextMeter`; with neither set, the ring is off. The **Speed** you pick here goes into Codex's configuration. **App language** has one choice, `Auto detect` |
 | **Configuration** | Read `config.toml` and the warnings Codex gives about it, each in a box of its own; **Open config.toml** opens the file in the editor. The command **Open Codex config.toml** does the same, and creates the file empty when it does not exist |
 | **Personalization** | Edit Codex's instructions, the text of `AGENTS.md`, and save them with **Save** or Ctrl+S. When this Codex has the memories feature, also turn memories on or off (**Enable Codex memories**, **Allow memories from tool-assisted chats**) or delete them (**Delete Codex memories**, which asks first) |
 | [**Usage & billing**](#usage--billing) | See your plan's limits and spend a usage reset, with a ChatGPT sign-in or a model provider that reports its own usage |
@@ -470,7 +470,7 @@ Select **Log out** to end a ChatGPT or API key session.
 
 ## The work plan in Codex
 
-To use the [work plan](work-plan.md) in Codex, you need a plugin that Agent Tower installs in `CODEX_HOME` as `agent-work-plan@agent-tower`. Agent Tower trusts the plugin's hooks only after you agree: see [Trust the work plan hooks](#trust-the-work-plan-hooks).
+The [work plan](work-plan.md) needs a plugin, which Agent Tower installs in `CODEX_HOME` as `agent-work-plan@agent-tower`. Agent Tower trusts the plugin's hooks only after you agree: see [Trust the work plan hooks](#trust-the-work-plan-hooks).
 
 If the plugin is missing or its hooks are not trusted, use the warning row above the plan in the Work plan view to install the plugin or run **Trust the Work Plan Hooks in Codex**. It shows you the hooks first. If Codex lists none of the plugin's hooks, for example because Codex's plugins feature is off (`features.plugins = false` in `config.toml`), the command says there is nothing to trust. Run **Stop Loading the Work Plan Plugin in Codex** to disable the plugin without uninstalling it.
 
@@ -529,9 +529,9 @@ See [Coming from another extension](migrate.md) for what Agent Tower copies from
 
 Type `/feedback` to open Codex's **Share feedback** dialog. After you choose **Submit**, a VS Code dialog asks `Send this feedback to OpenAI?` Agent Tower sends the report only when you choose **Send to OpenAI**.
 
-When you use a model outside Codex's list, the model button shows its name and effort, for example `openai.gpt-oss-120b-1:0 Light`. Codex's own page shows `Custom` for that model. When a model name is too long to fit on the button, you can hover over the shortened name to see it in full.
+When you use a model outside Codex's list, the model button shows its name and effort, for example `openai.gpt-oss-120b-1:0 Light`. Codex's own page shows `Custom` for that model. Hover over a shortened model name on the button to see it in full.
 
-A file you drop on the page or paste into the message box goes with your message as a square in the message box, like a file added with **+** > **Files and folders**. The Codex extension takes only images by dropping or pasting. Agent Tower keeps a copy of the file in the conversation's own folder under `CODEX_HOME` and sends Codex its path. If a file is already in the message box, adding it again won't create a second copy, even if you use **+**.
+You can attach a file to your message by dropping it on the page or pasting it into the message box. It appears there as a square, like a file you add with **+** > **Files and folders**. In the Codex extension, only images can be dropped or pasted. Agent Tower keeps a copy of the file in the conversation's own folder under `CODEX_HOME` and sends Codex its path. If a file is already in the message box, adding it again won't create a second copy, even if you use **+**.
 
 Agent Tower has no dictation and no choice of interface language. Codex sessions do not appear in VS Code's Chat view.
 
@@ -561,7 +561,7 @@ These are Agent Tower's settings for Codex conversations; the ones all three age
 | `agentTower.chat.codex.contextWindow` | `{}` | A context window for each model you list, which Codex uses instead of its default: [Context window](#context-window) |
 | `agentTower.chat.codex.skillsListBudget` | `0` | How many tokens Codex may spend on its list of skills each turn, up to 10,000, written into config.toml: [Skills, plugins and AGENTS.md](#skills-plugins-and-agentsmd) |
 | `agentTower.chat.codex.disabledSkills` | `[]` | Skills Codex leaves out of its list and does not run, written into config.toml: [Skills, plugins and AGENTS.md](#skills-plugins-and-agentsmd) |
-| `agentTower.chat.codex.contextMeter` | `false` | Turns the context ring on or off on Codex pages. You can change this setting with **Show context usage** in [Codex Settings](#codex-settings). If you leave this setting unset, Codex pages follow `agentTower.chat.contextMeter` when you have set that, and show no ring otherwise. |
+| `agentTower.chat.codex.contextMeter` | `false` | Turns the context ring on or off on Codex pages. You can change this setting with **Show context usage** in [Codex Settings](#codex-settings). Left unset, Codex pages follow `agentTower.chat.contextMeter`; with neither set, they show no ring. |
 | `agentTower.chat.codex.followUpQueueMode` | `queue` | What a message you send while a turn runs does: it waits in Codex's queue until the turn ends (`queue`), or joins the turn (`steer`; `interrupt` is read as `steer`, as Codex's own page reads it). Ctrl+Enter (Cmd+Enter on macOS), or Ctrl+Shift+Enter while Ctrl+Enter sends, steers that message when you queue, or queues it when you steer. A message still queued when the window reloads is sent when the conversation opens again, as Codex's own page sends it, unless you stopped the turn before the window reloaded. In that case, the queue stays paused until you choose **Resume** |
 | `agentTower.chat.codex.composerEnterBehavior` | `enter` | What Enter does in the message box: `enter`, Enter sends and Shift+Enter starts a new line; `cmdIfMultiline`, Enter sends a message of one line, and once it has more lines Ctrl+Enter (Cmd+Enter on macOS) sends; `cmdAlways`, Ctrl+Enter sends. Until you set it, Codex conversations follow `agentTower.chat.useCtrlEnterToSend` |
 | `agentTower.chat.codex.conversationDetailMode` | `STEPS_COMMANDS` | How much of each turn the log shows: [How much of each turn the log shows](#how-much-of-each-turn-the-log-shows) |
@@ -577,7 +577,7 @@ In the Command Palette, each title starts with `Agent Tower: `. Commands all thr
 | Command | What it does |
 | --- | --- |
 | **New Codex Conversation in a Tab**, **New Chat in ChatGPT Sidebar**, **Open Codex**, **Open Codex Sidebar** (also **Agent Tower: Open Codex Sidebar**, the button with Codex's logo in an editor's title bar while `agentTower.chat.tabBarButton` is `sidebar`) | Start a Codex conversation in a tab or in the sidebar, or show the sidebar's Codex conversation: [Start a Codex conversation](#start-a-codex-conversation) |
-| **Implement with Codex** (the link above a TODO comment, while `agentTower.chat.commentCodeLens` is `codex`) | Starts a Codex conversation in the sidebar that implements the comment and removes it: [Start a conversation](chat.md#start-a-conversation) |
+| **Implement with Codex** (the link above a TODO comment, while `agentTower.chat.commentCodeLens` is `codex`) | Starts a Codex conversation in the sidebar that implements the comment and removes it (see [Start a conversation](chat.md#start-a-conversation)) |
 | **Add File to Codex Chat** (a file tab's right-click menu, while the chat page you used last is a Codex conversation's) | Adds the whole file to that chat page's message box, as Codex's own command of that name does; the page shows it as a card |
 | **Add to Codex Chat** (the editor's right-click menu, while the chat page you used last is a Codex conversation's) | Adds the lines you selected, or the line the cursor is on, to that chat page's message box, as Codex's own command of that name does; the page shows them as a card |
 | **Set Goal...**, **Pause Goal**, **Resume Goal**, **Clear Goal** | Give a conversation a goal, or pause, resume or remove it: [Goals](#goals) |
@@ -587,7 +587,7 @@ In the Command Palette, each title starts with `Agent Tower: `. Commands all thr
 | **Codex Settings**, **Open Codex config.toml** | Open the Codex Settings tab, or Codex's `config.toml` in the editor: [Codex Settings](#codex-settings) |
 | **Cycle Codex Speed** | Switches Codex to its next speed, with a ChatGPT or Amazon Bedrock sign-in: [Speed](#speed) |
 | **Open Codex Command Menu** | Opens VS Code's **Show All Commands**, as Codex's command of that name does. Shown while a Codex program is found |
-| **Open a New Codex Session in Terminal** (also **Open new Codex session in Terminal** in a conversation's `/` menu, and `/terminal`) | Starts a new `codex` session in a terminal named `Codex`. From a conversation it opens at the bottom of the window, in the conversation's folder and with its channel; from the Command Palette it opens beside the editor, with the channel you pick when there are several. It is a session of its own, not this conversation. A `codex` whose help lists `--no-daemon` gets it, so the session does not use or start Codex's shared background server. The terminal closes when `codex` exits with code 0 |
+| **Open a New Codex Session in Terminal** (also **Open new Codex session in Terminal** in a conversation's `/` menu, and `/terminal`) | Starts a new `codex` session in a terminal named `Codex`. If you run the command from a conversation, the terminal opens at the bottom of the window and uses the conversation's folder and channel. From the Command Palette, the terminal opens beside the editor. You pick the channel if there are several. The terminal runs a session of its own, not this conversation. If `codex --help` lists `--no-daemon`, Agent Tower passes it, so the session neither uses nor starts Codex's shared background server. The terminal closes when `codex` exits with code 0 |
 | **Show MCP Servers** | When the chat tab in front is a Codex conversation, shows Codex's MCP servers and the state of each server. Lists servers from `config.toml` first, then servers from plugins. Both lists are sorted by name |
 
 ## Limits
