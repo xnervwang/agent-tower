@@ -16,11 +16,12 @@ const path = require('path');
 const vm = require('../../src/ui/view-model.js');
 const CT = require('../../media/codex-timeline.js');
 const { el, icon, findIn, findAll, fire, fakeDocument } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CHAT_CSS = chatText.style();
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.css'), 'utf8');
 
 const codex = () => vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });

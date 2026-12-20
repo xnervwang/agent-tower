@@ -17,10 +17,11 @@ const vm = require('vm');
 const G = require('../../media/page-ground.js');
 const pageFiles = require('../../src/ui/page-files');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SOURCE = fs.readFileSync(path.join(ROOT, 'media', 'page-ground.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CSS = chatText.style();
 const RULES = rulesOf(CSS);
 
 /* Each theme as [what it is, the editor's background, the side bar's, the body's theme kind, the ground the panel

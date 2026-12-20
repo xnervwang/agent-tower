@@ -20,8 +20,9 @@ const path = require('path');
 const vm = require('../../src/ui/view-model.js');
 const P = require('../../media/chat.js');
 const { historyFor } = require('../../src/host/history.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const SCHEMA = { type: 'object', properties: { date_format: { type: 'string', title: 'Date format', description: 'Which date format should the report use?',
   oneOf: [{ const: 'ISO 8601', title: 'ISO 8601', description: 'Dates like 2024-03-09' }, { const: 'US', title: 'US', description: 'Dates like 03/09/2024' }] } } };
 const MESSAGE = 'Which date format should the report use?';

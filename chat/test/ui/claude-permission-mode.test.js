@@ -19,11 +19,12 @@ const path = require('path');
 const { EventEmitter } = require('events');
 const { PassThrough } = require('stream');
 const PM = require('../../media/claude-permission-mode.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-permission-mode.css'), 'utf8');
-const EXTRAS_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8') + fs.readFileSync(path.join(ROOT, 'media', 'claude-extras.css'), 'utf8');
+const EXTRAS_CSS = chatText.style() + fs.readFileSync(path.join(ROOT, 'media', 'claude-extras.css'), 'utf8');
 const { createEngine } = require(path.join(ROOT, '..', 'src', 'engines', 'claude', 'index.js'));
 
 /* ---------- the page's line ---------- */

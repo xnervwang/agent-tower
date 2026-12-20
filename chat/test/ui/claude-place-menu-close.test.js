@@ -16,8 +16,9 @@ const fs = require('fs');
 const path = require('path');
 const RC = require('../../media/claude-request-card.js');
 const { fakeEl, fire } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const PLACES = ['localSettings', 'userSettings', 'projectSettings', 'session'];
 
 /* Something listeners are added to and removed from, as a document or a window is. */

@@ -21,6 +21,7 @@ const CH = require('../../media/codex-chrome.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
@@ -282,7 +283,7 @@ test("the approval mode's button is drawn as Codex's permissions button with no 
   const narrow = CSS.slice(CSS.indexOf('\n@container tools (max-width: 440px) {\n'), CSS.indexOf('\n}\n', CSS.indexOf('\n@container tools (max-width: 440px) {\n')));
   assert.match(narrow, /\n\s+body\.cx-chrome #tools \.cx-mode \.cx-mode-words \{\n\s*display: none;/, 'its icon alone in a row no wider than 440px (codex-panel-apprw.test.js)');
   assert.doesNotMatch(CSS.replace(narrow, ''), /#tools \.cx-mode \.cx-mode-words \{\n\s*display: none;/, 'its name in a wider row, but where it gives it up whole (codex-panel-idewidth.test.js)');
-  assert.doesNotMatch(read('media', 'chat.css'), /#tools \.mode-pick select \{\n\s*max-width: 0;/, 'as the other pages keep the mode\'s words');
+  assert.doesNotMatch(chatText.style(), /#tools \.mode-pick select \{\n\s*max-width: 0;/, 'as the other pages keep the mode\'s words');
   assert.doesNotMatch(CSS, /#tools #ring\.empty \{/, 'the ring shows before there is a context use, as on the other pages');
 });
 

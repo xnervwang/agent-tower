@@ -16,8 +16,9 @@ const path = require('path');
 const P = require('../../media/chat.js');
 const FV = require('../../media/focus-view.js');
 const { fakeEl, fakeDocument } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 const LONG = Array.from({ length: 4 }, (_, i) => `Paragraph ${i + 1}. ${'The upload client retries once with no wait between the tries. '.repeat(6)}`).join('\n\n');
 /* A turn with a long reply between two runs of calls, and a short last line. */

@@ -17,9 +17,10 @@ const path = require('path');
 const vm = require('../../src/ui/view-model.js');
 const { toolCallOf } = require('../../../src/engines/codex/mapper.js');
 const { el, findAll } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* The page's folders (the conversation's folder and its real path, as chat-panel.js gives them in data-cwd), the
    paths it writes relative to them, and the rows of a change as the page draws them. */

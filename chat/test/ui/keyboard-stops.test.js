@@ -15,9 +15,10 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const PM = require('../../media/claude-permission-mode.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const EXTRAS = fs.readFileSync(path.join(ROOT, 'media', 'claude-extras.js'), 'utf8');
 
 /* The text of the page's function `name`, from its line to the line that closes it at the same indent. */

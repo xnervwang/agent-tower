@@ -16,9 +16,10 @@ const path = require('path');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('../ui/fake-vscode');
 const { createFakeConversation } = require('../ui/fake-conversation');
+const chatText = require('../ui/page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 async function until(ok, what) {

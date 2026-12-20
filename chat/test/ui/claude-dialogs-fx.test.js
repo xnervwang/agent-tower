@@ -15,9 +15,10 @@ const fs = require('fs');
 const path = require('path');
 const X = require('../../media/claude-extras.js');
 const S = require('../../media/claude-signs.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* ---------- a document just large enough for the part ---------- */
 

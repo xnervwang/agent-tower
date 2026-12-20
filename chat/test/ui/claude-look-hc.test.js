@@ -17,11 +17,12 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { fakeEl } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CHAT_CSS = chatText.style();
+const PAGE = chatText.script();
 
 /* The parts of selector list `head` between its commas outside brackets. */
 function topLevel(head) {

@@ -61,8 +61,9 @@ test('sets the webview up with the extension\'s scripts and one inline script wi
       path.posix.join(ROOT, '..', 'node_modules/polygon-clipping/dist')],
       'the page\'s own folders, the libraries\' folders, the folder of the pictures the page loads by URL and the Sketch editor\'s library');
     /* The history list draws its rows with the session list's row, from Agent Tower's page folder beside chat/. */
-    assert.match(html, /media\/chat\.css">\n<link rel="stylesheet" href="[^"]*media\/codex-accent\.css">\n<link rel="stylesheet" href="[^"]*src\/page\/session-row\.css">\n<link rel="stylesheet" href="[^"]*media\/history-list\.css">/,
-      'a Codex page\'s green right after the page style, then the row\'s style and the history list\'s');
+    const chatSheets = require('../../src/ui/page-files').chatParts('style').map((e) => e[1].replace(/\./g, '\\.')).join('">\n<link rel="stylesheet" href="[^"]*media\\/');
+    assert.match(html, new RegExp(`media\\/${chatSheets}">\n<link rel="stylesheet" href="[^"]*media\\/codex-accent\\.css">\n<link rel="stylesheet" href="[^"]*src\\/page\\/session-row\\.css">\n<link rel="stylesheet" href="[^"]*media\\/history-list\\.css">`),
+      'the page style and the sheets cut from it, a Codex page\'s green right after them, then the row\'s style and the history list\'s');
     assert.match(html, /media\/chat\.js"><\/script>\n<script src="[^"]*src\/page\/session-row\.js"><\/script>\n<script src="[^"]*media\/history-list\.js"><\/script>/,
       'the history list loads after the drawing of a row');
     assert.match(html, /codicons\/dist\/codicon\.css">\n<link rel="stylesheet" href="[^"]*media\/palette\.css">\n<link rel="stylesheet" href="[^"]*media\/chat\.css/,

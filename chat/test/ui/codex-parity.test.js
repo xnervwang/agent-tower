@@ -12,9 +12,10 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const vm = require('../../src/ui/view-model');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 
 test("the number keys answer a Codex approval card as they answer the other agents' requests", () => {
@@ -57,7 +58,7 @@ test("an MCP server's form on a Codex page is drawn as the Claude Code panel dra
 });
 
 const R = require('../../media/context-ring.js');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CSS = chatText.style();
 
 test('a Codex conversation takes no /compact while a turn runs: the note says so, nothing is sent', () => {
   assert.match(PAGE, /if \(AGENT === 'Codex' && head && head\.status !== 'idle' && \/\^\\\/compact\(\\s\|\$\)\/\.test\(text\.trim\(\)\)\) \{\n\s*closeMenu\(\);\n\s*showNote\('Compact is disabled while a chat is in progress'\);\n\s*return;/);

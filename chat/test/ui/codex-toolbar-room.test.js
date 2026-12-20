@@ -12,11 +12,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SIDEBAR = fs.readFileSync(path.join(ROOT, 'src', 'host', 'chat-sidebar.js'), 'utf8');
 const HOME = fs.readFileSync(path.join(ROOT, 'media', 'codex-home.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CSS = chatText.style();
 
 test("the home page's model gauge points to the effort, 16px and in the lesser icons' colour", () => {
   const needles = ['minimal', 'low', 'medium', 'high', 'xhigh'].map((e) => {

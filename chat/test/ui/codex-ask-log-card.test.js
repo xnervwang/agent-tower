@@ -18,9 +18,10 @@ const path = require('path');
 const A = require('../../media/asks.js');
 const CA = require('../../media/codex-ask.js');
 const { el: fakeEl, fire } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-ask.css'), 'utf8');
 
 /* chat.js's question form, the answered row's box and the card of questions in a reply, as the page has them. */

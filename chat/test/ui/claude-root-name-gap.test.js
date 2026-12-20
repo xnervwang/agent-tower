@@ -16,11 +16,12 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { ORDER, at } = require('./page-order');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (f) => fs.readFileSync(path.join(MEDIA, f), 'utf8');
 const SHEET = read('tool-file-row.css');
-const PAGE = read('chat.js');
+const PAGE = chatText.script();
 
 /* Each rule of a sheet: its selectors, split at top-level commas, and its declarations. */
 function rules(css) {

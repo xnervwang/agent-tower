@@ -12,8 +12,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const dur = (ms) => `${Math.round(ms / 1000)}s`;
 const clock = (ms) => `t${ms}`;
 
@@ -35,7 +36,7 @@ test('the working line carries it for the calls of this turn whose rows are not 
 });
 
 test('agentTower.chat.turnFigures off hides the tool in front and the calls still running, with the turn\'s figures', () => {
-  const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+  const CSS = chatText.style();
   assert.match(CSS, /body\[data-off~="turnFigures"\] \.tool-clock \{\n\s*display: none;/);
 });
 

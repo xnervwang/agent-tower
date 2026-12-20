@@ -46,7 +46,7 @@ module.exports = async ({ eq, root }) => {
     'no other notice is listed');
 
   /* The page */
-  const page = fs.readFileSync(path.join(root, 'chat', 'media', 'chat.js'), 'utf8');
+  const page = require(path.join(root, 'chat', 'test', 'ui', 'page-text.js')).script();
   const start = page.indexOf('  function fillTurnError(entry, item) {');
   const body = start >= 0 ? page.slice(start, page.indexOf('\n  }\n', start)) : '';
   eq([
@@ -83,7 +83,7 @@ module.exports = async ({ eq, root }) => {
   ], [{ 'box-sizing': 'border-box', width: '24px', height: '24px' }, { 'box-sizing': 'border-box', width: '24px', height: '24px', 'margin-left': '-4px' },
     { 'font-size': '16px' }, '4px'],
   'Copy and Bookmark are 24px square side by side with no gap, Bookmark\'s icon 16px, and Try again 4px after them');
-  const chat = fs.readFileSync(path.join(root, 'chat', 'media', 'chat.css'), 'utf8');
+  const chat = require(path.join(root, 'chat', 'test', 'ui', 'page-text.js')).style();
   eq([
     rule(chat, 'body[data-look="panel"] .turn-error:not(.last-fail) :is(.error-copy, .error-bookmark)'),
     rule(chat, 'body[data-look="panel"] .turn-error:not(.last-fail):is(:hover, :focus-within) :is(.error-copy, .error-bookmark),\nbody[data-look="panel"] .turn-error:not(.last-fail):has(.error-bookmark.on) :is(.error-copy, .error-bookmark)'),

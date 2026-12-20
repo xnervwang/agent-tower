@@ -14,8 +14,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { el, icon } = require('./codex-fake-page.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const line = (re) => { const m = re.exec(PAGE); assert.ok(m, String(re)); return m[0]; };
 const WORDS = line(/\n {2}const REPLY_COPY = [^\n]*\n/);
 /* The click's branch for the Copy button, up to the one for Bookmark. */

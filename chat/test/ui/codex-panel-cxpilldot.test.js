@@ -13,8 +13,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
-const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const CSS = chatText.style().replace(/\/\*[\s\S]*?\*\//g, '');
 
 /* The selectors that style the pill's dot, as [agent or '', dot or ''], with the rule's declarations and order; a rule
    on the Codex look is a Codex page's. */

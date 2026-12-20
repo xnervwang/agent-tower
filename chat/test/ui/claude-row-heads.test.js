@@ -35,9 +35,10 @@ const AS = require('../../media/claude-agent-steps.js');
 const EW = require('../../media/claude-ended-words.js');
 const SP = require('../../media/claude-subagent-progress.js');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const STEPS_CSS = fs.readFileSync(path.join(MEDIA, 'claude-agent-steps.css'), 'utf8');
 const MAP_CSS = fs.readFileSync(path.join(MEDIA, 'claude-map-look.css'), 'utf8');
 const CWD = '/w/proj';

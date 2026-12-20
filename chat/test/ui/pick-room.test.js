@@ -17,8 +17,9 @@ const fs = require('fs');
 const path = require('path');
 const R = require('../../media/pick-room.js');
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
-const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+const CSS = chatText.style();
 
 test('the room is how much wider the widest choice is than the picker as drawn', () => {
   assert.equal(R.room([30, 52.5, 41], 30), 22.5);

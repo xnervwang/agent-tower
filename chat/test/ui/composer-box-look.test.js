@@ -13,10 +13,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { colour, resolve } = require('./palette');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const MEDIA = path.join(ROOT, 'media');
-const CSS = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
+const CSS = chatText.style();
 const SHEETS = fs.readdirSync(MEDIA).filter((f) => f.endsWith('.css')).map((f) => [f, fs.readFileSync(path.join(MEDIA, f), 'utf8')]);
 
 /* Every rule of a sheet as [selector, declarations], at-rules' own rules included. */

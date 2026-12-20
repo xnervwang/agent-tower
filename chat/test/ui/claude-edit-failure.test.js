@@ -17,9 +17,10 @@ const E = require('../../media/claude-edit-failure.js');
 const N = require('../../media/claude-tool-notes.js');
 const vm = require('../../src/ui/view-model');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-edit-failure.css'), 'utf8');
 const NOTES_CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-tool-notes.css'), 'utf8');
 

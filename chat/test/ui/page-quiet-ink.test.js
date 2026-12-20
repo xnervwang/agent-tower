@@ -13,10 +13,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const MEDIA = path.join(ROOT, 'media');
-const CSS = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
+const CSS = chatText.style();
 
 /* The declarations of each rule of `css` whose selector is exactly `selector`, outside @media, the later over the earlier. */
 function declsOf(css, selector) {

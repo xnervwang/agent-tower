@@ -21,12 +21,13 @@ const HD = require('../../media/claude-call-heads.js');
 const O = require('../../media/agent-own.js');
 const P = require('../../media/chat.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
-const PAGE = read('chat.js');
+const PAGE = chatText.script();
 const HEADS = read('claude-call-heads.css');
-const CHAT_CSS = read('chat.css');
+const CHAT_CSS = chatText.style();
 const LINES_CSS = read('command-lines.css');
 const ch = (cp) => String.fromCodePoint(cp);
 

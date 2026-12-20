@@ -16,6 +16,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const X = require('../../media/claude-extras.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (name) => fs.readFileSync(path.join(ROOT, 'media', name), 'utf8');
@@ -217,5 +218,5 @@ test('the rows of the other dialogs, a value too long for its line and a Codex p
   assert.ok(calls.length >= 4, 'Account and usage, the Sandbox restrictions draw their rows as before');
   /* A piece longer than its line still breaks anywhere, as the panel's word-break: break-word lets it. */
   assert.match(read('claude-extras.css'), /\.cl-value \{\s*margin: 0;\s*overflow-wrap: anywhere;\s*\}/);
-  assert.match(read('chat.js'), /const CL = AGENT === 'Claude Code' && window\.ClaudeExtras \?/, 'a Claude Code page alone draws this dialog');
+  assert.match(chatText.script(), /const CL = AGENT === 'Claude Code' && window\.ClaudeExtras \?/, 'a Claude Code page alone draws this dialog');
 });

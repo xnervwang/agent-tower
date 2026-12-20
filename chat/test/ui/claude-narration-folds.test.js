@@ -22,8 +22,9 @@ const { historyOf } = require('../../../src/engines/claude/history.js');
 const vm = require('../../src/ui/view-model.js');
 const P = require('../../media/chat.js');
 const FF = require('../../media/focus-folds.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const SID = '3c2b1a09-8f7e-4d6c-9b5a-493827160514';
 const T0 = Date.parse('2026-12-19T09:00:00.000Z');
 const iso = (s) => new Date(T0 + s * 1000).toISOString();

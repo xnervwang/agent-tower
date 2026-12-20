@@ -25,6 +25,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const CH = require('../../media/codex-chrome.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
@@ -322,7 +323,7 @@ test('the arming belongs to the running turn: it ends when the turn ends and whe
   p.chrome.disarmStop();
   assert.equal(p.armed(), false, 'sending a message ends the arming');
   assert.equal(p.key('Escape', { t: 600 }).stopped, true, 'and the Esc after it arms again');
-  const page = read('media', 'chat.js');
+  const page = chatText.script();
   const i = page.indexOf('  function submit(how) {');
   const body = page.slice(i, page.indexOf('\n  }\n', i));
   const at = body.indexOf("if (CH && typeof CH.disarmStop === 'function') CH.disarmStop();");
@@ -332,6 +333,6 @@ test('the arming belongs to the running turn: it ends when the turn ends and whe
 }));
 
 test('chat.js: on a Codex page, once Esc stops the turn the message box gets the focus, and words selected in the log stay selected', () => {
-  const page = read('media', 'chat.js');
+  const page = chatText.script();
   assert.match(page, /else if \(act === 'abort'\) \{ e\.preventDefault\(\); stopTurn\(\); if \(LOOK === 'codex' && canFocus\(input\) && !selectedInLog\(\)\) input\.focus\(\); \}/);
 });

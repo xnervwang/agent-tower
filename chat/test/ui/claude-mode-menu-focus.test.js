@@ -24,9 +24,10 @@ const path = require('path');
 const MF = require('../../media/model-menu-focus.js');
 const css = require('./css-rules');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const PILL_CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-model-pill.css'), 'utf8');
 const RULES = css.rulesOf(PILL_CSS);
 const of = (selector) => css.of(RULES, selector);

@@ -17,6 +17,7 @@ const path = require('path');
 const fake = require('../host/fake-vscode');
 const tokenAsk = require('../../src/host/token-ask');
 const pageFiles = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const CHAT = path.join(__dirname, '..', '..');
 const TITLE = 'Choose which Agent Tower features run';
@@ -213,7 +214,7 @@ test('its look is the Windows sandbox banner\'s, and every chat page loads and w
   assert.ok(styles.includes('token-ask.css') && styles.indexOf('token-ask.css') > styles.indexOf('chat.css'), 'its style sheet comes after chat.css, whose button rules it replaces');
   assert.ok(scripts.includes('token-ask.js') && scripts.indexOf('token-ask.js') < scripts.indexOf('chat.js'), 'its script loads before chat.js, which uses it');
 
-  const chatJs = fs.readFileSync(path.join(CHAT, 'media', 'chat.js'), 'utf8');
+  const chatJs = chatText.script();
   assert.match(chatJs, /const TA = window\.TokenAsk \? window\.TokenAsk\.create\(\{ api, el, icon, dock, form \}\) : null;/, 'chat.js makes it on every page, whatever the agent');
   assert.match(chatJs, /if \(TA && TA\.handles\(m\.type\)\) \{ TA\.onMessage\(m\); return; \}/, 'and passes it the messages it handles');
   const index = fs.readFileSync(path.join(CHAT, 'index.js'), 'utf8');

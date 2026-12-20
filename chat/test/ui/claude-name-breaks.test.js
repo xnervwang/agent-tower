@@ -13,10 +13,11 @@ const fs = require('fs');
 const path = require('path');
 const NB = require('../../media/claude-name-breaks.js');
 const pageFiles = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const P = 'body[data-look="panel"]';
 const CARD = `${P} .permission:not(.settled)`;
 const RULE = 'mcp__claude-vscode__getDiagnostics';

@@ -17,9 +17,10 @@ const L = require('../../media/history-list');
 const host = require('../../src/host/codex-chrome');
 /* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const OWN = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.css'), 'utf8');
 const COMPOSER_HOST = fs.readFileSync(path.join(ROOT, 'src', 'host', 'codex-composer.js'), 'utf8');

@@ -17,10 +17,11 @@ const FV = require('../../media/focus-view.js');
 const { fakeEl, fakeDocument, fire } = require('./codex-fake-page');
 /* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 let n = 0;
 const call = (name, more = {}) => ({ id: `c${++n}`, kind: 'tool', turn: 't1', name, state: 'done', at: 1000 + n, doneAt: 2000 + n, ...more });

@@ -16,11 +16,12 @@ const fs = require('fs');
 const path = require('path');
 const { at } = require('./page-order');
 const css = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-model-pill.css'), 'utf8');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CHAT_CSS = chatText.style();
+const PAGE = chatText.script();
 
 const RULES = css.rulesOf(CSS);
 const CHAT_RULES = css.rulesOf(CHAT_CSS);

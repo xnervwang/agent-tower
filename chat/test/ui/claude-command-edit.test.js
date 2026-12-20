@@ -22,8 +22,9 @@ const MODULE = path.join(ROOT, 'media', 'claude-command-edit.js');
 const E = require(MODULE);
 const CAP = require(path.join(ROOT, 'media', 'claude-command-cap.js'));
 const LINES = require(path.join(ROOT, 'media', 'command-lines.js'));
+const chatText = require('./page-text');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-command-edit.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CAP_SRC = fs.readFileSync(path.join(ROOT, 'media', 'claude-command-cap.js'), 'utf8');
 
 /* ---------- a stand-in page ---------- */

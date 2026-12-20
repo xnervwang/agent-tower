@@ -18,12 +18,13 @@ const fs = require('fs');
 const path = require('path');
 const { rulesOf, of } = require('./css-rules');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (f) => fs.readFileSync(path.join(MEDIA, f), 'utf8');
 const INKS = rulesOf(read('claude-menu-inks.css'));
-const BASE = rulesOf(read('chat.css'));
-const PAGE = read('chat.js');
+const BASE = rulesOf(chatText.style());
+const PAGE = chatText.script();
 const CC = 'body[data-look="panel"]';
 const set = (selector) => {
   assert.ok(INKS.some((r) => r.selector === selector), `${selector}: in claude-menu-inks.css`);

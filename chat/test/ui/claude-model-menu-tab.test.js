@@ -16,9 +16,10 @@ const fs = require('fs');
 const path = require('path');
 const ES = require('../../media/effort-slider.js');
 const { el } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 
 /* The part of chat.js from `from` up to `to`, which must both be there. */

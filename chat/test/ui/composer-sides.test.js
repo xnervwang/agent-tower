@@ -16,11 +16,12 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const css = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const ROWS = css.rulesOf(fs.readFileSync(path.join(ROOT, 'media', 'claude-composer-rows.css'), 'utf8'));
-const CHAT = css.rulesOf(fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8'));
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CHAT = css.rulesOf(chatText.style());
+const PAGE = chatText.script();
 
 const P = 'body[data-look="panel"]';
 const INPUT = `${P} #input`;

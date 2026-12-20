@@ -17,11 +17,12 @@ const path = require('path');
 const pageFiles = require('../../src/ui/page-files');
 const { topLevel } = require('./css-rules');
 const { fakeEl } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
-const BASE = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const BASE = chatText.style();
+const PAGE = chatText.script();
 
 const DENY = 'body[data-look="panel"] .permission:not(.settled) .perm-deny-row:focus-within .perm-key';
 const ASK = 'body[data-look="panel"] .question.cc-ask:not(.settled) .q-field:has(> .q-other-row:focus-within) > .q-option > .q-num';

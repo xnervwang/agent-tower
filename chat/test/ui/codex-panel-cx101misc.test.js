@@ -32,6 +32,7 @@ const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
 const { Doc } = require('./home-dom');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
@@ -195,7 +196,7 @@ test("the title button sends the new title to the host as /rename, which renames
     assert.ok(await turns(() => ran.length > 0));
     assert.deepEqual(ran, [['rename', 'Refund import']]);
   } finally { chat.dispose(); }
-  const PAGE = read('media', 'chat.js');
+  const PAGE = chatText.script();
   assert.match(PAGE, /const PH = pageHead && window\.ClaudePageHead \? window\.ClaudePageHead\.create\(\{ head: pageHead, rename: \(title\) => api\.postMessage\(\{ type: 'pageCommand', name: 'rename', text: title \}\) \}\) : null;/,
     'the page builds the title button on every page whose header has one');
   assert.match(read('index.js'), /if \(name === 'rename'\) return vscode\.commands\.executeCommand\(`\$\{brand\.prefix\}\.renameConversation`, entry\.id, typeof text === 'string' \? text : undefined\);/,

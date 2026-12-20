@@ -85,7 +85,7 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
   has('body[data-look="panel"] #worktreeBar .worktree-open', { height: '24px', 'font-weight': '500', 'border-radius': '6px', padding: '0 8px', 'margin-right': '5px',
     background: 'var(--at-fill-control, var(--at-fill-hover))', color: 'var(--at-ink-read, var(--at-ink-strong))' },
     'its Open button is 24px high with 6px corners on the controls\' faint fill');
-  if (/bar\.append\(icon\(LOOK === 'codex' \? 'repo-forked' : 'git-branch'\), el\('span', 'worktree-words', 'In worktree'\)/.test(fs.readFileSync(path.join(root, 'chat', 'media', 'chat.js'), 'utf8')))
+  if (/bar\.append\(icon\(LOOK === 'codex' \? 'repo-forked' : 'git-branch'\), el\('span', 'worktree-words', 'In worktree'\)/.test(require(path.join(root, 'chat', 'test', 'ui', 'page-text.js')).script()))
     ok('the worktree bar carries the branch icon on a Claude Code or OpenCode page');
   else bad('the worktree bar carries the branch icon on a Claude Code or OpenCode page');
   /* The sign is the panel's GitBranch drawing (webview/index.js, its 16px shapes), stroked like the new look's other
@@ -114,7 +114,7 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
   eq(selectors.filter((x) => !x.includes('[data-look="panel"]')), [], 'every rule of claude-log-gaps.css leaves a Codex page out');
 
   /* The page marks the working line only while it says Compacting…. */
-  const page = fs.readFileSync(path.join(root, 'chat', 'media', 'chat.js'), 'utf8');
+  const page = require(path.join(root, 'chat', 'test', 'ui', 'page-text.js')).script();
   eq((page.match(/statusEl\.removeAttribute\('data-compacting'\)/g) || []).length, 2, 'the waiting lines clear the Compacting mark');
   if (/toggleAttribute\('data-compacting', !!compacting\)/.test(page)) ok('the working line is marked while it compacts');
   else bad('the working line is marked while it compacts');

@@ -19,6 +19,7 @@ const C = require('../../media/composer.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const fake = require('./codex-fake-page');
+const chatText = require('./page-text');
 const { fire } = fake;
 /* The page's elements, whose closest() also finds the × of a card by its button[data-remove]. */
 const el = (tag, cls, text) => {
@@ -34,8 +35,8 @@ const el = (tag, cls, text) => {
 const icon = (n) => el('span', `codicon codicon-${n}`);
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 const words = (n, line = '') => (line ? Array.from({ length: Math.ceil(n / line.length) }, () => line).join('').slice(0, n) : 'x'.repeat(n));
 

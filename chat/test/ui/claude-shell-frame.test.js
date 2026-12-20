@@ -20,14 +20,15 @@ const fs = require('fs');
 const path = require('path');
 const { at: pageAt } = require('./page-order');
 const LB = require('../../media/claude-live-box.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const ROW = read('claude-row-look.css');
 const LIVE = read('claude-live-box.css');
 const LOOK = read('claude-look.css');
-const CHAT = read('chat.css');
-const CHAT_JS = read('chat.js');
+const CHAT = chatText.style();
+const CHAT_JS = chatText.script();
 const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 
 /* The parts of selector list `head` between its commas outside brackets. */

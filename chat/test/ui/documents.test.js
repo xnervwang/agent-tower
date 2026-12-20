@@ -19,10 +19,11 @@ const vm = require('../../src/ui/view-model');
 const P = require('../../media/chat.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 const until = async (done) => { for (let i = 0; i < 100 && !done(); i++) await settle(30); };
 const bytes = (...b) => new Uint8Array(b);

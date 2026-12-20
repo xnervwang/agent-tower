@@ -21,11 +21,12 @@ const path = require('path');
 const vm = require('node:vm');
 const { rulesOf, of } = require('./css-rules');
 const { colour, resolve } = require('./palette');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const MAP = rulesOf(fs.readFileSync(path.join(MEDIA, 'agent-map-detail.css'), 'utf8'));
-const CHAT = rulesOf(fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8'));
+const CHAT = rulesOf(chatText.style());
 
 /* The page's line that `re` matches, run with `ctx` for what it uses; the value of the constant `name` it declares. */
 function constant(re, name, ctx) {

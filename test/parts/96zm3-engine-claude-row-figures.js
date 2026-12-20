@@ -15,8 +15,8 @@ const path = require('path');
 
 module.exports = async ({ eq, root }) => {
   const VM = require(path.join(root, 'chat', 'src', 'ui', 'view-model.js'));
-  const PAGE = fs.readFileSync(path.join(root, 'chat', 'media', 'chat.js'), 'utf8');
-  const CSS = fs.readFileSync(path.join(root, 'chat', 'media', 'chat.css'), 'utf8');
+  const PAGE = require(path.join(root, 'chat', 'test', 'ui', 'page-text.js')).script();
+  const CSS = require(path.join(root, 'chat', 'test', 'ui', 'page-text.js')).style();
   const use = (contextUsed, more = {}) => ({ type: 'usage', input: 10, output: 5, cacheRead: contextUsed - 15, cacheWrite: 0, contextUsed, contextWindow: 1000000, model: 'claude-opus-5-5', ...more });
   const reduce = (engine, evs) => VM.reduceAll([{ type: 'ui.agent', engine }, ...evs], null, () => 9000);
   /* Each row of words, thinking or a call with the figures over it, and the turn's own figures. */

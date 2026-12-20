@@ -28,6 +28,7 @@ const fs = require('fs');
 const path = require('path');
 const { rulesOf, of, specificity, compare, topLevel } = require('./css-rules');
 const pageFiles = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 /* The page's own sheets (the media folder's), in the order the page loads them. */
@@ -232,7 +233,7 @@ test("a code block's copy button: at rest no fill, no edge, the quiet ink; over 
   /* Pressed it is as pointed at: no rule of the page's own sheets draws a pressed copy button otherwise. */
   const pressed = RULES.filter((r) => /:active/.test(r.selector) && /\.copy\b/.test(r.selector)).map((r) => r.selector);
   assert.deepEqual(pressed, [], 'no rule for a pressed copy button');
-  const chat = rulesOf(fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8'));
+  const chat = rulesOf(chatText.style());
   assert.equal(of(chat, '.code .copy.copied').color, 'var(--ok)', "just after a copy its tick keeps the colour of success");
   const codex = { place: 'sidebar', classes: KINDS.dark, agent: 'Codex' };
   assert.equal(valueOf('copy', 'background', codex), 'var(--vscode-editor-background)', 'Codex, its fill');

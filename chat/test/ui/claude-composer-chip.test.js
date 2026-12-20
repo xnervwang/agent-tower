@@ -15,11 +15,12 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const css = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const CSS = read('media', 'claude-composer-footer.css');
-const CHAT_CSS = read('media', 'chat.css');
+const CHAT_CSS = chatText.style();
 const RULES = css.rulesOf(CSS);
 const CHAT_RULES = css.rulesOf(CHAT_CSS);
 const of = (selector) => css.of(RULES, selector);

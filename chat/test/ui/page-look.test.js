@@ -15,10 +15,11 @@ const fs = require('fs');
 const path = require('path');
 const P = require('../../media/chat.js');
 const C = require('../../media/composer.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 test('a shell call that failed names its exit code from the first or last line of its output, as each agent writes it', () => {
   assert.equal(P.exitCode('Bash', 'Exit code 2\nls: cannot access x'), 2, 'Claude Code');
@@ -248,7 +249,7 @@ test('every agent\'s empty page has its wordmark, its words and the latest conve
 });
 
 test('on Codex\'s and Claude Code\'s pages a reply\'s Copy says Copy response, as in the Claude Code panel, and keeps its label while it shows a check for two seconds; on every page its row shows when idle only under the last reply', () => {
-  const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+  const CSS = chatText.style();
   assert.match(PAGE, /if \(AGENT === 'OpenCode'\) \{ act\.title = 'Copied'; act\.setAttribute\('aria-label', 'Copied'\); \}\n\s+\/\*[^\n]*\n[^\n]*\*\/\n\s+if \(AGENT !== 'OpenCode'\) sayToReader\('Copied to clipboard'\);\n\s+setTimeout\(\(\) => \{[^}]*act\.title = act\.dataset\.words \|\| REPLY_COPY; act\.setAttribute\('aria-label', act\.dataset\.name \|\| REPLY_COPY_NAME\); \}, AGENT === 'OpenCode' \? 1500 : 2000\);/);
   assert.ok(CSS.includes('\nbody[data-look="codex"] .msg.reply.last-reply > .reply-acts > .reply-act,\nbody[data-agent][data-look="panel"] .msg.reply.last-reply.turn-tail > .reply-acts > .reply-act,\n'),
     'shown under the last reply when idle: on a Codex page under any last reply, on the other pages only under one that ends its turn');

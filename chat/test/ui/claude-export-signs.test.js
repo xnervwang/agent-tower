@@ -20,6 +20,7 @@ const E = require('../../media/claude-export.js');
 const ROOT = path.join(__dirname, '..', '..');
 const read = (name) => fs.readFileSync(path.join(ROOT, 'media', name), 'utf8');
 const { topLevel } = require('./css-rules');
+const chatText = require('./page-text');
 const SHELL_ROW = /^(:root\S* )?body\S*\[data-look=\"(?:codex|panel)\"\]\S* (\.tool\.cc-shell|\.permission)$/;
 
 /* The declarations of every rule in `css` by its exact selector (comments left out), later rules over earlier. */
@@ -168,7 +169,7 @@ test("the tokens for the marks and the answers are the panel's: icon size, succe
   /* The light high contrast rule comes after the one for both high contrast themes, which the light one also has. */
   assert.ok(look.indexOf('body.vscode-high-contrast-light[data-look="panel"] {') > look.indexOf('body.vscode-high-contrast[data-look="panel"] {'));
   /* The accent the opaque one is made from: the focus colour held to a lightness the panel's is held to. */
-  const chat = read('chat.css');
+  const chat = chatText.style();
   assert.match(chat, /\n {2}--at-accent: oklab\(from var\(--vscode-focusBorder, var\(--vscode-button-background\)\) clamp\(0\.64, l, 0\.8\) a b \/ var\(--at-accent-alpha\)\);/);
   assert.match(chat, /\n {2}--at-accent: oklab\(from var\(--vscode-focusBorder, var\(--vscode-button-background\)\) clamp\(0\.4, l, 0\.56\) a b \/ var\(--at-accent-alpha\)\);/);
 });
@@ -197,5 +198,5 @@ test('none of these rules reaches a Codex page', () => {
     for (const one of sel.split(/,(?![^(]*\))/)) assert.match(one, /\[data-look="panel"\]/, one);
   }
   /* Export session is created on a Claude Code page only, so its own sheet's marks are on no Codex page either. */
-  assert.match(read('chat.js'), /const EX = AGENT === 'Claude Code' && window\.ClaudeExport \? window\.ClaudeExport\.create\(/);
+  assert.match(chatText.script(), /const EX = AGENT === 'Claude Code' && window\.ClaudeExport \? window\.ClaudeExport\.create\(/);
 });

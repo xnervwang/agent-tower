@@ -18,9 +18,10 @@ const { toolDiffSides } = require('../../src/host/tool-diff');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const T = 1700000000000;
 const settle = () => new Promise((r) => setTimeout(r, 30));
 /* Waits until `done()` holds: the file is read on a loaded machine too, and the bound only ends a run that hangs, for

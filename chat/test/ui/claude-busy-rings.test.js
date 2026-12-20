@@ -17,6 +17,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const X = require('../../media/claude-extras.js');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (f) => fs.readFileSync(path.join(MEDIA, f), 'utf8');
@@ -260,7 +261,7 @@ test('the other busy buttons and marks of these dialogs, and the agent map\'s St
   const extras = read('claude-extras.js');
   const chrome = read('claude-chrome.js');
   const slash = read('claude-slash-dialog.js');
-  const chat = read('chat.js');
+  const chat = chatText.script();
   assert.match(extras, /const b = button\(`cl-action\$\{a\.primary \? ' primary' : ''\}\$\{a\.removes \? ' removes' : ''\}`, mine \? a\.busyLabel : a\.label, \(\) => mcpDo\(v, s, a\.action\)\);\n\s*if \(mine\) working\(b\);/, 'an MCP server\'s button while it does its action');
   assert.match(extras, /const yes = button\('cl-action removes', removing \? 'Removing…' : 'Remove server', \(\) => mcpDo\(v, s, 'remove'\)\);\n\s*if \(removing\) working\(yes\);/, 'MCP\'s Remove server');
   assert.match(extras, /const go = button\('cl-action primary', f\.busy \? 'Adding…' : 'Add server', \(\) => mcpSubmit\(f\)\);\n\s*if \(f\.busy\) working\(go\);/, 'Add server');

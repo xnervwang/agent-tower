@@ -19,8 +19,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 test("a code block's copy leaves out the line break at its end, as the Claude Code panel copies it", () => {
   assert.equal(P.codeCopyText('x = 1\nprint(x)\n', 'language-python'), 'x = 1\nprint(x)');

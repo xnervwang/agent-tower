@@ -20,9 +20,10 @@ const N = require('../../media/claude-model-name.js');
 const C = require('../../media/composer.js');
 const P = require('../../media/chat.js');
 const vm = require('../../src/ui/view-model');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* The list as Claude Code gives it when its settings pick a model for each family: the family's alias is the row. */
 const LIST = [

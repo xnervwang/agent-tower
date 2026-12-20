@@ -22,9 +22,10 @@ const { ChatPanel } = require('../../src/ui/chat-panel');
 const { STYLES } = require('../../src/ui/page-files');
 const { at } = require('./page-order');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-trust-line.css'), 'utf8');
 const DIALOG = { title: 'Trust this folder in Claude Code?', detail: '/w/app', trust: 'Trust folder', dontTrust: 'Don’t trust' };
 

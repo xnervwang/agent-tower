@@ -15,9 +15,10 @@ const { colour, resolve } = require('./palette');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CSS = chatText.style();
 const MODEL = { id: 'us.xai.grok-4.7', name: 'Grok 4.7', vendor: 'xAI', contextWindow: 200000 };
 
 function setup({ engine = 'claude', inSidebar = false } = {}) {
@@ -49,7 +50,7 @@ test('a Claude Code or OpenCode page takes the background of where it is: the ed
     'in a tab the boxes that take the editor\'s background elsewhere take that fill, so that they stand out from the page, on every page');
 });
 
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const HISTORY = fs.readFileSync(path.join(ROOT, 'media', 'history-list.js'), 'utf8');
 
 test('a page in a tab has a header over the conversation with its title and Bookmarks', () => {

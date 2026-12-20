@@ -15,6 +15,7 @@ const hostFake = require('./fake-vscode');
 
 hostFake.install(hostFake.create().vscode);
 const { ID } = require('../../src/host/agenttower-source');
+const chatText = require('../ui/page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
@@ -182,7 +183,7 @@ test('the fragment names what each waiting row waits for', () => {
 });
 
 test('each of the bar\'s clicks posts a message', () => {
-  const page = require('fs').readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const page = chatText.script();
   assert.match(page, /planBar = PB\.create\(document, \{ \.\.\.P\.planBarCalls\(\(m\) => api\.postMessage\(m\)\), lang: planLang\(\) \}\);/,
     'the bar gets the page\'s callbacks and starts in the plan bar\'s language');
   const posted = [];

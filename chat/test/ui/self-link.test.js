@@ -12,8 +12,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const KIT = require('../../media/kit.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const SELF = '01a27100-0000-7000-8000-00000000c0de';
 const OTHER = '02b38200-0000-7000-8000-00000000f00d';
 

@@ -15,8 +15,9 @@ const fs = require('fs');
 const path = require('path');
 const RC = require('../../media/claude-request-card.js');
 const { el, fakeDocument } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* chat.js paintOcFileLine, run on the page's own source with stand-in elements, in a conversation in /w. */
 function painter() {

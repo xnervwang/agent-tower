@@ -15,6 +15,7 @@ const fs = require('fs');
 const path = require('path');
 const { errorOf } = require('../../../src/engines/claude/mapper.js');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
 const CSS = fs.readFileSync(path.join(__dirname, '../../media/claude-error-ink.css'), 'utf8');
 const ruleOf = (sel) => {
@@ -65,7 +66,7 @@ test('the error\'s time stays at the start of its first line in a narrow log too
   const meta = ruleOf('body[data-look="panel"] .notice.level-error.turn-error.tl > .meta');
   assert.match(meta, /float: left;/);
   assert.match(meta, /margin-right: 6px;/);
-  const CHAT = fs.readFileSync(path.join(__dirname, '../../media/chat.css'), 'utf8');
+  const CHAT = chatText.style();
   assert.match(CHAT, /@container \(max-width: 600px\) \{\n  \.tl > \.meta \{\n    float: none;/, 'the narrow log\'s rule this one outweighs');
   assert.match(CHAT, /\.turn-error \.error-ways \{\n  clear: both;/, 'Copy and Try again still go under the words');
 });

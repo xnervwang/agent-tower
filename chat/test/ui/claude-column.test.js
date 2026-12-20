@@ -19,10 +19,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-row-look.css'), 'utf8');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CHAT_CSS = chatText.style();
 const PAGE = 'body[data-look="panel"]';
 const OFF = `${PAGE}[data-off~="conversationNavigation"]`;
 const { RAIL_NARROW } = require('../../media/rail-peek.js');
@@ -240,7 +241,7 @@ test('with the list of your messages open on such a page, the log\'s column, the
 });
 
 test('chat.js keeps the row being read in place when the list of your messages opens or closes and a narrow page\'s lines wrap again, on a Claude Code or OpenCode page that is not following the log\'s end', () => {
-  const js = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const js = chatText.script();
   const at = js.indexOf("document.body.classList.toggle('outline-open'");
   assert.ok(at > 0, 'chat.js marks the page while the list is open');
   const around = js.slice(js.lastIndexOf('\n', js.lastIndexOf('if (', at)), js.indexOf('\n    }\n', at) + 6);

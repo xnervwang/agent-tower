@@ -16,8 +16,9 @@ const fs = require('fs');
 const path = require('path');
 const C = require('../../media/composer.js');
 const DIALOG = require('../../media/claude-slash-dialog.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 /* The text of chat.js from `from` up to the end of the first `to` after it, or '' where `from` is not in it. */
 function slice(from, to) {
   const i = PAGE.indexOf(from);

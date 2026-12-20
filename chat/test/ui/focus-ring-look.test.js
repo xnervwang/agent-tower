@@ -16,6 +16,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (f) => fs.readFileSync(path.join(MEDIA, f), 'utf8');
@@ -29,7 +30,7 @@ function rules(css) {
   while ((m = re.exec(plain))) out.push([m[1].trim().replace(/\s+/g, ' '), m[2]]);
   return out;
 }
-const CHAT = rules(read('chat.css'));
+const CHAT = rules(chatText.style());
 const LOOK = rules(read('claude-look.css'));
 /* The declarations of the one rule of `all` whose selector is exactly `selector`. */
 function only(selector, all = CHAT) {

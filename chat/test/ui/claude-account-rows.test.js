@@ -25,10 +25,11 @@ const E = require('../../../src/engines/claude/account');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
-const PAGE_JS = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE_JS = chatText.script();
 
 const SID = '7a1b2c3d-4e5f-4a60-9b71-8c92d3e4f506';
 const LOG_OUT = 'agentTower.chat.logOutOfClaude';

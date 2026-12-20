@@ -16,10 +16,11 @@ const path = require('path');
 const PN = require('../../media/plan-notes.js');
 const { PlanPreview } = require('../../src/host/plan-preview');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const NOTES = fs.readFileSync(path.join(ROOT, 'media', 'plan-notes.js'), 'utf8');
 const TAB_CSS = fs.readFileSync(path.join(ROOT, 'media', 'plan-preview.css'), 'utf8');
 

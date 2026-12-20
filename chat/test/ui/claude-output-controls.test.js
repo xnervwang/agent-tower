@@ -19,11 +19,12 @@ const { rulesOf, of } = require('./css-rules');
 
 const ROOT = path.join(__dirname, '..', '..');
 const L = require(path.join(ROOT, 'media', 'claude-out-lines.js'));
+const chatText = require('./page-text');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const FOLD = rulesOf(read('claude-out-fold.css'));
 const ROW = rulesOf(read('claude-row-look.css'));
 const CHAT = ROW;
-const PAGE = read('chat.js');
+const PAGE = chatText.script();
 
 /* A stand-in for the parts of the DOM Show less uses: the box and its foot, the count, then Open in editor. */
 function fakeBox() {

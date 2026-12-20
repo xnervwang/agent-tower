@@ -22,11 +22,12 @@ const path = require('path');
 const RC = require('../../media/claude-request-card.js');
 const { STYLES } = require('../../src/ui/page-files');
 const { el, fakeEl } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
-const PAGE = read('chat.js');
-const CHAT_CSS = read('chat.css');
+const PAGE = chatText.script();
+const CHAT_CSS = chatText.style();
 const CARD_CSS = read('claude-card-diff.css');
 const CSS = read('claude-diff-colors.css');
 const LOOK_CSS = read('claude-look.css');
