@@ -1453,7 +1453,7 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
 
     info() {
       const p = proc;
-      return p && p.info ? { path: p.found.path, version: p.found.version, agent: p.info.agent, pid: p.child.pid, capabilities: p.info.capabilities, authMethods: p.info.authMethods } : null;
+      return p && p.info ? { path: p.found.path, version: p.found.version, agent: p.info.agent, pid: p.child.pid, channel: p.channel, capabilities: p.info.capabilities, authMethods: p.info.authMethods } : null;
     },
 
     async dispose() {

@@ -54,7 +54,7 @@ function modelsOf(option) {
     id: modelId(o.value),
     invokeId: o.value,
     name: String(o.name || o.value),
-    vendor: 'google',
+    vendor: 'Google',
     providerId: 'antigravity',
     contextWindow: 0,
     maxOutputTokens: 0,
@@ -109,7 +109,7 @@ function createAntigravity(opts = {}) {
   const home = opts.home || os.homedir();
   const dataHome = opts.dataHome || path.join(home, '.gemini', 'antigravity-cli');
   const find = opts.findAgy || program.findAgy;
-  return createAcpHandle({
+  const api = createAcpHandle({
     transport,
     mapper: MAPPER,
     dialect: DIALECT,
@@ -145,6 +145,21 @@ function createAntigravity(opts = {}) {
       },
     },
   });
+
+  /* Show Status's lines about agy (src/engine-status.js), starting none: the program the first channel runs, the
+     process running in this window, and a sign-in agy asked for. */
+  api.statusRows = function statusRows() {
+    let program;
+    try {
+      const found = api.detect();
+      program = `Antigravity program: ${found.path}${found.version && found.version.text ? `, version ${found.version.text}` : ''}`;
+    } catch (e) { program = `Antigravity program: ${(e && e.message) || e}`; }
+    const p = api.info();
+    const rows = [program, p ? `Antigravity agy acp: running as process ${p.pid}, channel ${p.channel}` : 'Antigravity agy acp: not running in this window'];
+    if (api.needsSignIn()) rows.push('Antigravity sign-in: agy asks for one; run Sign In to Claude Code or Codex and pick Antigravity');
+    return rows;
+  };
+  return api;
 }
 
 /* Each conversation sends `pending` (src/engines/contract.js) once its turn is over: agy leaves nothing running that
