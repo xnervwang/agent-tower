@@ -5,8 +5,8 @@
 'use strict';
 /*
  * The rows of the log out of sight are skipped (media/chat.css, content-visibility: auto on #log's children once
- * chat.js has marked them drawn, a frame after each was first laid out at a height of its own, so that each keeps the
- * height it was last drawn at), so that
+ * chat.js has marked them drawn, a frame after each was first laid out at a height of its own and only while it still
+ * has that height, so that each keeps the height it was last drawn at), so that
  * a key typed in the message box lays out and paints the rows in sight alone however long the conversation is: without
  * it, on a conversation of ten thousand rows each key that makes the bottom bar a line higher or lower lays every row
  * out again. Left out are what sticks to an edge of the log or stands over its end, which a skipped row could not keep
@@ -62,7 +62,8 @@ function marker(rows) {
   const end = CHAT_JS.indexOf('    take(log.children);\n  }\n', at);
   assert.ok(at > 0 && end > at, 'the marking in chat.js');
   const body = CHAT_JS.slice(at, end + '    take(log.children);\n  }\n'.length);
-  const el = (h) => ({ nodeType: 1, h, isConnected: true, attrs: {}, hasAttribute(k) { return k in this.attrs; }, setAttribute(k, v) { this.attrs[k] = v; } });
+  const el = (h) => ({ nodeType: 1, h, isConnected: true, attrs: {}, hasAttribute(k) { return k in this.attrs; }, setAttribute(k, v) { this.attrs[k] = v; },
+    getBoundingClientRect() { return { height: this.h }; } });
   const log = { children: rows.map((r) => el(r.h)) };
   let frames = [], mo = null, ro = null;
   const watched = new Set();
@@ -102,6 +103,35 @@ test('chat.js marks a row drawn a frame after it is first laid out at a height o
   back.attrs['data-drawn'] = '';
   m.add(back);
   assert.ok(!m.watched.has(back), 'a row put back that was drawn before keeps its mark');
+});
+
+/* The frame a row is marked in lays it out at the height the browser last recorded for it until the browser finds it in
+   sight, later in that frame: a row marked after it grew would be laid out short in that frame, and a log following its
+   end would be scrolled to an end short of it, as when a running command's box shows sixteen lines in its card before
+   the frame that marks the card. */
+test('a row that grows after its height was reported and before the frame that would mark it is marked only once its new height is', () => {
+  const m = marker([{ h: 66 }]);
+  const [row] = m.log.children;
+  m.size(row);
+  row.h = 282;
+  m.frame();
+  assert.ok(!('data-drawn' in row.attrs), 'not marked at the height reported before it grew');
+  assert.ok(m.watched.has(row), 'and still watched');
+  m.size(row);
+  m.frame();
+  assert.ok('data-drawn' in row.attrs, 'marked the frame after its new height is reported');
+  assert.ok(!m.watched.has(row), 'and no longer watched');
+  const late = m.el(40);
+  m.add(late);
+  m.size(late);
+  late.h = 0;
+  m.frame();
+  assert.ok(!('data-drawn' in late.attrs) && m.watched.has(late), 'a row hidden since its height was reported waits until it shows again');
+  m.size(late);
+  late.h = 50;
+  m.size(late);
+  m.frame();
+  assert.ok('data-drawn' in late.attrs, 'and is marked a frame after it does');
 });
 
 test('your messages, whose buttons stand over their top edge, and what sticks to an edge of the log or stands over its end are not skipped', () => {

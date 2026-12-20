@@ -3082,17 +3082,30 @@
   /* Each row of the log is marked data-drawn a frame after the first frame it is laid out at a height of its own, once
      the browser has recorded that height (chat.css #log > *): from then on it is skipped while out of sight and keeps
      that height. A row that comes hidden, or under display: none, has no height until it shows, so it is marked only
-     after it has been drawn, and never skipped at the 40px of a row not yet drawn. */
+     after it has been drawn, and never skipped at the 40px of a row not yet drawn. The frame a row is marked in lays
+     it out at the height the browser recorded for it until the browser finds it in sight later in that frame, so a row
+     that grew since its height was recorded (the box of a running command's output shown in it) is marked only a frame
+     after its new height is: marked at once, a log following its end would be scrolled in that frame to an end short of
+     the row by what it grew, and stay there. */
   if (log && typeof MutationObserver === 'function' && typeof ResizeObserver === 'function' && typeof requestAnimationFrame === 'function') {
-    const fresh = new Set();
+    /* Each row waiting to be marked, with the height last reported for it. */
+    const fresh = new Map();
     let marking = 0;
-    const mark = () => { marking = 0; for (const e of fresh) if (e.isConnected) e.setAttribute('data-drawn', ''); fresh.clear(); };
+    const mark = () => {
+      marking = 0;
+      for (const [e, h] of fresh) {
+        if (!e.isConnected || Math.abs(e.getBoundingClientRect().height - h) > 0.5) continue;
+        sized.unobserve(e);
+        e.setAttribute('data-drawn', '');
+      }
+      fresh.clear();
+    };
     const heightOf = (r) => (r.borderBoxSize && r.borderBoxSize[0] ? r.borderBoxSize[0].blockSize : r.contentRect.height);
     const sized = new ResizeObserver((list) => {
       for (const r of list) {
-        if (!(heightOf(r) > 0)) continue;
-        sized.unobserve(r.target);
-        if (r.target.isConnected) fresh.add(r.target);
+        const h = heightOf(r);
+        if (!(h > 0)) { fresh.delete(r.target); continue; }
+        if (r.target.isConnected) fresh.set(r.target, h);
       }
       if (fresh.size && !marking) marking = requestAnimationFrame(mark);
     });
