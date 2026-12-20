@@ -177,8 +177,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(reads, 0, 'and the login shell is not read for nothing');
     E.save(d, { folder, engines: { claude: { channels: [{ name: 'Bedrock', env: { AWS_PROFILE: 'work', CLAUDE_CODE_USE_BEDROCK: '1' } }], storageDir: '/s' } }, from: { build: 'w' } });
     const r = await N.createNoWindowConfigure({ d, readEnv: ok })();
-    eq([r.params.env, r.params.engines.claude.channels[0].env, r.folder, r.incomplete], [{ PATH: '/login/bin', AWS_PROFILE: 'work' }, {}, folder,
-      [{ engine: 'claude', channel: 'Bedrock', missing: ['CLAUDE_CODE_USE_BEDROCK'] }]], 'with settings kept, the login shell\'s environment and those settings go to configure');
+    eq([r.params.env, r.params.engines.claude.channels[0].env, r.folder, r.incomplete], [{ PATH: '/login/bin', AWS_PROFILE: 'work' }, { AWS_PROFILE: 'work', CLAUDE_CODE_USE_BEDROCK: '1' }, folder, []],
+      'with settings kept, the login shell\'s environment and those settings go to configure, the channel with its Bedrock variables');
     const f = await N.createNoWindowConfigure({ d, readEnv: async () => ({ ok: false, reason: 'exit', detail: 'the login shell /bin/zsh ended with code 1' }) })();
     eq(f, { failed: { reason: 'env-failed', detail: 'exit: the login shell /bin/zsh ended with code 1' } }, 'when the environment cannot be read it fails as env-failed, with no environment to fall back on');
   }

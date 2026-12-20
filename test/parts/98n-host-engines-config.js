@@ -8,16 +8,19 @@
  * no-window.js createKeeper), for a host that no window configures.
  *
  * Every field context.js pack() gives, and every field of Claude Code's and Codex's own settings, has been judged: a
- * field that appears there without being listed as kept or left out fails here. What is written has no variable values
- * (each channel's env, OpenCode's env with its Amazon Bedrock key), no OpenCode configuration beyond the plugin list and
- * the permission rules, and no string that looks like a credential; those are named in `withheld`, a channel's
- * variables by name in envNames. A channel's arguments go whole or not at all.
+ * field that appears there without being listed as kept or left out fails here. Of a channel's variables only the
+ * structural ones (engines-config.js STRUCTURAL_ENV: which provider, profile, region, endpoint, model, proxy, folder of
+ * conversations) are written with their values, and none whose name says it is a key or token or whose value looks
+ * like a credential; OpenCode's env is not written at all, and its work plan plugin's variables are worked out again on
+ * loading. Nothing else is written that looks like a credential, nor OpenCode configuration beyond the plugin list and
+ * the permission rules; what is withheld is named in `withheld`, every variable by name in envNames. A channel's
+ * arguments go whole or not at all.
  *
  * The file is run/<host>/engines-config/<key>.json, 0600 in a 0700 folder, with the format, the host's writer stamp and
  * the window; a folder reached through a link has the same file. A file of a newer format, or one a window of a newer
  * build wrote, is not replaced; a link is not written through. The newest settings are those of the newest build's
- * window, then the latest, of those this machine wrote (src/schedules/machine.js machineId()). loadable() gives configure channels without variables, and names what cannot start as the
- * window would have started it. A window's configure names its first folder (remote.js folder()), again when its folders
+ * window, then the latest, of those this machine wrote (src/schedules/machine.js machineId()). loadable() gives
+ * configure each channel with its kept variables, and names what cannot start as the window would have started it. A window's configure names its first folder (remote.js folder()), again when its folders
  * change, and the host's configure hook keeps them.
  */
 const fs = require('fs');
@@ -69,7 +72,8 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
       channels: [
         { name: 'Bedrock', program: '', args: [], env: { CLAUDE_CODE_USE_BEDROCK: '1', AWS_PROFILE: 'work' } },
         { name: 'Direct', program: '/opt/claude/bin/claude', args: ['--api-key', SECRETS.anthropic], env: { ANTHROPIC_API_KEY: SECRETS.anthropic } },
-        { name: 'Wrapper', program: '/opt/wrap', args: ['--profile', 'dev'], env: {} },
+        { name: 'Wrapper', program: '/opt/wrap', args: ['--profile', 'dev'], env: { CLAUDE_CONFIG_DIR: '/home/someone/.claude-work', NODE_EXTRA_CA_CERTS: '/etc/corp-ca.pem',
+          HTTPS_PROXY: `http://me:${SECRETS.urlPassword}@proxy.example:3128`, AWS_SESSION_TOKEN: SECRETS.argToken } },
       ],
       storageDir: '/storage/claude',
       claudeSettings: { detachedEndNotices: true, initialPermissionMode: 'default', allowDangerouslySkipPermissions: false, thinkingLevel: 'default_on',
@@ -77,7 +81,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
         processWrapperSetting: 'agentTower.chat.claude.processWrapper', disableLoginPrompt: false, futureField: 'x' },
     },
     codex: {
-      channels: [{ name: 'Codex', program: '', args: [`--token=${SECRETS.argToken}`], env: {} }],
+      channels: [{ name: 'Codex', program: '', args: [`--token=${SECRETS.argToken}`], env: { CODEX_HOME: '/home/someone/.codex-work' } }],
       storageDir: '/storage/codex',
       codexSettings: { contextWindow: { 'gpt-5': 400000 }, skillsListBudget: 10, disabledSkills: ['a'], wakeUps: true, detachedEndNotices: true, followUpQueueMode: 'queue',
         reviewDelivery: 'inline', tellTimeZone: true, timeZone: 'Europe/Paris', extensionPath: '/ext/codex' },
@@ -85,7 +89,8 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     opencode: {
       channels: [],
       storageDir: '/storage/opencode',
-      opencode: { binaryPath: '/usr/local/bin/opencode', env: { AWS_PROFILE: 'work', AWS_BEARER_TOKEN_BEDROCK: SECRETS.bedrock, GITHUB_TOKEN: SECRETS.github },
+      opencode: { binaryPath: '/usr/local/bin/opencode', env: { AWS_PROFILE: 'work', AWS_BEARER_TOKEN_BEDROCK: SECRETS.bedrock, GITHUB_TOKEN: SECRETS.github,
+        AGENT_TOWER_CHAT_HOOKS_DIR: '/root-dir/opencode-plugin/agent-work-plan/hooks', AGENT_TOWER_CHAT_HOME: '/root-dir', AGENT_TOWER_OPENCODE_ID: 'opencode' },
         permissions: true, configs: { 1: { plugin: ['file:///plug/index.js'] }, 2: { plugins: ['/plug'], permissions: [{ action: 'read', resource: '/plans/*', effect: 'allow' }],
           provider: { x: { options: { apiKey: SECRETS.config } } } } }, config: null, scratch: true, disabledProviders: ['opencode'], root: '/root-dir' },
     },
@@ -95,12 +100,21 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     const { engines: kept, withheld } = E.keep(engines());
     const text = JSON.stringify(kept);
     eq(Object.entries(SECRETS).filter(([, v]) => text.includes(v)).map(([k]) => k), [], 'no credential of any form is kept');
-    eq(kept.claude.channels.map((c) => c.envNames), [['AWS_PROFILE', 'CLAUDE_CODE_USE_BEDROCK'], ['ANTHROPIC_API_KEY'], []], 'each channel\'s variables are kept by name only');
+    eq(kept.claude.channels.map((c) => c.envNames), [['AWS_PROFILE', 'CLAUDE_CODE_USE_BEDROCK'], ['ANTHROPIC_API_KEY'], ['AWS_SESSION_TOKEN', 'CLAUDE_CONFIG_DIR', 'HTTPS_PROXY', 'NODE_EXTRA_CA_CERTS']],
+      'every variable of each channel is named');
+    eq(kept.claude.channels.map((c) => c.env), [{ AWS_PROFILE: 'work', CLAUDE_CODE_USE_BEDROCK: '1' }, {}, { CLAUDE_CONFIG_DIR: '/home/someone/.claude-work', NODE_EXTRA_CA_CERTS: '/etc/corp-ca.pem' }],
+      'the structural ones are kept with their values; a key, a token, and a proxy whose URL holds a password are not');
+    eq(kept.codex.channels[0].env, { CODEX_HOME: '/home/someone/.codex-work' }, 'Codex\'s folder of conversations is kept');
+    eq(['CLAUDE_CODE_USE_BEDROCK', 'AWS_PROFILE', 'AWS_REGION', 'AWS_DEFAULT_REGION', 'CLAUDE_CONFIG_DIR', 'CODEX_HOME'].filter((n) => !E.STRUCTURAL_ENV.includes(n)), [],
+      'the provider, profile, region and conversation folder variables are on the list');
+    eq([E.STRUCTURAL_ENV.filter((n) => E.NEVER_ENV.test(n)), ['ANTHROPIC_API_KEY', 'AWS_SESSION_TOKEN', 'CLIENT_SECRET', 'DB_PASSWORD', 'AWS_SHARED_CREDENTIALS_FILE', 'ANTHROPIC_AUTH_TOKEN'].filter((n) => !E.NEVER_ENV.test(n))],
+      [[], []], 'no name with KEY, TOKEN, SECRET, PASSWORD, CREDENTIAL or AUTH in it is on the list');
     eq(kept.claude.channels.map((c) => c.args), [[], undefined, ['--profile', 'dev']], 'a channel\'s arguments are kept whole, or not at all when one of them is a credential');
-    eq(['claude.channels[1].args', 'codex.channels[0].args', 'claude.claudeSettings.processWrapper', 'opencode.configs.2.provider'].filter((f) => !withheld.includes(f)), [],
+    eq(['claude.channels[1].args', 'codex.channels[0].args', 'claude.claudeSettings.processWrapper', 'opencode.configs.2.provider', 'claude.channels[2].env.HTTPS_PROXY'].filter((f) => !withheld.includes(f)), [],
       'what is withheld for a credential is named');
     eq([kept.claude.claudeSettings.futureField, kept.future], [undefined, undefined], 'a field or an engine not listed is not kept');
-    eq(kept.opencode.opencode.envNames, ['AWS_BEARER_TOKEN_BEDROCK', 'AWS_PROFILE', 'GITHUB_TOKEN'], 'OpenCode\'s variables are kept by name only');
+    eq([kept.opencode.opencode.envNames, kept.opencode.opencode.env], [['AGENT_TOWER_CHAT_HOME', 'AGENT_TOWER_CHAT_HOOKS_DIR', 'AGENT_TOWER_OPENCODE_ID', 'AWS_BEARER_TOKEN_BEDROCK', 'AWS_PROFILE', 'GITHUB_TOKEN'], undefined],
+      'OpenCode\'s variables are kept by name only, none of them with its value');
     eq(kept.opencode.opencode.configs, { 1: { plugin: ['file:///plug/index.js'] }, 2: { plugins: ['/plug'], permissions: [{ action: 'read', resource: '/plans/*', effect: 'allow' }] } },
       'of OpenCode\'s configurations, the plugin lists and the permission rules are kept');
     eq([kept.codex.codexSettings.contextWindow, kept.codex.codexSettings.timeZone, kept.claude.claudeSettings.extensionPath], [{ 'gpt-5': 400000 }, 'Europe/Paris', '/ext/claude'],
@@ -172,15 +186,27 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     eq(E.newest(dirs(tmp('engines-config-none'))), null, 'with none kept there is nothing');
 
     const kept = E.keep(engines());
-    const l = E.loadable({ engines: kept.engines, withheld: kept.withheld }, { AWS_PROFILE: 'work', PATH: '/bin' });
-    eq(l.engines.claude.channels.map((x) => [x.name, x.env]), [['Bedrock', {}], ['Direct', {}], ['Wrapper', {}]], 'the channels go to configure with no variables of their own');
-    eq(l.engines.opencode.opencode.env, {}, 'and OpenCode\'s options with none');
+    const plugin = { AGENT_TOWER_CHAT_HOOKS_DIR: '/root-dir/opencode-plugin/agent-work-plan/hooks', AGENT_TOWER_CHAT_HOME: '/root-dir', AGENT_TOWER_OPENCODE_ID: 'opencode' };
+    const asked = [];
+    const l = E.loadable({ engines: kept.engines, withheld: kept.withheld }, { AWS_PROFILE: 'work', PATH: '/bin' }, { pluginEnv: (r) => { asked.push(r); return r === '/root-dir' ? plugin : {}; } });
+    eq(l.engines.claude.channels.map((x) => [x.name, x.env]), [['Bedrock', { AWS_PROFILE: 'work', CLAUDE_CODE_USE_BEDROCK: '1' }], ['Direct', {}],
+      ['Wrapper', { CLAUDE_CONFIG_DIR: '/home/someone/.claude-work', NODE_EXTRA_CA_CERTS: '/etc/corp-ca.pem' }]], 'each channel goes to configure with the variables kept for it');
+    eq([asked, l.engines.opencode.opencode.env], [['/root-dir'], plugin], 'OpenCode\'s options get the work plan plugin\'s variables, worked out from its root, and no others');
     eq(l.incomplete, [
       { engine: 'opencode', missing: ['AWS_BEARER_TOKEN_BEDROCK', 'GITHUB_TOKEN'], withheld: ['opencode.configs.2.provider'] },
-      { engine: 'claude', channel: 'Bedrock', missing: ['CLAUDE_CODE_USE_BEDROCK'] },
       { engine: 'claude', channel: 'Direct', missing: ['ANTHROPIC_API_KEY'], withheld: ['args'] },
+      { engine: 'claude', channel: 'Wrapper', missing: ['AWS_SESSION_TOKEN', 'HTTPS_PROXY'], withheld: ['env.HTTPS_PROXY'] },
       { engine: 'codex', channel: 'Codex', withheld: ['args'] },
-    ], 'what lacks a variable the environment does not have, or was withheld, is named as incomplete');
+    ], 'what lacks a variable neither kept nor in the environment, or was withheld, is named as incomplete; the Bedrock channel and the plugin\'s variables are not');
+    const noPlugin = E.loadable({ engines: kept.engines, withheld: kept.withheld }, { AWS_PROFILE: 'work' }, { pluginEnv: () => ({}) });
+    eq(noPlugin.incomplete[0].missing, ['AGENT_TOWER_CHAT_HOME', 'AGENT_TOWER_CHAT_HOOKS_DIR', 'AGENT_TOWER_OPENCODE_ID', 'AWS_BEARER_TOKEN_BEDROCK', 'GITHUB_TOKEN'],
+      'with the plugin not in place, its variables cannot be worked out and count as missing');
+    const proot = tmp('engines-config-plugin');
+    fs.mkdirSync(path.join(proot, 'opencode-plugin', 'agent-work-plan'), { recursive: true });
+    eq(E.pluginEnvOf(proot), {}, 'pluginEnvOf() gives nothing while the plugin\'s index.js is not there');
+    fs.writeFileSync(path.join(proot, 'opencode-plugin', 'agent-work-plan', 'index.js'), '');
+    eq(E.pluginEnvOf(proot), { AGENT_TOWER_CHAT_HOOKS_DIR: path.join(proot, 'opencode-plugin', 'agent-work-plan', 'hooks'), AGENT_TOWER_CHAT_HOME: proot, AGENT_TOWER_OPENCODE_ID: 'opencode' },
+      'and once it is, the variables the window gives OpenCode for it');
     eq(l.engines.claude.claudeSettings.windowName, 'proj', 'the settings go as they were kept');
   }
 

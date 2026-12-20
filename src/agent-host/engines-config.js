@@ -17,10 +17,16 @@
  * loadable() gives it to configure as a window would.
  *
  * What is kept is a list, field by field; a field not on it is not written, so one an engine adds later stays off the
- * disk until it is judged and listed. Never written:
- *   - environment variables: each channel's env, and the env of OpenCode's options, which holds the Amazon Bedrock API
- *     key from VS Code's secret storage. Only their names are kept (envNames), so that a host can tell which of them its
- *     own environment lacks (loadable() `incomplete`);
+ * disk until it is judged and listed. Environment variables go by name as well: of each channel's env, those of
+ * STRUCTURAL_ENV are kept with their values, as they say which provider, account, region, model, proxy or folder of
+ * conversations the program uses and are no credential (with them gone, a conversation would go to another account or
+ * look for its history in the wrong folder); a name with KEY, TOKEN, SECRET, PASSWORD, CREDENTIAL or AUTH in it never
+ * is, whatever list it is on, nor a value that looks like a credential. Every name is kept in envNames, so that a host
+ * can tell which of the others its own environment lacks (loadable() `incomplete`). Never written:
+ *   - the env of OpenCode's options, whole: it holds the Amazon Bedrock API key from VS Code's secret storage and
+ *     whatever the user typed into agentTower.chat.opencode.environment. Of its variables, the work plan plugin's
+ *     (chat/src/workplan pluginEnv()) the host works out for itself (loadable()), as the window does;
+ *   - any other variable of a channel's env;
  *   - OpenCode's inline configuration given as an object (`config`), and any key of the per-line configurations
  *     (`configs`) other than the plugin list and the permission rules Agent Tower writes there;
  *   - any string that looks like a credential (looksSecret()): a known key or token form, a credential flag, a URL with
@@ -49,6 +55,24 @@ const CLAUDE_SETTINGS = Object.freeze(['detachedEndNotices', 'initialPermissionM
 const CODEX_SETTINGS = Object.freeze(['contextWindow', 'skillsListBudget', 'disabledSkills', 'wakeUps', 'wakeUpsOff', 'detachedEndNotices', 'followUpQueueMode',
   'reviewDelivery', 'tellTimeZone', 'timeZone', 'extensionPath']);
 const SETTINGS = Object.freeze({ claude: ['claudeSettings', CLAUDE_SETTINGS], codex: ['codexSettings', CODEX_SETTINGS] });
+/* The variables of a channel's env that are kept with their values: which provider (Amazon Bedrock, Google Vertex,
+   Microsoft Foundry), which AWS profile, configuration file and region, which Vertex project and region, which
+   endpoint, which models and effort, which proxy and certificate bundle, which telemetry and traffic switches, and the
+   folder each program keeps its conversations in. */
+const STRUCTURAL_ENV = Object.freeze([
+  'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY',
+  'AWS_PROFILE', 'AWS_REGION', 'AWS_DEFAULT_REGION', 'AWS_CONFIG_FILE',
+  'CLOUD_ML_REGION', 'ANTHROPIC_VERTEX_PROJECT_ID',
+  'ANTHROPIC_BASE_URL', 'ANTHROPIC_BEDROCK_BASE_URL', 'ANTHROPIC_VERTEX_BASE_URL', 'OPENAI_BASE_URL',
+  'ANTHROPIC_MODEL', 'ANTHROPIC_SMALL_FAST_MODEL', 'ANTHROPIC_DEFAULT_OPUS_MODEL', 'ANTHROPIC_DEFAULT_SONNET_MODEL', 'ANTHROPIC_DEFAULT_HAIKU_MODEL',
+  'CLAUDE_CODE_SUBAGENT_MODEL', 'CLAUDE_CODE_EFFORT_LEVEL',
+  'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY', 'https_proxy', 'http_proxy', 'no_proxy', 'NODE_EXTRA_CA_CERTS',
+  'DISABLE_TELEMETRY', 'DISABLE_ERROR_REPORTING', 'DISABLE_AUTOUPDATER', 'DISABLE_PROMPT_CACHING', 'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC',
+  'CLAUDE_CONFIG_DIR', 'CODEX_HOME',
+]);
+/* A name that is never kept with its value, on STRUCTURAL_ENV or not. */
+const NEVER_ENV = /KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH/i;
+const keepsValue = (name) => STRUCTURAL_ENV.includes(name) && !NEVER_ENV.test(name);
 const ENGINES = Object.freeze(['opencode', 'claude', 'codex']);
 
 /* The forms of a credential. */
@@ -107,8 +131,8 @@ function text(v, name, note) {
 
 const envNamesOf = (env) => (env && typeof env === 'object' && !Array.isArray(env) ? Object.keys(env).filter((k) => typeof k === 'string').sort() : []);
 
-/* One channel ({ name, program, args, env }) as it is kept: { name, program, args?, envNames }. Null when its name looks
-   like a credential, which leaves nothing to know it by. */
+/* One channel ({ name, program, args, env }) as it is kept: { name, program, args?, env, envNames }, `env` the
+   variables of STRUCTURAL_ENV only. Null when its name looks like a credential, which leaves nothing to know it by. */
 function keepChannel(c, at, note) {
   if (!c || typeof c !== 'object') return null;
   const name = typeof c.name === 'string' ? c.name : '';
@@ -119,6 +143,12 @@ function keepChannel(c, at, note) {
   const args = Array.isArray(c.args) ? c.args.filter((a) => typeof a === 'string') : [];
   if (args.some(looksSecret)) note(`${at}.args`); else out.args = args;
   out.envNames = envNamesOf(c.env);
+  const env = {};
+  for (const k of out.envNames) {
+    if (!keepsValue(k) || typeof c.env[k] !== 'string') continue;
+    if (looksSecret(c.env[k])) note(`${at}.env.${k}`); else env[k] = c.env[k];
+  }
+  out.env = env;
   return out;
 }
 
@@ -265,17 +295,28 @@ function newest(d, opts = {}) {
   return best ? best.data : null;
 }
 
+/* The work plan plugin's variables in OpenCode's environment, as the window's chat/src/host/work-plan.js launch()
+   adds them: only while the plugin is in place under `root` (OpenCode's options' root, where the window found it). */
+function pluginEnvOf(root) {
+  const workplan = require('../../chat/src/workplan');
+  const r = typeof root === 'string' && root ? root : undefined;
+  if (!fs.existsSync(path.join(workplan.pluginDir(r), 'index.js'))) return {};
+  return workplan.pluginEnv({ hooksDir: workplan.scriptsDir(r), home: r || require('../../chat/src/paths').root() });
+}
+
 /*
  * What a host with no window gives configure from kept settings `data`, with environment `env` (login-env.js):
- * { engines, incomplete }. `engines` has pack()'s shape, each channel with no variables of its own and OpenCode's
- * options with none, so that the programs start with `env` alone. `incomplete` lists what cannot start as the window
- * would have started it: [{ engine, channel?, missing?, withheld? }], a channel or OpenCode whose variables `env` lacks
- * (`missing`, their names) or whose arguments or program were withheld.
+ * { engines, incomplete }. `engines` has pack()'s shape: each channel with the variables kept for it, over `env` as a
+ * window's are over its own; OpenCode's options with the work plan plugin's variables alone (opts.pluginEnv(root),
+ * pluginEnvOf() by default). `incomplete` lists what cannot start as the window would have started it: [{ engine,
+ * channel?, missing?, withheld? }], a channel or OpenCode with a variable that neither was kept nor is in `env`
+ * (`missing`, their names), or whose arguments, program or a variable's value was withheld.
  */
-function loadable(data, env = {}) {
+function loadable(data, env = {}, opts = {}) {
   const engines = {};
   const incomplete = [];
   const has = (k) => Object.prototype.hasOwnProperty.call(env || {}, k);
+  const pluginEnv = typeof opts.pluginEnv === 'function' ? opts.pluginEnv : pluginEnvOf;
   const withheld = Array.isArray(data && data.withheld) ? data.withheld : [];
   for (const id of ENGINES) {
     const e = data && data.engines ? data.engines[id] : null;
@@ -283,17 +324,21 @@ function loadable(data, env = {}) {
     const out = { storageDir: String(e.storageDir || ''), channels: [] };
     (Array.isArray(e.channels) ? e.channels : []).forEach((c, i) => {
       if (!c || typeof c !== 'object' || typeof c.name !== 'string') return;
-      out.channels.push({ name: c.name, program: typeof c.program === 'string' ? c.program : '', args: Array.isArray(c.args) ? c.args.slice() : [], env: {} });
-      const missing = (Array.isArray(c.envNames) ? c.envNames : []).filter((k) => !has(k));
+      const own = {};
+      for (const [k, v] of Object.entries(c.env && typeof c.env === 'object' ? c.env : {})) if (keepsValue(k) && typeof v === 'string') own[k] = v;
+      out.channels.push({ name: c.name, program: typeof c.program === 'string' ? c.program : '', args: Array.isArray(c.args) ? c.args.slice() : [], env: own });
+      const missing = (Array.isArray(c.envNames) ? c.envNames : []).filter((k) => !has(k) && !Object.prototype.hasOwnProperty.call(own, k));
       const held = withheld.filter((w) => w.startsWith(`${id}.channels[${i}].`)).map((w) => w.slice(`${id}.channels[${i}].`.length));
       if (missing.length || held.length) incomplete.push({ engine: id, channel: c.name, ...(missing.length ? { missing } : {}), ...(held.length ? { withheld: held } : {}) });
     });
     if (id === 'opencode' && e.opencode && typeof e.opencode === 'object') {
       const o = e.opencode;
-      out.opencode = { binaryPath: String(o.binaryPath || ''), env: {}, permissions: o.permissions !== false, configs: o.configs && typeof o.configs === 'object' ? o.configs : null,
+      let derived = {};
+      try { derived = pluginEnv(typeof o.root === 'string' ? o.root : '') || {}; } catch (_) { derived = {}; }
+      out.opencode = { binaryPath: String(o.binaryPath || ''), env: { ...derived }, permissions: o.permissions !== false, configs: o.configs && typeof o.configs === 'object' ? o.configs : null,
         config: null, scratch: o.scratch === true, ...(Array.isArray(o.disabledProviders) ? { disabledProviders: o.disabledProviders.slice() } : {}),
         ...(typeof o.root === 'string' && o.root ? { root: o.root } : {}) };
-      const missing = (Array.isArray(o.envNames) ? o.envNames : []).filter((k) => !has(k));
+      const missing = (Array.isArray(o.envNames) ? o.envNames : []).filter((k) => !has(k) && !Object.prototype.hasOwnProperty.call(derived, k));
       const held = withheld.filter((w) => w.startsWith('opencode.') && !w.startsWith('opencode.channels'));
       if (missing.length || held.length) incomplete.push({ engine: id, ...(missing.length ? { missing } : {}), ...(held.length ? { withheld: held } : {}) });
     }
@@ -303,4 +348,4 @@ function loadable(data, env = {}) {
   return { engines, incomplete };
 }
 
-module.exports = { FORMAT, DIR, CLAUDE_SETTINGS, CODEX_SETTINGS, looksSecret, holdsSecret, keep, save, readAll, newest, loadable, dirOf };
+module.exports = { FORMAT, DIR, CLAUDE_SETTINGS, CODEX_SETTINGS, STRUCTURAL_ENV, NEVER_ENV, looksSecret, holdsSecret, keep, save, readAll, newest, loadable, pluginEnvOf, dirOf };
