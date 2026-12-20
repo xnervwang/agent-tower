@@ -35,9 +35,11 @@
  *                             skillsInfo()'s answer
  *   restartProgram()          ends the conversation's program and starts it again on the same session, as the panel's
  *                             Restart Claude does, for a program that could not load its plugins again: a turn that runs
- *                             is stopped first, as Stop stops it. Refused while the program runs work in the background,
- *                             and while a message sent to it waits to be taken up, which the restart would end and leave
- *                             unanswered (conversation.js workInBackground(), messagesUntaken())
+ *                             is stopped first, as Stop stops it. The messages sent to it that it has not taken up are
+ *                             taken back from it first and go to the new program in the order sent (conversation.js
+ *                             restartCarrying()). Refused while the program runs work in the background, which the
+ *                             restart would end (workInBackground()), and when the program cannot give those messages
+ *                             back, which the restart would leave unanswered
  *   programRun()              how many programs have run the conversation since the engine took it up, one more as each
  *                             starts: a page that sees it change knows its program was started anew
  *   autoMode()                { nudge, noticeSeen, fromDefaultFallback, bypassOffer, available, unavailable,
@@ -479,20 +481,23 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
         /* A program still starting for the message just sent starts first, so that the message is written and is its
            turn's own, and that turn is stopped below as one that runs. */
         if (typeof c.running === 'function' && c.running()) await c.start();
-        /* Work left running in the background ends with the program, and a message the program has not taken up yet
-           is answered by no program: Agent Tower refuses rather than lose either, where Claude Code's panel restarts
-           anyway. With a turn running as well, the background work is the reason given. */
+        /* Work left running in the background ends with the program: Agent Tower refuses rather than lose it, where
+           Claude Code's panel restarts anyway. With a turn running as well, that is the reason given. */
         if (typeof c.workInBackground === 'function' ? c.workInBackground() : c.status === 'idle' && typeof c.hasWork === 'function' && c.hasWork()) {
           throw ops.refused('Claude Code still runs work in the background in this conversation. Restart it once that has ended, or stop it first.', 'busy');
         }
-        if (typeof c.messagesUntaken === 'function' && c.messagesUntaken()) {
-          throw ops.refused('Claude Code has not taken up the messages you sent yet. Restart it once it has.', 'busy');
-        }
         /* A turn that runs is stopped as Stop stops it, and ends as Stop ends one, as the panel interrupts it before
            it closes the program. */
-        if (c.status !== 'idle' && typeof c.abort === 'function') c.abort();
-        if (typeof c.running === 'function' && c.running()) { c.stop('a page asked to restart it'); await c.stopped(); }
-        await c.start();
+        const restart = async () => {
+          if (c.status !== 'idle' && typeof c.abort === 'function') c.abort();
+          if (typeof c.running === 'function' && c.running()) { c.stop('a page asked to restart it'); await c.stopped(); }
+          await c.start();
+        };
+        /* The messages the program has not taken up are taken back from it first and given to the new program, where
+           Claude Code's panel shows them as sent and no program answers them; one the program cannot give back would
+           be left so, and the restart is refused for it. */
+        if (typeof c.restartCarrying !== 'function') await restart();
+        else if (!(await c.restartCarrying(restart))) throw ops.refused('Claude Code has not taken up the messages you sent yet. Restart it once it has.', 'busy');
         return true;
       };
       /* Which model auto mode is checked against, as in Claude Code's panel: the one the conversation runs on or was

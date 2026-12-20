@@ -59,6 +59,7 @@
  *                  usage, passed on as it is
  *   logo           the agent's official logo packed with Agent Tower (deps.logo), whether or not its official
  *                  extension is installed
+ *   rowIcons       the icons of its rows in the session list, its chat tabs' icons for each state (deps.rowIcons)
  *
  * registerAll(deps) returns { dispose }. deps:
  *   vscode, core            VS Code's API and Agent Tower's agentTower interface (registerSource and the rest)
@@ -124,6 +125,8 @@
  *   folders()               the window's folders as paths
  *   logo(engine)            optional: { light, dark } Uris of the agent's official logo packed with Agent Tower
  *                           (src/host/logo.js logoFiles)
+ *   rowIcons(engine)        optional: { stopped, working, waiting, background } of { light, dark } Uris, the agent's
+ *                           chat tab icons (src/host/logo.js tabIconSets), which its rows in the session list draw
  *   messages                optional: { madeRequest(sessionId, kind, text, details), draft(sessionId, text, deadline) }
  *   trustHeld(sessionId)    optional: Promise<boolean>, whether the Claude Code conversation's chat page keeps what is
  *                           delivered to it in its message box because its folder is not trusted (ChatPanel
@@ -545,13 +548,13 @@ function createEngineSource(agent, deps) {
   /* A conversation of this engine: as the backend knows it from the lists it read and the conversations it opened, or,
      for one it knows nothing of, as the conversation host has it open (deps.hostEngine), such as one of another
      window's folders whose tab closed while its agent goes on. */
-  const mine = (id) => {
-    if (!id) return false;
+  const engineKnown = (id) => {
     let e = '';
     try { e = String(deps.backend.engineOf(id) || ''); } catch (_) { e = ''; }
     if (!e && typeof deps.hostEngine === 'function') { try { e = String(deps.hostEngine(id) || ''); } catch (_) { e = ''; } }
-    return e === agent.engine;
+    return e;
   };
+  const mine = (id) => !!id && engineKnown(id) === agent.engine;
   const snapshotOf = (id) => { try { return deps.manager.has(id) ? deps.manager.snapshot(id) : null; } catch (_) { return null; } };
   /* Closing its page ends nothing of a conversation that goes on without it. */
   const outlives = (id) => { try { return typeof deps.goesOn === 'function' && deps.goesOn(id) === true; } catch (_) { return false; } };
@@ -1068,6 +1071,7 @@ function createEngineSource(agent, deps) {
     label: agent.label,
     extensionId: EXTENSION_ID,
     get logo() { return logoOf(agent, deps.logo); },
+    get rowIcons() { return logoOf(agent, deps.rowIcons); },
     planDir,
     planPath: (sessionId) => (typeof sessionId === 'string' && SESSION_ID.test(sessionId) && planOn() ? planFile(sessionId) : null),
     /* The other copy's folders planPath() points into while it keeps the plans, for the core to watch. */
@@ -1188,13 +1192,16 @@ function createEngineSource(agent, deps) {
     source.messaging = Object.freeze({ generic: true, channels: Object.freeze([]) });
   }
   if (messages || supervise) {
-    /* 'send' goes to deps.messages and the supervisor kinds to deps.supervise. Never rejects; anything but true
-       refuses the request. */
+    /* 'send' goes to deps.messages and the supervisor kinds to deps.supervise, told which agent asks. A send from a
+       Claude Code conversation that neither the backend nor the conversation host knows, such as a claude --bg session
+       started in another folder, goes there too: the message check confirms it from that conversation's transcript.
+       Never rejects; anything but true refuses the request. */
     source.madeRequest = (sessionId, kind, text, details) => Promise.resolve()
       .then(() => {
-        if (!mine(sessionId)) return false;
+        const unknownClaude = kind === 'send' && agent.engine === 'claude' && !!sessionId && !engineKnown(sessionId);
+        if (!mine(sessionId) && !unknownClaude) return false;
         const by = kind === 'send' ? messages : supervise;
-        return by && typeof by.madeRequest === 'function' ? by.madeRequest(sessionId, kind, text, details) : false;
+        return by && typeof by.madeRequest === 'function' ? by.madeRequest(sessionId, kind, text, details, { engine: agent.engine }) : false;
       })
       .then((r) => r === true, () => false);
   }

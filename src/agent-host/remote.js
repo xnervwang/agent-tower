@@ -36,6 +36,12 @@
  * message this window sent that no turn has answered yet (yieldWhenStopped). A request the host turns away because it
  * is stopping is sent again to the next host.
  *
+ * A window that starts a host starts the claimed build when that is newer than its own and its copy is there
+ * (handoff.js). When the copy is gone it starts its own build, and leaves word for the claimed build's windows
+ * (handoff.js behind.json). Each window of a build looks at that file every behindCheckMs (BEHIND_CHECK_MS) while it
+ * runs, and once it names this window's build as the claimed one, the window reaches the host, whether or not a page of
+ * it is open, so that it asks that host to hand over (considerHandover()) at once rather than at its next request.
+ *
  * Extra calls: usesHost (true), onDidReset(fn), conversations() and stop() of the host this window uses.
  *
  * With options.relay the connection is the next host's to an earlier host that hands its conversations over one by one
@@ -50,6 +56,7 @@
  * (`module` requests). It never starts a host, and while one runs it stays connected, connecting again after a drop.
  */
 const crypto = require('crypto');
+const fs = require('fs');
 const path = require('path');
 const { dirs: dirsOf, home } = require('./dirs');
 const handoff = require('./handoff');
@@ -129,6 +136,9 @@ const ACTIONS = new Set(['open', 'createSession', 'restart', 'call:renameSession
 const PAGE_CALLS = new Set(['rewindStage', 'rewindCheck', 'rewindCommit', 'forkBefore']);
 /* The answers of the other requests kept for the time the user has the host stopped, at most this many. */
 const ANSWERS_KEPT = 100;
+/* How often a window looks whether a window of an older build started a host because this window's copy was gone
+   (handoff.js behind.json). */
+const BEHIND_CHECK_MS = 3000;
 /* How long sending a message waits for it to reach its conversation in the host (live(): a host started if none runs,
    which the client allows 20 s, then the conversation opened and attached), and then for the host to confirm it has the
    message (`received`, sent as the host reads the request). Each step is tried once more on a new connection before the
@@ -162,8 +172,8 @@ async function askHost(method, { d = dirsOf(home()), version = '', log = () => {
  * options: { engines, log } as src/engines/index.js createBackend takes them; only the contexts of `hostEngines` go to
  * the host. Test seams: dirs (dirs.js dirs()), start() (in place of install.js and launch.js), makeClient(deps),
  * version, connectMs, reconnectMs, build, installed and loadedAt (this window's, handoff.js), notice(text) (the status bar line),
- * install() (in place of install.js, for the claim), oldHostCheckMs, oldYieldCheckMs, oldYieldSettleMs,
- * oldYieldDueMs, env (in place of process.env).
+ * install() (in place of install.js, for the claim), launch({ main, d, log }) (in place of launch.js), behindCheckMs,
+ * oldHostCheckMs, oldYieldCheckMs, oldYieldSettleMs, oldYieldDueMs, env (in place of process.env).
  */
 function connectHost(options = {}) {
   const log = (line) => { try { if (options.log) options.log(line); } catch (_) { /* not logged */ } };
@@ -236,17 +246,23 @@ function connectHost(options = {}) {
      cleared once a host answers and the window has said that the conversations changed. */
   let listMissed = false;
 
+  const launchHost = options.launch || ((o) => require('./launch').launch(o));
   const start = options.start || (() => {
-    const { launch } = require('./launch');
     /* The newest claimed build starts when its copy is there, even from a window of an older one. */
     let main = handoff.claimedMain(d, mine);
+    let ahead = null;
     if (!main) {
       const copy = installCopy();
       main = copy.main;
-      if (build) handoff.claim(d, { ...mine, main });
+      if (build && !handoff.claim(d, { ...mine, main })) {
+        const c = handoff.readClaim(d);
+        if (c && c.build !== build && handoff.newer(c, mine)) ahead = c;
+      }
     }
-    const pid = launch({ main, d, log });
+    const pid = launchHost({ main, d, log });
     log(`started the conversation host (process ${pid || 'unknown'}) from ${main}`);
+    /* The claimed build is newer, but its copy is gone: its windows hear of this host at once. */
+    if (ahead && handoff.noteBehind(d, { build, claimed: ahead.build, pid })) log(`the claimed build ${ahead.build} is newer than this window's, but its copy is gone; its windows are told to have this host hand over`);
   });
 
   const configuration = () => ({ engines: pack(contexts), env: windowEnv(options.env || process.env) });
@@ -394,6 +410,18 @@ function connectHost(options = {}) {
     for (const p of proxies.values()) if (!p.disposed && p.attached) p.resync();
     fireSessions({});
   });
+
+  /* A window of an older build started a host of its build, as this window's copy was gone (handoff.js behind.json):
+     this window reaches that host, and asks it to hand over as it connects (considerHandover()). */
+  const behindFile = handoff.behindOf(d);
+  const onBehind = (cur, prev) => {
+    if (disposed || !(cur.mtimeMs > prev.mtimeMs) || handoff.readBehind(d) !== build) return;
+    if (client.connected || stoppedByUser || stoppedMark.marked(d)) return;
+    log('a window of an older build started the conversation host, as this window\'s copy was gone; reaching that host to have it hand over');
+    client.ensure().catch((e) => log(`reaching the conversation host to have it hand over: ${(e && e.message) || e}`));
+  };
+  const watchesBehind = !relay && !!build;
+  if (watchesBehind) fs.watchFile(behindFile, { interval: options.behindCheckMs > 0 ? options.behindCheckMs : BEHIND_CHECK_MS, persistent: false }, onBehind);
 
   /* Sends the channels again when the user changes them, and an engine's own settings (Codex's codexSettings) when
      they change: the host keeps those of the latest configure, so without it a conversation started after a change
@@ -1115,6 +1143,7 @@ function connectHost(options = {}) {
       disposed = true;
       if (oldTimer) { clearTimeout(oldTimer); oldTimer = null; }
       if (yieldTimer) { clearTimeout(yieldTimer); yieldTimer = null; }
+      if (watchesBehind) fs.unwatchFile(behindFile, onBehind);
       dropStoppedPlaces();
       for (const s of subs) { try { s.dispose(); } catch (_) { /* gone */ } }
       for (const p of [...proxies.values()]) p.conv.dispose();

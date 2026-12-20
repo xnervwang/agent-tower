@@ -36,6 +36,14 @@
  * kept for Claude Code's folder (src/claude-workplan follow() and LOADING_FILE) leaves Claude Code's settings alone, and
  * says so in the log once for each choice it defers to.
  *
+ * A window of a build from before that record follows its own mode whatever the record says. When this window's change
+ * is found undone on two passes in a row (follow() 'held'), it leaves Claude Code's settings as they are, says so once
+ * in a notice (heldText()) and in the log, and only reads them on its passes, so that the two windows do not keep
+ * changing them. The notice names the windows of this machine that do not note themselves in the record (src/
+ * claude-workplan unnoted()), from the entries every Agent Tower window writes for the supervisors; once those have
+ * gone, the next pass follows the mode again. When it names none, the window follows its mode again once the user
+ * changes the mode here; and in both cases once Claude Code's settings are as the mode has them.
+ *
  * Outside Custom, a change to one of the Claude Code switches that only Custom reads (agentTower.chat.tellClaudeYourTimeZone,
  * agentTower.chat.claude.detachedEndNotices) is answered with a notice that it has no effect until the mode is Custom,
  * with Switch to Custom (tokenMode.warnOutsideCustom); src/host/work-plan.js says so for the switches every kind of
@@ -89,6 +97,34 @@ const STOP_YES = 'Stop loading it';
 const strayText = (dropped) => `Agent Tower disabled ${dropped.join(' and ')} in Claude Code, since no installed extension keeps `
   + `${dropped.length === 1 ? 'that work plan plugin' : 'those work plan plugins'} up to date. Claude Code conversations started from now on load Agent Tower's instead.`;
 const STRAY_OK = 'OK';
+/* The windows a hold names (src/claude-workplan unnoted()), as the notice says them: "the window of <name>", or "a
+   window with no folder open" for one whose workspace has no name. */
+function windowsText(by) {
+  const named = [...new Set(by.map((w) => w.window).filter(Boolean))];
+  const parts = named.map((n) => `the window of ${n}`);
+  if (by.some((w) => !w.window)) parts.push(by.filter((w) => !w.window).length > 1 ? 'windows with no folder open' : 'a window with no folder open');
+  const text = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0] || '';
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+/* What the window says once it leaves Claude Code's settings to a window of an earlier build (follow() 'held'): `h` is
+   the hold ({ unload, by }), `mode` the token mode's name. VS Code cuts a notification without a button to one line,
+   and this text does not fit on one; there is nothing to choose, so the button is OK. */
+function heldText(h, mode) {
+  const times = plan.UNDONE_TIMES === 2 ? 'twice' : `${plan.UNDONE_TIMES} times`;
+  const head = `Claude Code's work plan plugin was turned back ${h.unload ? 'on' : 'off'} ${times} after this window turned it ${h.unload ? 'off' : 'on'} for the token mode ${mode}`;
+  if (!h.by.length) {
+    return `${head}, most likely by a window that runs an earlier version of Agent Tower. So this window now leaves Claude Code's settings as they are; `
+      + 'reload or close that window, then change the token mode here, and this one follows it again.';
+  }
+  const many = h.by.length > 1;
+  return `${head}. ${windowsText(h.by)} ${many ? 'run' : 'runs'} an earlier version of Agent Tower, which does not leave this to the window whose token mode was chosen last. `
+    + `So this window now leaves Claude Code's settings as they are; reload or close ${many ? 'those windows' : 'that window'}, and this one follows its token mode again once `
+    + `${many ? 'they have' : 'it has'} gone.`;
+}
+const HELD_OK = 'OK';
+/* Why a hold ended (follow() turns.freed), for the log. */
+const FREED = Object.freeze({ gone: 'the windows that changed it back have gone', changed: 'it was changed in this window',
+  settled: 'Claude Code\'s settings are as it has them now', deferred: 'another window\'s later choice decides now' });
 /* A build as STAGED_BY notes it (src/claude-workplan buildOf), for the log. */
 const buildText = (b) => [b && b.version ? b.version : 'no version', b && b.installed ? `installed ${new Date(b.installed).toISOString()}` : 'not installed by VS Code',
   ...(b && b.build ? [`build ${b.build}`] : [])].join(', ');
@@ -103,9 +139,11 @@ const buildText = (b) => [b && b.version ? b.version : 'no version', b && b.inst
  *   installed(id)        for tests: whether extension `id` is installed; by default in this window or in any editor's
  *                        extensions folder on this machine
  *   soonMs, watchMs      for tests: SOON_MS and WATCH_MS
+ *   shared               for tests: the folder whose supervisors/windows/ has every Agent Tower window's entry
+ *                        (~/.agent-work-plan)
  */
 function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => '', find = runtime.findPython, claude, env = process.env, home, now = Date.now,
-  installed, soonMs = SOON_MS, watchMs = WATCH_MS } = {}) {
+  installed, soonMs = SOON_MS, watchMs = WATCH_MS, shared } = {}) {
   const subs = [];
   const config = plan.configDir(env);
   let python = null;
@@ -195,12 +233,36 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
 
   /* The choice another window made that this one deferred to, as said in the log, so that each is said once. */
   let deferredTo = '';
+  /* What follow() keeps from pass to pass to tell when a window of an earlier build undoes this one's change, and the
+     hold last said in the log. */
+  const turns = {};
+  let heldSaid = 0;
+  /* After this window had Claude Code change its settings itself (a command, or registering the plugin again), what
+     follow() noted of its last change is not what a later pass should find: the next change starts the count afresh. */
+  const forgetOwn = () => { turns.set = null; turns.undone = 0; };
   async function followOnce() {
     const h = heldMode();
     const choice = { mode: h.mode, at: h.at, how: h.how, window: windowName(), app: appName(), writer };
-    const r = await plan.follow({ unload: tokenMode.unloadsPlugin(h.mode), claude: program(), env, config, home, choice });
+    const r = await plan.follow({ unload: tokenMode.unloadsPlugin(h.mode), claude: program(), env, config, home, choice, turns, shared });
     const mode = tokenMode.labelOf(h.mode);
-    if (r === 'loaded') log(`Claude Code work plan: loaded again, as the token mode (${mode}) does not keep it off`);
+    if (turns.freed) {
+      log(turns.freed === 'deferred' ? `Claude Code work plan: Claude Code's settings are no longer left to a window of an earlier build, as ${FREED.deferred}`
+        : `Claude Code work plan: following the token mode (${mode}) again, as ${FREED[turns.freed] || turns.freed}`);
+      turns.freed = '';
+    }
+    if (r === 'held') {
+      const hold = turns.held;
+      if (hold && hold.at !== heldSaid) {
+        heldSaid = hold.at;
+        const who = hold.by.length ? `the windows of this machine that note nothing in ${plan.loadingFile(home)}: `
+          + hold.by.map((w) => `${w.window || 'no folder open'} (process ${w.pid}${w.start ? `, start ${w.start}` : ''})`).join(', ')
+          : `no window of this machine that notes nothing in ${plan.loadingFile(home)} was found`;
+        log(`Claude Code work plan: Claude Code's settings were changed back on ${plan.UNDONE_TIMES} passes in a row after this window followed the token mode (${mode}), `
+          + `last written ${hold.since ? new Date(hold.since).toISOString() : 'at a time not known'}; ${who}. This window leaves them as they are until `
+          + `${hold.by.length ? 'those windows have gone, ' : ''}the token mode changes here or the settings are as it has them`);
+        tellOnce(`held:${hold.at}`, heldText(hold, mode), HELD_OK);
+      }
+    } else if (r === 'loaded') log(`Claude Code work plan: loaded again, as the token mode (${mode}) does not keep it off`);
     else if (r === 'deferred') {
       const rec = plan.loadingRecord({ home });
       const by = plan.loadingChoice({ home, config });
@@ -239,7 +301,9 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
         tellOnce(`strays:${strays.dropped.join(',')}`, strayText(strays.dropped), STRAY_OK);
       }
       for (const l of strays.left) log(`Claude Code work plan: disabling ${l.ref} failed: ${l.said}`);
+      const wasListed = plan.listed(config, plan.REF);
       const reg = await plan.register({ claude: program(), env, config, home, python });
+      if (!wasListed) forgetOwn();
       if (!reg.ok || reg.changed) said('the plugin', reg);
       /* The plans taken from the copies Claude Code Plus's uninstall left (chat/src/claude-workplan/index.js takeCopies). */
       if (reg.took) {
@@ -280,6 +344,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
   /* Stop Loading the Work Plan Plugin for Claude Code. Resolves to { ok, said }. */
   async function stopLoading() {
     const r = await plan.stopLoading({ claude: program(), env, config });
+    forgetOwn();
     log(`Claude Code work plan: stop loading: ${r.said}`);
     return r;
   }
@@ -289,6 +354,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     if (!trusted()) return { ok: false, step: 'registering the plugin', said: 'this workspace is not trusted' };
     if (!python) await locate();
     const r = await plan.load({ claude: program(), env, config, home, python });
+    forgetOwn();
     said('installing the plugin', r);
     writeSettings();
     writeZone(zone());
@@ -372,4 +438,4 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
   };
 }
 
-module.exports = { createClaudeWorkPlan, KEYS, OWN_SWITCHES, EVERY_MS, SOON_MS, WATCH_MS, COMMANDS, strayText, STRAY_OK };
+module.exports = { createClaudeWorkPlan, KEYS, OWN_SWITCHES, EVERY_MS, SOON_MS, WATCH_MS, COMMANDS, strayText, STRAY_OK, heldText, HELD_OK };

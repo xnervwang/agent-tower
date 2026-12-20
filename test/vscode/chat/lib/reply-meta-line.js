@@ -4,21 +4,21 @@
 
 'use strict';
 /*
- * A reply's time line sits under its words, on the row of its Copy and Bookmark, on a Codex page (the stand-in
- * app-server of lib/cx-timeline-rows.js), and over its words, a line of its own before them, with Copy and Bookmark on
- * their row under the words, on a Claude Code page (the stand-in claude of lib/t3-replies-common.js) and an OpenCode
- * page, for test/vscode/chat/run.js. Each page is given a turn as the view model builds it: your
+ * A reply's time line sits over its words, a line of its own before them, with Copy and Bookmark on their row under
+ * the words, on a Claude Code page (the stand-in claude of lib/t3-replies-common.js), a Codex page (the stand-in
+ * app-server of lib/cx-timeline-rows.js) and an OpenCode page, for test/vscode/chat/run.js. Each page is given a turn
+ * as the view model builds it: your
  * message, an Agent call whose subagent has ended, a command, and a reply of several paragraphs with the turn's figures
  * (its time, the context's share, the cost and the model).
  *   wide      the reply's first line of words starts where your message's row and the command's row start (the
  *             column's left edge), and its time line is under its words, on one line with Copy and Bookmark: the
- *             middles of the three are level, within a page pixel (on a Claude Code and an OpenCode page the time
- *             line is over the words and the buttons are under them, at the row's right end); no call's row has a line of times over its name,
+ *             middles of the three are level, within a page pixel (on every page the time line is over the words and
+ *             the buttons are under them, at the row's right end on a Claude Code and an OpenCode page); no call's row has a line of times over its name,
  *             as the Claude Code panel's new look draws a call, and an Agent row whose subagent has ended shows no
  *             line of its start and end times under it, so that its time shows at most once
- *   headings  a reply that starts with a heading of each level, h1 to h6: its time line is still under its words (over
- *             them on a Claude Code and an OpenCode page), in the reading ink without the heading's letter spacing,
- *             clear of the words and level with Copy and Bookmark (there the buttons under the words); and on a Claude Code and an OpenCode page a remark (a one-line reply before the call it
+ *   headings  a reply that starts with a heading of each level, h1 to h6: its time line is still over its words on
+ *             every page, in the reading ink without the heading's letter spacing, clear of the words and level with
+ *             Copy and Bookmark (on every page the buttons under the words); and on a Claude Code and an OpenCode page a remark (a one-line reply before the call it
  *             tells of, which never starts with a heading) has its time line before its words, in the reading ink
  *             with no letter spacing
  *   compact   a turn that holds nothing but your /compact, its compaction drawn after it outside the turn, as a
@@ -290,8 +290,8 @@ async function run(t) {
     const drawn = async () => until(async () => { const r = await chat.evaluate(readLine).catch(() => null); return r && r.figures && r.buttons.length === 2 && r.words.endsWith('test file.') ? r : null; }, 15000, 300);
 
     /* Wide: the reply's words at the column's edge, its time line under them on one line with Copy and Bookmark; on a
-       Claude Code and an OpenCode page the line over them and the buttons under them. */
-    const over = p.engine !== 'codex';
+       Claude Code, an OpenCode and a Codex page the line over them and the buttons under them. */
+    const over = p.engine === 'claude' || p.engine === 'opencode' || p.engine === 'codex';
     await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), whole);
     let r = await drawn();
     if (!check(!!r, `the ${p.agent} page draws the turn with its reply, its figures, Copy and Bookmark`, r || await chat.evaluate(readLine).catch(() => null))) { await opened.done(); continue; }
@@ -301,8 +301,14 @@ async function run(t) {
       { first: r.first && r.first.left, user: r.user && r.user.left, tool: r.tool && r.tool.left });
     if (over) {
       check(!!r.meta && !!r.md && r.meta.bottom <= r.md.top + 4 && near(r.meta.left, r.md.left), `on the ${p.agent} page the reply's time line is over its words, from their left edge`, { meta: r.meta, md: r.md });
-      check(!!r.md && r.buttons.length === 2 && r.buttons.every((b) => b.top >= r.md.bottom - 4 && b.right <= r.column.right + 1 && b.left > r.md.left + (r.md.right - r.md.left) / 2),
-        `on the ${p.agent} page Copy and Bookmark are under the reply's words, at the row's right end`, { md: r.md, buttons: r.buttons, column: r.column });
+      /* A Codex page keeps Codex's Copy and Bookmark at the row's left (codex-timeline.css). */
+      if (p.engine === 'codex') {
+        check(!!r.md && r.buttons.length === 2 && r.buttons.every((b) => b.top >= r.md.bottom - 4),
+          `on the ${p.agent} page Copy and Bookmark are under the reply's words`, { md: r.md, buttons: r.buttons });
+      } else {
+        check(!!r.md && r.buttons.length === 2 && r.buttons.every((b) => b.top >= r.md.bottom - 4 && b.right <= r.column.right + 1 && b.left > r.md.left + (r.md.right - r.md.left) / 2),
+          `on the ${p.agent} page Copy and Bookmark are under the reply's words, at the row's right end`, { md: r.md, buttons: r.buttons, column: r.column });
+      }
     } else {
       check(!!r.meta && !!r.md && r.meta.top >= r.md.bottom - 4, `on the ${p.agent} page the reply's time line is under its words`, { meta: r.meta, md: r.md });
       check(!!r.info && r.buttons.length === 2 && r.buttons.every((b) => near(b.mid, r.info.mid)),
@@ -315,7 +321,7 @@ async function run(t) {
     await page.mouse.move(2, 450);
     await p.wide({ features: ['reply time line'], part: EDITOR,
       expect: `An ${p.agent} conversation as wide as the editor area: your message "Run the tests and fix what fails.", an Agent row "Check the delete path" and a command row (npm test, its output "41 passing"); neither row has a line of grey times over its name and the Agent row has none under it; then a reply of three paragraphs whose first words "The tests pass now" start at the same left edge as your message and the command row, with nothing before them on that line. ${over
-        ? 'Over the reply\'s first paragraph one small grey line of its own: the time, the turn\'s duration, ctx, cost and the model in grey type, from the words\' left edge; under the last paragraph the copy and bookmark icons at the right end, nothing overlapping.'
+        ? 'Over the reply\'s first paragraph one small grey line of its own: the time, the turn\'s duration, ctx, cost and the model in grey type, from the words\' left edge; under the last paragraph the copy and bookmark icons ' + (p.engine === 'codex' ? 'at its left' : 'at the right end') + ', nothing overlapping.'
         : 'Under the reply\'s last paragraph one small grey line: the copy and bookmark icons at its left, then the time, the turn\'s duration, ctx, cost and the model in grey type, all on that one line, nothing overlapping.'}` });
 
     /* A reply starting with a heading of each level, and a remark before a call. */
@@ -372,7 +378,7 @@ async function run(t) {
           await page.mouse.move(2, 450);
           await p.narrow({ features: ['reply time line'], part: EDITOR,
             expect: `On the left an ${p.agent} conversation about 262 pixels wide in a light theme, a text file on the right. The reply's words start at the conversation's left edge; ${over
-              ? 'over them one small grey line of the time and figures, from that edge, which ends before the conversation\'s right edge or in "…"; under the words the copy and bookmark icons at the right end; nothing overlaps and nothing runs past the edge.'
+              ? 'over them one small grey line of the time and figures, from that edge, which ends before the conversation\'s right edge or in "…"; under the words the copy and bookmark icons ' + (p.engine === 'codex' ? 'at the left' : 'at the right end') + '; nothing overlaps and nothing runs past the edge.'
               : 'under them one small grey line with the copy and bookmark icons at its left and after them the time and figures, which end in "…" before the conversation\'s right edge; nothing overlaps the icons and nothing runs past the edge.'}` });
         }
         if (w) await closeFile();

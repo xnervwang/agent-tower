@@ -116,7 +116,7 @@ function pageRuns() {
   const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const put = (n, t) => { if (n.textContent !== t) n.textContent = t; };
   const icon = (n) => el('span', `codicon codicon-${n}`);
-  const runs = new Function('nodes', 'el', '$', 'P', 'put', 'icon', `${PAGE.slice(from, to)}\nreturn { paintRun, runsOpen };`)(nodes, el, () => null, P, put, icon);
+  const runs = new Function('nodes', 'el', '$', 'P', 'put', 'icon', 'relayLang', `${PAGE.slice(from, to)}\nreturn { paintRun, runsOpen };`)(nodes, el, () => null, P, put, icon, () => 'en');
   const draw = (item) => {
     let e = nodes.get(item.id);
     if (!e) { e = { item: null, el: el('div', item.kind) }; e.el.dataset.id = item.id; nodes.set(item.id, e); log.append(e.el); }

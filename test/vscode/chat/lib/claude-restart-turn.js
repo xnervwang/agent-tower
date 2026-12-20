@@ -11,9 +11,11 @@
  *   line      turning the plugin off, the session cannot load its plugins again (the stand-in refuses reload_plugins):
  *             the Reload plugins box and "Restart Claude to apply plugin changes"; the Plugins dialog closed and opened
  *             again still has the line
- *   turn      with a turn running (helper/stand-in-turns/claude-restart-turn.js), Restart closes the dialog at once,
- *             the turn ends as one Stop ended, its Interrupted row after it and no error, and a new program goes on
- *             with the conversation: the Plugins dialog has no line any more, and the next message is answered
+ *   turn      with a turn running (helper/stand-in-turns/claude-restart-turn.js) and two messages sent during it
+ *             waiting in the program's queue as queued rows, Restart closes the dialog at once, the turn ends as one
+ *             Stop ended, its Interrupted row after it and no error, and a new program goes on with the conversation:
+ *             it gets the two messages in the order sent and answers them, each once in the log, no queued row left;
+ *             the Plugins dialog has no line any more, and the next message is answered
  *   refused   with a subagent left running in the background (helper/stand-in-turns/claude-map-run.js), Restart is
  *             refused: no new program, and the reason under the message box
  */
@@ -25,6 +27,8 @@ const { RUN } = require('../helper/stand-in-turns/claude-map-run');
 
 const PLUGIN = Object.freeze({ id: 'restart-demo@stand-in-market', version: '1.0.0', scope: 'user', enabled: true });
 const LINE = 'Restart Claude to apply plugin changes';
+/* The messages sent while the turn runs, which wait in the program's queue until Restart. */
+const QUEUED = Object.freeze(['Reply with the single word alpha.', 'Reply with the single word bravo.']);
 const REFUSED = 'Couldn’t restart Claude: Claude Code still runs work in the background in this conversation. Restart it once that has ended, or stop it first.';
 
 /* In the page: the Plugins dialog as it shows now. */
@@ -34,6 +38,10 @@ function readPlugins(id) {
   const line = box && box.querySelector('.cl-restart-text');
   return { open: !!box, cover: !!document.querySelector('.cl-cover'), row: !!row, line: line ? line.textContent.trim() : '',
     reloadBox: !!box && [...box.querySelectorAll('.cl-subbutton')].some((b) => b.textContent.trim() === 'Try again') };
+}
+/* In the page: the words of the queued rows at the end of the log. */
+function readQueued() {
+  return [...document.querySelectorAll('.queued-msg')].map((n) => n.textContent.replace(/\s+/g, ' ').trim());
 }
 /* In the page: the end of the log, and the line under the message box. */
 function readEnd() {
@@ -105,6 +113,11 @@ async function run(t) {
     await c.send('[turn:claude-restart-turn]');
     const working = await until(async () => { const s = await c.state().catch(() => null); return s && s.status !== 'idle' && s.log.includes(WORK.opening) ? s : null; }, 20000, 150);
     if (!check(!!working, 'a turn runs: its words are on the page and it has not ended', await c.state().catch(() => null))) return;
+    const oldPid = (c.received().find((r) => r.received === first) || {}).pid;
+    for (const q of QUEUED) await c.send(q);
+    const rows = await until(async () => { const r = await c.f.evaluate(readQueued).catch(() => null); return r && r.length === 2 ? r : null; }, 20000, 150);
+    check(!!rows && rows.every((r, i) => r.includes(QUEUED[i])), 'two messages sent while the turn runs wait as queued rows at the end of the log',
+      { rows: rows || await c.f.evaluate(readQueued).catch(() => null) });
     p = await openPlugins();
     check(!!p && p.line === LINE, 'while the turn runs, the Plugins dialog has the line', p);
     const before = await end();
@@ -114,8 +127,20 @@ async function run(t) {
     const ended = await until(async () => { const e = await end(); return e && e.status === 'idle' && e.interrupted > before.interrupted && programs() === 2 ? e : null; }, 30000, 150);
     check(!!ended && ended.lastStop === 'Interrupted' && ended.errors === before.errors && !ended.note,
       'the turn ends as one Stop ended, its Interrupted row after it and no error, and a new program is started for the conversation', { end: ended || await end(), before, programs: programs() });
+    /* The two messages, taken back from the old program, go to the new one and are answered there: each word twice in
+       the log, the message's and the reply's. */
+    const carried = await until(async () => {
+      const got = c.received().filter((r) => typeof r.received === 'string' && r.pid !== oldPid).map((r) => r.received);
+      const s = await c.state().catch(() => null);
+      const left = await c.f.evaluate(readQueued).catch(() => null);
+      if (!s || s.status !== 'idle' || !left || left.length || got.length < 2) return null;
+      return { got, left, once: QUEUED.map((q) => s.log.split(q).length - 1), words: ['alpha', 'bravo'].map((w) => (s.log.match(new RegExp(w, 'g')) || []).length) };
+    }, 30000, 150);
+    check(!!carried && carried.got.slice(0, 2).join(' | ') === QUEUED.join(' | ') && carried.once.join() === '1,1' && carried.words.every((n) => n >= 2),
+      'the new program gets the two messages in the order sent and answers them, each once in the log, and no queued row is left',
+      { carried, programs: programs(), log: ((await c.state().catch(() => null)) || { log: '' }).log.slice(-600) });
     await shot('claude-restart-turn-02-stopped', { features: ['claude-restart-turn'], part: common.EDITOR,
-      expect: `A Claude Code chat tab with no dialog over it: the stopped turn's words "${WORK.opening}", its Bash call row, and under them the word Interrupted after a hollow dot; no error and no line under the message box.` });
+      expect: `A Claude Code chat tab with no dialog over it: the stopped turn's words "${WORK.opening}", its Bash call row, and under them the word Interrupted after a hollow dot; after it the messages "${QUEUED[0]}" and "${QUEUED[1]}", each once and each answered with its last word; no queued row under them, no error and no line under the message box.` });
     p = await openPlugins();
     check(!!p && !p.line, 'the new program needs no restart: the Plugins dialog has no line any more', p);
     await closeDialog();
@@ -150,4 +175,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readPlugins, readEnd, PLUGIN, LINE, REFUSED };
+module.exports = { run, readPlugins, readQueued, readEnd, PLUGIN, LINE, REFUSED, QUEUED };

@@ -4009,6 +4009,13 @@ async function main() {
        before or as the tab closes or the window reloads, holds no message back (lib/send-keep.js). A window of its own. */
     if (!real && step('cx-send-keep')) await require('./lib/send-keep').run({ check, shot, until, sleep, frameWith, second, root, home: p.home, folder: p.folder, out: OUT }, 'codex');
     if (!real && step('send-keep')) await require('./lib/send-keep').run({ check, shot, until, sleep, frameWith, second, root, home: p.home, folder: p.folder, out: OUT }, 'opencode');
+    /* A message sent with a pasted picture while a turn runs: its queued row draws the picture as the message it becomes
+       shows it, on a Claude Code, an OpenCode and a Codex page (Codex's small before its words), after its tab is closed
+       and opened again and after a reload, until the agent takes it up with the picture (lib/queued-pictures.js). A
+       window of its own each, its conversations in the conversation host. */
+    if (!real && step('queued-pictures')) await require('./lib/queued-pictures').run({ check, shot, until, sleep, frameWith, second, root, home: p.home, folder: p.folder, out: OUT }, 'claude');
+    if (!real && step('queued-pictures-opencode')) await require('./lib/queued-pictures').run({ check, shot, until, sleep, frameWith, second, root, home: p.home, folder: p.folder, out: OUT }, 'opencode');
+    if (!real && step('cx-queued-pictures')) await require('./lib/queued-pictures').run({ check, shot, until, sleep, frameWith, second, root, home: p.home, folder: p.folder, out: OUT }, 'codex');
     if (!real && step('host-behind')) await require('./lib/host-behind').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatUris, front });
     if (!real && step('host-alive')) await require('./lib/host-alive').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatHome: p.agentHome, chatUris });
     if (!real && step('host-supervisor')) await require('./lib/host-supervisor').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, front, folder: p.folder, home: p.agentHome, standIns: withStandIns });
@@ -4325,6 +4332,8 @@ async function main() {
     if (!real && step('cx-tl-commands')) await require('./lib/cx-timeline-rows').commands({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('cx-tl-requests')) await require('./lib/cx-timeline-rows').requests({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('cx-tl-thinking')) await require('./lib/cx-timeline-rows').thinking({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
+    /* Focus view on a long Codex turn, folded as Codex's panel groups it (lib/cx-timeline-rows.js focus). */
+    if (!real && step('cx-tl-focus')) await require('./lib/cx-timeline-rows').focus({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     /* A turn the stand-in runs live, a row of each kind, and a conversation opened again (lib/cx-timeline-rows.js live). */
     if (!real && step('cx-tl-live')) await require('./lib/cx-timeline-rows').live({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     /* A question Codex's model asks with request_user_input, on codex itself with a model stand-in on 127.0.0.1 that
@@ -6174,6 +6183,10 @@ async function main() {
        message, while the turn runs, once it has ended, with a background command's notice before the message and after
        a window reload, on the stand-in claude program (lib/claude-focus-text.js). */
     if (!real && step('claude-focus-text')) await require('./lib/claude-focus-text').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
+    /* Focus view's one fold for a turn of thirteen steps, thoughts among the calls: one row while the model thinks, while
+       the last command runs and once the turn has ended, its one time line, its steps on a click and the click in the
+       extension's log, on the stand-in claude program (lib/claude-focus-steps.js). */
+    if (!real && step('claude-focus-steps')) await require('./lib/claude-focus-steps').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root, logs: path.join(p.user, 'logs'), id: ID });
     /* A message of yours and a supervisor's notice sent while a turn runs, taken up into it: each once, where the program
        took it up, also with Focus view on and after a window reload, on the stand-in claude program
        (lib/claude-midturn-messages.js). */
@@ -6201,6 +6214,10 @@ async function main() {
        opened on a Claude Code, a Codex and an OpenCode page: each folded line opens in place to one block with the
        message as it came and a chevron at its corner that folds it back (lib/notice-fold.js). */
     if (!real && step('notice-fold')) await require('./lib/notice-fold').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Agent Tower's notices, other conversations' messages and hand-offs as they are delivered, queued, held and in
+       Codex's queue, on a Claude Code, a Codex and an OpenCode page: Agent Tower's card with a line for each conversation,
+       and each sender's message, without the words meant for the model (lib/notice-cards.js). */
+    if (!real && step('notice-cards')) await require('./lib/notice-cards').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* Account and usage asks the program for its figures as it opens, and Context usage names the model of its account,
        on the stand-in claude program (lib/claude-usage-fresh.js). */
     if (!real && step('claude-usage-fresh')) await require('./lib/claude-usage-fresh').run({ page, call, check, shot, until, sleep, folder: p.folder, root });

@@ -9,6 +9,10 @@
  * dirs.js's folder, with the extension's own layout, where <hash> is taken from the files: a build that keeps the
  * version number but changes a file gets a folder of its own, and a host never runs a mix of two builds. A copy is made
  * in a temporary folder and renamed into place, so a host never starts from a half-written one.
+ *
+ * Its MANIFEST.json is { version, hash, files, takes }: `takes` what a host of this build takes on from the host that
+ * hands over to it (handoff.js TAKES), which that host reads before it leaves anything to this build (handoff.js
+ * takesOf()).
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -177,7 +181,7 @@ function install({ root = path.join(__dirname, '..', '..'), hostDir, version } =
     fs.mkdirSync(path.dirname(to), { recursive: true });
     fs.copyFileSync(path.join(root, f), to);
   }
-  fs.writeFileSync(path.join(part, MANIFEST), JSON.stringify({ version: v, hash, files }, null, 1));
+  fs.writeFileSync(path.join(part, MANIFEST), JSON.stringify({ version: v, hash, files, takes: require('./handoff').TAKES }, null, 1));
   try {
     fs.renameSync(part, dir);
   } catch (e) {

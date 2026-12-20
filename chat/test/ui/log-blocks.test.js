@@ -390,21 +390,21 @@ test('a block lays its rows out as the log does, and is skipped as a whole out o
 });
 
 /* The rules that style a child of the log by its place among the log's children (`#log > X`): each names the working
-   line or the queue, a row the blocks leave out (P.logBlocks), a block, or the latest row, which stays out with the
-   latest rows. A rule that names another row would no longer reach that row once it is in a block. */
+   line or the queue (or what is in them), the rule that skips a drawn child, a row the blocks leave out (P.logBlocks), a
+   block, or the latest row, which stays out with the latest rows. A rule that names another row would no longer reach
+   that row once it is in a block. */
+const FIXED = (rest) => /^#(status|queued)(?![\w-])/.test(rest) || rest.startsWith('[data-drawn]:not(');
 const LOG_CHILDREN = new Set([
-  '*', '#status', '#queued', '.log-block', '.log-block > *', '.cc-perch', '.next-notice',
+  '*', '.log-block', '.log-block > *', '.cc-perch', '.next-notice',
   '.permission:not(.settled)', '.permission[data-card-state="opened"]:not(.settled)', '.question:not(.settled)',
   '.permission:not(.settled):not(.folded)[data-view-under~="300"]:has(> .perm-reason:not([hidden]):not(:empty), > .perm-what.mono:not([hidden]))',
   '.cc-perch + :is(.permission, .question):not(.settled)', '.cc-perch[data-off]',
   '.notice.level-local.panel-note', '.notice.level-local.panel-note::before',
   '.msg.user + .notice.turn-error.tl', '.msg.user + .compaction', '.msg.user + .notice.prompt-blocked', '.msg.user:first-child',
-  '.msg.user + #status[data-retry-note]', '#status[data-compacting]', '#status[data-retry-note]',
+  '.msg.user + #status[data-retry-note]',
   '.msg.reply:not(.remark) + #status:not([data-retry-note]):not([data-compacting])', '.msg.reply:not(.remark) + #status[data-retry-note]:not([data-compacting])',
   '.msg.reply:not(.remark) + #status[data-compacting]',
-  '#queued .msg.user.queued-msg', '#queued .msg.user.peer.queued-msg .user-box',
   '[data-log-end]:not(#status)', '.msg.reply[data-log-end]:not(.remark)',
-  '[data-drawn]:not(.msg.user, #status, #queued, .cc-perch, .next-notice, .permission:not(.settled), .question:not(.settled))',
 ]);
 test('every rule that styles a row as the log\'s own child names one that stays out of blocks', () => {
   const found = [];
@@ -416,7 +416,7 @@ test('every rule that styles a row as the log\'s own child names one that stays 
     }
   }
   assert.ok(found.length > 20);
-  for (const [file, rest] of found) assert.ok(LOG_CHILDREN.has(rest), `${file}: #log > ${rest} styles a row as the log's own child`);
+  for (const [file, rest] of found) assert.ok(FIXED(rest) || LOG_CHILDREN.has(rest), `${file}: #log > ${rest} styles a row as the log's own child`);
 });
 
 /* The rules that join one row of the log to the row or rows before it (a sibling combinator between rows), each with

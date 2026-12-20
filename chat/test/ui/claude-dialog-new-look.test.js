@@ -99,10 +99,14 @@ test('Rewind\'s rows reach into the box\'s padding, at least 28px high, the curr
 });
 
 test('Rewind keeps the focus on the dialog and marks its latest message current', () => {
-  const src = read('claude-extras.js');
-  const at = src.indexOf('function drawRewind()');
-  const body = src.slice(at, src.indexOf('\n    }\n', at));
-  assert.ok(!/first\.focus\(\)/.test(body), 'no row takes the focus when it opens');
+  const extras = read('claude-extras.js');
+  const own = extras.slice(extras.indexOf('function drawRewind()'), extras.indexOf('\n    }\n', extras.indexOf('function drawRewind()')));
+  assert.match(own, /Rewind\.draw\(\{ el, content: dialog\.content, box: dialog\.box, list, time: at\(\), ids: `cl-rewind-\$\{dialog\.seq\}`,/,
+    "a Claude Code page's dialog draws the list every page draws it with (rewind-list.js)");
+  const src = read('rewind-list.js');
+  const at = src.indexOf('function draw(');
+  const body = src.slice(at, src.indexOf('\n  }\n', at));
+  assert.ok(at > 0 && !/first\.focus\(\)/.test(body), 'no row takes the focus when it opens');
   assert.match(body, /classList\.toggle\('cl-current', j === now\)/);
   assert.match(body, /aria-activedescendant/);
   assert.match(body, /mark\(0\)/);

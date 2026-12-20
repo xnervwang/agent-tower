@@ -588,7 +588,11 @@ function start(context, log, gate, channel, core) {
     log });
   /* The plugin's message_conversation calls, for Agent Tower's madeRequest(). */
   const engineOfId = (id) => { try { return backend.engineOf(id) || 'opencode'; } catch (_) { return 'opencode'; } };
-  const messageChecks = createMessageChecks({ isOpen: (id) => !!manager && manager.has(id), engineOf: engineOfId, log });
+  /* A Claude Code conversation this window does not run, in a terminal or as a claude --bg session, is confirmed from
+     its transcript (src/host/messages.js). */
+  const claudeAgent = engineAgents.AGENTS.find((a) => a.engine === 'claude');
+  const messageChecks = createMessageChecks({ isOpen: (id) => !!manager && manager.has(id), engineOf: engineOfId, log,
+    transcriptOf: (id) => require('../src/engines/claude/sessions').transcriptOf(id, { env: { ...process.env, CLAUDE_CONFIG_DIR: claudeAgent.home(process.env, os.homedir()) } }) });
   subs.push(messageChecks);
   const superviseChecks = createSuperviseChecks({ isOpen: (id) => !!manager && manager.has(id), engineOf: engineOfId, log });
   subs.push(superviseChecks);
@@ -2876,9 +2880,9 @@ function start(context, log, gate, channel, core) {
     }
   };
 
-  /* A dot on a chat tab's icon shows what its conversation is doing, red too for a question in its plan
+  /* A chat tab's icon shows what its conversation is doing, a wait too for a question in its plan
      (src/host/plan-asks.js), and an envelope after its title marks a reply the user has not read yet. */
-  /* Each agent's tab icons: Agent Tower's icon's three blocks in the agent's colour, with its state's dot (src/host/logo.js). */
+  /* Each agent's tab icons: its letter icon, drawn for each state (src/host/logo.js). */
   const iconSetOf = tabIconSets({ extensionPath: context.extensionPath, storageDir: context.globalStorageUri.fsPath, uri: (f) => vscode.Uri.file(f) });
   /* Conversations whose tab the window tests draw as another agent's (api.test.drawTabAs), as their fake backend's
      conversations are all OpenCode's. */
@@ -4240,6 +4244,8 @@ function start(context, log, gate, channel, core) {
       }
       return logo;
     },
+    /* Its rows in the session list draw its chat tabs' icons, each state's. */
+    rowIcons: () => iconSetOf('opencode'),
     /* A chat tab with no page of the conversation, as one VS Code restored and has not shown since, comes to the front
        as openSession() brings it. */
     reveal: async (id) => {
@@ -4449,7 +4455,7 @@ function start(context, log, gate, channel, core) {
         dropped: (ids) => { viewRecord.drop(ids); bookmarkStore.drop(ids); },
         folders: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath),
         messages: {
-          madeRequest: (id, kind, text, details) => messageChecks.madeRequest(id, kind, text, details),
+          madeRequest: (id, kind, text, details, ctx) => messageChecks.madeRequest(id, kind, text, details, ctx),
           draft: (id, text, deadline) => draftMessage(id, text, deadline),
         },
         /* A Claude Code conversation's page in a folder Claude Code does not trust keeps a message in its box (ChatPanel
@@ -4496,6 +4502,8 @@ function start(context, log, gate, channel, core) {
           const files = logoFiles(context.extensionPath, engine);
           return files ? { light: vscode.Uri.file(files.light), dark: vscode.Uri.file(files.dark) } : null;
         },
+        /* Their rows in the session list draw their chat tabs' icons, each state's. */
+        rowIcons: (engine) => iconSetOf(engine),
         log });
     } catch (e) { log(`registering the Claude Code and Codex conversations failed: ${(e && e.message) || e}`); engineSources = null; }
     return !!engineSources;

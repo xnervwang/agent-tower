@@ -1219,7 +1219,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     ta.control.state.trusted = false;
     eq((await la.archiveFor('codex', ['a-only'])).map((r) => r.outcome), ['refused'], 'in Restricted Mode nothing is archived');
     lb.dispose();
-    eq(fs.existsSync(path.join(shared, 'session-list', 'windows', `${process.ppid}.json`)), false, "a closed window's entry is removed");
+    eq(fs.readdirSync(path.join(shared, 'session-list', 'windows')).filter((n) => n.startsWith(`${process.ppid}.`) || n.startsWith(`${process.ppid}-`)), [],
+      "a closed window's entry is removed");
     la.dispose();
     const tr = setup({ trusted: false, folder: tmp('arch-r'), shared: tmp('arch-r-shared') });
     tr.entries.push({ id: 'codex', source: source('codex', [conv('r1')]) });
@@ -1243,7 +1244,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       unreadable('999993.json', 20 * 60e3);
       unreadable('999994.json', 0);
     };
-    const left = () => fs.readdirSync(wdir).filter((n) => n.endsWith('.json') && n !== `${process.pid}.json`).sort();
+    /* The entries but this window's own, <pid>-<machine>.json. */
+    const left = () => fs.readdirSync(wdir).filter((n) => n.endsWith('.json') && !n.startsWith(`${process.pid}.`) && !n.startsWith(`${process.pid}-`)).sort();
     lay();
     const tr = setup({ trusted: false, folder: tmp('left-r'), shared });
     tr.entries.push({ id: 'codex', source: source('codex', [conv('x')]) });
@@ -1264,6 +1266,43 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([list.listingWindows('codex', 'x'), list.listingWindows('codex', 'y'), restrictedBy], [[process.ppid], [], []],
       'listingWindows() gives the process ids of the other open windows whose list has the conversation, and nothing for a conversation no list has or in Restricted Mode');
     list.dispose();
+  }
+
+  /* ── Two machines sharing the home folder (a home on NFS): each window's entry names its machine ── */
+  {
+    const HERE = 'linux:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:pid:[4026531836]', THERE = 'linux:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:pid:[4026531836]';
+    const { fileName } = require(path.join(root, 'chat', 'src', 'shared', 'window-entries.js'));
+    const S = require(path.join(root, 'src', 'session-store.js'));
+    const shared = tmp('machines-shared');
+    const wdir = path.join(shared, 'session-list', 'windows');
+    const ta = setup({ folder: tmp('machines-a'), shared }), tb = setup({ folder: tmp('machines-b'), shared });
+    ta.entries.push({ id: 'codex', source: source('codex', [conv('both'), conv('a-only')]) });
+    tb.entries.push({ id: 'codex', source: source('codex', [conv('both'), conv('b-only')]) });
+    /* One process id on both machines. */
+    const la = L.createSessionList(ta.host, { now, since: now0 - 300 * DAY, domain: HERE });
+    const lb = L.createSessionList(tb.host, { now, since: now0 - 300 * DAY, domain: THERE });
+    await la.refresh();
+    await lb.refresh();
+    const ours = [fileName(process.pid, HERE), fileName(process.pid, THERE)];
+    eq(ours.filter((n) => fs.existsSync(path.join(wdir, n))), ours, 'two windows of one process id on two machines keep an entry each, named for its machine');
+    eq([la.listedElsewhere('codex', 'b-only'), la.listedElsewhere('codex', 'a-only')], [[lb.project().label], []],
+      "the other machine's window counts as open by its time, though its process id is this window's own here");
+    eq([la.listingWindows('codex', 'b-only'), la.listingProjects('codex', 'b-only')], [[], []],
+      'a window of another machine is not given by its process id, which names nothing on this one');
+    const got = await la.archiveFor('codex', ['b-only']);
+    eq([got.map((r) => r.outcome), S.createStore({ dir: path.join(shared, 'session-list'), key: lb.project().key }).record('codex', 'b-only').archived], [['archived'], true],
+      "archive() reaches the record of a project another machine's window shows");
+    const GONE = 2147483000;
+    const put = (pid, domain, at, label) => fs.writeFileSync(path.join(wdir, fileName(pid, domain)),
+      JSON.stringify({ format: 1, at, domain, project: `p-${label}`, label, keys: [['codex', 'x']] }));
+    put(GONE, THERE, clock, 'There');
+    put(GONE, HERE, clock, 'Here');
+    put(GONE - 1, THERE, clock - 3 * 60e3, 'Stale');
+    eq(la.listedElsewhere('codex', 'x'), ['There'],
+      "another machine's window whose process id runs nothing here is open while its entry is current; one of this machine is closed once its process is gone");
+    lb.dispose();
+    eq(ours.filter((n) => fs.existsSync(path.join(wdir, n))), [fileName(process.pid, HERE)], 'a window that closes removes its own entry, not the other machine\'s of its process id');
+    la.dispose();
   }
 
   /* ── Opening a row this window shows: its source brings it to the front, and a source that does not is logged ── */

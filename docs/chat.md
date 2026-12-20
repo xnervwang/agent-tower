@@ -55,14 +55,15 @@ Turn on `agentTower.chat.openSessionsInActiveGroup` to open conversations in you
 
 ### A chat tab's icon
 
-Agent Tower's Marketplace icon has an orange block on top, a green block at the bottom left and a blue block at the bottom right. A chat tab uses the same three blocks, all in the colour of its agent's block: orange for Claude Code, green for Codex or blue for OpenCode. Each block has a thin edge, dark grey in a light theme and light grey in a dark theme. The tab icon looks the same whether or not you have the official Claude Code and Codex extensions installed.
+A chat tab's icon is a white letter on a rounded square: **C** for Claude Code, **X** for Codex or **O** for OpenCode, on orange, green or blue, the colours of the three blocks on Agent Tower's Marketplace icon. The icon looks the same whether or not you have the official Claude Code and Codex extensions installed. The rows of the **Conversations** sidebar show the same icons.
 
-For all three agents, the top right of the icon shows the conversation's status. The blocks are cut away around the dot so you can see it at tab size.
+The square is filled while the conversation is started: open in a tab or another window, or still run in the background. A conversation that is not started shows only an outline with the letter in the agent's colour, in the **Conversations** sidebar and on a tab VS Code restored and has not shown yet. In a light theme, Codex's green outline is a little thicker so that it stays visible. The **New** bar shows the outlined icon.
 
-- Green dot: A turn is running.
-- Green ring: Only background work started by the conversation is running.
+For all three agents, a dot on the top right corner of the square shows the conversation's status. The dot sits in a black ring and the letter moves a little to make room for it, so the dot never covers the letter.
+
+- Green dot: A turn is running, or only background work started by the conversation is running. The tooltip of the conversation's row in the **Conversations** sidebar says which.
 - Red dot: The conversation is waiting for you, for example to grant permission or answer a question. When no turn is running, the dot is also red if the conversation's work plan contains a question asked after your last message.
-- No dot: The conversation has stopped.
+- No dot: None of these.
 
 An unread reply leaves the icon unchanged. An envelope appears after the tab's title.
 
@@ -166,9 +167,10 @@ Use these commands from the message box. If OpenCode has a command with the same
 | `/copy`, `/copy 2` | Copies the latest reply, or the one before it |
 | `/export <file name>` | In Codex, saves the conversation as Markdown, asking before it replaces a file; without a name, offers **Copy to clipboard** and **Save to file**. In OpenCode, saves it as Markdown in the conversation's folder, asking before it replaces a file; without a name, opens **Export session** (also under **Session** in the `/` menu), with **Copy to clipboard** and **Save to file**; saving asks where. The Markdown uses the same format as OpenCode's own session export. It includes the input and the output or error for each tool call, plus the attachments, permission requests and errors you see on the page. In Claude Code, opens the conversation as text in a new editor, as Claude Code's own panel does |
 | `/bookmarks` | In Claude Code and OpenCode, opens the list of your messages and bookmarked replies |
+| `/rewind` | In Claude Code and OpenCode, opens **Rewind to before…**: your messages, newest first, each with how long ago you sent it. Choose one with the arrow keys and Enter, or click it, to rewind to before it. In OpenCode, that does what **Rewind to here** on the message does. Pressing Esc twice in the empty message box while no turn runs opens the list too. In OpenCode, the list is also **Rewind** under **Session** in the `/` menu, and `/undo` and `/checkpoint` find it there |
 | `/mention` | In Claude Code and OpenCode, starts an `@` at the beginning of the message box to add a file from the project |
 | `/effort` | In OpenCode, opens the model list at its effort levels; the level you pick applies from the next turn. In Claude Code, see [Model and effort](claude.md#model-and-effort) |
-| `/help` | In OpenCode, opens the `/` menu with the page's commands and OpenCode's own. In Claude Code, opens its Slash commands dialog |
+| `/help` | In Claude Code and OpenCode, opens the Slash commands dialog, which in OpenCode lists the page's commands and OpenCode's own, without skills |
 | `/focus`, `/focus on`, `/focus off` | In Claude Code and OpenCode, switches [Focus view](#tool-calls-and-thinking) in this conversation, or sets it, even when `agentTower.chat.focusViewButton` hides its button |
 
 Type `@` to list files and folders. Select a folder or drop it on the page to insert `@<folder>/`. The list omits files that Git ignores while `agentTower.chat.respectGitIgnore` is on.
@@ -377,7 +379,13 @@ To find words in the conversation, press Ctrl+F (Cmd+F on macOS) in the chat tab
 
 #### Tool calls and thinking
 
-In **Focus view**, a single line takes the place of each run of hidden tool calls and uses the same wording as the Claude Code panel. It describes the running call, such as `Running a command…`, and shows `Thinking…` while the model thinks between calls. Afterward, it shows what the calls did, such as `Read 2 files, ran a command`, and how many failed. Every reply stays in view, so a turn that writes between its calls has a line for each run. Click a line to show that run's rows.
+In **Focus view**, a single line takes the place of each run of hidden tool calls and uses the same wording as the Claude Code panel. It describes the running call, such as `Running a command…`, and shows `Thinking…` while the model thinks between calls. Afterward, it shows what the calls did, such as `Read 2 files, ran a command`, and how many failed. Every reply stays in view, so a turn that writes between its calls has a line for each run. On a Claude Code page the line also takes in the thinking between the calls. Click a line to show that run's rows.
+
+On a Codex page, **Focus view** keeps each message Codex writes between tool calls visible and folds the steps on either side into separate lines, as in the Codex panel. Thinking rows among tool calls fold into the line. A thinking row with no tool call nearby stays hidden.
+
+While a call runs, the line says `Reading <file>`, `Searching for <query>`, `Listing files`, `Editing files`, `Searching the web`, or the MCP call's own words. For commands, it says `Running command` or gives the number of commands so far, such as `Running 3 commands`. While Codex thinks between calls, it shows the title of Codex's latest thinking, or `Working` if there is none, and it says `Waiting for permission…` when a call needs approval.
+
+A single finished step shows its own details, such as `Read src/refunds.js` or `Edited csv.js`. For a single finished command, the line shows how long it ran, as in `Ran npm test in 3s` or `Ran npm test in 1m 15s`. If it ran for less than a second, the line says `Ran npm test`. If the only step is a command still running in the background after the turn, the line says `Started background terminal with <command>`. For several steps, the line lists tool calls, edits, reads, file searches, file listings, commands and web searches, in that order. The first part starts with a capital letter and commas separate the parts, as in `Edited 2 files, read 2 files, ran 3 commands, searched the web`. Reading the same file twice counts as one read file; editing it twice counts as one edited file. If none of the steps has a matching description, the line says `Worked`. No call or failure count follows the summary.
 
 While a command is running, select **Run in background** under the line to move the command to the background. The button appears for commands that support this. If the move fails, you'll see the reason above the button.
 

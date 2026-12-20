@@ -10,8 +10,9 @@
  * a key typed in the message box lays out and paints the rows in sight alone however long the conversation is: without
  * it, on a conversation of ten thousand rows each key that makes the bottom bar a line higher or lower lays every row
  * out again. Left out are what sticks to an edge of the log or stands over its end, which a skipped row could not keep
- * in place, your messages, whose buttons stand 10px over the message (chat.css .user-actions) and would be cut, and
- * every row with a screen reader on, as in Claude Code's panel. A skipped row clips what it holds to its own box and
+ * in place, your messages, whose buttons stand 10px over the message (chat.css .user-actions) and would be cut, the
+ * row under the pointer or with the focus in it, and every row with a screen reader on, as in Claude Code's panel. A
+ * skippable row clips what it holds to its own box and
  * stacks it under the rows after it, so the menus a row opens are put on the page's body, outside the row.
  * The window step typing-lag times the keys on a long conversation.
  */
@@ -169,13 +170,41 @@ test('a row put in a block is no longer watched or marked; the block is, and aga
   assert.ok('data-drawn' in block.attrs);
 });
 
-test('your messages, whose buttons stand over their top edge, and what sticks to an edge of the log or stands over its end are not skipped', () => {
+/* What the rule that skips the log's rows leaves out: the selectors of every :not() on the row, as a list. */
+function leftOut() {
   const r = rules(CHAT_CSS).find((x) => x.selector.startsWith(SKIP));
-  assert.ok(r);
-  const left = r.selector.slice(SKIP.length, -1).split(/,\s*(?![^()]*\))/).map((s) => s.trim());
+  assert.ok(r, 'the rule that skips the log\'s rows');
+  const rest = r.selector.slice(SKIP.length - ':not('.length);
+  const out = [];
+  let at = 0;
+  while (rest.startsWith(':not(', at)) {
+    let depth = 0, end = at + ':not'.length;
+    for (; end < rest.length; end++) {
+      if (rest[end] === '(') depth++;
+      else if (rest[end] === ')' && --depth === 0) break;
+    }
+    assert.ok(end < rest.length, `${r.selector} closes each :not()`);
+    out.push(...rest.slice(at + ':not('.length, end).split(/,\s*(?![^()]*\))/).map((s) => s.trim()));
+    at = end + 1;
+  }
+  assert.equal(at, rest.length, `${r.selector} has nothing after the row but :not()`);
+  return out;
+}
+
+test('your messages, whose buttons stand over their top edge, and what sticks to an edge of the log or stands over its end are not skipped', () => {
+  const left = leftOut();
   for (const s of ['.msg.user', '#status', '#queued', '.cc-perch', '.next-notice', '.permission:not(.settled)', '.question:not(.settled)']) {
     assert.ok(left.includes(s), `${s} is left out`);
   }
+});
+
+/* A tip over a row, a button's hover fill or a focus ring at a row's edge, all shown only while the pointer is on the
+   row or the focus is in it, reach past the row's box, which a skipped row clips them to, whatever the agent's page.
+   The row under the pointer and the row with the focus are in sight anyway, or are laid out for the focus. */
+test('the row under the pointer and the row with the focus are not skipped, so what they show past their box is not clipped', () => {
+  const left = leftOut();
+  assert.ok(left.includes(':hover'), 'the row under the pointer is left out');
+  assert.ok(left.includes(':focus-within'), 'the row with the focus in it is left out');
 });
 
 test('no rule turns content-visibility on for the log or anything over it', () => {
