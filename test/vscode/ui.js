@@ -55,7 +55,7 @@ const PLUGIN_NOTES = ['image note', 'supervisor note'];
 const SEARCH_AUTO = 'skill search (auto)';
 /* How a Codex conversation's row and tab are marked in look expectations: the letter icon (chat/src/host/logo.js) that took
    the place of Codex's logo, filled while the conversation is open in a tab or runs in the background. */
-const CX_LETTER = "Codex's letter icon (an X in a rounded square: a white X on a green square for a conversation open in a tab or running, a green X in a green outline for one that is not)";
+const CX_LETTER = "Codex's letter icon (an X in a rounded square: a white X on a green square for a conversation that is started, open in a tab, in the chat sidebar or in another window, or running; a green X in a green outline for one that is not)";
 const CHAT_SWITCHES = ['agentTower.chat.workPlan', 'agentTower.chat.tellClaudeYourTimeZone', 'agentTower.chat.tellCodexYourTimeZone',
   'agentTower.chat.tellOpenCodeYourTimeZone', 'agentTower.chat.conversationBrief', 'agentTower.chat.codex.wakeUps', 'agentTower.chat.codex.detachedEndNotices',
   'agentTower.chat.claude.detachedEndNotices', 'agentTower.chat.opencode.wakeUps', 'agentTower.chat.opencode.detachedEndNotices', 'agentTower.chat.resources'];
