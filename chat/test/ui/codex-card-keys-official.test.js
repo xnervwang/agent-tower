@@ -33,7 +33,7 @@ const CODEX_ARROW = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden
 
 /* ---------- chat.js: the arrows scroll the picked answer into sight on a card that scrolls ---------- */
 
-/* A Codex question card with three answers, whose answer list scrolls when `scrolls` is set; chat.js's cxCardKey
+/* A Codex question card with three answers, whose answer list scrolls when `scrolls` is set; codex-chat.js's cxCardKey
    runs on it. */
 function scrollCard(scrolls) {
   const doc = { activeElement: null };
@@ -67,7 +67,8 @@ function scrollCard(scrolls) {
   form.querySelectorAll = () => [field];
   const entry = { el: card, form, qPage: 0, askFolded: false, sent: false, item: { kind: 'question' } };
   const a = PAGE.indexOf('  function cxShownField(ask) {');
-  const b = PAGE.indexOf('  /* Answers question `entry` with what its form holds', a);
+  /* codex-chat.js holds them, cxShownField to cxPageArrow. */
+  const b = PAGE.indexOf('\n  }\n', PAGE.indexOf('  function cxPageArrow(', a)) + 4;
   // eslint-disable-next-line no-new-func
   const { cxCardKey } = new Function('AGENT', 'P', 'document', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${PAGE.slice(a, b)}\nreturn { cxCardKey };`)('Codex', P, doc);
   card.focus();
@@ -99,8 +100,9 @@ test('Up and Down scroll the answer they pick into sight when the card scrolls, 
 });
 
 test('chat.js lets a Codex question\'s card handle no key while something is open over the page: arrows, Enter and number keys', () => {
-  assert.match(PAGE, /if \(LOOK === 'codex'\) entry\.el\.addEventListener\('keydown', \(e\) => \{ if \(!cxCovered\(entry\.el\)\) cxCardKey\(entry, e\); \}\);/);
-  assert.match(PAGE, /\(LOOK === 'codex' \? \(ask\.el\.contains\(at\) \? !cxCovered\(ask\.el\) : cxPageEnter\(ask, e, at\)\) : at === document\.body \|\| at === log \|\| ask\.el\.contains\(at\)\);/,
+  assert.match(PAGE, /const cxCardKeys = hook\('askCardKeys'\);\n\s*if \(cxCardKeys\) cxCardKeys\(entry\);/);
+  assert.match(PAGE, /function askCardKeys\(entry\) \{\n\s*entry\.el\.addEventListener\('keydown', \(e\) => \{ if \(!cxCovered\(entry\.el\)\) cxCardKey\(entry, e\); \}\);/);
+  assert.match(PAGE, /\(LOOK === 'codex' \? \(ask\.el\.contains\(at\) \? !cxCovered\(ask\.el\) : !!cxEnter && cxEnter\(ask, e, at\)\) : at === document\.body \|\| at === log \|\| ask\.el\.contains\(at\)\);/,
     'Enter in the card, as from outside it; other pages keep their existing rule');
   assert.match(PAGE, /\(!openPermission\(\) && !!dockedAsk\(\) && cxCovered\(dockedAsk\(\)\.el\)\)\)\) return;/, 'a number, on a question\'s card and not a request\'s');
   assert.match(PAGE, /pageCardKey: \(e\) => P\.pageCardKey\(e, e\.target\), covered: \(card\) => cxCovered\(card\),\n\s*menuOpen: \(\) => !!menu, lines: \(\) => markLines\(\) \}\)/, 'and the timeline\'s cards are told');

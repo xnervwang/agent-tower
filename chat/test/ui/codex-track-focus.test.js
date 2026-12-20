@@ -188,6 +188,8 @@ function askPage(focus) {
     performance: { now: () => clock.at }, dockedAsk: () => (asked.ask && !asked.ask.sent && !asked.ask.item.decision ? asked.ask : null), dockedCard: () => asked.ask,
     cxFirstAnswers: () => [], implementBox,
     cxShownField: (ask) => (ask ? { querySelector: () => null } : null) };
+  /* What codex-chat.js gives this part of the page through hook(): the stand-ins above. */
+  env.hook = (name) => ({ cxShownField: env.cxShownField, cxFirstAnswers: env.cxFirstAnswers })[name] || null;
   // eslint-disable-next-line no-new-func
   const run = new Function(...Object.keys(env), `${PAGE.slice(a, b)}\n${PAGE.slice(i, j)}
 return { noteAsks, openPermission, typed: (words) => { input.value = words; typedAt = performance.now(); } };`);
@@ -359,7 +361,8 @@ test('answer() on a Codex page redraws its card as answered, which hides it when
     'at once on a Codex page, after 100 ms otherwise');
   /* fill: an answered request leaves no row once the host says so; on a Codex page, a request answered here goes at
      once if its call has a row. */
-  assert.match(PAGE, /if \(!decided && LOOK === 'codex' && entry\.sent && !!item\.toolItem && nodes\.has\(item\.toolItem\)\) entry\.el\.hidden = true;/);
+  assert.match(PAGE, /const cxHide = hook\('hideAnswered'\);\n\s*if \(!decided && cxHide\) cxHide\(entry, item\);/);
+  assert.match(PAGE, /function hideAnswered\(entry, item\) \{\n\s*if \(entry\.sent && !!item\.toolItem && nodes\.has\(item\.toolItem\)\) entry\.el\.hidden = true;/);
   /* codex-timeline.js: such a card is not marked open for its keys (cx-asking), nor shown over the next one. */
   const TL = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
   assert.match(TL, /function paintPermission\(entry, item\) \{\n\s*const open = !item\.decision && !entry\.sent;\n[\s\S]*?entry\.el\.classList\.toggle\('cx-asking', open\);/);

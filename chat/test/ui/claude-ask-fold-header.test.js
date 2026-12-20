@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const { fakeEl } = require('./codex-fake-page');
 const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = chatText.script();
@@ -99,6 +100,8 @@ function page(agent) {
     fillApproval: () => {}, metaRow: () => { const meta = mk('div', 'meta'); const time = mk('span', 'time'); meta.append(time); return { meta, time }; },
     setTimeout: later, clearTimeout: cancel, document: doc,
   };
+  /* hook() as the page has it: on a Codex page the hooks of codex-chat.js. */
+  deps.hook = pageHook(deps);
   const names = Object.keys(deps);
   const body = `${PARTS}
 function create(entry, item) { switch (item.kind) {

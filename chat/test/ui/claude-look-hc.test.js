@@ -168,8 +168,8 @@ function card() {
   entry.askHead.append(entry.askTitle);
   entry.el.append(entry.askHead, form, entry.actions);
   const answered = (n) => boxes[n].children.some((r) => r.children[0].checked);
-  const pageQuestions = new Function('el', 'put', 'setTimeout', 'clearTimeout', `${PAGER}\nreturn pageQuestions;`)(
-    mk, (node, text) => { node.textContent = text; }, (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, () => {});
+  const pageQuestions = new Function('el', 'put', 'setTimeout', 'clearTimeout', 'hook', `${PAGER}\nreturn pageQuestions;`)(
+    mk, (node, text) => { node.textContent = text; }, (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, () => {}, () => null);
   pageQuestions(entry, boxes, ['Drink', 'Color'], answered);
   const input = (n, a) => boxes[n].children.map((r) => r.children[0]).find((i) => i.value === a);
   const fire = (type, target) => { for (const fn of (form.listeners[type] || []).slice()) fn({ type, target }); };

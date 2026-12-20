@@ -1997,7 +1997,7 @@ function clipRow(r, engine) {
 /* For a change to several files, the lines each file adds and removes, keyed by the text of the row that names the file
    ({ k: 'f' }): its '+' and '-' rows up to the next file's row, a "Move to" row naming the same file's new place; none
    for a file it deletes. Counted over all the rows, before those past DIFF_ROWS are left out: a Codex page ends each
-   file's row with them (chat.js fileCounts), and a file cut short would otherwise count only its lines shown. */
+   file's row with them (codex-chat.js fileCounts), and a file cut short would otherwise count only its lines shown. */
 function filesOf(rows) {
   const out = {};
   let at = null;

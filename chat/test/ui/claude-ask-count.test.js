@@ -172,7 +172,7 @@ const PAGER = PAGE.slice(from, to);
    (`tabs`) or not; answered(i) says whether question i is answered. */
 function card(n, tabs, answered) {
   const timers = [];
-  const deps = { el, put: (node, text) => { if (node.textContent !== text) node.textContent = text; }, setTimeout: (fn) => { timers.push(fn); return timers.length; }, clearTimeout: () => {} };
+  const deps = { el, put: (node, text) => { if (node.textContent !== text) node.textContent = text; }, setTimeout: (fn) => { timers.push(fn); return timers.length; }, clearTimeout: () => {}, hook: () => null };
   const pageQuestions = new Function(...Object.keys(deps), `${PAGER}\nreturn pageQuestions;`)(...Object.values(deps));
   const entry = { el: fakeEl('div'), form: fakeEl('form'), actions: fakeEl('div'), submit: fakeEl('button'), hint: fakeEl('div'), ccTabs: tabs };
   entry.actions.append(entry.submit);
