@@ -12,9 +12,10 @@
  * mode the conversation runs in (FAKE_AGY_TURN=mode).
  *
  * - An Antigravity conversation with a turn of its own is listed in the session list, and New Scheduled Task's list of
- *   conversations offers it by its title and its agent, under this window's folder. Chosen, Run while VS Code is closed
- *   is off and greyed, with why under it: the conversation host cannot continue an Antigravity conversation with no
- *   window (src/engines/registry.js resumesWithoutWindow). Create makes the task, kept as running only while VS Code is
+ *   conversations offers it by its title, under this window's folder (an option names its agent only where the row it
+ *   comes from carries one, which the session list's do not). Chosen, Run while VS Code is closed is off and greyed,
+ *   with why under it: the conversation host cannot continue an Antigravity conversation with no window
+ *   (src/engines/registry.js resumesWithoutWindow). Create makes the task, kept as running only while VS Code is
  *   open, with the permission mode the conversation was in as it was made (src/schedules/permission.js, Antigravity's
  *   mode option and whether agy starts with --dangerously-skip-permissions: mode=default skip=0).
  * - Run now: agy reads one prompt more, whose first line is the scheduled task's line (chat/src/timer-line.js
@@ -103,9 +104,9 @@ async function run(t) {
     const f = await k.form('New Scheduled Task');
     if (!check(!!f, `${NAME}: New Scheduled Task opens its form`, await k.tabs())) return;
     const was = await k.readForm(f);
-    const offered = was ? was.groups.find((g) => g.options.includes(`${title} — Antigravity`)) : null;
+    const offered = was ? was.groups.find((g) => g.options.includes(title)) : null;
     check(!!offered && offered.label === `${path.basename(folder)} (this window)`,
-      `${NAME}: the form's list of conversations offers the Antigravity conversation by its title and its agent, under this window's folder`, was && was.groups);
+      `${NAME}: the form's list of conversations offers the Antigravity conversation by its title, under this window's folder`, was && was.groups);
     await k.fill(f, { name: TASK, target: c.id, prompt: PROMPT, preset: 'daily', time: '06:00', tz: 'UTC' });
     const box = await f.evaluate(closedBox).catch(() => null);
     check(!!box && !box.checked && box.disabled && box.why === CLOSED,
@@ -121,9 +122,9 @@ async function run(t) {
     await k.toastsAway();
     await k.away();
     await shot('scheduled-antigravity-00-form', { on: w.page, features: ['scheduled-tasks', 'scheduled-antigravity'], part: EDITOR,
-      expect: `The New Scheduled Task tab: Name "${TASK}"; Conversation set to "${title} — Antigravity"; Prompt "${PROMPT}"; When "Every day" at 06:00 in UTC; and further down, `
-        + '"Run while VS Code is closed" unticked and greyed, with "Antigravity cannot continue a conversation while no VS Code window is open, so this task runs only while VS Code is open." under it '
-        + 'where the page is tall enough. Nothing cut off or overlapping.' });
+      expect: `The editor area: on the left the Antigravity conversation, your message "${FIRST}" and its reply; on the right the New Scheduled Task tab: Name "${TASK}"; `
+        + `Conversation set to "${title}"; Prompt "${PROMPT}"; When "Every day" at 06:00, time zone UTC; "Run while VS Code is closed" unticked and greyed, with `
+        + '"Antigravity cannot continue a conversation while no VS Code window is open, so this task runs only while VS Code is open." under it; the next three runs. Nothing cut off or overlapping.' });
     const closed = await k.save(f, 'New Scheduled Task');
     const task = closed ? await until(() => store.named(TASK), 15000) : null;
     check(!!task && task.target.kind === 'conversation' && task.target.engine === 'antigravity' && task.target.key === `antigravity:${c.id}` && task.whenClosed === false,
