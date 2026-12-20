@@ -19,6 +19,16 @@
  * each change made here, and every POLL_MS while the view is shown. The runs of a task whose arrow is open are marked
  * seen once the view has shown them.
  *
+ * The system's entry that starts the host while VS Code is closed (src/agent-host/autostart.js reconcile): the first
+ * time the list has a task that runs with VS Code closed and the user has not answered, the window asks once whether
+ * Agent Tower may write it (ASK_TEXT); the answer is kept in the editor's global state (CONSENT_KEY) and in
+ * enabled.json, which the host keeps the entry by. A task is made either way; refused or unanswered, the view says
+ * tasks run only while VS Code is open and offers to allow it later. Each time this window reaches a host or writes
+ * enabled.json, and after an answer, it makes the entry be as the list and the answer want it, naming the extensions
+ * folder it runs from (extensionDirs) for the launcher's check that Agent Tower is still installed, and asks the host
+ * to do the same (schedules.entry); the view shows the result. The summary also tells what the launcher could not do
+ * while nobody looked (summary.js launcherNews, from run/<host>/launcher.log).
+ *
  * This window's chat pages show the tasks that send their prompt to their conversation, in their agent map and, for a
  * task a model made or changed, in a card over the message box (`page`, which src/host.js hands them as
  * scheduledTasks; page.js shapes what they show). page.of(key) is what the page of the conversation with key `key`
@@ -32,7 +42,8 @@
  * folders), rows() (the session list's rows), others() (the core's allConversations()), isTemporary(sourceId,
  * sessionId), front() -> { sourceId, sessionId }, readerZone() ('' when not known); test seams: link() (in place of a
  * connectWindow link), stopped() (whether the user stopped the background conversations, stopped.js), base (for
- * enabled.json), now(), pollMs, machine (this machine's id).
+ * enabled.json and launcher.log), now(), pollMs, machine (this machine's id), autostart ({ reconcile, backend? } in place
+ * of autostart.js), platform.
  */
 const path = require('path');
 const viewPart = require('./view');
@@ -48,6 +59,15 @@ const { withoutMarks } = require('../title-marks');
 const SETTING = 'agentTower.chat.scheduledTasks';
 const POLL_MS = 30000;
 const SHOW = 'Show Scheduled Tasks';
+/* The user's answer about the entry that starts the host while VS Code is closed: true, false, or none yet. */
+const CONSENT_KEY = 'agentTower.scheduledTasks.autostart';
+/* When the summary last looked at launcher.log. */
+const LAUNCHER_SEEN_KEY = 'agentTower.scheduledTasks.launcherSeen';
+const ALLOW = 'Allow';
+const ONLY_OPEN = 'Only While VS Code Is Open';
+const ASK_TEXT = 'Scheduled tasks can run while VS Code is closed. For that, Agent Tower adds two lines to your crontab that start its '
+  + 'background host when the machine starts and every minute; they go once no task needs them or Agent Tower is uninstalled. '
+  + 'Without them, tasks run only while VS Code is open.';
 
 function create(deps) {
   const { vscode } = deps;
@@ -65,6 +85,14 @@ function create(deps) {
 
   let link = null, client = null, subs = [], closed = false;
   let list = null, host = { state: 'loading', reason: '' }, reading = null, again = false, told = false;
+  /* The entry as this window or the host last made it, whether it is to be made again after the next read of the list,
+     and whether this window asked the user already. */
+  let entry = null, entryDue = true, asked = false, entrying = null;
+  const platform = deps.platform || process.platform;
+  const autostart = deps.autostart !== undefined ? deps.autostart : { reconcile: (o) => require('../agent-host/autostart').reconcile(o) };
+  const dirsHere = () => require('../agent-host/dirs').dirs(deps.base || undefined);
+  const extensionDirs = () => { const p = deps.context && deps.context.extensionPath; return typeof p === 'string' && p ? [path.dirname(p)] : []; };
+  const consentOf = () => { try { const v = memo && memo.get(CONSENT_KEY); return typeof v === 'boolean' ? v : null; } catch (_) { return null; } };
   const open = new Set();
   /* The runs this window has marked seen, so that a task left open does not ask again for the same ones. */
   const marked = new Set();
@@ -87,7 +115,15 @@ function create(deps) {
     const r = sourceId ? allRows().find((x) => x && x.sourceId === sourceId && x.sessionId === t.sessionId) : null;
     return { title: r ? withoutMarks(String(r.title || '')).trim() : '', sourceId, sessionId: String(t.sessionId || '') };
   };
-  const model = () => viewPart.model(list, { now: now(), folders: folders(), machine, trusted: trusted(), background: background(), host, titleOf, open });
+  /* Whether a task of this machine wants the entry, as the host's core judges it (src/schedules/scheduler.js reckon). */
+  const needed = () => !!list && list.on === true && Array.isArray(list.tasks) && list.tasks.some((x) => x && x.task && !x.readOnly && x.state
+    && x.task.target && x.task.target.kind === 'conversation' && x.state.status === 'active' && x.task.whenClosed !== false
+    && x.task.approval && x.task.approval.state === 'approved' && x.task.approval.revision === x.task.revision);
+  const entryShown = () => {
+    const e = entry || (list && list.autostart) || null;
+    return e ? Object.assign({}, e, { needed: needed(), consent: consentOf() }) : (needed() ? { state: 'absent', reason: null, needed: true, consent: consentOf() } : null);
+  };
+  const model = () => viewPart.model(list, { now: now(), folders: folders(), machine, trusted: trusted(), background: background(), host, titleOf, open, entry: entryShown() });
   const view = viewPart.create({ vscode, model, say, onMessage: (msg) => act(msg) });
   view.onDidShow(() => { refresh(); });
 
@@ -113,8 +149,9 @@ function create(deps) {
   const writeEnabled = (always = false) => {
     if (!trusted()) return;
     if (!on() && !always && (enabledFile.read(...(deps.base ? [deps.base] : [])) || {}).enabled !== true) return;
-    const r = enabledFile.write(on(), { ...(deps.base ? { base: deps.base } : {}), now: now(), runInBackground: background() });
+    const r = enabledFile.write(on(), { ...(deps.base ? { base: deps.base } : {}), now: now(), runInBackground: background(), autostart: consentOf() });
     if (!r.written) say(`scheduled tasks: ${enabledFile.FILE} not written: ${r.reason}`);
+    else entryDue = true;
   };
   function ask() {
     if (!client) {
@@ -145,6 +182,7 @@ function create(deps) {
       if (host.state === 'ok') {
         if (await markShown(m)) again = true;
         if (!told) { told = true; await tell(); }
+        if (entryDue || (needed() && consentOf() === null && !asked)) reviewEntry();
       }
     })().catch((e) => say(`scheduled tasks: ${(e && e.message) || e}`)).finally(() => {
       reading = null;
@@ -168,15 +206,64 @@ function create(deps) {
     }
     return any;
   }
-  /* The summary of what ran while nobody looked, once in this window, for what no window has told yet. The list goes on
-     being read while the notification waits for the user. */
+  /* ── The entry that starts the host while VS Code is closed ── */
+  /* The system can have one here: Linux and the other Unix systems, or the stand-in table of autostart.js TABLE_FILE. */
+  const entryPossible = () => (platform !== 'darwin' && platform !== 'win32') || !!process.env[require('../agent-host/autostart').TABLE_FILE];
+  async function answer(v) {
+    if (memo && typeof memo.update === 'function') await Promise.resolve(memo.update(CONSENT_KEY, v)).catch(() => {});
+    writeEnabled(true);
+  }
+  /* Asks once in this window whether the entry may be written; resolves the answer, null when the user did not give
+     one. */
+  async function askConsent() {
+    asked = true;
+    let pick;
+    try { pick = await noticeTime.info(vscode, ASK_TEXT, ALLOW, ONLY_OPEN); } catch (_) { pick = undefined; }
+    if (pick === ALLOW) { await answer(true); return true; }
+    if (pick === ONLY_OPEN) { await answer(false); return false; }
+    return null;
+  }
+  /* Makes the entry be as the list and the user's answer want it, here with this window's extensions folder, then in the
+     host. */
+  function reviewEntry() {
+    if (entrying) return entrying;
+    entryDue = false;
+    entrying = (async () => {
+      if (!trusted() || !list || closed || !autostart) return;
+      const need = needed();
+      let consent = consentOf();
+      const answered = need && consent === null && !asked && entryPossible();
+      if (answered) consent = await askConsent();
+      const wanted = need && consent === true;
+      let r;
+      try { r = await autostart.reconcile({ wanted, d: dirsHere(), extensionDirs: extensionDirs(), log: say, ...(autostart.backend ? { backend: autostart.backend } : {}) }); } catch (e) { r = { state: 'failed', reason: `crontab-failed: ${(e && e.message) || e}` }; }
+      entry = { state: r.state, reason: r.reason || null, wanted, needed: need, consent, at: now() };
+      if (r.state === 'failed') say(`scheduled tasks: the entry that starts the background host was not made: ${r.reason}`);
+      /* The host's own reading of the entry is made again once this one changed it or the user answered. */
+      if (r.changed || (answered && consent !== null)) await Promise.resolve(ask().entry ? ask().entry() : null).catch(() => null);
+      paint();
+    })().catch((e) => say(`scheduled tasks: the entry: ${(e && e.message) || e}`)).finally(() => { entrying = null; });
+    return entrying;
+  }
+
+  /* The summary of what ran while nobody looked, once in this window, for what no window has told yet, with what the
+     launcher could not do since the summary last looked. The list goes on being read while the notification waits for
+     the user. */
   async function tell() {
+    let news = null;
+    try {
+      const seen = Number(memo && memo.get(LAUNCHER_SEEN_KEY, 0)) || 0;
+      news = summary.launcherNews(require('../agent-host/launcher').logOf(dirsHere()), seen);
+      if (news.latest > seen && memo && typeof memo.update === 'function') await Promise.resolve(memo.update(LAUNCHER_SEEN_KEY, news.latest)).catch(() => {});
+    } catch (_) { news = null; }
     const s = summary.summaryOf(list, summary.toldOf(memo));
-    if (!s) return;
-    await summary.remember(memo, s.keys);
-    Promise.resolve(noticeTime.info(vscode, summary.textOf(s), SHOW)).then((pick) => {
+    const problems = news && news.problems.length ? news : null;
+    if (!s && !problems) return;
+    if (s) await summary.remember(memo, s.keys);
+    const text = [s ? summary.textOf(s) : '', problems ? summary.launcherText(problems) : ''].filter(Boolean).join(' ');
+    Promise.resolve(noticeTime.info(vscode, text, SHOW)).then((pick) => {
       if (pick !== SHOW || closed) return undefined;
-      for (const id of s.ids) open.add(id);
+      for (const id of s ? s.ids : []) open.add(id);
       return showView();
     }).catch((e) => say(`scheduled tasks: ${(e && e.message) || e}`));
   }
@@ -204,6 +291,8 @@ function create(deps) {
     if (a === 'retry') { await ask().running(); await refresh(); return; }
     if (a === 'openBackground') { await Promise.resolve(vscode.commands.executeCommand('workbench.action.openSettings', 'agentTower.chat.runInBackground')).catch(() => {}); return; }
     if (a === 'restartHost') { await Promise.resolve(vscode.commands.executeCommand('agentTower.chat.restartBackgroundHost')).catch(() => {}); await refresh(); return; }
+    if (a === 'allowClosed' && trusted()) { await answer(true); await reviewEntry(); return; }
+    if (a === 'entryRetry' && trusted()) { await reviewEntry(); return; }
     if (!item || !trusted()) return;
     const name = String(item.task.name || 'Untitled task');
     let r = null;
@@ -303,7 +392,7 @@ function create(deps) {
   if (on()) { ask(); ask().running().then(() => refresh()); }
 
   return {
-    newTask, show, pauseAll, refresh, act, model, view, forms, page,
+    newTask, show, pauseAll, refresh, act, model, view, forms, reviewEntry, entry: () => entry, page,
     dispose() {
       closed = true;
       pageHeard.clear();
@@ -323,4 +412,4 @@ function readerZoneOf({ file = path.join(require('../../chat/src/paths').plansDi
   try { const z = memo && memo.get(key, ''); return typeof z === 'string' ? z : ''; } catch (_) { return ''; }
 }
 
-module.exports = { create, readerZoneOf, SETTING, POLL_MS };
+module.exports = { create, readerZoneOf, SETTING, POLL_MS, CONSENT_KEY, LAUNCHER_SEEN_KEY, ALLOW, ONLY_OPEN, ASK_TEXT };

@@ -274,14 +274,14 @@ const USER_TURNS = 4;
 const MORE_USER_TURNS = 25;
 const USER_PAGES = 3;
 /* Whether a message the user's turn began with is the user's own: not one of Agent Tower's notices, one another
-   conversation sent, or one a wake-up sent. Required here, not at the top: conversation.js and wakeup.js require
-   modules that require this one. */
+   conversation sent, or one a wake-up or a scheduled task sent (chat/src/timer-line.js). Required here, not at the
+   top: conversation.js requires modules that require this one. */
 function ownWords(text) {
   const t = String(text || '');
   const { NOTICE_HEAD } = require('./conversation');
-  const { wakeupMessage } = require('./wakeup');
+  const { isTimerMessage } = require('../../../chat/src/timer-line');
   const { isMessage } = require('../../message-line');
-  return !t.startsWith(NOTICE_HEAD) && !isMessage(t) && !wakeupMessage(t);
+  return !t.startsWith(NOTICE_HEAD) && !isMessage(t) && !isTimerMessage(t);
 }
 /*
  * When the user last wrote, from thread/turns/list's summary turns `r` (each with its user messages and its last reply,
@@ -771,5 +771,5 @@ function create(api) {
   };
 }
 
-module.exports = { create, scopeOf, treeOf, inScope, within, importOf, lastEndOf, commonDirOf, treesOf,
+module.exports = { create, ownWords, scopeOf, treeOf, inScope, within, importOf, lastEndOf, commonDirOf, treesOf,
   LIST_SOURCES, BACKGROUND_SOURCES, SPAWNED_SOURCES, ALL_SOURCES, DESCENDANT_SOURCES, PINNED_SECTION, LIST_LIMIT, LIST_PAGES, FOLDER_PAGES, SYNC_READS };

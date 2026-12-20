@@ -8,7 +8,8 @@
  * look draws a message another conversation or a subagent sent: small grey words in the middle of the log, like its
  * notices' lines, "Message from <name>: <its first words>" and a chevron; a click shows the whole message under the
  * line. A scheduled wake-up's prompt folds this way ("Scheduled wake-up", with what fired it in the line's hover)
- * except on a Claude Code page, and so do a message from another conversation, one a subagent of this conversation
+ * except on a Claude Code page, and a scheduled task's message as well ("Scheduled task", the item's `scheduled` naming
+ * the task in the hover), and so do a message from another conversation, one a subagent of this conversation
  * sent, and the report a subagent handed back. Your messages, those a supervisor passed on for you among them, and the
  * messages Agent Tower passes on (from a group chat's members or a background session) keep their box. The page loads
  * it as window.LineMsg before chat.js; the tests require it.
@@ -34,15 +35,23 @@
   const WAKE = Object.freeze({ en: 'Scheduled wake-up', zh: '定时唤醒' });
   const FROM_PROGRAM = new Set(['peer', 'subagent-message', 'subagent-report']);
   const WAKE_TIP = Object.freeze({ en: 'Sent by the wake-up this conversation set, not by you', zh: '这条消息由这个对话设下的定时唤醒发出，不是你发的' });
+  const TASK = Object.freeze({ en: 'Scheduled task', zh: '定时任务' });
+  const taskTip = (name, zh) => {
+    const n = oneLine(name);
+    if (zh) return n ? `这条消息由定时任务“${n}”发出，不是你发的` : '这条消息由定时任务发出，不是你发的';
+    return n ? `Sent by the scheduled task "${n}", not by you` : 'Sent by a scheduled task, not by you';
+  };
 
   function lineOf(item, zh = false, mark = false) {
     if (!item || item.kind !== 'user') return null;
     if (item.wakeup === true) {
       const preview = oneLine(item.text);
-      const tip = [oneLine(item.fired), zh ? WAKE_TIP.zh : WAKE_TIP.en].filter(Boolean).join(' · ');
-      if (mark && !preview) return { kind: 'wake', icon: 'clock', label: zh ? WAKE.zh : oneLine(item.fired) || WAKE.en, preview: '', tip, mark: true };
+      const task = typeof item.scheduled === 'string';
+      const tip = task ? taskTip(item.scheduled, zh) : [oneLine(item.fired), zh ? WAKE_TIP.zh : WAKE_TIP.en].filter(Boolean).join(' · ');
+      const named = task ? (zh ? TASK.zh : TASK.en) : (zh ? WAKE.zh : WAKE.en);
+      if (mark && !preview) return { kind: 'wake', icon: 'clock', label: zh || task ? named : oneLine(item.fired) || WAKE.en, preview: '', tip, mark: true };
       if (mark) return null;
-      return { kind: 'wake', icon: 'clock', label: zh ? WAKE.zh : WAKE.en, preview, tip };
+      return { kind: 'wake', icon: 'clock', label: named, preview, tip };
     }
     const s = item.sender && typeof item.sender === 'object' ? item.sender : null;
     if (!s || item.supervisor || !FROM_PROGRAM.has(item.origin)) return null;

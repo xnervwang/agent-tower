@@ -62,14 +62,18 @@ module.exports = async ({ eq, note, tmp }) => {
   eq(store.claimOf(id), undefined, 'and a released one is gone');
 
   /* ── The switch ── */
-  eq(store.enabled(), { enabled: false, runInBackground: false, tooNew: false }, 'with no switch file the tasks are off');
+  eq(store.enabled(), { enabled: false, runInBackground: false, autostart: null, tooNew: false }, 'with no switch file the tasks are off');
   const sw = path.join(store.root, 'enabled.json');
   writeJson(sw, { format: 1, writer: {}, enabled: true });
-  eq(store.enabled(), { enabled: true, runInBackground: true, tooNew: false }, 'the windows\' switch turns them on');
+  eq(store.enabled(), { enabled: true, runInBackground: true, autostart: null, tooNew: false }, 'the windows\' switch turns them on, the user not yet asked about the entry');
   writeJson(sw, { format: 1, writer: {}, enabled: true, runInBackground: false });
   eq(store.enabled().runInBackground, false, 'and says when agentTower.chat.runInBackground is off');
+  writeJson(sw, { format: 1, writer: {}, enabled: true, autostart: false });
+  eq(store.enabled().autostart, false, 'and the user\'s answer about the entry that runs tasks with VS Code closed');
+  writeJson(sw, { format: 1, writer: {}, enabled: true, autostart: 'yes' });
+  eq(store.enabled().autostart, null, 'an answer that is not true or false is none');
   writeJson(sw, { format: 2, writer: {}, enabled: true });
-  eq(store.enabled(), { enabled: false, runInBackground: false, tooNew: true }, 'a switch of a newer format leaves them off');
+  eq(store.enabled(), { enabled: false, runInBackground: false, autostart: null, tooNew: true }, 'a switch of a newer format leaves them off');
 
   /* ── Removal ── */
   store.remove(id);

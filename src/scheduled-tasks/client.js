@@ -24,6 +24,8 @@
  *                                 changed (chat/src/host/scheduled-page.js)
  *   pauseAll()                    { paused: n }
  *   markSeen(id, runIds)          {}
+ *   entry()                       the host's entry that starts it while VS Code is closed, made again now
+ *                                 ({ state, reason, wanted, needed, consent })
  *   running()                     whether a host answers, connecting when one runs
  *   onChanged(fn)                 fn(id) for each event schedules.changed { id } the host's scheduler sends to the
  *                                 windows (the link's onModuleEvent): { dispose }
@@ -61,6 +63,7 @@ function createClient({ link, log = () => {} }) {
     approve: (id, revision) => decide('approve', id, revision),
     reject: (id, revision) => decide('reject', id, revision),
     pauseAll: () => ask('pauseAll', {}),
+    entry: () => ask('entry', {}),
     markSeen: (id, runIds) => (idOk(id) && Array.isArray(runIds) && runIds.length
       ? ask('markSeen', { id, runIds: runIds.filter((r) => typeof r === 'string').slice(0, 200) }) : Promise.resolve({})),
     running: () => Promise.resolve().then(() => link().running()).catch(() => false),

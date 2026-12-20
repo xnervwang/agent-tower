@@ -103,7 +103,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const sch = scheduler(tasksNow());
     const base = tmp('sched-off');
     const w = W.create({ vscode, context: { globalState: fake.memento() }, say: () => {}, trusted: () => true, folders: () => ['/w/budget'], rows: () => [], others: () => [],
-      front: () => ({}), link: sch.link, base, now: () => NOW, machine: 'm-here', stopped: () => false });
+      front: () => ({}), link: sch.link, base, now: () => NOW, machine: 'm-here', stopped: () => false, autostart: null });
     await settle();
     await w.newTask();
     eq([sch.made, fs.existsSync(path.join(base, 'schedules')), control.state.said.map((x) => x.message)], [0, false, ['Scheduled tasks are off. Turn on agentTower.chat.scheduledTasks to use them.']],
@@ -123,7 +123,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   let trusted = true, stopped = false;
   const rows = [{ sourceId: 'claude-code', sessionId: 'aaaaaaaaaaa1-c', title: 'Budget desk', cwd: '/w/budget', label: 'Claude Code' }];
   const deps = { vscode, context: { globalState: memo }, say: () => {}, trusted: () => trusted, folders: () => ['/w/budget'], rows: () => rows, others: () => [],
-    front: () => ({ sourceId: 'claude-code', sessionId: 'aaaaaaaaaaa1-c' }), link: sch.link, base, now: () => NOW, machine: 'm-here', stopped: () => stopped, pollMs: 3600e3 };
+    front: () => ({ sourceId: 'claude-code', sessionId: 'aaaaaaaaaaa1-c' }), link: sch.link, base, now: () => NOW, machine: 'm-here', stopped: () => stopped, pollMs: 3600e3,
+    /* The entry that starts the host with VS Code closed is checked in 98tw-schedules-wiring.js, with a stand-in table. */
+    autostart: null };
   control.answer('While you were away', 'Show Scheduled Tasks');
   const w = W.create(deps);
   await settle();

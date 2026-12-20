@@ -42,6 +42,19 @@ const REASONS = Object.freeze({
   'too-old': 'it was missed more than 7 days ago',
   'switched-off': 'scheduled tasks were off',
   off: 'scheduled tasks are off', busy: 'it is already running or waiting to run',
+  /* What a run that sends its prompt says (src/agent-host/schedule-dispatch.js). */
+  'env-incomplete': 'with no VS Code window, the agent lacks part of its settings',
+  'engines-not-loaded': 'the background host had no agents loaded',
+  'target-busy-elsewhere': 'the conversation is open in another program',
+  'waiting-approval': 'the conversation was waiting for you to approve or answer something',
+  drafted: 'the message waits in the conversation\'s message box in VS Code',
+  uncertain: 'whether the conversation took the message is not known',
+  'not-received': 'the conversation did not take the message',
+  'open-failed': 'the conversation could not be opened',
+  'turn-failed': 'the turn ended in an error',
+  'host-let-go': 'the background host let go of the conversation before the turn ended',
+  aborted: 'the turn was stopped',
+  uninstalled: 'Agent Tower is not installed',
 });
 
 function reasonText(reason) {

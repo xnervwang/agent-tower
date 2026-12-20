@@ -7,7 +7,9 @@
  * The files of the scheduled tasks, under <base>/schedules/ (<base> as src/agent-host/dirs.js has it, ~/.agent-tower or
  * AGENT_TOWER_HOST_HOME):
  *
- *   enabled.json                       { format, writer, enabled, runInBackground? }: written by the windows, read here
+ *   enabled.json                       { format, writer, enabled, runInBackground?, autostart? }: written by the windows,
+ *                                      read here; `autostart` the user's answer to writing the system's entry that runs
+ *                                      tasks while VS Code is closed (true, false, absent before they were asked)
  *   tasks/<id>.json                    a task's definition
  *   tasks/<id>.state.json              its state
  *   tasks/<id>.runs/<slot>-<n>.json    one record per run, the latest RUNS_KEPT kept
@@ -108,14 +110,15 @@ function createStore(opts = {}) {
     } catch (e) { return String((e && e.message) || e).slice(0, 300); }
   }
 
-  /* The windows' switch: { enabled, runInBackground, tooNew }, all false when there is none. */
+  /* The windows' switch: { enabled, runInBackground, autostart, tooNew }, all false when there is none, autostart null
+     while the user has not answered. */
   function enabled() {
     const st = (() => { try { return fs.lstatSync(root); } catch (_) { return null; } })();
-    if (!st || st.isSymbolicLink() || !st.isDirectory()) return { enabled: false, runInBackground: false, tooNew: false };
+    if (!st || st.isSymbolicLink() || !st.isDirectory()) return { enabled: false, runInBackground: false, autostart: null, tooNew: false };
     const doc = readJson(path.join(root, 'enabled.json'));
-    if (!doc) return { enabled: false, runInBackground: false, tooNew: false };
-    if (require('./format').tooNew(doc)) return { enabled: false, runInBackground: false, tooNew: true };
-    return { enabled: doc.enabled === true, runInBackground: doc.runInBackground !== false, tooNew: false };
+    if (!doc) return { enabled: false, runInBackground: false, autostart: null, tooNew: false };
+    if (require('./format').tooNew(doc)) return { enabled: false, runInBackground: false, autostart: null, tooNew: true };
+    return { enabled: doc.enabled === true, runInBackground: doc.runInBackground !== false, autostart: typeof doc.autostart === 'boolean' ? doc.autostart : null, tooNew: false };
   }
 
   function ids() {

@@ -15,12 +15,28 @@
  *                           `keys` what it tells that `told` (a Set) does not have yet
  *   textOf(s)               its sentence
  *   remember(memo, keys)    adds `keys` to what is kept as told
+ *   launcherNews(file, since)   what the launcher wrote to its log (src/agent-host/launcher.js, run/<host>/launcher.log)
+ *                           after time `since`: { problems: [{ at, word, detail }], started, latest }, `started` how many
+ *                           times it started the host, `latest` the time of its last line; the problems are the lines
+ *                           of the words in PROBLEMS
+ *   launcherText(news)      its sentence
  *
  * No editor API here but the memento it is given.
  */
 const words = require('./words');
 
+const fs = require('fs');
+
 const TOLD_KEY = 'agentTower.scheduledTasks.told';
+/* The launcher's words for what it could not do (launcher.js): what the user may have to see to. */
+const PROBLEMS = Object.freeze({
+  'no-build': 'found no build of Agent Tower to start',
+  'no-copy': 'found the build it was to start gone',
+  'no-node': 'found no Node to start it with',
+  'remove-failed': 'could not remove its crontab lines',
+  'start-failed': 'could not start it',
+});
+const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/;
 const TOLD_MAX = 500;
 
 function summaryOf(list, told = new Set()) {
@@ -62,4 +78,27 @@ function remember(memo, keys) {
   return Promise.resolve(memo.update(TOLD_KEY, all)).catch(() => {});
 }
 
-module.exports = { summaryOf, textOf, remember, toldOf, TOLD_KEY, TOLD_MAX };
+function launcherNews(file, since = 0) {
+  const out = { problems: [], started: 0, latest: 0 };
+  let text = '';
+  try { text = fs.readFileSync(file, 'utf8'); } catch (_) { return out; }
+  for (const line of text.split('\n')) {
+    const [when, word, ...rest] = line.split('\t');
+    if (!TIME.test(when || '')) continue;
+    const at = Date.parse(when);
+    if (!(at > since)) continue;
+    out.latest = Math.max(out.latest, at);
+    if (word === 'started') out.started++;
+    else if (Object.prototype.hasOwnProperty.call(PROBLEMS, word)) out.problems.push({ at, word, detail: rest.join('\t').slice(0, 300) });
+  }
+  return out;
+}
+
+function launcherText(news) {
+  const words = [...new Set(news.problems.map((p) => p.word))];
+  const what = words.map((w) => PROBLEMS[w]).join(', and ');
+  const last = news.problems[news.problems.length - 1];
+  return `While VS Code was closed, the launcher that starts the background host ${what}${last && last.detail ? ` (${last.detail})` : ''}, so scheduled tasks may not have run.`;
+}
+
+module.exports = { summaryOf, textOf, remember, toldOf, launcherNews, launcherText, TOLD_KEY, TOLD_MAX, PROBLEMS };
