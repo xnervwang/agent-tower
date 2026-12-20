@@ -596,10 +596,10 @@ test('a change to config.toml made before the watch has taken its first look sti
 });
 
 const TRUST_ASK = 'Trust the work plan hooks in Codex?';
-/* python.org's build stands in for this machine's while fn runs, as on Windows. */
-async function withBuild(fn) {
+/* python.org's build stands in for this machine's while fn runs, as on Windows; with `none`, no build does, as on macOS and Linux. */
+async function withBuild(fn, { none = false } = {}) {
   const was = runtime.build;
-  runtime.build = () => ({ name: 'amd64', sha256: '0', size: 1, url: 'https://python.invalid/python-embed-amd64.zip' });
+  runtime.build = none ? () => null : () => ({ name: 'amd64', sha256: '0', size: 1, url: 'https://python.invalid/python-embed-amd64.zip' });
   try { return await fn(); } finally { runtime.build = was; }
 }
 
@@ -741,11 +741,13 @@ test('in Restricted Mode each work plan command says that nothing is installed o
 });
 
 test('with no Python the row runs Codex\'s own commands: Install where python.org has no build, else a download that asks first, as the other work plans\' Download Python asks, then fetches it and installs the plugin', async () => {
-  const t = make({ find: async () => null });
-  await t.plan.start();
-  await t.plan.whenIdle();
-  assert.equal(t.plan.planNotice().command, COMMANDS.install);
-  t.plan.dispose();
+  await withBuild(async () => {
+    const t = make({ find: async () => null });
+    await t.plan.start();
+    await t.plan.whenIdle();
+    assert.equal(t.plan.planNotice().command, COMMANDS.install);
+    t.plan.dispose();
+  }, { none: true });
   await withBuild(async () => {
     let python = null;
     let fetched = 0;
