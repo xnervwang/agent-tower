@@ -49,6 +49,9 @@ test("the sidebar's + on its own page for a new Claude Code conversation keeps t
     extension: { packageJSON: { version: '0.0.1' } },
   };
   control.state.config['agentTower.chat.engine'] = 'claude';
+  /* A channel that names a program makes Claude Code count as installed (src/host/agent-install.js), so that the + is
+     not held by the dialog of an agent not installed; nothing here runs it. */
+  control.state.config['agentTower.chat.claude.channels'] = [{ name: 'Stand-in', program: path.join(process.env.AGENT_TOWER_CHAT_HOME, 'claude-never-run'), args: [], env: {} }];
   try {
     const api = extension.activate(context);
     await api.test.registered;

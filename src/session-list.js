@@ -2286,6 +2286,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (d) subs.push(d);
     const a = sources.listen(e.source, 'onDidChangeAccountInfo', () => schedule());
     if (a) subs.push(a);
+    /* Its row icons changed, as when it gives the New bar the icon of an agent not installed, or takes it back. */
+    const icons = sources.listen(e.source, 'onDidChangeRowIcons', () => schedule());
+    if (icons) subs.push(icons);
     /* A source reports a tab's conversation once it knows it, which can be after the tab opened, with onDidFocus: the
        tabs are looked at again then rather than at the next tab event or tick. */
     const f = sources.listen(e.source, 'onDidFocus', () => { closeTempsNow(); schedule(); });

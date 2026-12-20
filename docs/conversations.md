@@ -54,7 +54,7 @@ For any other error reading OpenCode's conversations, you see `Couldn't list Ope
 
 ## Start a conversation
 
-At the top of the sidebar, the New bar shows the icon of the agent you'll use for new conversations, with a small arrow beside it. It is the agent's [letter icon](chat.md#a-chat-tabs-icon), drawn as an outline: an orange C for Claude Code, a green X for Codex or a blue O for OpenCode. Choose where to start the conversation with the split button next to the icon:
+At the top of the sidebar, the New bar shows the icon of the agent you'll use for new conversations, with a small arrow beside it. It is the agent's [letter icon](chat.md#a-chat-tabs-icon), drawn as an outline: an orange C for Claude Code, a green X for Codex, a magenta A for Antigravity or a blue O for OpenCode. If Agent Tower can't find the agent's program on your machine, the icon is the letter in white on a grey square instead, and so is that agent's icon in the menu. Choose where to start the conversation with the split button next to the icon:
 
 - **New in tab**: Open a conversation in a new editor tab.
 - **New in sidebar**: Open a conversation in the **Agent Tower Chat** view.
@@ -65,7 +65,7 @@ Click the hourglass to the right of the New bar to make your next conversation [
 
 ![The New bar at the top of the Conversations sidebar, with the agent's icon, New in tab, New in sidebar and the hourglass](../images/shots/new-conversation.png)
 
-Hover over the icon to see `New conversations start in <Agent>. Click to choose another agent`. Click the icon to choose from the agents that can start conversations. Each appears with its icon, in this order: Claude Code, Codex, OpenCode. A tick marks the current agent.
+Hover over the icon to see `New conversations start in <Agent>. Click to choose another agent`, or `New conversations start in <Agent>, which is not installed. Click to choose another agent` while the icon is grey. Click the icon to choose from the agents that can start conversations. Each appears with its icon, in this order: Claude Code, Codex, Antigravity, OpenCode. A tick marks the current agent.
 
 Your choice applies in every VS Code window, including windows already open, and stays selected after a reload. Until you choose, the **New** bar uses `agentTower.chat.engine`. If you set it to `claude`, `codex` or `opencode`, the bar shows that agent; setting it back to `auto` leaves the current selection unchanged. When you use **New Conversation** or otherwise start a conversation without naming an agent, you use the agent shown on the **New** bar. See [Start a conversation](chat.md#start-a-conversation) in the Chat pages chapter.
 

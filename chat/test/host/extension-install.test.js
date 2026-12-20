@@ -23,6 +23,7 @@ process.env.AGENT_TOWER_CHAT_HOME = HOME;
 process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(__dirname, 'installed-opencode-backend.js');
 process.env.AGENT_TOWER_CHAT_TEST_OPENCODE_DIR = BIN;
 process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
+const { STEPS } = require('../../src/host/agent-install');
 const extension = require('../../index');
 
 /* The program needs a POSIX shell; on Windows npm puts an opencode.exe there, which a test cannot make. */
@@ -68,18 +69,19 @@ const testConnection = async () => {
   return control.state.said.slice(from);
 };
 
-test('no OpenCode: a new conversation, Test OpenCode Connection, the list and a restored tab say it was not found', POSIX, async () => {
+test('no OpenCode: a new conversation says it is not installed; Test OpenCode Connection, the list and a restored tab say it was not found', POSIX, async () => {
   control.state.answers.push([OFFER, undefined]);
   api = extension.activate(context);
   await api.test.registered;
   const source = api.test.source;
   assert.strictEqual(await control.state.handlers['agentTower.chat.newConversation'](), false);
-  let from = control.state.said.length;
+  const from = control.state.said.length;
   assert.strictEqual(await control.state.handlers['agentTower.chat.newConversation'](), false);
-  const second = saidSince(from, 'error');
-  assert.ok(second.length === 1 && second[0].startsWith('OpenCode was not found.'), JSON.stringify(second));
-  assert.ok(second[0].includes('Install OpenCode 2 with `npm install -g @opencode/cli`, then try again.') && !/reload/i.test(second[0]),
-    'the second start says what to do once it is installed, and no reload');
+  /* A new conversation asks in the dialog of an agent not installed (src/host/agent-install.js), each time. */
+  const second = control.state.said.slice(from);
+  assert.ok(second.length === 1 && second[0].message === 'OpenCode is not installed.' && second[0].options.modal === true, JSON.stringify(second));
+  assert.ok(second[0].options.detail.endsWith(`\n\n${STEPS.opencode.posix}`) && !/reload/i.test(second[0].options.detail),
+    'the second start says how to install it, and no reload');
   const tested = await testConnection();
   assert.ok(tested.length === 1 && tested[0].kind === 'error' && tested[0].message.startsWith('OpenCode was not found.'), JSON.stringify(tested));
   assert.ok(tested[0].message.includes(', then try again.') && !/reload/i.test(tested[0].message), 'nor does Test OpenCode Connection');

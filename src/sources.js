@@ -185,6 +185,9 @@ const ROW_ICON_STAND_IN = Object.freeze({ closed: 'stopped', closedWorking: 'wor
    names the chat pages draw them under (chat/src/host/logo.js stewardOf). */
 const stewardIconOf = (state) => `steward${state.charAt(0).toUpperCase()}${state.slice(1)}`;
 const STEWARD_ICON_STATES = Object.freeze(ROW_ICON_STATES.map(stewardIconOf));
+/* The icon the New bar's agent button and its menu draw in place of `closed` while the source's agent cannot start a
+   conversation because its program is not installed; a source gives it only then (chat/src/host/logo.js MISSING). */
+const MISSING_ICON = 'missing';
 /* `icons`' files for each of ROW_ICON_STATES under the name `nameOf` gives it, each of the three not started taking the
    started state's it stands for when left out: { [name]: { light, dark } }, or null unless the first four are there. */
 function iconFilesOf(icons, nameOf) {
@@ -199,11 +202,14 @@ function iconFilesOf(icons, nameOf) {
 }
 /* The icons of the source's rows in the session list, one for each state: { [state]: { light, dark } } of file paths, or
    null unless it gives the first four. A supervisor's of each state (STEWARD_ICON_STATES) come after them when the
-   source gives the first four of those; a supervisor's row draws them. */
+   source gives the first four of those; a supervisor's row draws them. Last, MISSING_ICON when the source gives it. */
 function rowIconsOf(source) {
   const icons = get(source, 'rowIcons');
   const out = iconFilesOf(icons, (state) => state);
-  return out && Object.assign(out, iconFilesOf(icons, stewardIconOf));
+  if (!out) return null;
+  Object.assign(out, iconFilesOf(icons, stewardIconOf));
+  const missing = themeFiles(get(icons, MISSING_ICON));
+  return missing ? Object.assign(out, { [MISSING_ICON]: missing }) : out;
 }
 
 function planFileOf(source, sessionId) {
@@ -552,6 +558,6 @@ async function prefill(source, sessionId, text, waitMs) {
 
 module.exports = {
   PROTOCOL, ACCEPTS, FEATURES, STATES, ACTIVITIES, MAX_ID, MAX_CONVERSATIONS, MAX_STEWARDS, MAX_STEWARD_TITLE, MAX_MANAGED, REFUSED,
-  emitter, get, activityOfState, idOf, usableId, keyPart, verdict, refusal, supports, optional, call, listen, labelOf, extensionOf, logoOf, rowIconsOf, stewardIconOf, ROW_ICON_STATES, STEWARD_ICON_STATES,
+  emitter, get, activityOfState, idOf, usableId, keyPart, verdict, refusal, supports, optional, call, listen, labelOf, extensionOf, logoOf, rowIconsOf, stewardIconOf, ROW_ICON_STATES, STEWARD_ICON_STATES, MISSING_ICON,
   planFileOf, planDirOf, planReadDirsOf, noticeOf, stewardOf, stewardsOf, managedBy, keepsStewards, prefill, PREFILL_OUTCOMES, timeZoneOf, conversation, conversations, Registry, Focus,
 };

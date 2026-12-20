@@ -21,6 +21,8 @@ To start a conversation with a specific agent, open the **Command Palette** and 
 
 Until you pick an agent, the bar uses `agentTower.chat.engine`. The default, `auto`, uses the first agent whose program Agent Tower finds on your machine: Claude Code, then Codex, then Antigravity, then OpenCode. OpenCode is the fallback when Agent Tower finds none of the four programs; setting `agentTower.chat.engine` to `claude`, `codex`, `antigravity` or `opencode` switches the bar to that agent. Switching back to `auto` keeps the current selection.
 
+If the agent's program isn't installed, its icon on the bar is grey, and starting a conversation with it opens a dialog with the agent's install command. After you install it, click **Installed, Check Again** to start the conversation.
+
 Other ways to start a conversation use the same agent:
 
 - **+** (**New Session**) in the **Conversations** title bar, **Open in New Window** and **Open in Primary Editor**

@@ -99,7 +99,7 @@ const { createHeldPage } = require('./src/host/held-page');
 const chatSidebar = require('./src/host/chat-sidebar');
 const historyList = require('./src/host/history-list');
 const { createInterrupted } = require('./src/host/interrupted');
-const { logoFiles, tabIconSets, stewardOf } = require('./src/host/logo');
+const { logoFiles, tabIconSets, missingIconSets, stewardOf } = require('./src/host/logo');
 const marks = require('../src/title-marks');
 const envelope = require('../src/envelope');
 const ap = require('./src/host/agenttower-source');
@@ -2613,11 +2613,29 @@ function start(context, log, gate, channel, core) {
   const hostStopped = () => { try { return inHost && require('../src/agent-host/stopped').marked(require('../src/agent-host/dirs').dirs()); } catch (_) { return false; } };
   /* The look for the New bar, at auto alone and not while the user has the host stopped; it gives the agent found. */
   const lookForBar = () => (!newEnginePick.ORDER.includes(String(engineSetting() || 'auto')) && !hostStopped() ? lookAuto() : Promise.resolve(autoEngine));
+  /* Which agents' programs are not on this machine, whose New bar icon is grey, and the dialog that a new conversation
+     of one of them brings up (src/host/agent-install.js): looked for the first time the session list draws the agents'
+     icons (listIconsOf), again when a setting that names a program or picks the agent changes, and before each new
+     conversation the user starts. */
+  const installs = require('./src/host/agent-install').createAgentInstall({ vscode, engines: () => (backend ? backend.engines() : []), stopped: hostStopped,
+    download: fetcher, onAsked: (engine) => usedEngine(engine), log });
+  subs.push(installs);
+  /* A conversation the session list starts: the core waits a minute at most for its id (src/session-list.js ACTION_MS),
+     and the dialog of an agent not installed waits for the user, who may install the agent meanwhile. Then one that is
+     not temporary is answered '' at once, and the core takes the next new conversation of that agent shown here as the
+     one started (docs/protocol.md, 'create'); a temporary one waits, as the core registers it by its id alone. */
+  const listCreate = (engine, temporary, run) => {
+    if (temporary || !installs.missing(engine)) return run();
+    Promise.resolve().then(run).catch(() => {});
+    return Promise.resolve('');
+  };
   offerDefault();
   noteNewEngine();
   /* The first look waits for start() to return: by then every part the engines' contexts read is made, and so is the
      backend. */
   looked = Promise.resolve().then(lookForBar);
+  const PROGRAM_SETTINGS = ['engine', 'opencode.path', 'claude.channels', 'codex.channels', 'antigravity.channels'].map((k) => `${brand.prefix}.${k}`);
+  subs.push(vscode.workspace.onDidChangeConfiguration((e) => { if (PROGRAM_SETTINGS.some((k) => e.affectsConfiguration(k))) installs.lookAgain(); }));
   if (newAgentOf) subs.push(newAgentOf.onDidChange(newEngineMoved));
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (!e.affectsConfiguration(`${brand.prefix}.engine`) && !e.affectsConfiguration(`${brand.prefix}.model`)) return;
@@ -2654,6 +2672,10 @@ function start(context, log, gate, channel, core) {
     /* A command that names its agent starts that one. */
     if (!asked) await lookAuto();
     const engine = asked || newEngine();
+    /* One the user starts, of an agent whose program is not found, waits for the dialog that says how to install it,
+       and is not started unless the program is found then. Not one made for a page to show later, nor one opened
+       for a supervisor with no tab or behind the tab in front, nor one started in place of another. */
+    if (where !== 'none' && !standby && !unshown && !background && !replaces && !(await installs.ready(engine))) return '';
     /* A conversation the hourglass makes temporary is registered here, since the session list's create did not start
        it. Where its agent starts no temporary conversation in the sidebar, it opens in a tab. */
     const armed = user === true && !temp && !standby && where !== 'none' && takeTemporary(engine);
@@ -2957,6 +2979,19 @@ function start(context, log, gate, channel, core) {
      (src/host/plan-asks.js), and an envelope after its title marks a reply the user has not read yet. */
   /* Each agent's tab icons: its letter icon, drawn for each state (src/host/logo.js). */
   const iconSetOf = tabIconSets({ extensionPath: context.extensionPath, storageDir: context.globalStorageUri.fsPath, uri: (f) => vscode.Uri.file(f) });
+  /* The icons of each agent's rows in the session list: its tab icons, and while its program is not found
+     (installs.missing) the grey one too, which the New bar's agent button and its menu draw (docs/protocol.md rowIcons
+     `missing`). */
+  const missingIconOf = missingIconSets({ storageDir: context.globalStorageUri.fsPath, uri: (f) => vscode.Uri.file(f) });
+  const withMissing = new Map();
+  const listIconsOf = (engine) => {
+    installs.lookOnce();
+    const set = iconSetOf(engine);
+    const grey = set && installs.missing(engine) ? missingIconOf(engine) : null;
+    if (!grey) return set;
+    if (!withMissing.has(engine)) withMissing.set(engine, { ...set, missing: grey });
+    return withMissing.get(engine);
+  };
   /* Conversations whose tab the window tests draw as another agent's (api.test.drawTabAs), as their fake backend's
      conversations are all OpenCode's. */
   const tabsDrawnAs = new Map();
@@ -4235,7 +4270,7 @@ function start(context, log, gate, channel, core) {
     firstPlace: () => (preferredLocation.get() === 'sidebar' ? 'sidebar' : 'tab'),
     /* This source's conversations are OpenCode's, whatever New Conversation would start: Agent Tower records a
        temporary one under this source's id. */
-    create: (where, opts) => newConversationId({ ...opts, engine: 'opencode', where }),
+    create: (where, opts) => listCreate('opencode', !!(opts && opts.temporary === true), () => newConversationId({ ...opts, engine: 'opencode', where })),
     canRename: () => backend.canRename(),
     rename: (id, title) => renameConversation(id, title),
     records: titleRecords,
@@ -4290,6 +4325,8 @@ function start(context, log, gate, channel, core) {
   subs.push(hostChanged);
   subs.push(require('./src/host/host-states').watchHost({ instancesDir: require('../src/agent-host/dirs').dirs().instances,
     readStates: require('../src/agent-host/state').readStates, onChange: () => { sessionSource.touched(); hostChanged.fire(); } }));
+  /* A stop of the conversation host takes the grey off the New bar's icons, and a start puts back what a look finds. */
+  subs.push(hostChanged.event(() => installs.hostChanged()));
 
   /* Agent Tower. Everything above works the same when Agent Tower is not installed or turns down this registration. */
   let logo;
@@ -4329,7 +4366,8 @@ function start(context, log, gate, channel, core) {
       return logo;
     },
     /* Its rows in the session list draw its chat tabs' icons, each state's. */
-    rowIcons: () => iconSetOf('opencode'),
+    rowIcons: () => listIconsOf('opencode'),
+    onDidChangeRowIcons: (fn) => installs.onDidChange(fn),
     /* A chat tab with no page of the conversation, as one VS Code restored and has not shown since, comes to the front
        as openSession() brings it. */
     reveal: async (id) => {
@@ -4530,7 +4568,8 @@ function start(context, log, gate, channel, core) {
         /* The sidebar's conversation for its empty view, before its first message: neither list has it. */
         sidebarStandby: () => sidebar.standbyOne(),
         bringForward: (p) => bringForward(p), fork: (id) => forkWhole(id).then((f) => !!f && f.opened),
-        create: (engine, where, opts) => newConversationId({ temporary: !!(opts && opts.temporary === true), engine, where, keepsOwn: true, ...placeHow(opts) }), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
+        create: (engine, where, opts) => listCreate(engine, !!(opts && opts.temporary === true),
+          () => newConversationId({ temporary: !!(opts && opts.temporary === true), engine, where, keepsOwn: true, ...placeHow(opts) })), isChatTab: ap.isChatTab, sessionOfUri: ap.sessionOfUri,
         /* For the sources' temporary conversations: the engine's record of them (src/host/temporary.js), and what this
            window forgets of one it has deleted. */
         temporary: (engine) => temporaries.of(engine),
@@ -4598,7 +4637,8 @@ function start(context, log, gate, channel, core) {
           return files ? { light: vscode.Uri.file(files.light), dark: vscode.Uri.file(files.dark) } : null;
         },
         /* Their rows in the session list draw their chat tabs' icons, each state's. */
-        rowIcons: (engine) => iconSetOf(engine),
+        rowIcons: (engine) => listIconsOf(engine),
+        onDidChangeRowIcons: (fn) => installs.onDidChange(fn),
         log });
     } catch (e) { log(`registering the Claude Code and Codex conversations failed: ${(e && e.message) || e}`); engineSources = null; }
     return !!engineSources;
