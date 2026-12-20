@@ -110,7 +110,7 @@ const wordOf = (reason) => String(reason || '').split(':')[0].trim();
 const same = (a, b) => JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b);
 const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
 
-/* Until block 2 delivers the runs: records the run as done without touching any conversation. */
+/* The dispatch until one that delivers is given: records the run as done without touching any conversation. */
 const stubDispatch = async () => ({ outcome: 'done', reason: 'dispatch-stub' });
 
 function createScheduler(deps = {}) {
