@@ -163,6 +163,72 @@ async function clickLog(chat, ms) {
   return chat.click('#log', { position: at, timeout: ms }).then(() => '', (e) => String((e && e.message) || e).split('\n')[0]);
 }
 
+/* Where a turn's change card stands in its turn's column (chat/media/codex-timeline.css .changes-box): `card` the card's
+   left and right edges; `column` the left and right edges of the content of the log's row it is in, the reply, whose
+   other blocks (its words, a code block) reach both; `clip` the part of the page the card's ancestors, up to and with
+   the log, let it be painted in: the inner box of each that cuts what runs past it (overflow other than visible, paint
+   containment, or content-visibility other than visible, which a drawn row of the log has); and `hit`, whether the
+   point half a pixel inside the card's right edge, halfway down the part of it in sight, is the card's. `drawn` is
+   whether the row is marked drawn (chat.js), from when it may be skipped while out of sight. */
+function changesEdge() {
+  const log = document.getElementById('log');
+  const box = log && log.querySelector('.changes-card .changes-box');
+  const row = box && [...log.children].find((r) => r.contains(box));
+  if (!row) return null;
+  const b = box.getBoundingClientRect();
+  const rs = getComputedStyle(row);
+  const rr = row.getBoundingClientRect();
+  const column = { left: rr.left + parseFloat(rs.borderLeftWidth) + parseFloat(rs.paddingLeft), right: rr.right - parseFloat(rs.borderRightWidth) - parseFloat(rs.paddingRight) };
+  const clip = { left: -Infinity, right: Infinity, top: -Infinity, bottom: Infinity, by: [] };
+  for (let n = box.parentElement; n; n = n.parentElement) {
+    const s = getComputedStyle(n);
+    const cv = s.contentVisibility || 'visible';
+    if (s.overflowX !== 'visible' || s.overflowY !== 'visible' || /paint|strict|content/.test(s.contain) || cv !== 'visible') {
+      const r = n.getBoundingClientRect();
+      clip.left = Math.max(clip.left, r.left + n.clientLeft);
+      clip.right = Math.min(clip.right, r.left + n.clientLeft + n.clientWidth);
+      clip.top = Math.max(clip.top, r.top + n.clientTop);
+      clip.bottom = Math.min(clip.bottom, r.top + n.clientTop + n.clientHeight);
+      clip.by.push(`${n.id ? `#${n.id}` : n.tagName.toLowerCase()}${n.classList.length ? `.${[...n.classList].join('.')}` : ''} (overflow ${s.overflowX}, contain ${s.contain}, content-visibility ${cv})`);
+    }
+    if (n === log) break;
+  }
+  const top = Math.max(b.top, clip.top);
+  const bottom = Math.min(b.bottom, clip.bottom);
+  const at = document.elementFromPoint(b.right - 0.5, (top + bottom) / 2);
+  return { card: { left: b.left, right: b.right }, column, clip, drawn: row.hasAttribute('data-drawn'), rowCv: rs.contentVisibility || 'visible',
+    hit: bottom > top && !!at && at.closest('.changes-box') === box, hitName: at ? `${at.tagName.toLowerCase()}.${[...at.classList].join('.')}` : '' };
+}
+
+/* What of a drawn row of the log, one that is skipped while out of sight and so cuts what runs past it, reaches past
+   the row's sides: an element in sight with a box of its own, not inside one that scrolls; each named once with the
+   pixels it reaches past at the left and at the right. */
+function pastRows() {
+  const log = document.getElementById('log');
+  const out = [];
+  if (!log) return out;
+  for (const row of log.children) {
+    if ((getComputedStyle(row).contentVisibility || 'visible') === 'visible') continue;
+    const rr = row.getBoundingClientRect();
+    const left = rr.left + row.clientLeft;
+    const right = rr.left + row.clientLeft + row.clientWidth;
+    for (const e of row.querySelectorAll('*')) {
+      const r = e.getBoundingClientRect();
+      if (!(r.width > 0 && r.height > 0)) continue;
+      let inScroll = false;
+      for (let n = e.parentElement; n && n !== row; n = n.parentElement) {
+        const s = getComputedStyle(n);
+        if (s.overflowX !== 'visible') { inScroll = true; break; }
+      }
+      if (inScroll) continue;
+      const l = left - r.left;
+      const g = r.right - right;
+      if (l > 0.5 || g > 0.5) out.push(`${e.tagName.toLowerCase()}.${[...e.classList].join('.')} in ${row.tagName.toLowerCase()}.${[...row.classList].join('.')}: ${l > 0.5 ? `${Math.round(l)}px past the left` : ''}${l > 0.5 && g > 0.5 ? ', ' : ''}${g > 0.5 ? `${Math.round(g)}px past the right` : ''}`);
+    }
+  }
+  return [...new Set(out)];
+}
+
 /* The waiting request's card on the page (the oldest not answered, as chat.js openPermission). */
 const CARD = '.permission:not(.settled)';
 
@@ -373,6 +439,18 @@ async function run(t) {
   await shot('cx1-codex-rows', { features: ['codex own rows'], part: '#workbench\\.parts\\.editor',
     expect: 'A Codex conversation, its log at its top: under the first message, a "Warning" row in the warning colour, an "Update plan 2 items · 1 done" row open on its two items with "Starting with the failing assertion in x.js." under them, a row "Viewed an image" after a small icon of a photo over a tilted card with a small picture under it, a row "Codex’s plan Fix x.js" with "Fix x.js" a blue link and no card of the plan, a line across the log "Code review: current changes", a row "Shell npm test" with no /bin/bash in it, and the reply. No row or line says Auto-review. Each row has its dot on the line down the left, and each call row its time over it; the change card that ends the turn may be below the part in view.' });
   await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; });
+  /* The change card is as wide as the reply it closes, as Codex's own card is as wide as its turn's column: its right edge
+     is the right edge of the reply's words and code blocks, the right edge of the log's content, within OFF pixels, and
+     the whole of its edge is painted, not cut by the row it is in once that row is drawn and may be skipped out of
+     sight. Read once the row is drawn. */
+  const OFF = 2;
+  const edge = await until(async () => { const e = await chat.evaluate(changesEdge); return e && e.drawn ? e : null; }, 5000)
+    || await chat.evaluate(changesEdge);
+  check(!!edge && edge.drawn && Math.abs(edge.card.right - edge.column.right) <= OFF && Math.abs(edge.card.left - edge.column.left) <= OFF,
+    `the change card ends at the right edge of the reply's column, the log's content, as the reply's other blocks do, within ${OFF}px, and starts at its left edge`, edge);
+  check(!!edge && edge.card.left >= edge.clip.left - 0.5 && edge.card.right <= edge.clip.right + 0.5 && edge.hit,
+    "the change card's edges are painted whole, at its left and at its right: no row or box round it cuts them", edge);
+  for (const past of await chat.evaluate(pastRows).catch(() => [])) console.log(`  note  reaches past its drawn row: ${past}`);
   await shot('cx1b-codex-turn-end', { features: ['codex own rows'], part: '#workbench\\.parts\\.editor',
     expect: 'The end of the same turn: the reply "I fixed x.js; the test passes now.", then a card "Edited 2 files" with +2 -1, Undo and a View changes button at its right, and two file rows, note.txt and src/x.js, with no dot of the timeline before the card; after it, above the message box, a warning-coloured banner "The tests were not run before the turn ended." with a pulse button and a close button at its right.' });
   await post(viewOf(now, false, image));

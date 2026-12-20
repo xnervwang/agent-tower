@@ -10,8 +10,9 @@
  *                         either side (calc(70% - 25px)), ending 6px before the reply's edge; the Hook feedback label
  *                         6px past that edge; the time above them in the page's text colour, 8.6px above; its Copy
  *                         message button Codex's two squares (COPY_SVG, Codex's 21px viewBox)
- *   the change card       on the input boxes' colour at 50%, 10px past the reply's edge; its icon on a 40px
- *                         square rounded 10px; Undo at 40% opacity while disabled; its counts cut with an ellipsis
+ *   the change card       on the input boxes' colour at 50%, as wide as the reply, with no margin at its sides; its
+ *                         icon on a 40px square rounded 10px; Undo at 40% opacity while disabled; its counts cut with
+ *                         an ellipsis
  *   the change's preview  the code coloured, an added line's number green and a removed one's red; the file's name in
  *                         the page's text colour at 13px, its counts at the right, no copy button; 64px narrower than
  *                         the card's box
@@ -98,10 +99,13 @@ test('Hook feedback\'s Copy message button is Codex\'s icon, 16px', () => {
   has('.cx-hook-copy svg', 'width', '16px');
 });
 
-test('the change card has the input boxes\' colour, reaches 10px past the reply\'s edge and puts its icon on a 40px block', () => {
+test('the change card has the input boxes\' colour, is as wide as the reply, with no margin at its sides, and puts its icon on a 40px block', () => {
   const box = 'body.cx-tl #log .changes-card .changes-box';
   assert.equal(value(rule(TL, box), 'background'), 'color-mix(in srgb, var(--vscode-input-background, var(--vscode-editor-background)) 50%, transparent)');
-  has(box, 'margin-right', '-10px');
+  const sides = ['margin', 'margin-left', 'margin-right', 'margin-inline', 'margin-inline-start', 'margin-inline-end'];
+  assert.deepEqual(sides.map((p) => value(rule(TL, box), p)), sides.map(() => null),
+    'a margin at a side would take the card past the reply, where the reply\'s row cuts it once drawn');
+  assert.deepEqual(sides.map((p) => value(rule(read('media', 'chat.css'), '.changes-box'), p)), sides.map(() => null));
   const ic = 'body.cx-tl #log .changes-card .changes-icon';
   assert.deepEqual(['width', 'height', 'border-radius'].map((p) => value(rule(TL, ic), p)), ['40px', '40px', '10px']);
   assert.equal(value(rule(TL, ic), 'background'), 'color-mix(in srgb, var(--vscode-sideBar-background, var(--vscode-editor-background)) 92%, transparent)');
