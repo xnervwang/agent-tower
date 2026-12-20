@@ -4376,6 +4376,9 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     const made = fs.mkdtempSync(path.join(os.tmpdir(), 'tower-res-'));
     fs.writeFileSync(path.join(made, 'data.bin'), Buffer.alloc(4096));
     const file = registerResources('claude-code', 'cc-2', [[made, 'dir']]);
+    /* Only the calls of this step: sessions-delete, before it, deleted cc-2 too. */
+    const earlier = ((await calls('claude-code')) || []).length;
+    const deleted = async () => ((await calls('claude-code')) || []).slice(earlier).some((c) => c[0] === 'delete' && sameList(c[1], ['cc-2']));
     const open = async () => {
       await slRowLoc(SLT.ccStop).click({ button: 'right' });
       await slMenu();
@@ -4391,11 +4394,11 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       page.locator('.quick-input-widget'));
     await page.keyboard.press('Escape');
     await sleep(500);
-    check(fs.existsSync(made) && fs.existsSync(file) && !(await calls('claude-code')).some((c) => c[0] === 'delete' && sameList(c[1], ['cc-2'])),
+    check(fs.existsSync(made) && fs.existsSync(file) && !await deleted(),
       'closing the list deletes nothing: the conversation, the folder and its registration stay');
     await open();
     await page.keyboard.press('Enter');
-    const gone = await until(async () => (await calls('claude-code')).some((c) => c[0] === 'delete' && sameList(c[1], ['cc-2'])) && !fs.existsSync(made), 10000, 300);
+    const gone = await until(async () => await deleted() && !fs.existsSync(made), 10000, 300);
     check(!!gone && !fs.existsSync(file), 'Enter deletes the conversation, then the folder left ticked and the registration go');
     const left = (await src('return src.othersOf(arg);', 'claude-code')) || [];
     await src('return src.setOther(arg[0], arg[1]);', ['claude-code', [...left, ...slClaude(slAt).filter((c) => c.sessionId === 'cc-2')]]);

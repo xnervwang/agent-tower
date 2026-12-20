@@ -1687,7 +1687,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   function pickResources({ title, placeholder, groups }) {
     const qp = vscode.window.createQuickPick();
     const SEPARATOR = vscode.QuickPickItemKind ? vscode.QuickPickItemKind.Separator : -1;
-    qp.canPickMany = true;
+    /* canSelectMany is the QuickPick's own name for it (canPickMany is showQuickPick's): a QuickPick that picks one
+       accepts the selection it is shown with, which would delete the conversation before the user saw the list. */
+    qp.canSelectMany = true;
     qp.ignoreFocusOut = true;
     qp.title = title;
     qp.placeholder = placeholder;
