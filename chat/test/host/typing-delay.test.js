@@ -4,10 +4,11 @@
 
 'use strict';
 /*
- * The extension's side of the chat pages' key timing (src/host/typing-delay.js): the settings it reads, the log's line
- * for a slow key, what it keeps of the page's answer, and the words Show Typing Delay shows. Then through extension.js
- * with the window tests' fake backend: the command with no chat page open says so; with one, it asks the page and
- * shows its figures; the settings reach the page with the message box's others, again when they change.
+ * What the extension does for the chat pages' key timing (src/host/typing-delay.js): the settings it reads, the log
+ * line for a slow key, what it keeps of the page's answer, and the text the Show Typing Delay command shows. Then,
+ * through extension.js with the window tests' fake backend: with no chat page open, the command says so; with one open,
+ * it asks the page for its figures and shows them. The settings are sent to the page with the message box's other
+ * settings, and again when they change.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -25,7 +26,7 @@ test('the settings: on with a 50 ms threshold unless set otherwise', () => {
   assert.deepStrictEqual(D.settingsOf(null), { typingDelay: true, typingDelayLogAbove: 50 });
 });
 
-test('a slow key\'s line names the conversation, the kind of key, its time and the log\'s rows, and nothing the key typed', () => {
+test('a slow key\'s line names the conversation, the kind of key, its time and the log\'s rows, and not what was typed', () => {
   assert.strictEqual(D.slowLine({ kind: 'Backspace', ms: 61.6, rows: 2 }, 'ses_1'),
     'the chat page of ses_1: a key (Backspace) took 62 ms from key down to the end of the frame that showed it, with 2 rows in its log');
   assert.strictEqual(D.slowLine({ kind: 'letter', ms: 70 }, ''), 'the chat page: a key (letter) took 70 ms from key down to the end of the frame that showed it');
@@ -33,7 +34,7 @@ test('a slow key\'s line names the conversation, the kind of key, its time and t
   for (const msg of [null, {}, { ms: -1 }, { ms: 'slow' }, { ms: NaN }]) assert.strictEqual(D.slowLine(msg, 'x'), '', JSON.stringify(msg));
 });
 
-test('the page\'s answer is kept only as figures', () => {
+test('only the figures of the page\'s answer are kept', () => {
   assert.strictEqual(D.answerOf(null), null);
   const a = D.answerOf({ on: 'yes', slowMs: 0, total: -2, count: 3.5, median: 'x', p95: 9, slow: 1, slowest: [{ ms: 9, kind: 'Enter' }, { ms: 'x' }, ...Array(9).fill({ ms: 1, kind: 'letter' })], text: 'typed words' });
   assert.deepStrictEqual(a, { on: false, slowMs: 50, total: 0, size: 300, count: 0, median: null, p95: 9, slow: 1, slowest: [{ ms: 9, kind: 'Enter' }, { ms: 1, kind: 'letter' }, { ms: 1, kind: 'letter' }, { ms: 1, kind: 'letter' }] });
@@ -57,7 +58,7 @@ process.env.AGENT_TOWER_CHAT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'na-ty
 process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
 process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
 const extension = require('../../index');
-/* A check that fails before its own deactivate() would leave OpenCode's stand-in and the timers running. */
+/* A check that fails before calling deactivate() itself would leave OpenCode's stand-in and the timers running. */
 test.after(() => extension.deactivate());
 const context = {
   subscriptions: [],
@@ -105,7 +106,7 @@ test('through extension.js: Show Typing Delay with no page and with one, and the
   assert.match(r.text, /^Typing delay in the message box( of "[^"]*")?, key down to drawn, 2 keys: median 5 ms, 95th percentile 7 ms; slowest 7 ms \(letter\), 5 ms \(Enter\)\. None took longer than 120 ms\.$/);
   assert.strictEqual(r.figures.count, 2);
   assert.strictEqual(control.state.said.pop().message, r.text, 'and shown');
-  /* A slow key the page tells of goes into the Agent Tower Chat log. */
+  /* A slow key the page reports goes into the Agent Tower Chat log. */
   panel.fromPage({ type: 'slowKey', kind: 'Shift+Enter', ms: 140, rows: 12 });
   assert.ok(control.state.log.some((l) => l === `the chat page of ${id}: a key (Shift+Enter) took 140 ms from key down to the end of the frame that showed it, with 12 rows in its log`), 'logged');
 });

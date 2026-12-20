@@ -641,7 +641,8 @@ test('the pin of a Claude Code or OpenCode page is placed again when its rows ar
   assert.match(looks[2], /looks\.observe\(document\.documentElement, \{ attributes: true, attributeFilter: \['style'\] \}\);/);
   assert.match(looks[3], /looks\.observe\(document\.body, \{ attributes: true, attributeFilter: \['data-vscode-theme-id', 'data-vscode-theme-kind'\] \}\);/,
     "VS Code's theme on the body, not the page's own classes, whose toggles keep the log's place themselves");
-  assert.match(PAGE, /log\.addEventListener\('load', schedulePin, true\);/, 'an image that comes in');
+  assert.match(PAGE, /log\.addEventListener\('load', logImageLoaded, true\);/, 'an image that comes in');
+  assert.match(PAGE, /function logImageLoaded\(e\) \{\n[^\n]*\n\s*schedulePin\(\);\n\s*\}/, 'which places the pin again');
   assert.match(PAGE, /log\.addEventListener\('toggle', \(\) => \{ paintToBottom\(\); schedulePin\(\); \}, true\);/, 'a row opened or closed');
   assert.match(PAGE, /log\.addEventListener\('click', \(\) => requestAnimationFrame\(\(\) => \{ paintToBottom\(\); schedulePin\(\); \}\)\);/);
 });

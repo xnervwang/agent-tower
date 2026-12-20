@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * The icons on Claude Code, Codex and OpenCode chat tabs: the three blocks of Agent Tower's own icon (images/icon.svg at
- * the package's root), read from that file, all three in the colour it gives the agent's block (the top one's for
- * Claude Code, the bottom left one's for Codex, the bottom right one's for OpenCode), each edged in the theme's grey;
- * plain once stopped and otherwise with a dot cut into its top right that is the same for all three agents. No agent's
- * official logo is drawn on a tab, and whether Claude Code's and Codex's official extensions are installed changes
- * nothing (src/host/logo.js tabIcons, tabIconSets, index.js iconFor). A reply nobody has read is the envelope after the
- * tab's title, not a mark on its icon.
+ * The icons on Claude Code, Codex and OpenCode chat tabs. Each is the three blocks of Agent Tower's own icon
+ * (images/icon.svg at the package's root, read from that file), all drawn in the colour of that agent's block: the top
+ * block for Claude Code, the bottom left for Codex and the bottom right for OpenCode. Each is edged in the theme's
+ * grey. A stopped conversation's icon is plain; otherwise a dot is cut into its top right corner, the same dot for all
+ * three agents. No agent's official logo is drawn on a tab, and the icons are the same whether or not Claude Code's and
+ * Codex's official extensions are installed (src/host/logo.js tabIcons and tabIconSets, index.js iconFor). An unread
+ * reply is shown by the envelope after the tab's title, not by a mark on the icon.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -36,14 +36,14 @@ function iconFigure() {
   assert.ok(group, 'images/icon.svg draws its coloured blocks in a group under its mask');
   return [...group[1].matchAll(/<path d="([^"]+)" fill="(#[0-9A-Fa-f]{6})"/g)].map((m) => ({ d: m[1], fill: m[2] }));
 }
-/* The middle of path data `d`, from its numbers taken as x and y in turn where it has only M and L, else from its
-   H and V too. */
+/* The middle of path data `d`: where it has only M and L, its numbers are read as x and y in turn; otherwise its H and
+   V are read too. */
 const ys = (d) => [...d.matchAll(/(?:[ML]\s*[\d.]+\s+|V\s*)([\d.]+)/g)].map((m) => Number(m[1]));
 const xs = (d) => [...d.matchAll(/(?:[ML]|H)\s*([\d.]+)/g)].map((m) => Number(m[1]));
 const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
 
-/* What a tab icon must be: the three blocks, all filled with `fill`, edged in `line`, with no dot for `dot` null and
-   otherwise cut round the dot or ring of `dot` with a ring's line `ring` wide. */
+/* What a tab icon must be: the three blocks, all filled with `fill` and edged in `line`, with no dot when `dot` is
+   null, and otherwise cut round the dot or ring `dot`, a ring's line being `ring` wide. */
 function expected(figure, fill, line, dot, ring) {
   const blocks = figure.map((b) => `<path d="${b.d}" fill="${fill}" stroke="${line}" stroke-width="1.125" stroke-linejoin="miter"/>`).join('');
   const open = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">';
@@ -54,7 +54,7 @@ function expected(figure, fill, line, dot, ring) {
     + `<circle cx="20.5" cy="3.5" r="4.5" fill="black"/></mask></defs><g mask="url(#cut)">${blocks}</g>${mark}</svg>`;
 }
 
-test("the tab icons take Agent Tower's icon's three blocks and their colours from images/icon.svg: the top one's for Claude Code, the bottom left one's for Codex, the bottom right one's for OpenCode", () => {
+test("the tab icons take Agent Tower's icon's three blocks and their colours from images/icon.svg: the top block for Claude Code, the bottom left for Codex, the bottom right for OpenCode", () => {
   const figure = iconFigure();
   assert.strictEqual(figure.length, 3, 'three coloured blocks');
   const [top, ...low] = [...figure].sort((a, b) => mean(ys(a.d)) - mean(ys(b.d)));
@@ -107,7 +107,7 @@ test("no tab icon draws an agent's official logo", () => {
       assert.ok(paths.every((d) => !svg.includes(d)), `${engine}, ${state}, ${theme}: no path of a packed official logo`);
       /* The mask that cuts the blocks round the dot is drawn in black and white; nothing else is. */
       const drawing = svg.replace(/<defs>[\s\S]*?<\/defs>/, '');
-      assert.doesNotMatch(drawing, /viewBox="0 0 240 300"|<title>|fill="(black|white)"|#D97757|#1F1F1F|#EEEEEE/i, `${engine}, ${state}, ${theme}: nothing of an official logo`);
+      assert.doesNotMatch(drawing, /viewBox="0 0 240 300"|<title>|fill="(black|white)"|#D97757|#1F1F1F|#EEEEEE/i, `${engine}, ${state}, ${theme}: no part of an official logo`);
     }
   }
 });
@@ -152,7 +152,7 @@ test('the tab icons read only Agent Tower\'s icon, packed with it, so whether th
   assert.doesNotMatch(SRC, /#ff8a5b|#3dd68c|#5aa9ff/i, "logo.js keeps no copy of the icon's colours");
 });
 
-test("an icon.svg logo.js cannot place three blocks in gives no tab icons", () => {
+test("an icon.svg in which logo.js cannot find three blocks gives no tab icons", () => {
   const svg = read(ICON);
   assert.ok(blocksOf(svg));
   const figure = iconFigure();
@@ -202,7 +202,7 @@ test("index.js gives each tab its agent's set, with no folder of an official ext
   assert.match(label[1], /marks\.withMarks\(s\.title, \{ steward: crowns\.has\(s\.sessionId\), unseen: s\.unseen \|\| unreadMarks\.has\(s\.sessionId\), envelope: envelope\.envelope\(vscode\) \}\)/);
   assert.doesNotMatch(label[1], /engine/i, "the envelope after a title is the same for every agent");
   assert.doesNotMatch(INDEX, /extensionFolder|vscode\.extensions\.onDidChange/);
-  /* The window tests' tab drawn as another agent's is filled only through the test handle, which only they get. */
+  /* tabsDrawnAs, the tabs drawn as another agent's, is filled only through the test handle the window tests get. */
   assert.deepStrictEqual([...INDEX.matchAll(/tabsDrawnAs\.(set|delete)\(/g)].length, 2);
   assert.match(INDEX, /drawTabAs: \(id, engine\) => \{ if \(engine === 'claude' \|\| engine === 'codex'\) tabsDrawnAs\.set/);
 });

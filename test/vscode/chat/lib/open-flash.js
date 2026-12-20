@@ -79,7 +79,7 @@ function readNow() {
  * webview's page into a frame that first holds an empty document (document.open), which drops what was listening there,
  * so the reader adds its listener at the moment the page's scripts add their first listener for messages, and so ahead
  * of all of theirs. The page draws its messages only from the host's messages, so the first read is always one from
- * before they are drawn, however late the test finds the frame.
+ * before they are drawn, however late the test finds the frame. The reader is given `cfg.arg`.
  */
 function earlyRead(cfg) {
   if (typeof window === 'undefined' || location.protocol === 'vscode-file:' || Date.now() > cfg.until) return false;
@@ -97,7 +97,7 @@ function earlyRead(cfg) {
     S = window.__openFlash = { origin: performance.timeOrigin, samples: [] };
     return true;
   };
-  const take = () => { if (begin() && !S.stop && S.samples.length < 2000) S.samples.push(f()); };
+  const take = () => { if (begin() && !S.stop && S.samples.length < 2000) S.samples.push(f(cfg.arg)); };
   /* A frame that is not the page stops looking once the time is up. */
   const tick = () => { take(); if (S ? !S.stop && S.samples.length < 2000 : Date.now() <= cfg.until) requestAnimationFrame(tick); };
   const add = EventTarget.prototype.addEventListener;
@@ -301,4 +301,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readNow, summary, judge, judgeSteady };
+module.exports = { run, readNow, earlyRead, summary, judge, judgeSteady };

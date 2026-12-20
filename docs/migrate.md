@@ -25,7 +25,7 @@ Agent Tower keeps its chat pages' files in `~/.agent-tower-chat`, or in `AGENT_T
 
 When the copy finishes, a notice like this one appears: `Agent Tower has copied over what the extensions it replaces kept on this machine: the work plans of 2 Claude Code and 1 Codex conversations. A backup of everything as it was is in ~/.agent-tower-migration/<time>.`
 
-The notice counts only the conversation work plans that Agent Tower copied. The old extensions also recorded a name for every conversation they listed, with or without a plan. Agent Tower copies those names too. For conversations where it copied only the name, you see a separate count such as `the names of 40 conversations`.
+The notice counts only the conversation work plans that Agent Tower copied. The old extensions recorded a name for every conversation they listed, with or without a plan, and Agent Tower copies those names as well. Conversations that got only a name have their own count, such as `the names of 40 conversations`.
 
 ![The notice that says what Agent Tower copied from the extensions it replaces and asks whether to uninstall them](../images/shots/migrate-notice.png)
 
@@ -73,7 +73,7 @@ To open the conversation from outside, replace `xnervwang.claude-code-plus` with
 
 ## If there is nothing to copy
 
-Agent Tower shows a warning that names the old extensions installed and enabled where it runs. You also see this warning if you install Agent Tower and an old extension together on a machine where the old extension has no data yet. Agent Tower does not copy the files that OpenCode Agent Plus writes for itself when it starts: its work plan settings (`plans/config.json`) and its window records (`plans/windows/`).
+Agent Tower shows a warning that names the old extensions installed and enabled where it runs. If you install Agent Tower and an old extension together on a machine where that extension has no data yet, you also see this warning. Agent Tower does not copy the files that OpenCode Agent Plus writes for itself when it starts: its work plan settings (`plans/config.json`) and its window records (`plans/windows/`).
 
 **Uninstall Them** works as it does [after a copy](#choose-whether-to-keep-the-old-extensions). If an uninstall fails, a warning shows the error VS Code reported. **Show in Extensions** opens that extension in the **Extensions** view.
 

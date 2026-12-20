@@ -6,30 +6,33 @@
 /*
  * rail-list-narrow: the rail of a narrow Claude Code and OpenCode page while the list of your messages is open
  * (claude-row-look.css, media/rail-peek.js), for test/vscode/chat/run.js. Each page is a new conversation in the chat's
- * side bar, dragged until the page is WIDTHS pixels wide: all of them 400 or narrower, where the page keeps no room for
- * the rail while the list is closed. It is posted a made-up conversation the way the extension posts one
- * (chat/src/ui/view-model.js), long enough that the log scrolls, holding words that run on to the end of their lines:
- * a message of yours, a reply, a shell call's row (the words that say what it does, and its command and output in the
- * box under them) and a block of code, each mostly words of one letter.
+ * side bar, dragged until the page is each of the WIDTHS in turn: all of them 400 pixels or narrower, where the page
+ * keeps no room for the rail while the list is closed. Each page gets a made-up conversation, sent as the extension
+ * sends one (chat/src/ui/view-model.js), long enough that the log scrolls, holding words that run on to the end of
+ * their lines: a message of yours, a reply, a shell call's row (its description, and its command and output in the box
+ * under it) and a block of code, each mostly words of one letter.
  *
  * With the list closed and the pointer away from the rail:
  *   RN1 the rail is not drawn and takes no clicks, as on any page that narrow at rest.
- * Then with the list opened by the rail's handle, and each of those four brought into the rail's height in turn:
+ * Then with the list opened by the rail's handle, and each of those parts (the shell call's three separately) brought
+ * into the rail's height in turn:
  *   RN2 the rail is drawn and takes clicks while the list is open;
- *   RN3 none of the part's words runs past the log's column (how far its rightmost word in the rail's height ends from
- *       the column's end is noted: a message of yours runs to its box's edge, so a rail over the column's end meets it);
- *   RN4 no word of the log meets the rail's buttons by more than half a pixel. A word is each run of characters but
- *       spaces in the log's text, its boxes cut to its letters as the font draws them (the font's room above the
- *       tallest and under the deepest left out) and to the boxes around it that clip what they hold, such as a block
- *       of code that scrolls sideways; words that are not drawn, a screen reader's own among them, do not count.
+ *   RN3 none of the part's words runs past the log's column (the step notes how far its rightmost word in the rail's
+ *       height ends from the column's end: a message of yours runs to its box's edge, so a rail over the column's end
+ *       meets the message);
+ *   RN4 no word of the log overlaps the rail's buttons by more than half a pixel. A word is each run of characters
+ *       but spaces in the log's text, measured by the boxes of its drawn letters (without the font's room above the
+ *       tallest and under the deepest) and clipped by the boxes around it that clip what they hold, such as a block
+ *       of code that scrolls sideways; words that are not drawn, including a screen reader's own, do not count.
  * Then with the list closed by a click in the log:
- *   RN5 the log's column is as it was before the list was opened, and the rail is not drawn again.
- * And as the list opens from its handle, and as that click closes it, the log's lines wrapping again at the other width:
- *   RN6 the row being read, the first of the log's rows that reaches below its top, starts as far under the log's top
- *       as before, within a pixel. How far the first line of your message and of the block of code moved is noted.
+ *   RN5 the log's column is back where it was before the list opened, and the rail is not drawn again.
+ * Each time the list opens from its handle or that click closes it, with the log's lines wrapping again as its width
+ * changes:
+ *   RN6 the row being read (the first row that reaches below the log's top) keeps its distance from the top, within
+ *       a pixel. The step also notes how far the first line of your message and of the block of code moved.
  *
- * The side bar is left shown or closed, and as wide, as the step found it, with the agent of new conversations, the
- * stand-in's channel and the rail's setting as they were.
+ * The step leaves the side bar shown or closed and as wide as it found it, and puts back the agent of new
+ * conversations, the stand-in claude program's channel and the rail's setting.
  */
 const { NEW_IN_SIDEBAR } = require('./window');
 const path = require('path');
@@ -44,7 +47,6 @@ const PARTS = { 'agentTower.chat.sidebar': '#workbench\\.parts\\.sidebar', 'agen
    rail (rail-peek.js RAIL_NARROW) and a pixel short of it. */
 const WIDTHS = [300, 360, 399, 400];
 const LETTERS = 'a b c d e f g h i j k l m n o p q r s t u v w x y z';
-/* The four parts, each found by the words it starts with. */
 const MINE = 'Check these rows one by one:';
 const REPLY = 'Each row holds one letter:';
 const CALL = 'Check the rows';
@@ -52,7 +54,8 @@ const COMMAND = 'rowcheck.js';
 const OUTPUT = 'Rows passed:';
 /* A word of its own, which the page's highlighting and its breaks keep in one run of text. */
 const CODE = 'qzcheck';
-/* Each part: the words it starts with, and the box of the log it is read in, the part itself. */
+/* Each part: the words it starts with (`mark`), the box of the log it is read in (`within`), and its name in the
+   checks (`what`). */
 const PARTS_READ = [
   { mark: MINE, within: '.msg.user', what: 'your message' },
   { mark: REPLY, within: '.md p', what: 'the reply' },
@@ -116,7 +119,7 @@ function alignPart({ mark, within }) {
   return false;
 }
 
-/* In the page: how far under the log's top the first line of the part `alignPart` would find starts, or null. */
+/* In the page: the distance from the log's top to the first line of the part alignPart() would find, or null. */
 function topOf({ mark, within }) {
   const log = document.getElementById('log');
   if (!log) return null;
@@ -153,9 +156,9 @@ function readingNow(was) {
 }
 
 /* In the page: the rail, whether it is drawn and takes clicks and the box of its buttons; the log's column; the words of
-   the log, each cut to its letters and to the boxes that clip it; those that meet the rail's buttons; and given
-   { mark, within }, the part whose words start with `mark` in a box of the log that `within` matches, its words in the
-   rail's height and how far the rightmost of them ends from the column's right end. */
+   the log, each cut to its letters and to the boxes that clip it; those that overlap the rail's buttons; and given
+   { mark, within }, the part alignPart() finds: its words in the rail's height and how far the rightmost of them ends
+   from the column's right end. */
 function readRail(arg) {
   const { mark, within } = arg || {};
   const log = document.getElementById('log');
@@ -174,8 +177,8 @@ function readRail(arg) {
   const lb = log.getBoundingClientRect();
   const ls = cs(log);
   const column = { left: r1(lb.left + parseFloat(ls.paddingLeft)), right: r1(lb.left + log.clientLeft + log.clientWidth - parseFloat(ls.paddingRight)) };
-  /* The box `e` clips what it holds to, where it clips: inside its borders. An inline box or one with no box of its own
-     clips nothing, whatever its overflow says. */
+  /* Where the box `e` clips what it holds: inside its borders. An inline box or one with no box of its own clips
+     nothing, whatever its overflow says. */
   const clipOf = (e) => {
     const s = cs(e);
     if (s.display === 'inline' || s.display === 'contents') return null;
@@ -184,7 +187,7 @@ function readRail(arg) {
     const left = b.left + e.clientLeft, top = b.top + e.clientTop;
     return { left, top, right: left + e.clientWidth, bottom: top + e.clientHeight };
   };
-  /* The boxes that clip `host`'s words, up to the log's own, or null where they are not drawn at all. */
+  /* The boxes that clip `host`'s words, up to the log's own, or null where the words are not drawn at all. */
   const clipsOf = (host) => {
     const out = [];
     for (let e = host; e; e = e.parentElement) {
@@ -249,7 +252,7 @@ async function run(t) {
   const { page, call, ext, check, shot, until, sleep, folder, root } = t;
   const where = await ext('return api.test.sidebar();').catch(() => null);
   const PART = where && PARTS[where.viewId];
-  if (!check(!!PART, 'rail list narrow: the chat has its view in a side bar', where)) return;
+  if (!check(!!PART, 'rail list narrow: the chat\'s view is in a side bar', where)) return;
   const setting = (key, value) => call('await vscode.workspace.getConfiguration().update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key, value });
   const was = (key) => call('return vscode.workspace.getConfiguration().inspect(arg).globalValue;', key).catch(() => undefined);
   const engineWas = await was('agentTower.chat.engine');
@@ -257,7 +260,7 @@ async function run(t) {
   const navWas = await was('agentTower.chat.conversationNavigation');
   const bar = PART.includes('auxiliarybar') ? 'auxiliarybar' : 'sidebar';
   const barWidth = () => page.evaluate((id) => { const e = document.getElementById(`workbench.parts.${id}`); return e ? Math.round(e.getBoundingClientRect().width) : 0; }, bar);
-  /* The side bar's width, dragged by its inner edge until it is `want` pixels wide. */
+  /* Drags the side bar by its inner edge until it is `want` pixels wide, and resolves to its width. */
   const barTo = async (want) => {
     for (let i = 0; i < 4; i++) {
       const edge = await page.evaluate((id) => {
@@ -343,8 +346,7 @@ async function run(t) {
         if (await until(async () => ((await signIn.count().catch(() => 0)) > 0) || null, 3000)) await signIn.getByRole('button', { name: 'Cancel', exact: true }).first().click().catch(() => {});
         let posted = false;
         for (const want of WIDTHS) {
-          /* The side bar dragged until the page is `want` pixels wide: the frame is narrower than the side bar by as
-             much at every width. */
+          /* The frame is narrower than the side bar by the same amount at every width. */
           let got = await pageWidth(chat);
           for (let i = 0; i < 4 && got !== want; i++) {
             const b = await barWidth();
@@ -357,7 +359,7 @@ async function run(t) {
           if (!posted) {
             await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), viewFor(p.engine));
             posted = true;
-            /* Once every row is in: the log as high for three reads 300 ms apart. */
+            /* Wait until every row is in: the log's height unchanged over three reads 300 ms apart. */
             let high = 0, same = 0;
             await until(async () => { const h = await chat.evaluate(() => (document.getElementById('log') || {}).scrollHeight || 0).catch(() => 0); same = h > 0 && h === high ? same + 1 : 0; high = h; return same >= 2 || null; }, 10000, 300);
           }
@@ -386,7 +388,7 @@ async function run(t) {
           const rowOpen = rowBefore && await chat.evaluate(readingNow, rowBefore).catch(() => null);
           // RN6.
           check(!!rowBefore && !!rowOpen && Math.abs(rowOpen.offset - rowBefore.offset) <= 1,
-            `${at}: as the list opens, the row being read starts as far under the log's top as before`, { before: rowBefore, after: rowOpen });
+            `${at}: as the list opens, the row being read keeps its distance from the log's top`, { before: rowBefore, after: rowOpen });
           for (const part of PARTS_READ) {
             const tag = `${at}, the list of your messages open, ${part.what} in the rail's height`;
             const aligned = await chat.evaluate(alignPart, { mark: part.mark, within: part.within }).catch(() => false);
@@ -401,7 +403,7 @@ async function run(t) {
             check(r.part.past.length === 0, `${tag}: none of its words runs past the log's column`, { part: r.part, column: r.column });
             console.log(`  note  ${tag}: its rightmost word there ends ${r.part.short}px short of the column's end ${r.column.right}, the rail from ${r.rail && r.rail.left}; ${JSON.stringify(r.part.last)}`);
             // RN4.
-            check(r.words > 0 && r.underCount === 0, `${tag}: no word of the log meets the rail by more than half a pixel`, { under: r.under, underCount: r.underCount, rail: r.rail, column: r.column });
+            check(r.words > 0 && r.underCount === 0, `${tag}: no word of the log overlaps the rail by more than half a pixel`, { under: r.under, underCount: r.underCount, rail: r.rail, column: r.column });
             const key = `${p.engine} ${want} ${part.mark === MINE ? 'mine' : part.mark === CODE ? 'code' : ''}`;
             if ((want === 300 && (part.mark === MINE || part.mark === CODE)) || (want === 400 && part.mark === MINE)) {
               await picture(key, { features: ['rail list narrow'], part: PART,
@@ -423,11 +425,11 @@ async function run(t) {
           // RN5.
           if (check(!!closed && !closed.listOpen, `${at}: a click in the log closes the list`, closed && { listOpen: closed.listOpen })) {
             check(Math.abs(closed.column.left - rest.column.left) <= 0.5 && Math.abs(closed.column.right - rest.column.right) <= 0.5,
-              `${at}: with the list closed again the log's column is as it was before the list was opened`, { before: rest.column, open: before && before.column, after: closed.column });
+              `${at}: with the list closed again the log's column is back where it was before the list opened`, { before: rest.column, open: before && before.column, after: closed.column });
             check(!closed.drawn && !closed.clicks, `${at}: and the rail is not drawn and takes no clicks again`, { drawn: closed.drawn, clicks: closed.clicks });
             // RN6.
             check(!!rowShut && !!rowShutAfter && Math.abs(rowShutAfter.offset - rowShut.offset) <= 1,
-              `${at}: as the click in the log closes the list, the row being read starts as far under the log's top as before`, { before: rowShut, after: rowShutAfter });
+              `${at}: as the click in the log closes the list, the row being read keeps its distance from the log's top`, { before: rowShut, after: rowShutAfter });
           }
           console.log(`  note  ${at}: column with the list closed ${JSON.stringify(rest.column)}, open ${JSON.stringify(before && before.column)}, closed again ${JSON.stringify(closed && closed.column)}`);
           console.log(`  note  ${at}: the first line of ${PARTS_READ[0].what} ${readBefore}px under the log's top before the list opened and ${readOpen}px after; the first line of ${last.what} ${readShut}px before a click in the log closed the list and ${readShutAfter}px after`);

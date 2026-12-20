@@ -112,7 +112,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([tm.modeNow(settings().vscode), tm.modeNow(settings({ 'agentTower.tokenMode': 'max' }).vscode)], ['all', 'all'],
       'nothing set is All features, and so is a value no mode has');
     eq(MODES.map((m) => tm.unloadsPlugin(m)), [true, false, false, false], 'only Interface features takes the work plan plugin out of the agent');
-    eq(tm.SWITCHES.map((s) => s.key).sort(), [...CHAT_KEYS].sort(), 'the settings an earlier install is checked for are the ten of the chat pages');
+    eq(tm.SWITCHES.map((s) => s.key).sort(), [...CHAT_KEYS].sort(), 'an earlier install is checked for the ten settings of the chat pages');
     eq(tm.SWITCHES.every((s) => s.default === true), true, 'each of them on by default');
     /* The core window test (test/vscode/ui.js token-mode-custom) lists the settings Custom opens, and the token chapter
        counts them, so both have to follow a setting added here. */

@@ -7,30 +7,30 @@
  * Tells an OpenCode conversation, with a turn of its own, that a command it left running detached is no longer
  * running: one started with `nohup … &` or `setsid …` that left OpenCode's process tree and still carried the
  * conversation's OPENCODE_SESSION_ID (detached.js). OpenCode wakes a conversation when a command it moved to the
- * background ends, but not for these. Only on Linux, the one system where detached.js lists them.
+ * background ends, but not for these. Only on Linux, where detached.js can list them.
  *
  * It reads no /proc of its own. saw(id, list) takes each list of the conversation's detached commands that the window
- * already reads for its agent map (chat/index.js detachedOf(): when a turn starts or ends, when the map opens, and every
- * detached.js RECHECK_MS while the conversation has any), and a command an earlier list had is gone once a later one
- * lacks it and /proc/<pid>/stat says so too: no such process, a zombie, or a process that started at another time,
- * which the system gave the same pid to. A list that missed a command for another reason (a reading that failed)
- * finds it still there and is no news.
+ * already reads for its agent map (chat/index.js detachedOf(), read when a turn starts or ends, when the map opens, and
+ * every detached.js RECHECK_MS while the conversation has any), and a command from an earlier list counts as gone once
+ * a later one lacks it and /proc/<pid>/stat says so too: no such process, a zombie, or a process that started at
+ * another time, which the system gave the same pid to. A list that missed a command for another reason (a reading that
+ * failed) finds it still there and is no news.
  *
- * Only what ends while a chat page of this window shows the conversation is news: the first list after its gate opens
- * (idle-turns.js) only says what runs, so that opening a conversation never starts a turn, and what ends while no page
- * shows it is never told. A command is the conversation's only when one of its own shell calls (`bash` or `shell`
- * toolCall events, in the history its page opened with and since) named the command's program, from RAN_BEFORE_MS
- * before the command started up to RAN_SLACK_MS after; never when a word after the program starts with `__`. Tools and
- * builds start helpers of their own that carry the conversation's id though no call asked for them, and the Claude
- * Code and Codex engines leave those out the same way (src/engines/claude/left-running.js namedBy,
+ * Only a command that ends while a chat page of this window shows the conversation is reported: the first list after
+ * its gate opens (idle-turns.js) only says what runs, so that opening a conversation never starts a turn, and what ends
+ * while no page shows it is never told. A command is the conversation's only when one of its own shell calls (`bash` or
+ * `shell` toolCall events, in the history its page opened with and since) named the command's program, from
+ * RAN_BEFORE_MS before the command started up to RAN_SLACK_MS after; never when a word after the program starts with
+ * `__`. Tools and builds start helpers of their own that carry the conversation's id though no call asked for them, and
+ * the Claude Code and Codex engines leave those out the same way (src/engines/claude/left-running.js namedBy,
  * src/engines/codex/detached-owner.js).
  *
- * Ends that come close together are told in one notice: it waits until BATCH_QUIET_MS have passed since the latest, or
- * BATCH_MAX_MS since the first, and then for the conversation's gate, idle and settled. The notice begins with
- * tower-turns.js NOTICE_HEAD and ends with Agent Tower's end line (chat/src/notices.js withEnd); the mapper marks it
- * synthetic, and the chat page draws it folded as Agent Tower's. A command this extension did not start has no exit
- * code it can know. Nothing is told, or kept to be told, while enabled() is false: the token mode, or
- * agentTower.chat.opencode.detachedEndNotices in Custom. What waits when the page closes is not told.
+ * Commands that end close together are reported in one notice: it waits until BATCH_QUIET_MS have passed since the
+ * latest, or BATCH_MAX_MS since the first, and then for the conversation's gate, idle and settled. The notice begins
+ * with tower-turns.js NOTICE_HEAD and ends with Agent Tower's end line (chat/src/notices.js withEnd); the mapper marks
+ * it synthetic, and the chat page draws it folded as Agent Tower's. A command this extension did not start has no exit
+ * code it can know. No notice is sent or kept while enabled() is false: the token mode, or
+ * agentTower.chat.opencode.detachedEndNotices in Custom. A notice still waiting when the page closes is dropped.
  */
 const path = require('path');
 const { statOf, bootTime } = require('./detached');
@@ -62,7 +62,6 @@ function namesOf(cmd) {
   return names.filter((n) => !LAUNCHERS.has(n));
 }
 
-/* A helper mode of a tool: a word after the program that starts with `__`. */
 const helper = (cmd) => String(cmd || '').split(/\s+/).filter(Boolean).slice(1).some((w) => w.startsWith('__'));
 
 /* The shell calls among `events`: [{ text, at }], `at` 0 when the event gives no time. */
@@ -77,8 +76,8 @@ function shellCalls(events) {
   return out;
 }
 
-/* Whether one of `calls` named the program `entry` ({ command, startedAt }) runs, close enough before its start. A
-   bare launcher counts as named. */
+/* Whether one of `calls`, made close enough before `entry` ({ command, startedAt }) started, named the program it
+   runs. A bare launcher counts as named. */
 function namedBy(entry, calls) {
   if (helper(entry.command)) return false;
   const own = namesOf(entry.command);
@@ -206,7 +205,7 @@ function createDetachedEnds({ turns, enabled = () => true, proc = '/proc', ticks
       if (ended.length) { f.ends.push(...ended); schedule(f); }
       return ended;
     },
-    /* What waits to be told for conversation `id`, for the checks. */
+    /* The notices waiting for conversation `id`, for the tests. */
     waiting: (id) => { const f = followed.get(String(id || '')); return f ? f.ends.slice() : []; },
     dispose() {
       disposed = true;

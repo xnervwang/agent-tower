@@ -82,3 +82,29 @@ test('the host sends caps.replyImages from the setting, and reads no image while
   assert.deepEqual(read, ['/w/a.png']);
   chat.dispose();
 });
+
+/* chat.js's handler of an image in the log that has loaded, run with stand-ins for the log's state: `stick` (the log
+   follows its end), scrollEnd and schedulePin recording their calls. */
+function imageLoaded(stick) {
+  const at = PAGE.indexOf('  function logImageLoaded(e) {');
+  assert.ok(at > 0, 'chat.js has a handler for an image in the log that has loaded');
+  const end = PAGE.indexOf('\n  }\n', at);
+  const calls = [];
+  // eslint-disable-next-line no-new-func
+  const fn = new Function('stick', 'scrollEnd', 'schedulePin', `${PAGE.slice(at, end + 4)}\nreturn logImageLoaded;`)(
+    stick, () => calls.push('end'), () => calls.push('pin'));
+  return { fn, calls };
+}
+
+test('an image in the log that loads after its row was drawn takes a log following its end back to it at once', () => {
+  assert.match(PAGE, /\n {2}log\.addEventListener\('load', logImageLoaded, true\);\n/, 'every image in the log, on every agent\'s page');
+  const followed = imageLoaded(true);
+  followed.fn({ target: { tagName: 'IMG' } });
+  assert.deepEqual(followed.calls, ['end', 'pin'], 'scrolled back in the same task, not a frame later, and the pin placed again');
+  const away = imageLoaded(false);
+  away.fn({ target: { tagName: 'IMG' } });
+  assert.deepEqual(away.calls, ['pin'], 'a log read away from its end stays where it is');
+  const other = imageLoaded(true);
+  other.fn({ target: { tagName: 'LINK' } });
+  assert.deepEqual(other.calls, ['pin'], 'what else loads in the log does not move it');
+});

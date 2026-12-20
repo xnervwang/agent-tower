@@ -471,10 +471,10 @@ function create(host, opts = {}) {
     if (!source || !listed || drawnHere(sourceId, source)) return false;
     return sessionWindows.seenLater(sources.planDirOf(source), listed.listingWindows(sourceId, sessionId));
   };
-  /* Resolves { ready, reason, opened, shown }: `opened` can be true while `ready` is false, and `shown` says this window
-     showed it before the call. `how`, for a supervisor's resume: { open, by } (src/supervisors/relay.js openOf): 'none'
-     opens it with no tab; 'tab' behind the tab in front, the user told (afterOpen); 'show' in front, this window brought
-     to the front. */
+  /* Resolves { ready, reason, opened, shown }: `opened` can be true while `ready` is false, and `shown` says this
+     window showed it before the call. `how`, for a supervisor's resume: { open, by } (src/supervisors/relay.js openOf):
+     'none' opens it with no tab; 'tab' behind the tab in front, telling the user (afterOpen); 'show' in front, this
+     window brought to the front. */
   const openHereFor = async (sourceId, sessionId, row, ready, what = 'answer', how = null) => {
     const no = (reason, opened = false, shown = false) => ({ ready: false, reason, opened, shown });
     if (closing || !trusted() || !registry.get(sourceId)) return no('the window that was going to open it no longer can');
@@ -507,14 +507,15 @@ function create(host, opts = {}) {
     say(`show ${sourceId}/${sessionId} for another window: ${r.outcome}${r.reason ? ' (' + r.reason + ')' : ''}`);
     return r.outcome === 'done' || r.outcome === 'here';
   };
-  /* One open here with no page takes messages already; a supervisor's resume that asked for a tab still gets it. */
+  /* A conversation open here without a page already takes messages; a supervisor's resume that asks for a tab still
+     gets one. */
   const readyHere = (sourceId, sessionId, row, how) => (registry.get(sourceId) && !closing && trusted() && canTake(sourceId, sessionId)
     && !(how && (how.open === 'tab' || how.open === 'show'))
     ? Promise.resolve({ ready: true, reason: '', opened: true, shown: showsHere(sourceId, sessionId) })
     : openHereFor(sourceId, sessionId, row, true, 'answer', how || null));
 
   /* ── A tab opened for a supervisor ── */
-  /* What follows a conversation's tab opening here for a supervisor. With `show`, the user asked to look at it: this
+  /* With `show`, the user asked to look at it: this
      window comes to the front. Otherwise its tab opened behind the one in front of its group, the focus left where it
      was, and the user is told in the window they are in: the one with the system's focus (tellElsewhere), or this one
      when no window has it. */
@@ -648,9 +649,9 @@ function create(host, opts = {}) {
     for (const f of list || []) { if (folders.folderTest([f])(dir)) best = Math.max(best, folders.realPath(f).length); }
     return best;
   };
-  /* `row` ({ title, cwd }) with the title and cwd a link does not give filled in (its address has the session id
+  /* `row` ({ title, cwd }) with the title and cwd filled in, which a link does not give (its address has the session id
      alone): as this window's session list, the list of every conversation (host.everyone), the attention lists or the
-     source's last list here has the conversation, else as the source's rowOf() or its machine-wide list says. A cwd
+     source's last list here has the conversation, otherwise from the source's rowOf() or its machine-wide list. A cwd
      left '' is not known. */
   const rowFor = async (sourceId, sessionId, row) => {
     const out = { title: row.title, cwd: row.cwd };
@@ -681,8 +682,8 @@ function create(host, opts = {}) {
   /*
    * The window a conversation that no window shows belongs in (docs/notifications.md, "Open the conversation from a
    * notification"): of this window and the other windows whose session list has it, the one whose workspace folders
-   * hold its folder most closely, this one on a tie; else this window when its own session list has it; else another
-   * window whose list has it. Returns { here: true }, { pid, label } or null when none.
+   * hold its folder most closely, this one on a tie; failing that this window if its own session list has it, then
+   * another window whose list has it. Returns { here: true }, { pid, label } or null when none.
    */
   const homeOf = (sourceId, sessionId, cwd) => {
     const others = listed ? listed.listingProjects(sourceId, sessionId) : [];
@@ -755,8 +756,8 @@ function create(host, opts = {}) {
     try { alive = typeof host.hostAlive === 'function' && host.hostAlive(sourceId, sessionId) === true; } catch (_) { alive = false; }
     return alive ? 'another VS Code window shows it' : 'the conversation host does not hold it';
   };
-  /* Whether no other window shows the conversation, by the window entries read now: for a source whose windows write
-     entries (it has a plan folder), so that this window does not wait for an answer nobody will give. */
+  /* Whether, going by the window entries read now, no other window shows the conversation: for a source whose windows
+     write entries (it has a plan folder), so that this window does not wait for an answer nobody will give. */
   const noneShows = (source, sourceId, sessionId) => {
     if (!sources.planDirOf(source) || typeof host.shownElsewhereNow !== 'function') return false;
     try { return host.shownElsewhereNow(sourceId, sessionId) !== true; } catch (_) { return false; }
@@ -899,13 +900,13 @@ function create(host, opts = {}) {
      title, folder, colour or `supervises`. */
   const everyone = host.everyone || { wanted: () => false, set() {} };
   let everyoneKey = JSON.stringify([]);
-  /* The lists the last pass gave, and the key of the other windows' reports as that list took them in, so that a change
-     in those reports alone is published at the next attention read (republishEveryone). */
+  /* The lists from the last pass, and the key of the other windows' reports those lists were built from, so that a
+     change in those reports alone is published at the next attention read (republishEveryone). */
   let everyoneLists = null, everyoneAway = '';
   const ownReport = `${windowId}.json`;
   /* What the other live windows report of the conversations they run or show, whatever project those are in, as this
-     window last read their attention files: a source that gives no machine-wide list (listAllConversations) lists
-     only this window's. Each one of a source registered here, under that source's id here. */
+     window last read their attention files: a source that gives no machine-wide list (listAllConversations) lists only
+     this window's. Each conversation is filed under the id of its source here. */
   const reportedAway = () => {
     let all = [];
     try { all = needs.all(); } catch (_) { all = []; }
@@ -946,8 +947,8 @@ function create(host, opts = {}) {
     everyone.set(out, key !== everyoneKey);
     everyoneKey = key;
   };
-  /* After an attention read: the list again from the last pass's lists, when what the other windows report has changed
-     since it was made. */
+  /* After an attention read: the list rebuilt from the last pass's per-source lists, when what the other windows report
+     has changed since it was made. */
   const republishEveryone = () => {
     if (closing || !everyoneLists || !everyone.wanted() || awayKey(reportedAway()) === everyoneAway) return;
     publishEveryone(everyoneLists.filter((g) => registry.has(g.entry)));

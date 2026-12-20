@@ -18,26 +18,26 @@ To start a conversation with a specific agent, open the **Command Palette** and 
 
 **New Conversation** opens a tab with the agent shown on the **New** bar at the top of the **Conversations** sidebar. To pick another agent, click the button with the agent's logo (tooltip: `Choose the agent of a new conversation`). Your choice applies in all VS Code windows, including those already open, and stays selected after a reload. Click **New in tab** to start a conversation in an editor tab or **New in sidebar** to start one in the **Agent Tower Chat** view.
 
-Until you pick an agent, the bar uses `agentTower.chat.engine`. The default, `auto`, uses the first agent whose program Agent Tower finds on your machine: Claude Code, then Codex, then OpenCode. If it finds none, it picks OpenCode. If you set `agentTower.chat.engine` to `claude`, `codex` or `opencode`, the bar switches to that agent. Switching back to `auto` keeps the current selection.
+Until you pick an agent, the bar uses `agentTower.chat.engine`. The default, `auto`, uses the first agent whose program Agent Tower finds on your machine: Claude Code, then Codex, then OpenCode. OpenCode is the fallback when Agent Tower finds none of the three programs; setting `agentTower.chat.engine` to `claude`, `codex` or `opencode` switches the bar to that agent. Switching back to `auto` keeps the current selection.
 
 Other ways to start a conversation use the same agent:
 
 - **+** (**New Session**) in the **Conversations** title bar, **Open in New Window** and **Open in Primary Editor**
-- **New Conversation in the Sidebar** and **+** in the **Agent Tower Chat** title bar, which open the conversation in that view. On the view's own page for a new Claude Code or Codex conversation, **+** keeps that page and puts the cursor in its message box. As in the Codex extension, a Codex page keeps what you typed; as in the Claude Code extension, a Claude Code page empties the box
+- **New Conversation in the Sidebar** and **+** in the **Agent Tower Chat** title bar, which open the conversation in that view. **+** on the view's page for a new Claude Code or Codex conversation keeps that page and puts the cursor in its message box. Each page behaves like its agent's own extension: Claude Code clears the message box, and Codex keeps what you typed
 - The new-conversation page in the empty **Agent Tower Chat** view
 - With no chat tab open, **Open** in the editor title bar, **Agent Tower** in the status bar, **Insert @-Mention Reference** and **Add to Conversation**
 
 **New Conversation with the Agent Shown** uses the agent of the conversation in front, or else the agent on the bar.
 
-When you set `agentTower.chat.model`, new conversations with that model's agent use the model, but the setting does not select an agent. If you use **Choose Model for New Conversations** to pick another agent's model, the command also selects that agent on the bar.
+The model you set in `agentTower.chat.model` applies to new conversations with its agent. The setting leaves the selection on the bar unchanged. If you use **Choose Model for New Conversations** to pick another agent's model, the command also selects that agent on the bar.
 
 ![The New bar at the top of the Conversations sidebar](../images/shots/new-conversation.png)
 
-Set `agentTower.chat.commentCodeLens` to `claude`, `codex` (the default), or `opencode` to show **Implement with Claude Code**, **Implement with Codex**, or **Implement with OpenCode**, respectively. The link appears only in a trusted workspace and only while Agent Tower finds the selected agent's program on your machine.
+With `agentTower.chat.commentCodeLens` at its default value of `codex`, you see **Implement with Codex**. Set it to `claude` for **Implement with Claude Code** or `opencode` for **Implement with OpenCode**. The link appears only in a trusted workspace, and only if the selected agent is installed on your machine.
 
-The link appears above each TODO comment in a file on disk, regardless of the file's language or length. A `//`, `#`, or `--` line comment or a `/* */` block comment qualifies if its text starts with `TODO`, including `TODO:` and `TODO-`, in any letter case. Text inside quoted strings does not count. With `off`, no link appears and Agent Tower does not read files to look for TODO comments.
+In a file on disk, you see the link above each TODO comment, regardless of the file's language or length. A `//`, `#`, or `--` line comment or a `/* */` block comment qualifies if its text starts with `TODO`, including `TODO:` and `TODO-`, in any letter case. Text inside quoted strings does not count. With `off`, no link appears and Agent Tower does not read files to look for TODO comments.
 
-Select the link to start a new conversation with that agent in **Agent Tower Chat** in the sidebar. The agent works in the workspace folder that contains the file. The first message names the file and the comment's line. It asks the agent to implement the code the comment describes, replace the comment with the implementation, and remove the comment when done.
+Select the link to start a new conversation with that agent in **Agent Tower Chat** in the sidebar. The agent works in the workspace folder that contains the file, and the first message names the file and the line containing the comment. It asks the agent to implement the code the comment describes, replace the comment with the implementation, and remove the comment when done.
 
 This is the same request the Codex extension sends from its own **Implement with Codex** link. If no workspace folder contains the file, no conversation starts. Agent Tower's output channel reports that it found no project root for the file.
 
@@ -61,18 +61,18 @@ For all three agents, the top right of the icon shows the conversation's status.
 
 - Green dot: A turn is running.
 - Green ring: Only background work started by the conversation is running.
-- Red dot: The conversation is waiting for you, for example to grant permission or answer a question. The dot is also red if no turn is running and the conversation's work plan contains a question asked after your last message.
+- Red dot: The conversation is waiting for you, for example to grant permission or answer a question. When no turn is running, the dot is also red if the conversation's work plan contains a question asked after your last message.
 - No dot: The conversation has stopped.
 
 An unread reply leaves the icon unchanged. An envelope appears after the tab's title.
 
 ### While a conversation opens
 
-The agent logo appears in the middle of the page as soon as the chat tab opens and stays there until your conversation appears, with the buttons under the message box. The agent's name and the conversation title appear below the logo, as in **Claude Code · Fix the parser**, with **Opening…** on the next line. A new conversation shows only the agent's name above **Opening…**.
+As soon as the chat tab opens, you see the agent logo in the middle of the page. It stays there until your conversation appears. The buttons are under the message box. The agent's name and the conversation title appear below the logo, as in **Claude Code · Fix the parser**, with **Opening…** on the next line. A new conversation shows only the agent's name above **Opening…**.
 
 The placeholder uses your VS Code theme colors in light, dark and high contrast themes. The logo slowly fades in and out; with reduced motion turned on in your operating system or VS Code, it stays still.
 
-Claude Code, Codex and OpenCode show the same placeholder. It appears when you start a conversation, pick one from a list or follow a link. It also appears when VS Code restores a tab after you reload the window. The **Agent Tower Chat** view in the sidebar shows it too.
+Claude Code, Codex and OpenCode show the same placeholder. It appears when you start a conversation, pick one from a list or follow a link, and when VS Code restores a tab after you reload the window; the **Agent Tower Chat** view in the sidebar shows it too.
 
 After 3 seconds, a line below **Opening…** tells you what the tab is waiting for, such as **Waiting for its history** or **Waiting for the model list**. At the same time, the **Agent Tower Chat** output channel (open it with **Show Logs**) logs the reason for the wait along with the conversation name. It repeats this every 30 seconds until the conversation opens, then reports how long opening took.
 
@@ -88,9 +88,9 @@ When you reopen a window, VS Code restores its chat tabs only if Agent Tower was
 
 Agent Tower keeps its own list of each window's chat tabs in VS Code's workspace storage, except in windows with no folder open. About a second after the window opens, Agent Tower reopens up to 20 listed tabs that VS Code didn't restore. Each tab opens in its previous editor group without taking focus, and the status bar shows how many reopened. The tab that was in front of its group is in front again. The others open behind it, as VS Code restores tabs, and load only when you click them, so a reply you haven't read keeps the envelope on its tab and stays unread in the **Conversations** sidebar.
 
-If VS Code brings back a chat tab that you closed after its last tab save, as it can when VS Code is forced to quit or the computer shuts down, Agent Tower closes that tab again. This covers the tab of a temporary conversation you closed before sending it a message: that conversation was deleted when you closed the tab, and the tab would otherwise come back empty.
+If VS Code is forced to quit or your computer shuts down before the next save, VS Code brings back any chat tab you closed since the last save. Agent Tower closes it again when the window reopens. Closing a temporary conversation's tab before you send a message deletes the conversation. If VS Code brings back the empty tab, Agent Tower closes it too.
 
-Agent Tower skips the conversation shown in the **Agent Tower Chat** view and conversations open in another window. It reopens the tab of a [temporary conversation](temporary-conversations.md#if-vs-code-is-closed) like any other, and that conversation's countdown starts only when you close the tab. It reopens no tabs in Restricted Mode. To stop reopening dropped tabs and closing these tabs again, turn off `agentTower.chat.reopenDroppedTabs`.
+Agent Tower skips the conversation shown in the **Agent Tower Chat** view and conversations open in another window. It reopens the tab of a [temporary conversation](temporary-conversations.md#if-vs-code-is-closed) like any other; the countdown starts only when you close that tab. It reopens no tabs in Restricted Mode. Turn off `agentTower.chat.reopenDroppedTabs` to leave the chat tabs as VS Code restores them.
 
 ### Links to a conversation
 
@@ -107,7 +107,7 @@ You can open a conversation from any of the three agents in the **Agent Tower Ch
 - Click **New in sidebar** to start a conversation in the **Agent Tower Chat** view with the agent shown on the **New** bar. You can also use the **New Conversation in the Sidebar** command or the **+** button in the **Agent Tower Chat** title bar. To open an existing conversation, right-click its row in the **Conversations** sidebar and choose **Open in Sidebar**. This option appears when the conversation isn't open in this window.
 - To switch conversations, click the history button in the view's title bar or run **Session History**, then pick a conversation. While the list is open, click **Hide Session History** to close it.
 
-A conversation has only one page in a window. Opening the conversation again brings its existing tab or sidebar page to the front, whether you run **Open Conversation**, follow a link in a reply, or open it another way. If another VS Code window has the conversation open, the view says so and a notification offers **Take over here**, as for a chat tab. If you choose it, the other window closes the conversation's tab, or empties its own **Agent Tower Chat** view, and the conversation opens in this view.
+A conversation has only one page in a window. Opening the conversation again brings its existing tab or sidebar page to the front, whether you run **Open Conversation**, follow a link in a reply, or open it another way. If another VS Code window has the conversation open, the view says so and a notification offers **Take over here**, as for a chat tab. If you choose it, the conversation opens here. The other window closes its tab or clears its **Agent Tower Chat** view.
 
 Opening a different conversation in the view closes the previous one. To remove a conversation from the view, click the close button in the title bar or run **Close the Sidebar's Conversation**. The conversation stays in the **Conversations** sidebar. In either case, a turn in progress continues if `agentTower.chat.runInBackground` is on (the default). When the view is narrower than 400 pixels, the title bar shows only the history and **+** buttons. This leaves room for the view's name, as in Claude Code's sidebar.
 
@@ -121,7 +121,7 @@ Opening the new conversation page doesn't start a program. If Claude Code alread
 
 For Codex, no thread starts and no MCP servers run until you send your first message, which starts the conversation with the model, effort, approval mode and plan mode you picked.
 
-While nothing has been sent from the page, the view has no close button, and **Close the Sidebar's Conversation** does nothing. If you open another conversation or reload without sending, the page appears with your selections the next time the view is empty. Agent Tower replaces the unused page when you pick a different agent on the **New** bar. It also replaces the page if changing `agentTower.chat.engine` or `agentTower.chat.model` makes **New Conversation** start a different agent or model.
+While nothing has been sent from the page, the view has no close button, and **Close the Sidebar's Conversation** does nothing. If you open another conversation or reload without sending, the page appears with your selections the next time the view is empty. Agent Tower replaces the unused page if you pick a different agent on the **New** bar or if changing `agentTower.chat.engine` or `agentTower.chat.model` makes **New Conversation** start a different agent or model.
 
 ### The Chats list
 
@@ -136,19 +136,19 @@ When **New Conversation** starts OpenCode, **Chats** shows the three most recent
 
 ### Typing a message
 
-Type a message in the message box and press Enter to send it; if `agentTower.chat.useCtrlEnterToSend` is on, press Ctrl+Enter (Cmd+Enter on macOS) to send it and Enter to start a new line. Press Up or Down in an empty message box to recall messages you sent in this conversation. If you edit one and send it, it appears as a new message. In a Claude Code or OpenCode conversation, Up then goes on to the messages you sent in other conversations of the same kind, the latest first, as each program's terminal UI does, and a new conversation starts with those: for Claude Code, the ones sent in the same folder; for OpenCode, the ones sent in any folder and the prompts you typed in OpenCode's own terminal UI. Press Shift+Tab in the message box to move to the next permission mode in Claude Code or OpenCode, or to the next approval mode in Codex.
+Type a message in the message box and press Enter to send it; if `agentTower.chat.useCtrlEnterToSend` is on, press Ctrl+Enter (Cmd+Enter on macOS) to send it and Enter to start a new line. Press Up or Down in an empty message box to recall messages you sent in this conversation. If you edit one and send it, it appears as a new message. In Claude Code and OpenCode, once you reach the oldest message in this conversation, pressing Up recalls messages from other conversations in the same program, newest first, as it does in the program's terminal UI. In a new conversation, Up starts with that history. Claude Code recalls messages you sent in the same folder. OpenCode recalls messages you sent in any folder and includes prompts you typed in its own terminal UI. Press Shift+Tab in the message box to move to the next permission mode in Claude Code or OpenCode, or to the next approval mode in Codex.
 
 You can always start a new line with Shift+Enter or Alt+Enter (Option+Enter on macOS). In Claude Code and OpenCode conversations, Ctrl+J starts a new line when `agentTower.chat.ctrlJInsertsNewline` is on.
 
-Alt+Enter (Option+Enter on macOS) also starts a new line in the page's other text boxes, such as the side question box, a plan comment, an edit of your message and the text boxes of a dialog. On macOS, Ctrl+F and Ctrl+P in a text box move the caret forward a character and up a line, except in Codex conversations, which leave them to VS Code as Codex's own panel does.
+You can also press Alt+Enter (Option+Enter on macOS) for a new line in the page's other text boxes, for example when you type a side question, comment on a plan, edit your message or type in a dialog. On macOS, Ctrl+F and Ctrl+P in a text box move the caret forward a character and up a line, except in Codex conversations, which leave them to VS Code as Codex's own panel does.
 
-Type `/` to list commands. Enter takes the row you moved to with the arrow keys, or else the first row if it is highlighted; Tab puts that command in the message box. In Claude Code and OpenCode, you can use Ctrl+Enter (Cmd+Enter on macOS) to choose the same command you would choose with Enter.
+Type `/` to list commands. Enter takes the row you moved to with the arrow keys, or else the first row if it is highlighted; Tab puts that command in the message box. In Claude Code and OpenCode, you can press Ctrl+Enter (Cmd+Enter on macOS) to select the same command as Enter.
 
 In Claude Code and OpenCode, the first row is highlighted by default only while the text you type matches the start of its name or of any word in it. With no row highlighted, Enter sends what you typed; with only `/` in the box, it does nothing.
 
 ![The menu that opens when you type / in the message box](../images/shots/chat-slash-menu.png)
 
-Use these commands from the message box. In OpenCode, when OpenCode has a command with the same name, the `/` menu lists OpenCode's command instead:
+Use these commands from the message box. If OpenCode has a command with the same name, its `/` menu lists that command instead:
 
 | Command | What it does |
 | --- | --- |
@@ -156,11 +156,11 @@ Use these commands from the message box. In OpenCode, when OpenCode has a comman
 | `/extension-settings` | Opens Agent Tower's settings |
 | `/docs` | Opens this handbook |
 | `/copy`, `/copy 2` | Copies the latest reply, or the one before it |
-| `/export <file name>` | In Codex, saves the conversation as Markdown, asking before it replaces a file; without a name, offers **Copy to clipboard** and **Save to file**. In OpenCode, saves it as Markdown in the conversation's folder, asking before it replaces a file; without a name, opens **Export session**, which is also under **Session** in the `/` menu: **Copy to clipboard**, or **Save to file**, which asks where. The Markdown is written as OpenCode's own export writes a session, with each tool call's input and output or error, and with the attachments, permission requests and errors that the page shows. In Claude Code, opens the conversation as text in a new editor, as Claude Code's own panel does |
+| `/export <file name>` | In Codex, saves the conversation as Markdown, asking before it replaces a file; without a name, offers **Copy to clipboard** and **Save to file**. In OpenCode, saves it as Markdown in the conversation's folder, asking before it replaces a file; without a name, opens **Export session** (also under **Session** in the `/` menu), with **Copy to clipboard** and **Save to file**; saving asks where. The Markdown uses the same format as OpenCode's own session export. It includes the input and the output or error for each tool call, plus the attachments, permission requests and errors you see on the page. In Claude Code, opens the conversation as text in a new editor, as Claude Code's own panel does |
 | `/bookmarks` | In Claude Code and OpenCode, opens the list of your messages and bookmarked replies |
 | `/mention` | In Claude Code and OpenCode, starts an `@` at the beginning of the message box to add a file from the project |
 | `/effort` | In OpenCode, opens the model list at its effort levels; the level you pick applies from the next turn. In Claude Code, see [Model and effort](claude.md#model-and-effort) |
-| `/help` | In OpenCode, opens the `/` menu with the page's commands and OpenCode's own. In Claude Code, opens Claude Code's Slash commands dialog |
+| `/help` | In OpenCode, opens the `/` menu with the page's commands and OpenCode's own. In Claude Code, opens its Slash commands dialog |
 | `/focus`, `/focus on`, `/focus off` | In Claude Code and OpenCode, switches [Focus view](#tool-calls-and-thinking) in this conversation, or sets it, even when `agentTower.chat.focusViewButton` hides its button |
 
 Type `@` to list files and folders. Select a folder or drop it on the page to insert `@<folder>/`. The list omits files that Git ignores while `agentTower.chat.respectGitIgnore` is on.
@@ -202,19 +202,19 @@ You can draw on a canvas that opens over the chat page and attach your sketch to
 
 #### Open the editor
 
-The **+**, `@` and `/` menus offer **Sketch** only in conversations that accept images. The menus hide **Sketch** while a permission request or question waits for your answer. [Goal mode](codex.md#goals) on a Codex page also hides **Sketch**. You can't attach images to messages you send from the sidebar's new-conversation page, so that page has no **Sketch**.
+The **+**, `@` and `/` menus offer **Sketch** only in conversations that accept images. The menus hide **Sketch** while a permission request or question waits for your answer, or while [Goal mode](codex.md#goals) is active on a Codex page. The sidebar's new-conversation page has no **Sketch**, because you can't attach images to messages you send from it.
 
 Select **+**, then **Sketch** ("Draw a sketch"). Look below **Attach file** and **Mention file** on Claude Code and OpenCode pages. A Codex page has it in the **Add** group, below **Goal** and **Plan mode**.
 
-Type `@` in the message box. On Claude Code and OpenCode pages, **Sketch** appears first, above the files, and stays listed if you type the start of `sketch`, `draw` or `drawing`. On a Codex page, `@` lists the same rows as **+**, and typing any part of those words keeps **Sketch** listed. On all three pages, choosing **Sketch** removes the `@` and the text you typed after it.
+Type `@` in the message box. On Claude Code and OpenCode pages, **Sketch** appears first, above the files, and stays listed if you type the start of `sketch`, `draw` or `drawing`. On a Codex page, you can find **Sketch** by typing any part of those words in the `@` menu, which has the same rows as **+**. Choosing **Sketch** on any of the three pages removes the `@` and the text you typed after it.
 
 Type `/` in the message box to open the menu. Choose `/sketch`, or type `draw` or `drawing` to find it.
 
-If the page is at least 640 pixels wide when you open the editor, it opens in a square box in the middle of the page. On narrower pages it opens in a bottom drawer that takes up 70% of the page's height. In a sidebar chat, the editor usually opens in the drawer.
+When you open the editor on a page at least 640 pixels wide, it appears in a square box in the middle of the page. On narrower pages it opens in a bottom drawer that takes up 70% of the page's height. In a sidebar chat, the editor usually opens in the drawer.
 
 #### Draw
 
-In the square box, the toolbar at the top of the canvas has **Select**, **Pen**, **Text**, **Shapes** and **Eraser**. The drawer's toolbar has only **Pen**, **Shapes** and **Eraser**.
+In the square box, the toolbar at the top of the canvas has **Select**, **Pen**, **Text**, **Shapes** and **Eraser**. The drawer's toolbar has the same tools without **Select** and **Text**.
 
 Choose **Pen** and drag on the canvas. Stylus pressure controls the line width. If you draw with a mouse or your finger, the line gets thinner as you move faster.
 
@@ -236,21 +236,21 @@ The **Text** tool is available only in the square box (see [Draw](#draw)). Choos
 
 While you type, Ctrl+Z (Cmd+Z on macOS) undoes changes in the text box without changing the drawing.
 
-Press Esc or Ctrl+Enter (Cmd+Enter on macOS) to put the words on the canvas. You can also finish by clicking elsewhere on the canvas, choosing another tool or [choosing a colour](#width-and-colour). The editor then switches to **Select** with your words selected. For what happens if you press Esc again, see [Close without attaching](#close-without-attaching).
+Press Esc or Ctrl+Enter (Cmd+Enter on macOS) to put the words on the canvas. You can also finish by clicking elsewhere on the canvas, choosing another tool or [choosing a colour](#width-and-colour). The editor then switches to **Select**, and your words are the current selection. For what happens if you press Esc again, see [Close without attaching](#close-without-attaching).
 
 With the **Text** tool, you can click existing text on the canvas to select it. Press Enter to edit it. Double-clicking the words opens the text box with all its text selected.
 
 #### Select and edit objects
 
-The **Select** tool is available only in the square box (see [Draw](#draw)). Choose **Select**, then click a line, a shape or some words. All the words typed in one text box are one object. A dashed blue box marks the selection. The small squares at the corners and the middle of each side are called handles. A **Line** or **Arrow** shape has a handle at each end. Press Esc to deselect the object. For what happens if you press Esc again, see [Close without attaching](#close-without-attaching).
+You can use **Select** only in the square box (see [Draw](#draw)). Choose **Select**, then click a line, a shape or some words. All the words typed in one text box are one object. A dashed blue box marks the selection. The small squares at the corners and the middle of each side are called handles. A **Line** or **Arrow** shape has a handle at each end. Press Esc to deselect the object.
 
-You can drag the selected object within the canvas, but you can't drag it past the edge. As you drag words, blue guide lines show where their edges or centres line up with those of other words. The guides also appear where the words are evenly spaced. The words snap into place. Hold Alt while you drag to move them freely.
+You can drag the selected object anywhere inside the canvas. As you drag words, blue guide lines show where their edges or centres line up with those of other words. Guides also mark even spacing, and the words snap into place. Hold Alt while you drag to move them freely.
 
 Press an arrow key to move the selected object 1 pixel, or 10 pixels if you hold Shift. If you hold an arrow key down, [Undo](#undo-and-redo) takes back the whole move in one step.
 
-Drag a corner handle to resize the object while keeping its proportions. To stretch just one side, drag its handle. If you drag a handle past the opposite side, the shape flips. For words, drag a side handle to change the width of the box, and the words wrap to fit. Dragging a corner handle changes the text size.
+Drag a corner handle to resize the object while keeping its proportions. Drag a side handle to stretch just that side; dragging it past the opposite side flips the shape. For words, drag a corner handle to change the text size, or a side handle to change the width of the box so the words wrap to fit.
 
-Press Delete or Backspace to remove the selected object. To copy and paste the selected object, use Ctrl+C then Ctrl+V (Cmd+C then Cmd+V on macOS). The copy appears slightly offset from the original and is selected.
+Press Delete or Backspace to remove the selected object. To copy and paste it, use Ctrl+C then Ctrl+V (Cmd+C then Cmd+V on macOS). The copy appears selected, slightly offset from the original.
 
 #### Erase
 
@@ -258,7 +258,7 @@ Choose **Eraser** and drag over the parts of a line or shape you want to remove.
 
 Touching any letter with **Eraser** removes all the words typed in the same text box.
 
-To resize a partly erased line or shape, select it with **Select** in the square box and drag its handles. The [slider](#width-and-colour) no longer changes its line width.
+To resize a partly erased line or shape, select it with **Select** and drag its handles. The [slider](#width-and-colour) no longer changes its line width.
 
 #### Width and colour
 
@@ -276,17 +276,17 @@ When you select an object, the slider shows its line width or text size and lets
 
 A new drawing starts in black in a light theme or white in a dark theme. To choose a colour for what you draw next, click the ring at the bottom to open your system's colour picker, or choose one of the 13 preset colours that follow it.
 
-With an object selected, you can change its colour by choosing a new one. If you're typing, the colour you choose applies to the words and places them on the canvas. Choosing a colour switches you to **Pen** if you're using **Eraser** or if you're using **Select** with nothing selected.
+To recolour an object, select it and choose a colour. If you choose a colour while typing, the editor puts the words on the canvas in that colour. Choosing a colour switches you to **Pen** if you're using **Eraser**, or using **Select** with nothing selected.
 
 #### Undo and redo
 
-Use **Undo** or **Redo** at the top right (the drawer has only **Undo**) to step back or forward one change at a time. You make one change each time you draw a line or shape, add text, move or resize an object, change its colour or make an eraser stroke.
+Use **Undo** or **Redo** at the top right (the drawer has only **Undo**) to step back or forward one change at a time. Each line or shape you draw, text you add, move or resize, colour change and eraser stroke is one change.
 
-Press Ctrl+Z (Cmd+Z on macOS) to undo, or add Shift to redo. You can also redo with Ctrl+Y. These shortcuts also work in the drawer.
+Press Ctrl+Z (Cmd+Z on macOS) to undo, or add Shift to redo. Ctrl+Y redoes too, and all of these shortcuts work in the drawer.
 
 If you use the undo shortcut while drawing a line or shape or dragging an object, it cancels only that action. In a text box, it undoes your typing. See [Add text](#add-text).
 
-With **Select** active, **Undo** and **Redo** also restore your selection and the colour and width chosen for drawing, as they were before the change for **Undo** and after it for **Redo**.
+With **Select** active, **Undo** also restores your selection and the drawing colour and width to what they were before the change, and **Redo** to what they were after it.
 
 #### Attach the sketch
 
@@ -298,13 +298,13 @@ Like a pasted image, the sketch goes to the agent when you send your message. It
 
 If there's no room for another image, selecting **Attach sketch** keeps the editor open with your drawing on the canvas. The editor shows "A message can have at most 8 images." To remove an image from your message, you have to [close the editor](#close-without-attaching), which discards what you haven't attached.
 
-If a permission request arrives or the conversation stops accepting images while you draw, you can't add new lines or use **Attach sketch**. To answer a permission request, you have to close the editor, which discards what you haven't attached.
+If a permission request arrives or the conversation stops accepting images while you draw, you can't add new lines or use **Attach sketch**. To answer the request, you must close the editor and lose any unattached changes.
 
 #### Edit an attached sketch
 
-Click the sketch's thumbnail in the message box to reopen the editor, or press Enter or Space when the thumbnail has focus. Your drawing and colour stay as you left them, and the canvas keeps its original size. You start with the same tool unless you reopen the sketch in the drawer after using **Select** or **Text**. The drawer has neither tool, so you start with **Pen** instead.
+Click the sketch's thumbnail in the message box to reopen the editor, or press Enter or Space when the thumbnail has focus. Your drawing and colour stay as you left them, and the canvas keeps its original size. Your last tool stays active unless you reopen the sketch in the drawer after using **Select** or **Text**. The drawer has neither tool, so you start with **Pen** instead.
 
-Select **Attach sketch** again to replace the picture in the same thumbnail without moving it among the attachments. This uses no extra image slot, so you can still attach your changes when your message already has 8 images.
+Select **Attach sketch** again to replace the picture in place. This uses no extra image slot, so you can still attach your changes when your message already has 8 images.
 
 If you haven't changed anything, **Attach sketch** closes the editor without replacing the picture. See [Close without attaching](#close-without-attaching) for what happens to your changes when you close a reopened sketch.
 
@@ -322,7 +322,7 @@ Each time you press Esc, the editor takes the first action that applies:
 2. Puts the words you're typing on the canvas.
 3. Cancels the line or shape you're drawing.
 4. Switches from **Text** to **Select** if the canvas has focus.
-5. With focus on the canvas, clears the object selection.
+5. Clears the object selection if the canvas has focus.
 6. Closes the editor.
 
 If you close the editor with a new drawing on the canvas or with a stroke still in progress, the **Discard changes?** dialog says "Your changes won't be saved". Choose **Keep editing** or **Discard changes**.
@@ -337,7 +337,7 @@ In a Codex chat tab, the header has **Chat actions** and **Settings** before **B
 
 Under the message box, **+**, **/**, the [context ring](#context-and-background-work) and the model are on the left, and the information button, **Focus** button, note button, mode and send button are on the right. The ring shows how full the context window is. Use the note button to turn on or off the sound that plays when a turn finishes or stops to wait for you. In Codex, the approval mode takes the place of the permission mode.
 
-When the message box is narrow, the model moves to a line above the buttons, and the context ring follows it while that line has room. In Claude Code and OpenCode, the information, **Focus** and note buttons then follow one at a time. The **More actions** (**…**) menu lists buttons by name when they don't fit on either line. If the mode's name would still be cut short, the **/** button goes into that menu too. In a narrow sidebar, the menu also lists the history button. If you're viewing a Claude Code page in a narrow sidebar, the menu also lists the button for the session's changes.
+When the message box is narrow, the model moves to a line above the buttons, and the context ring follows it while that line has room. In Claude Code and OpenCode, the information, **Focus** and note buttons then follow one at a time. The **More actions** (**…**) menu lists buttons by name when they don't fit on either line. If the mode's name would still be cut short, the **/** button goes into that menu too. In a narrow sidebar, the menu also lists the history button and, if you're viewing a Claude Code page, the button for the session's changes.
 
 A new conversation shows the agent's mark and name above **Recent sessions**. The list shows the folder's three latest conversations with their titles and how long ago they took place, or `Needs input` for a conversation waiting for you. If the list includes another agent's conversation, each row starts with its agent's mark. Click a row to replace the new conversation with the one you selected. It opens in the same tab, or in the sidebar if you started there. A folder with no conversations shows a suggestion for what to ask instead.
 
@@ -373,7 +373,7 @@ In **Focus view**, a single line takes the place of each run of hidden tool call
 
 While a command is running, select **Run in background** under the line to move the command to the background. The button appears for commands that support this. If the move fails, you'll see the reason above the button.
 
-On a Claude Code or OpenCode page, a thinking row shows `Thinking…`, then how long the model thought, such as `Thought for 12s`. Click the row to read the reasoning. Press Ctrl+O (also on macOS), in the message box too, to open all thinking rows, or to close them if they're all open. Thinking rows that come in later open or stay closed the same way, and a row you open or close yourself stays as you left it until you press Ctrl+O again. If you open the last thinking row while the model is still working, the thinking rows after it open too.
+On a Claude Code or OpenCode page, a thinking row shows `Thinking…`, then how long the model thought, such as `Thought for 12s`. Click the row to read the reasoning. Press Ctrl+O (also on macOS), in the message box too, to open all thinking rows, or to close them if they're all open. New thinking rows follow your last Ctrl+O choice. If you change a row yourself, it keeps that state until you press Ctrl+O again. If you open the last thinking row while the model is still working, the thinking rows after it open too.
 
 Use the subagent filter under the message box to show all rows, just the main agent's rows (**Main**), or one subagent's rows. When both the main agent and its subagents are visible, the filter shows **Agents** followed by the subagent count, as in `Agents · 2`.
 
@@ -416,7 +416,7 @@ In Claude Code and OpenCode conversations, the map shows these items in order:
 
 Click the conversation's row to replace the list with its details: whether the main agent is working or idle, its model, its context use, and the number of subagents in each state. Click a subagent's row to replace the list with that subagent's details. From either view, press Esc or click the back button to return to the list.
 
-In Claude Code, if a working subagent has a request waiting, you see that status in its details. Otherwise, you see `Now` with the call the subagent is running or `Last` with its most recent call. If neither appears, you see the step Claude Code last reported. When you view the subagent's tool calls, each call involving a file shows the file name without its folder.
+In Claude Code, if a working subagent has a request waiting, you see that status in its details. Otherwise, the details show `Now` with the call the subagent is running or `Last` with its most recent call. If neither appears, you see the step Claude Code last reported. When you view the subagent's tool calls, each call involving a file shows the file name without its folder.
 
 In Codex conversations, the map shows the conversation's own card, a section for subagents, and sections for work left running. The Codex map lists subagents under **Sub-agents**. Click a subagent to open it in a chat tab. An envelope marks a subagent with a reply you haven't read.
 
@@ -448,7 +448,7 @@ A shell command's permission request and its tool call row show the agent's desc
 
 An OpenCode request card offers **Allow once**, **Allow in this project** and **Deny**. Choosing **Allow in this project** has the same effect as OpenCode's **Always allow**. OpenCode stops asking about similar requests. With OpenCode 2.0.29 or later, [**Permissions**](opencode.md#permission-rules-mcp-servers-skills-and-instructions) lists those rules and removes them. If you type in **Tell OpenCode what to do instead**, the request is denied and your words go to OpenCode as your next message.
 
-On a Codex request card, the **Tell Codex what to do instead** box sits below the answers and has the next number after the last answer (for a command, **Deny and stop the turn**). Press the box's number to move focus into it, or press Esc in the box to return focus to the card without answering the request. If you type in the box, pressing Enter denies the request as **Deny** would and sends your words to Codex as your message in the conversation. Choosing **Deny** or **Deny and stop the turn** also sends what you typed. With **Deny**, Codex continues the turn and uses your words in it unless the turn ends before Codex takes them, in which case they start a new turn. With **Deny and stop the turn**, the turn ends and your words start a new turn. The box does not appear on a subagent's request or on an MCP server's request to open a link.
+On a Codex request card, the **Tell Codex what to do instead** box appears below the numbered answer buttons. The box takes the next number in the sequence. For a command request, the last answer is **Deny and stop the turn**. Press the box's number to move focus into it, or press Esc in the box to return focus to the card without answering the request. If you type in the box and press Enter, the request is denied as with **Deny**. What you typed appears in the conversation as a message from you to Codex. Choosing **Deny** or **Deny and stop the turn** also sends what you typed. With **Deny**, Codex continues the turn and uses your words in it. Your words start a new turn if the current turn ends before Codex can use them or if you choose **Deny and stop the turn**. The box does not appear on a subagent's request or on an MCP server's request to open a link.
 
 #### Where a request's diff opens
 
@@ -464,7 +464,7 @@ Select **View diff** to open a request's diff or bring it to the front. In a Cla
 
 For a file edit in OpenCode or Codex, the diff's title bar has **Allow Once**, **Allow in This Project** and **Deny**. You can give the same three answers from the request card.
 
-Requests in a conversation's history don't open diffs. That is the history a chat tab or the **Agent Tower Chat** view draws when it opens the conversation, and the history below the banner while the conversation is open elsewhere. Select **View diff** on an answered request to see its change without the response buttons.
+Requests in a conversation's history don't open diffs. You see this history when you open the conversation in a chat tab or the **Agent Tower Chat** view. If the conversation is open elsewhere, you see it below the banner. Select **View diff** on an answered request to see its change without the response buttons.
 
 ## Images in replies
 
@@ -528,14 +528,14 @@ These settings apply to the chat pages of all three agents; for settings specifi
 | `agentTower.chat.openSessionsInActiveGroup` | `false` | Opens a conversation you pick in a list in the editor group you are in: [Open a conversation](#open-a-conversation) |
 | `agentTower.chat.scrollToBottomOnSend` | `true` | Scrolls the page to its end when you send a message; otherwise the page stays where you are reading |
 | `agentTower.chat.typingDelay` | `true` | Times each key you type into the message box, from the key going down to the end of the frame that shows it, for **Show Typing Delay** and the log. The page keeps the latest 300 times in memory and writes none of them to disk. Off, no key is timed |
-| `agentTower.chat.typingDelayLogAbove` | `50` | A key that takes longer than this many milliseconds to show goes into the **Agent Tower Chat** log: the conversation, how many rows the page's log has, the kind of key, such as `letter`, `Shift+Enter` or `Backspace`, never what you typed, and how long it took |
+| `agentTower.chat.typingDelayLogAbove` | `50` | If a key takes longer than this many milliseconds to show, the **Agent Tower Chat** log records the conversation, the number of rows in the page's log, how long the key took to show and the kind of key (such as `letter`, `Shift+Enter` or `Backspace`). It never records what you typed |
 | `agentTower.chat.spinnerVerbs` | `{"mode": "append", "verbs": []}` | The words that start the line shown while a turn runs (`Working` by default), one per turn. `append` adds yours to the built-in ones, `replace` shows only yours. With none listed, a Claude Code conversation uses `spinnerVerbs` from Claude Code's settings |
 | `agentTower.chat.chime` | `true` | Plays a short sound when a turn finishes or stops for you. The note button in the toolbar switches it |
 | `agentTower.chat.chimeButton` | `true` | Shows the note button in the message box's toolbar |
-| `agentTower.chat.reopenDroppedTabs` | `true` | Reopens the chat tabs VS Code did not restore when the window opened again, and closes again the ones it brought back that you had closed, as [Open a conversation](#open-a-conversation) describes |
+| `agentTower.chat.reopenDroppedTabs` | `true` | Reopens the chat tabs VS Code did not restore when the window opened again, and closes any tab you had closed that VS Code brought back, as [Open a conversation](#open-a-conversation) describes |
 | `agentTower.chat.enableNewConversationShortcut` | `false` | Makes Ctrl+N (Cmd+N on macOS) in a chat tab or the Agent Tower Chat view start a conversation with the agent shown there, except in a Codex conversation. Off, the key is VS Code's New File there too |
 | `agentTower.chat.reopenClosedSessionShortcut` | `true` | Makes Ctrl+Shift+T (Cmd+Shift+T on macOS) reopen the conversation you closed last, if nothing else was closed after it. Off, the key is VS Code's Reopen Closed Editor |
-| `agentTower.chat.commentCodeLens` | `codex` | Which agent's **Implement with ...** link appears above TODO comments (`claude`, `codex` or `opencode`), or `off` for none: [Start a conversation](#start-a-conversation). It replaces `agentTower.chat.codex.commentCodeLens`, whose value Agent Tower copies once, in your user settings and the workspace's: on becomes `codex`, off becomes `off` |
+| `agentTower.chat.commentCodeLens` | `codex` | Which agent's **Implement with ...** link appears above TODO comments (`claude`, `codex` or `opencode`), or `off` for none; see [Start a conversation](#start-a-conversation). This setting replaces `agentTower.chat.codex.commentCodeLens`. Agent Tower copies the old value once in your user and workspace settings. On becomes `codex` and off becomes `off` |
 | `agentTower.chat.planBar` | `true` | Shows the [plan bar](plan-bar.md) above the message box |
 | `agentTower.chat.conversationLinks` | `true` | Turns another conversation's title or session ID in a reply into a link that opens it |
 | `agentTower.chat.replyImages` | `true` | Draws the images a reply gives by an absolute path, a `file://` address or a `data:` URL: [Images in replies](#images-in-replies) |
@@ -575,9 +575,9 @@ In the **Command Palette**, look for titles starting with `Agent Tower: `, such 
 | **Choose Model for New Conversations** | Sets `agentTower.chat.model` from a list of models for all agents, with Claude Code's models first, then Codex's, then OpenCode's. If you pick another agent's model, the command selects that agent on the **New** bar |
 | **Download Python for Work Plans** | On Windows, downloads Python from python.org for the work plans; on Linux and macOS, says to install Python 3 |
 | **Look for Python Again for Work Plans** | Looks again for the Python that OpenCode conversations' work plans run on, after you install one. Claude Code's and Codex's work plans look again by themselves |
-| **Show MCP Servers** | Shows the MCP servers of the conversation in front: Codex's or Claude Code's with their state; for OpenCode 2.0.29 or later, those its configuration sets, without their state; for OpenCode 1, the output of `opencode mcp list` |
+| **Show MCP Servers** | Shows the MCP servers of the conversation in front. For Claude Code and Codex, it lists the servers and their state. With OpenCode 2.0.29 or later, it lists the servers in OpenCode's configuration, without their state; with OpenCode 1, it shows the output of `opencode mcp list` |
 | **Show Logs** | Opens the **Agent Tower Chat** output channel with what the conversation host and the agents' programs logged, their error output included |
-| **Show Typing Delay** | Shows how long the keys you typed lately into the message box of the chat tab in front took to show: the median, the 95th percentile and the slowest of the latest 300, and how many keys that is. If no chat page is open, or `agentTower.chat.typingDelay` is off, it says so |
+| **Show Typing Delay** | For the chat tab in front, shows how long your latest keys in the message box took to appear: the median, the 95th percentile and the slowest of the last 300, and how many keys that is. If no chat page is open, or `agentTower.chat.typingDelay` is off, it says so |
 | **Toggle Focus View** | Turns Focus view on or off in the conversation in front; other conversations keep theirs |
 | **Focus the Message Box** (Ctrl+Esc, Cmd+Esc on macOS, Alt+Y on Windows), **Back to the Editor** | Move between the editor and the message box of the chat you used last: a chat tab, or the conversation in the Agent Tower Chat view once you click into it, for any agent. Lines you add from the editor go to that chat too. If you have no chat tab open and the Agent Tower Chat view shows an unused new-conversation page, the lines start a conversation in a tab instead. From an editor, the lines you selected go along as an `@` reference; with no chat tab open, a conversation starts. When you used Claude Code's own panel more recently, in a tab, the side bar or the bottom panel, the key is left to Claude Code's panel, so it goes back there |
 | **Go to Next Prompt**, **Go to Previous Prompt** (Ctrl+Alt+Down and Ctrl+Alt+Up, Cmd+Alt on macOS, in a chat tab or the Agent Tower Chat view) | Go to your next or previous message. After your last message, **Go to Next Prompt** scrolls to the end |

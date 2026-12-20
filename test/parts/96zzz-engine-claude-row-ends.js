@@ -4,18 +4,18 @@
 
 'use strict';
 /*
- * What the Claude engine tells a page about how a call made by the conversation itself ended, besides the user's
- * answer, as Claude Code's panel reads it from the program's entry for the result and its account of the call
+ * How a call made by the conversation itself ended, besides the user's answer, as the Claude engine tells a page and
+ * as Claude Code's panel reads it from the program's entry for the result and its account of the call
  * (src/engines/claude/call-end.js rowKind, heldWord; mapper.js resultOutcome, rowEndOf, transcriptResultMeta;
  * history.js):
  *  - a call interrupted, cancelled or left unanswered is stopped (outcome 'interrupted') whatever its words; a
  *    refusal of a rule's request the user withdrew is stopped, one they answered no to is declined, one the settings
  *    turned down is neither;
- *  - the word at the end of its row when no answer of the user's ended it (`endWord`: Not run, Blocked, Withheld,
+ *  - the word at the end of its row when the user's answer did not end it (`endWord`: Not run, Blocked, Withheld,
  *    Stopped), whether the settings or auto mode turned it down (`turnedDown`) and the facts the sentence explaining
  *    why needs (`longSleep`, `checkFailure`, `removalRisk`, `ruleTool`, `rewritten`);
- *  - for a Bash call that is not an error, the program's word for one that failed all the same (`runFailure`) and
- *    what it makes of its exit code (`exitWords`, `exitMeaning`), from an account the panel trusts;
+ *  - for a Bash call that is not an error, whether the program still calls it failed (`runFailure`) and what it makes
+ *    of its exit code (`exitWords`, `exitMeaning`), from an account the panel trusts;
  *  - opened again from the transcript: the decision, the parts written for the model alone and a request left
  *    unanswered, as the transcript keeps them.
  * The program's output and transcript records are shaped as Claude Code 2.1.35x writes them; the ids are made up.
@@ -37,7 +37,7 @@ module.exports = async ({ eq, root, tmp }) => {
   const HOOK = { decision: 'reject', source: 'hook', reason_type: 'hook' };
   const out = (o) => o && o.outcome;
 
-  /* Why a call did not run, as a kind. */
+  /* The kind of reason a call did not run. */
   eq([CE.rowKind({ non_execution_kind: 'interrupted' }), CE.rowKind({ non_execution_kind: 'cancelled' }), CE.rowKind({ non_execution_kind: 'unanswered' }),
     CE.rowKind({ non_execution_kind: 'permission-rule', permission_decision: RULE }), CE.rowKind({ non_execution_kind: 'permission-rule', permission_decision: HOOK }),
     CE.rowKind({ non_execution_kind: 'permission-rule' }), CE.rowKind({ non_execution_kind: 'permission-rule', permission_decision: { decision: 'reject', source: 'user_abort' } }),
@@ -62,7 +62,7 @@ module.exports = async ({ eq, root, tmp }) => {
   ['interrupted', 'interrupted', 'interrupted', 'interrupted', 'declined', 'declined', 'declined', null, null, 'declined', null],
   'a call interrupted, cancelled or left unanswered is stopped whatever its words; a withdrawn request is stopped, a no to a rule\'s request declined, and a refusal by the settings is neither');
 
-  /* The word at the end of a row that no answer of the user's ended. */
+  /* The end word of a row the user's answer did not end. */
   const held = (tool, text, entry) => CE.heldWord({ tool, text, isError: true, entry });
   eq([held('Bash', 'Blocked: sleep 600', { remedy: { kind: 'advice_to_claude', long_sleep: true } }),
     held('Grep', 'x', { non_execution_kind: 'permission-rule', permission_decision: RULE, remedy: { long_sleep: true } }),
@@ -162,7 +162,7 @@ module.exports = async ({ eq, root, tmp }) => {
       ['tu-h-tests', { runFailure: 'tests' }],
       ['tu-h-old', {}],
       ['tu-h-test', { exitWords: 'Condition is false', exitMeaning: 'condition_false' }],
-    ], 'opened again: the kind, decision, unanswered request, parts for the model and trusted account in the transcript read as they did while it ran');
-    eq(M.transcriptResultMeta({ toolResultForClaude: ['', 'x'] }), null, 'parts for the model are taken only when each is a text');
+    ], 'opened again: what the transcript holds (kind, decision, unanswered request, parts for the model, trusted account) reads as it did while the call ran');
+    eq(M.transcriptResultMeta({ toolResultForClaude: ['', 'x'] }), null, 'parts for the model are taken only when all of them are text');
   }
 };

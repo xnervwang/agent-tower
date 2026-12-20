@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Where test/vscode/chat/run.js takes the official extensions its steps install beside Agent Tower: Claude Code's
+ * Where test/vscode/chat/run.js gets the official extensions that its steps install beside Agent Tower: Claude Code's
  * (anthropic.claude-code, lib/cc-compare.js official()) and Codex's (openai.chatgpt, lib/cx-compare.js official()).
  *
  * pick(spec, variable) gives, in this order:
@@ -13,12 +13,12 @@
  *     (<folder>/repo with the packages beside repo), where VS Code cannot reach the marketplace. It is named as the
  *     marketplace names a download for this platform: claude-code-<version>-<platform>-<arch>.vsix for Claude Code,
  *     openai.chatgpt-<version>-<platform>-<arch>.vsix for Codex (darwin-arm64 on those machines). A spec with a version
- *     takes the package of that version and no other; a spec without one takes the one package of the extension
- *     there, and two or more of them are an error that names them;
+ *     takes only the package of that version; a spec without one takes the extension's single package there, and two or
+ *     more of them are an error that names them;
  *   - `spec` itself, which VS Code installs from the marketplace.
- * installFailure(ext, out) is the one line a failed install of `ext` is reported with: the first error line of the
+ * installFailure(ext, out) gives the one line that reports a failed install of `ext`: the first error line of the
  * command line tool's output `out`, and, for an official extension taken from the marketplace, the package a machine
- * without network would have taken instead and the packages of other versions found there and not taken.
+ * without network would have used instead and the packages of other versions found there.
  */
 const fs = require('fs');
 const path = require('path');

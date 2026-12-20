@@ -19064,13 +19064,21 @@
      rows out again with no scroll and no change of the log's size: a log at its end stays there, and the pinned message
      is placed again, as after a resize, so that it is not left showing a message whose turn is no longer the one under
      it. The page's own classes on the body are left out: what toggles them (Focus view, the subagent filter) keeps the
-     log's place itself. An image that loads moves the rows, so the pin is placed again. */
+     log's place itself. */
   if (typeof MutationObserver === 'function') {
     const looks = new MutationObserver(() => requestAnimationFrame(() => { if (stick) scrollEnd(); schedulePin(); }));
     looks.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
     looks.observe(document.body, { attributes: true, attributeFilter: ['data-vscode-theme-id', 'data-vscode-theme-kind'] });
   }
-  log.addEventListener('load', schedulePin, true);
+  /* An image in the log that loads after its row was drawn makes the row taller with no message after it: a reply's
+     image the extension sends after the reply's text, or one a streaming reply keeps as its text is drawn again
+     (drawnMedia). A log following its end goes back to it in the same task, before the rows are drawn again, rather
+     than with whatever update comes next; the image moves the rows, so the pin is placed again too. */
+  function logImageLoaded(e) {
+    if (stick && e && e.target && e.target.tagName === 'IMG') scrollEnd();
+    schedulePin();
+  }
+  log.addEventListener('load', logImageLoaded, true);
 
   /* ---------- the plan bar ---------- */
 

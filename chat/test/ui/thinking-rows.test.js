@@ -33,10 +33,10 @@ test('Ctrl+O, with no other key, opens every thinking row, or closes them once a
   const body = { tagName: 'BODY' };
   assert.equal(P.thoughtsKey({ ctrlKey: true, key: 'o' }, body), true);
   assert.equal(P.thoughtsKey({ ctrlKey: true, key: 'O' }, body), true);
-  assert.equal(P.thoughtsKey({ ctrlKey: true, key: 'щ', keyCode: 79 }, body), true, 'by its key code where the layout gives another character, as the panel tells it');
+  assert.equal(P.thoughtsKey({ ctrlKey: true, key: 'щ', keyCode: 79 }, body), true, 'by its key code where the keyboard layout gives another character, as Claude Code\'s panel does');
   assert.equal(P.thoughtsKey({ ctrlKey: true, key: 'o' }, { tagName: 'TEXTAREA' }), false, 'typing in a Codex page\'s message box');
   assert.equal(P.thoughtsKey({ ctrlKey: true, key: 'o' }, { tagName: 'DIV', isContentEditable: true }), false);
-  assert.equal(P.thoughtsKey({ ctrlKey: true, key: 'o' }, { tagName: 'TEXTAREA' }, true), true, 'typing in the message box of a Claude Code or OpenCode page, as the panel takes it there');
+  assert.equal(P.thoughtsKey({ ctrlKey: true, key: 'o' }, { tagName: 'TEXTAREA' }, true), true, 'also in the message box of a Claude Code or OpenCode page, where the panel takes it too');
   assert.equal(P.thoughtsKey({ ctrlKey: true, key: 'o' }, { tagName: 'DIV', isContentEditable: true }, true), true);
   assert.equal(P.thoughtsKey({ metaKey: true, key: 'o' }, body), false, 'Ctrl alone, on macOS too, as the panel checks');
   assert.equal(P.thoughtsKey({ ctrlKey: true, shiftKey: true, key: 'o' }, body), false);

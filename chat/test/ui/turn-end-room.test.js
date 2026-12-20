@@ -12,8 +12,8 @@
  * where the plain line has them against the rows over it, 10px higher than under any other row, so that a note or a
  * compaction coming and going moves the line's words and those rows together. The line ends where the log's rows end,
  * never reaching into the bar under them. On a Codex page the turn's figures that replace the line take up the same
- * room as the line, and a reply that ends its turn, whose time line carries the figures, keeps the line's room under it
- * at rest.
+ * room as the line, and a reply that ends its turn, whose time line carries the figures, keeps under it, at rest, the
+ * room the line took.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -125,10 +125,10 @@ test("on a Codex page the turn's figures take up the same room as the line they 
   assert.ok(PAGE.includes("entry.row = el('div', 'figures-row');"));
 });
 
-test("on a Codex page a reply that ends its turn keeps the line's room under it at rest, so the log does not move as the line goes", () => {
+test("on a Codex page a reply that ends its turn keeps, at rest, the room the line under it took, so the log does not move when the line goes", () => {
   const l = lineWith(css.of(CHAT, CODEX_LINE));
   const REST = 'body[data-agent="Codex"] #log > .msg.reply[data-log-end]:not(.remark)';
-  assert.equal(px(css.of(CHAT, REST)['margin-bottom']), l.top + l.height + l.bottom, "the reply's room at rest is the line's 24px");
+  assert.equal(px(css.of(CHAT, REST)['margin-bottom']), l.top + l.height + l.bottom, "the reply's bottom margin at rest is the line's 24px");
   assert.equal(l.top + l.height + l.bottom, 24);
   /* The reply has no bottom margin of its own on a Codex page that the room would replace. */
   for (const r of CHAT) {
@@ -139,5 +139,5 @@ test("on a Codex page a reply that ends its turn keeps the line's room under it 
   const at = PAGE.indexOf("const figuresOff = String(document.body.dataset.off || '').split(' ').includes('turnFigures');");
   const gate = PAGE.lastIndexOf("if (AGENT !== 'Codex') {", at);
   const closed = PAGE.lastIndexOf('    }\n    {\n', at);
-  assert.ok(at > 0 && closed > gate, 'the log-end marks are not kept to the pages other than Codex\'s');
+  assert.ok(at > 0 && closed > gate, 'the log-end marks are set on Codex\'s page too');
 });

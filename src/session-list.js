@@ -85,7 +85,7 @@ const CLOSED_KEEP = 50;
 /* { where, agent }: the half of the New bar used last, 'tab' or 'sidebar', and the agent picked last in its menu, a
    source id, in any window. */
 const LAST_NEW_KEY = 'agentTower.sessions.lastNew';
-/* The agent the New bar starts with when none is picked in its menu and the chat pages' settings name none it can start
+/* The agent the New bar starts with when its menu has no pick and the chat pages' settings name no agent it can start
    (host.newDefault): the first of these that is registered and can start conversations, then any other source that can,
    in the registry's order. The ids are the agents' source ids. Every list of the agents in a window uses this order too
    (byAgent), any other source after them in the registry's order. */
@@ -172,7 +172,7 @@ function sessionOf(raw) {
     createdAt: moment(g('createdAt')), viewedAt: moment(g('viewedAt')), kind,
     parentId: sources.usableId(parent) && parent !== c.sessionId ? parent : '',
     branch: str(g('branch'), 200), worktree: str(g('worktree'), 100), detail: g('detail') !== false,
-    /* For a conversation of another project that its source lists because it is open in this window: that project. */
+    /* The project of a conversation from another project, which its source lists because it is open in this window. */
     project: str(g('project'), 120),
     /* Its first message from the user, when the title is another, which the chat pages' history list matches a search
        against (src/session-history.js); '' when the source does not give it. */
@@ -271,7 +271,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   const dueListeners = new Set();
   const dueSig = new Map();
   let look = { here: new Set(), front: '', where: new Map(), screen: new Set() };
-  /* The look that closings were last compared with (noteClosed): the last refresh's, or the one a tab change made since
+  /* The look noteClosed last compared closings against: the last refresh's, or the one a tab change made since
      (noteTabs). */
   let tabLook = look;
   /* sourceId -> the session id of that source last in front in this window, for its Account & usage part. */
@@ -919,7 +919,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     fire();
   }
   /* For a conversation the user starts outside the New bar: true when the hourglass is on and source `sourceId` starts
-     temporary conversations, which turns the hourglass off; otherwise false, leaving the hourglass as it is. */
+     temporary conversations, which turns the hourglass off; otherwise false. */
   function takeTemporaryNext(sourceId) {
     if (!tempNext.on || closed || (host.trusted && !host.trusted())) return false;
     const e = entryOf(String(sourceId || ''));
@@ -1003,11 +1003,11 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return { ok: true, reason: '' };
   }
   const pairOf = (key) => { try { const p = JSON.parse(key); return Array.isArray(p) && p.length === 2 ? [String(p[0]), String(p[1])] : null; } catch (_) { return null; } };
-  /* The titles of the temporary conversations this window deleted, for a notice's button pressed after the deletion. */
+  /* The titles of the temporary conversations this window deleted, for a notice's button pressed later. */
   const goneTitles = new Map();
   /* The title a notice gives conversation `key`. */
   const tempTitle = (key, got) => withoutMarks((rows.get(key) || {}).title || '') || (got && got.temp.title) || goneTitles.get(key) || (pairOf(key) || ['', key])[1];
-  /* What a Keep, Delete Now or Open says when it is pressed after it stopped applying: the conversation is kept
+  /* What a Keep, Delete Now or Open button says when pressed after it no longer applies: the conversation is kept
      already, or deleted already. */
   function tellStale(key) {
     const r = rows.get(key);
@@ -1079,7 +1079,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (told) tellTempClosed(r, ms);
     armTempTimer();
   }
-  /* Whether this window shows row `r` now, checked as lookNow() checks it. */
+  /* Whether this window shows row `r` now, by the same test as lookNow(). */
   function shownNow(r) {
     const e = entryOf(r.sourceId);
     if (!e) return false;
@@ -1323,9 +1323,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       }
       return heldOutside(r, out.label, quiet);
     }
-    /* A row of another worktree of this window's repository opens in that worktree's window when that window lists it
-       too, as a link to it does (src/views.js sendHome): that is the window it belongs in. When that window does not
-       take it, it opens here. */
+    /* A row from another worktree of this window's repository opens in the window that has that worktree, if that
+       window lists it too, as a link to it does (src/views.js sendHome): that is the window it belongs in. When that
+       window does not take it, it opens here. */
     if (!quiet && typeof host.sendHome === 'function') {
       let sent = false;
       try { sent = (await host.sendHome({ sourceId: r.sourceId, sessionId: r.sessionId, title: r.title, cwd: r.cwd })) === true; }
@@ -1399,7 +1399,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
   /* The agent the New bar shows, which every new conversation that does not name one starts with, of `srcs` as the
      model lists them: in this order, the one picked in the bar's menu, the one the chat pages' settings give and the
-     first of NEW_ORDER, taking only one that can start conversations while any can. */
+     first of NEW_ORDER, skipping those that cannot start conversations, if any can. */
   function newSourceOf(srcs) {
     const can = srcs.filter((x) => (x.create || []).length);
     for (const want of [pickedNew(), defaultNew()]) {
@@ -1411,7 +1411,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
   const newAgent = () => (closed ? '' : newSourceOf(entries().map((e) => ({ id: e.id, create: capsOf(e.source).create }))));
   /* Tells onDidChangeNewAgent's listeners when newAgent() has changed since it was last checked: after a pick in the
-     bar, a refresh (a window coming to the front runs one, which takes in a pick made in another window), or a new
+     bar, a refresh (run when a window comes to the front, picking up a choice made in another window), or a new
      default. */
   function noteNew() {
     const now = newAgent();
@@ -1723,7 +1723,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     ];
   }
 
-  /* The hover's words for a row's dot. A red dot is a dialog or a question in the plan, and dotWords() says which; a
+  /* The tooltip for a row's dot. A red dot is a dialog or a question in the plan, and dotWords() says which; a
      question asked while the agent still runs is said as such, on the green dot of a running turn and on the red dot of
      a question asked during background work. */
   const DOT_WORDS = { red: 'Asked you a question and stopped', green: 'A turn is running', greenRing: 'Background work is running', '': '' };
@@ -1925,8 +1925,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return { command, args: Array.isArray(sources.get(l, 'arguments')) ? sources.get(l, 'arguments') : [] };
   }
 
-  /* What a link whose dialog the list draws in place shows while accountLink() waits for its figures, as Claude Code's
-     dialog draws the usage windows it already holds until get_usage answers: { usageDialog } from the view command
+  /* For a link whose dialog the list draws in place, what it shows while accountLink() waits for its figures, as Claude
+     Code's dialog draws the usage windows it already holds until get_usage answers: { usageDialog } from the view command
      asked with `waiting`; undefined for any other link, or when it gives none. */
   function accountWaiting(sourceId, i) {
     const l = linkOf(sourceId, i);
@@ -2076,8 +2076,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     counts: () => countsValue || rules.counts([...rows.values()].filter((r) => !r.hidden)),
     onDidChange(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
     act, groupAct, addToGroupFrom, create, chooseNew, rename, open: openRow, accountLink, accountWaiting, noticeAction, sweep,
-    /* The source id of the agent the New bar shows, which a new conversation starts with when it names no agent
-       (newSourceOf); '' with no agent registered. */
+    /* The source id the New bar shows (newSourceOf); '' with no agent registered. */
     newAgent,
     /* fn(sourceId) once newAgent() has changed. */
     onDidChangeNewAgent(fn) { newListeners.add(fn); return { dispose: () => newListeners.delete(fn) }; },
