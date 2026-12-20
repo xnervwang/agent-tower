@@ -82,7 +82,7 @@ test('the log keeps chat.css\'s 10px lane without arrows, the room the log\'s sc
   assert.equal(of(chat, '#log')['scrollbar-gutter'], 'stable');
   for (const [folder, file] of STYLES.filter(([f]) => f === 'media' || f === 'rows')) {
     if (file === 'chat.css') continue;
-    const set = rulesOf(read(folder, file)).filter((r) => /#log::-webkit-scrollbar$/.test(r.selector) && ('width' in r.decl || 'height' in r.decl));
+    const set = rulesOf(chatText.sheet(file) ?? read(folder, file)).filter((r) => /#log::-webkit-scrollbar$/.test(r.selector) && ('width' in r.decl || 'height' in r.decl));
     assert.deepEqual(set.map((r) => r.selector), [], `${file} sets the log's lane`);
   }
 });

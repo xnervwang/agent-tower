@@ -41,6 +41,18 @@ test('the chat.css family is one run that starts at chat.css, and chat.js is the
   assert.equal(scripts[scripts.length - 1], 'chat.js', 'what is cut from chat.js loads before it, which makes it');
 });
 
+test('shared() is chat.css and the sheets cut from it at its section heads, which sheet() reads as chat.css', () => {
+  const shared = chatText.files('shared');
+  const style = chatText.files('style');
+  assert.equal(shared[0], 'chat.css');
+  assert.deepEqual(shared, style.filter((f) => /^chat(?:-[a-z0-9]+)*\.css$/.test(f)), 'the part of the family every page shares');
+  assert.deepEqual(style.slice(0, shared.length), shared, 'one after another from chat.css, before the sheets of one look or one page');
+  assert.equal(chatText.shared(), shared.map(read).join(''), 'their text one after another');
+  assert.equal(chatText.sheet('chat.css'), chatText.shared());
+  for (const f of shared.slice(1)) assert.equal(chatText.sheet(f), '', `${f}: in chat.css's text`);
+  for (const f of ['claude-chat.css', 'codex-accent.css', 'session-row.css']) assert.equal(chatText.sheet(f), null, `${f}: read as itself`);
+});
+
 test('every file of chat/media named as a part of chat.js or chat.css is one the page loads', () => {
   for (const f of fs.readdirSync(MEDIA)) {
     const kind = f.endsWith('.css') ? 'style' : f.endsWith('.js') ? 'script' : '';

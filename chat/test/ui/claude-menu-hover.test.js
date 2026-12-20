@@ -25,7 +25,7 @@ const chatText = require('./page-text');
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const SHEETS = ['chat.css', 'claude-extras.css', 'claude-look.css', 'effort-slider.css', 'claude-menu-hover.css'];
-const RULES = Object.fromEntries(SHEETS.map((f) => [f, rulesOf(read(f))]));
+const RULES = Object.fromEntries(SHEETS.map((f) => [f, rulesOf(chatText.sheet(f) ?? read(f))]));
 const MINE = RULES['claude-menu-hover.css'];
 /* What `selector` sets in sheet `sheet`. */
 const set = (selector, sheet = 'claude-menu-hover.css') => {
