@@ -193,10 +193,15 @@ function handle(msg) {
   }
 }
 
+/* The lines it reads are taken one at a time, in the order they came, as Codex takes them. An answer settles the
+   promise ask() gave, and the next line is taken only after a turn of the event loop, once what the answer set going
+   (a module's turn going on from it, noting what it now waits for) has run: a line read in the same chunk as an
+   answer finds what it would find had it come later. */
 let buf = '';
-process.stdin.setEncoding('utf8');
-process.stdin.on('data', (d) => {
-  buf += d;
+let taking = false;
+let ended = false;
+async function take() {
+  taking = true;
   let i;
   while ((i = buf.indexOf('\n')) >= 0) {
     const line = buf.slice(0, i).trim();
@@ -204,7 +209,16 @@ process.stdin.on('data', (d) => {
     if (!line) continue;
     const msg = JSON.parse(line);
     if (msg.method) handle(msg);
-    else if (waitingAnswers.has(msg.id)) { const r = waitingAnswers.get(msg.id); waitingAnswers.delete(msg.id); r(msg.result); }
+    else if (waitingAnswers.has(msg.id)) {
+      const r = waitingAnswers.get(msg.id);
+      waitingAnswers.delete(msg.id);
+      r(msg.result);
+      await new Promise((go) => setImmediate(go));
+    }
   }
-});
-process.stdin.on('end', () => process.exit(0));
+  taking = false;
+  if (ended) process.exit(0);
+}
+process.stdin.setEncoding('utf8');
+process.stdin.on('data', (d) => { buf += d; if (!taking) take(); });
+process.stdin.on('end', () => { ended = true; if (!taking) process.exit(0); });
