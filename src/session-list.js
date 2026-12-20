@@ -14,9 +14,10 @@
  * time the list runs for a project, and archives and deletes on its own once an hour in one window of the project at a
  * time.
  *
- * In each group and in Ungrouped, open rows that stay in their 15-minute slot keep their order from one model to the
- * next (sections and placesOf in src/session-rules.js). That order is kept in memory only: a new list, as after a
- * window reload, orders them by their last activity again.
+ * In each group and in Ungrouped, the rows open here come first, then those open only somewhere else or run in the
+ * background with no tab, then the rest (layerOf in src/session-rules.js). Rows of the first two that stay in their
+ * layer and their 15-minute slot keep their order from one model to the next (sections and placesOf). That order is
+ * kept in memory only: a new list, as after a window reload, orders them by their last activity again.
  *
  * A source's list is read again when the source fires onDidChangeSessions, and every RELIST_MS besides. A source
  * whose list could not be read in time keeps its previous list, the rows of the pages that did come in place of

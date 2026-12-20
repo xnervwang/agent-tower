@@ -24,7 +24,7 @@
  * While the pointer is on the sections, a menu of the list is open, or the arrow keys are on a row, the rows of each
  * section keep the order they are drawn in, so that a row does not move away from under a click; the model's order is
  * drawn once none of these holds. A row new to a section still appears where the model puts it, and so does a row that
- * opened or closed since it was drawn, the others keeping their order (heldOrder()).
+ * moved to another layer since it was drawn (turnedOf()), the others keeping their order (heldOrder()).
  *
  * The page tells the host which rows are inside its scrolled view ({ kind: 'inView', keys }), once the view has held
  * still for IN_VIEW_MS and only when they differ from the last it told: some fields a source reads only for rows the
@@ -38,8 +38,8 @@ function searchToRestore(saved, boot) {
 /*
  * The order to draw a section's `rows` in while the rows are held: those in `drawn`, the keys of the rows the section
  * draws now in their order, keep that order. A row new to the section, and one whose key is in `moving` (a row that
- * opened or closed since it was drawn), goes where the model puts it: a moving row kept in place would change its
- * stripe among rows of the other kind. A sub-agent's rows move with the nearest top-level row above them.
+ * moved to another layer since it was drawn, turnedOf()), goes where the model puts it: a moving row kept in place
+ * would sit among the rows of another layer. A sub-agent's rows move with the nearest top-level row above them.
  */
 function heldOrder(drawn, rows, moving) {
   const at = new Map(drawn.map((k, i) => [k, i]));
@@ -49,6 +49,19 @@ function heldOrder(drawn, rows, moving) {
   const out = blocks.filter((b) => at.has(b[0].key)).sort((a, b) => at.get(a[0].key) - at.get(b[0].key));
   blocks.forEach((b, i) => { if (!at.has(b[0].key)) out.splice(Math.min(i, out.length), 0, b); });
   return out.flat();
+}
+
+/* The layer a row goes in within its section, read from its stripe as layerOf() in src/session-rules.js reads it from
+   the row's state: 0 for open here, 1 for open somewhere else or run in the background with no tab, 2 for the rest. */
+function layerOfRow(row) {
+  const s = row && row.stripe;
+  return s === 'here' ? 0 : s === 'elsewhere' || s === 'live' ? 1 : 2;
+}
+
+/* The keys of the `rows` drawn before, as `drawnRow(key)` gives them, whose layer has changed since. A row not drawn
+   yet is new rather than turned. */
+function turnedOf(drawnRow, rows) {
+  return rows.filter((row) => { const r = drawnRow(row.key); return !!r && layerOfRow(r) !== layerOfRow(row); }).map((row) => row.key);
 }
 
 /* The logos the rows were last drawn with, as { sig, version }. A row's signature carries the version, which goes up
@@ -471,8 +484,6 @@ function dimShare(fg, bg, least) {
      redraw. */
   let held = false;
   const still = () => body.matches(':hover') || !!cm || (!!hl && document.hasFocus() && root.contains(document.activeElement));
-  /* The open rows as the rules count them (isOpen in src/session-rules.js): those whose stripe is not a closed row's. */
-  const isOpenRow = (row) => !!row && (row.stripe === 'here' || row.stripe === 'elsewhere' || row.stripe === 'live');
   function letRowsMove() {
     if (!held || still() || !model) return;
     held = false;
@@ -499,9 +510,9 @@ function dimShare(fg, bg, least) {
       se._p.head._ctx = sec.kind === 'group' ? { group: true, made: !!sec.made, first: !!sec.first, last: !!sec.last } : null;
       se._p.head._groupId = sec.groupId || '';
       const rows = sec.rows || [];
-      /* While the rows are held, a row that opened or closed since it was drawn still moves among the open rows or the
-         closed ones, and the other rows stay where they are. */
-      const turned = hold ? rows.filter((row) => { const r = se._p.rows.get(row.key); return !!r && !!r._row && isOpenRow(r._row) !== isOpenRow(row); }).map((row) => row.key) : [];
+      /* While the rows are held, a row that moved to another layer since it was drawn still moves into that layer,
+         and the other rows stay where they are. */
+      const turned = hold ? turnedOf((k) => { const r = se._p.rows.get(k); return (r && r._row) || null; }, rows) : [];
       const drawn = hold ? heldOrder([...se._p.list.children].map((r) => r.dataset.key), rows, turned) : rows;
       if (drawn.some((row, j) => row !== rows[j])) held = true;
       reconcile(se._p.list, se._p.rows, drawn, sec.key);

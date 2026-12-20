@@ -151,14 +151,30 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       }
       {
         /* The rows of a section while the pointer holds them: the order they are drawn in, a new row where the model puts
-           it, and a row that opened or closed since it was drawn at its place among the rows of its kind, the others
-           left where they are. */
+           it, and a row that moved to another layer since it was drawn at its place in that layer, the others left
+           where they are. */
         const rowsOf = (spec) => spec.split(' ').map((k) => ({ key: k.replace(/^-/, ''), depth: k.startsWith('-') ? 1 : 0 }));
         const held = (drawn, model, moving) => page.heldOrder(drawn.split(' '), rowsOf(model), moving).map((r) => (r.depth ? '-' : '') + r.key).join(' ');
         eq([held('a b c d', 'b a n c d'), held('o1 o2 c1 c2 c3', 'o1 c2 o2 c1 c3', ['o2']), held('o1 c1 c2 c3', 'c3 o1 c1 c2', ['c3']),
           held('o1 o2 c1 c2 c3', 'o1 c2 o2 c1 c3', []), held('a -a1 b -b1', 'b -b1 a -a1 n'), held('b -b1 a -a1', 'a -a1 b -b1', ['b'])],
         ['a b n c d', 'o1 c1 o2 c2 c3', 'c3 o1 c1 c2', 'o1 o2 c1 c2 c3', 'a -a1 b -b1 n', 'a -a1 b -b1'],
-        'with the order held (heldOrder), the rows keep the order they are drawn in and a new one goes where the model puts it; one that closed goes among the closed rows, and one that opened among the open ones, while the others stay put, even one the model has moved since (c2); a sub-agent moves with its row');
+        'with the order held (heldOrder), the rows keep the order they are drawn in and a new one goes where the model puts it; one that moved to another layer goes where the model puts it, while the others stay put, even one the model has moved since (c2); a sub-agent moves with its row');
+        const R = require(path.join(root, 'src', 'session-rules.js'));
+        eq(['here', 'elsewhere', 'live', 'closed', '', undefined].map((stripe) => page.layerOfRow({ stripe })), [0, 1, 1, 2, 2, 2],
+          'the page reads a row\'s layer from its stripe: open here first, then open elsewhere or run in the background, then the rest');
+        const combos = [];
+        for (const here of [false, true]) for (const elsewhere of [[], [{ label: 'x' }]]) for (const live of [false, true]) for (const closedAt of [0, 5]) combos.push({ key: 'k', here, elsewhere, live, closedAt });
+        eq(combos.filter((r) => page.layerOfRow({ stripe: R.stripeOf(r) }) !== R.layerOf(r)), [],
+          'for every mix of open here, open elsewhere, run in the background and counted closed, the layer the page reads from the stripe is the one the rules put the row in');
+        const drawnAs = new Map([['a', 'here'], ['b', 'elsewhere'], ['c', 'live'], ['d', 'closed'], ['e', ''], ['f', 'elsewhere'], ['g', 'here']].map(([key, stripe]) => [key, { key, stripe }]));
+        eq(page.turnedOf((k) => drawnAs.get(k) || null, [['a', 'elsewhere'], ['b', 'live'], ['c', 'closed'], ['d', ''], ['e', 'here'], ['f', 'elsewhere'], ['g', 'live'], ['n', 'here']]
+          .map(([key, stripe]) => ({ key, stripe }))), ['a', 'c', 'e', 'g'],
+        'the rows that turned while held are those whose layer changed: closed here but open elsewhere, no longer run, opened here, closed here but still run; not one gone from open elsewhere to run in the background, nor one not drawn yet');
+        const stripes = { h1: 'here', h2: 'elsewhere', e1: 'elsewhere', e2: 'live', c1: '', c2: '' };
+        const model = rowsOf('h1 e2 e1 h2 c2 c1').map((r) => Object.assign(r, { stripe: stripes[r.key] }));
+        const drawnRows = new Map(['h1', 'h2', 'e1', 'e2', 'c1', 'c2'].map((k) => [k, { key: k, stripe: { h1: 'here', h2: 'here', e1: 'elsewhere', e2: 'elsewhere', c1: '', c2: '' }[k] }]));
+        eq(page.heldOrder('h1 h2 e1 e2 c1 c2'.split(' '), model, page.turnedOf((k) => drawnRows.get(k) || null, model)).map((r) => r.key).join(' '), 'h1 e1 e2 h2 c1 c2',
+          'held, a row whose tab closed here while another window has it moves at once to where the model puts it among the second layer, and the others stay put: one gone from open elsewhere to run in the background (e2), and one with a new message (c2)');
       }
       const hex = (h) => [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
       const dimmed = (fg, bg, least) => {

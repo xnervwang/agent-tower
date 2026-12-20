@@ -1041,7 +1041,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await list.refresh();
     const order = (l = list) => l.model().sections.find((x) => x.key === 'ungrouped').rows.map((r) => r.title);
     eq(order(), ['C', 'B', 'A', 'In a terminal', 'Runs', 'D', 'Pinned'],
-      'rows open in a tab or in a terminal come first, and the closed ones follow by last activity, whether running or pinned');
+      'rows open in a tab come first, then the one open only in a terminal, and the closed ones follow by last activity, whether running or pinned');
     set('a', { lastActiveAt: older + 240e3 });
     await list.refresh({ relist: true });
     eq(order(), ['C', 'B', 'A', 'In a terminal', 'Runs', 'D', 'Pinned'], 'a new message in the same 15-minute slot moves no row');
@@ -1051,17 +1051,17 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(order(), ['B', 'C', 'A', 'In a terminal', 'Runs', 'D', 'Pinned'], 'a new message in a newer slot moves its row to the top of that slot');
     tabs(['a', 'b', 'c', 'd']);
     await list.refresh();
-    eq(order(), ['B', 'C', 'A', 'In a terminal', 'D', 'Runs', 'Pinned'], 'a conversation just opened goes to the end of its slot');
+    eq(order(), ['B', 'C', 'A', 'D', 'In a terminal', 'Runs', 'Pinned'], 'a conversation just opened in a tab goes to the end of its slot among the rows open in a tab');
     await list.act('pin', ['["codex","b"]']);
     await list.refresh();
-    eq(order(), ['B', 'C', 'A', 'In a terminal', 'D', 'Runs', 'Pinned'], 'pinning a row does not move it');
+    eq(order(), ['B', 'C', 'A', 'D', 'In a terminal', 'Runs', 'Pinned'], 'pinning a row does not move it');
     tabs(['b', 'c', 'd']);
     await list.refresh();
     eq([order(), list.model().sections.find((x) => x.key === 'closed').rows.map((r) => r.title)],
-      [['B', 'C', 'In a terminal', 'D', 'Runs', 'A', 'Pinned'], ['A']], 'closing a conversation moves it down among the closed rows by its last activity, and into Recently closed');
+      [['B', 'C', 'D', 'In a terminal', 'Runs', 'A', 'Pinned'], ['A']], 'closing a conversation moves it down among the closed rows by its last activity, and into Recently closed');
     tabs(['a', 'b', 'c', 'd']);
     await list.refresh();
-    eq(order(), ['B', 'C', 'In a terminal', 'D', 'A', 'Runs', 'Pinned'], 'a conversation opened again goes last in its slot');
+    eq(order(), ['B', 'C', 'D', 'A', 'In a terminal', 'Runs', 'Pinned'], 'a conversation opened again goes last in its slot among the rows open in a tab');
     list.dispose();
     const fresh = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
     await fresh.refresh();
