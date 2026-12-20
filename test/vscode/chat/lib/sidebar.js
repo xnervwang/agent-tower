@@ -158,6 +158,8 @@ async function run(t) {
   // out of its … menu; the empty view has two, both shown.
   const button = (label) => page.locator(`${part} .title-actions .action-label[aria-label="${label}"]`);
   const listOpen = () => (empty ? empty.evaluate(() => { const b = document.querySelector('.hl-root'); return !!b && !b.hidden; }).catch(() => null) : null);
+  /* VS Code redraws the title bar from the context the extension sets as the conversation closes, apart from the page. */
+  await until(async () => ((await button('Session History').count()) === 1 && (await button('Hide Session History').count()) === 0) || null, 10000);
   check((await button('Session History').count()) === 1 && (await button('Hide Session History').count()) === 0,
     "the view's title bar has Session History", { show: await button('Session History').count(), hide: await button('Hide Session History').count() });
   if (await button('Session History').count()) {

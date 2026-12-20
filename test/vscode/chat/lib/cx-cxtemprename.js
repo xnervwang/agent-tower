@@ -19,6 +19,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const sessionList = require('./session-list');
+const { pickMenuItem } = require('./menu-pick');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -168,7 +169,7 @@ async function run(t) {
     if (items) {
       await shot('cxtr1-tab-menu', { features: ['codex temporary rename'], part: EDITOR,
         expect: `A Codex conversation tab titled with an hourglass (${HOURGLASS}) before its name, its page showing the message "Say: a question for a moment" and a reply; its tab's context menu is open and among its entries is "Rename Conversation".` });
-      await page.locator('.monaco-menu .action-label', { hasText: 'Rename Conversation' }).first().click();
+      await pickMenuItem(page, page.locator('.monaco-menu .action-label', { hasText: 'Rename Conversation' }).first(), { what: 'Rename Conversation' });
       const boxWas = await typeTitle(`${HOURGLASS} ${FROM_TAB}`);
       check(boxWas !== null && !String(boxWas).includes(HOURGLASS), 'the rename box starts with its title without the hourglass', boxWas);
       check(await until(() => asked('thread/name/set', id).some((p) => p.name === FROM_TAB), 15000), 'Codex is asked to keep the name typed, without the hourglass', asked('thread/name/set', id));
