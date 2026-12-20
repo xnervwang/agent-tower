@@ -6164,6 +6164,10 @@ async function main() {
        the last command runs and once the turn has ended, its one time line, its steps on a click and the click in the
        extension's log, on the stand-in claude program (lib/claude-focus-steps.js). */
     if (!real && step('claude-focus-steps')) await require('./lib/claude-focus-steps').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root, logs: path.join(p.user, 'logs'), id: ID });
+    /* A thought the model wrote as narration: a thinking row while its words stream, then in its place one row drawn as
+       the model's words with " · summary" after them, kept in view in Focus view and left out of /copy, on the stand-in
+       claude program (lib/claude-narration-words.js). */
+    if (!real && step('claude-narration-words')) await require('./lib/claude-narration-words').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* A message of yours and a supervisor's notice sent while a turn runs, taken up into it: each once, where the program
        took it up, also with Focus view on and after a window reload, on the stand-in claude program
        (lib/claude-midturn-messages.js). */
