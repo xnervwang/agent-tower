@@ -109,6 +109,10 @@ function summaryOf(text) {
 const wordOf = (reason) => String(reason || '').split(':')[0].trim();
 const same = (a, b) => JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b);
 const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+/* The most a target's shown title keeps. */
+const TITLE_MAX = 200;
+/* A target without what is only shown of it, for telling whether a change changes what the task does. */
+const acting = (t) => (t && typeof t === 'object' ? Object.fromEntries(Object.entries(t).filter(([k]) => k !== 'title')) : t);
 
 /* The dispatch until one that delivers is given: records the run as done without touching any conversation. */
 const stubDispatch = async () => ({ outcome: 'done', reason: 'dispatch-stub' });
@@ -507,6 +511,8 @@ function createScheduler(deps = {}) {
 
   const refuse = (why) => ({ refused: String(why).slice(0, 300) });
 
+  /* A target as the task keeps it. An existing conversation's may carry `title`, the title it had when a window made
+     the task, which the windows show while no list names the conversation; it changes nothing the task does. */
   function cleanTarget(t) {
     if (!t || typeof t !== 'object') return null;
     const cwd = text(t.cwd, 4096);
@@ -514,7 +520,8 @@ function createScheduler(deps = {}) {
     if (t.kind === 'conversation') {
       const engine = text(t.engine, 40), sessionId = text(t.sessionId, 200), key = text(t.key, 260);
       if (!/^[a-z][a-z0-9-]*$/.test(engine) || !sessionId || key !== `${engine}:${sessionId}`) return null;
-      return { kind: 'conversation', key, engine, sessionId, cwd };
+      const title = text(t.title, TITLE_MAX).trim();
+      return { kind: 'conversation', key, engine, sessionId, cwd, ...(title ? { title } : {}) };
     }
     if (t.kind === 'new') {
       const engine = text(t.engine, 40);
@@ -635,7 +642,7 @@ function createScheduler(deps = {}) {
     const bad = time.checkSchedule(task.schedule, task.tz);
     if (bad) return refuse(bad);
     const model = by && by.kind === 'model';
-    const behaves = BEHAVIOR.some((k) => !same(before[k], task[k]));
+    const behaves = BEHAVIOR.some((k) => (k === 'target' ? !same(acting(before.target), acting(task.target)) : !same(before[k], task[k])));
     const t = now();
     if (behaves) {
       task.revision = before.revision + 1;
