@@ -227,6 +227,24 @@ async function run(t) {
       /* Once the window opens again, the first tab is in front and the others are behind it with no page. */
       await front(ids[0][1]);
       await sleep(1500);
+      /* The conversation host outlives VS Code: the window that opens again reaches the host that ran before. Read as
+         the instance in the host's lock (src/agent-host/dirs.js) and whether the process holding it still runs: a host
+         that ended leaves its lock behind until the next one takes it. */
+      const hostNow = () => call(`const e = vscode.extensions.getExtension(${JSON.stringify(CORE_ID)}); const p = require("path");
+        const D = require(p.join(e.extensionPath, "src", "agent-host", "dirs.js")); const d = D.dirs(D.home());
+        let h = null; try { h = JSON.parse(require("fs").readFileSync(p.join(d.lock, "instance.json"), "utf8")); } catch (_) { return null; }
+        let alive = false; try { process.kill(Number(h.pid), 0); alive = true; } catch (err) { alive = !!err && err.code === "EPERM"; }
+        return { id: String(h.instanceId || ""), alive };`).catch(() => null);
+      const hostBefore = await hostNow();
+      /* On Windows the window's close() ends VS Code with taskkill /T, which follows the processes' parents and so ends
+         the conversation host as well, which a user quitting VS Code does not: there VS Code quits as the user quits
+         it, and close() only ends what is left. Elsewhere close() signals VS Code's own process group, which the host
+         is not in. */
+      if (process.platform === 'win32') {
+        await call('setTimeout(() => vscode.commands.executeCommand("workbench.action.quit"), 200); return true;').catch(() => {});
+        const quit = await until(() => (w.proc && (w.proc.exitCode !== null || w.proc.signalCode !== null)) || null, 30000, 200);
+        console.log(`  note  temp-mark: VS Code ${quit ? 'quit' : 'had not quit 30 s after Quit'}`);
+      }
       await w.close();
       w = await t.open();
       const openedAt = Date.now();
@@ -247,6 +265,9 @@ async function run(t) {
         was = now;
         if (i < 20) await sleep(500);
       }
+      const hostAfter = await hostNow();
+      check(!!hostBefore && !!hostBefore.id && !!hostAfter && hostAfter.id === hostBefore.id && hostAfter.alive,
+        'once VS Code quits and opens again, the conversation host that ran before still runs and holds its lock', { before: hostBefore, after: hostAfter });
       /* VS Code may drop the tabs opened since it last saved the window's state; the record of the window's chat tabs
          opens them again behind the tab in front, those of every agent (chat/index.js tabRecord). Every tab is back:
          the one in front and the others behind it with no page. */
