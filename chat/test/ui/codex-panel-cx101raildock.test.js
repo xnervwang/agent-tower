@@ -9,9 +9,10 @@
  * Codex's own question there is exactly as wide as the box (codex-chrome.css), not the width an open request in the log
  * takes over the log's right padding. Where the rail has no room over the bar (a short page with a tall request),
  * rail-over.js marks the bar and the rail rail-by, and the rail is hidden while the request waits, as on every agent's
- * page (claude-row-look.css): the bar's contents and its background keep the width they have with room. The window
- * step cx-railcard checks the same layout with document.elementFromPoint, on pages in a tab and in the side bar, in a
- * short window 600 pixels high.
+ * page (claude-row-look.css): the bar's contents and its background keep the width they have with room. With no request
+ * yet, the timeline's rail, which the page measures once it has drawn a whole view, is hidden where it reaches into the
+ * bar. The window step cx-railcard checks the same layout with document.elementFromPoint, on pages in a tab and in the
+ * side bar, in a short window 600 pixels high, and float-cover the rail of a page that has shown no request.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -167,6 +168,29 @@ test('the bar is not marked with the request in the log, or with no rail on the 
   } finally {
     done();
   }
+});
+
+test('with no request yet, the timeline\'s rail measured once the page has drawn a whole view is hidden where it reaches into the bar, and shows once it fits', () => {
+  /* A window too short for the rail: it ends at 230, past the bar's top at 150. The bar stands over the rail, as on a
+     Codex page (chat.css #bottom z-index 20, the rail's 6), so the rail has room only down to 4px over the bar's top. */
+  const g = { railBottom: 230, barTop: 150 };
+  const s = stage([], g);
+  global.getComputedStyle = (n) => ({ paddingTop: n === s.bar ? '24px' : '0px', zIndex: n === s.rail ? '6' : '20' });
+  try {
+    const t = timeline();
+    assert.equal(typeof (t.rail && t.rail.measure), 'function', 'the timeline gives its rail, a RailOver, to the page');
+    /* The page's reset, once the view's rows are drawn (chat.js gives the timeline's rail to reset-dock.js). */
+    const R = require('../../media/reset-dock.js');
+    R.create({ rail: t.rail }).after();
+    assert.equal(s.rail.classList.contains('rail-by'), true, 'the page has painted no request: the rail is hidden all the same');
+    assert.equal(s.bar.classList.contains('rail-by'), false, 'the bar, which holds no request, is not marked');
+    g.barTop = 400;
+    s.fire();
+    assert.equal(s.rail.classList.contains('rail-by'), false, 'the window grown: the rail shows again, its sizes followed from that measure');
+  } finally {
+    done();
+  }
+  assert.match(chatText.script(), /rail: RO \|\| \(CT && CT\.rail\) \|\| null/, 'chat.js gives the timeline\'s rail to its reset on a Codex page');
 });
 
 test("the settings card's input box is 7rem wide at most, and narrower in a card without room for 7rem", () => {
