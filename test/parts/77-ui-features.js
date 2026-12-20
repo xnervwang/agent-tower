@@ -8,7 +8,9 @@
  * test/vscode/ui-features.json for test/vscode/ui.js, with every setting, command and view but the chat pages', and
  * test/vscode/chat/ui-features.json for test/vscode/chat/run.js, with the chat pages' settings, commands and views
  * (agentTower.chat.*). No setting, command or view is left out of its list, a feature with no step says why the window
- * cannot show it, and the steps of a feature change each setting, run each command and read each view it lists.
+ * cannot show it, and the steps of a feature change each setting, run each command and read each view it lists. A view
+ * that shows only behind a setting off by default (`config.<key>` in its `when`, the key's default false) may stay out of
+ * the list until a step turns that setting on and reads it; that setting is then in a feature of one of the two lists.
  *
  * The steps are read from the source, since loading either script needs Playwright. In ui.js a step runs from its
  * step('<name>', ...) call to the next one. In chat/run.js a step runs from its step('<name>') to the next step( call,
@@ -60,7 +62,7 @@ function chatSteps(dir) {
 }
 
 /* The checks of one feature list; `what` names the list in each message. */
-function verify(eq, { what, test, features, byName, looks, settings, commands, views, settingRe, commandRe }) {
+function verify(eq, { what, test, features, byName, looks, settings, commands, views, hidden = new Set(), settingRe, commandRe }) {
   eq(features.filter((f) => !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(f.id) || typeof f.what !== 'string' || !f.what
     || !['steps', 'looks', 'settings', 'commands', 'views'].every((k) => Array.isArray(f[k]))).map((f) => f.id), [],
   `${what}: every feature has a lower-case hyphenated id, a line saying what it is, and lists of steps, looks, settings, commands and views`);
@@ -81,7 +83,7 @@ function verify(eq, { what, test, features, byName, looks, settings, commands, v
   const listed = (k) => new Set(features.flatMap((f) => f[k]));
   eq(settings.filter((s) => !listed('settings').has(s)), [], `${what}: each of the ${settings.length} settings in package.json is in a feature`);
   eq(commands.filter((c) => !listed('commands').has(c)), [], `${what}: each of the ${commands.length} commands in package.json is in a feature`);
-  eq(views.filter((v) => !listed('views').has(v)), [], `${what}: each of the ${views.length} views in package.json is in a feature`);
+  eq(views.filter((v) => !listed('views').has(v) && !hidden.has(v)), [], `${what}: each of the ${views.length} views in package.json is in a feature, but one behind a setting off by default`);
   eq([...listed('settings')].filter((s) => !settings.includes(s)).concat([...listed('commands')].filter((c) => !commands.includes(c)),
     [...listed('views')].filter((v) => !views.includes(v))), [], `${what}: and the list names no setting, command or view of package.json it does not cover`);
 
@@ -102,6 +104,11 @@ module.exports = async ({ eq, root }) => {
   const settings = Object.keys(pkg.contributes.configuration.properties);
   const views = Object.values(pkg.contributes.views).flat().map((v) => v.id);
   const ours = (x) => !x.startsWith(CHAT);
+  /* The views shown only behind a setting off by default, each with that setting. */
+  const props = pkg.contributes.configuration.properties;
+  const behind = new Map(Object.values(pkg.contributes.views).flat().map((v) => [v.id, [...String(v.when || '').matchAll(/\bconfig\.([A-Za-z0-9_.]+)/g)]
+    .map((m) => m[1]).filter((k) => props[k] && props[k].default === false)]).filter(([, keys]) => keys.length));
+  const hidden = new Set(behind.keys());
 
   const file = path.join(root, 'test', 'vscode', 'ui.js');
   const source = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
@@ -110,16 +117,23 @@ module.exports = async ({ eq, root }) => {
   verify(eq, { what: 'ui-features.json', test: 'ui.js',
     features: JSON.parse(fs.readFileSync(path.join(root, 'test', 'vscode', 'ui-features.json'), 'utf8')),
     byName, looks: new Set([...source.matchAll(/\blook\(\s*'([a-z0-9-]+)'/g)].map((m) => m[1])),
-    settings: settings.filter(ours), commands: commands.filter(ours), views: views.filter(ours),
+    settings: settings.filter(ours), commands: commands.filter(ours), views: views.filter(ours), hidden,
     settingRe: (key) => new RegExp(`\\bsetting\\(\\s*'${key}'`), commandRe: (c) => new RegExp(`\\b(exec|viaUi)\\(\\s*'${c}'`) });
 
   const chat = chatSteps(path.join(root, 'test', 'vscode', 'chat'));
   verify(eq, { what: 'chat/ui-features.json', test: 'chat/run.js',
     features: JSON.parse(fs.readFileSync(path.join(root, 'test', 'vscode', 'chat', 'ui-features.json'), 'utf8')),
     byName: chat.byName, looks: chat.looks,
-    settings: settings.filter((s) => !ours(s)), commands: commands.filter((c) => !ours(c)), views: views.filter((v) => !ours(v)),
+    settings: settings.filter((s) => !ours(s)), commands: commands.filter((c) => !ours(c)), views: views.filter((v) => !ours(v)), hidden,
     settingRe: (key) => new RegExp(`\\bsetting\\(\\s*'${key}'|'${key}'\\s*:`),
     commandRe: (c) => new RegExp(`\\b(exec|viaUi)\\(\\s*'${c}'|\\bexecuteCommand\\(\\s*["']${c}["']`) });
+
+  /* A view left out because it shows only behind a setting off by default still has that setting in a feature. */
+  const allFeatures = [path.join(root, 'test', 'vscode', 'ui-features.json'), path.join(root, 'test', 'vscode', 'chat', 'ui-features.json')]
+    .flatMap((f) => JSON.parse(fs.readFileSync(f, 'utf8')));
+  const listedViews = new Set(allFeatures.flatMap((f) => f.views)), listedSettings = new Set(allFeatures.flatMap((f) => f.settings));
+  eq([...behind].filter(([v, keys]) => !listedViews.has(v) && !keys.some((k) => listedSettings.has(k))).map(([v]) => v), [],
+    'a view left out of the lists, shown only behind a setting off by default, has that setting in a feature');
 
   /* The Codex Settings tab's entry names the sections and controls its page has, as Codex's own settings page has them. */
   const own = JSON.parse(fs.readFileSync(path.join(root, 'test', 'vscode', 'chat', 'ui-features.json'), 'utf8')).find((f) => f.id === 'codex-own-settings') || {};

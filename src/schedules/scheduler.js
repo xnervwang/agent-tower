@@ -1,0 +1,846 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The core of the scheduled tasks, which the conversation host runs (src/agent-host/schedules.js): which runs are due,
+ * the queue they wait in, their claims, records and states, and the requests that change the tasks. The files are
+ * store.js's and the times time.js's; what a run does is the `dispatch` it is given.
+ *
+ * A pass looks at every task of this machine that this build understands (format.js) and whose target is an existing
+ * conversation; tasks of another machine, of a newer format, or that would open a new conversation are shown and left
+ * alone. A pass runs at each task's next run time and at least every LIMITS.tickMs, and after every request.
+ *
+ * Slots and runs. Each time a task's schedule names is a slot (time.js); its run is due at the slot plus the task's
+ * offset, and is known by `<id>-<slot>`, so that a slot is run once: one that already has a record is not run again,
+ * as when the clocks go back. A slot due while the host runs is run then; slots that went by while it did not run (the
+ * machine off or asleep, the host stopped) are caught up once a pass finds them more than LIMITS.lateMs late: only the
+ * latest of them, only if it is no older than LIMITS.catchUpMs and the task's catchUp is not false, else it is recorded
+ * as discarded; either record counts the earlier ones it stands for in `missed`. Slots that pass while the windows'
+ * switch is off (enabled.json, or agentTower.chat.runInBackground off) go by unrun, as those of a paused task do, and
+ * are not caught up later.
+ *
+ * The queue. A due run waits until fewer than LIMITS.concurrent runs are under way and no run for the same target
+ * conversation is, the earliest slot first; one that has waited LIMITS.queueMs is skipped (queue-timeout). A slot that
+ * comes while the task's previous run is queued or under way is skipped (busy-slot). Skipped and discarded slots are
+ * done with: they are not caught up.
+ *
+ * A run. It claims the task (store.js claim; another holder of this machine whose process is gone, or any holder whose
+ * heartbeat is older than LIMITS.staleMs, is taken over, as src/engines/codex/wakeup.js claim() does), reads the slot's
+ * records again (another host may have run it meanwhile), writes the record with dispatchedAt and outcome dispatched,
+ * and only then calls dispatch(task, run, context): at most once, so a host that stops after that leaves the record
+ * dispatched, which the next host marks unknown. dispatch's answer, or timeout after the task's maxRunMinutes, is
+ * written to the record, then to the state, then the claim is let go. The holder rewrites the claim's heartbeatAt every
+ * LIMITS.heartbeatMs while the run is under way.
+ *
+ * States. A one-time task is done once its slot has run, missed when its slot was skipped or discarded, expired when
+ * its expiresAt came first; a task of any kind is expired from its expiresAt on. The same class of failure
+ * LIMITS.failuresToPause times in a row (the reason's first word for a failure; timeout; waiting-approval) pauses it
+ * with pausedReason `failures: <class>`; a done run starts the count again. A run whose reason starts with one of
+ * PAUSE_AT_ONCE pauses its task at once with that word; so does a target conversation that targetGone() says is gone.
+ *
+ * Who changes a task: requests are made `by` the user (the windows) or by a model ({ kind: 'model', key }, which the
+ * host checks before it asks). A model's new task, and its change to a task's behavior, wait for the user's approval of
+ * that revision (approval.revision); the user's own changes are approved as made.
+ *
+ * deps: store (store.js), now(), timers { setTimeout, clearTimeout }, dispatch, context (dispatch's third argument),
+ * targetGone(task) (a promise of true, false, or null when that cannot be told), machine, machineLabel, alive(pid,
+ * procStart), pid, emit(id), onHold(holding), log(line), limits (to override LIMITS).
+ *
+ * No editor API here.
+ */
+const crypto = require('crypto');
+const path = require('path');
+const time = require('./time');
+const { tooNew } = require('./format');
+
+const LIMITS = Object.freeze({
+  concurrent: 3,
+  queueMs: 30 * 60e3,
+  staleMs: 2 * 60e3,
+  heartbeatMs: 30e3,
+  catchUpMs: 7 * 24 * 3600e3,
+  lateMs: 2 * 60e3,
+  failuresToPause: 3,
+  tickMs: 30e3,
+});
+const STATUSES = Object.freeze(['active', 'paused', 'pending', 'done', 'expired', 'missed', 'cancelled']);
+/* The fields whose change makes a new revision. */
+const BEHAVIOR = Object.freeze(['prompt', 'schedule', 'tz', 'target', 'permission', 'whenClosed', 'maxRunMinutes', 'expiresAt', 'catchUp']);
+const PATCHABLE = Object.freeze(['name', ...BEHAVIOR, 'trust']);
+/* The outcomes whose class counts toward pausing a task. */
+const COUNTED = Object.freeze(['failed', 'timeout', 'waiting-approval']);
+const OUTCOMES = Object.freeze(['done', 'failed', 'timeout', 'waiting-approval', 'skipped', 'unknown']);
+/* The reasons that pause a task at once. */
+const PAUSE_AT_ONCE = Object.freeze(['target-gone', 'permission-widened', 'folder-changed', 'untrusted']);
+const MAX_RUN_MINUTES = 24 * 60;
+const DEFAULT_RUN_MINUTES = 120;
+/* How long a model's task lasts unless it says otherwise. */
+const MODEL_EXPIRY_MS = 7 * 24 * 3600e3;
+const NAME_MAX = 200;
+const PROMPT_MAX = 50000;
+const SUMMARY_MAX = 300;
+
+/* What looks like a credential in a reply's first paragraph. */
+const SECRETS = [
+  /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g,
+  /\b(?:sk|pk|rk)-[A-Za-z0-9_-]{16,}/g,
+  /\bgh[pousr]_[A-Za-z0-9]{20,}/g,
+  /\bxox[abprs]-[A-Za-z0-9-]{10,}/g,
+  /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
+  /\bbearer\s+[A-Za-z0-9._~+/-]{8,}=*/gi,
+  /\b(?:token|password|passwd|secret|api[_-]?key|access[_-]?key)\s*[:=]\s*\S+/gi,
+];
+/* A long run of letters and digits mixed, as a key or a token is; a long word or a path is left. */
+const OPAQUE = /[A-Za-z0-9+_=-]{32,}/g;
+const mixed = (m) => (m.match(/\d/g) || []).length >= 4 && (m.match(/[A-Za-z]/g) || []).length >= 4;
+
+/* The first paragraph of `text`, on one line, what looks like a credential taken out, at most SUMMARY_MAX long. */
+function summaryOf(text) {
+  const first = String(text == null ? '' : text).replace(/\r\n/g, '\n').trim().split(/\n\s*\n/)[0] || '';
+  let s = first.replace(/\s+/g, ' ').trim();
+  for (const re of SECRETS) s = s.replace(re, '[redacted]');
+  s = s.replace(OPAQUE, (m) => (mixed(m) ? '[redacted]' : m));
+  return s.length > SUMMARY_MAX ? `${s.slice(0, SUMMARY_MAX - 1)}…` : s;
+}
+
+/* The fixed word a reason starts with. */
+const wordOf = (reason) => String(reason || '').split(':')[0].trim();
+const same = (a, b) => JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b);
+const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+/* The most a target's shown title keeps. */
+const TITLE_MAX = 200;
+/* A target without what is only shown of it, for telling whether a change changes what the task does. */
+const acting = (t) => (t && typeof t === 'object' ? Object.fromEntries(Object.entries(t).filter(([k]) => k !== 'title')) : t);
+
+/* The dispatch until one that delivers is given: records the run as done without touching any conversation. */
+const stubDispatch = async () => ({ outcome: 'done', reason: 'dispatch-stub' });
+
+function createScheduler(deps = {}) {
+  const store = deps.store;
+  const now = deps.now || Date.now;
+  const timers = deps.timers || { setTimeout, clearTimeout };
+  const limits = Object.assign({}, LIMITS, deps.limits || {});
+  const say = (line) => { try { if (deps.log) deps.log(`scheduled tasks: ${line}`); } catch (_) { /* not logged */ } };
+  const machine = deps.machine || require('./machine').machineId();
+  const machineLabel = deps.machineLabel !== undefined ? String(deps.machineLabel) : require('./machine').machineLabel();
+  const alive = deps.alive || ((pid, start) => require('../supervisors/proc-start').alive(pid, start));
+  const pid = deps.pid || process.pid;
+  const procStart = (() => { try { const s = require('../supervisors/proc-start').startOf(pid); return s === null ? null : String(s); } catch (_) { return null; } })();
+  const targetGone = deps.targetGone || (async () => null);
+  let dispatch = typeof deps.dispatch === 'function' ? deps.dispatch : stubDispatch;
+  const emit = (id) => { try { if (deps.emit) deps.emit(id); } catch (e) { say(`telling the windows of ${id}: ${(e && e.message) || e}`); } };
+
+  /* The runs waiting: { id, slot, catchUp, manual, extra, queuedAt }. */
+  const queue = [];
+  /* The runs under way, by task: { slot, n, key, owner, record }. */
+  const running = new Map();
+  /* Tasks removed while a run of theirs was under way: what the run writes afterwards is dropped. */
+  const deleted = new Set();
+  let timer = null;
+  let passing = null;
+  let again = false;
+  let stopped = false;
+  let started = false;
+  let on = false;
+  let holding = false;
+  let soonest = 0;
+  let beatAt = 0;
+
+  const oneShot = (task) => !!(task && task.schedule && task.schedule.type === 'at');
+  const anchorOf = (task) => Number(task && task.createdAt) || 0;
+  const approvedNow = (task) => !!(task && task.approval && task.approval.state === 'approved' && task.approval.revision === task.revision);
+  const executable = (task) => !!(task && task.target && task.target.kind === 'conversation');
+  const readOnlyOf = (task, state) => {
+    if (tooNew(task) || tooNew(state)) return 'format-newer';
+    if (String((task && task.machine) || '') !== machine) return 'machine-other';
+    return null;
+  };
+  const blankState = (id, status = 'active', pausedReason = null) => ({ status, pausedReason, nextDueAt: 0, offsetMs: time.offsetOf(id), lastRun: null, failures: { class: null, count: 0 } });
+  const plainState = (s) => { const o = Object.assign({}, s); delete o.format; delete o.writer; return o; };
+  const lastOf = (r) => ({ runId: r.runId, slot: r.slot, outcome: r.outcome, at: r.endedAt || r.dispatchedAt || now() });
+  const inFlight = (id) => running.has(id) || queue.some((q) => q.id === id);
+  const slotOfRun = (runId, id) => { const s = String(runId || ''); return s.startsWith(`${id}-`) ? Number(s.slice(id.length + 1)) || 0 : 0; };
+
+  const writeState = (id, s) => store.putState(id, plainState(s));
+  /* Reads task `id`'s state, lets fn change it, and writes it; null for a task this host leaves alone. */
+  function patchState(id, fn) {
+    const task = store.task(id);
+    if (!task || deleted.has(id)) return null;
+    const s = plainState(store.state(id) || blankState(id));
+    if (readOnlyOf(task, s)) return null;
+    fn(s, task);
+    writeState(id, s);
+    emit(id);
+    return s;
+  }
+
+  /* A record for slot `slot` of task `id` that did not run. */
+  function note(id, slot, outcome, reason, extra = {}) {
+    const n = store.runsOfSlot(id, slot).length + 1;
+    const doc = Object.assign({ runId: `${id}-${slot}`, slot, catchUp: false, claimedAt: 0, dispatchedAt: 0, endedAt: now(), outcome, reason: reason || null,
+      conversationKey: null, summary: '', seen: false }, extra);
+    store.putRun(id, slot, n, doc);
+    return doc;
+  }
+
+  function dropQueued(id, reason) {
+    for (const q of queue.filter((x) => x.id === id)) {
+      queue.splice(queue.indexOf(q), 1);
+      if (reason) note(id, q.slot, 'skipped', reason, q.extra);
+    }
+  }
+
+  /* ---------- the claim ---------- */
+
+  function staleClaim(o) {
+    if (o === undefined) return false;
+    const beat = Number(o && (o.heartbeatAt || o.at)) || 0;
+    if (o && String(o.machine || '') === machine && Number(o.pid) > 0 && !alive(Number(o.pid), o.procStart || null)) return true;
+    return now() - beat > limits.staleMs;
+  }
+
+  /* Takes over task `id`'s claim left by `o`: the run it was for is marked unknown when it was sent, skipped when not. */
+  function takeOver(id, o) {
+    if (!store.takeOver(id)) return false;
+    const slot = slotOfRun(o && o.runId, id);
+    say(`took over the claim of task ${id}, left by process ${(o && o.pid) || 'unknown'}`);
+    if (!slot) return true;
+    const recs = store.runsOfSlot(id, slot);
+    const last = recs[recs.length - 1];
+    let r = null;
+    if (last && last.doc.outcome === 'dispatched') {
+      r = Object.assign({}, last.doc, { outcome: 'unknown', reason: 'host-gone: the process that sent it stopped before the run ended', endedAt: now() });
+      delete r.format; delete r.writer;
+      store.putRun(id, slot, last.n, r);
+    } else if (!recs.length) r = note(id, slot, 'skipped', 'host-stopped: the process that claimed it stopped before sending it');
+    if (r) patchState(id, (s) => { s.lastRun = lastOf(r); });
+    return true;
+  }
+
+  /* What a host that stopped left: stale claims taken over, and records left dispatched with no claim marked unknown. */
+  function recover() {
+    for (const id of store.ids()) {
+      const task = store.task(id);
+      if (!task || readOnlyOf(task, store.state(id))) continue;
+      const o = store.claimOf(id);
+      if (o !== undefined) { if (!running.has(id) && staleClaim(o)) takeOver(id, o); continue; }
+      for (const r of store.runs(id)) {
+        if (r.doc.outcome !== 'dispatched') continue;
+        const doc = Object.assign({}, r.doc, { outcome: 'unknown', reason: 'host-gone: the host that sent it stopped before the run ended', endedAt: now() });
+        delete doc.format; delete doc.writer;
+        store.putRun(id, r.slot, r.n, doc);
+        patchState(id, (s) => { if (s.lastRun && s.lastRun.runId === doc.runId) s.lastRun = lastOf(doc); });
+      }
+    }
+  }
+
+  function beat() {
+    if (!running.size || now() - beatAt < limits.heartbeatMs) return;
+    beatAt = now();
+    for (const [id, r] of running) {
+      if (!r.owner) continue;
+      r.owner.heartbeatAt = beatAt;
+      store.heartbeat(id, r.owner);
+    }
+  }
+
+  /* ---------- due slots ---------- */
+
+  /* Puts the run of slot `slot` in the queue, or records why not. */
+  function offer(task, s, slot, { catchUp = false, extra = {}, manual = false } = {}) {
+    const id = task.id;
+    if (!manual && store.runsOfSlot(id, slot).length) return null;
+    if (inFlight(id)) {
+      const r = note(id, slot, 'skipped', 'busy-slot: the run before it has not ended', extra);
+      s.lastRun = lastOf(r);
+      if (oneShot(task) && !manual) s.status = 'missed';
+      return null;
+    }
+    const q = { id, slot, catchUp, manual, extra, queuedAt: now() };
+    queue.push(q);
+    return q;
+  }
+
+  /* Moves active task `task` with state `s` on to now: true when `s` changed. `live` is the windows' switch. */
+  function advance(task, s, live) {
+    const id = task.id, t = now();
+    if (s.status !== 'active') return false;
+    if (!approvedNow(task)) { s.status = 'pending'; s.pausedReason = 'approval-needed'; dropQueued(id); return true; }
+    if (task.expiresAt && t >= Number(task.expiresAt)) { s.status = 'expired'; s.nextDueAt = 0; dropQueued(id); return true; }
+    if (!Number.isFinite(Number(s.offsetMs))) s.offsetMs = time.offsetOf(id);
+    const off = Number(s.offsetMs) || 0;
+    if (!(Number(s.nextDueAt) > 0)) {
+      /* A one-time task's run waits in the queue or is under way. */
+      if (inFlight(id)) return false;
+      if (!oneShot(task)) {
+        const next = time.nextSlot(task.schedule, task.tz, t, { anchor: anchorOf(task) });
+        if (!next) return false;
+        s.nextDueAt = next;
+        return true;
+      }
+      /* A one-time task is done once its slot was sent, missed once it was recorded otherwise; one never recorded (its
+         host stopped while it waited in the queue) is due by the rules below. */
+      const slot = time.nextSlot(task.schedule, task.tz, 0);
+      const recs = slot ? store.runsOfSlot(id, slot) : [];
+      if (recs.some((r) => Number(r.doc.dispatchedAt) > 0)) { s.status = 'done'; return true; }
+      if (recs.length || !slot) { s.status = 'missed'; return true; }
+      s.nextDueAt = slot;
+      if (slot + off > t) return true;
+    }
+    const due = Number(s.nextDueAt);
+    if (due + off > t) return false;
+    const last = time.lastSlot(task.schedule, task.tz, t - off, { anchor: anchorOf(task), notBefore: due }) || due;
+    const missed = Math.max(0, time.countSlots(task.schedule, task.tz, due, last, { anchor: anchorOf(task) }) - 1);
+    const extra = missed ? { missed } : {};
+    s.nextDueAt = oneShot(task) ? 0 : time.nextSlot(task.schedule, task.tz, last, { anchor: anchorOf(task) });
+    if (!live) {
+      /* The windows' switch is off: the slot goes by unrun, and a one-time task with it. */
+      if (oneShot(task)) { s.lastRun = lastOf(note(id, last, 'discarded', 'switched-off: scheduled tasks were turned off when it came', extra)); s.status = 'missed'; }
+      return true;
+    }
+    if (t - (last + off) <= limits.lateMs) { offer(task, s, last, { extra }); return true; }
+    let why = '';
+    if (task.catchUp === false) why = 'catch-up-off: it came while the conversation host was not running, and the task does not catch up';
+    else if (t - last > limits.catchUpMs) why = `too-old: it came while the conversation host was not running, more than ${Math.round(limits.catchUpMs / 86400e3)} days ago`;
+    if (why) {
+      s.lastRun = lastOf(note(id, last, 'discarded', why, extra));
+      if (oneShot(task)) s.status = 'missed';
+      return true;
+    }
+    offer(task, s, last, { catchUp: true, extra });
+    return true;
+  }
+
+  /* The runs that waited too long in the queue are skipped. */
+  function expireQueue() {
+    for (const q of [...queue]) {
+      if (now() - q.queuedAt <= limits.queueMs) continue;
+      queue.splice(queue.indexOf(q), 1);
+      const r = note(q.id, q.slot, 'skipped', `queue-timeout: it waited more than ${Math.round(limits.queueMs / 60e3)} minutes for its turn`, q.extra);
+      patchState(q.id, (s, task) => { s.lastRun = lastOf(r); if (oneShot(task) && !q.manual && s.status === 'active') s.status = 'missed'; });
+    }
+  }
+
+  /* Whether the host should keep running for this machine's tasks, and when the next of them is due. */
+  function reckon() {
+    let hold = false;
+    let next = 0;
+    for (const id of store.ids()) {
+      const task = store.task(id);
+      const s = store.state(id);
+      if (!task || !s || readOnlyOf(task, s) || !executable(task) || s.status !== 'active' || !approvedNow(task)) continue;
+      if (task.whenClosed !== false) hold = true;
+      const at = Number(s.nextDueAt) > 0 ? Number(s.nextDueAt) + (Number(s.offsetMs) || 0) : 0;
+      if (at && (!next || at < next)) next = at;
+    }
+    soonest = next;
+    const was = holding;
+    holding = on && (hold || running.size > 0 || queue.length > 0);
+    if (was !== holding && deps.onHold) { try { deps.onHold(holding); } catch (_) { /* the listener's own */ } }
+  }
+
+  async function pass() {
+    const sw = store.enabled();
+    on = sw.enabled && sw.runInBackground;
+    beat();
+    expireQueue();
+    for (const id of store.ids()) {
+      if (deleted.has(id)) continue;
+      const task = store.task(id);
+      if (!task) continue;
+      const stored = store.state(id);
+      if (readOnlyOf(task, stored) || !executable(task)) continue;
+      const s = plainState(stored || blankState(id, approvedNow(task) ? 'active' : 'pending', approvedNow(task) ? null : 'approval-needed'));
+      let changed = !stored;
+      try { changed = advance(task, s, on) || changed; } catch (e) { say(`task ${id}: ${(e && e.message) || e}`); }
+      if (changed) { writeState(id, s); emit(id); }
+    }
+    reckon();
+    pump();
+  }
+
+  /* Runs a pass now, or once the one under way ends. */
+  function tick() {
+    if (stopped) return Promise.resolve();
+    if (passing) { again = true; return passing; }
+    passing = (async () => {
+      try {
+        do { again = false; await pass(); } while (again && !stopped);
+      } catch (e) { say(`a pass failed: ${(e && e.stack) || e}`); }
+      passing = null;
+      arm();
+    })();
+    return passing;
+  }
+
+  function arm() {
+    if (stopped || !started) return;
+    if (timer) timers.clearTimeout(timer);
+    let wait = limits.tickMs;
+    if (on && soonest) wait = Math.min(wait, soonest - now());
+    timer = timers.setTimeout(() => { timer = null; tick(); }, Math.max(50, wait));
+    if (timer && typeof timer.unref === 'function') timer.unref();
+  }
+
+  /* ---------- runs ---------- */
+
+  function pump() {
+    if (stopped || !on) return;
+    queue.sort((a, b) => a.slot - b.slot || a.queuedAt - b.queuedAt);
+    for (const q of [...queue]) {
+      if (running.size >= limits.concurrent) break;
+      const task = store.task(q.id);
+      const key = (task && task.target && task.target.key) || '';
+      if (key && [...running.values()].some((r) => r.key === key)) continue;
+      queue.splice(queue.indexOf(q), 1);
+      const r = { slot: q.slot, n: 0, key, owner: null, record: null };
+      running.set(q.id, r);
+      begin(q, r).catch((e) => {
+        say(`the run of task ${q.id}: ${(e && e.stack) || e}`);
+        if (running.get(q.id) === r) { running.delete(q.id); if (r.owner) store.release(q.id); }
+        reckon();
+        pump();
+      });
+    }
+  }
+
+  /* Why queued run `q` of `task` does not start now, or ''. */
+  function startWhy(task, s, q) {
+    const ro = readOnlyOf(task, s);
+    if (ro) return `${ro}: this host does not run it`;
+    if (!executable(task)) return 'not-runnable: its target is not an existing conversation';
+    if (!approvedNow(task)) return 'approval-needed: the user has not approved this revision';
+    const status = (s && s.status) || 'active';
+    if (status === 'cancelled' || status === 'pending') return `${status}: the task does not run`;
+    if (!q.manual && status !== 'active') return `${status}: the task is not active`;
+    return '';
+  }
+
+  async function begin(q, r) {
+    const id = q.id;
+    const left = (outcome, reason, change) => {
+      running.delete(id);
+      if (!deleted.has(id) && store.task(id)) {
+        const rec = note(id, q.slot, outcome, reason, q.extra);
+        patchState(id, (s, task) => {
+          s.lastRun = lastOf(rec);
+          if (oneShot(task) && !q.manual && s.status === 'active') s.status = 'missed';
+          if (change) change(s);
+        });
+      }
+      reckon();
+      pump();
+    };
+    let task = store.task(id);
+    if (!task || deleted.has(id)) { running.delete(id); reckon(); pump(); return; }
+    const why = startWhy(task, store.state(id), q);
+    if (why) { left('skipped', why); return; }
+    let gone = null;
+    try { gone = await targetGone(task); } catch (_) { gone = null; }
+    if (gone === true) {
+      left('skipped', 'target-gone: its target conversation is not among this machine\'s conversations', (s) => { if (s.status === 'active') { s.status = 'paused'; s.pausedReason = 'target-gone'; } });
+      return;
+    }
+    if (deleted.has(id) || !store.task(id)) { running.delete(id); reckon(); pump(); return; }
+    if (stopped) { left('skipped', 'host-stopped: the conversation host stopped before it was sent'); return; }
+    const runId = `${id}-${q.slot}`;
+    const owner = { pid, procStart, machine, runId, at: now(), heartbeatAt: now() };
+    let c = store.claim(id, owner);
+    if (!c.ok && staleClaim(c.owner)) { takeOver(id, c.owner); c = store.claim(id, owner); }
+    if (!c.ok) { left('skipped', 'busy-slot: another process holds the claim of this task\'s run'); return; }
+    r.owner = owner;
+    /* Another host may have run this slot meanwhile (two hosts as one hands over to the next). */
+    if (!q.manual && store.runsOfSlot(id, q.slot).length) { store.release(id); running.delete(id); reckon(); pump(); return; }
+    task = store.task(id);
+    if (!task || startWhy(task, store.state(id), q)) { store.release(id); r.owner = null; left('skipped', startWhy(task || {}, store.state(id), q) || 'removed: the task is gone'); return; }
+    const t = now();
+    r.n = store.runsOfSlot(id, q.slot).length + 1;
+    r.record = { runId, slot: q.slot, catchUp: !!q.catchUp, claimedAt: owner.at, dispatchedAt: t, endedAt: 0, outcome: 'dispatched', reason: null,
+      conversationKey: null, summary: '', seen: false, ...q.extra };
+    store.putRun(id, q.slot, r.n, r.record);
+    patchState(id, (s) => { s.lastRun = lastOf(r.record); });
+    const minutes = Math.min(MAX_RUN_MINUTES, Math.max(1, Math.floor(Number(task.maxRunMinutes)) || DEFAULT_RUN_MINUTES));
+    let limit = null;
+    const result = await new Promise((resolve) => {
+      limit = timers.setTimeout(() => resolve({ outcome: 'timeout', reason: `timeout: the run took longer than ${minutes} minutes` }), minutes * 60e3);
+      if (limit && typeof limit.unref === 'function') limit.unref();
+      Promise.resolve()
+        .then(() => dispatch(task, { runId, slot: q.slot, catchUp: !!q.catchUp, manual: !!q.manual, prompt: task.prompt, target: task.target }, deps.context))
+        .then(resolve, (e) => resolve({ outcome: 'failed', reason: `dispatch-error: ${String((e && e.message) || e).slice(0, 200)}` }));
+    });
+    timers.clearTimeout(limit);
+    end(task, q, r, result);
+  }
+
+  /* Writes the end of run `r`: the record, then the state, then the claim let go. */
+  function end(task, q, r, result) {
+    const id = task.id;
+    const res = result && typeof result === 'object' ? result : {};
+    const outcome = OUTCOMES.includes(res.outcome) ? res.outcome : 'unknown';
+    const reason = typeof res.reason === 'string' && res.reason ? res.reason.slice(0, 300) : (outcome === 'unknown' ? 'no-outcome: the run gave none' : null);
+    running.delete(id);
+    if (deleted.has(id) || !store.task(id)) { reckon(); pump(); return; }
+    Object.assign(r.record, { endedAt: now(), outcome, reason, conversationKey: typeof res.conversationKey === 'string' ? res.conversationKey.slice(0, 200) : null,
+      summary: summaryOf(res.summary) });
+    store.putRun(id, q.slot, r.n, r.record);
+    const word = wordOf(reason);
+    patchState(id, (s, t) => {
+      s.lastRun = lastOf(r.record);
+      const f = s.failures && typeof s.failures === 'object' ? s.failures : { class: null, count: 0 };
+      if (outcome === 'done') s.failures = { class: null, count: 0 };
+      else if (COUNTED.includes(outcome)) {
+        const cls = outcome === 'failed' ? (word || 'failed') : outcome;
+        s.failures = f.class === cls ? { class: cls, count: (Number(f.count) || 0) + 1 } : { class: cls, count: 1 };
+      }
+      if (oneShot(t) && !q.manual && s.status === 'active') s.status = 'done';
+      else if (s.status === 'active' && PAUSE_AT_ONCE.includes(word)) { s.status = 'paused'; s.pausedReason = word; } else if (s.status === 'active' && s.failures.count >= limits.failuresToPause) {
+        s.status = 'paused';
+        s.pausedReason = `failures: ${s.failures.class}`;
+        say(`task ${id} paused after ${s.failures.count} runs in a row that ended in ${s.failures.class}`);
+      }
+    });
+    store.release(id);
+    reckon();
+    pump();
+    arm();
+  }
+
+  /* ---------- requests ---------- */
+
+  const refuse = (why) => ({ refused: String(why).slice(0, 300) });
+
+  /* A target as the task keeps it. An existing conversation's may carry `title`, the title it had when a window made
+     the task, which the windows show while no list names the conversation; it changes nothing the task does. */
+  function cleanTarget(t) {
+    if (!t || typeof t !== 'object') return null;
+    const cwd = text(t.cwd, 4096);
+    if (cwd && !path.isAbsolute(cwd)) return null;
+    if (t.kind === 'conversation') {
+      const engine = text(t.engine, 40), sessionId = text(t.sessionId, 200), key = text(t.key, 260);
+      if (!/^[a-z][a-z0-9-]*$/.test(engine) || !sessionId || key !== `${engine}:${sessionId}`) return null;
+      const title = text(t.title, TITLE_MAX).trim();
+      return { kind: 'conversation', key, engine, sessionId, cwd, ...(title ? { title } : {}) };
+    }
+    if (t.kind === 'new') {
+      const engine = text(t.engine, 40);
+      if (!/^[a-z][a-z0-9-]*$/.test(engine) || !cwd) return null;
+      const st = t.settings && typeof t.settings === 'object' ? t.settings : {};
+      return { kind: 'new', engine, cwd, settings: { model: text(st.model, 200), effort: text(st.effort, 40), permissionMode: text(st.permissionMode, 60) } };
+    }
+    return null;
+  }
+
+  /* An every schedule keeps its start while its period stays; a new one starts now. */
+  function cleanSchedule(sc, before) {
+    if (!sc || typeof sc !== 'object') return null;
+    if (sc.type === 'at') return { type: 'at', at: text(sc.at, 40) };
+    if (sc.type === 'cron') return { type: 'cron', cron: text(sc.cron, 200).trim() };
+    if (sc.type === 'every') {
+      const minutes = Number(sc.minutes);
+      const kept = before && before.type === 'every' && Number(before.minutes) === minutes && Number(before.from) > 0 ? Number(before.from) : 0;
+      return { type: 'every', minutes, from: Number(sc.from) > 0 ? Number(sc.from) : kept || now() };
+    }
+    return { type: String(sc.type || '') };
+  }
+
+  /* The fields of `src` a task keeps, checked; { refused } when one is not valid. */
+  function cleanFields(src, before) {
+    const out = {};
+    if ('name' in src) { out.name = text(src.name, NAME_MAX * 2).trim(); if (!out.name || out.name.length > NAME_MAX) return refuse(`a name is 1 to ${NAME_MAX} characters`); }
+    if ('prompt' in src) { out.prompt = typeof src.prompt === 'string' ? src.prompt : ''; if (!out.prompt.trim() || out.prompt.length > PROMPT_MAX) return refuse(`a prompt is 1 to ${PROMPT_MAX} characters`); }
+    if ('target' in src) { out.target = cleanTarget(src.target); if (!out.target) return refuse('the target is neither an existing conversation (key, engine, sessionId) nor a new one in a folder'); }
+    if ('schedule' in src) out.schedule = cleanSchedule(src.schedule, before && before.schedule);
+    if ('tz' in src) out.tz = text(src.tz, 64);
+    if ('catchUp' in src) { if (typeof src.catchUp !== 'boolean') return refuse('catchUp is true or false'); out.catchUp = src.catchUp; }
+    if ('whenClosed' in src) { if (typeof src.whenClosed !== 'boolean') return refuse('whenClosed is true or false'); out.whenClosed = src.whenClosed; }
+    if ('expiresAt' in src) {
+      if (src.expiresAt !== null && !(Number.isFinite(src.expiresAt) && src.expiresAt > 0)) return refuse('expiresAt is null or an instant');
+      out.expiresAt = src.expiresAt;
+    }
+    if ('maxRunMinutes' in src) {
+      if (!Number.isInteger(src.maxRunMinutes) || src.maxRunMinutes < 1 || src.maxRunMinutes > MAX_RUN_MINUTES) return refuse(`maxRunMinutes is a whole number from 1 to ${MAX_RUN_MINUTES}`);
+      out.maxRunMinutes = src.maxRunMinutes;
+    }
+    if ('permission' in src) out.permission = { recorded: text(src.permission && src.permission.recorded, 200) };
+    if ('trust' in src) {
+      const tr = src.trust;
+      out.trust = tr && typeof tr === 'object' ? { trusted: tr.trusted === true, realPath: text(tr.realPath, 4096), at: Number(tr.at) || 0 } : null;
+    }
+    return out;
+  }
+
+  const kick = () => { tick(); };
+
+  function list(args) {
+    const folder = args && typeof args.folder === 'string' && args.folder ? path.resolve(args.folder) : '';
+    const tasks = [];
+    for (const id of store.ids()) {
+      const task = store.task(id);
+      if (!task) continue;
+      const cwd = String((task.target && task.target.cwd) || '');
+      if (folder && !(cwd === folder || cwd.startsWith(folder + path.sep))) continue;
+      const stored = store.state(id);
+      const readOnly = readOnlyOf(task, stored);
+      const state = stored || blankState(id, approvedNow(task) ? 'active' : 'pending');
+      const runs = store.runs(id);
+      const lastRuns = runs.slice(-5).reverse().map((r) => r.doc);
+      const unseen = runs.filter((r) => r.doc.seen !== true && r.doc.outcome !== 'dispatched').length;
+      const next = !readOnly && executable(task) && state.status === 'active' ? time.upcoming(task, now(), 3) : [];
+      tasks.push({ task, state, lastRuns, unseen, readOnly, next, running: running.has(id), queued: queue.some((q) => q.id === id) });
+    }
+    return { tasks, on, machine };
+  }
+
+  function create(args, by = { kind: 'user' }) {
+    const src = args && args.task && typeof args.task === 'object' ? args.task : null;
+    if (!src) return refuse('no task given');
+    const model = by && by.kind === 'model';
+    const fields = cleanFields(Object.assign({ catchUp: true, whenClosed: true, maxRunMinutes: DEFAULT_RUN_MINUTES, expiresAt: model ? now() + MODEL_EXPIRY_MS : null,
+      permission: { recorded: '' } }, src));
+    if (fields.refused) return fields;
+    for (const k of ['name', 'prompt', 'target', 'schedule', 'tz']) if (!(k in fields)) return refuse(`a task needs its ${k}`);
+    const bad = time.checkSchedule(fields.schedule, fields.tz);
+    if (bad) return refuse(bad);
+    const t = now();
+    let id = '';
+    do { id = crypto.randomBytes(6).toString('hex'); } while (store.task(id));
+    const task = Object.assign({ id, revision: 1, name: fields.name, machine, machineLabel }, fields, {
+      createdBy: model ? { kind: 'model', key: text(by.key, 260) } : { kind: 'user' },
+      approval: model ? { state: 'pending', revision: 1, at: 0 } : { state: 'approved', revision: 1, at: t },
+      trust: fields.trust || null, createdAt: t, updatedAt: t });
+    const s = blankState(id, model ? 'pending' : 'active', model ? 'approval-needed' : null);
+    s.nextDueAt = time.nextSlot(task.schedule, task.tz, t, { anchor: t });
+    if (!s.nextDueAt && oneShot(task)) return refuse('that time has passed');
+    const why = store.ready();
+    if (why) return refuse(why);
+    store.putTask(task);
+    writeState(id, s);
+    say(`task ${id} made by the ${model ? 'model' : 'user'}`);
+    emit(id);
+    reckon();
+    kick();
+    return { id };
+  }
+
+  function update(args, by = { kind: 'user' }) {
+    const id = String((args && args.id) || '');
+    const before = store.task(id);
+    if (!before) return refuse('there is no such task');
+    const stored = store.state(id);
+    const ro = readOnlyOf(before, stored);
+    if (ro) return refuse(`${ro}: the task cannot be changed here`);
+    if (!args || args.revision !== before.revision) return { conflict: before.revision };
+    const patch = args.patch && typeof args.patch === 'object' ? args.patch : {};
+    const unknown = Object.keys(patch).filter((k) => !PATCHABLE.includes(k));
+    if (unknown.length) return refuse(`these fields cannot be changed: ${unknown.join(', ')}`);
+    const fields = cleanFields(patch, before);
+    if (fields.refused) return fields;
+    const task = Object.assign({}, before, fields);
+    delete task.format; delete task.writer;
+    const bad = time.checkSchedule(task.schedule, task.tz);
+    if (bad) return refuse(bad);
+    const model = by && by.kind === 'model';
+    const behaves = BEHAVIOR.some((k) => (k === 'target' ? !same(acting(before.target), acting(task.target)) : !same(before[k], task[k])));
+    const t = now();
+    if (behaves) {
+      task.revision = before.revision + 1;
+      task.approval = model ? { state: 'pending', revision: task.revision, at: 0 } : { state: 'approved', revision: task.revision, at: t };
+    }
+    task.updatedAt = t;
+    store.putTask(task);
+    const s = plainState(stored || blankState(id));
+    if (behaves) {
+      const was = s.status;
+      dropQueued(id, model ? 'approval-needed: the task changed and waits for approval' : null);
+      /* A task the user paused stays paused; its approval waits all the same. */
+      if (model && !['cancelled', 'paused'].includes(s.status)) { s.status = 'pending'; s.pausedReason = 'approval-needed'; } else if (!model && s.status === 'pending') { s.status = 'active'; s.pausedReason = null; }
+      /* A task that ran its course runs again once its time or expiry is changed to one still to come. */
+      if (['done', 'missed', 'expired'].includes(s.status) && !(task.expiresAt && t >= task.expiresAt)) { s.status = model ? 'pending' : 'active'; s.pausedReason = model ? 'approval-needed' : null; }
+      if (!same(before.schedule, task.schedule) || !same(before.tz, task.tz) || s.status !== was) {
+        s.nextDueAt = time.nextSlot(task.schedule, task.tz, t, { anchor: anchorOf(task) });
+        if (!s.nextDueAt && oneShot(task) && s.status === 'active') s.status = 'missed';
+      }
+    }
+    writeState(id, s);
+    emit(id);
+    reckon();
+    kick();
+    return { revision: task.revision };
+  }
+
+  function remove(args) {
+    const id = String((args && args.id) || '');
+    const task = store.task(id);
+    if (!task) return { deleted: true };
+    const ro = readOnlyOf(task, store.state(id));
+    if (ro) return refuse(`${ro}: the task cannot be removed here`);
+    dropQueued(id);
+    if (running.has(id)) deleted.add(id);
+    store.remove(id);
+    say(`task ${id} removed`);
+    emit(id);
+    reckon();
+    return { deleted: true };
+  }
+
+  /* Changes the state of task `id` by fn(s, task), which returns a refusal or nothing. */
+  function change(args, fn) {
+    const id = String((args && args.id) || '');
+    const task = store.task(id);
+    if (!task) return refuse('there is no such task');
+    const stored = store.state(id);
+    const ro = readOnlyOf(task, stored);
+    if (ro) return refuse(`${ro}: the task cannot be changed here`);
+    const s = plainState(stored || blankState(id));
+    const no = fn(s, task);
+    if (no) return no;
+    writeState(id, s);
+    emit(id);
+    reckon();
+    kick();
+    return { state: s };
+  }
+
+  const pause = (args) => change(args, (s, task) => {
+    if (s.status !== 'active') return null;
+    s.status = 'paused';
+    s.pausedReason = 'user';
+    dropQueued(task.id);
+    return null;
+  });
+
+  const resume = (args) => change(args, (s, task) => {
+    if (s.status !== 'paused') return null;
+    if (String(s.pausedReason || '').startsWith('failures')) s.failures = { class: null, count: 0 };
+    s.pausedReason = approvedNow(task) ? null : 'approval-needed';
+    s.status = approvedNow(task) ? 'active' : 'pending';
+    /* The slots that went by while it was paused are not run. */
+    s.nextDueAt = time.nextSlot(task.schedule, task.tz, now(), { anchor: anchorOf(task) });
+    if (!s.nextDueAt && oneShot(task) && s.status === 'active') s.status = 'missed';
+    return null;
+  });
+
+  function runNow(args) {
+    const id = String((args && args.id) || '');
+    const task = store.task(id);
+    if (!task) return refuse('there is no such task');
+    const stored = store.state(id);
+    const s = plainState(stored || blankState(id));
+    const why = startWhy(task, s, { manual: true });
+    if (why) return refuse(why);
+    if (!on) return refuse('off: scheduled tasks are turned off, or agentTower.chat.runInBackground is');
+    if (inFlight(id)) return refuse('busy: a run of this task is under way or waiting');
+    let slot = now();
+    while (store.runsOfSlot(id, slot).length) slot += 1;
+    offer(task, s, slot, { manual: true });
+    reckon();
+    pump();
+    return { runId: `${id}-${slot}` };
+  }
+
+  function decide(args, approve) {
+    const id = String((args && args.id) || '');
+    const task = store.task(id);
+    if (!task) return refuse('there is no such task');
+    const ro = readOnlyOf(task, store.state(id));
+    if (ro) return refuse(`${ro}: the task cannot be changed here`);
+    if (!args || args.revision !== task.revision) return { conflict: task.revision };
+    const next = Object.assign({}, task, { approval: { state: approve ? 'approved' : 'rejected', revision: task.revision, at: now() } });
+    delete next.format; delete next.writer;
+    store.putTask(next);
+    return change({ id }, (s) => {
+      if (approve) {
+        if (s.status === 'pending' || s.status === 'cancelled') {
+          s.status = 'active';
+          s.pausedReason = null;
+          s.nextDueAt = time.nextSlot(next.schedule, next.tz, now(), { anchor: anchorOf(next) });
+          if (!s.nextDueAt && oneShot(next)) s.status = 'missed';
+        }
+      } else {
+        dropQueued(id);
+        s.status = 'cancelled';
+        s.pausedReason = null;
+        s.nextDueAt = 0;
+      }
+      return null;
+    });
+  }
+
+  function pauseAll() {
+    let paused = 0;
+    for (const id of store.ids()) {
+      const task = store.task(id);
+      const s = store.state(id);
+      if (!task || !s || readOnlyOf(task, s) || s.status !== 'active') continue;
+      const r = pause({ id });
+      if (r && r.state && r.state.status === 'paused') paused++;
+    }
+    return { paused };
+  }
+
+  function markSeen(args) {
+    const id = String((args && args.id) || '');
+    const want = new Set(Array.isArray(args && args.runIds) ? args.runIds.map(String) : []);
+    const task = store.task(id);
+    if (!task || readOnlyOf(task, store.state(id)) || !want.size) return {};
+    let n = 0;
+    for (const r of store.runs(id)) {
+      if (!want.has(String(r.doc.runId)) || r.doc.seen === true) continue;
+      const doc = Object.assign({}, r.doc, { seen: true });
+      delete doc.format; delete doc.writer;
+      store.putRun(id, r.slot, r.n, doc);
+      n++;
+    }
+    if (n) emit(id);
+    return {};
+  }
+
+  function start() {
+    if (started) return;
+    started = true;
+    try { recover(); } catch (e) { say(`looking at what an earlier host left: ${(e && e.message) || e}`); }
+    tick();
+  }
+
+  /* No run starts after this; those under way end as they will, and those waiting are skipped: their slots are behind
+     the states already, so the next host would not run them either. */
+  function stop() {
+    if (stopped) return;
+    stopped = true;
+    if (timer) { timers.clearTimeout(timer); timer = null; }
+    for (const q of queue.splice(0)) {
+      try {
+        const r = note(q.id, q.slot, 'skipped', 'host-stopped: the conversation host stopped before its turn came', q.extra);
+        patchState(q.id, (s, task) => { s.lastRun = lastOf(r); if (oneShot(task) && !q.manual && s.status === 'active') s.status = 'missed'; });
+      } catch (e) { say(`recording the run of task ${q.id} left in the queue: ${(e && e.message) || e}`); }
+    }
+  }
+
+  const guard = (fn) => (...a) => { try { return fn(...a); } catch (e) { say(`a request: ${(e && e.stack) || e}`); return refuse(String((e && e.message) || e)); } };
+
+  return {
+    start,
+    stop,
+    tick,
+    holdsHost: () => holding,
+    setDispatch(fn) { dispatch = typeof fn === 'function' ? fn : stubDispatch; },
+    list: guard(list),
+    create: guard(create),
+    update: guard(update),
+    remove: guard(remove),
+    pause: guard(pause),
+    resume: guard(resume),
+    runNow: guard(runNow),
+    approve: guard((a) => decide(a, true)),
+    reject: guard((a) => decide(a, false)),
+    pauseAll: guard(pauseAll),
+    markSeen: guard(markSeen),
+    /* For the checks. */
+    running: () => [...running.keys()],
+    queued: () => queue.map((q) => ({ id: q.id, slot: q.slot })),
+  };
+}
+
+module.exports = { createScheduler, summaryOf, stubDispatch, LIMITS, STATUSES, BEHAVIOR, PATCHABLE, PAUSE_AT_ONCE, MODEL_EXPIRY_MS };

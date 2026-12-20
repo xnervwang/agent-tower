@@ -2080,4 +2080,7 @@
 ,{ "id": "opencode-turn-settings", "what": "agentTower.chat.opencode.wakeUps and agentTower.chat.opencode.detachedEndNotices, which the token mode decides outside Custom: wake-ups off, the plugin offers no set_wakeup and nothing is sent; the notices off, nothing is told or kept to be told",
   "steps": [], "looks": [], "settings": ["agentTower.chat.opencode.wakeUps", "agentTower.chat.opencode.detachedEndNotices"], "commands": [], "views": [],
   "notInWindow": "The window steps opencode-wakeup and opencode-detached-ends run in the default token mode, where both are on. What each setting turns off is held by unit checks: test/parts/76-token-mode.js (each mode and Custom), chat/test/host/work-plan.test.js (config.json's wakeUps), chat/test/workplan/plugin.test.js (the tools withdrawn), and chat/test/host/wakeups.test.js and chat/test/host/detached-ends.test.js (nothing sent or kept while off)." }
+,{ "id": "scheduled-tasks-setting", "what": "agentTower.chat.scheduledTasks, which shows the Scheduled tasks view and its commands and tells the conversation host, in schedules/enabled.json, whether to run the tasks",
+  "steps": [], "looks": [], "settings": ["agentTower.chat.scheduledTasks"], "commands": [], "views": [],
+  "notInWindow": "Off by default, and the view it shows has no window step yet (the scheduled-tasks feature of test/vscode/ui-features.json). test/parts/66f-scheduled-window.js covers what turning it on and off does, test/parts/66c-scheduled-client.js the file it writes." }
 ]

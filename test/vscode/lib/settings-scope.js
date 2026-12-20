@@ -16,6 +16,7 @@ const APPLICATION = Object.freeze([
   'agentTower.skillSearch',
   'agentTower.webviewRequestLimit',
   'agentTower.chat.openCodeModels',
+  'agentTower.chat.scheduledTasks',
   'agentTower.chat.attachOpenFile',
   'agentTower.chat.attachSelection',
   'agentTower.chat.contextUsageThreshold',
