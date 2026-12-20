@@ -283,6 +283,8 @@ Agent Tower sends you notices on this schedule:
   minutes have already passed, it comes right away.
 - Closed top-level rows and withdrawn questions don't bring a notice of their own. They come with the next one.
 
+The 10 minutes are the user's `agentTower.supervisors.noticeBatchMinutes`; with 0, each change comes as it happens.
+
 If a notice does not reach you, Agent Tower tries again a minute later.
 
 After "finished its turn.", you see "Its plan says:" if the conversation recorded its plan's status during the turn.

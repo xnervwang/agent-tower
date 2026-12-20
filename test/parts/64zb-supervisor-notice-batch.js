@@ -5,9 +5,12 @@
 'use strict';
 /*
  * How often a lead supervisor is woken by its notices (src/supervisors/notices.js, notice-batch.js). Changes that come
- * within ten minutes of a notice go out together in one notice once the ten minutes are over. A notice of changes that
- * ask nothing of anyone, such as rows a conversation closed, is not sent on its own: those changes come with the next
- * notice. A conversation that starts to wait for the user is told at once, with what was gathered.
+ * within a batch's length of a notice go out together in one notice once that length is over; the first change after a
+ * quiet batch's length goes out at once. A notice of changes that ask nothing of anyone, such as rows a conversation
+ * closed, is not sent on its own: those changes come with the next notice. A conversation that starts to wait for the
+ * user is told at once, with what was gathered. A batch's length is the one a window wrote beside the table
+ * (agentTower.supervisors.noticeBatchMinutes), ten minutes while none is written, read again once it changes; 0 sends
+ * each change at the next pass.
  */
 const fs = require('fs');
 const path = require('path');
@@ -17,6 +20,40 @@ const A = '64000000-0000-4000-8000-0000000000f1', B = '64000000-0000-4000-8000-0
 module.exports = async ({ eq, tmp, root }) => {
   const service = require(path.join(root, 'src', 'supervisors', 'service.js'));
   const table = require(path.join(root, 'src', 'supervisors', 'table.js'));
+  const noticeBatch = require(path.join(root, 'src', 'supervisors', 'notice-batch.js'));
+
+  /* ── When a notice goes out ── */
+  {
+    const { due } = noticeBatch, M = 60000;
+    eq([due([{ what: 'done' }], { at: 15 * M, reachedAt: 10 * M, batchMs: 10 * M }), due([{ what: 'done' }], { at: 20 * M, reachedAt: 10 * M, batchMs: 10 * M })],
+      [false, true], 'a change that waits for a batch goes out once a batch\'s length has passed since the last notice that reached the supervisor');
+    eq(due([{ what: 'done' }], { at: 1.81e12, reachedAt: 0 }), true, 'and at once when no notice reached it before');
+    eq([due([{ what: 'waiting' }], { at: 11 * M, reachedAt: 10 * M }), due([{ what: 'question' }, { what: 'done' }], { at: 11 * M, reachedAt: 10 * M })], [true, true],
+      'a conversation that starts to wait for the user, or a new question for the user, goes out at once and takes the gathered changes along');
+    eq([due([{ what: 'closed' }, { what: 'answered' }], { at: 99 * M, reachedAt: 0 }), due([{ what: 'closed' }, { what: 'waiting' }], { at: 11 * M, reachedAt: 10 * M })], [false, true],
+      'closed rows and withdrawn questions never go out on their own, only with another notice');
+    eq(due([{ what: 'unwoken' }], { at: 11 * M, reachedAt: 10 * M, batchMs: 0 }), true, 'with a length of 0 a change goes out at once');
+    eq([-1, 61, 2.5, '5', null, 0, 60, 7].map(noticeBatch.minutesOf), [10, 10, 10, 10, 10, 0, 60, 7], 'the setting counts as whole minutes from 0 to 60, and as 10 otherwise');
+    const d = tmp('sup-batch-file');
+    eq(noticeBatch.batchOf({}, d), noticeBatch.BATCH_MS, 'with no length written beside the table a batch is ten minutes long');
+    eq([noticeBatch.write(d, 3), noticeBatch.write(d, 3), noticeBatch.batchOf({}, d), noticeBatch.batchOf({ batchMs: 0 }, d)], [true, false, 3 * M, 0],
+      'the length a window wrote is read, written again only when it changes, and a test\'s own length comes first');
+    eq([noticeBatch.write(d, 99), JSON.parse(fs.readFileSync(path.join(d, noticeBatch.FILE), 'utf8')).minutes], [true, 10], 'a value out of range is written as the default');
+  }
+
+  /* ── The setting itself ── */
+  {
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+    const p = pkg.contributes.configuration.properties['agentTower.supervisors.noticeBatchMinutes'] || {};
+    const key = String(p.markdownDescription || '').replace(/^%|%$/g, '');
+    const en = JSON.parse(fs.readFileSync(path.join(root, 'package.nls.json'), 'utf8'));
+    const zh = JSON.parse(fs.readFileSync(path.join(root, 'package.nls.zh-cn.json'), 'utf8'));
+    eq([p.type, p.default, p.minimum, p.maximum, p.scope], ['integer', noticeBatch.DEFAULT_MINUTES, 0, noticeBatch.MAX_MINUTES, 'application'],
+      'agentTower.supervisors.noticeBatchMinutes is a whole number of minutes, 10 by default, 0 to 60, set for every window alike');
+    eq([!!en[key], !!zh[key]], [true, true], 'and its description is in English and in Chinese');
+  }
+
+  /* ── A supervisor's notices ── */
   let clock = 1.81e12;
   const dir = tmp('sup-batch');
   const planA = path.join(dir, `${A}.json`), planB = path.join(dir, `${B}.json`);
@@ -24,11 +61,16 @@ module.exports = async ({ eq, tmp, root }) => {
   const a = { key: A, title: 'Build', activity: 'stopped', running: true, open: true, plan: planA, lastActiveAt: clock };
   const b = { key: B, title: 'Docs', activity: 'stopped', running: true, open: true, plan: planB, lastActiveAt: clock };
   const rows = [{ key: SUP, title: 'Lead', activity: 'stopped', running: true, open: true }, a, b];
-  const svc = service.create({ dir, pid: process.pid, now: () => clock, sessions: () => rows, actsFor: (k) => k === SUP,
+  /* The refusal records of the message limit between A and B (src/messages.js limitNotices), a change with no grace of
+     its own before it counts. */
+  let refusals = [];
+  const svc = service.create({ dir, pid: process.pid, now: () => clock, sessions: () => rows, actsFor: (k) => k === SUP, limits: () => refusals,
     deliver: async (k, text) => { sent.push([k, text]); return { outcome: 'submitted', reason: '' }; }, confirm: async () => true });
   const step = async (ms) => { clock += ms; await svc.pass(); };
   const notices = () => sent.filter(([k]) => k === SUP).map(([, t]) => t);
   const minutes = async (n) => { for (let i = 0; i < n * 20; i++) await step(3000); };
+  const refuse = () => { refusals = [{ id: [A, B].sort().join(' '), a: A, b: B, at: clock, n: 30, until: clock + 600000, from: A, titles: { [A]: 'Build', [B]: 'Docs' } }]; };
+  const LIMIT = /have sent each other 30 messages/;
   try {
     fs.writeFileSync(planA, JSON.stringify({ nodes: [{ title: 'Ship it', state: 'doing' }] }));
     fs.writeFileSync(planB, JSON.stringify({ nodes: [{ title: 'Write it', state: 'doing' }] }));
@@ -63,11 +105,52 @@ module.exports = async ({ eq, tmp, root }) => {
     a.activity = 'stopped'; a.lastActiveAt = clock; await step(3000);
     await minutes(15);
     eq(notices().length, 2, 'a notice of nothing but a closed row is not sent: it asks nothing of the supervisor or the user');
-    /* The next wait brings it along at once. */
+
+    /* After more than ten quiet minutes, A and B reach their message limit: told at once, the closed row with it. */
+    refuse(); await step(3000);
+    const quiet = notices()[2] || '';
+    eq([notices().length, LIMIT.test(quiet), /Ship it/.test(quiet)], [3, true, true],
+      'the first change after ten quiet minutes goes out at once, with the closed row kept back');
+
+    /* Two minutes later a new refusal waits for the rest of the ten minutes. */
+    await minutes(2);
+    refuse(); await step(3000);
+    await minutes(6);
+    const held = notices().length;
+    await minutes(3);
+    eq([held, notices().length, LIMIT.test(notices()[3] || '')], [3, 4, true], 'a change within ten minutes of that notice waits until the ten minutes are over');
+
+    /* A new refusal is held; a minute later B waits for an answer, which takes it along at once. */
+    await minutes(1);
+    refuse(); await step(3000);
+    await minutes(1);
     b.activity = 'waiting'; b.waitingFor = { kind: 'question', text: 'Which branch?' };
     await step(3000); await step(3000);
-    const last = notices()[2] || '';
-    eq([notices().length, /Docs/.test(last), /Which branch/.test(last), /Ship it/.test(last)], [3, true, true, true],
-      'a conversation that starts to wait is told at once, and the closed row kept back comes with it');
+    const fifth = notices()[4] || '';
+    eq([notices().length, /Docs/.test(fifth), /Which branch/.test(fifth), LIMIT.test(fifth)], [5, true, true, true],
+      'a conversation that starts to wait is told at once, and the change held before it goes in the same notice');
+    await minutes(12);
+    eq(notices().length, 5, 'and that change does not come again when the ten minutes are over');
+
+    /* A window writes a length of 2 minutes beside the table, then 0. */
+    b.activity = 'stopped'; delete b.waitingFor;
+    await minutes(1);
+    noticeBatch.write(dir, 2);
+    refuse(); await step(3000);
+    const sixth = notices().length;
+    await minutes(0.5);
+    refuse(); await step(3000);
+    await minutes(1);
+    const short = notices().length;
+    await minutes(1);
+    eq([sixth, short, notices().length, LIMIT.test(notices()[6] || '')], [6, 6, 7, true],
+      'a batch is as long as the minutes a window wrote beside the table, read again once they change');
+    noticeBatch.write(dir, 0);
+    await minutes(2);
+    refuse(); await step(3000);
+    const eighth = notices().length;
+    await minutes(1);
+    refuse(); await step(3000);
+    eq([eighth, notices().length], [8, 9], 'with 0 written there, each change goes out at the next pass, a minute apart at the most often');
   } finally { svc.dispose(); }
 };

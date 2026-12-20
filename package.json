@@ -1817,6 +1817,14 @@
           "maximum": 1000,
           "markdownDescription": "How many messages two conversations can send each other in any 10 minutes before the next one is refused. The count includes messages in both directions through Agent Tower and Claude Code's `SendMessage`. The sender is told how long to wait before sending again: until the earliest counted message is 10 minutes old. A supervisor that leads either conversation gets a notice when a message is refused. `0` sets no limit."
         },
+        "agentTower.supervisors.noticeBatchMinutes": {
+          "type": "integer",
+          "default": 10,
+          "minimum": 0,
+          "maximum": 60,
+          "scope": "application",
+          "markdownDescription": "%agentTower.supervisors.noticeBatchMinutes.description%"
+        },
         "agentTower.chat.model": {
           "type": "string",
           "default": "",

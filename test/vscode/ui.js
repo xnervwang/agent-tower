@@ -5680,6 +5680,19 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     check(flag(SUP) === true && flag('sup-cx') === 'none',
       'allConversations() gives supervises: true to the OpenCode conversation and no such field to the Codex conversation, whose source does not list supervise', everyone);
 
+    /* The length of a batch of supervisor notices, which the window writes beside the supervisors' table so that the
+       conversation host batches them the same way (src/supervisors/notice-batch.js), and writes again once it changes. */
+    const batchFile = path.join(profile.shared, 'supervisors', 'notice-batch.json');
+    const batchMinutes = () => { try { return JSON.parse(fs.readFileSync(batchFile, 'utf8')).minutes; } catch (_) { return null; } };
+    const keptBatch = await until(async () => batchMinutes() !== null, 15000, 300) ? batchMinutes() : null;
+    await setting('agentTower.supervisors.noticeBatchMinutes', 4);
+    const setBatch = await until(async () => batchMinutes() === 4, 15000, 300) ? 4 : batchMinutes();
+    await setting('agentTower.supervisors.noticeBatchMinutes', undefined);
+    const clearedBatch = await until(async () => batchMinutes() === 10, 15000, 300) ? 10 : batchMinutes();
+    check(keptBatch === 10 && setBatch === 4 && clearedBatch === 10,
+      'the window writes agentTower.supervisors.noticeBatchMinutes beside the supervisors\' table, 10 while it is not set, and writes 4 at once when it is set to 4 and 10 again once it is removed',
+      { keptBatch, setBatch, clearedBatch });
+
     const confirm = (sourceId, sessionId, kind, text, details) => call(`${API} return api.confirmRequest(...arg);`, [sourceId, sessionId, kind, text, details]);
     const relayOf = (to = LOOKED) => ({ to, action: 'send', asked: false, at: Date.now(), via: 'tool' });
     await src('return src.supervisorCalled(arg);', { sessionId: SUP, tool: 'supervise_relay', params: { text: TEXT, to: LOOKED } });
