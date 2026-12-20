@@ -120,7 +120,8 @@ jobs:
       # package (build/pack-stage.js) are made into the checkout first. The build id is dated by the tagged commit, not
       # by the time of the run, so that a rerun makes the same package.
       - name: Make the chat page's bundle and the build id
-        run: node -e "require('./build/pack-stage.js').stage(process.cwd(), process.cwd(), { atCommit: true })"
+        run: |
+          node -e "require('./build/pack-stage.js').stage(process.cwd(), process.cwd(), { atCommit: true })"
 
       # vsce packs the release, because build/pack.sh leaves the README's relative links as they are. .vscodeignore
       # gives the two the same files.
