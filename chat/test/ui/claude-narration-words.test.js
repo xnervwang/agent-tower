@@ -42,8 +42,8 @@ function slice(from, to) {
   assert.ok(a >= 0 && b > a, `chat.js has the part from ${JSON.stringify(from.trim().slice(0, 60))}`);
   return PAGE.slice(a, b);
 }
-/* The page's narrationSaid and NARRATION_HINT, which the page part of media/chat.js defines after META_OVER. */
-const HELPERS = () => slice('\n  const narrationSaid = ', "\n  /* An OpenCode page's Implement this plan?");
+/* The page's narrationSaid and NARRATION_HINT, which the page part of media/chat.js defines among its first constants. */
+const HELPERS = () => slice('\n  const narrationSaid = ', '\n  /* The messages sent while a turn runs wait at the end of the log');
 const said = () => new Function('P', `${HELPERS()}\nreturn { narrationSaid, NARRATION_HINT };`)(P);
 
 /* The stand-in page's document, and an element of it, with the DOM calls the rows' code makes beyond codex-fake-page's. */

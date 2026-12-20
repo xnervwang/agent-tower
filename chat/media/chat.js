@@ -3170,6 +3170,8 @@
   /* Whether a reply's time line goes over its words, a line of its own before them, with Copy and Bookmark on their
      row under the words (a Claude Code page); elsewhere it is under the words, on the row of those buttons. */
   const META_OVER = AGENT === 'Claude Code';
+  /* An OpenCode page's Implement this plan?, about a turn run in plan mode (opencode-plan.js). */
+  const OP = AGENT === 'OpenCode' && window.OpenCodePlan ? window.OpenCodePlan : null;
   /* Whether `it` is a thought with words that the model wrote as narration, its words to the user between its steps
      (Claude Code's `narration`), which the Claude Code panel draws as the model's words and not as a thinking row: it
      reads the mark only on a thinking block with words. */
@@ -3177,8 +3179,6 @@
   /* What the panel writes after a narration's words, " · summary", for the hint its extension gives the narration of a
      conversation it reads back ('faint'); Claude Code's engine gives the page none. */
   const NARRATION_HINT = 'summary';
-  /* An OpenCode page's Implement this plan?, about a turn run in plan mode (opencode-plan.js). */
-  const OP = AGENT === 'OpenCode' && window.OpenCodePlan ? window.OpenCodePlan : null;
   /* The messages sent while a turn runs wait at the end of the log, under its last row, as the Claude Code panel keeps
      them at the end of its transcript, on every agent's page. The working line goes there too, right after the rows and
      over the queue, where the Claude Code panel's new look has its spinner row; on a Claude Code or OpenCode page, while
