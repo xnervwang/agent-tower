@@ -128,7 +128,7 @@ test('a forked conversation starts with Continued from chat, linking the convers
 });
 
 test('on Codex\'s page Continued from chat is itself the link, with no title after it, and opens the conversation without one', () => {
-  const PAGE = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  const PAGE = require('./page-text').script();
   const fn = PAGE.slice(PAGE.indexOf('  function fillForked(entry, item) {'), PAGE.indexOf('\n  }\n', PAGE.indexOf('  function fillForked(entry, item) {')));
   assert.match(fn, /const own = LOOK === 'codex' && !!f\.sessionId;/);
   assert.match(fn, /put\(entry\.link, own \? f\.label : f\.title\);\n\s+entry\.link\.hidden = own \? false : !f\.title;/, 'shown whether or not the title is known');

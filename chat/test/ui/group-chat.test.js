@@ -172,7 +172,7 @@ test('a message a claude --bg session sends with SendMessage is named by the ses
     { kind: 'session', id: 'aa11bb22', title: 'Older', pid: 0, since: 1, state: 'working' },
   ] }, {}, {});
   assert.deepEqual(m.sessions.map((x) => [x.id, x.sessionId]), [['aa11bb22', undefined], ['c00adc6b', SES]].sort(), 'the map carries the session id the engine gave');
-  const PAGE = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  const PAGE = require('./page-text').script();
   const MANAGER = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'src', 'host', 'session-manager.js'), 'utf8');
   assert.match(MANAGER, /if \(text\(ev\.sessionId, 200\)\) out\.sessionId = text\(ev\.sessionId, 200\);/, 'the session manager keeps it from the background event');
   assert.match(PAGE, /const job = listOf\(agentMap\.sessions\)\.find\(\(x\) => x && typeof x\.sessionId === 'string' && x\.sessionId\.toLowerCase\(\) === sid\);\n\s*return job \? \{ kind: 'job', sourceId: '', sessionId: '', title: String\(job\.title \|\| job\.id\), job: String\(job\.id\) \} : s;/,
@@ -215,7 +215,7 @@ test("on a Codex page the hover of a conversation's name, a supervisor's include
   assert.equal(P.speakerTip('en', { kind: 'subagent' }, false, 'codex'), 'Click to show its card.', 'a subagent is no conversation');
   assert.deepEqual([P.relayWords('en', 'Fleet lead', 'codex').tip, P.relayWords('zh', 'Fleet lead', 'codex').tip, P.relayWords('en', 'Fleet lead', 'panel').tip],
     ['Open this conversation', '打开这个对话', "Click to open the supervisor's conversation."]);
-  const PAGE = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  const PAGE = require('./page-text').script();
   assert.match(PAGE, /p\.name\.title = P\.speakerTip\(lang, s, sup, LOOK\);/);
   assert.match(PAGE, /const w = P\.relayWords\(lang, P\.senderName\(sup, titleBy\) \|\| sup\.title, LOOK\);/);
 });

@@ -102,8 +102,8 @@ test('a Codex page works the same quiet ink out on its body, from the colour the
   assert.equal(bare(light['--at-ink-quiet'] || ''), bare(QUIET_LIGHT));
   assert.equal(declsOf(CSS, `body.vscode-high-contrast${CODEX.slice(4)}`)['--at-ink-quiet'], 'var(--vscode-descriptionForeground)', 'a high contrast theme keeps its description colour');
   const codex = quietSetters().filter((x) => namesCodex(x));
-  assert.deepEqual(codex, [`chat.css: ${CODEX}`, `chat.css: body.vscode-light${CODEX.slice(4)}`, `chat.css: body.vscode-high-contrast${CODEX.slice(4)}`],
-    'only those three rules, in chat.css, set it for a Codex page');
+  assert.deepEqual(codex, [`codex-chat.css: ${CODEX}`, `codex-chat.css: body.vscode-light${CODEX.slice(4)}`, `codex-chat.css: body.vscode-high-contrast${CODEX.slice(4)}`],
+    'only those three rules, in codex-chat.css (the rules of chat.css for a Codex page alone), set it for a Codex page');
   assert.deepEqual(quietSetters().filter((x) => x.startsWith('chat.css: ') && !namesCodex(x)), ['chat.css: :root', 'chat.css: body.vscode-light', 'chat.css: body.vscode-high-contrast'],
     'and for the other pages chat.css sets it for the three kinds of theme only');
   /* The root rule is the last of the three plain ones, so a theme's rule on the body overrides it, and each Codex rule
