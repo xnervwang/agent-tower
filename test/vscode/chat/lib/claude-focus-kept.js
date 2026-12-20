@@ -55,12 +55,13 @@ function oneBlockEach(records) {
 
 /* In the page: whether Focus view is on, and the log's rows that show, each with its kind ('tool', 'line' for Focus
    view's line, 'thought' for a thinking row, or 'other'), the tool a call's row names and its words (a line's own,
-   without its time line). */
+   without its time line). A row far out of view is not laid out, and its innerText is then empty: the words of a line
+   are read from its text, those of another row from its text where innerText has none. */
 function readKept() {
   const log = document.getElementById('log');
   const shown = (n) => n.getClientRects().length > 0 && getComputedStyle(n).display !== 'none';
   const kind = (n) => (n.classList.contains('focus-line') ? 'line' : n.classList.contains('tool') ? 'tool' : n.classList.contains('reasoning') ? 'thought' : 'other');
-  const words = (n) => (kind(n) === 'line' ? [...n.querySelectorAll(':scope > .focus-words, :scope > .focus-rest')].filter(shown).map((x) => x.innerText).join(' ')
+  const words = (n) => (kind(n) === 'line' ? [...n.querySelectorAll(':scope > .focus-words, :scope > .focus-rest')].filter((x) => !x.hidden).map((x) => x.textContent).join(' ')
     : n.innerText || n.textContent || '');
   const rows = log ? [...log.children].filter((n) => n.id !== 'status' && n.id !== 'queued' && shown(n)).map((n) => ({
     k: kind(n), tool: n.dataset.tool || '', text: String(words(n)).replace(/\s+/g, ' ').trim().slice(0, 300) })) : [];
