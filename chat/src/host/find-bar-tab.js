@@ -12,7 +12,7 @@
  * the conversation (src/host/claude-extras.js signInUp) it has no bar, as the Claude Code panel then shows its sign-in
  * page alone, and the key is VS Code's.
  */
-const ENGINES = Object.freeze(['claude', 'opencode', 'codex']);
+const ENGINES = Object.freeze(['claude', 'opencode', 'codex', 'antigravity']);
 
 /* Whether `chats`, the open chat pages ({ panel, conversation, claudeExtras? } each), have a page in a tab, not in the
    sidebar, for the conversation `id` of the tab in front, of an engine in ENGINES, with no sign-in page over it. A

@@ -54,11 +54,13 @@ const ANY_SESSION = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
 /* The tool's name as the conversation reports the call; OpenCode may put a prefix before a plugin's tool. */
 const TOOL = /(?:^|[_.:/-])set_title$/;
 /* Per engine: the agent's name in a request (plan_agent.AGENT), its conversation ids, and how it asks. A Claude Code
-   conversation runs retitle.py from its Bash tool; Codex reports the work plan server's tool as work_plan_set_title. */
+   conversation runs retitle.py from its Bash tool; Codex reports the work plan server's tool as work_plan_set_title.
+   Antigravity's agy cannot rename a conversation (`renames` false): its watcher takes no request. */
 const ENGINES = Object.freeze({
   opencode: { agent: 'OpenCode', session: SESSION },
   claude: { agent: 'Claude Code', session: ANY_SESSION },
   codex: { agent: 'Codex', session: ANY_SESSION },
+  antigravity: { agent: 'Antigravity', session: ANY_SESSION, renames: false },
 });
 
 /* The renames a Claude Code or Codex command asks for with retitle.py, as { title, asked, suggest }; --suggest asks no
@@ -229,7 +231,7 @@ const relayed = (ev) => !!ev && ev.type === 'userMessage' && ev.synthetic !== tr
 
 /*
  * deps:
- *   engine              optional: 'opencode' (the default), 'claude' or 'codex', whose conversations' requests this takes
+ *   engine              optional: 'opencode' (the default), 'claude', 'codex' or 'antigravity', whose conversations' requests this takes
  *   dir()               that agent's plans folder; requests are in its retitle/ folder
  *   ids()               the conversations open in this window
  *   rename(id, title)   Promise: renames the conversation, in OpenCode and in this window
@@ -260,6 +262,7 @@ function createRetitles(deps) {
   const engine = Object.prototype.hasOwnProperty.call(ENGINES, deps.engine || 'opencode') ? (deps.engine || 'opencode') : 'opencode';
   const pollMs = deps.pollMs || (engine === 'codex' ? CODEX_POLL_MS : POLL_MS);
   const spec = ENGINES[engine];
+  if (spec.renames === false) return { track: () => () => {}, opened() {}, scan() {}, take: async () => {}, watching: () => false, dispose() {} };
   /* id -> the set_title calls seen in it lately: [{ title, asked, suggest, at, typedAt }], newest last, typedAt as
      typedNow() gave it when the call was seen. */
   const calls = new Map();

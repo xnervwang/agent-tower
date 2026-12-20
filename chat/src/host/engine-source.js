@@ -5,7 +5,8 @@
 'use strict';
 /*
  * Agent Tower sources (docs/protocol.md) for the Claude Code and Codex conversations these chat pages run, registered
- * as 'claude-code' and 'codex'.
+ * as 'claude-code' and 'codex'. An agent whose program cannot rename or delete a conversation, nor start a temporary
+ * one, has rows that offer none of these (its rename, remove and temporary false).
  *
  *   conversations  the ones of this engine open in this window (deps.manager)
  *   session list   this engine's rows of backend.listSessions() in the window's folders and their other worktrees,
@@ -189,7 +190,7 @@ const SIDEBAR_FIRST = Object.freeze(['sidebar', 'tab']);
 /* Where an agent starts a temporary conversation: Claude Code's only in a tab, Codex's in either. The list greys out
    the other half of its New bar while the hourglass is on. */
 const TAB_ONLY = Object.freeze(['tab']);
-const temporaryPlaces = (agent) => (agent.engine === 'claude' ? TAB_ONLY : PLACES);
+const temporaryPlaces = (agent) => (agent.temporary === false ? Object.freeze([]) : agent.engine === 'claude' ? TAB_ONLY : PLACES);
 /* A Codex conversation's goal (src/engines/codex/goals.js): Pause, Resume and Clear Goal on its row. */
 const GOAL_OWN = Object.freeze([Object.freeze({ id: 'goal.pause', title: 'Pause Goal' }), Object.freeze({ id: 'goal.resume', title: 'Resume Goal' }),
   Object.freeze({ id: 'goal.clear', title: 'Clear Goal' })]);
@@ -200,7 +201,7 @@ const FORK_OWN = Object.freeze({ id: 'fork', title: 'Fork Conversation' });
    Claude Code's session list opens one; a Codex one also where it was last closed in this window. */
 const actionsOf = (agent, fork, first = 'tab') => Object.freeze({ open: first === 'sidebar' ? SIDEBAR_FIRST : PLACES,
   ...(agent.engine === 'codex' ? {} : { openAsSet: true }), create: PLACES,
-  temporary: temporaryPlaces(agent), rename: true, delete: true, close: true,
+  temporary: temporaryPlaces(agent), rename: agent.rename !== false, delete: agent.remove !== false, close: true,
   own: Object.freeze([...(fork ? [FORK_OWN] : []), ...(agent.engine === 'codex' ? GOAL_OWN : [])]) });
 /* The goal's badge, by its status; a goal that is done has none. */
 const GOAL_WORD = Object.freeze({ active: 'goal', paused: 'goal paused', blocked: 'goal blocked', usageLimited: 'goal: usage limit',
@@ -291,7 +292,8 @@ function busyReason(s, engine) {
   if (w.kind === 'heldMessage') return '';
   const tool = typeof w.tool === 'string' ? w.tool.slice(0, 80) : '';
   if (engine === 'codex') return 'it is waiting for its user to approve a tool or answer a question';
-  if (engine === 'opencode') {
+  /* Antigravity's approvals and questions wait on its page in a window, as OpenCode's do. */
+  if (engine === 'opencode' || engine === 'antigravity') {
     if (w.kind === 'question' || w.kind === 'planQuestion') return 'a question in its window is waiting for an answer';
     return tool ? `${tool} is waiting for approval in its window` : 'a tool is waiting for approval in its window';
   }

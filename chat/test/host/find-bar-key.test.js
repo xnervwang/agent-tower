@@ -22,8 +22,8 @@ const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 /* A page of the conversation `id` of `engine`, in a tab or in the sidebar. */
 const page = (id, engine, inSidebar = false) => ({ panel: { inSidebar }, conversation: engine === undefined ? { id } : { id, engine } });
 
-test('the tab in front has the find bar for a Claude Code, an OpenCode or a Codex conversation', () => {
-  assert.deepEqual(ENGINES, ['claude', 'opencode', 'codex']);
+test('the tab in front has the find bar for a Claude Code, an OpenCode, a Codex or an Antigravity conversation', () => {
+  assert.deepEqual(ENGINES, ['claude', 'opencode', 'codex', 'antigravity']);
   const chats = new Set([page('cc-1', 'claude'), page('oc-1', 'opencode'), page('oc-2'), page('cx-1', 'codex')]);
   assert.equal(findBarTab('cc-1', chats), true, 'Claude Code');
   assert.equal(findBarTab('oc-1', chats), true, 'OpenCode');

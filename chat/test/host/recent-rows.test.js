@@ -61,3 +61,8 @@ test("the folder's conversations are told by the test the session list uses, whi
   assert.ok(!/real\(cwd\) === mine/.test(fn), 'not a comparison of the two paths as strings');
   assert.match(INDEX, /const \{ folderTest \} = require\('\.\.\/src\/folders'\);/);
 });
+
+test("the empty page's list names the engines it asks, and Antigravity is not among them: listing starts agy", () => {
+  const fn = INDEX.slice(INDEX.indexOf('async function folderConversations('), INDEX.indexOf('/* The linked working tree of the window folder'));
+  assert.match(fn, /backend\.listSessions\(\{ engines: running \? \['claude', 'codex', 'opencode'\] : \['claude', 'codex'\] \}\)/);
+});

@@ -5,13 +5,14 @@
 'use strict';
 /*
  * Page commands for what Claude Code's panel opens from its menu: the folder's instructions file (CLAUDE.md for Claude
- * Code, AGENTS.md for Codex and OpenCode), this extension's settings, and its help.
+ * Code, AGENTS.md for Codex and OpenCode, GEMINI.md for Antigravity, whose agy reads AGENTS.md as well), this
+ * extension's settings, and its help.
  *   instructionsFile(engine, folder)   the instructions file of `folder` for the agent, '' without a folder
  *   openInstructions(vscode, file)     opens it, made empty first when there is none
  */
 const path = require('path');
 
-const INSTRUCTIONS = Object.freeze({ claude: 'CLAUDE.md', codex: 'AGENTS.md', opencode: 'AGENTS.md' });
+const INSTRUCTIONS = Object.freeze({ claude: 'CLAUDE.md', codex: 'AGENTS.md', opencode: 'AGENTS.md', antigravity: 'GEMINI.md' });
 const DOCS_URL = 'https://github.com/xnervwang/agent-tower/blob/main/docs/chat.md';
 
 function instructionsFile(engine, folder) {
