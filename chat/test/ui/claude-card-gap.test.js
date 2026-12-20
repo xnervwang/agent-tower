@@ -9,7 +9,9 @@
  * at the top of the bar under the log, in its flow and in its sticky place alike; while the log holds it the bar's strip
  * is clear where the card is and the page's ground in the 6px under it, and the button to the latest message stands
  * 8px over the card. The script marks the bar while such a card waits and gives the button the card's height; it
- * starts itself on a Claude Code page only, and no rule of the sheet reaches another page.
+ * starts itself on a Claude Code page and on an OpenCode page, whose request or question waiting in the log stands on
+ * the bar with no gap of its own and has the button 8px over it too. No other rule of the sheet reaches another page,
+ * and nothing of it a Codex page.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -34,6 +36,7 @@ const P = 'body[data-agent="Claude Code"]';
 const CARD = `${P} #log > .permission:not(.settled)`;
 const HOLDS = `${P} #bottom.cc-holds-card`;
 const JUMP = `${HOLDS} #toBottom`;
+const OC_JUMP = 'body[data-agent="OpenCode"] #bottom.cc-holds-card #toBottom';
 
 test('the page loads the sheet after chat.css and the script among its scripts', () => {
   assert.ok(at('claude-card-gap.css') > at('chat.css'), 'the sheet after chat.css');
@@ -41,9 +44,10 @@ test('the page loads the sheet after chat.css and the script among its scripts',
   assert.ok(pageFiles.SCRIPTS.some((e) => e[0] === 'media' && e[1] === 'claude-card-gap.js'), 'the script');
 });
 
-test('the gap is the panel\'s 6px, and every rule of the sheet is for a Claude Code page alone', () => {
+test('the gap is the panel\'s 6px, and every rule of the sheet is for a Claude Code page alone but where an OpenCode page\'s button stands', () => {
   assert.equal(of(RULES, P)['--cc-card-gap'], '6px');
-  for (const r of RULES) assert.match(r.selector, /^body(?:\.[\w-]+)*\[data-agent="Claude Code"\](?:\s|$)/, `${r.selector}: a Claude Code page's`);
+  for (const r of RULES.filter((x) => x.selector !== OC_JUMP)) assert.match(r.selector, /^body(?:\.[\w-]+)*\[data-agent="Claude Code"\](?:\s|$)/, `${r.selector}: a Claude Code page's`);
+  assert.deepEqual(RULES.filter((x) => !/data-agent="Claude Code"/.test(x.selector)).map((x) => x.selector), [OC_JUMP], 'the one rule of an OpenCode page');
   assert.ok(!/[+~]/.test(RULES.map((r) => r.selector).join('\n')), 'no sibling combinator');
   assert.ok(!/:has\(/.test(CSS), 'no :has(): the script marks the bar');
 });
@@ -112,6 +116,18 @@ test('the ground covers the gap under the card\'s rounded corners, out to the ca
   };
   assert.equal(inside(12, 6), true, 'the 12px corners over a 6px gap');
   assert.equal(inside(12, 4), false, 'not over a gap under 0.42 of the radius');
+});
+
+test('on an OpenCode page the button stands 8px over the request held at the log\'s foot, which stands on the bar with no gap', () => {
+  /* chat.css holds the card at the log's padding, which is the bar's height: the card's foot is --float-h over the
+     page's foot, its top the card's height higher. */
+  assert.equal(of(RULES, OC_JUMP).bottom, 'calc(var(--float-h, var(--fade)) + var(--cc-held-card, 0px) + 8px)');
+  assert.deepEqual(Object.keys(of(RULES, OC_JUMP)), ['bottom'], 'and nothing else');
+  assert.ok(compare(specificity(OC_JUMP), specificity('body #toBottom')) > 0);
+  /* Its foot 8px over the card's top: the page 833px high, the bar 177px, a card 246px high. */
+  const page = 833, floatH = 177, card = 246;
+  const buttonFoot = page - (floatH + card + 8);
+  assert.equal((page - floatH - card) - buttonFoot, 8);
 });
 
 test('the button to the latest message stands 8px over the held card, as over the bar without one', () => {
@@ -185,6 +201,36 @@ test('heldCard: the request card in the log that waits, not one answered, hidden
   p.log.children.push(card);
   assert.equal(G.heldCard(p.log), card);
   assert.equal(G.heldCard(null), null);
+});
+
+test('heldCard on an OpenCode page: the request or the question in the log that waits, a question among them', () => {
+  const p = pageOf('OpenCode');
+  const kinds = G.HELD.OpenCode;
+  assert.deepEqual([...kinds].sort(), ['permission', 'question']);
+  assert.deepEqual(G.HELD['Claude Code'], ['permission'], 'a Claude Code page puts its questions in the message box\'s place');
+  assert.equal(G.HELD.Codex, undefined, 'a Codex page holds its own');
+  const answered = elementOf('', ['question', 'settled']);
+  p.log.children.push(elementOf('', ['msg', 'user']), answered);
+  assert.equal(G.heldCard(p.log, kinds), null);
+  const question = elementOf('', ['question']);
+  p.log.children.push(question);
+  assert.equal(G.heldCard(p.log, kinds), question);
+  assert.equal(G.heldCard(p.log), null, 'with no kinds given, a Claude Code page\'s: the request alone');
+});
+
+test('follow on an OpenCode page marks the bar while a question waits in the log and gives the button its height', () => {
+  const p = pageOf('OpenCode');
+  const g = G.follow(p.doc, p.Mutations, p.Sizes);
+  const question = elementOf('', ['question']);
+  p.add(question);
+  assert.equal(p.bar.set.has(G.HOLDS), true, 'the question waits: the bar is marked');
+  assert.equal(g.card(), question);
+  assert.deepEqual(p.watched[1], { target: question, opts: { attributes: true, attributeFilter: ['class', 'hidden'] }, by: p.watched[0].by }, 'watched for its classes and hidden');
+  p.resize(question, 230.5);
+  assert.equal(p.jump.props.get(G.HEIGHT), '230.5px');
+  question.set.add('settled');
+  p.change(question);
+  assert.deepEqual([p.bar.set.has(G.HOLDS), p.jump.props.has(G.HEIGHT)], [false, false], 'answered: the mark and the height go');
 });
 
 test('heightOf: the border box\'s block size a resize entry gives', () => {
@@ -271,7 +317,7 @@ test('follow on a page without a log or a bar, or without observers', () => {
   assert.equal(p.bar.set.has(G.HOLDS), true, 'marked once as it starts');
 });
 
-test('the page starts it as it loads the file, on a Claude Code page and not on OpenCode\'s or Codex\'s', () => {
+test('the page starts it as it loads the file, on a Claude Code and an OpenCode page and not on Codex\'s', () => {
   for (const agent of ['Claude Code', 'OpenCode', 'Codex']) {
     const p = pageOf(agent);
     p.log.children.push(elementOf('', ['permission']));
@@ -279,7 +325,7 @@ test('the page starts it as it loads the file, on a Claude Code page and not on 
     ctx.self = ctx;
     vm.runInContext(SOURCE, ctx);
     assert.equal(typeof ctx.ClaudeCardGap.follow, 'function', `${agent}: window.ClaudeCardGap`);
-    assert.equal(p.bar.set.has(G.HOLDS), agent === 'Claude Code', `${agent}: the bar marked`);
-    assert.equal(p.watched.length, agent === 'Claude Code' ? 2 : 0, `${agent}: the log and its card watched`);
+    assert.equal(p.bar.set.has(G.HOLDS), agent !== 'Codex', `${agent}: the bar marked`);
+    assert.equal(p.watched.length, agent !== 'Codex' ? 2 : 0, `${agent}: the log and its card watched`);
   }
 });

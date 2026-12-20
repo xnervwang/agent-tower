@@ -1017,8 +1017,8 @@ test('on Codex\'s page a note goes to a region named Notifications alt+T at the 
 });
 
 test('when the message box grows or shrinks and the log follows its end, the pin is placed again in the same frame, before it is drawn, not a frame later', () => {
-  assert.match(PAGE, /const sized = new ResizeObserver\(\(\) => \{ seenSize = `\$\{log\.clientWidth\}x\$\{log\.clientHeight\}`; gutter\(\); floatH\(\); if \(stick\) scrollEnd\(\); placePinNow\(\); \}\);/,
-    'the observer of the log, the bottom bar and the status line places the pin itself');
+  assert.match(PAGE, /const sized = new ResizeObserver\(\(\) => \{ seenSize = `\$\{log\.clientWidth\}x\$\{log\.clientHeight\}`; gutter\(\); floatH\(\); if \(stick\) scrollEnd\(\); placePinNow\(\); if \(!stick \|\| atBottom\(\)\) paintToBottom\(\); \}\);/,
+    'the observer of the log, the bottom bar and the status line places the pin itself, and paints the Jump to bottom button again');
   const now = /function placePinNow\(\) \{([\s\S]*?)\n  \}/.exec(PAGE);
   assert.ok(now, 'placePinNow');
   assert.match(now[1], /if \(pinFrame\) \{ cancelAnimationFrame\(pinFrame\); pinFrame = 0; \}\s*updatePin\(\);/, 'a placing waiting for the next frame is dropped, and the pin placed now');

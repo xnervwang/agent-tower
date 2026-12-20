@@ -7,7 +7,8 @@
  * What a Codex conversation's page shares with the other agents' pages, drawn as the Claude Code panel draws it, and
  * the notifications Codex's own page shows:
  *   Jump to bottom      the same button on every agent's page (media/chat.js paintToBottom, media/chat.css): shown once
- *                       the log leaves its end, a dot and "Jump to bottom: new messages" while rows came in below
+ *                       the log leaves its end, a dot and "Jump to bottom: new messages" while rows came in below; hidden
+ *                       while what it stands on starts less than 100px under the log's top, as the panel hides its own
  *   notifications       the notes of a Codex page in the toasts' place of its prompts (media/codex-mcp-reauth.js), one
  *                       place for the page, the newest first, each at a level as Codex's page draws its toasts
  *   Extension settings  the "/" menu's Settings section on a Codex page, as on the panel (media/composer.js, index.js)
@@ -42,17 +43,21 @@ class ClassList {
   contains(c) { return this.set.has(c); }
   add(c) { this.set.add(c); }
 }
-/* The button's part of chat.js run on a page of `agent` whose log is `away` px from its end. */
-function jumpPage(agent, away) {
+/* The button's part of chat.js run on a page of `agent` whose log is `away` px from its end, in a page `height` px high
+   whose log starts `logTop` px under its top, the button's sheet placing its foot `bottom` px over the page's foot. */
+function jumpPage(agent, away, { height = 800, logTop = 40, bottom = 160 } = {}) {
   const button = { title: '', hidden: false, attrs: {}, children: [], classList: new ClassList(),
     setAttribute(k, v) { this.attrs[k] = String(v); }, appendChild(c) { this.children.push(c); }, addEventListener() {} };
-  const log = { scrollHeight: 2000, clientHeight: 500, scrollTop: 1500 - away };
+  const log = { scrollHeight: 2000, clientHeight: 500, scrollTop: 1500 - away, getBoundingClientRect: () => ({ top: logTop }) };
   const atBottom = () => log.scrollHeight - log.scrollTop - log.clientHeight <= 1;
   const el = (tag, cls) => ({ tagName: tag, className: cls, children: [], appendChild(c) { this.children.push(c); } });
   const src = partOf("  const toBottom = $('toBottom');", '  if (toBottom) toBottom.addEventListener(');
-  const make = new Function('$', 'AGENT', 'el', 'log', 'atBottom', `let stick = false;\n${src}\nreturn { paintToBottom, noteBelow };`);
-  const part = make((id) => (id === 'toBottom' ? button : null), agent, el, log, atBottom);
-  return { button, log, ...part };
+  const make = new Function('$', 'AGENT', 'el', 'log', 'atBottom', 'window', 'getComputedStyle', `let stick = false;\n${src}\nreturn { paintToBottom, noteBelow };`);
+  const page = { innerHeight: height };
+  const style = (e) => (e === button ? { bottom: `${page.bottom}px` } : {});
+  page.bottom = bottom;
+  const part = make((id) => (id === 'toBottom' ? button : null), agent, el, log, atBottom, page, style);
+  return { button, log, page, ...part };
 }
 
 for (const agent of ['Codex', 'Claude Code']) {
@@ -69,6 +74,32 @@ for (const agent of ['Codex', 'Claude Code']) {
     p.log.scrollTop = 1500;
     p.paintToBottom();
     assert.deepEqual([p.button.hidden, p.button.classList.contains('has-new'), p.button.title], [true, false, 'Jump to bottom'], 'gone at the end, and its mark with it');
+  });
+}
+
+for (const agent of ['Codex', 'Claude Code', 'OpenCode']) {
+  test(`on ${agent === 'OpenCode' ? 'an' : 'a'} ${agent} page the jump button is hidden while what it stands on starts less than 100px under the log's top, as the Claude Code panel's new look hides its own`, () => {
+    /* A page 219px high whose log starts 31px down: the button's foot 116px over the page's foot (the bar 132px high,
+       its 24px strip, 8px), so the box it stands 8px over starts 80px under the log's top. */
+    const p = jumpPage(agent, 300, { height: 219, logTop: 31, bottom: 116 });
+    p.paintToBottom();
+    assert.equal(p.button.hidden, true, 'in a page this short it stands over the few lines the log shows, or over its header');
+    p.noteBelow();
+    assert.deepEqual([p.button.hidden, p.button.classList.contains('has-new')], [true, false], 'rows coming in below do not show it either');
+    /* The window grown: the box 100px under the log's top, the least the panel shows its button over. */
+    p.page.innerHeight = 239;
+    p.paintToBottom();
+    assert.deepEqual([p.button.hidden, p.button.classList.contains('has-new')], [false, true], 'shown at 100px, with its dot');
+    p.page.innerHeight = 238.5;
+    p.paintToBottom();
+    assert.equal(p.button.hidden, true, 'and hidden half a pixel short of it');
+    /* A request card held over the box lifts the button by its height (claude-card-gap.css): what it stands on is the card. */
+    const held = jumpPage(agent, 300, { height: 359, logTop: 35, bottom: 116 + 240 });
+    held.paintToBottom();
+    assert.equal(held.button.hidden, true, 'over a card taller than the log\'s part of the page it is hidden, not drawn over the page\'s header');
+    const tall = jumpPage(agent, 300, { height: 833, logTop: 35, bottom: 116 + 240 });
+    tall.paintToBottom();
+    assert.equal(tall.button.hidden, false, 'with room over the card it shows');
   });
 }
 

@@ -249,7 +249,8 @@ test('once the view is drawn the rail is measured again; with no rail or states 
 
 const rect = (top, height) => ({ top, height, bottom: top + height });
 function railStage() {
-  const ids = { log: { id: 'log' }, bottom: { id: 'bottom', classList: classes() }, status: { id: 'status' } };
+  /* The bar at the window's foot, far under the rail. */
+  const ids = { log: { id: 'log' }, bottom: { id: 'bottom', classList: classes(), getBoundingClientRect: () => rect(800, 60) }, status: { id: 'status' } };
   const style = new Map();
   ids.middle = { id: 'middle', getBoundingClientRect: () => rect(60, 800) };
   ids.rail = { id: 'rail', hidden: false, offsetHeight: 166, classList: classes(), getBoundingClientRect: () => rect(300, 166),

@@ -283,7 +283,8 @@ const STYLES = Object.freeze([
      and its row of headers and whose ink for one question's header it replaces there. */
   ['media', 'claude-folded-ask.css'],
   /* A Claude Code page's request card 6px over the message box, after chat.css, whose rules for the card's place, the
-     bar's fade and the button to the latest message it replaces. */
+     bar's fade and the button to the latest message it replaces; and that button 8px over an OpenCode page's request
+     held in the log. */
   ['media', 'claude-card-gap.css'],
   /* A Claude Code question's card over the message box: its room, its questions scrolling in their own box and the row
      under them, after chat.css, claude-look.css and claude-folded-ask.css, whose height and spacing of the card and its
@@ -742,7 +743,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-edit-search.js'],
   /* The states of the Claude Code request that waits first, which chat.js gives its cards. */
   ['media', 'claude-card-states.js'],
-  /* Marks the bar under the log while a request card waits there, for claude-card-gap.css; it starts itself. */
+  /* Marks the bar under the log while a request card waits there, for claude-card-gap.css; it starts itself on a Claude
+     Code and an OpenCode page. */
   ['media', 'claude-card-gap.js'],
   /* The title button of a Claude Code conversation's header, which chat.js reads as window.ClaudePageHead. */
   ['media', 'claude-page-head.js'],
