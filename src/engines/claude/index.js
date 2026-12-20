@@ -112,20 +112,29 @@
  * (trust.js), of the engine and of each conversation; in a folder it does not trust, a conversation's program reads the
  * user's settings alone (trust.js startOf()).
  *
- * A conversation host that hands over calls suspend(): each program that has answered initialize and has something
+ * In the conversation host, the runner of each program that has answered initialize keeps a checkpoint of it while it
+ * runs, { engine: 'claude', sessionId, live: LIVE_RUNNING, cut, open, mark, state } (conversation.js saveLive()), so
+ * that a host that stops without handing over, killed or failed, leaves the program for the next one: `cut` the byte
+ * its output was read to, `mark` where the host's journal of the conversation stood then (ctx.journalMark). A
+ * conversation host that hands over calls suspend(): each program that has answered initialize and has something
  * going (a turn, messages, a prompt open, work in the background, a prompt it scheduled) is left as it runs for the next
  * host (conversation.js leaveRunning()), its input open and its runner kept with the checkpoint
- * { engine: 'claude', sessionId, live: LIVE_FORMAT, cut, open, state }; one still starting or whose input is closed
- * already and that runs a turn, or has messages it was sent and has not started on, is left to finish them, its input
- * closed, with the checkpoint { engine: 'claude', sessionId, finishing: true }; the send() of each message a program
- * kept has resolves with nothing; the other programs stop, and the engine lets go of the rest of what it runs, as
- * dispose() does, without disposing the conversations, whose unsent() then lists what each never wrote, its send()
- * unresolved. The next host offers those runners to adopt(), which opens the conversation of each one left as it runs
- * and has it take the program on (conversation.js takeOver()), giving those conversations back to the host, whose
- * start() has them go on (goOn()); it lets each one kept finishing run to its end, reading none of its output: that
+ * { engine: 'claude', sessionId, live: LIVE_FORMAT, cut, open, mark, state }; one still starting or whose input is
+ * closed already and that runs a turn, or has messages it was sent and has not started on, is left to finish them, its
+ * input closed, with the checkpoint { engine: 'claude', sessionId, finishing: true }; the send() of each message a
+ * program kept has resolves with nothing; the other programs stop, and the engine lets go of the rest of what it runs,
+ * as dispose() does, without disposing the conversations, whose unsent() then lists what each never wrote, its send()
+ * unresolved. The next host offers those runners to adopt(), which opens the conversation of each one left as it runs,
+ * by a checkpoint of either format, and has it take the program on (conversation.js takeOver()), giving those
+ * conversations back to the host, each with its checkpoint's mark as `resumesAt` when it has one: the host cuts its
+ * journal of the conversation there, and once its start() has the conversations go on (goOn()) each tells again what
+ * its program said after `cut`, which after a hand-over is nothing the host had heard, and after a host that stopped
+ * without handing over is what that host heard after its last checkpoint. The log says which of the two it was, as the
+ * runner says it (handedOver). adopt() lets each one kept finishing run to its end, reading none of its output: that
  * conversation opens there from its transcript, the turn that program runs shown running and what it writes to the
  * transcript given as it comes until it exits (conversation.js history(), left-turn.js), and a message sent to it waits
- * for that program to exit. adopt() stops a runner kept otherwise.
+ * for that program to exit; so does one whose checkpoint is of a format this build does not know, a later build's, its
+ * input closed. adopt() stops a runner kept otherwise.
  *
  * The models a program offers come with its answer to initialize, so they are known once a conversation of that channel
  * has started; they are kept in the engine's folder for the machine for the next time. Before that the list has the
@@ -137,7 +146,7 @@ const { writeAtomic } = require('../../files');
 const { pick } = require('../channels');
 const pin = require('./channel-pin');
 const { EngineError } = require('../contract');
-const { createConversation, modelName, settingsMode, settingsModel, LIVE_FORMAT } = require('./conversation');
+const { createConversation, modelName, settingsMode, settingsModel, LIVE_FORMAT, LIVE_RUNNING } = require('./conversation');
 const { modelRowOf, runsAuto } = require('./program-dialogs');
 const { findProgram, programAndPlace, givenExtension, atStart, sessionNamed, pythonActivated, SESSION_ID, EFFORTS, MODES, startingMode, NOT_FOUND,
   processWrapperOf, processWrapperSettingOf, withProcessWrapper, missingStartPath } = require('./launch');
@@ -554,7 +563,10 @@ function createEngine(ctx = {}) {
            (conversation.js relaunchGo), and keeps it where the host knows no window for it (windowOfConversation
            gives ''); null stands for a host without the function. */
         inConversation: (id, fn) => (typeof ctx.inConversation === 'function' ? ctx.inConversation(id, fn) : fn()),
-        windowOfConversation: (id) => (typeof ctx.windowOfConversation === 'function' ? ctx.windowOfConversation(id) : null) }, cwd, sessionId: o.sessionId, unsent: o.unsent,
+        windowOfConversation: (id) => (typeof ctx.windowOfConversation === 'function' ? ctx.windowOfConversation(id) : null),
+        /* Where the conversation host's journal of the conversation stands, which each checkpoint of a program keeps
+           (conversation.js saveLive()); null where no host keeps one. */
+        journalMark: (id) => (typeof ctx.journalMark === 'function' ? ctx.journalMark(id) : null) }, cwd, sessionId: o.sessionId, unsent: o.unsent,
       ...extras.wire(() => c),
       model: o.model, effort: fixedEffort(o.channel, cwd) ? undefined : o.effort, channel: o.channel, permissionMode: o.permissionMode,
       /* The channel it runs on is kept with it, for the next time it opens (keptChannel). */
@@ -1773,13 +1785,16 @@ function createEngine(ctx = {}) {
         try { if (child.stdin && !child.stdin.writableEnded) child.stdin.end(); } catch (_) { /* closed */ }
         try { processes.letGo(child.pid, true); } catch (_) { /* the entry stays as it was */ }
         if (typeof child.on === 'function') child.on('exit', () => { try { processes.ended(child.pid); } catch (_) { /* pruned later */ } });
-        log(`claude (pid ${child.pid}), which an earlier host left running ${(k && k.sessionId) || 'a conversation'}, is not taken on here: its input is closed and it is left to finish its work`);
+        const later = k && typeof k.live === 'number' && k.live > LIVE_RUNNING ? `, its checkpoint being of format ${k.live}, which this build does not know` : '';
+        log(`claude (pid ${child.pid}), which an earlier host left running ${(k && k.sessionId) || 'a conversation'}, is not taken on here${later}: its input is closed and it is left to finish its work`);
       };
+      /* How the host before let go of a program, as its runner says (handedOver), for the log. */
+      const how = (child) => (child.handedOver === true ? ' as it handed over' : child.handedOver === false ? ' as it stopped without handing over' : '');
       let n = 0;
       const taking = [];
       for (const child of Array.isArray(children) ? children : []) {
         const k = child && child.kept;
-        const live = !!k && k.engine === PROVIDER && k.live === LIVE_FORMAT && SESSION_ID.test(String(k.sessionId || '')) && typeof child.follow === 'function';
+        const live = !!k && k.engine === PROVIDER && (k.live === LIVE_FORMAT || k.live === LIVE_RUNNING) && SESSION_ID.test(String(k.sessionId || '')) && typeof child.follow === 'function';
         if (live && !open.has(k.sessionId)) {
           let c = null;
           try { c = await conversationOf(k.sessionId, typeof k.cwd === 'string' && k.cwd ? k.cwd : undefined); } catch (e) { log(`opening ${k.sessionId} to take its program on: ${(e && e.message) || e}`); }
@@ -1797,14 +1812,17 @@ function createEngine(ctx = {}) {
         if (c && typeof c.takeOver === 'function') {
           try { t.ok = (await c.takeOver(child, k)) === true; } catch (e) { log(`taking on claude (pid ${child.pid}) for ${k.sessionId}: ${(e && e.message) || e}`); }
         }
-        if (t.ok) log(`claude (pid ${child.pid}), which an earlier host left running ${k.sessionId}, goes on here with its conversation`);
+        if (t.ok) log(`claude (pid ${child.pid}), which an earlier host left running ${k.sessionId}${how(child)}, goes on here with its conversation from byte ${Math.max(0, Number(k.cut) || 0)} of its output (checkpoint format ${k.live})`);
         else if (child.exitCode === null && !child.signalCode) letFinish(child, k);
       };
       const atOnce = Number.isInteger(ctx.adoptAtOnce) && ctx.adoptAtOnce > 0 ? ctx.adoptAtOnce : ADOPT_AT_ONCE;
       let next = 0;
       const lane = async () => { while (next < taking.length) await takeOn(taking[next++]); };
       await Promise.all(Array.from({ length: Math.min(atOnce, taking.length) }, lane));
-      const out = taking.filter((t) => t.ok).map((t) => ({ conv: t.c, replaysTurn: '' }));
+      /* Each conversation with the mark its checkpoint kept of the host's journal (resumesAt), which the host cuts its
+         journal at, the conversation telling again what the program said after the checkpoint; without one, as
+         before. */
+      const out = taking.filter((t) => t.ok).map((t) => (t.k.mark !== undefined && t.k.mark !== null ? { conv: t.c, resumesAt: t.k.mark } : { conv: t.c, replaysTurn: '' }));
       if (n) log(`took on ${n} program(s) an earlier host left finishing a turn`);
       if (out.length) log(`took on ${out.length} program(s) an earlier host left running, with their conversations`);
       return { conversations: out, start: () => { for (const x of out) { try { x.conv.goOn(); } catch (e) { log(`going on with ${x.conv.id}: ${(e && e.message) || e}`); } } } };

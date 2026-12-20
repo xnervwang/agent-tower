@@ -34,7 +34,7 @@ To restart the background process at once, run **Agent Tower: Restart Background
 
 ## If the background process stops
 
-The next window that needs the background process starts a new one. Any Claude Code turn in progress stops. You can find the background process log at `~/.agent-tower/run/<machine name>/host.log`.
+The next window that needs the background process starts a new one. A Claude Code turn in progress keeps running in the same `claude` process. You can find the background process log at `~/.agent-tower/run/<machine name>/host.log`.
 
 In an OpenCode or Codex tab, you see the turn again from the start as it continues. Pending permission requests and questions reappear. A message you queued behind an OpenCode turn is lost, so send it again.
 

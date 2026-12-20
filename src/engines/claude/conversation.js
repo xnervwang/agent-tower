@@ -75,6 +75,21 @@
  * [{ text, extra, running }], `running` on the one its turn was begun for; once the conversation was left so they stay
  * unwritten, their send() unresolved, for whoever sends them again.
  *
+ * A program in a runner keeps such a checkpoint while it runs here, not only when the host hands over, so that a host
+ * that stops without handing over (killed, or failed) leaves it for the next host too (saveLive()). Once the program
+ * has answered initialize and while it is not starting, the conversation writes it, of format LIVE_RUNNING, as it
+ * writes a message to the program, as a turn begins or ends, as the program asks for a permission or asks a question
+ * and once the answer is written, as work in the background begins or ends, and after any event of its own (one the
+ * program's output does not give, such as a turn it ends itself or the history given again), each before the next
+ * line of the output is handled; after any other change within LIVE_SAVE_MS, so that not every word of a reply writes
+ * one. It writes none while the conversation is read again (reload()), but LIVE_SAVE_MS after. With the byte read to,
+ * each holds where the host's journal of the conversation stood (`mark`, ctx.journalMark(id), null from a host without
+ * it), both taken while the protocol is steady (protocol.js): the events the host had heard then are those of the
+ * output before that byte and of the engine's own. The hand-over's checkpoint holds the mark as well. A runner that
+ * does not keep one is said in the log once, and the next change writes it again. A checkpoint so kept is behind what
+ * the host heard after it: the program taken on from it (takeOver()) tells again what it said after that byte, which
+ * the host, cutting its journal at the mark (the engine's adopt()), no longer has.
+ *
  * The file open in the editor, or the lines selected in it, that a message takes by itself (a
  * file marked `opened`) goes as Claude Code's own panel sends it: a block saying where it is, only when it differs from
  * the one sent last, and not with a slash command (contentOf()). A file the words of a message name with @ goes with the
@@ -316,9 +331,19 @@ const WINDOW_WAIT_MS = 10000;
 const ANNOUNCE_WAIT_MS = 10000;
 const STOP_WAIT_MS = 10000;
 /* The checkpoint of a program left running for the next conversation host as it runs (leaveRunning()), and how long
-   that host waits for its output to come again up to where the host before read it (takeOver()). */
+   that host waits for its output to come again up to where the host before read it (takeOver()). LIVE_RUNNING is the
+   format of the checkpoint kept while the program runs here (saveLive()), which may be behind what the host has heard:
+   a build that does not know it lets the program finish rather than take it on as handed over. LIVE_SAVE_MS: how soon
+   after a change that calls for none at once that checkpoint is written. */
 const LIVE_FORMAT = 1;
+const LIVE_RUNNING = 2;
+const LIVE_SAVE_MS = 500;
 const TAKE_OVER_MS = 60000;
+/* The events after which the checkpoint kept while the program runs is written before the next line of its output is
+   handled, whether that output gave them or the engine: a turn's start and end, a message written, taken up or
+   withdrawn, a prompt asked or settled, work in the background begun or over, the queue, and the history given again. */
+const LIVE_NOW = new Set(['turnStart', 'turnEnd', 'userMessage', 'userMessageTaken', 'userMessageWithdrawn', 'permission', 'permissionSettled',
+  'question', 'questionSettled', 'pending', 'background', 'queue', 'historyReplaced']);
 const EXIT_WAIT_MS = 3000;
 /* How long a let-go program has after its input closes before it is killed anyway (stopAsked()). A program let go of
    while a permission prompt or an MCP server's form waits has this long to give the call that waited its result; one
@@ -1114,6 +1139,71 @@ function createConversation(opts) {
      program's exit, should it come meanwhile, waits for goOn() (exitLater). */
   let muted = false;
   let exitLater = null;
+  /*
+   * The checkpoint kept while the program runs (see the header). While a program of a runner (link.js keeps) runs here,
+   * has answered initialize, has not been left, stopped or let go of, and is not starting nor read again (takeOver()),
+   * its runner keeps { engine, sessionId, live: LIVE_RUNNING, cut, open, mark, cwd, state }: the fields of the one
+   * leaveRunning() keeps, and `mark`, what the host says of its journal of the conversation (ctx.journalMark(id); null
+   * from a host without it). `cut` and `mark` are taken together while the protocol is steady (protocol.js), so that
+   * the events told up to `mark` are what the output before `cut` gave and what the engine gave of its own. liveMust()
+   * has it written before the next line of the output is handled, in a microtask at the latest; liveSoon()
+   * LIVE_SAVE_MS later. `liveOwed` while one is due, `liveQueued` while that microtask is, `liveCancel` cancels the
+   * later one, `liveRefused` once the runner did not keep one, which the log says once until one is kept again;
+   * `reloading` counts the reloads in progress and the LIVE_SAVE_MS after each (reload()). `answering`: the program's
+   * requests answered here whose answer the protocol has not written yet; meanwhile a checkpoint would list them open
+   * with their prompts settled.
+   */
+  let liveOwed = false, liveQueued = false, liveCancel = null, liveRefused = false, reloading = 0;
+  const answering = new Set();
+  const saveLater = typeof opts.saveLater === 'function' ? opts.saveLater
+    : (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return () => clearTimeout(t); };
+  /* What the host says of its journal of the conversation now (ctx.journalMark), null when it says nothing. */
+  const markNow = () => {
+    try { const m = typeof ctx.journalMark === 'function' ? ctx.journalMark(id) : null; return m === undefined ? null : m; } catch (_) { return null; }
+  };
+  const liveKept = () => !!proc && proc.keeps === true && typeof proc.checkpoint === 'function';
+  const liveReady = () => liveKept() && !suspended && !disposed && proc !== ending && proc !== finishing && !!info && !!proto && !proto.closed && !proto.frozen;
+  /* What holds the checkpoint back for a while: the program starting, read again, or the conversation reloading. */
+  const liveLater = () => !!starting || muted || reloading > 0;
+  const liveSteady = () => {
+    if (proto.steady === false) return false;
+    if (answering.size) { const open = proto.openRequests(); for (const r of [...answering]) if (!open.includes(r)) answering.delete(r); }
+    return answering.size === 0;
+  };
+  const saveLive = () => {
+    liveOwed = false;
+    if (liveCancel) { liveCancel(); liveCancel = null; }
+    const cut = proto.position;
+    const mark = markNow();
+    const kept = { engine: conv.engine, sessionId: id, live: LIVE_RUNNING, cut, open: proto.openRequests(), mark, cwd, state: liveState(relaunch, true) };
+    const done = proc.checkpoint(kept) === true;
+    if (!done && !liveRefused) say(`claude (pid ${proc.pid}): its checkpoint as it runs, read to byte ${cut}, was not kept by its runner; it is written again at the next change`);
+    liveRefused = !done;
+  };
+  const liveFlush = () => {
+    if (!liveOwed) return;
+    if (!liveReady()) { liveOwed = false; return; }
+    if (liveLater()) { liveSoon(); return; }
+    if (liveSteady()) saveLive();
+  };
+  const liveSoon = () => {
+    if (liveCancel || !liveKept()) return;
+    liveCancel = saveLater(() => { liveCancel = null; liveOwed = true; liveFlush(); }, LIVE_SAVE_MS);
+  };
+  const liveMust = () => {
+    if (!liveKept()) return;
+    liveOwed = true;
+    if (liveQueued) return;
+    liveQueued = true;
+    queueMicrotask(() => { liveQueued = false; liveFlush(); });
+  };
+  const liveStop = () => { liveOwed = false; answering.clear(); if (liveCancel) { liveCancel(); liveCancel = null; } };
+  /* After event `ev` reached the listeners: one of LIVE_NOW, or one the output being handled did not give, is followed
+     by a checkpoint at once; any other within LIVE_SAVE_MS. */
+  const liveChanged = (ev) => {
+    if (!proc || muted || !liveKept()) return;
+    if (proto && proto.handling === true && !LIVE_NOW.has(ev.type)) liveSoon(); else liveMust();
+  };
   /* What the transcript said the session cost when the running program started: the mapper counts each turn's cost
      from it (begin()), and a host that takes the program on reads its output again from there. */
   let costAtStart = null;
@@ -1336,6 +1426,7 @@ function createConversation(opts) {
     if (ev.type === 'commands') commands = ev.commands;
     if (ev.type === 'title') conv.title = ev.title;
     if (!muted) for (const l of [...listeners]) { try { l(ev); } catch (_) { /* one listener's error does not stop the others */ } }
+    liveChanged(ev);
     if (ev.type === 'userMessage' && linesAfter.length) lineUp();
     if (ev.type === 'turnEnd' && !muted) { try { titleOfTranscript(); } catch (_) { /* the title stays */ } }
     reviewRelaunch();
@@ -1657,7 +1748,10 @@ function createConversation(opts) {
     if (wrote.size > WROTE_KEPT) wrote.delete(wrote.values().next().value);
     /* A paste goes as text that the message lists in inline_pastes, as Claude Code's panel sends one. */
     const { content, pastes } = wireContentOf(e.blocks);
-    return proto.send({ type: 'user', message: { role: 'user', content }, ...(pastes.length ? { inline_pastes: pastes } : {}), parent_tool_use_id: null, session_id: id, uuid: e.uuid });
+    const sent = proto.send({ type: 'user', message: { role: 'user', content }, ...(pastes.length ? { inline_pastes: pastes } : {}), parent_tool_use_id: null, session_id: id, uuid: e.uuid });
+    /* The checkpoint kept while the program runs has the message once it is written (saveLive()). */
+    if (sent) liveMust();
+    return sent;
   };
 
   const onExit = (code, signal) => {
@@ -1668,6 +1762,7 @@ function createConversation(opts) {
     const message = tail || `Claude Code exited${code !== null && code !== undefined ? ` with code ${code}` : ` on ${signal}`}.`;
     const pid = proc ? proc.pid : 0;
     proc = null;
+    liveStop();
     if (proto) proto.close();
     proto = null;
     starting = null;
@@ -1703,7 +1798,9 @@ function createConversation(opts) {
     const isPlan = req.tool_name === PLAN_TOOL;
     const settled = (decision, choice) => (isQuestion ? { type: 'questionSettled', requestId, action: decision }
       : { type: 'permissionSettled', requestId, decision, ...(choice ? { choice } : {}) });
-    pendingAsks.set(requestId, { req, resolve, settled, isQuestion, isPlan });
+    /* `again`: asked as the output is read again (takeOver()), a request the host before had not answered by its
+       checkpoint; it may have answered it after (answeredBefore()). */
+    pendingAsks.set(requestId, { req, resolve, settled, isQuestion, isPlan, again: muted });
     setStatus('waiting', isQuestion ? 'question' : isPlan ? 'plan' : 'permission', String(req.tool_name || ''), callSubject(req));
     signal.addEventListener('abort', () => {
       if (!pendingAsks.delete(requestId)) return;
@@ -1726,10 +1823,33 @@ function createConversation(opts) {
     emit({ type: 'permission', requestId, request: isPlan ? planRequest(req) : withFileChange(permissionOf(req), req, { cwd }), toolId });
   });
 
+  /*
+   * A prompt asked again as the output was read again (takeOver(): `again`) that the host before answered after its
+   * last checkpoint, which is behind what that host did when it stopped without handing over: the program gave the
+   * call its result, in `msg`, so it had the answer. The prompt is settled here as the result says (an error as a
+   * denial or a cancelled question), its request dropped unanswered (protocol.js forget()), so that the conversation
+   * does not wait for an answer the program no longer asks for.
+   */
+  const answeredBefore = (msg) => {
+    if (!msg || msg.type !== 'user' || msg.isReplay || !pendingAsks.size || !msg.message || !Array.isArray(msg.message.content)) return;
+    for (const b of msg.message.content) {
+      if (!b || b.type !== 'tool_result' || typeof b.tool_use_id !== 'string') continue;
+      for (const [rid, ask] of [...pendingAsks]) {
+        if (!ask.again || String((ask.req && ask.req.tool_use_id) || '') !== b.tool_use_id) continue;
+        pendingAsks.delete(rid);
+        if (proto) proto.forget(rid);
+        ask.resolve(undefined);
+        say(`${id}: the ${ask.isQuestion ? 'question' : 'permission request'} ${rid} was answered by the host before, after its last checkpoint; its call has its result`);
+        emit(ask.settled(b.is_error === true ? (ask.isQuestion ? 'cancel' : 'deny') : (ask.isQuestion ? 'accept' : 'allowOnce')));
+        stillWaiting();
+      }
+    }
+  };
   const settle = (requestId, decision, response, choice) => {
     const ask = pendingAsks.get(requestId);
     if (!ask) return false;
     pendingAsks.delete(requestId);
+    if (proto && proto.openRequests().includes(String(requestId))) answering.add(String(requestId));
     ask.resolve(response);
     emit(ask.settled(decision, choice));
     stillWaiting();
@@ -1793,8 +1913,15 @@ function createConversation(opts) {
      engine's own (begin(), takeOver()); `offset` and `replay` as protocol.js takes them. Returns the hooks that
      initialize gives the program. */
   const wire = (child, { offset = 0, replay = null } = {}) => {
-    proto = createProtocol({
+    answering.clear();
+    let made = null;
+    proto = made = createProtocol({
       output: child.output, input: child.input, offset, replay,
+      /* The checkpoint kept while the program runs, due before the next line (saveLive()), once the protocol is steady;
+         and once an answer of the program's request is written. */
+      beforeLine: () => { if (liveOwed && proto === made) liveFlush(); },
+      onServed: () => { if (liveOwed && proto === made) liveFlush(); },
+      onDone: (rid) => { answering.delete(String(rid)); if (proto === made) liveMust(); },
       onMessage: (msg) => {
         if (askedStop && askedStop.child === child && !askedStop.work && answersCall(msg, askedStop.ids)) askedStop.kill(askedStop.form ? 'it gave a call its result' : 'it gave the call that waited its result');
         if (typeof opts.onMessage === 'function') { try { opts.onMessage(msg); } catch (_) { /* the engine's own */ } }
@@ -1853,6 +1980,7 @@ function createConversation(opts) {
           if (own) take(own);
         }
         noteForeground(msg);
+        answeredBefore(msg);
         const mine = msg.type === 'user' && msg.isReplay && !msg.isSynthetic ? replayed(msg) : null;
         const evs = mapper.feed(msg, { aside: ownResult(msg) }).map(savedModel);
         noteFast(msg);
@@ -3433,7 +3561,16 @@ function createConversation(opts) {
     }
     emit({ type: 'title', title: t });
   };
-  conv.reload = conv.history;
+  /* As history(), for the conversation host, which gives the conversation's journal a new epoch once it is done: the
+     checkpoint kept while the program runs is not written meanwhile, its mark being of the epoch before, and is written
+     LIVE_SAVE_MS after. */
+  conv.reload = (o) => {
+    reloading += 1;
+    const over = () => { saveLater(() => { reloading -= 1; liveOwed = true; liveFlush(); }, LIVE_SAVE_MS); };
+    let read;
+    try { read = Promise.resolve(conv.history(o)); } catch (e) { over(); throw e; }
+    return read.finally(over);
+  };
   conv.checkBackground = () => { checkJobs(); watchJobs(); };
   /*
    * Stops one item of what the conversation left running (stop.js): a command or a monitor in the background (the id of
@@ -3749,9 +3886,9 @@ function createConversation(opts) {
    * The conversation host hands over (the engine's suspend()). A program in a runner (link.js leaves) that has answered
    * initialize and has something going (goingOn()) goes on as it is for the next host: the protocol is frozen where it
    * has read the program's output to (protocol.js freeze()), and the runner is let go of with the checkpoint { engine,
-   * sessionId, live: LIVE_FORMAT, cut, open, state }, its input open: `cut` that byte, `open` the program's requests
-   * not answered yet (a permission prompt, a question), `state` what the next host's conversation takes on
-   * (liveState()). Nothing more is written to the program or told of it here, and the prompts stay open, for the next
+   * sessionId, live: LIVE_FORMAT, cut, open, mark, state }, its input open: `cut` that byte, `open` the program's
+   * requests not answered yet (a permission prompt, a question), `mark` where the host's journal of the conversation
+   * stands (markNow()), `state` what the next host's conversation takes on (liveState()). Nothing more is written to the program or told of it here, and the prompts stay open, for the next
    * host to answer. Any other program that runs a turn, or has messages it was sent and has not started on, finishes
    * them without this conversation: its input closed, as dispose() closes it, it is kept in its runner with the
    * checkpoint { engine, sessionId, finishing: true } (link.js leave()); one with nothing to finish is stopped, as is
@@ -3760,6 +3897,7 @@ function createConversation(opts) {
    */
   conv.leaveRunning = async () => {
     suspended = true;
+    liveStop();
     const relaunching = relaunch;
     relaunch = false;
     if (jobTimer) { clearInterval(jobTimer); jobTimer = null; }
@@ -3777,8 +3915,9 @@ function createConversation(opts) {
     if (child !== ending && !starting && info && proto && !proto.closed && child.leaves === true && goingOn()) {
       const open = proto.openRequests();
       const cut = proto.freeze();
+      const mark = markNow();
       stopReasons.set(child, 'the conversation host handed over');
-      const kept = { engine: conv.engine, sessionId: id, live: LIVE_FORMAT, cut, open, cwd, state: liveState(relaunching) };
+      const kept = { engine: conv.engine, sessionId: id, live: LIVE_FORMAT, cut, open, mark, cwd, state: liveState(relaunching) };
       if (await child.leave(kept, { keepInput: true })) {
         say(`claude (pid ${child.pid}): left to the next conversation host as it runs, its input open, read to byte ${cut}`);
         letGo();
@@ -3819,11 +3958,14 @@ function createConversation(opts) {
      (takeOver()): the turn in progress and the mapper's, the messages written that are not in a turn that ended, the
      program's answer to initialize and what it said it applies, the choices made here, and how the program was
      started. */
-  const liveState = (relaunching) => ({
+  /* `slim` for the checkpoint kept while the program runs, written again and again: the messages the program has taken
+     up keep no content, which nothing reads once taken (write(), replayed()) and which can hold images. */
+  const liveState = (relaunching, slim = false) => ({
     channel: (ranChannel || mine()).name, model, effort, mode, initMode, ultracodeWanted,
     turn: current ? { id: current.turnId, sent: current.sent !== false, aborting: !!current.aborting, begun: !!current.begun, opener: current.opener ? current.opener.uuid : '' } : null,
     mapperTurn: mapper.turnId, stopped: mapper.stopped,
-    inbox: [...inbox.values()].filter((e) => !e.withdrawn).map((e) => ({ uuid: e.uuid, blocks: e.blocks, text: e.text, attachments: e.attachments, taken: !!e.taken, shown: !!e.shown,
+    inbox: [...inbox.values()].filter((e) => !e.withdrawn).map((e) => ({ uuid: e.uuid, blocks: slim && e.taken ? [] : e.blocks, text: e.text,
+      attachments: slim && e.taken && e.shown ? [] : e.attachments, taken: !!e.taken, shown: !!e.shown,
       held: !!e.held, heldAt: e.heldAt || 0, notice: !!e.notice, effortCommand: e.effortCommand || '', lost: e.lost || 0, inTurn: !!current && e.turn === current })),
     queued: [...queuedIds],
     info, applied, appliedName, ranOn, queueKnown, canSendNow, fastState, reply, costHere, costAtStart,
@@ -3886,7 +4028,8 @@ function createConversation(opts) {
     if (pendingAsks.size) stillWaiting(); else setStatus(current ? 'working' : 'idle');
   };
   /*
-   * Takes on a program an earlier conversation host left running for it (leaveRunning()): `child` the runner's
+   * Takes on a program an earlier conversation host left running for it, as it handed over (leaveRunning()) or by the
+   * checkpoint kept while it ran (saveLive()), whichever was last: `child` the runner's
    * (src/agent-host/runners.js inventory(): its `kept` the checkpoint, follow(from) to read its output), `kept` the
    * checkpoint. The program's output is read again from its start, muted, up to `kept.cut`, where the host before had
    * read it: what the conversation learns of it, its background work, its subagents, the prompts it scheduled, its turn
@@ -4210,4 +4353,4 @@ function createConversation(opts) {
   return conv;
 }
 
-module.exports = { createConversation, contentOf, questionForm, suggestionsWithheld, SUGGESTION_VAR, contextOf, homeShown, modelName, planRequest, settingsMode, settingsModel, unusable, callSubject, EFFORT_NAMES, TITLE_ASKS, STOP_WAIT_MS, IDLE_STOP_MS, ANNOUNCE_WAIT_MS, DECLINED_BECAUSE, DENIED, USER_REJECT, PLAN_KEEP, LIVE_FORMAT };
+module.exports = { createConversation, contentOf, questionForm, suggestionsWithheld, SUGGESTION_VAR, contextOf, homeShown, modelName, planRequest, settingsMode, settingsModel, unusable, callSubject, EFFORT_NAMES, TITLE_ASKS, STOP_WAIT_MS, IDLE_STOP_MS, ANNOUNCE_WAIT_MS, DECLINED_BECAUSE, DENIED, USER_REJECT, PLAN_KEEP, LIVE_FORMAT, LIVE_RUNNING };
