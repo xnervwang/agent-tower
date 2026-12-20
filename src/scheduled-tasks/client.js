@@ -18,6 +18,10 @@
  *   remove(id)                    { deleted: true }
  *   pause(id), resume(id)         the task's new state
  *   runNow(id)                    { runId }, refused for a task that waits for approval
+ *   approve(id, revision), reject(id, revision)
+ *                                 the task's new state, or { conflict: revision now } when the task is no longer at
+ *                                 `revision`, the one the user was shown: a chat page's card for a task a model made or
+ *                                 changed (chat/src/host/scheduled-page.js)
  *   pauseAll()                    { paused: n }
  *   markSeen(id, runIds)          {}
  *   running()                     whether a host answers, connecting when one runs
@@ -44,6 +48,8 @@ function createClient({ link, log = () => {} }) {
       return { failed: reason };
     });
   const byId = (op) => (id) => (idOk(id) ? ask(op, { id }) : Promise.resolve({ failed: 'no task was named' }));
+  const decide = (op, id, revision) => (!idOk(id) ? Promise.resolve({ failed: 'no task was named' })
+    : !Number.isInteger(revision) || revision < 1 ? Promise.resolve({ failed: 'no revision was named' }) : ask(op, { id, revision }));
   return {
     list: (folder) => ask('list', folder ? { folder: String(folder) } : {}),
     create: (task) => ask('create', { task }),
@@ -52,6 +58,8 @@ function createClient({ link, log = () => {} }) {
     pause: byId('pause'),
     resume: byId('resume'),
     runNow: byId('runNow'),
+    approve: (id, revision) => decide('approve', id, revision),
+    reject: (id, revision) => decide('reject', id, revision),
     pauseAll: () => ask('pauseAll', {}),
     markSeen: (id, runIds) => (idOk(id) && Array.isArray(runIds) && runIds.length
       ? ask('markSeen', { id, runIds: runIds.filter((r) => typeof r === 'string').slice(0, 200) }) : Promise.resolve({})),
