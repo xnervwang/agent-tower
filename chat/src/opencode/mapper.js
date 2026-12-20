@@ -54,6 +54,11 @@
  * snapshot() gives the mapper's state as JSON and restore() takes it back, for a conversation host that takes the
  * program on after another (index.js adopt()). Of the tools done it keeps the newest TOOLS_KEPT, with their input only
  * when it is short.
+ *
+ * `dialect` names the agent: 'opencode' (the default), or 'antigravity' for agy acp (src/antigravity/), which speaks
+ * plain ACP. Everything above that comes from OpenCode alone is left out in the latter: the retry in
+ * _meta["opencode/retry"], the placeholder titles, the question tool and its form, the <system-update> note, the
+ * inline lines of a selection, the names bash and shell, the declined words, and rawOutput.metadata.
  */
 const { fileURLToPath } = require('url');
 const { isTowerNotice } = require('./tower-turns');
@@ -402,7 +407,13 @@ function settledQuestion(toolId, input, ended) {
   return null;
 }
 
-function createMapper({ now = Date.now } = {}) {
+const DIALECTS = Object.freeze(['opencode', 'antigravity']);
+
+function createMapper({ now = Date.now, dialect = 'opencode' } = {}) {
+  if (!DIALECTS.includes(dialect)) throw new TypeError(`createMapper: no dialect ${String(dialect)}`);
+  const oc = dialect === 'opencode';
+  const titleOf = oc ? normalizeTitle : (t) => (typeof t === 'string' ? t.trim() : '');
+  const shell = oc ? isShell : (t) => t.kind === 'execute';
   let turn = null;
   let replaying = false;
   let replayCount = 0;
@@ -467,7 +478,7 @@ function createMapper({ now = Date.now } = {}) {
 
   function flushUser() {
     if (!pendingUser && !pendingAttachments.length) return [];
-    const split = replaying ? splitSelections(pendingUser) : { text: pendingUser, shown: [] };
+    const split = replaying && oc ? splitSelections(pendingUser) : { text: pendingUser, shown: [] };
     const ev = { type: 'userMessage', text: split.text, at: turn ? turn.startedAt : now() };
     if (isTowerNotice(ev.text)) ev.synthetic = true;
     /* Rewinding and the export's times look a replayed message up by this id. */
@@ -516,8 +527,8 @@ function createMapper({ now = Date.now } = {}) {
     out.push(...agentOutput());
     if (!t.called && (status === 'in_progress' || status === 'completed' || status === 'failed')) out.push(toolCallEvent(id, t));
     if (t.done) return;
-    const meta = u.rawOutput && u.rawOutput.metadata;
-    if (replaying && t.name === QUESTION_TOOL && (status === 'completed' || status === 'failed')) {
+    const meta = oc ? u.rawOutput && u.rawOutput.metadata : null;
+    if (oc && replaying && t.name === QUESTION_TOOL && (status === 'completed' || status === 'failed')) {
       const ended = status === 'completed' ? { answers: meta && meta.answers } : { error: (u.rawOutput && u.rawOutput.error) || contentText(u.content) };
       const asked = settledQuestion(id, t.input, ended);
       if (asked) out.push({ ...asked, at: now() });
@@ -530,7 +541,7 @@ function createMapper({ now = Date.now } = {}) {
       const text = contentText(u.content) || (u.rawOutput && typeof u.rawOutput.output === 'string' ? u.rawOutput.output : '');
       /* OpenCode reports a shell command that exited with a non-zero code as completed, the code only in its result's
          metadata: the call failed, and its row names the code. */
-      const exit = meta && Number.isInteger(meta.exit) && isShell(t) ? meta.exit : null;
+      const exit = meta && Number.isInteger(meta.exit) && shell(t) ? meta.exit : null;
       if (exit !== null) display.exitCode = exit;
       /* Its write says in the same metadata whether the file was there before (`exists`): one that was not is a file
          the call created, which Focus view's row says as the Claude Code panel's does (media/focus-view.js). */
@@ -540,7 +551,7 @@ function createMapper({ now = Date.now } = {}) {
       t.done = true;
       const text = contentText(u.content) || (u.rawOutput && (u.rawOutput.error || u.rawOutput.output)) || 'The tool failed.';
       const ev = { type: 'toolResult', id, content: String(text), isError: true, at: now() };
-      if (replaying && outcomeOfError(u.rawOutput && u.rawOutput.error)) ev.outcome = 'declined';
+      if (oc && replaying && outcomeOfError(u.rawOutput && u.rawOutput.error)) ev.outcome = 'declined';
       out.push(ev);
     }
   }
@@ -564,8 +575,9 @@ function createMapper({ now = Date.now } = {}) {
       case 'user_message_chunk': {
         const text = u.content && u.content.type === 'text' ? String(u.content.text || '') : '';
         const mid0 = typeof u.messageId === 'string' ? u.messageId : null;
-        if (PLUGIN_NOTE.test(text) && mid0) noteMessage = mid0;
-        if (forModelOnly(u.content) || PLUGIN_NOTE.test(text) || (mid0 && mid0 === noteMessage)) {
+        const note = oc && PLUGIN_NOTE.test(text);
+        if (note && mid0) noteMessage = mid0;
+        if (forModelOnly(u.content) || note || (mid0 && mid0 === noteMessage)) {
           if (text) out.push(...flushUser(), { type: 'userMessage', text, synthetic: true, at: now() });
           return out;
         }
@@ -636,8 +648,8 @@ function createMapper({ now = Date.now } = {}) {
       }
       case 'session_info_update': {
         const meta = u._meta && typeof u._meta === 'object' ? u._meta : null;
-        if (meta && Object.prototype.hasOwnProperty.call(meta, RETRY_META)) out.push(retryEvent(meta[RETRY_META], now()));
-        const title = normalizeTitle(u.title);
+        if (oc && meta && Object.prototype.hasOwnProperty.call(meta, RETRY_META)) out.push(retryEvent(meta[RETRY_META], now()));
+        const title = titleOf(u.title);
         if (title) out.push({ type: 'title', title });
         return out;
       }

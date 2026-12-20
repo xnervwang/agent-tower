@@ -7,8 +7,8 @@
  * An OpenCode page's own /effort, /bookmarks, /mention and /help (media/chat.js pageCommands), as a Claude Code page
  * has them: none stands in for a command of OpenCode's own, so a command OpenCode lists by one of these names keeps its
  * place in the menu and still runs when typed in full; /effort opens the model menu at its effort levels, which set the
- * conversation's effort option, and /help the / button's menu, which lists the page's commands and OpenCode's, not
- * Claude Code's list.
+ * conversation's effort option, and /help the Slash commands dialog with the page's commands and OpenCode's, without
+ * skills (opencode-help-dialog.test.js), or the / button's menu where the page has no such dialog.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -39,8 +39,8 @@ test("an OpenCode page lists the four, none of them replacing one of OpenCode's 
   assert.doesNotMatch(BLOCK, /over: true/, 'none replaces an OpenCode command of the same name');
   assert.match(BLOCK, /if \(caps\.files\) \{/, '/mention while files can be mentioned');
   assert.match(BLOCK, /if \(modelMenu\.hidden\) openModels\(\);\n\s*const step = effortBox\.hidden \? null : effortBox\.querySelector\('\[role="slider"\]'\) \|\| effortBox\.querySelector\('\.effort-step\.current'\)/, '/effort opens the model menu at its effort levels');
-  assert.match(BLOCK, /own\(\{ name: 'help', description: 'Browse slash commands', icon: 'question', filterOnly: true,\n\s*run: \(\) => \{ input\.value = '\/'; input\.setSelectionRange\(1, 1\); input\.focus\(\); updateMenu\(\); \} \}\);/,
-    '/help opens the same menu as typing / in the box');
+  assert.match(BLOCK, /own\(\{ name: 'help', description: 'Browse slash commands', icon: 'question', filterOnly: true,\n\s*run: \(\) => \{ if \(SD\) \{ SD\.open\(\); return; \} input\.value = '\/'; input\.setSelectionRange\(1, 1\); input\.focus\(\); updateMenu\(\); \} \}\);/,
+    '/help opens the Slash commands dialog, else the same menu as typing / in the box');
   assert.ok(C.slashItems(OPENCODE, OWN, '', how).some((c) => c.name === 'compact' && c.section === 'Slash Commands'), "which lists OpenCode's own commands");
   assert.match(BLOCK, /run: \(\) => openAfterPick\(\(\) => \{ if \(!outlineOpen\) toggleOutline\(\); \}\)/, '/bookmarks opens the list of your messages and bookmarks');
   assert.match(PAGE, /const pickEffort = \(value\) => \(CH \? CH\.pickEffort\(value\) : api\.postMessage\(\{ type: 'setOption', id: 'effort', value \}\)\);/,

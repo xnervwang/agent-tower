@@ -96,7 +96,7 @@ def _host_name():
     return re.sub(r"[^A-Za-z0-9_-]", "_", first)[:64] or "localhost"
 
 
-HOST_SOURCE = {"claude": steward_table.CLAUDE, "codex": "codex", "opencode": "opencode"}
+HOST_SOURCE = {"claude": steward_table.CLAUDE, "codex": "codex", "opencode": "opencode", "antigravity": "antigravity"}
 
 
 def hosted(home=None):

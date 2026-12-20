@@ -34,6 +34,8 @@ const windowEntries = require('../../chat/src/shared/window-entries');
 const noticeTime = require('../notice-time');
 const { ownDomain } = require('../../chat/src/claude-workplan/pythons');
 const processStop = require('./process-stop');
+const sourceIds = require('../source-ids');
+const logo = require('../../chat/src/host/logo');
 
 const VIEW = 'agentTower.supervisor';
 const MAX_ROWS = 500;
@@ -104,12 +106,35 @@ const NEW_WHY = 'Ticks every conversation that starts from now on, except superv
 const EYE = '<svg viewBox="0 0 16 16" width="1.1em" height="1.1em" aria-hidden="true"><path fill="none" stroke="currentColor" '
   + 'stroke-width="1.3" d="M1.5 8C3.2 5 5.4 3.5 8 3.5S12.8 5 14.5 8C12.8 11 10.6 12.5 8 12.5S3.2 11 1.5 8Z"/>'
   + '<circle cx="8" cy="8" r="2.2" fill="currentColor"/></svg>';
-/* A supervisor's crown and the envelope of a reply not read yet, drawn as the session list draws them
-   (src/page/session-list-page.js) rather than as the emoji, which a machine without a colour emoji font shows as a box.
-   The crown is the session list's yellow in every theme; the envelope takes the colour of the row's text. */
-const CROWN = '<span class="crown" role="img" aria-label="supervisor"><svg viewBox="0 0 16 16" aria-hidden="true">'
-  + '<path d="M3 12.5h10"/><path d="M3.2 11L2.5 5l3.2 2.6L8 3.5l2.3 4.1L13.5 5l-.7 6z"/></svg></span>';
+/* The envelope of a reply not read yet, drawn as the session list draws it (src/page/session-list-page.js) rather than
+   as the emoji, which a machine without a colour emoji font shows as a box; it takes the colour of the row's text. */
 const ENVELOPE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11v8h-11z"/><path d="M2.5 4.5L8 9l5.5-4.5"/></svg>';
+/* The agent whose letter icon a conversation's key names (chat/src/host/logo.js TAB_BLOCKS), '' for another. */
+function engineOfKey(key) {
+  const p = keys.parse(key);
+  if (!p) return '';
+  if (p.sourceId === keys.CLAUDE) return 'claude';
+  if (p.sourceId === 'codex') return 'codex';
+  return sourceIds.OPENCODE_IDS.includes(p.sourceId) ? 'opencode' : '';
+}
+/* A supervisor's gold letter icon, the one its chat tab has while no dot is on it (stewardStopped), drawn in the page:
+   the panel loads no image. Each agent's is read once; '' for a key of an agent with none. */
+const stewardDrawings = new Map();
+function stewardIcon(key) {
+  const engine = engineOfKey(key);
+  if (!engine) return '';
+  if (!stewardDrawings.has(engine)) {
+    let drawn = null;
+    try { drawn = logo.tabDrawings(path.join(__dirname, '..', '..', 'chat'), engine); } catch (_) { drawn = null; }
+    const icon = drawn && drawn[logo.stewardOf('stopped')];
+    /* Both themes draw a started conversation's icon alike; one in each would be put in the page twice, with a class
+       that shows only the theme's. */
+    stewardDrawings.set(engine, !icon ? '' : icon.light === icon.dark ? icon.dark
+      : `<span class="lt">${icon.light}</span><span class="dk">${icon.dark}</span>`);
+  }
+  const svg = stewardDrawings.get(engine);
+  return svg ? `<span class="steward" role="img" aria-label="supervisor">${svg}</span>` : '';
+}
 const eyesText = (n) => `Also managed by ${n} other supervisor${n === 1 ? '' : 's'}`;
 
 /* A window's name without the " [SSH: host]" VS Code adds for a remote one, else its first folder's name. */
@@ -292,7 +317,7 @@ function body(m) {
     const managed = r.ticked ? `<span class="doing">${esc(r.doing.join(' · ') || r.state)}</span>`
       + `${r.questions ? `<span class="questions">${r.questions} question${r.questions === 1 ? '' : 's'} for you</span>` : ''}${r.role === 'observer' ? take(r) : ''}` : '';
     return `<li class="row${r.ticked ? ' managed' : ''}">${wrap(why, box)}${role(r)}<span class="dot ${r.dot}"${r.dot ? ` title="${esc(DOT_TEXT[r.dot])}"` : ''}></span>`
-      + `<a href="#" class="name${r.supervisor ? ' sup' : ''}" data-open="${esc(r.key)}" title="Go to the conversation">${breakable(titleMarks.withoutMarks(r.title))}${r.supervisor ? CROWN : ''}</a>`
+      + `<a href="#" class="name${r.supervisor ? ' sup' : ''}" data-open="${esc(r.key)}" title="Go to the conversation">${breakable(titleMarks.withoutMarks(r.title))}${r.supervisor ? stewardIcon(r.key) : ''}</a>`
       + `${r.supervisor ? `<span class="by" data-why="${esc(SUPERVISOR_WHY)}">a supervisor</span>` : ''}${env}${twice}${stopOld}${managed}${when}${eyes}</li>`;
   };
   const group = (g) => {
@@ -308,9 +333,9 @@ function body(m) {
     lines.push(`<p class="led">${m.ledBy.lead ? `Led by ${named(m.ledBy.lead)}` : 'No supervisor leads it now'}${m.ledBy.observers.length ? `; observed by ${m.ledBy.observers.map(named).join(', ')}` : ''}</p>`);
   }
   const notOpen = m.closed ? `, <span class="not-open" data-why="${esc(`${m.closed} of the ${m.count} conversations on this list ${m.closed === 1 ? 'is' : 'are'} not open and not listed below. They still count toward the list's limit of ${table.MAX_MANAGED}.`)}">${m.closed} not open</span>` : '';
-  const crown = m.count || m.all || m.newer ? CROWN : '';
+  const steward = m.count || m.all || m.newer ? stewardIcon(m.front.key) : '';
   const sw = (which, on, label, why) => `<label class="every" ${locked ? `data-why="${esc(lockWhy)}"` : `title="${esc(why)}"`}><input type="checkbox" data-switch="${which}"${on ? ' checked' : ''}${locked ? ' disabled' : ''}> ${esc(label)}</label>`;
-  lines.push(`<div class="head"><span class="who"><span>Managed by </span><b><span class="t">${esc(m.front.title || UNTITLED)}</span>${crown}</b>`
+  lines.push(`<div class="head"><span class="who"><span>Managed by </span><b><span class="t">${esc(m.front.title || UNTITLED)}</span>${steward}</b>`
     + `<span>: ${m.count}${notOpen}${m.observed ? `, ${m.observed} observed` : ''}</span></span>`
     + `<span class="ctl">${sw('all', m.all, 'All, including new ones', ALL_WHY)}${sw('new', m.newer, 'New conversations', NEW_WHY)}`
     + `<span class="acts"${locked ? ` data-why="${esc(lockWhy)}"` : ''}><button data-act="selectAll"${m.all || locked ? ' disabled' : ''}>Select all</button>`
@@ -350,13 +375,14 @@ const DASH = 'M5 8.5C5 8.22386 5.22386 8 5.5 8H10.5C10.7761 8 11 8.22386 11 8.5C
    left, so the row would run past the panel's edge. The factor is that large because the state's share while the title
    gives way must stay well under a pixel: a fraction of a pixel taken from it already draws the ellipsis. A
    supervisor's row is the other way round: its "a supervisor" gives way first, down to 4em, so that a title that has
-   room on its line with its crown keeps them there. It takes the room the line leaves after the title (a flex basis of
-   0, grown up to its own width), so the title is not shrunk at all while the words still have 4em; any shrinking would
-   wrap the title's last word. The crown takes no room of its own on the title's lines, so that it never wraps onto a
-   line by itself: the title keeps room for it at its right (.name.sup), and the crown reaches into that room from the
-   end of the last word. Where the panel is 420px or narrower, that and the row's questions and Lead it from here go on
-   a line of their own under the row, starting below its title: the indent is the box, the role (its 4.6em in its .85em
-   font), the dot and the gaps between them, so that they get the panel's width less that indent:
+   room on its line with its gold letter icon keeps them there. It takes the room the line leaves after the title (a
+   flex basis of 0, grown up to its own width), so the title is not shrunk at all while the words still have 4em; any
+   shrinking would wrap the title's last word. The icon takes no room of its own on the title's lines, so that it never
+   wraps onto a line by itself: the title keeps room for it at its right (.name.sup), its 16px and the 6px before it,
+   and the icon reaches into that room from the end of the last word. Where the panel is 420px or narrower, that and
+   the row's questions and Lead it from here go on a line of their own under the row, starting below its title: the
+   indent is the box, the role (its 4.6em in its .85em font), the dot and the gaps between them, so that they get the
+   panel's width less that indent:
    beside the title they would be squeezed to a letter or two, or to nothing. The title then takes what its line leaves,
    wrapping, so that the row's time stays at the end of its first line. A row's dot is in the fixed colours of the chat
    tabs' dots (chat/src/host/logo.js DOTS) and of the session list's, the same in every theme, and at full strength in
@@ -367,9 +393,9 @@ p{margin:.3em 0}ul{list-style:none;margin:0;padding:0}
 .pick{margin-bottom:6px}.pick label{display:flex;align-items:center;gap:6px;opacity:.85}
 .pick select{flex:0 1 auto;min-width:0;max-width:100%;background:var(--vscode-dropdown-background);color:var(--vscode-dropdown-foreground);border:1px solid var(--vscode-dropdown-border,transparent)}
 .who{display:flex;align-items:baseline;flex:1 1 auto;min-width:0;max-width:100%;white-space:nowrap;opacity:.85}.who>span:first-child{white-space:pre}
-.who b{display:inline-flex;min-width:0}.who .t{overflow:hidden;text-overflow:ellipsis;min-width:0}.who .t.cut{text-overflow:clip}.who .crown{flex:0 0 auto;align-self:center}
-.crown{display:inline-flex;margin-left:6px;vertical-align:-.15em}.crown svg{width:15px;height:15px;margin:0 0 0 -2px;fill:none;stroke:var(--vscode-charts-yellow,#cca700);stroke-width:1.3;stroke-linejoin:round;stroke-linecap:round}
-.crown svg path:last-child{fill:var(--vscode-charts-yellow,#cca700)}
+.who b{display:inline-flex;min-width:0}.who .t{overflow:hidden;text-overflow:ellipsis;min-width:0}.who .t.cut{text-overflow:clip}.who .steward{flex:0 0 auto;align-self:center}
+.steward{display:inline-flex;margin-left:6px;vertical-align:-.2em}.steward svg{width:16px;height:16px}
+.steward .lt,body.vscode-light .steward .dk,body.vscode-high-contrast-light .steward .dk{display:none}body.vscode-light .steward .lt,body.vscode-high-contrast-light .steward .lt{display:inline-flex}
 .ctl{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;flex:0 1 auto;min-width:0;max-width:100%}.acts{display:inline-flex;gap:8px;flex:0 0 auto}.head button{flex:0 0 auto;white-space:nowrap}
 button{font:inherit;color:var(--vscode-button-secondaryForeground);background:var(--vscode-button-secondaryBackground);border:none;padding:2px 8px;cursor:pointer}
 button:hover{background:var(--vscode-button-secondaryHoverBackground)}button:disabled{opacity:.5;cursor:default}
@@ -393,7 +419,7 @@ background:var(--vscode-editorHoverWidget-background,var(--vscode-editorWidget-b
 .eyes:hover .pop,.eyes:focus-within .pop{display:flex}.eyes .pop .tag{margin-left:6px;font-size:.85em;font-weight:600}.eyes .pop .popsub{margin-top:4px;opacity:.75;font-size:.85em}
 .row{display:flex;align-items:center;gap:6px;padding:2px 0;white-space:nowrap}.row:not(.managed)>:not(input):not(.box):not(.dot){opacity:.7}
 .name{color:var(--vscode-textLink-foreground);text-decoration:none;flex:0 100000 auto;min-width:4em;white-space:normal;overflow-wrap:anywhere}
-.name.sup{padding-right:19px}.name .crown{margin-right:-19px}
+.name.sup{padding-right:22px}.name .steward{margin-right:-22px}
 .by{flex:1 1 0;min-width:4em;max-width:max-content;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.8}
 .doing{overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0;opacity:.85}.questions{color:var(--vscode-editorWarning-foreground,#cca700)}
 .twice{color:var(--vscode-errorForeground,#f14c4c)}.stop-old{padding:0 6px;flex:0 0 auto}.when{opacity:.6;margin-left:auto;flex:0 0 auto}

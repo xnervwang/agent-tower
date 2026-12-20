@@ -40,7 +40,11 @@ const FORMAT = 1;
 const GENERIC = 'agent-tower';
 const KEY = /^[0-9a-z]{12,40}$/;
 const PAIRS = 'pairs.json';
-/* pairs.json has a format of its own: a reader of another format takes the file as empty. */
+/* pairs.json has a format of its own: a reader of an earlier format takes the file as empty. One of a later format, as a
+   later build would write it, is left as it is: nothing here writes it, and none of its counts, limit or refusal
+   records are taken up, so a message counted here meanwhile goes as one whose count could not be written. Builds before
+   this one, and the plugins' messaging.py, take a file of any other format as empty and write theirs over it, so a
+   later format is to be written to a file of another name, leaving this one to the format it has. */
 const PAIRS_FORMAT = 2;
 /* deliver() takes 20000 characters, and the first line goes before the text. */
 const MAX_TEXT = 19000;
@@ -157,14 +161,16 @@ function noticeOf(v) {
   if (v.titles && typeof v.titles === 'object') for (const [k, t] of Object.entries(v.titles)) if (typeof t === 'string') titles[k] = t.slice(0, MAX_TITLE);
   return { at: time(v.at), n: time(v.n), until: time(v.until), from: typeof v.from === 'string' ? v.from : '', titles };
 }
+/* { max, pairs } from the file, and `newer` when it is of a later format, whose contents are not taken up. */
 function readPairs(home) {
   let d = {};
   try { d = JSON.parse(fs.readFileSync(path.join(home, DIR, PAIRS), 'utf8')); } catch (_) { d = {}; }
+  const newer = !!d && typeof d === 'object' && typeof d.format === 'number' && d.format > PAIRS_FORMAT;
   if (!d || typeof d !== 'object' || d.format !== PAIRS_FORMAT) d = {};
   const pairs = (Array.isArray(d.pairs) ? d.pairs : []).filter((p) => p && typeof p.a === 'string' && typeof p.b === 'string')
     .map((p) => ({ a: p.a, b: p.b, sent: (Array.isArray(p.sent) ? p.sent : []).map(time).filter((t) => t > 0).sort((x, y) => x - y).slice(-MAX_LIMIT),
       notice: noticeOf(p.notice) }));
-  return { max: limitOf(d.max), pairs };
+  return { max: limitOf(d.max), pairs, ...(newer ? { newer: true } : {}) };
 }
 
 /* Runs `fn` holding <pairs.json>.lock, a directory as shared/plugin/hooks/messaging.py makes it. A lock older than
@@ -186,7 +192,9 @@ async function withLock(home, fn, { now = Date.now, wait = (ms) => new Promise((
   try { return fn(); } finally { if (held) { try { fs.rmdirSync(lock); } catch (_) { /* removed as stale */ } } }
 }
 
+/* Throws for counts read from a file of a later format, which is left as it is. */
 function writePairs(home, d) {
+  if (d.newer) throw new Error(`${PAIRS} is kept by a later build in a newer format`);
   writeAtomic(path.join(home, DIR, PAIRS), JSON.stringify({ format: PAIRS_FORMAT, max: d.max, pairs: d.pairs }), 0o600);
 }
 
@@ -249,7 +257,7 @@ function giveBack(home, a, b, at) {
 function writeMax(home, max) {
   return withLock(home, () => {
     const d = readPairs(home);
-    if (d.max === max && fs.existsSync(path.join(home, DIR, PAIRS))) return false;
+    if (d.newer || (d.max === max && fs.existsSync(path.join(home, DIR, PAIRS)))) return false;
     d.max = max;
     writePairs(home, d);
     return true;

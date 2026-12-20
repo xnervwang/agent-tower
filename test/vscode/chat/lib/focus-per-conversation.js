@@ -161,7 +161,7 @@ async function pass(t, engine, marks) {
     }, 10000, 150);
     if (pastes) check(!!pasted, `focus per conversation (${label}): a long paste in A's message box becomes a Pasted text card, and the draft keeps it`, pasted || await read(a));
     const look = { features: ['focus per conversation'], part: EDITOR,
-      expect: `Two ${label} chat tabs side by side, each with a turn that asked a subagent. In the left one Focus view is on: its Focus button under the message box shows as pressed, and the turn's calls are folded into one line; its subagent filter button begins with "All". The right one is not in Focus view (its Focus button not pressed), and its subagent filter button says "Main": the subagent's own rows are left out.` };
+      expect: `Two ${label} chat tabs side by side, each with a turn that asked a subagent. In the left one Focus view is on: its Focus button under the message box shows as pressed, and the turn's calls are folded into one row with its words on one line (a small line with the row's time over those words is part of the same row); its subagent filter button begins with "All". The right one is not in Focus view (its Focus button not pressed), and its subagent filter button says "Main": the subagent's own rows are left out.` };
     if (engine === 'claude') await shot('focus-each-01-claude', look);
     else await shot('focus-each-01-opencode', look);
 

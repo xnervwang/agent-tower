@@ -27,7 +27,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       show: (text) => { w.shown.push({ text }); },
       paint: (items) => { w.painted = items.map((it) => `${it.sessionId}:${it.kind}`).sort(); } });
     w.texts = () => w.shown.map((n) => n.text);
-    w.step = async (...cs) => { w.att.publish(lists(...cs)); w.att.refresh(); await settle(); w.att.refresh(); };
+    /* Another window, without the focus, that shows every conversation: a stop is announced only for a conversation some
+       window shows (47b-attention-finished-rules). */
+    w.viewer = at.createAttention({ dir, windowId: `${name}v-00000000`, now: () => clock, focused: () => false, settings: () => settings,
+      warmupMs: 0, batchMs: 10, shownHere: () => true, show: () => {} });
+    w.step = async (...cs) => { w.viewer.publish(lists(...cs)); w.att.publish(lists(...cs)); w.att.refresh(); await settle(); w.att.refresh(); };
     return w;
   };
 
@@ -155,7 +159,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       const mk = (name, focused) => {
         const w = { shown: [] };
         w.att = at.createAttention({ dir: md, windowId: `${name}-00000000`, now: () => clock, focused: () => focused, settings: () => settings,
-          warmupMs: 0, batchMs: 10, show: (text) => { w.shown.push(text); } });
+          warmupMs: 0, batchMs: 10, shownHere: () => !focused, show: (text) => { w.shown.push(text); } });
         return w;
       };
       const a = mk('ma', false), b = mk('mb', false), f = mk('mf', true);

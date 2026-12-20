@@ -4,10 +4,11 @@
 
 'use strict';
 /*
- * A Codex conversation's tab shows the three blocks of Agent Tower's icon, all in the colour of the bottom left block
- * (Codex's), with the state dot drawn on it: green while a turn runs, a green ring while only its background work runs,
- * red while it waits for the user (which, once the turn is over, includes a question in its plan after the user's last
- * message), and none once it has stopped. The icons come from src/host/logo.js tabIcons and the state from
+ * A Codex conversation's tab shows its letter icon, a white X on a square in the colour of the bottom left block of
+ * Agent Tower's icon (Codex's), as for every started conversation, with the state dot on its top right corner, the
+ * square and the X as they are with no dot: green
+ * while a turn or only its background work runs, red while it waits for the user (which, once the turn is over,
+ * includes a question in its plan after the user's last message), and none once it has stopped. The icons come from src/host/logo.js tabIcons and the state from
  * src/host/plan-asks.js dotOf; index.js iconFor picks the set by the conversation's engine, and tower-tab-icons.test.js
  * covers the drawing itself.
  */
@@ -16,25 +17,24 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { tabIcons, towerBlocks, DOTS } = require('../../src/host/logo');
+const { tabIcons, towerBlocks, LETTERS } = require('../../src/host/logo');
 const { dotOf } = require('../../src/host/plan-asks');
 
 const ROOT = path.join(__dirname, '..', '..');
 
-test("each state's Codex tab icon has the three Tower blocks in Codex's green and that state's dot", () => {
+test("each state's Codex tab icon is a white X on green, with a green dot while it runs, a red one while it waits and none once stopped", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-codex-tab-'));
   try {
     const files = tabIcons(ROOT, dir, 'codex');
-    const { top, left, right } = towerBlocks(ROOT);
+    const { left } = towerBlocks(ROOT);
     const read = (f) => fs.readFileSync(f, 'utf8');
+    const look = (f) => { const svg = read(f); return [(/<rect [^>]*fill="(#[^"]+)"/.exec(svg) || [])[1], (/<path d="([^"]+)" fill="none" stroke="([^"]+)"/.exec(svg) || []).slice(1),
+      ((/<circle [^>]*fill="(#[^"]+)" stroke="#000000"/.exec(svg)) || [])[1] || ''] };
+    const want = { stopped: '', working: '#22c55e', background: '#22c55e', waiting: '#ef4444' };
     for (const state of ['stopped', 'working', 'waiting', 'background']) {
       assert.match(path.basename(files[state].dark), new RegExp(`^codex-tab-${state}-dark-[0-9a-f]{10}\\.svg$`));
-      assert.deepStrictEqual([...read(files[state].dark).matchAll(/<path d="([^"]+)" fill="([^"]+)"/g)].map((m) => m.slice(1)),
-        [top, left, right].map((b) => [b.d, left.fill]), `${state}: the three blocks in the bottom left block's colour`);
+      assert.deepStrictEqual(look(files[state].dark), [left.fill, [LETTERS.X, '#FFFFFF'], want[state]], `${state}: [square, [letter, its colour], dot]`);
     }
-    assert.match(read(files.waiting.dark), new RegExp(`fill="${DOTS.waiting}"`), 'red while it waits for the user');
-    assert.match(read(files.working.dark), new RegExp(`fill="${DOTS.working}"`));
-    assert.doesNotMatch(read(files.stopped.dark), /<circle/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   assert.deepStrictEqual([dotOf('stopped', true), dotOf('background', true), dotOf('working', true), dotOf('stopped', false)], ['waiting', 'waiting', 'working', 'stopped'],
     "a question in the plan turns the dot red once no turn runs");
@@ -43,5 +43,5 @@ test("each state's Codex tab icon has the three Tower blocks in Codex's green an
 test('the tab icon is chosen by the conversation\'s own engine, so a Codex tab gets the Codex set', () => {
   const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
   assert.match(INDEX, /const id = s && s\.sessionId;\n\s*const set = iconSetOf\(\(id && \(tabsDrawnAs\.get\(id\) \|\| backend\.engineOf\(id\)\)\) \|\| 'opencode'\);/);
-  assert.match(INDEX, /if \(!set\) return undefined;\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*return set\[dotOf\(activity, planAsks\.asks\(s\)\)\];/);
+  assert.match(INDEX, /if \(!set\) return undefined;\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*const state = dotOf\(activity, planAsks\.asks\(s\)\);\n\s*return set\[id && supervisorMarks\.has\(id\) \? stewardOf\(state\) : state\];/);
 });

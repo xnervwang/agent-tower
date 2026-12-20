@@ -26,6 +26,8 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      # To read check.yml's runs, whose result on main for the tagged commit stands for the checks below.
+      actions: read
     env:
       VSCE: '@vscode/vsce@4.1.1'
       OVSX: 'ovsx@1.4.0'
@@ -45,6 +47,14 @@ jobs:
             echo "$GITHUB_REF_NAME points at $GITHUB_SHA, which is not on main" >&2
             exit 1
           fi
+
+      # check.yml runs the suite on every push to main. When its last finished run there for this commit passed, the
+      # checks below are not run again; when it has none, has not finished, failed, or cannot be read, they run here.
+      - name: Look for this commit's passed checks on main
+        id: reuse
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node .github/check-reuse.js
 
       # A registry that already has this version passes here and is checked after packing: its copy has to hold the same
       # files as this commit's package, which is how a version uploaded by hand before this file could publish it is
@@ -97,18 +107,21 @@ jobs:
       - name: Block the model endpoints
         run: node .github/netblock/block.js --set
 
-      # The checks build/pack.sh runs before it packs.
+      # The checks build/pack.sh runs before it packs, unless check.yml already passed on main for this commit.
       - name: node test/check.js
+        if: steps.reuse.outputs.reuse != 'true'
         run: node test/check.js
 
       - name: Take the block out
         if: always()
         run: node .github/netblock/block.js --remove
 
-      # vsce packs what is in the checkout, so the chat page's bundle that build/pack.sh adds to its package
-      # (build/pack-stage.js) is made into the checkout first.
-      - name: Make the chat page's bundle
-        run: node -e "require('./build/pack-stage.js').stage(process.cwd(), process.cwd())"
+      # vsce packs what is in the checkout, so the chat page's bundle and the build id that build/pack.sh adds to its
+      # package (build/pack-stage.js) are made into the checkout first. The build id is dated by the tagged commit, not
+      # by the time of the run, so that a rerun makes the same package.
+      - name: Make the chat page's bundle and the build id
+        run: |
+          node -e "require('./build/pack-stage.js').stage(process.cwd(), process.cwd(), { atCommit: true })"
 
       # vsce packs the release, because build/pack.sh leaves the README's relative links as they are. .vscodeignore
       # gives the two the same files.
@@ -119,6 +132,8 @@ jobs:
             --baseContentUrl "https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/"
 
       # The files under extension/ are what VS Code installs; the registries keep the rest of the package to themselves.
+      # build-id.json is left out of the comparison: a copy uploaded by hand was packed at another time, from the same
+      # files.
       - name: Compare with the copies the registries already have
         run: |
           [ -f "$RUNNER_TEMP/published.txt" ] || exit 0
@@ -133,7 +148,7 @@ jobs:
             mkdir -p "$dir"
             curl -fsSL --compressed --retry 3 -o "$dir.vsix" "$url"
             unzip -q "$dir.vsix" 'extension/*' -d "$dir"
-            if diff -r "$RUNNER_TEMP/ours/extension" "$dir/extension" > "$dir.diff"; then
+            if diff -r -x build-id.json "$RUNNER_TEMP/ours/extension" "$dir/extension" > "$dir.diff"; then
               echo "$registry's $ver holds the same files as this package; its upload is skipped"
             else
               head -50 "$dir.diff"

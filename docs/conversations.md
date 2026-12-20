@@ -54,7 +54,7 @@ For any other error reading OpenCode's conversations, you see `Couldn't list Ope
 
 ## Start a conversation
 
-At the top of the sidebar, the New bar shows the logo of the agent you'll use for new conversations, with a small arrow beside it. Choose where to start the conversation with the split button next to the logo:
+At the top of the sidebar, the New bar shows the icon of the agent you'll use for new conversations, with a small arrow beside it. The icon is the outlined [letter icon](chat.md#a-chat-tabs-icon) of that agent: an orange C for Claude Code, a green X for Codex or a blue O for OpenCode. Choose where to start the conversation with the split button next to the icon:
 
 - **New in tab**: Open a conversation in a new editor tab.
 - **New in sidebar**: Open a conversation in the **Agent Tower Chat** view.
@@ -63,9 +63,9 @@ A double click on either button starts only one conversation. A click while the 
 
 Click the hourglass to the right of the New bar to make your next conversation [temporary](temporary-conversations.md). By default, Agent Tower deletes it 10 minutes after you close it (`agentTower.temporaryConversations.deleteAfterMinutes`).
 
-![The New bar at the top of the Conversations sidebar, with the agent's logo, New in tab, New in sidebar and the hourglass](../images/shots/new-conversation.png)
+![The New bar at the top of the Conversations sidebar, with the agent's icon, New in tab, New in sidebar and the hourglass](../images/shots/new-conversation.png)
 
-Hover over the logo to see `New conversations start in <Agent>. Click to choose another agent`. Clicking the logo shows the agents you can choose from, limited to those that can start conversations, in the order Claude Code, Codex, OpenCode. A tick marks the current agent.
+Hover over the icon to see `New conversations start in <Agent>. Click to choose another agent`. Clicking the icon shows the agents you can choose from, each with its icon, limited to those that can start conversations, in the order Claude Code, Codex, OpenCode. A tick marks the current agent.
 
 Your choice applies in every VS Code window, including windows already open, and stays selected after a reload. Until you choose, the **New** bar uses `agentTower.chat.engine`. If you set it to `claude`, `codex` or `opencode`, the bar shows that agent; setting it back to `auto` leaves the current selection unchanged. When you use **New Conversation** or otherwise start a conversation without naming an agent, you use the agent shown on the **New** bar. See [Start a conversation](chat.md#start-a-conversation) in the Chat pages chapter.
 
@@ -102,10 +102,9 @@ Once you narrow the list with a filter or search, you see only sections with mat
 | Part | What it tells you |
 | --- | --- |
 | Stripe at the start | Solid blue: open in this window. Blue outline: open somewhere else: another VS Code window, a terminal or another program. A muted-blue outline, in a blue halfway between the solid blue and grey: no tab or window shows it, but its agent still runs it in the background; it counts as open, stays out of `Recently closed`, and clicking it opens it in this window again. Grey: one of the 50 conversations in this list closed most recently in any VS Code window on this machine, and not open anywhere now |
-| Agent logo | The agent the conversation runs in |
-| Dot on the logo | Red: it waits for you: a dialog, a message from another conversation held for you to review, or a question in its plan asked after your last message. Green: a turn is running, even if it has a plan question for you. Green ring: only background work is running. No dot: none of these |
+| Agent icon | The agent the conversation runs in. For Claude Code, Codex and OpenCode it is the agent's [letter icon](chat.md#a-chat-tabs-icon): filled while the conversation is started, open somewhere or run in the background, and an outline otherwise. A conversation that supervises others (see [Supervisor panel](supervisor.md)) has a gold letter with a black edge and a gold frame around the square. An agent from another extension shows its own logo |
+| Dot on the icon | Red: it waits for you: a dialog, a message from another conversation held for you to review, or a question in its plan asked after your last message. Green: a turn is running, even if it has a plan question for you, or only background work is running. Another extension's logo shows a green ring for background work alone. No dot: none of these |
 | Title | Bold, on a tinted row, for the conversation in front; in the title colour you picked |
-| Crown | It supervises other conversations (see [Supervisor panel](supervisor.md)) |
 | Badges | Up to two labels from its agent, followed by the worktree name. If the conversation belongs to another project, the project name comes last |
 | `· 3 processes`, in red | More than one process has it open |
 | Window or terminal icon | It is open in another VS Code window, or in a terminal or another program. The terminal icon also marks a conversation that only Agent Tower's background process still has, in a window where `agentTower.chat.runInBackground` is off, and one open in the official Claude Code or Codex panel in this window |
@@ -113,13 +112,13 @@ Once you narrow the list with a filter or search, you see only sections with mat
 | Orange dot, just before the time | It has a reply you have not read |
 | Time | How long ago its last message came: `now`, `5m`, `2h`, `3d`, `2mo`, `1y`. In `Recently closed`, how long ago it closed: `closed 5m`. In `Archived sessions`, the time left before the list deletes it, such as `23d left`, or `5h left` in its last day; at `7d left` or less, the time is in the theme's warning colour. [Archive and delete conversations](archive-and-delete.md#see-when-a-conversation-is-deleted) says which archived rows show the time since their last message instead. On a row that waits for you, `Needs input` takes the place of the time unless the conversation is the one in front |
 
-The crown appears whichever agent the [supervisor](supervisor.md) runs in.
+The gold icon appears whichever agent the [supervisor](supervisor.md) runs in.
 
 Conversation titles highlight the text that matches your search.
 
 A conversation counts as read after it stays in front for 1.5 seconds with its VS Code window focused. A conversation shown in the **Agent Tower Chat** view also counts as read after 1.5 seconds in the focused window, regardless of which editor tab is active.
 
-A dimmed row means the conversation is open somewhere else. Its title, time and logo are faded, but its dot stays at full brightness. When you hover over a conversation that's open only in a terminal or another program, the pointer changes to a slashed circle. A conversation open in the official Claude Code or Codex panel in this window keeps the usual pointer, since clicking it brings that panel's tab to the front.
+A dimmed row means the conversation is open somewhere else. Its title, time and icon are faded. On a Claude Code, Codex or OpenCode row the dot is part of the icon and fades with it; on another agent's row the dot stays at full brightness. When you hover over a conversation that's open only in a terminal or another program, the pointer changes to a slashed circle. A conversation open in the official Claude Code or Codex panel in this window keeps the usual pointer, since clicking it brings that panel's tab to the front.
 
 Hover over a row or highlight it with the arrow keys to show its buttons. They replace the time or `Needs input`, the window or terminal icon and the orange dot at the end of the row.
 

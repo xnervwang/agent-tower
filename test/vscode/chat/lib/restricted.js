@@ -129,7 +129,7 @@ async function run(t) {
   const tabsAfter = await call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).length;');
   check(JSON.stringify(answered) === '[false,false]' && !!toast && tabsAfter === tabsBefore,
     'New Conversation and Test OpenCode Connection only say to trust the workspace: no tab opens', { answered, toast, tabsBefore, tabsAfter });
-  /* The notification starts with its time (chat/src/shared/notice-time.js). VS Code runs on this machine, so the hour
+  /* The notification starts with its time (src/notice-time.js). VS Code runs on this machine, so the hour
      and minute are this machine's; until a chat page reports the reader's time zone, the zone's name follows them. */
   const said = await page.evaluate((t) => { const e = [...document.querySelectorAll('.notification-toast')].find((x) => x.textContent.includes(t));
     const m = e && (e.querySelector('.notification-list-item-message') || e); return m ? m.innerText.trim() : ''; }, 'do nothing in Restricted Mode');

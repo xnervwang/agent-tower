@@ -19,10 +19,10 @@
  *   log(line)   optional
  *   onClosed(engineId)   optional: hears when a sign-in's terminal closes, for the account to be read again
  */
-const noticeTime = require('../shared/notice-time');
+const noticeTime = require('../../../src/notice-time');
 const { pick: pickChannel, launchOf } = require('../../../src/engines/channels');
 
-const LABELS = Object.freeze({ claude: 'Claude Code', codex: 'Codex' });
+const LABELS = Object.freeze({ claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' });
 /* The arguments after an engine's loginArgs for each way of signing in it is asked for by name. */
 const METHOD_ARGS = Object.freeze({ claude: Object.freeze({ console: Object.freeze(['--console']) }) });
 const named = (v) => (typeof v === 'string' ? v.trim() : '');

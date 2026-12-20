@@ -194,7 +194,8 @@ var agentTowerKit = (function () {
   var SKIP = { pre: 1, a: 1, input: 1, textarea: 1, select: 1, button: 1, script: 1, style: 1 };
   var own = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
 
-  /* `title` without the crown, envelope or bell, as withoutMarks() in src/title-marks.js. */
+  /* `title` without the envelope, the hourglass, or the crown or bell of an earlier build, as withoutMarks() in
+     src/title-marks.js. */
   function withoutMarks(title) {
     var s = String(title == null ? '' : title);
     MARKS.lastIndex = 0;

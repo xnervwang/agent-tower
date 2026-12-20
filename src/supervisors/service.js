@@ -312,6 +312,8 @@ function create(deps) {
   });
   const noticer = notices.create({
     dir, now: deps.now, log: deps.log, sessions: () => sessions, actsFor: (k) => deps.actsFor(k),
+    /* How long the changes that wait for a batch wait (notice-batch.js); a unit test gives 0 to see each one at once. */
+    ...(Number.isFinite(deps.noticeBatchMs) ? { batchMs: deps.noticeBatchMs } : {}),
     limits: () => (deps.limits ? deps.limits() : []),
     /* The message counts from when it reached the conversation, where its agent counts it as typed by the user: a
        turn it started is not taken for one the user started by typing after it. One that another place relayed, or

@@ -76,7 +76,8 @@
  * compacts.
  *
  * Code blocks that name a language are coloured by highlight.js with the theme's colours; one without a language stays
- * plain, as guessing goes wrong on logs and output. A reply that is streaming is drawn again at a pace its drawing cost
+ * plain, as guessing goes wrong on logs and output. A reply that is streaming is drawn by paragraphs as the Claude Code
+ * panel's new look draws one, by lines or as it arrives (agentTower.chat.replyStreaming), at a pace its drawing cost
  * sets, and the block it is still writing is coloured once it is closed or the turn ends. The paths a reply names, and
  * the file of a read, edit or write row, become links once the extension has checked that they are files. An edit's row
  * opens to show its change as red and green lines, and a todowrite row opens to show its list. Focus view folds each run
@@ -457,8 +458,9 @@
   }
 
   /* Paces the drawing of a reply that is still streaming. A key is drawn again no sooner than max(16 ms, four times
-     what its last drawing took), with the text it has by then, so the last change is always drawn; flush() draws
-     what waits at once. */
+     what its last drawing took), nor than `atLeast` ms after schedule(key, atLeast) asks, with the text it has by then,
+     so the last change is always drawn; flush() draws what waits at once; drop(key) forgets the drawing `key` waits
+     for, once it has been drawn whole another way. */
   function pacer({ draw, now, setTimeout: later, clearTimeout: cancel }) {
     const waiting = new Map();
     const last = new WeakMap();
@@ -470,15 +472,392 @@
       last.set(key, { at: to, cost: to - from });
     };
     return {
-      schedule(key) {
+      schedule(key, atLeast = 0) {
         if (waiting.has(key)) return;
         const l = last.get(key);
-        const wait = l ? Math.max(0, l.at + Math.max(16, l.cost * 4) - now()) : 0;
+        const wait = Math.max(l ? l.at + Math.max(16, l.cost * 4) - now() : 0, atLeast);
         waiting.set(key, later(() => run(key), wait));
       },
       flush() { for (const [key, timer] of [...waiting]) { cancel(timer); run(key); } },
+      drop(key) { if (!waiting.has(key)) return; cancel(waiting.get(key)); waiting.delete(key); },
       clear() { for (const timer of waiting.values()) cancel(timer); waiting.clear(); },
       get waiting() { return waiting.size; },
+    };
+  }
+
+  /* The ways a reply still being written is drawn (agentTower.chat.replyStreaming): by paragraphs, as the Claude Code
+     panel's new look draws one, by lines, or each delta as it arrives. Any other value is by paragraphs. */
+  const REPLY_STREAMING = ['paragraphs', 'lines', 'asItArrives'];
+  const replyStreamingOf = (v) => (REPLY_STREAMING.includes(v) ? v : 'paragraphs');
+  /* By lines, how long the line a reply is still writing waits for its end before what it has of it is drawn. */
+  const LINE_HOLD_MS = 1000;
+  /* By paragraphs, a reply of LONG_BLOCK_CHARS or more with no blank line in it is drawn again LONG_BLOCK_MS after the
+     delta that waits rather than as soon as the page can, as the Claude Code panel paces the block it is growing. */
+  const LONG_BLOCK_CHARS = 1000;
+  const LONG_BLOCK_MS = 250;
+  /* The end of `t` that the Claude Code panel's new look leaves out of a reply it draws as it streams
+     (withoutUnsettledLine): the line still being written while it is only the start of a table's row, or only list,
+     heading-underline or rule marks so far, which drawn would show as a stray bar or bullet or turn the line above into
+     a heading; and with it the row above, when that is a table's first row, whose table only the row under it makes. */
+  const UNSETTLED_LINE = /^([ \t]*\||[-=*+_\d.) \t]*$)/;
+  const TABLE_ROW = /^[ \t]*\|/;
+  const lineAbove = (t, at) => (at < 2 ? 0 : t.lastIndexOf('\n', at - 2) + 1);
+  function withoutUnsettledLine(t) {
+    const last = t.lastIndexOf('\n') + 1;
+    if (!UNSETTLED_LINE.test(t.slice(last))) return t;
+    const above = lineAbove(t, last);
+    const head = TABLE_ROW.test(t.slice(above, last)) && !TABLE_ROW.test(t.slice(lineAbove(t, above), above));
+    const kept = t.slice(0, head ? above : last);
+    return kept.trim() === '' ? t : kept;
+  }
+  /* A code block, a table or HTML in `t`, after which a line of one or two backticks is the fence that closes the block
+     being written (the panel's asItWillLook). */
+  const HOLDS_BLOCK = /^[ \t>*+\-\d.)]*(`{3}|~{3}|<)|^[ \t>]*(\||[:-][: \t-]*\|)/m;
+  const FENCE_START = /^[ \t>]*`{1,2}$/;
+  /* `t` without the newlines it ends with; only its end is read, so that a long reply costs no more for each delta. */
+  const lessEndNewlines = (t) => {
+    let end = t.length;
+    while (end > 0 && t.charCodeAt(end - 1) === 10) end--;
+    return end === t.length ? t : t.slice(0, end);
+  };
+
+  /* What a reply still being written shows, `drawn` what it shows now, as the Claude Code panel draws one: its lines up
+     to the last that has ended, without the ends withoutUnsettledLine leaves out; once `due`, the line being written
+     too, as it is, but not the first backticks of a fence that closes a code block. The newlines it ends with wait for
+     the line after them. What was drawn is not taken back: a line drawn before its end stays as it was drawn until more
+     of it is due or it ends. */
+  function replyShown(text, drawn, due) {
+    const t = String(text || '');
+    let shown = lessEndNewlines(withoutUnsettledLine(t.slice(0, t.lastIndexOf('\n') + 1)));
+    if (due) {
+      let all = withoutUnsettledLine(t);
+      const last = all.lastIndexOf('\n');
+      if (last >= 0 && FENCE_START.test(all.slice(last + 1)) && HOLDS_BLOCK.test(all)) all = all.slice(0, last + 1);
+      all = lessEndNewlines(all);
+      if (all.length > shown.length) shown = all;
+    }
+    return typeof drawn === 'string' && drawn.length > shown.length && t.startsWith(drawn) ? drawn : shown;
+  }
+
+  /* ---------- a reply drawn by paragraphs, as the Claude Code panel's new look draws one it streams ---------- */
+
+  /* `t` up to its last blank line, without the newlines before that: the blocks of a reply that have settled. */
+  function settledText(t) {
+    const at = t.lastIndexOf('\n\n');
+    if (at === -1) return t;
+    let end = at;
+    while (end > 0 && t[end - 1] === '\n') end--;
+    return t.slice(0, end);
+  }
+  const INDENTED_CODE = /^( {4}|\t)/;
+  const LINE_MARK = /^[ \t>]*([-*+]|\d{1,9}[.)]|#{1,6})[ \t]+/;
+  const BREAKS_INLINE = /^([ \t>]*#{1,6}[ \t]|[-=*_> \t\r]*\n)/;
+  const QUOTE_LINE = /^[ \t]*>/;
+  const ONLY_MARKS = /^[-*+#>\d.)\s]*$/;
+  const SPACE_OR_MARK = /[\s\p{P}\p{S}]/u;
+  const WORD_END = /[\w/)\]]/;
+  const CJK = String.raw`[\p{sc=Han}\p{sc=Hangul}\u3001-\u31ff\uff01-\uffe6]`;
+  const CJK_STARS = new RegExp(String.raw`^(?:${CJK}\*{2,3}[^\s*]|[^\s*]\*{2,3}${CJK})`, 'u');
+  const CJK_STOP = String.raw`(?![.:!?][!-~])[\p{Term}\p{Pe}\p{Pf}${'\u30fb'}]`;
+  const CJK_OPEN = String.raw`[(${'\uff08'}](?![^*]*[)${'\uff09'}]\*)`;
+  const STARS_THEN_STOP = new RegExp(String.raw`^\*+(?:["']?(?:\s|$|${CJK_STOP})|${CJK_OPEN})`, 'u');
+  /* A link being written at the end of a line: its opening bracket, its words, and as much of its address as there is. */
+  const OPEN_LINK = /(^|[^\w\u00c0-\u052f\])![\\])\[((?=[\p{L}`./@]|[*_#]+(?!\s)|$)(?:`[^`\n]*`|[^[\]`\n]){0,80}(?:`[^`\n]{0,80})?)(?:\](?:\((?:<[^<>\n]*(?:>|$)|(?:[^()\s]*\([^()\s]*\))*[^()\s]*(?:\([^()\s]*)?)(?:[ \t]+(?:"[^"\n]*"?|'[^'\n]*'?)?)?)?)?$/u;
+  /* `n` moved back over the characters of `s` before it that `re` takes. */
+  const backOver = (re, s, n) => { while (n > 0 && re.test(s[n - 1])) n--; return n; };
+  /* Stars between `before` and Chinese, Japanese or Korean text that open or close emphasis there. */
+  const cjkStars = (before, rest) => CJK_STARS.test(before + rest.slice(0, 5)) && !STARS_THEN_STOP.test(rest);
+  /* Where the run of inline text at the end of `t` starts: after the list or heading mark of its line, or at a line
+     after a heading, a blank or marks-only line, or where a quote starts. */
+  function inlineStart(t) {
+    let end = t.length;
+    let at = t.lastIndexOf('\n') + 1;
+    for (;;) {
+      const line = t.slice(at, end);
+      const above = lineAbove(t, at);
+      const prev = t.slice(above, at);
+      const mark = (LINE_MARK.exec(line) || [])[0];
+      if (mark !== undefined || at === 0 || BREAKS_INLINE.test(prev) || (QUOTE_LINE.test(line) && !QUOTE_LINE.test(prev))) return at + (mark ? mark.length : 0);
+      end = at;
+      at = above;
+    }
+  }
+  /* The end of the backticks in `t` from `from` that are `run` again, the ones that close its code span. */
+  function closingTicks(t, run, from) {
+    const re = /`+/g;
+    re.lastIndex = from;
+    let m = re.exec(t);
+    while (m && m[0] !== run) m = re.exec(t);
+    return m ? re.lastIndex : undefined;
+  }
+  /* Where the inline text at the end of `t` is cut and what closes it, for it to show as it will once written: an open
+     code span or ** closed, stars at its very end left out. `literal` when it ends in a code span or math. */
+  function inlineEnd(t) {
+    let r = { end: t.length, closing: '' };
+    let strong;
+    let em;
+    let after = 0;
+    let math = false;
+    let other;
+    const re = /\\[^]?|`+|\*+|_+|~~|\$+/g;
+    re.lastIndex = inlineStart(t);
+    for (let m = re.exec(t); m; m = re.exec(t)) {
+      const run = m[0];
+      const at = m.index;
+      const to = at + run.length;
+      const before = at > 0 ? t[at - 1] : ' ';
+      const next = to < t.length ? t[to] : ' ';
+      const atEnd = to === t.length;
+      if (run[0] === '`') {
+        const close = closingTicks(t, run, to);
+        if (close !== undefined) re.lastIndex = close;
+        else if (atEnd || run !== '`' || next !== ' ') {
+          const end = backOver(/[\s`]/, t, t.length);
+          r = end > to ? { end, closing: run } : { end: at, closing: '' };
+          break;
+        }
+      } else if (run[0] === '\\') {
+        math = /[([]/.test(run) || (math && !/[)\]]/.test(run));
+        if (run === '\\') r.end = at;
+      } else if (run[0] === '$') math = !math;
+      else {
+        const word = /\S/.test(before);
+        const free = !math && other === undefined && !WORD_END.test(before);
+        const opens = free && /[^\s/]/.test(next) && (SPACE_OR_MARK.test(before) || !SPACE_OR_MARK.test(next) || cjkStars(before, t.slice(at)));
+        if (strong === undefined) {
+          if (run === other && run !== '**' && word) other = undefined;
+          else if (atEnd && free && /^\*\*?$/.test(run)) r.end = at;
+          else if (opens && run === '**') strong = at;
+          else if ((opens || run === '**') && other === undefined) other = run;
+        } else if (atEnd && run === (em === undefined ? '*' : '**')) r.end = at;
+        else if (run === '*' && em !== undefined && word) { em = undefined; after = to; }
+        else if (run === '*') { if (em === undefined) em = opens ? at : undefined; }
+        else if (run[0] === '*' && word) { strong = undefined; em = undefined; }
+      }
+    }
+    r.literal = math || r.closing !== '';
+    if (strong === undefined) return r;
+    if (r.closing === '') r.end = Math.max(backOver(/[\s*\\]/, t, r.end), after);
+    if (r.end <= strong) return { end: strong, closing: '' };
+    return { ...r, closing: r.closing + (em !== undefined && em < r.end ? '***' : '**') };
+  }
+  /* `t` with a link it is still writing at its end shown as the link's words; a task's [x] stays as it is. */
+  function linkAsWords(t) {
+    const from = Math.max(inlineStart(t), t.lastIndexOf('\n') + 1);
+    const m = OPEN_LINK.exec(t.slice(from));
+    const head = m && t.slice(0, from + m.index) + m[1];
+    if (!m || inlineEnd(`${head}x`).literal) return t;
+    const line = head.slice(head.lastIndexOf('\n') + 1);
+    return /^x$/i.test(m[2]) && (LINE_MARK.exec(line) || [])[0] === line ? head : head + m[2];
+  }
+  /* A reply still being written as it will look once written, as the Claude Code panel draws its text with no blank
+     line yet: withoutUnsettledLine, and then, outside code blocks, tables and HTML, a link being written as its words
+     and an open code span or ** closed; in them, the first backticks of the fence that closes a code block left out. */
+  function asItWillLook(text) {
+    const t = withoutUnsettledLine(text);
+    if (t.includes('\n\n')) return t;
+    if (HOLDS_BLOCK.test(t) || INDENTED_CODE.test(t)) return t.replace(/\n[ \t>]*`{1,2}$/, '\n');
+    const l = linkAsWords(t);
+    const { end, closing } = inlineEnd(l);
+    const kept = l.slice(0, end);
+    if (closing !== '' || end === t.length) return kept + closing;
+    return ONLY_MARKS.test(kept) ? `${kept}\u00a0` : withoutUnsettledLine(kept);
+  }
+
+  /* The list items a reply's last paragraph is writing come once the next one starts, at least ITEM_STEP characters, or
+     ITEM_SHARE of the paragraph, at a time (upToArrivingItem). */
+  const ITEM_STEP = 240;
+  const ITEM_SHARE = 0.125;
+  const ARRIVING_ITEM = /\n[ \t]*(([-*+]|\d{1,9}[.)])[ \t]|`{3}|~{3})/;
+  const ITEM_MARKS = /^[ \t]*(([-*+]|\d{1,9}[.)])[ \t]+)*/;
+  const ITEM_WORDS = /[^-*_:| \t]/;
+  const NOT_PROSE = /^([ \t]*#{1,6}[ \t]|[-*_ \t]+$)/;
+  const RIGHT_TO_LEFT = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/;
+  const FIRST_WORD = /[^-*_+:|\d.) \t]/;
+  const BLANK_LINE = /^[ \t]*$/;
+  const LIST_ITEM = /^([ \t]*)([-+*]|(\d{1,9})[.)])([ \t]+|$)/;
+  const FENCE_LINE = /^([ \t]*)(?=(`{3,}|~{3,}))\2([^\r\n]*)$/;
+  const MATH_FENCE = /^ {0,3}(\$\$+)[ \t]*\r?$/;
+  const HTML_BLOCK = /^ {0,3}<(?<tag>!--|pre\b|script\b|style\b|textarea\b)/i;
+  const HTML_BLOCK_END = /<\/(?:pre|script|style|textarea)>/i;
+  const LINK_DEFINITION = /^ {0,3}\[[^\]]+\]:/;
+  /* The column `s` reaches from `from`, a tab to the next multiple of four. */
+  const columnOf = (s, from) => { let n = from; for (const ch of s) n = ch === '\t' ? n + 4 - (n % 4) : n + 1; return n; };
+  /* The match of a code fence's line, null for a line of backticks with a backtick after them. */
+  const fenceOf = (line) => {
+    const m = FENCE_LINE.exec(line);
+    return m && m[2] !== undefined && m[3] !== undefined && m[2].startsWith('`') && m[3].includes('`') ? null : m;
+  };
+  /* The line that ends the block `line` opens: a code or math fence's, display math's, or an HTML block's. */
+  function blockEndOf(line) {
+    const f = fenceOf(line);
+    const run = f ? f[2] : (MATH_FENCE.exec(line) || [])[1];
+    if (run !== undefined) return new RegExp(`^[ \\t]*[${run[0]}]{${run.length},}[ \\t]*$`);
+    if (line.startsWith('\\[')) return line.includes('\\]') ? undefined : /\\\]|^[ \t]*$/;
+    const tag = ((HTML_BLOCK.exec(line) || {}).groups || {}).tag;
+    const end = tag === undefined ? BLANK_LINE : tag === '!--' ? /-->/ : HTML_BLOCK_END;
+    return line.startsWith('<') && !end.test(line) ? end : undefined;
+  }
+  /* `e` up to the start of the list item its last paragraph is writing, when that is further than its last blank line. */
+  function itemsUpTo(e) {
+    const from = e.lastIndexOf('\n\n') + 2;
+    if (from === 1 || !ARRIVING_ITEM.test(e.slice(from))) return undefined;
+    let shown = 0;
+    let paragraph = 0;
+    let defined = false;
+    const step = (c) => { if (c - shown >= Math.max(ITEM_STEP, (c - paragraph) * ITEM_SHARE)) shown = c; };
+    let block;
+    let prose = false;
+    const indents = [];
+    for (let c = 0, u; c < e.length; c = u + 1) {
+      u = e.indexOf('\n', c);
+      const ended = u !== -1;
+      if (!ended) u = e.length;
+      const f = e.slice(c, e[u - 1] === '\r' ? u - 1 : u);
+      if (e[c - 2] === '\n') shown = c;
+      const blank = BLANK_LINE.test(f);
+      const indent = columnOf(/^[ \t]*/.exec(f)[0], 0);
+      const inner = indents.length ? indents[indents.length - 1] : 0;
+      if (block && (blank || indent >= inner)) {
+        if (blank && c === block.below && block.opener[0] === '$') block = undefined;
+        else if ((blank || indent < inner + 4) && block.end.test(f)) {
+          if (ended && indents.length > 0 && fenceOf(block.opener)) step(u + 1);
+          block = undefined;
+        } else if (fenceOf(f) && !fenceOf(block.opener)) break;
+        continue;
+      }
+      if (blank) { prose = false; continue; }
+      const item = LIST_ITEM.exec(f) || [];
+      const mark = item[0];
+      const number = item[3] === undefined ? '1' : item[3];
+      let depth = 0;
+      for (let j = indents.length - 1; j >= 0; j--) if (indents[j] <= indent) { depth = j + 1; break; }
+      const inItem = indent < (depth > 0 ? indents[depth - 1] : 0) + 4;
+      const opener = f.replace(ITEM_MARKS, '');
+      const end = inItem ? blockEndOf(opener) : undefined;
+      block = end && { end, opener, below: u + 1 };
+      defined = defined || LINK_DEFINITION.test(f);
+      if (defined || (e[c - 2] === '\n' && indent === 0 && !mark)) paragraph = defined ? 0 : c;
+      const isProse = !block && !NOT_PROSE.test(f);
+      if (mark && inItem && ITEM_WORDS.test(f.slice(mark.length)) && (number === '1' || !prose || depth < indents.length)) {
+        step(c);
+        indents.splice(depth, Infinity, columnOf(mark, 0));
+      } else if (!prose || !isProse || QUOTE_LINE.test(f)) {
+        indents.length = depth;
+        if (depth > 0 && inItem && ended && fenceOf(f)) step(c);
+      }
+      if (RIGHT_TO_LEFT.test(f)) break;
+      prose = isProse;
+    }
+    return shown > from ? e.slice(0, shown) : undefined;
+  }
+  /* What a reply's last paragraph, a list being written, shows: its items up to the one arriving, undefined when that is
+     no more than up to its last blank line. `memo` keeps it for the line being written, worked out once its first
+     word starts. */
+  function upToArrivingItem(text, memo = {}) {
+    const line = text.lastIndexOf('\n') + 1;
+    const word = text.slice(line).search(FIRST_WORD);
+    const read = word === -1 ? text : text.slice(0, line + word + 1);
+    if (memo.read !== read) { memo.read = read; memo.shown = itemsUpTo(read); }
+    return memo.shown;
+  }
+  /* What a reply still being written shows by paragraphs, as the Claude Code panel's new look draws one: the first
+     paragraph as it comes, as it will look (`look`); then up to its last blank line, or up to the list item arriving. */
+  function paragraphShown(text, memo, look = asItWillLook) {
+    const t = String(text || '');
+    const items = upToArrivingItem(t, memo || {});
+    return items !== undefined ? items : settledText(look(t));
+  }
+  /* What of a reply still being written by paragraphs has settled: what it shows less how its first paragraph will
+     look, which changes only when that does. The panel asks it of each delta, and works out the rest to draw. */
+  function paragraphSettled(text, memo) {
+    const t = String(text || '');
+    const items = upToArrivingItem(t, memo || {});
+    return items !== undefined ? items : settledText(withoutUnsettledLine(t));
+  }
+
+  /* Holds back the text of each reply that mode(key) says is drawn by 'paragraphs' or by 'lines', as the Claude Code
+     panel holds back the text of a reply it streams: textOf(key) is all the reply has, shownOf(key) what it shows, by
+     default key.text and key.rendered. shown(key) is what it is to show now (paragraphShown or replyShown); changed(key)
+     is told its text grew and says whether what it is to show changed, by paragraphs whether what has settled changed
+     (paragraphSettled), as shown(key), the costlier, is to be worked out when it is drawn; drew(key, grew) that it was
+     given what to show, `grew` when that is more than before; delay(key) how long its next drawing is to wait at least.
+     `look` is how the first paragraph is to look (asItWillLook). By lines, a line
+     that has not ended waits `ms` from its first character not shown; then due(key) is called, and what it has is to be
+     shown. By paragraphs nothing waits on time, and what it shows is the panel's, but what lines or as it arrives drew
+     before is not taken back; by lines what was drawn is not taken back. release() draws, with
+     draw(key), the keys no longer held that do not show all their text, and drops their waits: their reply ended, a
+     row came after it or the turn stopped. A key not held is to show all its text. */
+  function replyHold({ mode, textOf = (k) => k.text, shownOf = (k) => k.rendered, draw, due, setTimeout: later, clearTimeout: cancel, ms = LINE_HOLD_MS, look = asItWillLook }) {
+    /* The keys held that do not show all their text, with the wait of the line each is writing. */
+    const behind = new Map();
+    /* Each key's memo for upToArrivingItem, and what of it had settled at its last delta by paragraphs. */
+    const items = new WeakMap();
+    const settled = new WeakMap();
+    /* What shown(key) last gave by paragraphs of its own. */
+    const own = new WeakMap();
+    const memoOf = (key) => { if (!items.has(key)) items.set(key, {}); return items.get(key); };
+    const how = (key) => { const m = mode(key); return m === 'paragraphs' || m === 'lines' ? m : ''; };
+    const shown = (key) => {
+      const m = how(key);
+      if (m === 'lines') return replyShown(textOf(key), shownOf(key), !!(behind.get(key) || {}).due);
+      if (!m) return textOf(key);
+      const t = String(textOf(key) || '');
+      const next = paragraphShown(t, memoOf(key), look);
+      const drawn = shownOf(key);
+      if (typeof drawn === 'string' && drawn !== own.get(key) && drawn.length > next.length && t.startsWith(drawn)) return drawn;
+      own.set(key, next);
+      return next;
+    };
+    const stop = (key) => {
+      const w = behind.get(key);
+      if (w && w.timer != null) cancel(w.timer);
+      behind.delete(key);
+    };
+    const keep = (key) => {
+      const m = how(key);
+      if (!m || textOf(key) === shownOf(key)) { stop(key); return; }
+      let w = behind.get(key);
+      if (!w) { w = { timer: null, due: false }; behind.set(key, w); }
+      if (m === 'paragraphs') {
+        if (w.timer != null) cancel(w.timer);
+        w.timer = null;
+        w.due = false;
+        return;
+      }
+      if (w.timer != null || w.due || replyShown(textOf(key), shownOf(key), true) === (shownOf(key) || '')) return;
+      w.timer = later(() => { w.timer = null; w.due = true; due(key); }, ms);
+    };
+    return {
+      shown,
+      /* A reply that shows nothing yet, whose first line is still being written, is to show nothing still. */
+      changed(key) {
+        keep(key);
+        if (how(key) === 'paragraphs') {
+          const now = paragraphSettled(textOf(key), memoOf(key));
+          const was = settled.has(key) ? settled.get(key) : '';
+          settled.set(key, now);
+          return now !== was;
+        }
+        return shown(key) !== (shownOf(key) === undefined && how(key) ? '' : shownOf(key));
+      },
+      /* Being given more to show ends the wait: the line left out, if any, waits from now. */
+      drew(key, grew) { if (grew) stop(key); keep(key); },
+      /* By paragraphs, a reply of LONG_BLOCK_CHARS or more with no blank line yet is drawn again LONG_BLOCK_MS on. */
+      delay(key) {
+        if (how(key) !== 'paragraphs') return 0;
+        const t = String(textOf(key) || '');
+        return t.length >= LONG_BLOCK_CHARS && !t.includes('\n\n') ? LONG_BLOCK_MS : 0;
+      },
+      release() {
+        for (const key of [...behind.keys()]) {
+          if (how(key)) continue;
+          stop(key);
+          if (shownOf(key) !== textOf(key)) draw(key);
+        }
+      },
+      clear() { for (const key of [...behind.keys()]) stop(key); },
+      get waiting() { return behind.size; },
     };
   }
 
@@ -597,8 +976,88 @@
     const end = first.search(/[.!?](\s|$)/);
     return (end > 0 ? first.slice(0, end + 1) : first).trim();
   }
-  /* The words of the line a run of `n` of Agent Tower's notices folds to (paintRunHead). */
-  const runWords = (n) => `${n} update${n === 1 ? '' : 's'}`;
+  /* The words of the line a run of `n` of Agent Tower's notices folds to (paintRunHead), in `lang` (relayLanguage). */
+  const runWords = (n, lang = 'en') => (lang === 'zh' ? `${n} 条更新` : lang === 'zh-tw' ? `${n} 則更新` : `${n} update${n === 1 ? '' : 's'}`);
+  /* The asides the page draws as Agent Tower's card (fillAside, paintTowerNotice): its notice to a supervisor
+     (TOWER_NOTICE) and its notice to any conversation, of the work that conversation left running. */
+  const TOWER_CARD = /^(?:(?:Supervisor|Steward) notice from .+|Agent Tower notice)$/;
+  /* The name over Agent Tower's card, in `lang` (relayLanguage). */
+  const noticeTitle = (lang) => (lang === 'zh' || lang === 'zh-tw' ? 'Agent Tower 通知' : 'Agent Tower notice');
+  /* What the button under a long notice says, `open` once the notice shows all of it. */
+  const noticeAllWords = (lang, open) => (lang === 'zh' ? (open ? '收起' : '显示全部') : lang === 'zh-tw' ? (open ? '收起' : '顯示全部') : open ? 'Show less' : 'Show all');
+  /* What a notice begins and ends with that is not for the reader: the line saying what it is and that the user did not
+     write it, the line that says where it ends (src/notices.js NOTICE_END), the line before its list, and the words
+     after the list that tell the supervisor's model what to do (src/supervisors/table.js PEEK_SKILL, PEEK_TOOLS and
+     UNWATCHED_WAYS). */
+  const CARD_HEAD = /^\s*(?:(?:Supervisor|Steward) notice from [^,.:\n]+|Agent Tower notice|Codex Plus notice)\s*[,.:]?\s*(?:(?:it is )?not a message from the user[.:]?\s*)?/i;
+  const CARD_END = '[End of this Agent Tower notice.';
+  const CARD_LIST = /^Conversations you (?:manage|lead) changed:$/;
+  const CARD_FOR_MODEL = [/^Read one with (?:supervise_peek|the supervisor skill's steward-peek\.py) only if you need its latest reply\./,
+    /^For each of these: if a command can tell when the wait is over, ask the conversation to start one background command/];
+  /* A line of a notice about one conversation, "- "<title>" (<key>) <what happened>", or about a `claude --bg` session,
+     "- "<title>" (<id>) …" (src/engines/claude/notices.js sessionLine), its title left out for one with none. */
+  const CARD_ROW = /^- (?:"([^"\n]*)" |a conversation )?\(([^)\s]+)\)[:,]?\s*(.*)$/;
+  const CARD_KEY = /^(?:([a-z][a-z0-9-]*):)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)$/i;
+  const CARD_JOB = /^[0-9a-f]{8}$/i;
+  const CARD_KEYS = /\s*\((?:[a-z][a-z0-9-]*:)?(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)\)/gi;
+  const noKeys = (t) => String(t || '').replace(CARD_KEYS, '');
+  /*
+   * Agent Tower's notice `raw`, as it came, for its card: `blocks`, in their order, each a `row` about a conversation
+   * ({ kind: 'row', title, sourceId, sessionId } of a conversation, with a key that is none of those a `job`, the id of
+   * a `claude --bg` session; `status`, what happened to it, without the stop at its end; `more`, the lines under it)
+   * or `text`, words of the notice's own; `rows`, the rows alone; and `summary`, its one line. The keys in brackets go,
+   * as do the parts not for the reader (CARD_HEAD and the rest).
+   */
+  function noticeCard(raw) {
+    let t = String(raw || '');
+    const end = t.indexOf(CARD_END);
+    if (end >= 0) t = t.slice(0, end);
+    t = t.replace(CARD_HEAD, '');
+    const blocks = [];
+    const rows = [];
+    let words = [];
+    const flush = () => { if (words.length) { blocks.push({ kind: 'text', text: words.join('\n') }); words = []; } };
+    for (const line of t.split(/\r?\n/)) {
+      const l = line.replace(/\s+$/, '');
+      const bare = l.trim();
+      if (!bare) { flush(); continue; }
+      if (CARD_LIST.test(bare)) continue;
+      if (CARD_FOR_MODEL.some((re) => re.test(bare))) { flush(); continue; }
+      const m = CARD_ROW.exec(bare);
+      const key = m ? CARD_KEY.exec(m[2]) : null;
+      if (m && (key || CARD_JOB.test(m[2]))) {
+        flush();
+        const row = { kind: 'row', title: m[1] || '', sourceId: key ? key[1] || 'claude-code' : '', sessionId: key ? key[2] : '', job: key ? '' : m[2],
+          status: noKeys(m[3]).replace(/\.\s*$/, '').trim(), more: [] };
+        blocks.push(row);
+        rows.push(row);
+        continue;
+      }
+      const last = blocks[blocks.length - 1];
+      if (/^\s{2}/.test(l) && !words.length && last && last.kind === 'row') { last.more.push(noKeys(bare)); continue; }
+      words.push(noKeys(bare));
+    }
+    flush();
+    const shortOf = (status) => status.split(/[.,;](?:\s|$)|:\s/)[0].trim();
+    const summary = rows.length ? rows.map((r) => `${r.title ? `"${r.title}"` : r.job ? `(${r.job})` : 'a conversation'} ${shortOf(r.status)}`.trim()).join(' · ')
+      : towerSummary(blocks.map((b) => b.text).join('\n'));
+    return { blocks, rows, summary };
+  }
+  /* Whether notice `card` (noticeCard) opens to the line of each conversation alone, the rest behind Show all: one with
+     conversations whose lines and words come to more than NOTICE_SHORT lines or NOTICE_SHORT_CHARS characters. */
+  const NOTICE_SHORT = 8;
+  const NOTICE_SHORT_CHARS = 700;
+  function noticeLong(card) {
+    if (!card || !card.rows.length) return false;
+    let lines = 0;
+    let chars = 0;
+    for (const b of card.blocks) {
+      const parts = b.kind === 'row' ? [b.status, ...b.more] : [b.text];
+      lines += b.kind === 'row' ? 1 + b.more.length : b.text.split('\n').length;
+      chars += parts.join('').length;
+    }
+    return lines > NOTICE_SHORT || chars > NOTICE_SHORT_CHARS;
+  }
   const FROM_PROGRAM = new Set(['peer', 'subagent-message', 'subagent-report']);
   /* Whether `it` is a thought with words. */
   const thoughtSaid = (it) => !!it && it.kind === 'reasoning' && !!String(it.text || '').trim();
@@ -748,7 +1207,7 @@
     if (!prev || !item || SIDE_KINDS.has(item.kind)) return true;
     /* Questions an agent left in its reply leave Focus view once answered. */
     if (item.kind === 'other' && prev.answered !== item.answered) return true;
-    return wasShare !== share || (prev.hidden === true) !== (item.hidden === true);
+    return wasShare !== share || (prev.hidden === true) !== (item.hidden === true) || (prev.narration === true) !== (item.narration === true);
   }
 
   /* The message boxes pinIndex() and pinPlace() are given, as { length, at(i), end(i) }. */
@@ -3036,7 +3495,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, runWords, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, queuedCards, codexQueueWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, endedOut, resultShown, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtsShown, thoughtShownOpen, thoughtsAfterKey, thoughtsAfterClick, thoughtsShifted, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX, focusSubCalls, numberInCard, CARD_WORDS, pageCardKey, layerShown };
+  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, runWords, TOWER_NOTICE, TOWER_CARD, noticeTitle, noticeAllWords, noticeCard, noticeLong, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, queuedCards, codexQueueWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, endedOut, resultShown, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtsShown, thoughtShownOpen, thoughtsAfterKey, thoughtsAfterClick, thoughtsShifted, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX, focusSubCalls, numberInCard, CARD_WORDS, pageCardKey, layerShown, REPLY_STREAMING, replyStreamingOf, LINE_HOLD_MS, LONG_BLOCK_CHARS, LONG_BLOCK_MS, replyShown, asItWillLook, upToArrivingItem, paragraphShown, paragraphSettled, replyHold };
 }));
 
 (function () {
@@ -3464,7 +3923,7 @@
      (applyHead), so that an options message or a newer reply that comes before the list does not put the loading
      words back over that name. */
   const modelWaits = () => !lastModels && !(MN && modelSel.dataset.current);
-  let composerSet = { ctrlEnter: false, ctrlJ: true, attachFile: true, attachSelection: true };
+  let composerSet = { ctrlEnter: false, ctrlJ: true, attachFile: true, attachSelection: true, replyStreaming: 'paragraphs' };
   /* What the editor offers ({ selection, file }), and the keys of what the user removed from this message. */
   let editorCtx = { selection: null, file: null };
   const dropped = new Set();
@@ -4945,13 +5404,77 @@
   }
   /* A streaming reply is drawn at the pace P.pacer sets, so that a long one does not take every frame. */
   const pace = P.pacer({
-    draw: (e) => { if (e.rendered === e.text) return; drawEntry(e); if (stick) scrollEnd(); },
+    draw: (e) => { if (heldAs(e) === 'paragraphs') e.text = heldReply.shown(e); if (e.rendered === e.text) return; drawEntry(e); paintUnwritten(e); if (stick) scrollEnd(); },
     now: () => performance.now(),
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (t) => clearTimeout(t),
   });
+  /* A reply the running turn is writing is drawn as agentTower.chat.replyStreaming says (P.replyHold): by paragraphs,
+     as the Claude Code panel's new look draws one, or by lines; `full` is all the reply's row has, `text` what it
+     shows. What is held is shown at once once the reply is not being written: when its text block ends (the row is
+     `ended`, src/engines/contract.js textEnd), when a row comes after it, or when the turn ends or stops
+     (heldReply.release), and the drawing that waited for it is dropped, as the Claude Code panel draws a text block
+     whole at its content_block_stop and what waits with it. A delta that leaves what it shows the same draws nothing.
+     As it arrives, each delta is drawn as it comes, as a thought's always is. */
+  const heldAs = (e) => {
+    const how = P.replyStreamingOf(composerSet.replyStreaming);
+    return how !== 'asItArrives' && !!e.item && e.item.kind === 'text' && e.item.ended !== true && streaming(e) ? how : '';
+  };
+  /* Draws all of a reply's row at once, the drawing that waited for it dropped. */
+  const drawWhole = (e) => {
+    e.text = e.full;
+    toRender.delete(e);
+    pace.drop(e);
+    if (staged.contains(e.el)) { scheduleRender(e); return; }
+    drawEntry(e);
+    paintUnwritten(e);
+    if (stick) scrollEnd();
+  };
+  const heldReply = P.replyHold({
+    mode: heldAs,
+    textOf: (e) => e.full,
+    shownOf: (e) => e.text,
+    draw: drawWhole,
+    due: (e) => showText(e),
+    setTimeout: (fn, ms) => setTimeout(fn, ms),
+    clearTimeout: (t) => clearTimeout(t),
+  });
+  /* `full`, all the text of `entry`, a reply's or a thought's row, grew. */
+  function textGrew(entry) {
+    if (!streaming(entry)) { entry.text = entry.full; scheduleRender(entry); }
+    else showText(entry);
+  }
+  /* A row being written shows what heldReply gives it, drawn at the pace P.pacer sets, by paragraphs no sooner than
+     heldReply.delay says and with what it shows worked out as it is drawn; nothing is drawn when that is what it
+     shows. A reply's row whose text block ended (`ended`) as its last words came is drawn whole at once. */
+  function showText(entry) {
+    if (entry.item && entry.item.kind === 'text' && entry.item.ended === true) {
+      heldReply.drew(entry, true);
+      drawWhole(entry);
+      return;
+    }
+    if (heldAs(entry) === 'paragraphs') {
+      if (heldReply.changed(entry)) pace.schedule(entry, heldReply.delay(entry));
+    } else {
+      const next = heldReply.shown(entry);
+      const grew = next !== (entry.text === undefined && heldAs(entry) ? '' : entry.text);
+      if (grew) { entry.text = next; pace.schedule(entry, heldReply.delay(entry)); }
+      heldReply.drew(entry, grew);
+    }
+    paintUnwritten(entry);
+  }
+  /* A reply's row being written by paragraphs or lines is out of sight until it is drawn with words, so that it does
+     not stand empty, its time under no words, while what it shows first is written. */
+  function paintUnwritten(entry) {
+    if (!entry.el || !entry.item || entry.item.kind !== 'text') return;
+    const hide = (!!heldAs(entry) && !!entry.full && !entry.rendered) || entry.item.hidden === true;
+    if (entry.el.hidden === hide) return;
+    entry.el.hidden = hide;
+    if (!resetting && !makingRows) markLines();
+  }
   /* At the end of a turn, the entries in plainOpen are drawn again with their code coloured. */
   function turnEnded() {
+    heldReply.release();
     pace.flush();
     for (const e of plainOpen) scheduleRender(e);
     plainOpen.clear();
@@ -7626,7 +8149,7 @@
      it came (`raw`, asideWords). */
   function fillAside(entry, item) {
     /* Agent Tower's notice has a face of its own, as another conversation's message has (paintTowerNotice). */
-    const tower = item.system === true && P.TOWER_NOTICE.test(String(item.label || ''));
+    const tower = item.system === true && P.TOWER_CARD.test(String(item.label || ''));
     entry.el.classList.toggle('sys-line', item.system === true && !tower);
     entry.el.classList.toggle('tower-notice', tower);
     if (tower) { paintTowerNotice(entry, item); return; }
@@ -7658,29 +8181,98 @@
     put(entry.asideWords, text);
   }
   /* Agent Tower's notice, as another conversation's message is drawn (paintSender), so that it reads as Agent Tower's
-     and not as words you typed: its mark (template#towerMark, the extension's icon) at its left, over its line the name
-     Agent Tower and the time, and its line saying which conversations it tells of and what happened to them
-     (P.towerSummary), in a grey bubble cut at the log's column with a chevron; a click opens that bubble in place to
-     the whole notice (asideWords). */
+     and not as words you typed: its mark (template#towerMark, the extension's icon) at its left, over its line its name
+     (P.noticeTitle, in the language of the words around a sender) and the time, and its line saying which
+     conversations it tells of and what happened to them (P.noticeCard's summary), in a grey bubble cut at the log's
+     column with a chevron; a click opens that bubble in place to the notice (noticeBody). */
   function paintTowerNotice(entry, item) {
+    towerCard(entry, item);
+    stampIn(entry.time, item);
+  }
+  /* The face of Agent Tower's notice `item` ({ label, text, raw }) in `entry`, made by createAside: in the log, and as a
+     queued row (queuedNotice), whose time its caller writes. */
+  function towerCard(entry, item) {
     if (!entry.tn) {
       const mark = el('span', 'tn-mark');
       const tpl = $('towerMark');
       if (tpl && tpl.content) mark.append(tpl.content.cloneNode(true));
       const head = el('span', 'tn-head');
-      head.append(el('span', 'tn-name', 'Agent Tower'), entry.time);
+      const name = el('span', 'tn-name');
+      head.append(name, entry.time);
       const words = el('span', 'tn-words');
       const line = el('span', 'tn-line');
       line.append(words, icon('chevron-right'));
       const summary = entry.el.querySelector('summary');
       if (summary) summary.replaceChildren(mark, head, line);
-      entry.tn = { words };
+      entry.tn = { name, words };
     }
-    stampIn(entry.time, item);
-    const said = P.towerSummary(item.text);
+    const lang = relayLang();
+    entry.tn.name.lang = LANG_TAGS[lang] || 'en';
+    put(entry.tn.name, P.noticeTitle(lang));
+    const card = P.noticeCard(item.raw || item.text || '');
+    const said = card.summary || P.towerSummary(item.text);
     put(entry.tn.words, said);
     if (entry.tn.words.title !== said) entry.tn.words.title = said;
-    asideWords(entry, item.raw || item.text || '');
+    noticeBody(entry, card, lang);
+  }
+  /* The notice opened: a line for each conversation it tells of (noticeRowEl) and its other words, each in its place;
+     one that is long (P.noticeLong) shows the conversations' lines alone until its Show all (`entry.tnAll`), which
+     shows the rest and folds it again. Drawn again only when what it shows changes. */
+  function noticeBody(entry, card, lang) {
+    if (!entry.asideWords) asideWords(entry, '');
+    if (!entry.asideWords.classList.contains('tn-body')) entry.asideWords.classList.add('tn-body');
+    const long = P.noticeLong(card);
+    const all = !long || entry.tnAll === true;
+    const titles = card.rows.map((r) => (r.sessionId ? senderTitle({ sourceId: r.sourceId, sessionId: r.sessionId, title: r.title }) : r.title));
+    const key = JSON.stringify([card.blocks, titles, all, long, lang]);
+    if (entry.tnKey === key) return;
+    entry.tnKey = key;
+    const parts = [];
+    let n = 0;
+    for (const b of card.blocks) {
+      if (b.kind === 'row') parts.push(noticeRowEl(b, titles[n++], all, lang));
+      else if (all) parts.push(el('div', 'tn-text', b.text));
+    }
+    if (long) {
+      const more = el('button', 'tn-all', P.noticeAllWords(lang, all));
+      more.type = 'button';
+      more.setAttribute('aria-expanded', all ? 'true' : 'false');
+      more.addEventListener('click', (e) => {
+        e.stopPropagation();
+        entry.tnAll = !all;
+        if (entry.tnKept) entry.tnKept.all = entry.tnAll;
+        noticeBody(entry, card, lang);
+      });
+      parts.push(more);
+    }
+    entry.asideWords.replaceChildren(...parts);
+  }
+  /* A conversation's line in a notice opened, as another conversation's message names its sender (paintSender): its
+     letter in a round mark in its colour (markSender), its title (`title`, as the conversation list has it now) that a
+     click opens, or for a `claude --bg` session shows on the agent map, then what happened to it; under it, with
+     `all`, the lines about it, indented. */
+  function noticeRowEl(r, title, all, lang) {
+    const row = el('div', 'tn-row');
+    const s = r.sessionId ? { sourceId: r.sourceId, sessionId: r.sessionId, title: r.title }
+      : r.job ? { kind: 'job', sourceId: '', sessionId: '', title: r.title || r.job, job: r.job } : null;
+    const name = String(title || (s && s.title) || '').trim() || 'a conversation';
+    const head = el('div', 'tn-who');
+    if (s) {
+      const mark = el('span', 'peer-mark', P.speakerInitial(name));
+      mark.setAttribute('aria-hidden', 'true');
+      const link = el('a', 'peer-name', name);
+      link.setAttribute('href', '#');
+      link.dataset.source = s.sourceId;
+      link.dataset.session = s.sessionId;
+      if (s.kind) { link.dataset.kind = s.kind; link.dataset.job = s.job; }
+      link.title = P.speakerTip(lang, s, supervises(s), AGENT);
+      head.append(mark, link);
+      markSender(row, s);
+    } else head.append(el('span', 'tn-nameless', name));
+    head.append(el('span', 'tn-status', r.status));
+    row.append(head);
+    if (all) for (const line of r.more) row.append(el('div', 'tn-sub', line));
+    return row;
   }
   /* Agent Tower's notices a supervisor answered with quiet replies only, turn after turn (view-model foldNotices): from
      the run's second turn on, its rows (the notices and the turns' thinking, which carry `foldIn`, the id of the run's
@@ -7730,7 +8322,7 @@
       const r = entry.runHead;
       const open = runsOpen.has(item.id);
       if (entry.el.parentNode && r.el.nextElementSibling !== entry.el) entry.el.before(r.el);
-      put(r.words, P.runWords(n));
+      put(r.words, P.runWords(n, relayLang()));
       r.el.classList.toggle('open', open);
       r.line.setAttribute('aria-expanded', open ? 'true' : 'false');
       if (r.chev.dataset.open !== String(open)) { r.chev.dataset.open = String(open); r.chev.replaceChildren(icon(open ? 'chevron-down' : 'chevron-right')); }
@@ -9312,6 +9904,8 @@
   }
   function paintSenders() {
     for (const entry of nodes.values()) if (entry.item && entry.item.sender) paintSender(entry);
+    /* The conversations Agent Tower's cards tell of take their colours and titles as senders do. */
+    for (const entry of nodes.values()) if (entry.tn && entry.item) { entry.tnKey = ''; towerCard(entry, entry.item); }
     /* A supervisor renamed since goes by its name now. */
     for (const entry of nodes.values()) if (entry.sup) paintSupervisor(entry);
     if (head) paintQueued(head);
@@ -9690,10 +10284,9 @@
         if (item.kind === 'reasoning') paintThought(entry);
         /* A thought of a turn in a run of Agent Tower's notices answered quietly folds with the run. */
         if (item.kind === 'reasoning') paintRun(entry, item);
-        if (item.text !== entry.text) {
-          entry.text = item.text;
-          if (streaming(entry)) pace.schedule(entry);
-          else scheduleRender(entry);
+        if (item.text !== entry.full) {
+          entry.full = item.text;
+          textGrew(entry);
         }
         break;
       case 'tool': {
@@ -11859,7 +12452,7 @@
   /* The pages whose Focus view folds a turn's thinking with its calls, as the Claude Code panel does: one row for every
      step between two rows it keeps, named and timed once for them all (media/focus-folds.js). The others fold the
      runs of calls alone, a thought with words in a row of its own. */
-  const FOLD_PAGES = new Set([]);
+  const FOLD_PAGES = new Set(['Claude Code', 'OpenCode']);
   const FF = FOLD_PAGES.has(AGENT) && window.FocusFolds ? window.FocusFolds : null;
   /* On a Codex page Focus view's lines say what their calls did as Codex's panel does (codex-timeline.js focusWords). */
   const CX_WORDS = AGENT === 'Codex' && window.CodexTimeline ? window.CodexTimeline.focusWords : null;
@@ -11886,16 +12479,17 @@
     goOn: () => focusGoOn(),
     refused: () => bgRefused(),
     under: focusAgents ? (key) => focusAgents.under(key) : null,
-    /* On a Claude Code page a run's line counts the calls of the subagents its calls started too, as they are now
-       (P.focusSubCalls), as the panel counts them on its folded row. */
-    subCalls: AGENT === 'Claude Code' ? (key) => focusSubOf(key) : null,
+    /* On a Claude Code page a run's line counts the calls of the subagents its calls started too (focusSubOf). */
+    subCalls: (key) => focusSubOf(key),
     /* Where folds take the thinking in (FF), a fold's row has the fold's words and its one time line. */
     wordsOf: FF ? (key, calls, o) => { const line = focusLinesNow.get(key); return line ? FF.words(calls, line, o) : null; } : CX_WORDS,
     stamp: FF ? (key, box) => paintFoldStamp(box, focusLinesNow.get(key)) : null,
   }) : { place() {}, paint() {}, paintAll() {}, answer() {}, clear() {} };
-  /* The calls of the subagents that run `key`'s calls started, as they are now (P.focusSubCalls), or null. */
+  /* On a Claude Code page, the calls of the subagents that run `key`'s calls started, as they are now (P.focusSubCalls),
+     which its line counts with its own, as the panel counts them on its folded row, and a click on its fold's row logs
+     (foldToggled); null on the other pages, whose line counts the run's own calls alone, and for a key with no run. */
   function focusSubOf(key) {
-    const line = focusLinesNow.get(key);
+    const line = AGENT === 'Claude Code' ? focusLinesNow.get(key) : null;
     return line ? P.focusSubCalls(line.rows.map((id) => { const e = nodes.get(id); return e && e.item; }), line.until) : null;
   }
   /* How long thought `it` thought, as its row writes it (paintThought): the time the agent gives, else, for a row this
@@ -11907,10 +12501,10 @@
   }
   /* A fold's one time line, in `box`, the .meta its row starts with (FF.stampOf): the time its first step started and,
      while it runs, the delay after your message, as a step still running has them, else the span to the end of its last
-     step; then the figures of its newest step that has them, without the parts a setting turns off, as a call's row
+     step, a thought's as long as it thought by foldThoughtMs, as the fold's name has it; then the figures of its newest step that has them, without the parts a setting turns off, as a call's row
      writes them. Written again only where it changed. */
   function paintFoldStamp(box, line) {
-    const s = line ? FF.stampOf(line, (id) => { const e = nodes.get(id); return e && e.item; }, line.progress === 'live') : null;
+    const s = line ? FF.stampOf(line, (id) => { const e = nodes.get(id); return e && e.item; }, line.progress === 'live', { thoughtMs: foldThoughtMs }) : null;
     if (box.hidden !== !s) box.hidden = !s;
     if (!s) return;
     let time = box.querySelector(':scope > .time');
@@ -11958,10 +12552,12 @@
     if (m && m.type === 'runInBackground' && m.toolId) focusLineOf.answer(m.toolId, m.outcome);
   });
   /* A row drawn again keeps Focus view's mark, which its drawing may have taken off with its class names; a call or a
-     thought, which Focus view always hides, has it from its first drawing on. */
+     thought, which Focus view always hides, has it from its first drawing on, but for a narration with words, which
+     no page hides (FF.folded). */
   function markFocusOut(e) {
     if (!focusMarked || !e.item) return;
-    const hides = e.item.kind === 'tool' || (e.item.kind === 'reasoning' && (!!FF || !P.thoughtSaid(e.item))) || (!!focusOut && focusOut.has(e.item.id));
+    const hides = (e.item.kind === 'tool' || (e.item.kind === 'reasoning' && (!!FF || !P.thoughtSaid(e.item))) || (!!focusOut && focusOut.has(e.item.id)))
+      && !(e.item.narration === true && P.thoughtSaid(e.item));
     const out = hides && !focusOpen.has(focusRunKey(e));
     if (out !== e.el.classList.contains('focus-out')) e.el.classList.toggle('focus-out', out);
   }
@@ -12934,19 +13530,24 @@
       rows.push(line);
     }
     for (const it of q.items) {
-      const row = el('div', 'msg user queued-msg');
+      /* A notice, a message from another conversation and a hand-off are drawn as they will be once they come
+         (queuedBox), with the queue's buttons. */
+      const relayed = it.notice || it.sender ? queuedBox(it) : null;
+      const row = relayed || el('div', 'msg user queued-msg');
       row.dataset.queue = it.id;
       row.dataset.canChange = '';
       const box = el('div', 'user-box');
-      const { meta, time } = metaRow();
-      time.textContent = it.at ? stamp(it.at) : '';
-      const clip = el('div', 'fold-clip');
-      const bubble = el('div', 'bubble');
-      const thumbs = codexQueuedThumbs(it.attachments);
-      if (thumbs) bubble.append(thumbs);
-      bubble.append(it.text || P.codexQueueWords(it.attachments));
-      clip.append(meta, bubble);
-      box.append(clip);
+      if (!relayed) {
+        const { meta, time } = metaRow();
+        time.textContent = it.at ? stamp(it.at) : '';
+        const clip = el('div', 'fold-clip');
+        const bubble = el('div', 'bubble');
+        const thumbs = codexQueuedThumbs(it.attachments);
+        if (thumbs) bubble.append(thumbs);
+        bubble.append(it.text || P.codexQueueWords(it.attachments));
+        clip.append(meta, bubble);
+        box.append(clip);
+      }
       const acts = el('div', 'queued-actions');
       acts.setAttribute('role', 'group');
       acts.setAttribute('aria-label', 'Queued message');
@@ -12964,7 +13565,8 @@
         act('edit', 'edit', W.edit, () => api.postMessage({ type: 'queueAction', action: 'edit', id: it.id })),
         act('steer', 'arrow-up', W.steer, () => api.postMessage({ type: 'queueAction', action: 'steer', id: it.id })),
         act('more', 'ellipsis', W.more, (b) => openQueueMenu(b, it.id)));
-      row.append(box, el('span', 'queued-state', W.label), acts);
+      const state = relayed ? row.querySelector('.queued-state') : null;
+      if (state) { state.textContent = W.label; state.after(acts); } else row.append(box, el('span', 'queued-state', W.label), acts);
       rows.push(row);
     }
     queuedEl.replaceChildren(...rows);
@@ -13155,11 +13757,32 @@
     }
     return card;
   }
+  /* A notice queued (one of the page's copies, a row the agent holds, a message in Codex's queue: `notice`, view-model
+     relayOf) as Agent Tower's card (towerCard), the notice as it will be drawn once it comes, with `state`, Queued, at
+     its top right. Its row is made anew with every head, so whether it is open, and shows all, is kept by its id. */
+  const noticesKept = new Map();
+  function queuedNotice(q, state = 'Queued') {
+    const row = el('div', 'msg queued-msg queued-notice');
+    const id = String(q.messageId || q.id || '');
+    const kept = noticesKept.get(id) || { open: false, all: false };
+    if (id) noticesKept.set(id, kept);
+    if (noticesKept.size > 100) noticesKept.delete(noticesKept.keys().next().value);
+    const entry = { tnKept: kept, tnAll: kept.all };
+    createAside(entry);
+    entry.el.classList.add('tower-notice');
+    towerCard(entry, { label: q.notice.label, text: q.notice.text, raw: q.notice.raw });
+    put(entry.time, q.at ? stamp(q.at) : '');
+    entry.el.open = kept.open;
+    entry.el.addEventListener('toggle', () => { kept.open = !!entry.el.open; });
+    row.append(entry.el, el('span', 'queued-state', state));
+    return row;
+  }
   /* A message the page sent while a turn runs, as the Claude Code panel draws one at the end of its transcript until
      the agent takes it up: your message's box, its border dashed, with the time it was sent and its words, and Queued
      at its top right. One a supervisor passed on names the supervisor under it; one from another conversation is
      drawn as that conversation's messages are, its sender's mark and name over a box in the sender's colours. */
   function queuedBox(q) {
+    if (q.notice) return queuedNotice(q);
     const row = el('div', `msg user queued-msg${q.supervisor ? ' supervisor' : q.sender ? ' peer' : ''}`);
     const box = el('div', 'user-box');
     const { meta, time } = metaRow();
@@ -13168,7 +13791,17 @@
     if (q.sender) {
       const title = senderTitle(q.sender);
       const w = P.senderWords(supLang(), title, supervises(q.sender));
-      const from = el('span', 'peer-from queued-from', w.name);
+      /* Its name opens the sender's conversation and the words after it say what it is to this one, as on its message
+         once it comes (paintSender). */
+      const from = el('span', 'peer-from queued-from');
+      const name = el('a', 'peer-name', w.name);
+      if (q.sender.sessionId) name.setAttribute('href', '#');
+      name.dataset.source = q.sender.sourceId || '';
+      name.dataset.session = q.sender.sessionId || '';
+      const lang = relayLang();
+      const tag = el('span', 'peer-tag', P.speakerTag(lang, q.sender, supervises(q.sender)));
+      tag.hidden = !tag.textContent;
+      from.append(name, tag);
       from.title = w.full;
       meta.prepend(from);
       const mark = el('span', 'peer-mark', P.speakerInitial(title));
@@ -17570,7 +18203,12 @@
      your messages) would take as a click elsewhere. */
   const SD = AGENT === 'Claude Code' && window.ClaudeSlashDialog ? window.ClaudeSlashDialog.create({ el, icon, post: (m) => api.postMessage(m),
     commands: (typed) => slashSection(typed), pick: (it) => setTimeout(() => pickSlash(it), 0), after: () => input.focus(),
-    before: () => { closeMenu(); if (CL && CL.dialogOpen()) CL.closeDialog(); } }) : null;
+    before: () => { closeMenu(); if (CL && CL.dialogOpen()) CL.closeDialog(); } })
+    /* An OpenCode page's, which its /help opens: the same dialog over its menu's Slash Commands section, OpenCode's
+       commands among them, listing the commands alone, since OpenCode has no Claude Code skills to ask the host for. */
+    : AGENT === 'OpenCode' && window.ClaudeSlashDialog ? window.ClaudeSlashDialog.create({ el, icon, post: (m) => api.postMessage(m),
+      commands: (typed) => slashSection(typed), pick: (it) => setTimeout(() => pickSlash(it), 0), after: () => input.focus(),
+      before: () => { closeMenu(); if (CL && CL.dialogOpen()) CL.closeDialog(); }, skills: false }) : null;
   /* The menu's row is picked with the mouse on mousedown: the click that follows lands beside the menu, so a box that
      closes on a click elsewhere opens once that click has gone through the page (openAfterPick), at the latest a
      second on, and at once for the keyboard. A box the host opens for the pick (/tasks) waits for it as well, however
@@ -17649,8 +18287,8 @@
     /* An OpenCode page's /effort, /bookmarks, /mention and /help, as a Claude Code page has them above, none of them
        standing in for a command of OpenCode's own: one OpenCode lists by the same name (its own or one of the user's
        commands) hides the page's (composer.js slashItems). /effort opens the model menu at its efforts, which set the
-       OpenCode conversation's effort option; /help the menu a slash in the box opens, which lists every command this
-       page has and OpenCode's, as a Claude Code page's /help does where it has no Slash commands dialog. */
+       OpenCode conversation's effort option; /help the Slash commands dialog (SD), as a Claude Code page's /help does,
+       and where the page has none the menu a slash in the box opens. */
     if (AGENT === 'OpenCode') {
       if (!modelSel.hidden && !modelSel.disabled && effortNow()) {
         own({ name: 'effort', description: 'Set how hard the model tries', icon: 'dashboard',
@@ -17667,7 +18305,7 @@
           run: () => { input.value = `@${input.value}`; input.setSelectionRange(1, 1); input.focus(); updateMenu(); } });
       }
       own({ name: 'help', description: 'Browse slash commands', icon: 'question', filterOnly: true,
-        run: () => { input.value = '/'; input.setSelectionRange(1, 1); input.focus(); updateMenu(); } });
+        run: () => { if (SD) { SD.open(); return; } input.value = '/'; input.setSelectionRange(1, 1); input.focus(); updateMenu(); } });
       /* /rewind, the command menu's Rewind under Session, and /checkpoint and /undo, as a Claude Code page has them:
          the list of your messages (REW), where the conversation can rewind. */
       if (REW && caps.rewind) {
@@ -19626,6 +20264,7 @@
       turnStamps.clear();
       toRender.clear();
       pace.clear();
+      heldReply.clear();
       plainOpen.clear();
       staged.replaceChildren();
       focusLineOf.clear();
@@ -19678,6 +20317,8 @@
       /* A turn's end brings its hooks' warnings; the next turn's first row takes them away. */
       if ((m.items || []).some((it) => it && (it.kind === 'figures' || it.kind === 'user'))) paintHookWarning();
       markLines();
+      /* A row that came after a reply being written, or the turn's end or stop, draws the line it held back. */
+      heldReply.release();
     } else if (m.type === 'adopt') {
       /* The page now shows `conversation`, started for the first message of the one it was made for, which gave way to
          it (src/ui/chat-panel.js adoptsPage): it names that one, and its parts say they are there as on loading, for
@@ -19736,8 +20377,12 @@
       perm = { shown: m.shown === true, auto: m.auto === true, bypass: m.bypass === true };
       applyOptions(lastOptions);
     } else if (m.type === 'composer') {
+      const was = composerSet.replyStreaming;
       composerSet = { ctrlEnter: m.ctrlEnter === true, ctrlJ: m.ctrlJ !== false, escapeStops: m.escapeStops !== false, contextThreshold: Number(m.contextThreshold) || 0, attachFile: m.attachFile !== false, attachSelection: m.attachSelection !== false,
-        hideOnboarding: m.hideOnboarding === true, followUp: m.followUp === 'steer' ? 'steer' : 'queue' };
+        replyStreaming: P.replyStreamingOf(m.replyStreaming), hideOnboarding: m.hideOnboarding === true, followUp: m.followUp === 'steer' ? 'steer' : 'queue' };
+      /* A reply being written draws what it held back once each delta is to be drawn as it arrives; switched to
+         paragraphs or lines, its next delta is drawn that way. */
+      if (was !== 'asItArrives' && composerSet.replyStreaming === 'asItArrives') heldReply.release();
       if (KT) KT.set({ on: m.typingDelay === true, slowMs: m.typingDelayLogAbove });
       paintSend();
       if (agentQueueNow) paintAgentQueue(agentQueueNow);

@@ -5,8 +5,9 @@
 'use strict';
 /*
  * The engines behind Agent Tower's chat pages: OpenCode (src/engines/opencode/, OpenCode's server over ACP), Claude
- * Code (src/engines/claude/, the claude program over its stream-json input and output) and Codex
- * (src/engines/codex/, codex app-server). Each program runs its own harness, so its instructions files, hooks, skills
+ * Code (src/engines/claude/, the claude program over its stream-json input and output), Codex (src/engines/codex/,
+ * codex app-server) and Antigravity (src/engines/antigravity/, Google Antigravity's agy acp over ACP). Each program
+ * runs its own harness, so its instructions files, hooks, skills
  * and plugins load as they do in its own panel. src/engines/index.js puts the engines behind one backend; the chat
  * pages see conversations and their events (the typedefs below) and do not know which engine runs one, except
  * through the fields named here.
@@ -53,7 +54,8 @@
  *                              `promptSuggestions` false has its program make no prompt suggestions
  *
  * Engine:
- *   id, label                  'opencode' and 'OpenCode', 'claude' and 'Claude Code', 'codex' and 'Codex'
+ *   id, label                  'opencode' and 'OpenCode', 'claude' and 'Claude Code', 'codex' and 'Codex', 'antigravity'
+ *                              and 'Antigravity'
  *   loginArgs                  the arguments that sign in to the program's own account, such as ['auth', 'login']; the
  *                              extension runs them in a terminal after the channel's program and arguments, with its
  *                              environment, and never sees the account's tokens
@@ -158,9 +160,11 @@
  *                              Codex makes or removes the conversation's lock file, and when what one not open here left
  *                              running changes; its fn({}) when Codex's records, its goals or session_index.jsonl
  *                              change, which it looks at every few seconds.
- *   createSession(cwd, opts)   Promise of a new Conversation. opts: { model?, channel?, effort?, temporary? }, `model`
- *                              without the engine's prefix and `channel` a name from ctx.channels(). The program may
- *                              start only when the first message is sent. `temporary` true starts a temporary
+ *   createSession(cwd, opts)   Promise of a new Conversation. opts: { model?, channel?, effort?, temporary?, folders? },
+ *                              `model` without the engine's prefix and `channel` a name from ctx.channels(). The program
+ *                              may start only when the first message is sent. `folders`, the window's, are where
+ *                              Antigravity's conversation works besides `cwd` (agy's additionalDirectories); the others
+ *                              ignore them. `temporary` true starts a temporary
  *                              conversation (docs/protocol.md, Temporary conversations): Codex notes it with the
  *                              conversations sent no message, so that their `notKept` error says so; the other engines
  *                              ignore it. Codex's given no folder ('' or '/', as the window has none open) is a
@@ -205,6 +209,10 @@
  *                              'unsupported' for a conversation Codex keeps no record of to hold the name (one started
  *                              as ephemeral). Codex's deleteSession resolves with { children }, the ids of the
  *                              subagents deleted with it, and refuses one whose subagent is open or running.
+ *                              deleteSession(id, { keepScratch: true }) leaves the conversation's scratch folders, which
+ *                              Agent Tower then removes as the user chose (src/resources.js); Claude Code's and
+ *                              Codex's engines take it, and for OpenCode the chat pages' source does instead
+ *                              (chat/src/host/session-source.js).
  *   keepSupervisorChoice(id, { model, effort })   optional: keeps the model and effort a supervisor chose for a
  *                              conversation no window shows, for whichever window opens it next to set (Codex's also
  *                              sets it at once on one open in this window); true, or a Promise of it (Claude Code's and
@@ -238,12 +246,13 @@
  *                              title colours (src/engines/claude/earlier-lists.js), or null when they cannot be read yet
  *   unarchive(id)              optional (Codex): Promise; takes the conversation out of Codex's archive. session() and
  *                              renameSession() do so themselves for one in it.
- *   describeDeletion(ids, { planDir })   optional (Codex): Promise of [{ sessionId, what }], what deleting each removes,
+ *   describeDeletion(ids, { planDir })   optional (Codex): Promise of [{ sessionId, what, scratch }], what deleting each removes,
  *                              for the confirmation: Codex's record of it and of its subagents with their size on disk,
  *                              its work plan and wake-up in `planDir` when the caller gives it, the long pastes it was
  *                              sent ("the pasted text", "N pasted texts": the folders the chat page keeps them in,
  *                              src/engines/codex/pasted.js), and a word when it or a subagent is open elsewhere and so
- *                              is not deleted now
+ *                              is not deleted now; `scratch` lists the work plan plugin's scratch folders of it and of
+ *                              its subagents, which deleteSession(id, { keepScratch: true }) leaves in place
  *   canTemporary(), deleteTemporary(id)   optional (Codex, src/engines/codex/temporary.js): canTemporary() true says
  *                              deleteTemporary(id) deletes a temporary conversation once Agent Tower asks. It never
  *                              rejects: Promise of { sessionId, outcome: 'done' | 'refused' | 'failed', reason, gone,
@@ -863,6 +872,14 @@
  *                    on a reasoning event without words just before the thought ends, and for a replayed thought on the
  *                    reasoning event itself, from the times OpenCode's export gives. A live one carries the time it
  *                    came as `at` (see `at`).
+ *   textEnd          the text the page is writing as its reply's last row (the last text since the turn's last other
+ *                    row) is whole: the agent finished that block of its reply, as Claude Code's content_block_stop of a
+ *                    text block says, and a page that holds back part of a reply still being written (by paragraphs
+ *                    or by lines) draws it all at once. `replyId` names the reply where the engine knows it; one of
+ *                    another reply than that row's, or with no such row, changes nothing. Text that comes after it for
+ *                    the same row goes on it, and is held back again until the next textEnd. Only live: a replay's text
+ *                    is whole and has none. The Claude engine gives one for each text block of the conversation's own
+ *                    model calls whose words streamed, not a subagent's.
  *   replyId          on text, reasoning and toolCall: the model's reply the event is part of, the message one model call
  *                    answered with (Claude Code's assistant message.id, OpenCode's assistant message id), live and
  *                    replayed; the events of one reply have the same one. Left out where the engine cannot tell, as for
@@ -1154,6 +1171,7 @@
  *   { type: 'goal', goal: Goal | null, achieved?: Achievement } |
  *   { type: 'text', delta: string, at?: number, phase?: string, replyId?: string } |
  *   { type: 'reasoning', delta: string, at?: number, durationMs?: number, replyId?: string } |
+ *   { type: 'textEnd', replyId?: string } |
  *   { type: 'thinkingTokens', estimate: number | null } |
  *   { type: 'toolCall', id: string, name: string, input: object, at: number, namespace?: string, subagent?: { childId: string, title: string },
  *     replyId?: string, besideWords?: boolean } |
@@ -1608,7 +1626,7 @@
  * }} Conversation
  */
 
-const ENGINE_IDS = Object.freeze(['opencode', 'claude', 'codex']);
+const ENGINE_IDS = Object.freeze(['opencode', 'claude', 'codex', 'antigravity']);
 const STOP_REASONS = Object.freeze(['endTurn', 'toolUse', 'maxTokens', 'refused', 'reasoningOnly']);
 const ERROR_KINDS = Object.freeze(['auth', 'permission', 'modelNotEnabled', 'throttled', 'usageLimit', 'contextTooLong', 'badRequest', 'refused', 'unavailable', 'aborted', 'notStarted', 'exited']);
 const PERMISSION_DECISIONS = Object.freeze(['allowOnce', 'allowSession', 'deny']);

@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * Runs the extension with a supervisors' table that makes one of its conversations a supervisor. Its tab shows the
- * crown after the title and Agent Tower lists it with `steward: true`; both follow the table when Agent Tower reports a
- * change of supervisors, and at the session list's poll when nothing reports it. tab-marks.test.js checks the crown's
- * place before the envelope.
+ * Runs the extension with a supervisors' table that makes one of its conversations a supervisor. Its tab has the
+ * supervisor's gold letter icon, its title no mark, and Agent Tower lists it with `steward: true`; both follow the table
+ * when Agent Tower reports a change of supervisors, and at the session list's poll when nothing reports it.
+ * tab-marks.test.js checks the icon of each state and the envelope after the title.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -31,7 +31,8 @@ const extension = require('../../index');
 /* A check that fails before its own deactivate() would leave OpenCode's stand-in and the timers running. */
 test.after(() => extension.deactivate());
 
-const CROWN = '\u{1F451}';
+/* The state the tab's icon is drawn for, from its file's name (src/host/logo.js tabIcons). */
+const iconOf = (panel) => { const m = /(?:^|-)tab-([A-Za-z]+)-dark-/.exec(path.basename(String((panel.iconPath && panel.iconPath.dark && panel.iconPath.dark.fsPath) || ''))); return m ? m[1] : ''; };
 const CLAUDE_ID = '3f2b6c1e-0000-4000-8000-00000000000a';
 const TABLE = path.join(process.env.AGENT_TOWER_SUPERVISORS, 'stewards.json');
 const memento = (m) => ({ get: (k, d) => (m.has(k) ? m.get(k) : d), update: async (k, v) => { m.set(k, v); }, keys: () => [...m.keys()] });
@@ -75,7 +76,7 @@ const writeTable = (body) => {
   fs.renameSync(tmp, TABLE);
 };
 
-test('a supervisor\'s tab and its rows in Agent Tower have the crown only while the table names it', async () => {
+test('a supervisor\'s tab has the supervisor\'s icon and its rows in Agent Tower steward true, only while the table names it', async () => {
   const api = extension.activate(context, { core });
   await api.test.registered;
   assert.strictEqual(api.test.agentTower.accepted, true);
@@ -92,7 +93,8 @@ test('a supervisor\'s tab and its rows in Agent Tower have the crown only while 
   const provider = control.state.editors['agentTower.chat.chat'].provider;
   const panel = control.panel();
   await provider.resolveCustomEditor(provider.openCustomDocument(opened[0]), panel);
-  assert.strictEqual(panel.title, 'New conversation', 'no table yet: no crown');
+  assert.strictEqual(panel.title, 'New conversation');
+  assert.strictEqual(iconOf(panel), 'stopped', "no table yet: the plain icon");
   const mine = async () => (await source.listConversations()).find((c) => c.sessionId === id);
   assert.ok(!('steward' in await mine()));
   const cwd = (await mine()).cwd;
@@ -100,7 +102,8 @@ test('a supervisor\'s tab and its rows in Agent Tower have the crown only while 
   writeTable({ version: 5, stewards: { [`opencode-plus:${id}`]: { manages: [CLAUDE_ID], at: Date.now(), title: 'Lead' } }, leads: {}, tickets: {} });
   const before = changes, sessionsBefore = sessionChanges;
   core.tell();
-  assert.strictEqual(panel.title, `New conversation ${CROWN}`, 'the crown after the title once Agent Tower reports the change');
+  assert.strictEqual(iconOf(panel), 'stewardStopped', "the supervisor's icon once Agent Tower reports the change");
+  assert.strictEqual(panel.title, 'New conversation', 'and no mark after the title');
   assert.deepStrictEqual(api.test.supervisors(), [id]);
   assert.strictEqual((await mine()).steward, true, 'listed with steward true');
   assert.strictEqual((await mine()).title, 'New conversation');
@@ -114,17 +117,18 @@ test('a supervisor\'s tab and its rows in Agent Tower have the crown only while 
   // Taken off the table: nothing ticked and both switches off.
   writeTable({ version: 5, stewards: { [`opencode-plus:${id}`]: { manages: [], at: Date.now() } }, leads: {}, tickets: {} });
   core.tell();
-  assert.strictEqual(panel.title, named, 'no crown once the table no longer names it');
+  assert.strictEqual(iconOf(panel), 'stopped', 'the plain icon once the table no longer names it');
+  assert.strictEqual(panel.title, named);
   assert.ok(!('steward' in await mine()));
   assert.deepStrictEqual(api.test.supervisors(), []);
 
   writeTable({ version: 5, stewards: { [`opencode-plus:${id}`]: { manages: [], newSince: Date.now(), at: Date.now() } }, leads: {}, tickets: {} });
-  assert.ok(await until(() => panel.title === `${named} ${CROWN}`, 8000), `New conversations on, found by the poll: ${panel.title}`);
+  assert.ok(await until(() => iconOf(panel) === 'stewardStopped', 8000), `New conversations on, found by the poll: ${iconOf(panel)}`);
 
   // A table of version 4 cannot name it.
   writeTable({ version: 4, stewards: { [`opencode-plus:${id}`]: { manages: [CLAUDE_ID], at: Date.now() } }, leads: {} });
   core.tell();
-  assert.strictEqual(panel.title, named, 'version 4: no crown');
+  assert.strictEqual(iconOf(panel), 'stopped', 'version 4: the plain icon');
 
   panel.dispose();
   extension.deactivate();

@@ -38,7 +38,7 @@ test.after(() => extension.deactivate());
 
 const SOURCE = 'codex';
 const HOURGLASS = '⏳';
-const ENVELOPE = require('../../src/shared/envelope').COLOUR;
+const ENVELOPE = require('../../../src/envelope').COLOUR;
 const STEP = require(path.join(REPO, 'test', 'vscode', 'chat', 'lib', 'cx-cxtemprename.js'));
 const REFUSAL = 'A temporary Codex conversation cannot be renamed: Codex keeps no record of it to hold the name. Keep it first.';
 const RENAME_TABS = 'agentTower.chat.renamableTabs';

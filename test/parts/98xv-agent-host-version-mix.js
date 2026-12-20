@@ -204,6 +204,22 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
      releases, and of one that takes both on. */
   const EARLY = ['package.json', 'src/agent-host/host.js', 'src/agent-host/main.js', 'src/engines/codex/index.js'];
   const LATER = [...EARLY, 'src/agent-host/carried.js', 'src/engines/codex/checkpoint.js'].sort();
+
+  /* A copy whose manifest says nothing of what its host takes on: its host takes on Antigravity's programs only where
+     the copy has the Antigravity engine, which no build from before that list had. */
+  try {
+    const d = dirs(tmp('takes-by-file'));
+    const copyOf = (build, files) => {
+      const dir = path.join(d.host, `t-${build}`);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, install.MANIFEST), JSON.stringify({ version: 't', hash: build, files }));
+    };
+    copyOf('bnoagy', LATER);
+    copyOf('bagy', [...LATER, 'src/engines/antigravity/index.js'].sort());
+    const takes = (build) => [...handoff.takesOf(d, build).programs].sort();
+    eq([takes('bnoagy'), takes('bagy')], [['claude', 'codex', 'opencode'], ['antigravity', 'claude', 'codex', 'opencode']],
+      'a copy with no Antigravity engine takes no Antigravity program on; one with it does');
+  } catch (e) { bad(`what a copy from before the manifest's list takes on: ${(e && e.stack) || e}`); }
   /* A host of build b1 whose engine acts as Codex's, with suspend(): a message HOLD begins a turn that runs until
      release() ends it, and suspend() or dispose() lets go of it. `manifest` is that of the copy of build b2, claimed;
      none, and nothing is claimed. */

@@ -6,7 +6,7 @@
 /*
  * The Supervisor panel of a window while the conversation host keeps the supervisors (src/supervisors/window.js): a
  * tick or a switch there is a request to the host, which changes the table, and the core's onDidChangeStewards fires
- * as soon as the host has answered, which the chat pages follow to draw the supervisor's crown (chat/src/host/steward.js,
+ * as soon as the host has answered, which the chat pages follow to draw the supervisor's icon (chat/src/host/steward.js,
  * supervisor-marks.js). That is as soon as for the same change in a window that keeps the supervisors itself, and not
  * at the window's next pass, three seconds apart, which also never sees a change of the switches alone. The host is a
  * stand-in behind the window's link seam that writes the table directly, as the host's own process does, so nothing

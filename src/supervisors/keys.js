@@ -35,9 +35,12 @@ const CLAUDE = 'claude-code';
    chat/src/host/agenttower-source.js); Agent Tower's docs/protocol.md, "Conversation keys and the supervisors' table", has the
    same pattern. */
 const KEY = /^([a-z0-9][a-z0-9-]{0,63}):([A-Za-z0-9][A-Za-z0-9_-]{0,199})$/;
-const OTHER_SOURCES = ['codex', ...sourceIds.OPENCODE_IDS];
+/* Antigravity's session ids are UUIDs, as Claude Code's are, so its conversations are told apart only by their key.
+   Tables older than version 5 do not hold Antigravity back as they do Codex (table.js NEW_IN_5): builds that do not know
+   it keep its keys when they write the table, so "all" in a version 5 table covers its conversations. */
+const OTHER_SOURCES = ['codex', ...sourceIds.OPENCODE_IDS, 'antigravity'];
 /* Source names for a conversation that Agent Tower lists without a label. */
-const LABELS = Object.assign({ codex: 'Codex' }, ...sourceIds.OPENCODE_IDS.map((id) => ({ [id]: 'OpenCode' })));
+const LABELS = Object.assign({ codex: 'Codex', antigravity: 'Antigravity' }, ...sourceIds.OPENCODE_IDS.map((id) => ({ [id]: 'OpenCode' })));
 
 function keyOf(sourceId, sessionId) {
   const id = String(sessionId || '');

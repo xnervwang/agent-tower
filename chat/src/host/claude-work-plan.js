@@ -68,16 +68,17 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const plan = require('../claude-workplan');
-const tokenMode = require('../shared/token-mode');
+const tokenMode = require('../../../src/token-mode');
 const claudeSettings = require('./claude-settings');
 const planOffer = require('./plan-offer');
 const hookSettings = require('../shared/hook-settings');
+const pythons = require('../claude-workplan/pythons');
 const runtime = require('../shared/python-runtime');
-const noticeTime = require('../shared/notice-time');
+const noticeTime = require('../../../src/notice-time');
 const { findProgram } = require('../../../src/engines/claude/launch');
 
 const KEYS = Object.freeze({ workPlan: 'agentTower.chat.workPlan', conversationBrief: 'agentTower.chat.conversationBrief',
-  timeZone: 'agentTower.chat.tellClaudeYourTimeZone' });
+  timeZone: 'agentTower.chat.tellClaudeYourTimeZone', resources: 'agentTower.chat.resources' });
 /* The token mode switches only Claude Code conversations have. */
 const OWN_SWITCHES = Object.freeze([KEYS.timeZone, claudeSettings.KEYS.detachedEndNotices]);
 /* Whether the chat pages draw a reply's images, and so whether the plugin tells Claude it can show one. */
@@ -201,7 +202,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     const [section, name] = [key.slice(0, key.indexOf('.')), key.slice(key.indexOf('.') + 1)];
     return vscode.workspace.getConfiguration(section).get(name, true) !== false;
   }
-  const values = () => ({ enabled: runs('workPlan'), brief: runs('conversationBrief'), tellTimeZone: runs('timeZone'),
+  const values = () => ({ enabled: runs('workPlan'), brief: runs('conversationBrief'), tellTimeZone: runs('timeZone'), resources: runs('resources'),
     replyImages: vscode.workspace.getConfiguration('agentTower.chat').get('replyImages', true) !== false,
     skillSearch: tokenMode.skillSearchValue(vscode), unloaded: tokenMode.unloadsPlugin(tokenMode.modeNow(vscode)),
     ...planOffer.offerValues(vscode) });
@@ -218,7 +219,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
   /* The reader's zone for tell-time-zone.py. */
   function writeZone(zone) {
     if (!zone || !trusted()) return false;
-    try { return hookSettings.writeClientZone(plan.planDir(config), zone); } catch (e) { log(`writing the time zone for Claude Code failed: ${e.message}`); return false; }
+    try { return hookSettings.writeClientZone(plan.planDir(config), zone, { machine: pythons.machineName() }); } catch (e) { log(`writing the time zone for Claude Code failed: ${e.message}`); return false; }
   }
 
   const said = (what, r) => {

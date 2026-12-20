@@ -97,8 +97,8 @@ test('rows() takes a run\'s subagent calls from subCalls(key) each time it draws
 });
 
 test('only a Claude Code page gives the line its runs\' subagent calls', () => {
-  assert.match(PAGE, /subCalls: AGENT === 'Claude Code' \? \(key\) => focusSubOf\(key\) : null,/);
-  assert.match(PAGE, /function focusSubOf\(key\) \{\n\s*const line = focusLinesNow\.get\(key\);\n\s*return line \? P\.focusSubCalls\(line\.rows\.map/);
+  assert.match(PAGE, /subCalls: \(key\) => focusSubOf\(key\),/);
+  assert.match(PAGE, /function focusSubOf\(key\) \{\n\s*const line = AGENT === 'Claude Code' \? focusLinesNow\.get\(key\) : null;\n\s*return line \? P\.focusSubCalls\(line\.rows\.map/);
   assert.match(PAGE, /const lines = !out \? new Map\(\) : FF \? FF\.lines\(items, out, \{[^}]*\}\) : P\.focusLines\(items, out\);\n\s*focusLinesNow = lines;/);
 });
 

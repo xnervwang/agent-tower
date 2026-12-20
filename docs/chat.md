@@ -55,16 +55,17 @@ Turn on `agentTower.chat.openSessionsInActiveGroup` to open conversations in you
 
 ### A chat tab's icon
 
-Agent Tower's Marketplace icon has an orange block on top, a green block at the bottom left and a blue block at the bottom right. A chat tab uses the same three blocks, all in the colour of its agent's block: orange for Claude Code, green for Codex or blue for OpenCode. Each block has a thin edge, dark grey in a light theme and light grey in a dark theme. The tab icon looks the same whether or not you have the official Claude Code and Codex extensions installed.
+A chat tab's icon is a white letter on a rounded square: **C** for Claude Code, **X** for Codex or **O** for OpenCode, on orange, green or blue, the colours of the three blocks on Agent Tower's Marketplace icon. The icon looks the same whether or not you have the official Claude Code and Codex extensions installed. The rows of the **Conversations** sidebar show the same icons.
 
-For all three agents, the top right of the icon shows the conversation's status. The blocks are cut away around the dot so you can see it at tab size.
+The square is filled while the conversation is started: open in a tab or another window, or still run in the background. A conversation that is not started shows only an outline with the letter in the agent's colour, in the **Conversations** sidebar and on a tab VS Code restored and has not shown yet. In a light theme, Codex's green outline is a little thicker so that it stays visible. The **New** bar shows the outlined icon.
 
-- Green dot: A turn is running.
-- Green ring: Only background work started by the conversation is running.
+For all three agents, a dot on the top right corner of the square shows the conversation's status. The dot sits in a black ring over the square's corner, and the square and the letter stay where they are.
+
+- Green dot: A turn is running, or only background work started by the conversation is running. The tooltip of the conversation's row in the **Conversations** sidebar says which.
 - Red dot: The conversation is waiting for you, for example to grant permission or answer a question. When no turn is running, the dot is also red if the conversation's work plan contains a question asked after your last message.
-- No dot: The conversation has stopped.
+- No dot: None of these.
 
-An unread reply leaves the icon unchanged. An envelope appears after the tab's title.
+A [supervisor](supervisor.md)'s tab has a gold letter with a black edge, and a gold frame around the square, with the same dots. An unread reply leaves the icon unchanged. An envelope appears after the tab's title.
 
 ### While a conversation opens
 
@@ -169,7 +170,7 @@ Use these commands from the message box. If OpenCode has a command with the same
 | `/rewind` | In Claude Code and OpenCode, opens **Rewind to before…**: your messages, newest first, each with how long ago you sent it. Choose one with the arrow keys and Enter, or click it, to rewind to before it. In OpenCode, that does what **Rewind to here** on the message does. Pressing Esc twice in the empty message box while no turn runs opens the list too. In OpenCode, the list is also **Rewind** under **Session** in the `/` menu, and `/undo` and `/checkpoint` find it there |
 | `/mention` | In Claude Code and OpenCode, starts an `@` at the beginning of the message box to add a file from the project |
 | `/effort` | In OpenCode, opens the model list at its effort levels; the level you pick applies from the next turn. In Claude Code, see [Model and effort](claude.md#model-and-effort) |
-| `/help` | In OpenCode, opens the `/` menu with the page's commands and OpenCode's own. In Claude Code, opens its Slash commands dialog |
+| `/help` | In Claude Code and OpenCode, opens the Slash commands dialog, which in OpenCode lists the page's commands and OpenCode's own, without skills |
 | `/focus`, `/focus on`, `/focus off` | In Claude Code and OpenCode, switches [Focus view](#tool-calls-and-thinking) in this conversation, or sets it, even when `agentTower.chat.focusViewButton` hides its button |
 
 Type `@` to list files and folders. Select a folder or drop it on the page to insert `@<folder>/`. The list omits files that Git ignores while `agentTower.chat.respectGitIgnore` is on.
@@ -378,7 +379,7 @@ To find words in the conversation, press Ctrl+F (Cmd+F on macOS) in the chat tab
 
 #### Tool calls and thinking
 
-In **Focus view**, a single line takes the place of each run of hidden tool calls and uses the same wording as the Claude Code panel. It describes the running call, such as `Running a command…`, and shows `Thinking…` while the model thinks between calls. Afterward, it shows what the calls did, such as `Read 2 files, ran a command`, and how many failed. Every reply stays in view, so a turn that writes between its calls has a line for each run. Click a line to show that run's rows.
+In **Focus view**, you see your messages, replies and requests that need your input. On a Claude Code or OpenCode page, tool calls and thinking between visible rows fold into one line. A Claude Code page keeps the model's narration visible, as in the Claude Code panel. The steps before and after the narration fold into separate lines. While the turn runs, you see the panel's wording for the current step (`Running a command…` or `Thinking…`) followed by the call count: `Thinking… 2 tool calls`. The count (`9 tool calls`) gives way to a summary when you get a reply: `Read 2 files, ran a command · 1 failed`. A line with only thinking in it reads `Thought for 12s`. Above the folded line's text, you see one line with the time, delay, context share and model for those steps. On a Codex page, each run of hidden tool calls folds into one line. Every reply stays visible, so words between calls separate the runs. Click a line to see its steps, including thinking. To fold the steps, click the line again or select **Collapse** under the steps.
 
 On a Codex page, **Focus view** keeps each message Codex writes between tool calls visible and folds the steps on either side into separate lines, as in the Codex panel. Thinking rows among tool calls fold into the line. A thinking row with no tool call nearby stays hidden.
 
@@ -515,6 +516,7 @@ These settings apply to the chat pages of all three agents; for settings specifi
 | `agentTower.chat.contextUsageThreshold` | `0` | Shows the context meter once more than this percentage of the context window is in use; `0` shows it from the first reply |
 | `agentTower.chat.escapeStops` | `true` | Esc stops the agent while it works; with the setting off, only the Stop button does. Esc still closes menus and declines a waiting request or question |
 | `agentTower.chat.respectGitIgnore` | `true` | Leaves the files git ignores out of the `@` list. Files git tracks are listed either way |
+| `agentTower.chat.replyStreaming` | `paragraphs` | How a reply that is still being written shows. With `paragraphs`, as in the Claude Code panel, the first paragraph shows as it comes, each after it once the blank line after it comes, and a list a few items at a time. With `lines`, a line shows once it ends, or after a second if it is still being written. With either, the rest shows as soon as the reply stops. With `asItArrives`, each piece of the reply shows as it comes. A change applies to a reply being written from its next piece on |
 | `agentTower.chat.showFixActions` | `true` | Shows **Fix with Agent Tower** among the quick fixes on an error or a warning, and on a failed test |
 | `agentTower.chat.foldedMessageLines` | `8` | How many lines of your messages, and of those a [supervisor](supervisor.md) sends for you, show before the rest folds behind **Show more**. A folded message hides its blank lines until it is opened |
 | `agentTower.chat.pinPrompt` | `true` | Keeps your message pinned at the top while you scroll through its reply. In Claude Code and OpenCode, a reply or tool call you jump to, such as a bookmarked reply, appears below the pinned message. As in Claude Code, the message stays unpinned if there isn't room to show it and much of its reply. This can happen in a short window or above a tall message box |

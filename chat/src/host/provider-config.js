@@ -19,7 +19,7 @@
  * (src/host/models.js visibleModels).
  */
 const brand = require('../brand');
-const noticeTime = require('../shared/notice-time');
+const noticeTime = require('../../../src/notice-time');
 
 const SECRET_KEY = `${brand.prefix}.bedrock.apiKey`;
 const OPENCODE_PROVIDER = 'opencode';

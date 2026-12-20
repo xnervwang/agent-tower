@@ -15,7 +15,7 @@
  *                                    (item/fileChange/requestApproval), permissions (item/permissions/requestApproval)
  *                                    or mcp (Codex's elicitation to approve an MCP tool's call). Allowed, the call runs
  *                                    and the turn ends. If the denial lets the turn go on, the turn waits for the model
- *                                    until a turn/steer comes or HOLD_MS has passed, and then replies.
+ *                                    until a turn/steer or turn/interrupt comes: nothing else ends it.
  *   turn/start "deny <kind> quick"   the same, except that the turn ends as the denial comes, as when the model's reply
  *                                    comes before the words do
  *   turn/start "deny <kind> late"    the same, except that when a turn/steer comes the turn ends first and the steer
@@ -25,15 +25,15 @@
  *   turn/interrupt                   of a turn above that waits: ends it as interrupted
  *   turn/start with other text, in a thread where one of those turns ran: the text as a userMessage item, the reply
  *                                    "Got: <text>" and the turn's end
+ * The stand-in takes a line read with an answer only once the turn that asked has gone on from it, so a turn/steer or
+ * turn/interrupt sent right after the denial finds the turn waiting.
  * With FAKE_CODEX_WIRE set, the stand-in appends each line it reads to that file as soon as it reads it:
  * { method } for a request or notification, { answer: <id> } for the answer to one of its own requests, with its
- * `result`. (FAKE_CODEX_LOG has the requests only, and logs them as they are handled, which for a line read in the same
- * chunk as an answer is before the answer's turn goes on.)
+ * `result`. (FAKE_CODEX_LOG has the requests only, and logs them as they are handled.)
  */
 const fs = require('fs');
 const { StringDecoder } = require('string_decoder');
 
-const HOLD_MS = 30000;
 const textOf = (params) => ((params.input || []).find((c) => c.type === 'text') || {}).text || '';
 const ASK = /^deny (command|file|permissions|mcp)(?: (quick|late))?$/;
 
@@ -56,9 +56,9 @@ if (wire) {
   });
 }
 
-/* Turns waiting for the model after a denial. done(words) ends the turn with a reply quoting the words; end(status)
-   ends it without them. */
-const waiting = new Map();
+/* The turns above, by id, from their turn/start to their end: { threadId, kind, late, waits, finish }. `waits` once the
+   denial has let the turn go on. finish(status, said) ends the turn, after the reply `said` when there is one. */
+const turns = new Map();
 /* The threads one of these turns ran in. */
 const ours = new Set();
 
@@ -77,9 +77,16 @@ function denial(kind, r) {
 }
 
 async function run(threadId, turnId, kind, how, fake) {
+  const t = turns.get(turnId);
   const n = (method, params) => fake.send({ method, params: { threadId, turnId, ...params } });
   const end = (status) => n('turn/completed', { turn: { id: turnId, items: [], status, error: null } });
-  const reply = (t) => n('item/completed', { item: { type: 'agentMessage', id: `m-${turnId}`, text: t }, completedAtMs: Date.now() });
+  const reply = (said) => n('item/completed', { item: { type: 'agentMessage', id: `m-${turnId}`, text: said }, completedAtMs: Date.now() });
+  t.finish = (status, said) => {
+    if (turns.get(turnId) !== t) return;
+    turns.delete(turnId);
+    if (said) reply(said);
+    end(status);
+  };
   n('turn/started', { turn: { id: turnId, items: [], status: 'inProgress', error: null } });
   const base = { threadId, turnId, startedAtMs: Date.now() };
   let r;
@@ -104,14 +111,10 @@ async function run(threadId, turnId, kind, how, fake) {
     n('item/completed', { item: { ...call, status: r && r.action === 'accept' ? 'completed' : 'failed', result: { content: [] } } });
   }
   const d = denial(kind, r);
-  if (!d.denied) { reply(`The ${kind} went ahead.`); end('completed'); return; }
-  if (d.stops) { end('interrupted'); return; }
-  if (how === 'quick') { reply(`The ${kind} was denied.`); end('completed'); return; }
-  await new Promise((resolve) => {
-    const stop = (status, said) => { clearTimeout(timer); waiting.delete(turnId); if (said) reply(said); end(status); resolve(); };
-    const timer = setTimeout(() => stop('completed', `The ${kind} was denied.`), HOLD_MS);
-    waiting.set(turnId, { threadId, late: how === 'late', done: (words) => stop('completed', `Instead: ${words}`), end: (status) => stop(status, status === 'completed' ? `The ${kind} was denied.` : '') });
-  });
+  if (!d.denied) { t.finish('completed', `The ${kind} went ahead.`); return; }
+  if (d.stops) { t.finish('interrupted'); return; }
+  if (how === 'quick') { t.finish('completed', `The ${kind} was denied.`); return; }
+  t.waits = true;
 }
 
 function handle(method, params, fake) {
@@ -123,6 +126,7 @@ function handle(method, params, fake) {
     fake.reply({ turn: { id: turnId, items: [], status: 'inProgress', error: null } });
     if (m) {
       ours.add(params.threadId);
+      turns.set(turnId, { threadId: params.threadId, kind: m[1], late: m[2] === 'late', waits: false, finish: null });
       setImmediate(() => run(params.threadId, turnId, m[1], m[2] || '', fake));
     } else {
       setImmediate(() => {
@@ -136,27 +140,27 @@ function handle(method, params, fake) {
     return true;
   }
   if (method === 'turn/steer') {
-    const w = waiting.get(params.expectedTurnId);
-    if (!w) {
+    const t = turns.get(params.expectedTurnId);
+    if (!t || !t.waits) {
       if (!ours.has(params.threadId)) return false;
       fake.fail('no active turn to steer');
       return true;
     }
-    if (w.late) {
-      w.end('completed');
+    if (t.late) {
+      t.finish('completed', `The ${t.kind} was denied.`);
       fake.fail('no active turn to steer');
       return true;
     }
     const words = textOf(params);
     fake.reply({ turnId: params.expectedTurnId });
-    fake.send({ method: 'item/completed', params: { threadId: w.threadId, turnId: params.expectedTurnId,
+    fake.send({ method: 'item/completed', params: { threadId: t.threadId, turnId: params.expectedTurnId,
       item: { type: 'userMessage', id: `u-${params.expectedTurnId}`, clientId: params.clientUserMessageId || null, content: [{ type: 'text', text: words, text_elements: [] }] }, completedAtMs: Date.now() } });
-    setImmediate(() => w.done(words));
+    setImmediate(() => t.finish('completed', `Instead: ${words}`));
     return true;
   }
-  if (method === 'turn/interrupt' && waiting.has(params.turnId)) {
+  if (method === 'turn/interrupt' && turns.has(params.turnId) && turns.get(params.turnId).waits) {
     fake.reply({});
-    waiting.get(params.turnId).end('interrupted');
+    turns.get(params.turnId).finish('interrupted');
     return true;
   }
   return false;

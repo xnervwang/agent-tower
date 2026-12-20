@@ -9,10 +9,10 @@
  * a conversation passes to its supervisor, and a message another conversation sent through Agent Tower. Such a message
  * leaves lastUserAt alone, and a turn it starts ends with lastTurnByUser false unless the user also wrote during it.
  *
- * A supervisor's message for the user, which starts with the line src/shared/supervisor-line.js reads, counts as the
+ * A supervisor's message for the user, which starts with the line ../src/supervisor-line.js reads, counts as the
  * user's.
  */
-const { isMessage } = require('./shared/message-line');
+const { isMessage } = require('../../src/message-line');
 
 /* How a notice or a hand-off begins; earlier builds wrote "Steward notice from ", and Codex Plus, which Agent Tower
    replaces, wrote its own notices into Codex conversations as "Codex Plus notice, not a message from the user:". */

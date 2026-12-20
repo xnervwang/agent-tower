@@ -183,10 +183,10 @@ test('the seven tools are registered only while a session seen here supervises, 
   assert.equal(fs.existsSync(env.relay), false, 'a session that does not supervise writes no request');
   env.config({ enabled: false });
   await turn(f, SUP);
-  assert.deepEqual(f.live().map((x) => x.name), ['set_title', ...SEVEN], 'plans off: the plan tools go, the supervisor tools stay');
+  assert.deepEqual(f.live().map((x) => x.name), ['set_title', 'resources', ...SEVEN], 'plans off: the plan tools go, the supervisor tools stay');
   env.table({});
   await turn(f, SUP);
-  assert.deepEqual(f.live().map((x) => x.name), ['set_title'], 'no longer a supervisor');
+  assert.deepEqual(f.live().map((x) => x.name), ['set_title', 'resources'], 'no longer a supervisor');
 });
 
 test('supervise_list and supervise_peek run the shared Python, and supervise_list does not change what the next turn\'s list is compared with', { skip: NO_PYTHON }, async (t) => {

@@ -91,3 +91,15 @@ test("the sign-in's terminal closing is heard, for the account to be read again"
   for (const fn of closers.slice()) fn(made[0]);
   assert.deepEqual([heard, closers.length], [['claude'], 0], 'heard once, and no longer listened for');
 });
+
+test("Antigravity signs in as the other agents do, with agy acp --login on its channel, and is named when it is missing", async () => {
+  const AGY = { id: 'antigravity', label: 'Antigravity', loginArgs: ['acp', '--login'], program: async () => '/bin/agy', channels: () => [{ name: 'Antigravity', program: '', args: [], env: {} }] };
+  let s = setup([CLAUDE, AGY]);
+  s.control.state.pickAnswer = (list) => list.find((x) => x.label === 'Antigravity');
+  assert.equal(await s.signIn(), true);
+  assert.deepEqual(s.control.state.picks[0].list.map((x) => x.label), ['Claude Code', 'Antigravity'], 'it is among the agents to pick');
+  assert.deepEqual(s.terminals.map((t) => [t.name, t.shellPath, t.shellArgs]), [['Antigravity: Sign In (Antigravity)', '/bin/agy', ['acp', '--login']]]);
+  s = setup([CLAUDE]);
+  assert.equal(await s.signIn('antigravity'), false);
+  assert.deepEqual(s.control.state.said.map((x) => x.message), ['Antigravity is not available here.']);
+});

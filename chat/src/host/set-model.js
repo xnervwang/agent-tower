@@ -26,7 +26,7 @@
  * No editor API here.
  */
 const { engineOfModel } = require('../../../src/engines/index');
-const { withoutMarks } = require('../shared/title-marks');
+const { withoutMarks } = require('../../../src/title-marks');
 const brand = require('../brand');
 
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
@@ -95,7 +95,7 @@ const listing = (models, agent = 'OpenCode', engine = 'opencode') => {
   }
   return shown.length ? `it can switch to: ${shown.join(', ')}${models.length > shown.length ? `, and ${models.length - shown.length} more` : ''}` : `${agent} lists no models yet`;
 };
-const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
+const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' });
 /* Why a conversation of `engine` cannot take `model`, `list` being the models it can switch to. A Codex
    conversation's reason has its own wording. */
 const notOffered = (engine, model, list) => {
@@ -108,7 +108,7 @@ const notOffered = (engine, model, list) => {
  * deps:
  *   manager            src/host/session-manager.js: get(id) gives { conversation, title, state } for one open here
  *   models()           Promise of the models the picker shows (ModelInfo[]), of every agent
- *   engineOf(id)       optional: 'opencode', 'claude' or 'codex', the conversation's agent, whose models alone it can
+ *   engineOf(id)       optional: 'opencode', 'claude', 'codex' or 'antigravity', the conversation's agent, whose models alone it can
  *                      take; without it, OpenCode
  *   files              src/host/model-file.js
  *   keep(id, { model, effort })  Promise<boolean>: the backend's keepSupervisorChoice
@@ -155,7 +155,8 @@ function createSetModel(deps) {
     const a = args && typeof args === 'object' ? args : {};
     const model = typeof a.model === 'string' ? a.model : '';
     const effort = typeof a.effort === 'string' ? a.effort : '';
-    /* The supervisor's title without the marks a list puts on it (the crown), as Codex's own extension names it. */
+    /* The supervisor's title without any mark in it, such as the crown an earlier build put after it, as Codex's own
+       extension names it. */
     const by = { key: text(a.by && a.by.key), title: text(withoutMarks(String((a.by && a.by.title) || '')).trim()) };
     const none = { model: '', effort: '', label: '' };
     const engine = (() => { try { return (deps.engineOf && deps.engineOf(sessionId)) || 'opencode'; } catch (_) { return 'opencode'; } })();

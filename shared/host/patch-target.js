@@ -18,9 +18,24 @@
  *
  * Callers keep their marks and backup suffix the same from one version to the next, so that every version of the
  * extension recognises a patch another version wrote.
+ *
+ * Windows of two versions of the extension can be open at once, and each applies its own patch. A target that gives its
+ * `version` and `versionOf` patches an outdated file again only when the patch there is of an older version, or of one
+ * it cannot read: a newer version's patch, or another patch of its own version, is left in place, so the two windows do
+ * not take turns rewriting the agent's file. Without them any other version's patch is replaced. A version whose
+ * target gives neither replaces a newer patch whenever it applies, so a caller that applies again on a timer has to
+ * stop once its patch was replaced that way twice, or the two take turns.
  */
 const fs = require('fs');
 const { writeAtomic, moveBack } = require('./files');
+
+/* -1, 0 or 1 as version `a` is lower than, the same as or higher than `b`, by their dotted numbers. */
+function compareVersions(a, b) {
+  const p = (v) => String(v || '').split(/[-+]/)[0].split('.').map((x) => Number.parseInt(x, 10) || 0);
+  const x = p(a), y = p(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; }
+  return 0;
+}
 
 /**
  * spec:
@@ -37,7 +52,11 @@ const { writeAtomic, moveBack } = require('./files');
  *                             status() then says 'patched' once ready() passes, without reading the whole file
  *   beforeWrite(dir)          runs after the backup is written and before the patched file
  *   beforeRestore(dir), afterRestore(dir, result)
- *   say                       the messages, each with a default: missing, noBackup, markedBackup, badBackup
+ *   version                   optional: this version, or a function returning it, compared by its dotted numbers
+ *   versionOf(text)           optional, with `version`: the version whose patch the file's text `text` carries, '' when
+ *                             it cannot be read
+ *   say                       the messages, each with a default: missing, noBackup, markedBackup, badBackup, newer,
+ *                             sameVersion
  */
 function patchTarget(spec) {
   const mark = typeof spec.mark === 'function' ? spec.mark : () => spec.mark;
@@ -47,8 +66,11 @@ function patchTarget(spec) {
     noBackup: 'an older patch is present but its backup is missing',
     markedBackup: 'an older patch is present and its backup carries one too',
     badBackup: 'backup is unusable; not restored',
+    newer: (v) => `the patch of a newer version (${v}) is in place; left as it is`,
+    sameVersion: (v) => `another patch of version ${v} is in place; left as it is`,
     ...spec.say,
   };
+  const ownVersion = () => String((typeof spec.version === 'function' ? spec.version() : spec.version) || '');
   const at = (text, file) => (typeof text === 'function' ? text(file) : text);
   const marks = [].concat(spec.anyMark);
   const marked = (text) => marks.some((m) => text.includes(m));
@@ -63,7 +85,8 @@ function patchTarget(spec) {
     return 'clean';
   }
 
-  /** Returns { changed, current, message }; `current` means the file carries this version's patch. */
+  /** Returns { changed, current, message }; `current` means the file carries this version's patch. A patch left in
+      place because of its version adds `newer`, or `tie` for one of this version, naming that version. */
   function apply(dir) {
     const file = spec.file(dir);
     const backup = file + spec.backupSuffix;
@@ -72,6 +95,12 @@ function patchTarget(spec) {
     if (state === 'missing') return no(at(say.missing, file));
     if (state === 'patched') return { changed: false, current: true, message: 'already patched' };
     let original;
+    if (state === 'outdated' && spec.versionOf && ownVersion()) {
+      const theirs = String(spec.versionOf(fs.readFileSync(file, 'utf8')) || '');
+      const order = theirs ? compareVersions(theirs, ownVersion()) : -1;
+      if (order > 0) return { ...no(at(say.newer, theirs)), newer: theirs };
+      if (order === 0) return { ...no(at(say.sameVersion, theirs)), tie: theirs };
+    }
     if (state === 'outdated') {
       if (!fs.existsSync(backup)) return no(say.noBackup);
       original = fs.readFileSync(backup, 'utf8');

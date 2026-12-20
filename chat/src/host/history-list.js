@@ -82,7 +82,7 @@ function createHistoryList({ core, ownId = () => '', openChat, log = () => {}, n
   const post = (p, msg) => { Promise.resolve().then(() => p.webview.postMessage(msg)).catch(() => {}); };
   const sendRows = (p) => {
     const got = snapshot();
-    const list = Object.assign({ rows: [], total: 0, archived: [], archivedTotal: 0, running: 0, waiting: 0, sources: [], logos: {}, restricted: false }, got || {},
+    const list = Object.assign({ rows: [], total: 0, archived: [], archivedTotal: 0, running: 0, waiting: 0, sources: [], logos: {}, stewards: {}, restricted: false }, got || {},
       { self: p.self() || '' });
     const json = JSON.stringify(list);
     if (json === p.posted) return;

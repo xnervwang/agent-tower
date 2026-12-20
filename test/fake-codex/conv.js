@@ -30,6 +30,11 @@
  *                                 sends thread/queue/changed
  *   review/start                  inline only (detached is refused as Codex 0.177 refuses it): a turn with an
  *                                 enteredReviewMode and an exitedReviewMode item
+ *   fake/started                  answered at once; see FAKE_CONV_STARTED_AFTER
+ *
+ * With FAKE_CONV_STARTED_AFTER naming a method, the first turn this process starts holds back its turn/started and
+ * what follows it until a request of that method comes, and sends them just before answering that request: the
+ * client then has read turn/start's answer, and sent that request, before it reads that the turn has begun.
  */
 const fs = require('fs');
 
@@ -41,6 +46,9 @@ const of = (s, id) => (s[id] = s[id] || { turns: [], queue: [], model: 'gpt-test
 const running = new Map();
 const paused = new Set();
 let seq = 0;
+/* FAKE_CONV_STARTED_AFTER: the method whose request lets the first turn's start out, and what that turn holds back. */
+let startAfter = process.env.FAKE_CONV_STARTED_AFTER || '';
+const heldStart = [];
 /* Thread ids of this process's own, so that a thread one stand-in started is not numbered again by the next. */
 const threadId = () => `01a2${(process.pid % 0x10000).toString(16).padStart(4, '0')}-0000-7000-8000-${String(++seq).padStart(12, '0')}`;
 const now = () => Math.floor(Date.now() / 1000);
@@ -66,11 +74,14 @@ function runTurn(fake, threadId, turnId, input, clientId, { model, hold = false,
   write(s);
   running.set(threadId, { id: turnId, hold });
   const n = (m, p) => fake.send({ method: m, params: { threadId, turnId, ...p } });
-  n('turn/started', { turn: { id: turnId, items: [], status: 'inProgress', error: null } });
-  n('item/started', { item: user, startedAtMs: Date.now() });
-  n('item/completed', { item: user, completedAtMs: Date.now() });
-  if (reroute) n('model/rerouted', { fromModel: model || kept.model, toModel: 'gpt-safer', reason: 'highRiskCyberActivity' });
-  if (!hold) setImmediate(() => completeTurn(fake, threadId, 'completed'));
+  const go = () => {
+    n('turn/started', { turn: { id: turnId, items: [], status: 'inProgress', error: null } });
+    n('item/started', { item: user, startedAtMs: Date.now() });
+    n('item/completed', { item: user, completedAtMs: Date.now() });
+    if (reroute) n('model/rerouted', { fromModel: model || kept.model, toModel: 'gpt-safer', reason: 'highRiskCyberActivity' });
+    if (!hold) setImmediate(() => completeTurn(fake, threadId, 'completed'));
+  };
+  if (startAfter) { startAfter = ''; heldStart.push(go); } else go();
 }
 
 function completeTurn(fake, threadId, status) {
@@ -109,7 +120,12 @@ function nextQueued(fake, threadId, wanted = '') {
 
 function handle(method, params, fake) {
   const id = String((params && params.threadId) || '');
+  if (heldStart.length && method === process.env.FAKE_CONV_STARTED_AFTER) for (const go of heldStart.splice(0)) go();
   switch (method) {
+    case 'fake/started': {
+      fake.reply({});
+      return true;
+    }
     case 'fake/release': {
       for (const [threadId, r] of running) if (r.hold) completeTurn(fake, threadId, 'completed');
       fake.reply({});

@@ -1,6 +1,6 @@
 {
   "id": "opencode-page-commands",
-  "what": "An OpenCode page's own slash commands, as a Claude Code page has them, none taking the place of an OpenCode command of its name: Bookmarks under Session opens the list of your messages; Mention file from this project under Context puts an @ at the start of the box and opens the project's files; /effort opens the model menu at its effort levels, and a level picked there becomes the conversation's effort; /help opens the / menu with the page's commands and OpenCode's own (held by chat/test/ui/opencode-page-commands.test.js)",
+  "what": "An OpenCode page's own slash commands, as a Claude Code page has them, none taking the place of an OpenCode command of its name: Bookmarks under Session opens the list of your messages; Mention file from this project under Context puts an @ at the start of the box and opens the project's files; /effort opens the model menu at its effort levels, and a level picked there becomes the conversation's effort; /help opens the Slash commands dialog a Claude Code page's /help opens, with the page's commands and OpenCode's own and no skills (held by chat/test/ui/opencode-page-commands.test.js and chat/test/ui/opencode-help-dialog.test.js)",
   "steps": [
     "opencode-page-commands"
   ],

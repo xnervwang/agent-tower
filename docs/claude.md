@@ -442,7 +442,7 @@ With the setting off, when you close or reload the window, a turn waiting for yo
 
 ## Focus view
 
-Focus view keeps your messages, every reply and the notices sent into the conversation visible. It folds each run of tool calls into one line. If the model writes between calls, a new run starts after its words. Requests that need your input stay visible. You get the same Focus view on every agent's chat page.
+**Focus view** keeps your messages, every reply and the notices sent into the conversation visible. It folds the steps between two visible rows, the tool calls and the thinking alike, into one line. If the model writes to you between steps, its narration stays visible as in the Claude Code panel. The steps that follow start a new folded line. Requests that need your input stay visible. You get the same Focus view on every agent's chat page.
 
 Your Focus view choice for each conversation survives a window reload and applies in any tab or in the sidebar. `agentTower.chat.focusView` sets the default for new conversations and is off by default. If you've already set Focus view for a conversation, it keeps your choice. To toggle Focus view in the conversation in front, click **Focus** under the message box, press Ctrl+Alt+F in a chat tab or the Agent Tower Chat view, choose **Toggle Focus View** in the Command Palette, or type `/focus`. Use `/focus on` or `/focus off` to set it explicitly. You can hide the button with `agentTower.chat.focusViewButton`; the other three still work.
 
@@ -450,7 +450,7 @@ In Focus view, you still see the output of commands you type, such as the figure
 
 #### The folded line
 
-The folded line uses the same wording as Claude Code's panel. It describes the running call (for example, `Running a command…`) and shows `Thinking…` between calls. Afterward, you see a summary such as `Read 2 files, ran a command`, along with the number of calls that failed. Both the total call count and the failed call count include calls made by subagents that the run started. If a command still runs in the background, the line says `Started a command`. Click a line to see that run's rows.
+The folded line uses the same wording as Claude Code's panel. It describes the running call (for example, `Running a command…`) and shows `Thinking…` between calls. In `Thinking… 2 tool calls`, the count after `Thinking…` tells you how many calls the run has made so far. Until the next reply comes, it counts the calls, such as `9 tool calls`. Afterward, you see a summary such as `Read 2 files, ran a command`, along with the number of calls that failed. A line with only thinking in it reads `Thought for 12s`. If the steps include neither calls nor thinking, you see a line such as `2 hidden steps` only if you can open at least one of them, for example a rewind of the code. You see the time, delay, context share and model once, on a separate line above the folded line's text. Both the total call count and the failed call count include calls made by subagents that the run started. If a command still runs in the background, the line says `Started a command`. Click a line to see that run's rows, including thinking; click it again or select **Collapse** under the steps to fold them again.
 
 To move a running command to the background, click **Run in background** under the folded line. See [Background work](#background-work).
 
