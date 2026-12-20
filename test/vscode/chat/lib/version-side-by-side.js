@@ -55,14 +55,19 @@ const AFTER_MS = 3 * 60000;
 
 /*
  * The files written on a period of their own, by the path under the watched folders (forward slashes) and how often:
- * one write each `everyMs`, and `extra` more. A window's entry is rewritten each minute, the focus beat each 20 s; a
- * host's state and log, the runners' output and the Python byte code the plugins' scripts leave are not counted.
+ * one write each `everyMs`, and `extra` more. A window's entry in the session list is rewritten every 30 s
+ * (src/session-list.js SHOWN_EVERY_MS); the entries the chat pages keep on every 30-second tick while a page reports in,
+ * since their pageAt is rounded to 30 s (chat/index.js PAGE_AT_STEP_MS), and the supervisors' every minute; the focus
+ * beat every 20 s; and the reading of /proc the windows share every 10 s while a Codex conversation is open
+ * (src/engines/codex/background.js LEFT_EVERY_MS). A host's state and log, the runners' output and the Python byte code
+ * the plugins' scripts leave are not counted.
  */
 const HEARTBEATS = [
   { what: 'the hosts\' run folder: state, logs, sockets, runners', re: /(^|\/)\.agent-tower\/run\//, everyMs: 0 },
-  { what: 'a window\'s entry in the session list', re: /(^|\/)session-list\/windows\/[^/]+\.json$/, everyMs: 60000, extra: 2 },
-  { what: 'the windows\' entries the chat pages keep', re: /(^|\/)windows\/[^/]+\.json$/, everyMs: 60000, extra: 2 },
+  { what: 'a window\'s entry in the session list', re: /(^|\/)session-list\/windows\/[^/]+\.json$/, everyMs: 30000, extra: 2 },
+  { what: 'the windows\' entries the chat pages and the supervisors keep', re: /(^|\/)windows\/[^/]+\.json$/, everyMs: 30000, extra: 2 },
   { what: 'the focus beat', re: /(^|\/)attention\//, everyMs: 20000, extra: 2 },
+  { what: 'the reading of /proc the windows share', re: /(^|\/)\.agent-tower\/engines\/codex\/left-running\/[^/]+\/reading\.json$/, everyMs: 10000, extra: 2 },
   { what: 'Python byte code', re: /(^|\/)__pycache__\//, everyMs: 0 },
   { what: 'locks', re: /(^|\/)locks\//, everyMs: 0 },
 ];
