@@ -8,8 +8,8 @@
  * look draws a message another conversation or a subagent sent: small grey words in the middle of the log, like its
  * notices' lines, "Message from <name>: <its first words>" and a chevron; a click shows the whole message under the
  * line. A scheduled wake-up's prompt folds this way ("Scheduled wake-up", with what fired it in the line's hover)
- * except on a Claude Code page, and a scheduled task's message as well ("Scheduled task", the item's `scheduled` naming
- * the task in the hover), and so do a message from another conversation, one a subagent of this conversation
+ * except on a Claude Code page, and a scheduled task's message as well (`Scheduled task "<its name>"`, the item's
+ * `scheduled`, which its hover names as what sent it), and so do a message from another conversation, one a subagent of this conversation
  * sent, and the report a subagent handed back. Your messages, those a supervisor passed on for you among them, and the
  * messages Agent Tower passes on (from a group chat's members or a background session) keep their box. The page loads
  * it as window.LineMsg before chat.js; the tests require it.
@@ -25,6 +25,10 @@
  * who sent it: the first words are the message's own and show whole under it, as the Claude Code panel's row drops its
  * preview while it is open. A mark's line is no button and opens nothing, its row marked `line-mark` and its chevron
  * hidden. Returns whether the row has the line.
+ *
+ * taskLabel(name, zh) and taskTip(name, zh) are a scheduled task's words, for its line here and for the head and the
+ * badge chat.js gives its box (paintWakeup): `Scheduled task "<name>"`, or "Scheduled task" for one with no name, and
+ * that the task sent it, not the user.
  */
 (function (root, factory) {
   const api = factory();
@@ -36,6 +40,11 @@
   const FROM_PROGRAM = new Set(['peer', 'subagent-message', 'subagent-report']);
   const WAKE_TIP = Object.freeze({ en: 'Sent by the wake-up this conversation set, not by you', zh: '这条消息由这个对话设下的定时唤醒发出，不是你发的' });
   const TASK = Object.freeze({ en: 'Scheduled task', zh: '定时任务' });
+  const taskLabel = (name, zh) => {
+    const n = oneLine(name);
+    if (zh) return n ? `${TASK.zh}“${n}”` : TASK.zh;
+    return n ? `${TASK.en} "${n}"` : TASK.en;
+  };
   const taskTip = (name, zh) => {
     const n = oneLine(name);
     if (zh) return n ? `这条消息由定时任务“${n}”发出，不是你发的` : '这条消息由定时任务发出，不是你发的';
@@ -48,7 +57,7 @@
       const preview = oneLine(item.text);
       const task = typeof item.scheduled === 'string';
       const tip = task ? taskTip(item.scheduled, zh) : [oneLine(item.fired), zh ? WAKE_TIP.zh : WAKE_TIP.en].filter(Boolean).join(' · ');
-      const named = task ? (zh ? TASK.zh : TASK.en) : (zh ? WAKE.zh : WAKE.en);
+      const named = task ? taskLabel(item.scheduled, zh) : (zh ? WAKE.zh : WAKE.en);
       if (mark && !preview) return { kind: 'wake', icon: 'clock', label: zh || task ? named : oneLine(item.fired) || WAKE.en, preview: '', tip, mark: true };
       if (mark) return null;
       return { kind: 'wake', icon: 'clock', label: named, preview, tip };
@@ -138,5 +147,5 @@
     h.preview.hidden = open;
   }
 
-  return { lineOf, paint, WAKE, WAKE_TIP };
+  return { lineOf, paint, taskLabel, taskTip, WAKE, WAKE_TIP, TASK };
 }));

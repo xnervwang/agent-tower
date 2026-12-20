@@ -8970,31 +8970,36 @@
   function paintWakeup(entry, item) {
     const fired = item.wakeup && typeof item.fired === 'string' ? item.fired : '';
     const zh = P.badgeLanguage('auto', supBadge.ui) === 'zh';
-    const tip = zh ? '这条消息由这个对话设下的定时唤醒发出，不是你发的' : 'Sent by the wake-up this conversation set, not by you';
+    /* A scheduled task's message (`scheduled`, the task's name) is named and hovers as that task's (line-msg.js), a
+       wake-up's as the wake-up's. */
+    const task = item.wakeup === true && typeof item.scheduled === 'string' && !!LM;
+    const tip = task ? LM.taskTip(item.scheduled, zh) : zh ? '这条消息由这个对话设下的定时唤醒发出，不是你发的' : 'Sent by the wake-up this conversation set, not by you';
     /* On a Claude Code page the box's head says what fired the prompt, in the badges' language, and shows no badge,
-       matching the Claude Code panel; its hover says what fired the prompt and who sent it. */
+       matching the Claude Code panel; its hover says what fired the prompt and who sent it, a task's that the task did. */
     if (AGENT === 'Claude Code' && fired) {
-      paintFired(entry, zh ? '定时唤醒' : fired, `${fired} · ${tip}`);
+      paintFired(entry, task ? (zh ? LM.taskLabel(item.scheduled, true) : fired) : zh ? '定时唤醒' : fired, task ? tip : `${fired} · ${tip}`);
       const head = entry.meta.querySelector('.wake-fired');
       if (head) head.lang = zh ? 'zh-CN' : 'en';
       if (entry.wake) { entry.wake.remove(); entry.wake = null; }
       return;
     }
-    paintFired(entry, fired);
+    /* The other pages fold the message to a line, as they fold a wake-up's (paintLineMsg), and its box, opened, has no
+       head of what fired it: only Claude Code's panel heads a prompt so. */
+    paintFired(entry, '');
     if (!item.wakeup) {
       if (entry.wake) { entry.wake.remove(); entry.wake = null; }
       return;
     }
     if (!entry.wake) entry.wake = el('span', 'wake-badge');
     entry.wake.lang = zh ? 'zh-CN' : 'en';
-    put(entry.wake, zh ? '定时唤醒' : 'Scheduled wake-up');
+    put(entry.wake, task ? (zh ? LM.TASK.zh : LM.TASK.en) : zh ? '定时唤醒' : 'Scheduled wake-up');
     /* A Codex page heads the message with it, on a line of its own (codex-messages.css); other pages put it after the
        time. It looks and hovers the same on every page. The message's words are drawn again on each fill, so on a Codex
        page it goes back in front each time. */
     if (LOOK === 'codex') {
       if (entry.body.firstChild !== entry.wake) entry.body.prepend(entry.wake);
     } else if (entry.wake.parentNode !== entry.meta) entry.meta.appendChild(entry.wake);
-    entry.wake.title = zh ? '这条消息由这个对话设下的定时唤醒发出，不是你发的' : 'Sent by the wake-up this conversation set, not by you';
+    entry.wake.title = tip;
   }
   /* A message that is not your own words, a scheduled wake-up's prompt or one another conversation or a subagent sent,
      folded to one line that a click opens (media/line-msg.js), in the language of the page's badges; opened, the whole

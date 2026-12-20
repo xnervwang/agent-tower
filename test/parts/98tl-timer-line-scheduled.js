@@ -53,9 +53,9 @@ module.exports = async ({ eq, tmp, root }) => {
   eq(vm.WAKEUP_LINE.test(sent) && vm.WAKEUP_LINE.test(`${PREFIX}x`), true, 'WAKEUP_LINE is either first line');
   const LM = require(path.join(root, 'chat', 'media', 'line-msg.js'));
   const line = LM.lineOf(user);
-  eq([line.kind, line.label, line.preview, line.tip], ['wake', 'Scheduled task', 'Look at the queue.', 'Sent by the scheduled task "Morning triage", not by you'],
-    'its line in the log says a scheduled task sent it, naming the task in the hover');
-  eq([LM.lineOf(user, true).label, LM.lineOf(user, true).tip], ['定时任务', '这条消息由定时任务“Morning triage”发出，不是你发的'], 'in Chinese as well');
+  eq([line.kind, line.label, line.preview, line.tip], ['wake', 'Scheduled task "Morning triage"', 'Look at the queue.', 'Sent by the scheduled task "Morning triage", not by you'],
+    'its line in the log names the task that sent it, and its hover says the task did');
+  eq([LM.lineOf(user, true).label, LM.lineOf(user, true).tip], ['定时任务“Morning triage”', '这条消息由定时任务“Morning triage”发出，不是你发的'], 'in Chinese as well');
   eq(LM.lineOf({ kind: 'user', wakeup: true, fired: 'Loop woke up', text: 'x' }).label, 'Scheduled wake-up', 'a wake-up\'s line is as it was');
 
   /* ---------- the reply files ---------- */

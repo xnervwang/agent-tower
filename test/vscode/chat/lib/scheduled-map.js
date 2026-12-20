@@ -16,6 +16,8 @@
  *   Pause or Resume, Edit and Delete; the model's task cannot run or pause before it is approved; under them is
  *   Schedule a task for this conversation;
  * - Pause pauses the user's task (Paused, Resume in place of Pause) and Resume makes it active again;
+ * - Run now sends its prompt: the message folds to a line naming the task, as a wake-up's prompt folds on an OpenCode
+ *   page, whose hover says the task sent it; opened, it shows the prompt, and the line the model reads shows nowhere;
  * - a card over the message box shows the model's task whole, with Approve and Reject; Reject cancels it, and the card
  *   and its row in the map go;
  * - Schedule a task for this conversation closes the map and opens the form with this conversation chosen;
@@ -52,6 +54,17 @@ function read() {
       buttons: [...card.querySelectorAll('.task-ask-acts button')].map(text), beforeBox: card.nextElementSibling === document.querySelector('#dock > form') || !!card.closest('#dock'),
       edge: getComputedStyle(card.querySelector('.task-ask')).borderTopColor, mark: getComputedStyle(document.body).getPropertyValue('--at-page-mark').trim() } : null,
   };
+}
+
+/* In the page: the rows of the messages the scheduled task sent, and whether the log shows the line the model reads. */
+function timerRows() {
+  const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  const rows = [...document.querySelectorAll('#log .msg.user.line-msg[data-line="wake"]')].map((r) => {
+    const head = r.querySelector('.line-head');
+    return { label: text(r.querySelector('.line-label')), preview: text(r.querySelector('.line-preview')), tip: head ? head.title : '', open: r.classList.contains('line-open'),
+      body: text(r.querySelector('.user-box')), badge: text(r.querySelector('.wake-badge')), fired: r.classList.contains('fired') };
+  });
+  return { rows, raw: /\[Scheduled task|sent by its schedule/.test(document.getElementById('log').textContent) };
 }
 
 /* t: { check, shot, until, sleep, open, home } */
@@ -114,6 +127,21 @@ async function run(t) {
     await c.f.evaluate((k) => { const b = document.querySelector(`#background .map-item[data-key="${k}"] button[data-act="resume"]`); if (b) b.click(); }, `schedule:${MINE}`);
     const resumed = await when((r) => { const x = r.rows.find((y) => y.key === `schedule:${MINE}`); return !!x && /^next /.test(x.lines[0]) && x.buttons.some((b) => b.act === 'pause'); });
     check(!!resumed, 'scheduled-map: Resume makes it active again', resumed || await now());
+
+    // S3b. Run now: the task's message, folded to a line naming the task.
+    await c.f.evaluate((k) => { const b = document.querySelector(`#background .map-item[data-key="${k}"] button[data-act="run"]`); if (b) b.click(); }, `schedule:${MINE}`);
+    await c.f.evaluate(() => { const d = document.getElementById('background'); if (d) d.open = false; });
+    const sent = await until(async () => { const r = await c.f.evaluate(timerRows).catch(() => null); return r && r.rows.length ? r : null; }, 60000, 250);
+    const row = sent && sent.rows[0];
+    check(!!row && row.label === 'Scheduled task "Weekday check"' && /^Look at the build log\./.test(row.preview) && row.tip === 'Sent by the scheduled task "Weekday check", not by you'
+      && !sent.raw, 'scheduled-map: Run now sends the prompt, folded to a line that names the task, and the line the model reads does not show', sent || null);
+    await c.f.evaluate(() => { const h = document.querySelector('#log .msg.user.line-msg[data-line="wake"] .line-head'); if (h) h.click(); });
+    const opened = await until(async () => { const r = await c.f.evaluate(timerRows).catch(() => null); return r && r.rows[0] && r.rows[0].open ? r : null; }, 10000, 250);
+    check(!!opened && opened.rows[0].label === 'Scheduled task "Weekday check"' && /Say what broke/.test(opened.rows[0].body) && !opened.rows[0].fired && !opened.raw,
+      'scheduled-map: opened, the line still names the task, the box shows the whole prompt, with no head of what fired it', opened || null);
+    await shot('scheduled-map-02-message', { features: ['scheduled-map'], part: oc.EDITOR,
+      expect: 'An OpenCode chat tab: in the log a small grey line with a clock, the time and "Scheduled task "Weekday check"", a chevron turned down, and under it the two-line '
+        + 'prompt "Look at the build log. / Say what broke, if anything did." in a grey box, as a wake-up\'s prompt is drawn. No "[Scheduled task" line is shown.' });
 
     // S4. The card over the message box, answered with Reject.
     await c.f.evaluate(() => { const d = document.getElementById('background'); if (d) d.open = false; });
