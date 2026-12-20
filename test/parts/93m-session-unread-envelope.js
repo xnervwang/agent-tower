@@ -23,7 +23,7 @@ module.exports = async ({ eq, root }) => {
   const mail = (/mail: \[([^\]]*)\]/.exec(js) || ['', ''])[1];
   const want = ['M2.5 4h11v8h-11z', 'M2.5 4.5L8 9l5.5-4.5'];
   eq([paths(mail), paths((/const ENVELOPE = [^\n]*/.exec(read('src', 'supervisors', 'view.js')) || [''])[0]),
-    paths((/function mapEnvelope\(\) \{[\s\S]*?\n {2}\}/.exec(read('chat', 'media', 'chat.js')) || [''])[0])], [want, want, want],
+    paths((/function mapEnvelope\(\) \{[\s\S]*?\n {2}\}/.exec(require(path.join(root, 'chat', 'test', 'ui', 'page-text.js')).script()) || [''])[0])], [want, want, want],
   'the row\'s envelope is drawn with the same two strokes as the Supervisor panel\'s and the agent map\'s');
   const rule = (sel) => { const m = new RegExp(`(^|\\n)${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{([^}]*)\\}`).exec(css); return m ? m[2] : ''; };
   const env = rule('.sl-unread svg.sl-icon');
