@@ -11,8 +11,11 @@
  * A module's holdsHost() (host.js deps.modules): while one says true the host does not exit; once it says false, after
  * the module's api.holdChanged() or the host's own look every holdCheckMs, the host exits after the idle time. A module
  * whose holdsHost() says false leaves the idle exit as it was; one whose holdsHost() throws counts as not holding the
- * host, and its error is logged once. A module that gives holdsHost() and no dispose() is still asked.
+ * host, and its error is logged once. A module that gives holdsHost() and no dispose() is still asked. A module's
+ * onHoldsHost(fn) is heard as api.holdChanged() is, and the scheduled tasks' module holds the host while it has a task
+ * that runs with VS Code closed.
  */
+const fs = require('fs');
 const path = require('path');
 
 module.exports = async ({ eq, tmp, root, wait }) => {
@@ -148,5 +151,51 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       await wait(800);
       eq(t.state.exited, false, 'a module that gives holdsHost() and no dispose() still holds the host');
     } finally { await t.close(); }
+  }
+
+  /* A module that tells through onHoldsHost(fn), and none of the host's own looks in between. */
+  {
+    const d = dirs(tmp('holds-on-holds'));
+    let held = true;
+    const listeners = new Set();
+    let exited = false;
+    const host = createHost({ d, version: 't', log: () => {}, idleHostMs: 300, holdCheckMs: 600000, onExit: () => { exited = true; },
+      modules: [() => ({ holdsHost: () => held, onHoldsHost: (fn) => { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; } })] });
+    try {
+      await host.listen();
+      eq(listeners.size, 1, 'the host hears a module\'s onHoldsHost() as it starts it');
+      await wait(700);
+      eq(exited, false, 'while it holds the host, the host stays up');
+      held = false;
+      for (const fn of [...listeners]) fn(false);
+      await until(() => exited, 3000);
+      eq(exited, true, 'once it tells that it holds the host no more, the host exits after the idle time');
+      eq(listeners.size, 0, 'and stops hearing it as it closes');
+    } finally { if (!exited) await host.close(); }
+  }
+
+  /* The scheduled tasks' own module (src/agent-host/schedules.js) with a task that runs while VS Code is closed. */
+  {
+    const base = tmp('holds-schedules');
+    const d = dirs(base);
+    fs.mkdirSync(path.join(base, 'schedules'), { recursive: true, mode: 0o700 });
+    fs.writeFileSync(path.join(base, 'schedules', 'enabled.json'), JSON.stringify({ format: 1, writer: {}, enabled: true, runInBackground: true }), { mode: 0o600 });
+    const factory = H('schedules.js').create({ base, info: { build: 'b0123456789a', version: '9.9.9', installed: 1 }, log: () => {} });
+    let part = null;
+    let exited = false;
+    const host = createHost({ d, version: 't', log: () => {}, idleHostMs: 300, holdCheckMs: 600000, makeBackend: () => null, onExit: () => { exited = true; },
+      modules: [(api) => { part = factory(api); return part; }] });
+    try {
+      await host.listen();
+      const sid = '00000000-0000-4000-8000-0000000000aa';
+      const made = part.scheduler.create({ task: { name: 'Nightly', prompt: 'Go on.', target: { kind: 'conversation', key: `claude:${sid}`, engine: 'claude', sessionId: sid, cwd: base },
+        schedule: { type: 'cron', cron: '3 9 * * 1-5' }, tz: 'UTC' } });
+      eq([/^[0-9a-f]{12}$/.test(made.id || ''), part.holdsHost()], [true, true], 'a task that runs while VS Code is closed holds the host');
+      await wait(800);
+      eq(exited, false, 'and the host with no window stays up past the idle time');
+      eq(part.scheduler.remove({ id: made.id }), { deleted: true }, 'the task is removed');
+      await until(() => exited, 3000);
+      eq(exited, true, 'with nothing left to hold it, the host exits after the idle time');
+    } finally { if (!exited) await host.close(); }
   }
 };

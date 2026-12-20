@@ -167,9 +167,11 @@
  *
  * holdsHost() says whether the module has work that must run with no window, as a scheduled task that runs while VS
  * Code is closed: while any module's says true, the host does not count as idle and does not exit. A module whose
- * answer may have changed calls api.holdChanged(), and the host also asks again every holdCheckMs while only a hold
- * keeps it up, so that a hold that ends without a word still lets the host go. A holdsHost() that throws counts as
- * false, and its error is logged once until it changes.
+ * answer may have changed says so: through onHoldsHost(fn) on what it returned, which the host hears from as it starts
+ * the module, or by calling api.holdChanged(); either way the host asks the modules again in its next turn of the event
+ * loop. The host also asks again every holdCheckMs while only a hold keeps it up, so that a hold that ends without a
+ * word still lets the host go. A holdsHost() that throws counts as false, and its error is logged once until it
+ * changes.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -391,6 +393,12 @@ function createHost(deps) {
   /* Asks the modules again while only a hold keeps the host up (reviewHost()); whether that was logged. */
   let holdTimer = null;
   let holdSaid = false;
+  /* Hearing the modules' onHoldsHost(), until they are let go of. */
+  const holdSubs = [];
+  /* A module's holdsHost() may answer otherwise now: the host asks the modules again. Not from within the call: a
+     module may say so while the host is starting it. */
+  const holdChanged = () => { setImmediate(() => { if (!closing) reviewHost(); }); };
+  const unhearHolds = () => { for (const x of holdSubs.splice(0)) { try { if (x.h && typeof x.h.dispose === 'function') x.h.dispose(); } catch (_) { /* gone */ } } };
   /* The runners an earlier host left: requests that may start a program wait until they have been stopped or taken
      on (adoptLeft). */
   let leftStopped = Promise.resolve();
@@ -2157,9 +2165,7 @@ function createHost(deps) {
       windows: () => authed().length,
       /* An event of the module's own for every window, such as a change the windows show. */
       emit: (name, params) => broadcast('moduleEvent', { name: String(name || ''), params: params === undefined ? null : params }),
-      /* The module's holdsHost() may answer otherwise now: the host asks the modules again. Not from within the call:
-         a module may say so while the host is starting it. */
-      holdChanged: () => { setImmediate(() => { if (!closing) reviewHost(); }); },
+      holdChanged,
       /* How the engines were loaded: { state, at, reason?, detail?, incomplete?, folder? } (noWindow), and a load
          without a window asked now, as after one that failed (loadWithoutWindow()). */
       noWindowLoad: () => ({ ...noWindow }),
@@ -2261,7 +2267,12 @@ function createHost(deps) {
        runner and no window: that starts its wait to exit as a window leaving does. */
     if (runners && typeof runners.onGone === 'function' && !runnersOff) runnersOff = runners.onGone(() => reviewHost());
     for (const m of deps.modules || []) {
-      try { const s = m(moduleApi()); if (s && (typeof s.dispose === 'function' || typeof s.holdsHost === 'function')) moduleSubs.push(s); } catch (e) { log(`a host module did not start: ${(e && e.stack) || e}`); }
+      let s = null;
+      try { s = m(moduleApi()); } catch (e) { log(`a host module did not start: ${(e && e.stack) || e}`); continue; }
+      if (!s || (typeof s.dispose !== 'function' && typeof s.holdsHost !== 'function')) continue;
+      moduleSubs.push(s);
+      if (typeof s.onHoldsHost !== 'function') continue;
+      try { holdSubs.push({ h: s.onHoldsHost(() => holdChanged()) }); } catch (e) { log(`hearing a host module's holds: ${(e && e.message) || e}`); }
     }
     /* A host that no window configures within noWindowWaitMs, as one the launcher started at boot, loads the engines
        without one. */
@@ -2389,6 +2400,7 @@ function createHost(deps) {
       close({ handoff: true });
       return;
     }
+    unhearHolds();
     for (const sub of moduleSubs.splice(0)) { try { if (typeof sub.dispose === 'function') sub.dispose(); } catch (_) { /* gone */ } }
     listings.stop(new HostError('stopping', 'the conversation host is handing over to a newer build'));
     ownsEntry = false;
@@ -2486,6 +2498,7 @@ function createHost(deps) {
       /* The listings still waiting are refused as stopping: their windows ask the next host. */
       listings.stop(new HostError('stopping', 'the conversation host is stopping'));
       broadcast('stopping', { byUser, handoff: handingOver });
+      unhearHolds();
       for (const s of moduleSubs.splice(0)) { try { if (typeof s.dispose === 'function') s.dispose(); } catch (_) { /* gone */ } }
       /* Handing over, an engine that can suspend() leaves its programs running for the next host, unless the host of the
          build it hands over to does not take them on (handsOn()). */
