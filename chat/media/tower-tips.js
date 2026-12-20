@@ -217,7 +217,7 @@
     if (!p || !p.classList || !p.classList.contains('tower-tip')) return;
     p.textContent = p.dataset.firstLine === undefined ? '' : p.dataset.firstLine;
     p.classList.remove('tower-tip');
-    delete p.dataset.tip;
+    delete p.dataset.towerTipId;
   }
   function paint({ p, doc, info, now, mac = false, open } = {}) {
     if (!p || !doc) return false;
@@ -228,7 +228,7 @@
     p.classList.remove('empty-tip');
     draw(p, t, { doc, lang: i.lang, mac, docs: i.docs, open });
     p.classList.add('tower-tip');
-    p.dataset.tip = t.id;
+    p.dataset.towerTipId = t.id;
     return true;
   }
 

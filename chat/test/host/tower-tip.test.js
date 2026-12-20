@@ -94,7 +94,7 @@ test('affects() names the settings info() reads', () => {
 test('a chat page has the tip in its HTML and with the box\'s settings, and a message sent is recorded', () => {
   const src = read('src', 'ui', 'chat-panel.js');
   assert.match(src, /this\.towerTip = opts\.towerTip && typeof opts\.towerTip\.info === 'function' \? opts\.towerTip : null;/);
-  assert.match(src, /\$\{tipInfo \? ` data-tip="\$\{attr\(JSON\.stringify\(tipInfo\)\)\}"` : ''\}>/);
+  assert.match(src, /\$\{tipInfo \? ` data-tower-tip="\$\{attr\(JSON\.stringify\(tipInfo\)\)\}"` : ''\}>/);
   assert.match(src, /const tip = towerTipOf\(this\.towerTip\);\n    this\.post\(\{ type: 'composer', [^\n]*attachSelection: c\.attachSelection !== false, \.\.\.\(tip \? \{ tip \} : \{\}\),\n/);
   assert.match(src, /const tipInfo = towerTipOf\(this\.towerTip\);/);
   const send = src.indexOf("      case 'send': {");
@@ -111,7 +111,7 @@ test('a chat page has the tip in its HTML and with the box\'s settings, and a me
 test('the sidebar\'s home page draws the tip over its message box, with the tip\'s style and script', () => {
   const info = { on: true, lang: 'en', docs: 'https://github.com/xnervwang/agent-tower/blob/v2.0.0/docs/', skip: [], sent: true };
   const html = sidebar.emptyPage('n0nce', null, 1, undefined, null, info);
-  const attr = /<body data-look="panel" data-tip="([^"]*)">/.exec(html);
+  const attr = /<body data-look="panel" data-tower-tip="([^"]*)">/.exec(html);
   assert.ok(attr, 'the body carries the tip');
   assert.deepEqual(TT.infoOf(attr[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&')), info);
   assert.match(html, /<div class="home-space">[\s\S]*?<p id="homeTip" hidden><\/p><\/div>\s*<form id="home">/, 'right over the message box');
@@ -123,6 +123,8 @@ test('the sidebar\'s home page draws the tip over its message box, with the tip\
   assert.match(own, /tipEl\.hidden = !TT\.paint\(\{ p: tipEl, doc: document, info: \{ \.\.\.tipInfo, sent: tipInfo\.sent \|\| chatsListed \}/);
   assert.match(own, /m\.type === 'homeTip'\) \{ tipInfo = TT\.infoOf\(m\.tip\); paintTip\(\); \}/);
   assert.match(sidebar.emptyPage('n0nce', null), /<body data-look="panel"><button id="homeSettings"/, 'no tip, no attribute');
+  assert.doesNotMatch(html, /<body[^>]* data-tip=/, 'not data-tip, which the pages read as a tooltip\'s words (media/claude-page-tip.js)');
+  assert.doesNotMatch(read('src', 'ui', 'chat-panel.js'), /<body[^\n]* data-tip=/, 'nor on a chat page');
   const src = read('src', 'host', 'chat-sidebar.js');
   assert.match(src, /if \(\/\^https:\\\/\\\/github\\\.com\\\/xnervwang\\\/agent-tower\\\/\/\.test\(href\)\) Promise\.resolve\(vscode\.env\.openExternal\(vscode\.Uri\.parse\(href\)\)\)/,
     'its link opens in the browser, and only the handbook\'s');

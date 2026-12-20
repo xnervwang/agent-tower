@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The extension's side of the day's Agent Tower tip (media/tower-tips.js): what the chat pages and the chat sidebar's
- * home page are told about it, in their HTML (data-tip) and again with the message box's settings when one of the
+ * home page are told about it, in their HTML (data-tower-tip) and again with the message box's settings when one of the
  * settings below changes.
  *
  *   create({ vscode, memo, version })   { info(), noteSent(), affects(e) }

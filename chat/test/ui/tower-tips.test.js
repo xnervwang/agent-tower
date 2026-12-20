@@ -160,7 +160,8 @@ test('paint draws the day\'s tip with its key caps and its link, and gives the l
   assert.equal(TT.paint({ p, doc, info: { ...info, on: false }, now: day('find') }), false, 'the setting off');
   assert.equal(TT.paint({ p, doc, info, now: day('find'), open: (href) => opened.push(href) }), true);
   assert.ok(p.classList.contains('tower-tip'));
-  assert.equal(p.dataset.tip, 'find');
+  assert.equal(p.dataset.towerTipId, 'find');
+  assert.equal(p.dataset.tip, undefined, 'no data-tip, which is a tooltip\'s words on the page (claude-page-tip.js)');
   assert.equal(p.textContent, 'Press CtrlF in a chat tab to find words in the conversation. Learn more');
   const row = p.children[1];
   assert.equal(row.className, 'tower-tip-keys');
@@ -180,7 +181,7 @@ test('paint draws the day\'s tip with its key caps and its link, and gives the l
   assert.equal(TT.paint({ p, doc, info: { ...info, on: false }, now: day('pin') }), false);
   assert.equal(p.textContent, FIRST, 'the line it had');
   assert.ok(!p.classList.contains('tower-tip'));
-  assert.equal(p.dataset.tip, undefined);
+  assert.equal(p.dataset.towerTipId, undefined);
 });
 
 test('a tip takes the place of the Claude Code panel\'s tip, which comes back when the setting is off', () => {
@@ -207,7 +208,7 @@ test('every agent\'s page loads the tip before chat.js, which draws it on start,
   assert.ok(sheets.indexOf('tower-tips.css') > sheets.indexOf('chat-log.css'));
   const js = chatText.script();
   assert.match(js, /const TOWER = window\.TowerTips \|\| null;/);
-  assert.match(js, /let towerTip = TOWER \? TOWER\.infoOf\(document\.body\.dataset\.tip\) : null;/);
+  assert.match(js, /let towerTip = TOWER \? TOWER\.infoOf\(document\.body\.dataset\.towerTip\) : null;/);
   assert.match(js, /const sent = towerTip\.sent \|\| recentListed \|\| \(TIPS \? TIPS\.hasSent\(tipStore\) : false\);/);
   assert.match(js, /open: \(href\) => api\.postMessage\(\{ type: 'openLink', href \}\)/);
   assert.match(js, /if \(TOWER && m\.tip\) \{ const next = TOWER\.infoOf\(m\.tip\); const changed = JSON\.stringify\(next\) !== JSON\.stringify\(towerTip\); towerTip = next; if \(changed\) paintTip\(\); \}/,

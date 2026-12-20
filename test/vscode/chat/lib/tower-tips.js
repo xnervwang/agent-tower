@@ -40,7 +40,7 @@ function readLine({ sel, force, back }) {
   const TT = window.TowerTips;
   const p = document.querySelector(sel);
   if (!TT || !p) return { missing: !TT ? 'TowerTips' : sel };
-  const info = TT.infoOf(document.body.dataset.tip);
+  const info = TT.infoOf(document.body.dataset.towerTip);
   const open = () => {};
   if (force) {
     const today = TT.dayOf(new Date());
@@ -74,11 +74,13 @@ function readLine({ sel, force, back }) {
   const lineHeight = parseFloat(ps.lineHeight) || parseFloat(ps.fontSize) * 1.6;
   const inner = r.height - (parseFloat(ps.paddingTop) || 0) - (parseFloat(ps.paddingBottom) || 0);
   return {
-    agent: document.body.dataset.agent || '', on: info.on, sent: info.sent, tip: p.classList.contains('tower-tip') ? p.dataset.tip || '' : '', want: want ? want.id : '',
+    agent: document.body.dataset.agent || '', on: info.on, sent: info.sent, tip: p.classList.contains('tower-tip') ? p.dataset.towerTipId || '' : '', want: want ? want.id : '',
     text: p.textContent.replace(/\s+/g, ' ').trim(), shown: !p.hidden && r.width > 0 && r.height > 0 && ps.visibility !== 'hidden' && ps.display !== 'none',
     top: r.top, bottom: r.bottom, lines: Math.round(inner / lineHeight), colour: ps.color,
     href: a ? a.getAttribute('href') : '', link: a ? a.textContent : '', linkColour: a ? getComputedStyle(a).color : '', linkInk,
     recentTop: rr ? rr.top : null, markBottom: mr ? mr.bottom : null, formTop: fr ? fr.top : null, caps,
+    /* data-tip is a tooltip's words on these pages (chat/media/claude-page-tip.js): neither the page nor the line has one. */
+    tooltip: document.body.hasAttribute('data-tip') || p.hasAttribute('data-tip'),
   };
 }
 
@@ -147,6 +149,7 @@ async function run(t) {
     check(!!a && a.recentTop !== null && Math.abs(a.recentTop - a.bottom - 16) <= 2 && a.markBottom !== null && a.markBottom <= a.top + 1,
       'tower tips TT2: with Recent sessions listed the tip stays under the wordmark, the list 16px under it', a && { top: a.top, bottom: a.bottom, recent: a.recentTop, mark: a.markBottom });
     check(!!a && a.lines >= 1 && a.lines <= 2, 'tower tips TT2: the tip takes one or two lines', a && { lines: a.lines, text: a.text });
+    check(!!a && !a.tooltip, 'tower tips TT2: neither the page nor the tip\'s line carries data-tip, whose words the page shows as a tooltip', a && { tooltip: a.tooltip });
     await shot('tower-tips-01-claude-dark', { features: ['tower-tips'], part: EDITOR,
       expect: `A new Claude Code chat tab in Dark Modern with no messages. Under the "Claude Code" wordmark with its orange starburst, a centred grey line of one or two lines, "${a ? a.text.replace(/ Learn more$/, '') : ''}", ending in a blue "Learn more". Below it, with a clear gap, "Recent sessions" and at least one conversation row. Not: the line hidden, "What to do first?", the line overlapping the wordmark or the list, "Learn more" in grey or underlined.` });
     const keys = await claude.f.evaluate(readLine, { sel: '#welcome .welcome-words > p', force: { id: 'find' } });
@@ -221,7 +224,7 @@ async function run(t) {
       }, 20000);
       if (check(!!home, 'tower tips TT5: the sidebar shows its home page', await ext('return api.test.sidebar();').catch(() => null))) {
         const h = await lineOf(home, '#homeTip', { ms: 20000 });
-        check(!!h && h.shown && h.tip === dayTip && HANDBOOK.test(h.href) && h.formTop !== null && h.bottom <= h.formTop + 1 && h.formTop - h.bottom <= 24,
+        check(!!h && !h.tooltip && h.shown && h.tip === dayTip && HANDBOOK.test(h.href) && h.formTop !== null && h.bottom <= h.formTop + 1 && h.formTop - h.bottom <= 24,
           'tower tips TT5: right over the home page\'s message box the same tip of the day, with its link', h);
         await shot('tower-tips-07-sidebar-home-dark', { features: ['tower-tips'], part,
           expect: `The Agent Tower Chat view in the side bar, in Dark Modern, showing its home page: "Chats" with conversation rows at the top, and right over the message box at the bottom a centred grey line, "${h ? h.text.replace(/ Learn more$/, '') : ''}", ending in a blue "Learn more". Not: the line inside or under the message box, the line cut off at the view's sides.` });

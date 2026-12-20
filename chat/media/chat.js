@@ -3884,9 +3884,9 @@
      is on, once a message has been sent from an Agent Tower page (the host's record, a Claude Code page's own, or a
      folder whose latest conversations Recent sessions lists); until then the page keeps the line it has, and with the
      setting off a Claude Code page has the panel's tips again. The host says what it knows in the page's HTML
-     (body[data-tip]) and again with the message box's settings ('composer'). */
+     (body[data-tower-tip]; data-tip is a tooltip's words, claude-page-tip.js) and again with the message box's settings ('composer'). */
   const TOWER = window.TowerTips || null;
-  let towerTip = TOWER ? TOWER.infoOf(document.body.dataset.tip) : null;
+  let towerTip = TOWER ? TOWER.infoOf(document.body.dataset.towerTip) : null;
   let recentListed = false;
   const tipMac = /^Mac/.test(navigator.platform || '');
   function paintTip() {
