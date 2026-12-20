@@ -122,7 +122,8 @@ function readFrame() {
   });
   probe.remove();
   const log = document.getElementById('log');
-  return { kind, place, theme: document.body.dataset.vscodeThemeName || '', want, boxes, logAtEnd: !!log && log.scrollHeight - log.scrollTop - log.clientHeight < 40 };
+  return { kind, place, theme: document.body.dataset.vscodeThemeName || '', want, boxes, logAtEnd: !!log && log.scrollHeight - log.scrollTop - log.clientHeight < 40,
+    logAt: log && { top: log.scrollTop, height: log.scrollHeight, view: log.clientHeight, jump: !!document.getElementById('toBottom') && !document.getElementById('toBottom').hidden } };
 }
 
 function same(a, b) {
@@ -181,7 +182,7 @@ async function run(t) {
         check(b.live.printed.join('\n') === words.join('\n'), `${name}: the box shows each line the command printed, the last one first seen at its end`, b.live.printed);
         if (tag === 'dark') {
           const end = await until(async () => { const x = await c.f.evaluate(readFrame).catch(() => null); return x && x.logAtEnd ? x : null; }, 5000, 100);
-          check(!!end, `${name}: the log stays at its end as the box grows under the card`, end ? true : (await c.f.evaluate(readFrame).catch(() => null) || {}).logAtEnd);
+          check(!!end, `${name}: the log stays at its end as the box grows under the card`, end ? true : (await c.f.evaluate(readFrame).catch(() => null) || {}).logAt);
         }
         check(near(b.live.top, 0), `${name}: the box starts right where the card ends`, b.live.top);
         check(lined ? hairline(b.bottom.width) && same(b.bottom.color, v.want.line) : b.bottom.width === 0,
@@ -218,6 +219,33 @@ async function run(t) {
     const ended = await c.ended(FRAME.done);
     check(!!ended, 'the turn of the commands ends', ended && ended.log.slice(-400));
     common.drewCleanly(check, ended, 'the boxes of the commands');
+
+    /* ---------- the log at its end, moved a few pixels up by the browser as a row under it grows ---------- */
+    /* A row that leaves sight is skipped (content-visibility: auto) a little shorter than it was drawn, and the browser
+       holds the log, at its end, to the new end: the log moves up by that much and its scroll event comes in the next
+       frame. A row under it that grows meanwhile, as the box of a running command's output does when its lines first
+       show, puts the end far from the log by then, before the frame in which the page puts the log at its end again.
+       Here the log is moved up 3px and the last box made 220px taller in one task, and the page is asked for the frame
+       that puts the log at its end, through the change of style on the page's root that a theme's change makes. */
+    {
+      const at = await until(async () => { const x = await c.f.evaluate(readFrame).catch(() => null); return x && x.logAtEnd ? x : null; }, 5000, 100);
+      if (check(!!at, 'the log is at its end once the commands ended', at ? true : (await c.f.evaluate(readFrame).catch(() => null) || {}).logAt)) {
+        await c.f.evaluate(() => {
+          const log = document.getElementById('log');
+          log.scrollTop -= 3;
+          [...log.querySelectorAll(':scope > .tool.cc-shell')].pop().style.paddingBottom = '220px';
+          document.documentElement.style.setProperty('--shell-frame-probe', '1');
+        });
+        const kept = await until(async () => { const x = await c.f.evaluate(readFrame).catch(() => null); return x && x.logAtEnd && x.logAt && !x.logAt.jump ? x : null; }, 3000, 100);
+        check(!!kept, 'a log at its end that the browser moves 3px up as a row under it grows 220px stays at its end, with no Jump to bottom',
+          kept ? true : (await c.f.evaluate(readFrame).catch(() => null) || {}).logAt);
+        await c.f.evaluate(() => {
+          [...document.querySelectorAll('#log > .tool.cc-shell')].pop().style.paddingBottom = '';
+          document.documentElement.style.removeProperty('--shell-frame-probe');
+          document.getElementById('log').scrollTop = 1e9;
+        });
+      }
+    }
 
     /* ---------- the boxes of commands that ended ---------- */
     for (const [themeName, tag, name] of [['Dark 2026', 'dark', 'Dark 2026'], ['Light 2026', 'light', 'Light 2026'],
