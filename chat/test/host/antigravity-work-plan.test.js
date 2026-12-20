@@ -8,7 +8,8 @@
  * trusted workspace, the plugin is installed into ~/.gemini/config/plugins and its hooks' config.json and the reader's
  * time zone are written; the token mode's Interface features turns the plugin off in its own plugin.json, and the next
  * mode turns it on again; a plugin the user turned off in Antigravity's config.json stays off. Another plugin's folder
- * of the same name is left alone.
+ * of the same name is left alone. In Custom, agentTower.chat.tellAntigravityYourTimeZone decides the time-zone note,
+ * and a change of it in another mode says once that it has no effect there.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -82,4 +83,40 @@ test('in Restricted Mode nothing is installed, and another plugin\'s folder of t
     await b.plan.start();
     assert.deepEqual([fs.readFileSync(path.join(plugin.pluginDir(b.home), 'plugin.json'), 'utf8'), b.plan.planOn(true)], ['{"name":"agent-work-plan"}', false]);
   } finally { b.plan.dispose(); }
+});
+
+test('the time-zone note follows agentTower.chat.tellAntigravityYourTimeZone in Custom, and the token mode in the other modes', async () => {
+  const { control, home, plan } = setUp();
+  const zoneOn = () => json(path.join(plugin.planDir(home), 'config.json')).tellTimeZone;
+  try {
+    await plan.start();
+    control.setConfig('agentTower.chat.tellAntigravityYourTimeZone', false);
+    const got = {};
+    for (const mode of ['custom', 'essential', 'all', 'interface']) {
+      control.setConfig('agentTower.tokenMode', mode);
+      await plan.sync();
+      got[mode] = zoneOn();
+    }
+    control.setConfig('agentTower.tokenMode', 'custom');
+    control.setConfig('agentTower.chat.tellAntigravityYourTimeZone', true);
+    await plan.sync();
+    got.customOn = zoneOn();
+    assert.deepEqual(got, { custom: false, essential: true, all: true, interface: false, customOn: true });
+  } finally { plan.dispose(); }
+});
+
+test('outside Custom, a change of agentTower.chat.tellAntigravityYourTimeZone says once that it has no effect, with Switch to Custom', async () => {
+  const { OWN_SWITCHES, KEYS } = require('../../src/host/antigravity-work-plan');
+  assert.deepEqual([OWN_SWITCHES, KEYS && KEYS.timeZone], [['agentTower.chat.tellAntigravityYourTimeZone'], 'agentTower.chat.tellAntigravityYourTimeZone']);
+  const { control, plan } = setUp();
+  try {
+    control.setConfig('agentTower.tokenMode', 'essential');
+    control.state.answers.push(['tellAntigravityYourTimeZone', 'Switch to Custom']);
+    control.setConfig('agentTower.chat.tellAntigravityYourTimeZone', false);
+    control.setConfig('agentTower.chat.tellAntigravityYourTimeZone', true);
+    await new Promise((r) => setImmediate(r));
+    assert.deepEqual(control.state.said.filter((s) => s.message.includes('has no effect until the mode is Custom')).map((s) => [s.message, s.buttons]),
+      [['The token mode is Essential features, so agentTower.chat.tellAntigravityYourTimeZone has no effect until the mode is Custom.', ['Switch to Custom']]]);
+    assert.deepEqual(control.state.configWrites.filter((w) => w[0] === 'agentTower.tokenMode').map((w) => w[1]), ['custom'], 'the button switches the mode to Custom');
+  } finally { plan.dispose(); }
 });

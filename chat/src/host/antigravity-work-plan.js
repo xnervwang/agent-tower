@@ -18,12 +18,14 @@
  * is trusted.
  *
  *   config.json   { enabled, brief, tellTimeZone, replyImages, skillSearch, unloaded } and the plan offer's numbers, from
- *                 the token mode as for Claude Code (claude-work-plan.js values()); in Custom, agentTower.chat.workPlan
- *                 and agentTower.chat.conversationBrief decide, and the time-zone note is on: Antigravity has no switch
- *                 of its own for it
+ *                 the token mode as for Claude Code (claude-work-plan.js values()); in Custom, agentTower.chat.workPlan,
+ *                 agentTower.chat.conversationBrief and agentTower.chat.tellAntigravityYourTimeZone decide
  *   planOn(full)  whether the work plan runs in Antigravity here (chat/index.js gives it the engine sources): the values
  *                 keep it on; with `full`, also outside Restricted Mode, with this build's plugin installed and loaded,
  *                 as the conversation host judges it (src/antigravity-plan-on.js). onDidChange fires after each pass.
+ *   a notice      once in the window for the switch only Antigravity conversations have (OWN_SWITCHES) changed outside
+ *                 Custom, with Switch to Custom (tokenMode.warnOutsideCustom). The work plan's and the brief's, which every
+ *                 agent of the chat pages shares, are src/host/work-plan.js's to tell about.
  *
  * deps: vscode, storage (this extension's global storage folder: the marker in config.json, where Python is looked for),
  * log(line), zone() (the reader's time zone); for tests find (python-runtime's findPython), env, userHome, platform,
@@ -38,7 +40,9 @@ const planOnState = require('../../../src/antigravity-plan-on');
 const planOffer = require('./plan-offer');
 const runtime = require('../shared/python-runtime');
 
-const KEYS = Object.freeze({ workPlan: 'agentTower.chat.workPlan', conversationBrief: 'agentTower.chat.conversationBrief' });
+const KEYS = Object.freeze({ workPlan: 'agentTower.chat.workPlan', conversationBrief: 'agentTower.chat.conversationBrief',
+  timeZone: 'agentTower.chat.tellAntigravityYourTimeZone' });
+const OWN_SWITCHES = Object.freeze([KEYS.timeZone]);
 const REPLY_IMAGES = 'agentTower.chat.replyImages';
 const UNLOADED_MARKER = 'unloaded-by-token-mode';
 
@@ -139,6 +143,7 @@ function createAntigravityWorkPlan({ vscode, storage, log = () => {}, zone = () 
     }
     if (e.affectsConfiguration(REPLY_IMAGES) || tokenMode.affectsSkillSearch(e) || planOffer.affectsOffer(e)) writeSettings();
   }));
+  subs.push(tokenMode.warnOutsideCustom(vscode, OWN_SWITCHES, { log }));
   if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(() => { start(); }));
 
   return {
@@ -162,4 +167,4 @@ function createAntigravityWorkPlan({ vscode, storage, log = () => {}, zone = () 
   };
 }
 
-module.exports = { createAntigravityWorkPlan, KEYS, UNLOADED_MARKER };
+module.exports = { createAntigravityWorkPlan, KEYS, OWN_SWITCHES, UNLOADED_MARKER };

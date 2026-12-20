@@ -48,6 +48,7 @@ const APPLICATION = Object.freeze([
   'agentTower.chat.tellOpenCodeYourTimeZone',
   'agentTower.chat.tellClaudeYourTimeZone',
   'agentTower.chat.tellCodexYourTimeZone',
+  'agentTower.chat.tellAntigravityYourTimeZone',
 ]);
 const MACHINE = Object.freeze([
   'agentTower.chat.opencode.path',

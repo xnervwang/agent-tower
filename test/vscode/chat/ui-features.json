@@ -187,6 +187,10 @@
     "steps": [], "looks": [], "settings": ["agentTower.chat.antigravity.channels"], "commands": ["agentTower.chat.newAntigravityConversation"], "views": [],
     "notInWindow": "The window test has no Antigravity stand-in yet, so no step opens an Antigravity conversation. chat/test/antigravity/ covers the engine against test/fake-agy.js, chat/test/host/new-antigravity-command.test.js the New Antigravity Conversation command, and test/parts/96-engines.js the schema of the channels setting."
   },
+  { "id": "antigravity-work-plan", "what": "Antigravity's work plan plugin, agent-work-plan in Antigravity's plugins folder: installed at start, what the token mode gives it, with agentTower.chat.tellAntigravityYourTimeZone in Custom",
+    "steps": [], "looks": [], "settings": ["agentTower.chat.tellAntigravityYourTimeZone"], "commands": [], "views": [],
+    "notInWindow": "The window test has no Antigravity stand-in yet, so no step installs the plugin into Antigravity. chat/test/host/antigravity-work-plan.test.js covers installing it, what the token mode and agentTower.chat.tellAntigravityYourTimeZone write into its config.json, and the notice for that setting outside Custom; test/parts/96mb-antigravity-plugin-install.js covers the engine's methods."
+  },
   { "id": "claude-remember", "what": "Whether a model and an effort picked in a Claude Code conversation stay with it (agentTower.chat.rememberModelPerConversation, agentTower.chat.rememberEffortPerConversation), or become Claude Code's own defaults, as the Claude Code engine is told",
     "steps": [], "looks": [], "settings": ["agentTower.chat.rememberModelPerConversation", "agentTower.chat.rememberEffortPerConversation"], "commands": [], "views": [],
     "notInWindow": "The window test's only claude program is a stand-in that plays one turn of three calls (claude-tool-rows), so no pick is made and kept. chat/test/host/claude-remember.test.js covers when the engine is told, test/parts/96k-engine-claude-sessions.js what the engine keeps and writes for each." },

@@ -67,11 +67,13 @@ module.exports = async ({ eq, root }) => {
   eq(news.map((c) => commands.indexOf(c)).every((n, i, all) => n >= 0 && (i === 0 || n > all[i - 1])), true,
     'package.json lists the three New ... Conversation commands in that order');
   const keys = Object.keys(props);
-  const zones = ['agentTower.chat.tellClaudeYourTimeZone', 'agentTower.chat.tellCodexYourTimeZone', 'agentTower.chat.tellOpenCodeYourTimeZone'];
+  /* One time-zone setting for each agent, in the order of agentTower.chat.engine's values. */
+  const zones = ['agentTower.chat.tellClaudeYourTimeZone', 'agentTower.chat.tellCodexYourTimeZone', 'agentTower.chat.tellAntigravityYourTimeZone',
+    'agentTower.chat.tellOpenCodeYourTimeZone'];
   eq(zones.map((k) => keys.indexOf(k)).every((n, i, all) => n >= 0 && (i === 0 || n > all[i - 1])), true,
-    'its three time-zone settings come in the same order');
+    'its four time-zone settings come in the order Claude Code, Codex, Antigravity, OpenCode');
   const tokenMode = require(path.join(root, 'src', 'token-mode.js'));
-  eq(tokenMode.SWITCHES.map((s) => s.key).filter((k) => zones.includes(k)), zones,
+  eq(tokenMode.SWITCHES.map((s) => s.key).filter((k) => /^agentTower\.chat\.tell\w+YourTimeZone$/.test(k)), zones,
     'the token mode\'s hover names the agents of the time-zone switches in that order');
 
   const docs = fs.readdirSync(path.join(root, 'docs')).filter((f) => f.endsWith('.md')).map((f) => path.join('docs', f));
