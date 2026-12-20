@@ -115,7 +115,14 @@ function readPage() {
     files: [...c.querySelectorAll('.changes-files .changes-file')].map((f) => text(f)) }));
   const calls = [...document.querySelectorAll('#log .tool.tl:not(.other)')].filter(shown).map((r) => ({ name: text(r.querySelector('.tool-name')), summary: text(r.querySelector('.tool-summary')),
     photo: !!r.querySelector('.tool-head > .cx-photos svg') }));
-  const asides = [...document.querySelectorAll('#log details.aside > summary')].map((n) => text(n.querySelector('.label')));
+  /* Each aside's folded line: a hook's feedback's label; Agent Tower's notice, which every page draws as Agent Tower's
+     card (chat.js towerCard), its name and its line of what happened, and whether it is folded with that line shown. */
+  const asides = [...document.querySelectorAll('#log details.aside')].map((d) => {
+    const s = d.querySelector(':scope > summary');
+    if (!d.classList.contains('tower-notice')) return { label: text(s && s.querySelector('.label')) };
+    const words = s && s.querySelector('.tn-words');
+    return { name: text(s && s.querySelector('.tn-name')), words: text(words), folded: !d.open, lineShown: shown(words) };
+  });
   const wake = text(document.querySelector('#log .wake-badge'));
   const note = text(document.querySelector('#log .todo-note'));
   const req = [...document.querySelectorAll('.permission:not(.settled)')].filter(shown).pop();
@@ -501,8 +508,10 @@ async function run(t) {
   await post(viewOf(now, false, image));
   const later = await until(async () => { const r = await chat.evaluate(readPage); return r.answers.length ? r : null; }, 10000);
   if (!check(!!later, "the page draws the second turn's request with its answers", await chat.evaluate(readPage))) return;
-  check(later.asides.length === 2 && /^Hook feedback: Stop hook: the lint still fails\.$/.test(later.asides[0]) && /^Agent Tower notice: The command `make serve`/.test(later.asides[1]),
-    "a hook's feedback and an Agent Tower notice are each one folded line", later.asides);
+  const [feedback, notice] = later.asides;
+  check(later.asides.length === 2 && !!feedback && /^Hook feedback: Stop hook: the lint still fails\.$/.test(feedback.label || '')
+    && !!notice && notice.name === 'Agent Tower notice' && /^The command `make serve` this conversation left running has ended\.$/.test(notice.words) && notice.folded && notice.lineShown,
+    "a hook's feedback is one folded line, and an Agent Tower notice is Agent Tower's card folded to its name over one line of what happened", later.asides);
   await pointerAway(chat);
   const hook = await chat.evaluate(hookLook);
   check(!!hook && hook.dot === 'none' && hook.rail === 'none', "a hook's feedback has no dot and no line of the turn's rows", hook);
