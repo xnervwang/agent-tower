@@ -588,7 +588,11 @@ function start(context, log, gate, channel, core) {
     log });
   /* The plugin's message_conversation calls, for Agent Tower's madeRequest(). */
   const engineOfId = (id) => { try { return backend.engineOf(id) || 'opencode'; } catch (_) { return 'opencode'; } };
-  const messageChecks = createMessageChecks({ isOpen: (id) => !!manager && manager.has(id), engineOf: engineOfId, log });
+  /* A Claude Code conversation this window does not run, in a terminal or as a claude --bg session, is confirmed from
+     its transcript (src/host/messages.js). */
+  const claudeAgent = engineAgents.AGENTS.find((a) => a.engine === 'claude');
+  const messageChecks = createMessageChecks({ isOpen: (id) => !!manager && manager.has(id), engineOf: engineOfId, log,
+    transcriptOf: (id) => require('../src/engines/claude/sessions').transcriptOf(id, { env: { ...process.env, CLAUDE_CONFIG_DIR: claudeAgent.home(process.env, os.homedir()) } }) });
   subs.push(messageChecks);
   const superviseChecks = createSuperviseChecks({ isOpen: (id) => !!manager && manager.has(id), engineOf: engineOfId, log });
   subs.push(superviseChecks);
@@ -4449,7 +4453,7 @@ function start(context, log, gate, channel, core) {
         dropped: (ids) => { viewRecord.drop(ids); bookmarkStore.drop(ids); },
         folders: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath),
         messages: {
-          madeRequest: (id, kind, text, details) => messageChecks.madeRequest(id, kind, text, details),
+          madeRequest: (id, kind, text, details, ctx) => messageChecks.madeRequest(id, kind, text, details, ctx),
           draft: (id, text, deadline) => draftMessage(id, text, deadline),
         },
         /* A Claude Code conversation's page in a folder Claude Code does not trust keeps a message in its box (ChatPanel

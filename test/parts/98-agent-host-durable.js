@@ -48,7 +48,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     [true, false], 'with an install stamp on one side only, the higher version is newer, whichever window loaded last');
     eq([n({ build: 'b2', at: 200, version: 't' }, { build: 'b1', at: 100, version: 't' }), n({ build: 'b1', at: 50, version: 't' }, { build: 'b2', at: 100, version: 't' }),
       n({ build: 'b1', at: 300, installed: 3000 }, { build: 'b1', at: 100, installed: 1000 }), n({ build: '', at: 300, installed: 3000 }, { build: 'b1', at: 0 })],
-    [true, false, false, false], 'with neither telling two builds apart, the one whose window loaded later is newer; the same build or an unknown one never is');
+    [false, false, false, false], 'with neither telling two builds apart, neither is newer, whichever window loaded later; the same build or an unknown one never is');
     const cd = dirs(tmp('claim'));
     eq([handoff.claim(cd, { build: 'b2', at: 100, main: '/m2', installed: 2000, version: 't' }), handoff.claim(cd, { build: 'b1', at: 900, main: '/m1', installed: 1000, version: 't' }), handoff.readClaim(cd)],
       [true, false, { build: 'b2', at: 100, main: '/m2', installed: 2000, version: 't' }], 'the later install\'s claim stands, and a window of the earlier install, loaded since, cannot claim over it');
@@ -97,9 +97,10 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     engines: { opencode: { channels: () => [], storageDir: base } }, ...over });
   const notices = [];
 
-  const h1 = makeHost({ build: 'b1' });
+  /* The builds b0 to b7 are told apart by their install stamps, each installed in the order of its number. */
+  const h1 = makeHost({ build: 'b1', installed: 100 });
   await h1.listen();
-  const w1 = window('b1', 100);
+  const w1 = window('b1', 100, { installed: 100 });
   const c1 = await w1.createSession(base, {});
   await c1.history();
   const seen1 = [];
@@ -108,15 +109,15 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
   eq(seen1.filter((e) => e.type === 'turnEnd').length, 1, 'a conversation runs on the host of build b1');
 
   /* A window of an older build connects: nothing changes. */
-  const w0 = window('b0', 50);
+  const w0 = window('b0', 50, { installed: 50 });
   await w0.listSessions();
   await wait(100);
-  eq([h1.exited || false, notices.length], [false, 0], 'a window of a build that loaded before the host\'s windows does not ask it to hand over');
+  eq([h1.exited || false, notices.length], [false, 0], 'a window of a build installed before the host\'s does not ask it to hand over');
 
   /* A window of a newer build connects while a turn runs: the host hands over once the turn is over. */
   const running = c1.send('stream 20');
   await until(() => seen1.filter((e) => e.type === 'text').length > 2);
-  const w2 = window('b2', 200);
+  const w2 = window('b2', 200, { installed: 200 });
   await w2.listSessions();
   await until(() => notices.length > 0);
   eq([h1.exited || false, handoff.readClaim(d) && handoff.readClaim(d).build], [false, 'b2'], 'a window of a newer build claims it and the host waits while a turn runs');
@@ -164,7 +165,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const cOld = await wOld.createSession(base, {});
     await cOld.history();
     const slow = cOld.send('stream 15');
-    const wNew = window('b3', 300, { oldHostCheckMs: 100 });
+    const wNew = window('b3', 300, { oldHostCheckMs: 100, installed: 300 });
     await wNew.listSessions();
     await wait(150);
     eq(old.exited || false, false, 'a host without yield is left alone while a turn runs');
@@ -179,13 +180,13 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
 
   /* A newer window opens a conversation at once while the quiet host hands over to it: the reads go to the next host. */
   {
-    const hq = makeHost({ build: 'b6' });
+    const hq = makeHost({ build: 'b6', installed: 600 });
     await hq.listen();
-    const wq = window('b6', 600);
+    const wq = window('b6', 600, { installed: 600 });
     const cq = await wq.createSession(base, {});
     await cq.history();
     await cq.send('hello');
-    const wn = window('b7', 700);
+    const wn = window('b7', 700, { installed: 700 });
     let got = null;
     try { const again = await wn.session(cq.id); got = await again.history(); } catch (e) { got = e; }
     /* The quiet host lets go of the conversation a few seconds after its turn ended (host.js movesNow()), then exits. */

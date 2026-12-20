@@ -566,7 +566,7 @@ async function install({ server, home, stage, source = SOURCE, python = SHIPPED_
       return { [leave]: staged, version, stage: into, python: version ? installedFit(where, version) : '', loaded: loadStateOf(await readConfig(server)) === 'loaded', home: where };
     }
     try { strayCopies.takeOverPlans(where, strayCopies.offStrays(before, installed), { platform }); strayCopies.dropOldLinks(where, before); } catch (_) { /* tried again at the next install */ }
-    strayCopies.dropOldCaches(where, before, { starts: cacheStarts }).catch(() => { /* tried again at the next install */ });
+    strayCopies.dropOldCaches(where, before, { starts: cacheStarts, machine }).catch(() => { /* tried again at the next install */ });
     const offElsewhere = loadStateOf(before) === 'no entry'
       && Object.keys(before.plugins).some((id) => names.isOtherCopy(id) && loadStateOf(before, id) === 'not loaded');
     keepRecord({ home: where, python, machine, platform });

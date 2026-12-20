@@ -1083,12 +1083,13 @@ body.vscode-high-contrast-light .cx-fa-confirm {
   font: inherit;
   font-size: 0.85em;
 }
-/* The row of a reply Codex holds back for a safety check: its Dismiss opens This time and Don’t show again. */
+/* The row of a reply Codex holds back for a safety check: its Dismiss opens This time and Don’t show again, a menu
+   that stands in the page's body while open (codex-composer.js places it by Dismiss), as Codex's dropdown does, so the
+   log, which clips a row it skips painting to the row's box, does not cut it. */
 .cx-buffering .cx-nudge-head .codicon {
   color: var(--muted);
 }
 .cx-menu-wrap {
-  position: relative;
   display: inline-flex;
 }
 .cx-menu-btn {
@@ -1097,10 +1098,8 @@ body.vscode-high-contrast-light .cx-fa-confirm {
   gap: 4px;
 }
 .cx-pop-menu {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 4px);
-  z-index: 30;
+  position: fixed;
+  z-index: 70;
   min-width: 160px;
   padding: 4px;
   border: 1px solid var(--vscode-menu-border, var(--rule));
@@ -1112,6 +1111,8 @@ body.vscode-high-contrast-light .cx-fa-confirm {
 .cx-pop-menu .menu-item {
   display: block;
   width: 100%;
+  padding: 4px 12px;
+  border-radius: 6px;
   border: 0;
   background: transparent;
   color: inherit;
