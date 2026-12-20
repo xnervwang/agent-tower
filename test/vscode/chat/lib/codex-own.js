@@ -168,8 +168,10 @@ async function clickLog(chat, ms) {
    other blocks (its words, a code block) reach both; `clip` the part of the page the card's ancestors, up to and with
    the log, let it be painted in: the inner box of each that cuts what runs past it (overflow other than visible, paint
    containment, or content-visibility other than visible, which a drawn row of the log has); and `hit`, whether the
-   point half a pixel inside the card's right edge, halfway down the part of it in sight, is the card's. `drawn` is
-   whether the row is marked drawn (chat.js), from when it may be skipped while out of sight. */
+   point 2px inside the card's right edge, halfway down the part of it in sight, is the card's: past its 1px border,
+   since the card's box takes the pointer in its border box snapped to whole pixels, which on a page laid out in
+   fractions of a pixel, as on macOS, can end a pixel short of its edge. `drawn` is whether the row is marked drawn
+   (chat.js), from when it may be skipped while out of sight. */
 function changesEdge() {
   const log = document.getElementById('log');
   const box = log && log.querySelector('.changes-card .changes-box');
@@ -195,7 +197,7 @@ function changesEdge() {
   }
   const top = Math.max(b.top, clip.top);
   const bottom = Math.min(b.bottom, clip.bottom);
-  const at = document.elementFromPoint(b.right - 0.5, (top + bottom) / 2);
+  const at = document.elementFromPoint(b.right - 2, (top + bottom) / 2);
   return { card: { left: b.left, right: b.right }, column, clip, drawn: row.hasAttribute('data-drawn'), rowCv: rs.contentVisibility || 'visible',
     hit: bottom > top && !!at && at.closest('.changes-box') === box, hitName: at ? `${at.tagName.toLowerCase()}.${[...at.classList].join('.')}` : '' };
 }
