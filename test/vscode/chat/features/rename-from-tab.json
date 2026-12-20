@@ -1,0 +1,18 @@
+{
+  "id": "rename-from-tab",
+  "what": "Rename Conversation in the chat tab's menu: the tab, the page, Agent Tower's lists and OpenCode's record take the new title",
+  "steps": [
+    "fake-chat",
+    "rename"
+  ],
+  "looks": [
+    "04z-tab-menu",
+    "13-tab-menu",
+    "13b-renamed"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.renameConversation"
+  ],
+  "views": []
+}

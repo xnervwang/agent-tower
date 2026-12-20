@@ -1,0 +1,13 @@
+{
+  "id": "claude-account",
+  "what": "Claude Code's account, as its panel has it: View details in Claude Code's part of Account & usage and /usage open the Account and usage dialog of the conversation (its sign-in, and its plan's usage bars or the session's cost, times, lines and models); Log out runs claude auth logout after asking; /feedback and /bug open Report a problem while Claude Code offers it",
+  "steps": [],
+  "looks": [],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.openClaudeAccountUsage",
+    "agentTower.chat.logOutOfClaude"
+  ],
+  "views": [],
+  "notInWindow": "The window test's Claude Code conversations run a stand-in program that reports no account or usage and offers no feedback. chat/test/host/claude-account.test.js covers Log out's question, program, arguments and words, View details, /usage's data and Report a problem's notifications; chat/test/ui/claude-account-page.test.js the dialog's figures and words, and the report box. The sign-in page is claude-signin-page."
+}

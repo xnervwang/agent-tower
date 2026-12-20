@@ -194,5 +194,5 @@ test('on a Claude Code or OpenCode page a reply\'s table box starts 0.6em under 
   assert.match(CSS, /body \.md p \+ \.md-table\.boxed \{\n\s*margin-top: 0\.6em;/);
   assert.match(CSS, /body \.md :is\(h1, h2, h3, h4, h5, h6\) \+ \.md-table\.boxed \{\n\s*margin-top: 0\.45em;/);
   assert.match(CSS, /body \.md \.md-table\.boxed \{[^}]*margin: 0\.85em 0 4px;/, 'after anything else as before');
-  assert.match(PAGE, /const box = el\('div', AGENT !== 'Codex' \? 'md-table boxed' : 'md-table'\);/, 'a Claude Code or OpenCode page\'s table is in that box, not a Codex one\'s');
+  assert.match(PAGE, /const box = el\('div', LOOK === 'panel' \? 'md-table boxed' : 'md-table'\);/, 'a Claude Code or OpenCode page\'s table is in that box, not a Codex one\'s');
 });

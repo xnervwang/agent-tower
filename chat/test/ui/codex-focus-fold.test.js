@@ -8,7 +8,7 @@
  * reads, searches, file changes, web searches, and the thoughts among them, which Codex's panel shows inside its row) are
  * one line, folded, its words Codex's ("Edited 2 files, read 5 files, ran 3 commands"); a click shows each step; and the
  * time line (time, duration, context, model) shows once for the turn, over its last reply, the buttons under it
- * (media/codex-timeline.js focusFold, focusWords; chat.js renderSide, META_OVER, markLines; media/focus-view.js rows()).
+ * (media/codex-timeline.js focusFold, focusWords; chat.js renderSide, markLines; media/focus-view.js rows()).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -19,6 +19,8 @@ const P = require('../../media/chat.js');
 const FV = require('../../media/focus-view.js');
 const CT = require('../../media/codex-timeline.js');
 const { fakeEl, fakeDocument, el } = require('./codex-fake-page');
+/* The log's rows as the page walks them (media/chat.js LB). */
+const { logRows } = require('./log-rows');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
@@ -192,10 +194,12 @@ test('drawn, the line between the replies says Codex\'s words, folded, and opene
 });
 
 test('the page folds a Codex turn so and words its lines so', () => {
-  assert.match(PAGE, /if \(out && AGENT === 'Codex' && window\.CodexTimeline\) window\.CodexTimeline\.focusFold\(items, out\);\n\s*focusOut = out;/);
-  assert.match(PAGE, /const CX_WORDS = AGENT === 'Codex' && window\.CodexTimeline \? window\.CodexTimeline\.focusWords : null;/);
+  assert.match(PAGE, /if \(out && LOOK === 'codex' && window\.CodexTimeline\) window\.CodexTimeline\.focusFold\(items, out\);\n\s*focusOut = out;/);
+  assert.match(PAGE, /const CX_WORDS = LOOK === 'codex' && window\.CodexTimeline \? window\.CodexTimeline\.focusWords : null;/);
   assert.match(PAGE, /wordsOf: FF \? [^\n]* : CX_WORDS,/, 'a Codex page gives its lines Codex\'s words (media/focus-view.js rows() wordsOf)');
-  assert.match(PAGE, /const FOLD_PAGES = new Set\(\[\]\);/, 'not the Claude Code panel\'s folds (media/focus-folds.js), whose thought-only folds and stamped rows Codex\'s panel does not have');
+  const pages = PAGE.match(/const FOLD_PAGES = new Set\(\[[^\]]*\]\);/);
+  assert.ok(pages, 'chat.js names the pages that take the folds in');
+  assert.doesNotMatch(pages[0], /Codex/, 'not the Claude Code panel\'s folds (media/focus-folds.js), whose thought-only folds and stamped rows Codex\'s panel does not have');
 });
 
 test('a thought with no call by it folds away with no line, as Codex\'s panel draws no thought', () => {
@@ -237,13 +241,13 @@ function marker(rows) {
     r.hasAttribute = (k) => Object.prototype.hasOwnProperty.call(r.attrs, k);
     r.toggleAttribute = (k, on) => { if (on) r.attrs[k] = ''; else delete r.attrs[k]; return !!on; };
   }
-  return new Function('document', 'log', 'earlierEl', 'statusEl', 'queuedEl', 'AGENT', 'P', 'cardRows', 'remarkRows',
-    `${body}\nreturn markLines;`)({ body: el('body', 'cx-tl') }, log, null, null, null, 'Codex', P, new WeakMap(), () => new Set());
+  return new Function('document', 'log', 'earlierEl', 'statusEl', 'queuedEl', 'AGENT', 'P', 'cardRows', 'remarkRows', 'LB',
+    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${body}\nreturn markLines;`)({ body: el('body', 'cx-tl') }, log, null, null, null, 'Codex', P, new WeakMap(), () => new Set(), logRows(log));
 }
 
 test("a reply's time line goes over its words on a Codex page, its buttons under them", () => {
-  assert.match(PAGE, /const META_OVER = AGENT === 'Claude Code' \|\| AGENT === 'OpenCode' \|\| AGENT === 'Codex';/, 'a Codex reply is made with its time line first');
-  assert.match(PAGE, /if \(META_OVER\) entry\.el\.append\(meta, entry\.body\);/);
+  assert.match(PAGE, /\n {8}entry\.el\.append\(meta, entry\.body\);\n {8}break;/, 'a Codex reply is made with its time line first, as on every page');
+  assert.doesNotMatch(PAGE, /META_OVER/, 'no condition says which pages');
   const reply = el('div', 'msg reply tl');
   reply.append(el('div', 'md', 'Done.'), el('div', 'meta'), el('div', 'reply-acts'));
   /* The stand-in's querySelector knows simple selectors alone; markLines asks for a child (':scope > .md'). */
@@ -256,10 +260,10 @@ test("a reply's time line goes over its words on a Codex page, its buttons under
 });
 
 test('in Focus view a Codex turn keeps one time line, its last reply\'s; the steps and the replies before it show none', () => {
-  const at = CSS.indexOf('body.focus-view[data-agent="Codex"] #log :is(.tool.tl, .msg.reply.tl:not(.last-reply):not(:has(> .reply-acts))) > .meta,');
+  const at = CSS.indexOf('body.focus-view[data-look="codex"] #log :is(.tool.tl, .msg.reply.tl:not(.last-reply):not(:has(> .reply-acts))) > .meta,');
   assert.ok(at >= 0, 'the steps\' and the earlier replies\' time lines');
   const rule = CSS.slice(at, CSS.indexOf('}', at));
   assert.match(rule, /details\.reasoning > summary > :is\(\.time, \.elapsed, \.call-figures\) \{\n\s*display: none;/, 'and the thoughts\' times and models');
-  assert.match(CSS, /body\[data-agent="Codex"\] \.msg\.reply\.tl:not\(\.remark\) > \.meta \{\n\s*height: 20px;\n\s*margin: 0 0 3px;\n\s*line-height: 20px;/, 'the time line keeps its gap to the words, under it now, one line high');
+  assert.match(CSS, /body\[data-look="codex"\] \.msg\.reply\.tl:not\(\.remark\) > \.meta \{\n\s*height: 20px;\n\s*margin: 0 0 3px;\n\s*line-height: 20px;/, 'the time line keeps its gap to the words, under it now, one line high');
   assert.doesNotMatch(CSS, /padding-left: var\(--meta-start\)/, 'no room for the buttons before the time line, which no longer shares their row');
 });

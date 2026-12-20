@@ -1,0 +1,15 @@
+{
+  "id": "claude-create-whole",
+  "what": "The row of a Write that made its file on a Claude Code page, drawn as the whole file because the program's result says it created the file, as the Claude Code panel does, even when that result also gives the new file's lines as a hunk: each line with its number in the file, in the panel's quiet ink, right-aligned in a column two characters wide, no plus sign before it and no green fill, the line starting 10px in; never a numbered edit; the row's count the lines added; in a dark, a light and a high contrast theme",
+  "steps": [
+    "claude-create-whole"
+  ],
+  "looks": [
+    "create-whole-01-row-dark",
+    "create-whole-02-row-light",
+    "create-whole-03-row-high-contrast"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

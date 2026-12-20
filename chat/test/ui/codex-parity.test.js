@@ -19,7 +19,7 @@ const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'ut
 
 test("the number keys answer a Codex approval card as they answer the other agents' requests", () => {
   assert.match(PAGE, /const entry = openPermission\(\);\n\s*\/\* The button the key is written on/);
-  assert.doesNotMatch(PAGE, /if \(entry && AGENT === 'Codex'\) return;/);
+  assert.doesNotMatch(PAGE, /if \(entry && LOOK === 'codex'\) return;/);
 });
 
 test('a Codex form says what is wrong in Codex\'s words, checks a format and a least length, and needs Yes or No picked', () => {
@@ -50,10 +50,10 @@ test("an MCP server's form on a Codex page is drawn as the Claude Code panel dra
   assert.match(PAGE, /if \(!f\.required\) head\.append\(el\('span', 'q-optional', ' \(optional\)'\)\);/, '(optional) after the name of a field that need not be filled');
   assert.match(PAGE, /if \(look && f\.type === 'choice'\) \{\n\s*const pick = el\('select', 'q-select'\);[\s\S]{0,160}const none = el\('option', '', 'Choose\\u2026'\);/, 'one choice of several a list, Choose… at first');
   assert.match(PAGE, /label\.append\(i, el\('span', null, look \? f\.title : 'Yes'\)\);/, 'a yes or no a box to tick beside the field\'s name');
-  assert.match(PAGE, /f\.type === 'boolean' && f\.required && AGENT === 'Codex' && !look\) \{/, 'Yes and No only where a question asks it, not on a form');
+  assert.match(PAGE, /f\.type === 'boolean' && f\.required && LOOK === 'codex' && !look\) \{/, 'Yes and No only where a question asks it, not on a form');
   assert.match(PAGE, /if \(look && desc\) box\.append\(desc\);/, 'what a field is for under it');
   assert.match(PAGE, /out\[f\.key\] = \(own\.find\(\(i\) => i\.tagName === 'SELECT' \|\| i\.checked\) \|\| \{\}\)\.value \|\| '';/, 'the list\'s pick is the answer');
-  assert.match(PAGE, /const kind = AGENT === 'Codex' && \{ email: 'email', uri: 'url', date: 'date' \}\[f\.format\];/);
+  assert.match(PAGE, /const kind = LOOK === 'codex' && \{ email: 'email', uri: 'url', date: 'date' \}\[f\.format\];/);
 });
 
 const R = require('../../media/context-ring.js');
@@ -66,14 +66,14 @@ test('a Codex conversation takes no /compact while a turn runs: the note says so
 test('a Codex conversation\'s ring: its label, no warning colour, an outline from 80% of the window, 1px out with corners of 4px', () => {
   assert.match(PAGE, /`Context: \$\{pct\}% of the window in use\.\$\{caps\.compact === true \? ' Click to compact this conversation now\.' : ''\}`/);
   /* Only the other pages' ring changes colour, once the window is full, as the Claude Code panel's new look draws its ring. */
-  assert.match(PAGE, /ring\.classList\.toggle\('full', AGENT !== 'Codex' && pct != null && Math\.round\(pct\) >= 100\);/);
-  assert.match(PAGE, /const early = AGENT === 'Codex' \? R\.lowAt\(pct\) : R\.lowBeforeCompact\(h\);/);
+  assert.match(PAGE, /ring\.classList\.toggle\('full', LOOK === 'panel' && pct != null && Math\.round\(pct\) >= 100\);/);
+  assert.match(PAGE, /const early = LOOK === 'codex' \? R\.lowAt\(pct\) : R\.lowBeforeCompact\(h\);/);
   assert.equal(R.lowAt(79), false);
   assert.equal(R.lowAt(80), true);
   assert.equal(R.lowAt(null), false);
   /* Where Codex compacts at 60% of the window the old rule outlined from 45%. */
   assert.equal(R.lowBeforeCompact({ compactAt: 60000, contextWindow: 100000, contextUsed: 46000 }), true, 'the others\' rule as before');
-  assert.match(CSS, /body\[data-agent="Codex"\] \.ring\.low \{\n\s*outline-offset: 1px;\n\s*border-radius: 4px;\n\}/);
+  assert.match(CSS, /body\[data-look="codex"\] \.ring\.low \{\n\s*outline-offset: 1px;\n\s*border-radius: 4px;\n\}/);
 });
 
 test('a window Codex cut to what the model allows says Codex\'s maximum', () => {
@@ -84,22 +84,22 @@ test('a window Codex cut to what the model allows says Codex\'s maximum', () => 
 
 test('a Codex conversation\'s meter box opens after the pointer rests 300 ms, ends at the meter\'s right 6px above it, and asks for the work plan every 15 s', () => {
   assert.match(PAGE, /const CTX_OPEN_MS = 300;/);
-  assert.match(PAGE, /if \(AGENT !== 'Codex'\) \{ openCtxBox\(false\); return; \}[\s\S]{0,200}ctxOpenTimer = setTimeout\(\(\) => \{ ctxOpenTimer = 0; if \(ring\.matches\(':hover'\)\) openCtxBox\(false\); \}, CTX_OPEN_MS\);/);
+  assert.match(PAGE, /if \(LOOK === 'panel'\) \{ openCtxBox\(false\); return; \}[\s\S]{0,200}ctxOpenTimer = setTimeout\(\(\) => \{ ctxOpenTimer = 0; if \(ring\.matches\(':hover'\)\) openCtxBox\(false\); \}, CTX_OPEN_MS\);/);
   assert.match(PAGE, /ring\.addEventListener\('mouseleave', \(\) => \{ clearTimeout\(ctxOpenTimer\); ctxOpenTimer = 0; leaveCtxBox\(\); \}\);/);
   assert.match(PAGE, /const over = codex \? r\.top - 6 : Math\.min\(r\.top - 4, c\.top - \(window\.innerWidth < 340 \? 6 : 8\)\);\n\s*ctxBox\.style\.bottom = `\$\{Math\.round\(d\.bottom - over\)\}px`;\n\s*if \(codex\) \{\n\s*ctxBox\.style\.left = `\$\{Math\.round\(Math\.max\(0, Math\.min\(r\.right - d\.left - ctxBox\.offsetWidth, d\.width - ctxBox\.offsetWidth\)\)\)\}px`;/);
-  assert.match(PAGE, /const METER_INFO_MS = AGENT === 'Codex' \? 15000 : 30000;/);
+  assert.match(PAGE, /const METER_INFO_MS = LOOK === 'codex' \? 15000 : 30000;/);
 });
 
 test('a Codex conversation\'s / list has of the page\'s buttons only Plan mode and IDE context, with no group headings, and the / button as on the other pages', () => {
-  assert.match(PAGE, /const button = \(name, description, iconName, btn, over\) => \{\n\s*if \(AGENT === 'Codex' && name !== 'plan' && name !== 'ide'\) return;/);
-  assert.match(PAGE, /const grouped = menu\.kind === 'slash' && AGENT !== 'Codex' && menu\.items\.some/);
+  assert.match(PAGE, /const button = \(name, description, iconName, btn, over\) => \{\n\s*if \(LOOK === 'codex' && name !== 'plan' && name !== 'ide'\) return;/);
+  assert.match(PAGE, /const grouped = menu\.kind === 'slash' && LOOK === 'panel' && menu\.items\.some/);
   assert.match(PAGE, /slashBtn\.hidden = !anyCommand;/);
 });
 
 test('a failed file search reaches the @ list as its error, and a Codex $ list with no match stays open and says so', () => {
   assert.match(PAGE, /\.\.\.\(typeof m\.error === 'string' && m\.error \? \{ error: m\.error \} : \{\}\) \};/);
-  assert.match(PAGE, /menu\.loading \? 'Looking for files…' : menu\.error \? 'Unable to search files' : \(AGENT === 'Codex' \? 'No file matches' : 'No files found'\)/);
-  assert.match(PAGE, /if \(!got\.items\.length && !got\.loading && !got\.error && AGENT !== 'Codex'\) \{ closeMenu\(\); return; \}/);
+  assert.match(PAGE, /menu\.loading \? 'Looking for files…' : menu\.error \? 'Unable to search files' : \(LOOK === 'codex' \? 'No file matches' : 'No files found'\)/);
+  assert.match(PAGE, /if \(!got\.items\.length && !got\.loading && !got\.error && LOOK === 'panel'\) \{ closeMenu\(\); return; \}/);
   assert.match(PAGE, /if \(!rows\.length && menu\.kind === 'skill'\) rows\.push\(el\('div', 'menu-empty', 'No skills or apps found'\)\);/);
   assert.match(PAGE, /if \(!rows\.length && menu\.kind === 'slash' && CH\) rows\.push\(el\('div', 'menu-empty', 'No commands'\)\);/,
     'a Codex page\'s / menu with nothing matching says No commands, as Codex\'s composer says (composer.slashCommands.noResults), and does not close');
@@ -136,8 +136,8 @@ test('every page has ℹ and ♪ after the spacer, at the right, as the Claude C
 });
 
 test('a Codex conversation\'s plan switch is read out as Plan and, while on, is plain grey words', () => {
-  assert.match(PAGE, /planBtn\.title = p\.title;\n\s*\/\*[^*]*\*\/\n\s*if \(AGENT === 'Codex'\) planBtn\.setAttribute\('aria-label', 'Plan'\);/);
-  assert.match(CSS, /body\[data-agent="Codex"\] #tools #planToggle\.turn-toggle\.on \{\n\s*background: transparent;\n\s*color: var\(--vscode-descriptionForeground\);\n\s*box-shadow: none;\n\}/);
+  assert.match(PAGE, /planBtn\.title = p\.title;\n\s*\/\*[^*]*\*\/\n\s*if \(LOOK === 'codex'\) planBtn\.setAttribute\('aria-label', 'Plan'\);/);
+  assert.match(CSS, /body\[data-look="codex"\] #tools #planToggle\.turn-toggle\.on \{\n\s*background: transparent;\n\s*color: var\(--vscode-descriptionForeground\);\n\s*box-shadow: none;\n\}/);
 });
 
 test('the handbook says which features work only on Linux, and that a Codex conversation is not told when a detached command ends elsewhere', () => {

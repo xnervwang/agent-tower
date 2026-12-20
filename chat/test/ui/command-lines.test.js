@@ -300,7 +300,7 @@ test('a hooked arrow a line high in the 2ch before every row a line wraps onto, 
   assert.equal((svg.match(/<path /g) || []).length, 1);
   /* The control edge's colour is the Claude Code panel's: its quiet ink at 75%, the contrast border in a high contrast theme. */
   const look = rulesOf(LOOK);
-  assert.equal(Object.assign({}, ...look.filter((r) => r.selector === 'body:not([data-agent="Codex"])' && !r.at.length).map((r) => r.decl))['--cc-control-border'], 'color-mix(in srgb, var(--cc-quiet) 75%, transparent)');
+  assert.equal(Object.assign({}, ...look.filter((r) => r.selector === 'body[data-look="panel"]' && !r.at.length).map((r) => r.decl))['--cc-control-border'], 'color-mix(in srgb, var(--cc-quiet) 75%, transparent)');
   assert.ok(look.some((r) => /vscode-high-contrast/.test(r.selector) && r.decl['--cc-control-border'] === 'var(--vscode-contrastBorder)'));
 });
 

@@ -37,8 +37,8 @@ function value(body, prop) {
   return all.length ? all[all.length - 1][1].replace(/\s+/g, ' ').trim() : null;
 }
 
-const BAR_BY = 'body[data-agent="Codex"] #bottom.rail-by';
-const ASK_IN_DOCK = 'body[data-agent="Codex"] #dock > .question.cc-ask.docked:not(.settled)';
+const BAR_BY = 'body[data-look="codex"] #bottom.rail-by';
+const ASK_IN_DOCK = 'body[data-look="codex"] #dock > .question.cc-ask.docked:not(.settled)';
 
 test("Codex's own question over the message box is as wide as the box, like the tabbed question card chat.css docks there on every page", () => {
   assert.equal(value(rule(CHROME, ASK_IN_DOCK), 'width'), '100%', "a question of Codex's own in the dock is the dock's width");

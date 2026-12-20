@@ -12,11 +12,11 @@ peek(caller, key) gives the conversation's title and who set it, from the title 
 parts of its status), its plan's open rows with the questions it has for the user, and the text it wrote after the
 user's last message, without tool calls, tool output or thinking. With `said`, it
 gives the user's latest messages in that conversation instead, oldest first, each with its time: what was typed into it,
-also while a turn ran, and not messages from other sessions or notices, nor a message another conversation sent through
-Agent Tower, whose first line says so (messaging.is_message). A message a supervisor sent there is marked with the
-supervisor's name: one sent for the user, whose first line Agent Tower writes (supervisor_line.py), and a lead's
-hand-over note or a new lead's first message (LEAD_LINE). A supervisor checks a handoff against them. Nothing is
-written.
+also while a turn ran (queued_text()), and not messages from other sessions or notices, nor a message another
+conversation sent through Agent Tower, whose first line says so (messaging.is_message). Only the words of a message
+count, so one of images alone is not listed. A message a supervisor sent there is marked with the supervisor's name:
+one sent for the user, whose first line Agent Tower writes (supervisor_line.py), and a lead's hand-over note or a new
+lead's first message (LEAD_LINE). A supervisor checks a handoff against them. Nothing is written.
 
 A Claude Code conversation's state comes from Claude Code's session records and the rest from its transcript. For
 another agent's conversation, whose key is "<source id>:<session id>" (steward_table.py), the state comes from Agent
@@ -212,8 +212,39 @@ def is_prompt(row):
         not any(isinstance(b, dict) and b.get("type") == "tool_result" for b in listed(content))
 
 
+def content_text(content):
+    """The words of a message's content: the string, or the text blocks of a list joined by line breaks."""
+    if isinstance(content, str):
+        return content.strip()
+    return "\n".join(str(b.get("text") or "") for b in listed(content) if isinstance(b, dict) and b.get("type") == "text").strip()
+
+
+def queued_typed(att):
+    """Whether queued_command attachment `att` keeps a message the user typed while a turn ran. Claude Code keeps such a
+    message where the model read it, with its content blocks as the prompt. One taken from the program's own input has
+    rowSource "local"; one sent from Claude Code's panel, or by a Claude Code that writes no rowSource, has none and is of
+    no origin or of kind human. Any other rowSource ("recorded": a task's notice the program wrote itself), a commandMode
+    other than prompt, another session's message (of kind peer) and text added for the model only (isMeta) are not the
+    user's. src/engines/claude/history.js sentWhileRunning() reads it the same way."""
+    if att.get("rowSource") not in (None, "local") or att.get("commandMode") not in (None, "prompt") or att.get("isMeta"):
+        return False
+    origin = att.get("origin")
+    return origin is None or isinstance(origin, dict) and origin.get("kind") == "human"
+
+
+def queued_text(row):
+    """The words of the message the user typed while a turn ran that `row` keeps (queued_typed()), "" for any other
+    row."""
+    att = row.get("attachment")
+    if row.get("isSidechain") or not isinstance(att, dict) or att.get("type") != "queued_command":
+        return ""
+    return content_text(att.get("prompt")) if queued_typed(att) else ""
+
+
 def latest_reply(path):
-    """The text of what the conversation said after the user's last message, oldest part first."""
+    """The text of what the conversation said after the user's last message, oldest part first. A message the user typed
+    while a turn ran counts from where the model read it, as chat/src/host/reply-file.js counts it for another agent's
+    conversation: what the conversation said before that is not part of the reply."""
     tail = open_tail(path)
     if tail is None:
         return ""
@@ -227,7 +258,7 @@ def latest_reply(path):
             continue
         if not isinstance(row, dict):
             continue
-        if is_prompt(row):
+        if is_prompt(row) or queued_text(row):
             break
         if row.get("type") == "assistant" and not row.get("isSidechain"):
             for b in reversed(listed((row.get("message") or {}).get("content"))):
@@ -238,24 +269,31 @@ def latest_reply(path):
 
 
 def prompt_text(row):
-    """What the user typed, on a row that is_prompt() accepts or that records a message typed while a turn ran."""
-    att = row.get("attachment")
-    if isinstance(att, dict) and att.get("type") == "queued_command" and isinstance(att.get("prompt"), str):
-        return att["prompt"].strip()
-    if not is_prompt(row):
-        return ""
-    content = (row.get("message") or {}).get("content")
-    if isinstance(content, str):
-        return content.strip()
-    return "\n".join(str(b.get("text") or "") for b in listed(content) if isinstance(b, dict) and b.get("type") == "text").strip()
+    """What the user typed, on a row that is_prompt() accepts or that keeps a message typed while a turn ran
+    (queued_text())."""
+    if row.get("type") == "attachment":
+        return queued_text(row)
+    return content_text((row.get("message") or {}).get("content")) if is_prompt(row) else ""
+
+
+def said_of(row):
+    """The id and the time of the message `row` keeps. A queued_command attachment gives the message's own id
+    (source_uuid), which a user record of the same message has as its uuid, and the time the message came; a user record
+    gives its uuid and its time."""
+    att = row.get("attachment") if isinstance(row.get("attachment"), dict) else {}
+    ident = att.get("source_uuid") or row.get("uuid")
+    at = str(att.get("timestamp") or row.get("timestamp") or "")[:19].replace("T", " ")
+    return ident if isinstance(ident, str) else "", at
 
 
 def user_said(path, limit=MAX_SAID):
-    """The user's latest `limit` messages in a transcript, oldest first, as (time, text)."""
+    """The user's latest `limit` messages in a transcript, oldest first, as (time, text). A message Claude Code kept
+    twice, as two attachments or as one and a user record (said_of()), is listed once, where it came first; so is the
+    same text twice running."""
     tail = open_tail(path)
     if tail is None:
         return []
-    out = []
+    out, kept = [], {}
     for line in tail.lines(TAIL_BYTES):
         if TOOL_RESULT in line:
             continue
@@ -266,9 +304,16 @@ def user_said(path, limit=MAX_SAID):
         if not isinstance(row, dict) or row.get("isSidechain"):
             continue
         text = past_notices(prompt_text(row))
-        if not text or text.startswith(NOT_TYPED) or is_message(text) or (out and out[-1][1] == text):
+        if not text or text.startswith(NOT_TYPED) or is_message(text):
             continue
-        out.append((str(row.get("timestamp") or "")[:19].replace("T", " "), text))
+        ident, at = said_of(row)
+        if ident in kept:
+            out.remove(kept[ident])
+        elif out and out[-1][1] == text:
+            continue
+        out.append((at, text))
+        if ident:
+            kept[ident] = out[-1]
         if len(out) >= limit:
             break
     return list(reversed(out))

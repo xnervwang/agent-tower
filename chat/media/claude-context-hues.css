@@ -9,11 +9,11 @@
    name takes one of the panel's eight chart colours by its place in the table (.cu-chart-1 to .cu-chart-8), and free
    space the stronger hairline the bar lies on. The box over the ring colours them alike. These rules come after
    chat.css and context-usage.css and replace their category colours; a Codex page keeps the old ones. */
-body:not([data-agent="Codex"]) {
+body[data-look="panel"] {
   --cu-deep: .62;
   --cu-mid: .72;
   --cu-pale: .83;
-  --cu-orange: #d97757;
+  --cu-orange: var(--palette-claude-code-orange);
   --context-messages: oklch(from var(--cu-orange) var(--cu-mid) .12 calc(h + 210));
   --context-prompt: oklch(from var(--cu-orange) var(--cu-pale) .12 calc(h + 50));
   --context-tools: oklch(from var(--cu-orange) var(--cu-deep) .15 calc(h + 260));
@@ -24,31 +24,31 @@ body:not([data-agent="Codex"]) {
   --context-skills: oklch(from var(--cu-orange) var(--cu-mid) .15 calc(h + 315));
   --context-buffer: var(--cc-dialog-quiet);
 }
-body:is(.vscode-light, .vscode-high-contrast-light):not([data-agent="Codex"]) {
+body:is(.vscode-light, .vscode-high-contrast-light)[data-look="panel"] {
   --cu-deep: .44;
   --cu-mid: .56;
   --cu-pale: .65;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) {
+body.vscode-high-contrast[data-look="panel"] {
   --context-buffer: color-mix(in srgb, var(--cc-primary) 55%, var(--at-bg));
 }
-body:not([data-agent="Codex"]) .cu-c-prompt { background: var(--context-prompt); }
-body:not([data-agent="Codex"]) .cu-c-tools { background: var(--context-tools); }
-body:not([data-agent="Codex"]) .cu-c-servers { background: var(--context-servers); }
-body:not([data-agent="Codex"]) .cu-c-server-text { background: var(--context-server-text); }
-body:not([data-agent="Codex"]) .cu-c-agents { background: var(--context-agents); }
-body:not([data-agent="Codex"]) .cu-c-memory { background: var(--context-memory); }
-body:not([data-agent="Codex"]) .cu-c-skills { background: var(--context-skills); }
-body:not([data-agent="Codex"]) .cu-c-messages { background: var(--context-messages); }
-body:not([data-agent="Codex"]) .cu-c-buffer { background: var(--context-buffer); }
-body:not([data-agent="Codex"]) .cu-chart-1 { background: rgb(from var(--vscode-charts-orange, #f97316) r g b / 1); }
-body:not([data-agent="Codex"]) .cu-chart-2 { background: var(--vscode-charts-blue, #3b82f6); }
-body:not([data-agent="Codex"]) .cu-chart-3 { background: var(--vscode-charts-green, #22c55e); }
-body:not([data-agent="Codex"]) .cu-chart-4 { background: var(--vscode-charts-yellow, #eab308); }
-body:not([data-agent="Codex"]) .cu-chart-5 { background: var(--vscode-charts-purple, #a855f7); }
-body:not([data-agent="Codex"]) .cu-chart-6 { background: var(--vscode-charts-red, #ef4444); }
-body:not([data-agent="Codex"]) .cu-chart-7 { background: var(--vscode-terminal-ansiCyan); }
-body:not([data-agent="Codex"]) .cu-chart-8 { background: var(--vscode-charts-foreground, #888); }
-body:not([data-agent="Codex"]):not(.vscode-high-contrast) .cu-row:not(.cu-head) .cu-sw:not([class*="sw-"]) {
+body[data-look="panel"] .cu-c-prompt { background: var(--context-prompt); }
+body[data-look="panel"] .cu-c-tools { background: var(--context-tools); }
+body[data-look="panel"] .cu-c-servers { background: var(--context-servers); }
+body[data-look="panel"] .cu-c-server-text { background: var(--context-server-text); }
+body[data-look="panel"] .cu-c-agents { background: var(--context-agents); }
+body[data-look="panel"] .cu-c-memory { background: var(--context-memory); }
+body[data-look="panel"] .cu-c-skills { background: var(--context-skills); }
+body[data-look="panel"] .cu-c-messages { background: var(--context-messages); }
+body[data-look="panel"] .cu-c-buffer { background: var(--context-buffer); }
+body[data-look="panel"] .cu-chart-1 { background: rgb(from var(--vscode-charts-orange, #f97316) r g b / 1); }
+body[data-look="panel"] .cu-chart-2 { background: var(--vscode-charts-blue, #3b82f6); }
+body[data-look="panel"] .cu-chart-3 { background: var(--vscode-charts-green, #22c55e); }
+body[data-look="panel"] .cu-chart-4 { background: var(--vscode-charts-yellow, #eab308); }
+body[data-look="panel"] .cu-chart-5 { background: var(--vscode-charts-purple, #a855f7); }
+body[data-look="panel"] .cu-chart-6 { background: var(--vscode-charts-red, #ef4444); }
+body[data-look="panel"] .cu-chart-7 { background: var(--vscode-terminal-ansiCyan); }
+body[data-look="panel"] .cu-chart-8 { background: var(--vscode-charts-foreground, #888); }
+body[data-look="panel"]:not(.vscode-high-contrast) .cu-row:not(.cu-head) .cu-sw:not([class*="sw-"]) {
   background: var(--at-hairline-strong);
 }

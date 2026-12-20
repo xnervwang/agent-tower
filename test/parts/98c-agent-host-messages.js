@@ -139,6 +139,27 @@ module.exports = async ({ ok, eq, tmp, root, wait }) => {
     m.dispose();
   }
 
+  /* A Claude Code conversation the host does not run, as a claude --bg session is: its Claude Code source confirms a
+     send from the conversation's transcript. */
+  {
+    const BG = 'f1bc76a3-0000-4000-8000-0000000000b9';
+    const to = 'claude-code:c4b50f40-0000-4000-8000-000000000001';
+    const at = Date.now();
+    const file = path.join(tmp('host-messages-bg'), `${BG}.jsonl`);
+    const command = `python3 /home/u/hooks/message.py send --to ${to} <<'EOF'\nThe job is done.\nEOF`;
+    fs.writeFileSync(file, `${JSON.stringify({ type: 'assistant', timestamp: new Date(at - 300).toISOString(), sessionId: BG,
+      message: { role: 'assistant', content: [{ type: 'tool_use', id: 'toolu_bg1', name: 'Bash', input: { command } }] } })}\n`);
+    const fakeApi = { conversations: () => [], onEvent: () => ({ dispose() {} }), sourceIdOf: (e) => (e === 'claude' ? 'claude-code' : e),
+      engineOfSource: (s) => (s === 'claude-code' ? 'claude' : ''), record: () => null, deliver: async () => ({ outcome: 'submitted' }) };
+    const bg = createChecks(fakeApi, { engines: ['claude'], confirmMs: 300, pollMs: 20, transcriptOf: (id) => (id === BG ? file : '') });
+    const cc = bg.registry.get('claude-code');
+    const details = { to, at, via: 'command' };
+    eq([await cc.madeRequest(BG, 'send', 'The job is done.', details), await cc.madeRequest(BG, 'send', 'The job is done.', details),
+      await cc.madeRequest(BG, 'send', 'Push the tag.', details)], [true, false, false],
+    'in the host, a send from a Claude Code conversation it does not run is confirmed once from that conversation\'s transcript, and one its transcript does not hold is refused');
+    bg.dispose();
+  }
+
   /* Between stop() and start() nothing is taken. */
   await mail.stop();
   const k5 = request(A, '', '', 'list');

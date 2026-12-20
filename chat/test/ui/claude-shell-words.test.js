@@ -137,10 +137,10 @@ test('the page loads it after command-odd.js and before chat.js; its marks are t
   const rule = (sel) => { const i = flat.indexOf(`${sel} {`); assert.ok(i >= 0, sel); return flat.slice(i, flat.indexOf('}', i)); };
   /* A program's name has the same weight on a Codex page as on a Claude Code page; the rule's :is() is as specific as
      its most specific argument. */
-  const prog = rule('body:is([data-agent="Claude Code"], [data-agent="Codex"]) .tool .tool-in pre [data-part="program"]');
+  const prog = rule('body:is([data-agent="Claude Code"], [data-look="codex"]) .tool .tool-in pre [data-part="program"]');
   assert.match(prog, /font-weight: 600;/);
   assert.match(prog, /color: var\(--at-ink-strong\);/);
-  const box = rule('body:is([data-agent="Claude Code"], [data-agent="Codex"]) .tool .tool-in pre [data-odd]');
+  const box = rule('body:is([data-agent="Claude Code"], [data-look="codex"]) .tool .tool-in pre [data-odd]');
   for (const d of ['outline: 1px solid var(--cc-odd-character-border);', 'outline-offset: -1px;', 'border-radius: 2px;', 'padding-inline: 2px;']) assert.ok(box.includes(d), d);
 });
 

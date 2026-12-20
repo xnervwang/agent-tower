@@ -32,7 +32,7 @@
      observers. */
   function needed(win) {
     const doc = win && win.document;
-    if (!doc || !doc.body || doc.body.dataset.agent === 'Codex') return false;
+    if (!doc || !doc.body || doc.body.dataset.look === 'codex') return false;
     if (typeof win.ResizeObserver !== 'function' || typeof win.MutationObserver !== 'function') return false;
     const css = win.CSS;
     return !(css && typeof css.supports === 'function' && css.supports('anchor-scope: all'));

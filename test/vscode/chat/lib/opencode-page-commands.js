@@ -10,8 +10,9 @@
  *   OC2  /mention puts an @ at the start of the box and opens the project's files;
  *   OC3  /effort opens the model menu with the focus on its effort levels, and a level picked there becomes the
  *        conversation's effort, which the model pill names;
- *   OC4  /help, typed in full, opens the menu a slash in the box opens, which lists the page's commands and
- *        OpenCode's own (compact, init, review).
+ *   OC4  /help, typed in full, opens the Slash commands dialog a Claude Code page's /help opens, which lists the
+ *        commands of the menu's Slash Commands section, OpenCode's own among them (compact, init, review), and no
+ *        skills: it says nothing of loading them.
  * The tab is closed at the end.
  */
 const oc = require('./opencode-turns');
@@ -27,6 +28,16 @@ function readMenu() {
     else rows.push({ section, name: t(n.querySelector('.menu-name')) });
   }
   return { open: !!menu && !menu.hidden, rows };
+}
+
+/* In the page: the Slash commands dialog, its title, its commands' names, and whether it says it is loading skills;
+   null while it is not open. */
+function readDialog() {
+  const box = document.querySelector('.cl-slash-box');
+  if (!box) return null;
+  const t = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  return { title: t(box.querySelector('.cl-dialog-title')), names: [...box.querySelectorAll('.cl-skill-name')].map(t),
+    loading: [...box.querySelectorAll('.cl-help')].some((n) => /loading skills/i.test(t(n))), states: box.querySelectorAll('.cl-skill-state').length };
 }
 
 /* In the page: whether the list of your messages, the model menu and the command menu show, where the focus is, what the
@@ -91,13 +102,16 @@ async function run(t) {
     // OC4. Help.
     await f.fill('#input', '/help');
     await f.press('#input', 'Enter');
-    const helped = await until(async () => { const m = await f.evaluate(readMenu); return m.open && m.rows.length > 3 ? m : null; }, 10000, 200);
-    const names = helped ? helped.rows.map((r) => r.name.replace(/^\//, '')) : [];
-    check(!!helped && ['compact', 'init', 'review'].every((n) => names.includes(n)) && names.includes('Bookmarks'),
-      "OC4: /help opens the command menu, which lists the page's commands and OpenCode's own (/compact, /init, /review)", helped || await read());
+    const helped = await until(async () => { const d = await f.evaluate(readDialog); return d && d.names.length > 3 ? d : null; }, 10000, 200);
+    const after = await read();
+    check(!!helped && helped.title === 'Slash commands' && ['/compact', '/init', '/review'].every((n) => helped.names.includes(n))
+      && !helped.names.includes('/help') && !after.menu && after.input === '',
+    "OC4: /help opens the Slash commands dialog, which lists OpenCode's own commands (/compact, /init, /review) and not /help, in place of the / menu", { helped, after });
+    check(!!helped && !helped.loading && helped.states === 0, 'OC4: the dialog lists the commands alone: no Loading skills…, no skill states', helped);
     await shot('opencode-page-commands-02-help', { features: ['opencode-page-commands'], part: c.EDITOR,
-      expect: "An OpenCode chat tab with a slash in the message box and the command menu open over it, in sections as on a Claude Code page: Context with Attach file and Mention file from this project, Session with Bookmarks and Export session, and Slash Commands listing compact, init and review among others." });
-    await page.keyboard.press('Escape').catch(() => {});
+      expect: 'An OpenCode chat tab dimmed under a dialog titled "Slash commands", near the top of the page, with a close button at the right of the title and a box "Filter commands…" under it, then a list of commands each with its grey description, compact, init and review among them. No "Loading skills…" line, no skill states at the right of the rows; the message box behind it empty.' });
+    await f.press('.cl-slash-box .cl-search', 'Escape').catch(() => {});
+    await until(async () => ((await f.evaluate(readDialog)) ? null : true), 10000, 200);
   } finally {
     await c.close();
   }

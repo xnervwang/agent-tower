@@ -1,0 +1,18 @@
+{
+  "id": "claude-mcp-dialog",
+  "what": "The MCP servers dialog of a Claude Code conversation (/mcp) as the Claude Code panel's new look draws it: its servers under a heading for each scope, the connectors never used folded under Show unused, Filter servers… with the keyboard, no server of the engine's own (claude-vscode), and a click on a server opening its page with its state, scope, buttons and tools; Learn more about MCP at the dialog's end while the servers load and once they are read; and where the program could not list them, Couldn't load servers: with Try again beside Add server in the title bar",
+  "steps": [
+    "t1-menu-mcp"
+  ],
+  "looks": [
+    "t1-menu-mcp-01-list",
+    "t1-menu-mcp-02-server"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

@@ -1,0 +1,17 @@
+{
+  "id": "claude-focus-counts",
+  "what": "The lines added and removed on Focus view's line for a Claude Code turn's folded calls, \"+N\" and the minus sign before \"N\", in the green and red the Claude Code panel's new look writes its folded row's counts in, which are those of a call's row: the theme's colours of added and deleted files, the green turned towards the panel's hue, mixed into the text colour, the red lifted in a dark theme, both held dark in a light one and the red the error ink in High Contrast; in Dark Modern, Light Modern, High Contrast and High Contrast Light",
+  "steps": [
+    "claude-focus-counts"
+  ],
+  "looks": [
+    "focus-counts-01-dark",
+    "focus-counts-02-light",
+    "focus-counts-03-high-contrast"
+  ],
+  "settings": [
+    "agentTower.chat.focusView"
+  ],
+  "commands": [],
+  "views": []
+}

@@ -77,11 +77,18 @@ module.exports = async ({ eq, note, tmp, root }) => {
       const one = sizeOf(path.join(config, 'jobs', '1a2b3c4d')) + 3000 + 500;
       const two = sizeOf(path.join(config, 'jobs', '2b3c4d5e')) + 100;
       eq(what.replace(/\(\d+(?:\.\d)? (?:B|KB)\)/g, '(n)'),
-        `1 transcript, its scratch folder (${linked ? 4 : 3} files) (n). Not deleted: the 2 background sessions it started, "bg-one echo reply" (n), 2b3c4d5e (n), which Claude Code removes after its own retention period`,
-        'the confirmation counts its scratch folders and names the background sessions it started, which are not deleted');
-      eq(sizes, [D.size(transcript + scratch), D.size(one), D.size(two)],
-        'the sizes are of what goes, with the scratch folders, and of each background session\'s job record and its own conversation\'s files');
-      eq((await engine.describeDeletion([other]))[0].what, 'its scratch folder (1 file) (1 B)', 'a conversation with no transcript left still says what of it is on disk');
+        '1 transcript (n). Not deleted: the 2 background sessions it started, "bg-one echo reply" (n), 2b3c4d5e (n), which Claude Code removes after its own retention period',
+        'the confirmation names the background sessions it started, which are not deleted, and leaves the scratch folders to their own lines');
+      eq([sizes, said[0].scratch.slice().sort()], [[D.size(transcript), D.size(one), D.size(two)],
+        [path.join(config, 'scratch', '-v', id), path.join(config, 'scratch', '-w', id), ...(linked ? [path.join(config, 'scratch', '-l', id)] : [])].sort()],
+      'the sizes are of what the engine deletes and of each background session\'s job record and its own conversation\'s files; `scratch` names each scratch folder, for Agent Tower to list');
+      void scratch;
+      eq([(await engine.describeDeletion([other]))[0].what, (await engine.describeDeletion([other]))[0].scratch], ['session data (0 B)', [path.join(config, 'scratch', '-w', other)]],
+        'a conversation with no transcript left still names its scratch folder');
+
+      await engine.deleteSession(other, { keepScratch: true });
+      eq(fs.existsSync(path.join(config, 'scratch', '-w', other, 'keep.md')), true, 'deleteSession with keepScratch leaves the scratch folder, for Agent Tower to remove');
+      write(path.join(config, 'scratch', '-w', other, 'keep.md'), 'd');
 
       await engine.deleteSession(id);
       eq([fs.existsSync(path.join(project, `${id}.jsonl`)), fs.existsSync(path.join(config, 'scratch', '-w', id)), fs.existsSync(path.join(config, 'scratch', '-v', id)),

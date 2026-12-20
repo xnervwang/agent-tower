@@ -34,7 +34,7 @@ const classes = (...start) => {
 };
 
 test('the log is a stop of Tab once the conversation has a row, on a Claude Code or OpenCode page; on Codex\'s throughout', () => {
-  const make = new Function('AGENT', 'welcomeEl', 'log', `${fn(PAGE, 'paintLogStop')}\nreturn paintLogStop;`);
+  const make = new Function('AGENT', 'welcomeEl', 'log', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${fn(PAGE, 'paintLogStop')}\nreturn paintLogStop;`);
   for (const agent of ['Claude Code', 'OpenCode', 'Codex']) {
     const welcome = { classList: classes() };
     const log = { tabIndex: 0 };
@@ -49,13 +49,13 @@ test('the log is a stop of Tab once the conversation has a row, on a Claude Code
     assert.equal(log.tabIndex, agent === 'Codex' ? 0 : -1, `${agent}: back to the empty page`);
   }
   assert.match(fn(PAGE, 'paintWelcome'), /welcomeEl\.classList\.toggle\('log-has-rows', rows\);\n\s*paintLogStop\(\);/, 'drawn again with the rows');
-  assert.match(PAGE, /log\.setAttribute\('aria-label', AGENT === 'Codex' \? 'Conversation' : `\$\{AGENT\} session`\);\n {2}paintLogStop\(\);\n/,
+  assert.match(PAGE, /log\.setAttribute\('aria-label', LOOK === 'codex' \? 'Conversation' : `\$\{AGENT\} session`\);\n {2}paintLogStop\(\);\n/,
     'once the log is made a region, after its tabIndex 0');
 });
 
 test('with nothing to send the send button is disabled on a Claude Code or OpenCode page, not on Codex\'s; it stays the form\'s submit', () => {
   const make = new Function('AGENT', 'running', 'input', 'attached', 'stopBtn', 'sendBtn', 'caps', 'composerSet', 'paintStopHintNow',
-    `${fn(PAGE, 'paintSend')}\nreturn paintSend;`);
+    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${fn(PAGE, 'paintSend')}\nreturn paintSend;`);
   for (const agent of ['Claude Code', 'OpenCode', 'Codex']) {
     const input = { value: '' };
     const sendBtn = { hidden: false, disabled: false, classList: classes('empty'), setAttribute() {} };

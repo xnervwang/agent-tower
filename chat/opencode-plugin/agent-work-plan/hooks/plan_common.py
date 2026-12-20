@@ -159,6 +159,9 @@ DEFAULTS = {
     # Whether the Stop hook asks the agent for the brief (see BRIEF_WIDTH below) and the injected block shows it. The
     # two commands that write it work either way.
     "brief": True,
+    # Whether the conversation may register the files, folders and worktrees it made for Agent Tower to offer to remove
+    # with it (resources.py). Reading and dropping registrations work either way.
+    "resources": True,
     # In which conversations the model is told it can search the skills here (tell-skill-search.py): "on" in all of
     # them, "off" in none, "auto" only where the skill list (SKILLS_SUFFIX below) says the agent's own listing leaves
     # skills out or cuts their descriptions.
@@ -583,6 +586,22 @@ def closed_file(plan):
 def archived(node):
     """Whether a row is the placeholder of one moved to the archive."""
     return isinstance(node, dict) and node.get("archived") is True
+
+
+"""The plan format: `format` at the top of a plan and of its archive, 1 when absent.
+
+PLAN_FORMAT is the format these scripts write, the same number src/workplan.js reads as its PLAN_FORMAT. A plan
+plan-row.py starts is written with it. A plan or an archive of a later format was written by a newer Agent Tower, and
+a copy of these scripts that changed it would write it back without what that format adds; plan-row.py leaves such a
+file as it is and fails (newer_format).
+"""
+PLAN_FORMAT = 1
+
+
+def newer_format(doc):
+    """The format of `doc`, a parsed plan or archive, when it is later than PLAN_FORMAT; else None."""
+    fmt = doc.get("format") if isinstance(doc, dict) else None
+    return fmt if isinstance(fmt, int) and not isinstance(fmt, bool) and fmt > PLAN_FORMAT else None
 
 
 def write_atomic(path, text):

@@ -1,0 +1,18 @@
+{
+  "id": "claude-up-history",
+  "what": "Up in the empty message box of a new Claude Code conversation brings back the message sent last in another Claude Code conversation in the same folder, and going on with Up goes through older ones, never one sent in an OpenCode conversation; once the conversation has a message of its own, Up brings that back first and the next Up the other conversation's, as the claude program's terminal UI goes on to the prompts of the project's other sessions",
+  "steps": [
+    "claude-up-history"
+  ],
+  "looks": [
+    "claude-up-history-01-new"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.newConversation"
+  ],
+  "views": []
+}

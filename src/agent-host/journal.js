@@ -221,9 +221,13 @@ function createJournal({ dir, maxBytes = MAX_BYTES, log = () => {} }) {
      * `base` the history (its trimmed part included), `start` the seq before the first logged event, `size` the length
      * of the event's JSON as its line gives it (undefined when the line does not say); or null when the
      * files do not agree. With `cutAt` (a turnId) the log is cut before the last turnStart of that turn and the
-     * conversation goes on under `epoch` (a new one): its windows read it again whole.
+     * conversation goes on under `epoch` (a new one): its windows read it again whole. With `cutAfter` ({ epoch, seq },
+     * where an engine's checkpoint says the log stood when it was written: host.js markOf()) the events after that seq
+     * are cut, and the conversation goes on under `epoch` (a new one), `cut` true; when the log ends there it stays as it
+     * is, under its epoch; when the mark is of another epoch, before the events still logged, or past the last one, the log
+     * stays as it is and `unplaced` is true.
      */
-    load(folder, { cutAt = '', epoch = '' } = {}) {
+    load(folder, { cutAt = '', cutAfter = null, epoch = '' } = {}) {
       const at = path.join(dir, folder);
       const meta = readJson(path.join(at, 'meta.json'));
       if (!meta || meta.format !== FORMAT || !meta.key || !meta.epoch) return null;
@@ -240,17 +244,29 @@ function createJournal({ dir, maxBytes = MAX_BYTES, log = () => {} }) {
       if (events.length && lastTrimmed && events[0].seq !== lastTrimmed + 1) return null;
       let kept = events;
       let m = meta;
-      if (cutAt) {
-        let i = events.length - 1;
-        while (i >= 0 && !(events[i].ev && events[i].ev.type === 'turnStart' && events[i].ev.turnId === cutAt)) i -= 1;
-        if (i >= 0) kept = events.slice(0, i);
+      /* The seq before the first event logged, and the last one. */
+      const first = events.length ? events[0].seq - 1 : lastTrimmed;
+      const last = events.length ? events[events.length - 1].seq : lastTrimmed;
+      let unplaced = false;
+      let cut = false;
+      if (cutAfter && !cutAt) {
+        const at = Number(cutAfter.seq);
+        if (String(cutAfter.epoch || '') !== String(meta.epoch) || !Number.isSafeInteger(at) || at < first || at > last) unplaced = true;
+        else if (at < last) { kept = events.filter((x) => x.seq <= at); cut = true; }
+      }
+      if (cutAt || cut) {
+        if (cutAt) {
+          let i = events.length - 1;
+          while (i >= 0 && !(events[i].ev && events[i].ev.type === 'turnStart' && events[i].ev.turnId === cutAt)) i -= 1;
+          if (i >= 0) kept = events.slice(0, i);
+        }
         m = { ...meta, epoch: epoch || `${meta.epoch}.r` };
         try {
           fs.renameSync(path.join(at, `history-${safeEpoch(meta.epoch)}.jsonl`), path.join(at, `history-${safeEpoch(m.epoch)}.jsonl`));
           writeAtomic(path.join(at, `events-${safeEpoch(m.epoch)}.jsonl`), linesOf(kept, spans, more.buf));
           try { fs.unlinkSync(path.join(at, `events-${safeEpoch(meta.epoch)}.jsonl`)); } catch (_) { /* gone */ }
           writeAtomic(path.join(at, 'meta.json'), JSON.stringify(m));
-        } catch (e) { log(`starting ${meta.key} again from the turn it runs: ${e.message}`); return null; }
+        } catch (e) { log(`starting ${meta.key} again ${cut ? 'from where its program was checkpointed' : 'from the turn it runs'}: ${e.message}`); return null; }
       }
       /* The seq before the first event kept: where a cut log goes on from, or the last trimmed one. */
       const start = events.length ? events[0].seq - 1 : lastTrimmed;
@@ -261,7 +277,7 @@ function createJournal({ dir, maxBytes = MAX_BYTES, log = () => {} }) {
       const ops = opsFile && Array.isArray(opsFile.ops) ? opsFile.ops.map(String) : [];
       let bytes = 0;
       try { bytes = fs.statSync(path.join(at, `events-${safeEpoch(m.epoch)}.jsonl`)).size; } catch (_) { bytes = 0; }
-      return { meta: m, base, start, events: kept, ops, writer: () => writer(m.key, m, { bytes, pending, ops }) };
+      return { meta: m, base, start, events: kept, ops, writer: () => writer(m.key, m, { bytes, pending, ops }), ...(cut ? { cut: true } : {}), ...(unplaced ? { unplaced: true } : {}) };
     },
 
     /* A writer that writes nothing to disk, for a conversation relayed from an earlier host (relay.js). */

@@ -181,6 +181,7 @@ const messageLine = require('../../../src/message-line');
 const supervisorLine = require('../../../src/supervisor-line');
 const { isNotice, noticeParts, splitEnd } = require('../notices');
 const claudeToolNames = require('../../media/claude-tool-names');
+const engineRegistry = require('../../../src/engines/registry');
 
 const MAX_SHOWN = 20000;
 /* The first line of a running call's output once its start was cut (case 'toolOutput'), as Codex's page writes it. */
@@ -196,7 +197,8 @@ const SUBAGENT_NAMED = new Set(['Agent', 'Task', 'task']);
 const BACKGROUND_OUTCOMES = new Set(['completed', 'failed', 'stopped']);
 const CHILD_ENTRIES = 60;
 const CHILD_TEXT = 4000;
-const ENGINES = Object.freeze(['opencode', 'claude', 'codex']);
+/* The agents with a chat page of their own (src/engines/registry.js page): the agent a page's state names is one of them. */
+const ENGINES = engineRegistry.PAGE_ENGINES;
 /* Shown on a turn the agent starts by itself (an `unsolicited` turnStart). OpenCode starts one after a background task
    finishes, or when a background subagent asks for permission; Claude Code after a background task it waited for has
    finished, or for a scheduled prompt. Codex starts one to keep working on the conversation's goal, which its panel
@@ -212,7 +214,7 @@ const NOTICE_HEAD = 'Agent Tower notice, not a message from the user:';
 const WAKEUP_LINE = /^\[Wake-up set in this conversation:[^\]\n]*\][ \t]*\r?\n/;
 /* Codex's name for the event that brings a whole turn's diff. */
 const TURN_DIFF = 'turn/diff/updated';
-const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
+const AGENT_NAMES = Object.freeze(Object.fromEntries(ENGINES.map((id) => [id, engineRegistry.labelOf(id)])));
 /* The same line when the turnStart names what began the turn (`origin`). The message that follows it in the turn says
    which task, subagent or prompt it was, and takes the line's place (originNotice). */
 const ORIGIN_NOTES = Object.freeze({
@@ -426,6 +428,30 @@ function handoffOf(text) {
   const cut = key.indexOf(':');
   return { sender: { sourceId: cut < 0 ? 'claude-code' : key.slice(0, cut), sessionId: cut < 0 ? key : key.slice(cut + 1),
     title: nameOf(m[1]), handoff: true }, body: t.slice(wrote.index + wrote[0].length) };
+}
+
+/* What a message the user did not type is, for the rows the page draws of it before the agent gives it back: the copy
+   the page queues or shows as it sends it, a row the agent holds, a message in Codex's own queue. `notice` { label,
+   text, raw } for a notice an extension sent (one another conversation passed on too), which the page draws as
+   Agent Tower's notice, `label` naming it as the notice in the log does and `raw` its words without the end line;
+   `sender` and `body` for a message from another conversation or a hand-off, the conversation it is from and its words
+   alone; null for any other text, a supervisor's message for the user among them. The words sent stay with the row
+   that keeps them. */
+function relayOf(text) {
+  const t = splitEnd(String(text == null ? '' : text))[0];
+  if (supervisorOf(t)) return null;
+  const handed = handoffOf(t);
+  if (handed) return { sender: handed.sender, body: handed.body };
+  const enveloped = senderOf(t);
+  if (enveloped && !isNotice(enveloped.body)) {
+    return { sender: { sourceId: enveloped.sourceId, sessionId: enveloped.sessionId, title: enveloped.title }, body: enveloped.body };
+  }
+  const inner = (enveloped ? enveloped.body : t).replace(/^\s+/, '');
+  const passed = enveloped ? handoffOf(inner) : null;
+  if (passed) return { sender: passed.sender, body: passed.body };
+  if (inner.startsWith(NOTICE_HEAD)) return { notice: { label: 'Agent Tower notice', text: clip(inner.slice(NOTICE_HEAD.length).trim()), raw: clip(inner) } };
+  const parts = noticeParts(inner);
+  return parts ? { notice: { label: parts.label, text: clip(parts.text), raw: clip(inner) } } : null;
 }
 
 /* What the `claude --bg` sessions a conversation started handed back, in the notice Agent Tower sends it of them
@@ -1283,7 +1309,8 @@ const QUIET = /^\s*(?:[-\u2013\u2014\u00b7\u2022]|\[\[quiet\]\])?\s*$/;
 
 /* Text and reasoning deltas extend the last item when it is the same kind in the same turn, and for text the same
    `phase`, unless the two name different replies of the model (replyId). A text item that holds a quiet reply carries
-   `quiet: true`, and the page hides it. */
+   `quiet: true`, and the page hides it. A text item a textEnd marked `ended` is being written again once a delta
+   extends it. */
 /* A thinking block without words shows as a row from this long on, as the Claude Code panel's new look draws one. */
 const THOUGHT_SHOWN_MS = 10000;
 
@@ -1293,7 +1320,9 @@ function addDelta(s, kind, delta, at, phase = '', replyId = '') {
   const last = s.items[s.items.length - 1];
   const quiet = (text, was) => (kind !== 'text' ? {} : QUIET.test(text) ? { quiet: true } : was && was.quiet ? { quiet: false } : {});
   const sameReply = !replyId || !last || !last.replyId || last.replyId === replyId;
-  if (last && last.kind === kind && last.turn === s.turn.id && (last.phase || '') === phase && !last.closed && sameReply) return replace(s, last.id, { text: last.text + delta, ...quiet(last.text + delta, last) });
+  if (last && last.kind === kind && last.turn === s.turn.id && (last.phase || '') === phase && !last.closed && sameReply) {
+    return replace(s, last.id, { text: last.text + delta, ...quiet(last.text + delta, last), ...(last.ended ? { ended: false } : {}) });
+  }
   /* A reply after one a hook closed (wentOn) starts without the blank line the agent put between its two messages. */
   const text = last && last.closed && last.turn === s.turn.id ? delta.replace(/^\n+/, '') : delta;
   if (!text) return s;
@@ -2423,6 +2452,10 @@ function holdMessage(s, ev, messageId, at) {
     at: known >= 0 ? held[known].at : (qi >= 0 && s.queued[qi].at) || (shown && shown.at) || at, full: text.slice(0, MAX_SHOWN * 10) };
   if (from) row.supervisor = { sourceId: from.sourceId, sessionId: from.sessionId, title: from.title };
   if (peer) row.sender = { sourceId: peer.sourceId, sessionId: peer.sessionId, title: peer.title };
+  /* A notice, and a hand-off, which the row draws as they are drawn once taken up; `typed` stays as it was. */
+  const told = from ? null : relayOf(text);
+  if (told && told.notice) { row.notice = told.notice; delete row.sender; }
+  if (told && told.sender && !peer) { row.sender = told.sender; row.text = clip(told.body, 4000); }
   /* Not written to the agent yet (Claude Code's `waiting`): it can be taken back, but not sent at once. */
   if (ev.waiting === true) row.waiting = true;
   const attached = attachmentsOf(ev.attachments);
@@ -2610,9 +2643,12 @@ function originMessage(s, ev, at) {
   const peer = peerSender(text, from, fromSession);
   /* A supervisor's notice another conversation passed on is Agent Tower's notice, drawn as one, not as that
      conversation's message. */
-  const told = noticeParts(peer.body);
+  /* A hand-off another conversation passed on is a message of the conversation that handed it on, as one Agent Tower
+     brings is. */
+  const handed = handoffOf(peer.body);
+  const told = handed ? null : noticeParts(peer.body);
   if (told) return addAside(s, { label: told.label, text: clip(told.text), system: true, raw: clip(peer.body) }, at);
-  const r = append({ ...s, lastAt: at }, { kind: 'user', turn, at, text: peer.body, sender: peer.sender, origin: ev.origin, ...messageId });
+  const r = append({ ...s, lastAt: at }, { kind: 'user', turn, at, text: handed ? handed.body : peer.body, sender: handed ? handed.sender : peer.sender, origin: ev.origin, ...messageId });
   if (s.turn) return { ...r.s, turnBy: s.turnBy === 'user' ? 'user' : 'message' };
   return placed(r, keptBy === 'user' ? 'user' : 'message');
 }
@@ -2658,6 +2694,11 @@ function reduce(s, ev, now) {
           /* Drawn without its end line; words after it are a message the program joined to the notice, the user's
              unless they begin as something else, under the record's id. */
           const [said, after] = splitEnd(String(ev.text));
+          /* The page's own row of it, shown as it was sent or queued, gives way to it. */
+          const si = queuedIndex(s.sending || [], String(ev.text));
+          if (si >= 0) s = replace({ ...s, sending: [...s.sending.slice(0, si), ...s.sending.slice(si + 1)] }, s.sending[si].id, { sending: false, hidden: true });
+          const qi = queuedIndex(s.queued, String(ev.text));
+          if (qi >= 0) s = { ...s, queued: [...s.queued.slice(0, qi), ...s.queued.slice(qi + 1)] };
           const told = agentTowerNotice(noticeBegan(s), said, at);
           return after ? reduce(told, { type: 'userMessage', text: after, at, messageId: ev.messageId, attachments: ev.attachments }, now) : told;
         }
@@ -2725,7 +2766,7 @@ function reduce(s, ev, now) {
       if (!woke && !peer && (from || !isNotice(passed || text))) s = answerAsks(s, text, at, !!reply);
       /* A hand-off is a message of the conversation that handed it on; any other notice an extension sent is not the
          user's either, and the page draws it as a line of the program's (`system`, with the notice as `raw`). */
-      const handed = !woke && !from && !peer ? handoffOf(text) : null;
+      const handed = !woke && !from && !peer ? handoffOf(passed || text) : null;
       if (handed) { item.text = handed.body; item.sender = handed.sender; }
       const notice = !woke && !from && !peer && !handed ? noticeParts(passed || text) : null;
       const row = notice ? { kind: 'aside', turn: item.turn, at, label: notice.label, text: clip(notice.text), system: true, raw: clip(text),
@@ -2793,6 +2834,17 @@ function reduce(s, ev, now) {
       return s;
     }
 
+    /* The agent finished the block of its reply the turn's last row is writing (src/engines/contract.js textEnd): the
+       row is `ended`, written whole, and the page draws all of it at once, as the Claude Code panel draws a text block
+       whole at its content_block_stop. Nothing changes when the turn's last row is not text, or is of another reply. */
+    case 'textEnd': {
+      const last = s.items[s.items.length - 1];
+      const reply = replyIdOf(ev);
+      if (!s.turn || !last || last.kind !== 'text' || last.turn !== s.turn.id || last.ended === true) return s;
+      if (reply && last.replyId && last.replyId !== reply) return s;
+      return replace(s, last.id, { ended: true });
+    }
+
     /* Claude Code's estimate of the tokens a thinking block has used while it shows no thinking text yet, as its
        panel's new look writes it in the working row; null when that block ends or its text starts. */
     case 'thinkingTokens':
@@ -2804,6 +2856,9 @@ function reduce(s, ev, now) {
          the Claude Code panel's new look draws as "Thought for Ns" only from THOUGHT_SHOWN_MS on. */
       if (!ev.delta) {
         const lastRow = s.items[s.items.length - 1];
+        /* A narration whose words streamed is told so with the message of its whole block: the row of those words is
+           marked (Claude Code's engine, mapper.js thoughtMarkOf). */
+        if (ev.narration === true && s.turn && lastRow && lastRow.kind === 'reasoning' && lastRow.turn === s.turn.id && lastRow.narration !== true) s = replace(s, lastRow.id, { narration: true });
         if (!Number.isFinite(ev.durationMs) || ev.durationMs < 0) return s;
         if (s.turn && lastRow && lastRow.kind === 'reasoning' && lastRow.turn === s.turn.id && lastRow.durationMs == null) return replace(s, lastRow.id, { durationMs: ev.durationMs });
         if (ev.durationMs < THOUGHT_SHOWN_MS) return s;
@@ -2818,6 +2873,8 @@ function reduce(s, ev, now) {
          "Thought for Ns" from it. */
       const last = s.items[s.items.length - 1];
       if (Number.isFinite(ev.durationMs) && ev.durationMs >= 0 && last && last.kind === 'reasoning') s = replace(s, last.id, { durationMs: ev.durationMs });
+      /* A thought the model wrote as narration (Claude Code's `narration`), which Focus view keeps out of its folds. */
+      if (ev.narration === true && last && last.kind === 'reasoning' && last.narration !== true) s = replace(s, last.id, { narration: true });
       /* The model that thought, which the page writes after the row's time; on a Claude Code page with the context
          share and the cost a call takes (rowFigures). */
       if (last && last.kind === 'reasoning' && last.rowModel == null) {
@@ -3350,8 +3407,12 @@ function reduce(s, ev, now) {
 
     case 'queue': {
       const items = (Array.isArray(ev.items) ? ev.items : []).filter((q) => q && typeof q.id === 'string' && q.id).slice(0, 50)
-        .map((q) => ({ id: q.id.slice(0, 200), text: clip(splitEnd(String(q.text == null ? '' : q.text))[0], 4000), mine: q.mine !== false,
-          ...(attachmentsOf(q.attachments).length ? { attachments: attachmentsOf(q.attachments) } : {}) }));
+        .map((q) => {
+          const told = relayOf(q.text);
+          return { id: q.id.slice(0, 200), text: clip(told && told.sender ? told.body : splitEnd(String(q.text == null ? '' : q.text))[0], 4000), mine: q.mine !== false,
+            ...(told && told.notice ? { notice: told.notice } : {}), ...(told && told.sender ? { sender: told.sender } : {}),
+            ...(attachmentsOf(q.attachments).length ? { attachments: attachmentsOf(q.attachments) } : {}) };
+        });
       const paused = ev.paused === 'interrupted';
       return { ...s, agentQueue: items.length || paused ? { items, paused } : null };
     }
@@ -3399,7 +3460,12 @@ function reduce(s, ev, now) {
       const text = String(ev.text || '');
       const codexFirst = s.engine === 'codex' && !/^\s*\//.test(text) && !s.items.some((i) => i.kind === 'user');
       if ((s.engine !== 'claude' && !codexFirst) || !text.trim()) return s;
-      const r = append({ ...s, lastAt: at }, { kind: 'user', turn: s.turn ? s.turn.id : null, at, text, sending: true });
+      /* A notice, a message from another conversation or a hand-off sent from the box is drawn as it will be once it
+         comes back; `sending` keeps the words as sent, which that message is matched by. */
+      const told = relayOf(text);
+      const row = told && told.notice ? { kind: 'aside', label: told.notice.label, text: told.notice.text, system: true, raw: told.notice.raw }
+        : told ? { kind: 'user', text: told.body, sender: told.sender } : { kind: 'user', text };
+      const r = append({ ...s, lastAt: at }, { ...row, turn: s.turn ? s.turn.id : null, at, sending: true });
       const sending = [...(s.sending || []), { id: r.id, text }];
       if (s.turn) return { ...r.s, sending, turnBy: 'user' };
       return { ...r.s, sending, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by: 'user' } };
@@ -3443,6 +3509,10 @@ function reduce(s, ev, now) {
       const q = from ? { id: `q${qseq}`, text: from.body, sent: text, supervisor: { sourceId: from.sourceId, sessionId: from.sessionId, title: from.title }, at }
         : peer ? { id: `q${qseq}`, text: peer.body, sent: text, sender: { sourceId: peer.sourceId, sessionId: peer.sessionId, title: peer.title }, at }
           : splitEnd(text)[0] !== text ? { id: `q${qseq}`, text: splitEnd(text)[0], sent: text, at } : { id: `q${qseq}`, text, at };
+      /* A notice or a hand-off says what it is, for its row to be drawn as it will be once it comes back. */
+      const told = from ? null : relayOf(text);
+      if (told && told.notice) { q.notice = told.notice; q.sent = text; delete q.sender; }
+      if (told && told.sender && !peer) { q.sender = told.sender; q.text = told.body; q.sent = text; }
       if (images) q.images = images;
       if (documents) q.documents = documents;
       if (selections) q.selections = selections;

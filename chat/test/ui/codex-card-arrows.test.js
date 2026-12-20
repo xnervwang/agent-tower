@@ -81,7 +81,7 @@ function card({ questions = 1, answers = 3, kind = 'radio', other = true } = {})
   const b = PAGE.indexOf('  /* Answers question `entry` with what its form holds', a);
   assert.ok(a > 0 && b > a, 'chat.js has cxShownField to cxCardKey');
   // eslint-disable-next-line no-new-func
-  const { cxCardKey } = new Function('AGENT', 'P', 'document', `${PAGE.slice(a, b)}\nreturn { cxCardKey };`)('Codex', P, doc);
+  const { cxCardKey } = new Function('AGENT', 'P', 'document', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${PAGE.slice(a, b)}\nreturn { cxCardKey };`)('Codex', P, doc);
   el.focus();
   const press = (key, target = doc.activeElement, more = {}) => {
     const e = { key, target, defaultPrevented: false, isComposing: false, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...more,
@@ -187,13 +187,13 @@ test("on the question's text, in a text box, with a modifier held or on a folded
 });
 
 test('chat.js wires the card\'s arrows on a Codex page, lets them handle Left and Right on a card with several questions, and does not move on after an arrow\'s pick', () => {
-  assert.match(PAGE, /if \(AGENT === 'Codex'\) entry\.el\.addEventListener\('keydown', \(e\) => \{ if \(!cxCovered\(entry\.el\)\) cxCardKey\(entry, e\); \}\);/);
-  assert.match(PAGE, /\(entry\.ccTabs \? entry\.el : entry\.form\)\.addEventListener\('keydown', \(e\) => \{\n\s*\/\*[^\n]*\*\/\n\s*if \(AGENT === 'Codex' \|\| \(e\.key !== 'ArrowLeft' && e\.key !== 'ArrowRight'\)\) return;/);
+  assert.match(PAGE, /if \(LOOK === 'codex'\) entry\.el\.addEventListener\('keydown', \(e\) => \{ if \(!cxCovered\(entry\.el\)\) cxCardKey\(entry, e\); \}\);/);
+  assert.match(PAGE, /\(entry\.ccTabs \? entry\.el : entry\.form\)\.addEventListener\('keydown', \(e\) => \{\n\s*\/\*[^\n]*\*\/\n\s*if \(LOOK === 'codex' \|\| \(e\.key !== 'ArrowLeft' && e\.key !== 'ArrowRight'\)\) return;/);
   assert.match(PAGE, /if \(!t \|\| t\.type !== 'radio' \|\| !t\.checked \|\| t\.dataset\.other \|\| entry\.qPage >= boxes\.length - 1 \|\| entry\.cxArrowPick\) return;/);
 });
 
 test("Enter on one of a Codex question card's buttons presses that button, as on Codex's card; other pages keep their existing rule", () => {
   const block = PAGE.slice(PAGE.indexOf("const can = ask && (ask.ccTabs ? !ask.submit.disabled : !!ask.form.querySelector('input:checked'));"));
-  assert.match(block, /^[^\n]*\n(?:\s*\/\*[\s\S]*?\*\/\n)\s*if \(AGENT === 'Codex' && !!ask && !!at && at\.tagName === 'BUTTON' && ask\.el\.contains\(at\)\) return;\n(?:\s*\/\*[\s\S]*?\*\/\n)\s*const ownButton = AGENT !== 'Codex' && !!ask && !!at && at\.tagName === 'BUTTON' && at !== ask\.submit;/,
+  assert.match(block, /^[^\n]*\n(?:\s*\/\*[\s\S]*?\*\/\n)\s*if \(LOOK === 'codex' && !!ask && !!at && at\.tagName === 'BUTTON' && ask\.el\.contains\(at\)\) return;\n(?:\s*\/\*[\s\S]*?\*\/\n)\s*const ownButton = LOOK === 'panel' && !!ask && !!at && at\.tagName === 'BUTTON' && at !== ask\.submit;/,
     'checked before the card answers, and without preventDefault, so that the browser presses the button');
 });

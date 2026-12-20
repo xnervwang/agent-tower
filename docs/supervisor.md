@@ -26,7 +26,7 @@ Your choice stays in place when you switch tabs. Choose **The conversation in fr
 
 The heading reads `Managed by <title>`, with the title of the conversation whose list you're viewing, or `this new conversation` if it doesn't have a title yet. A long title ends with `…` just before the count when there's no room for it on the line; hovering over it shows the full title.
 
-A crown follows the title when the conversation manages at least one other conversation. You'll also see the crown when **All, including new ones** or **New conversations** is on, even with an empty list.
+The conversation's gold letter icon follows the title when it manages at least one other conversation. You'll also see the icon when **All, including new ones** or **New conversations** is on, even with an empty list.
 
 The count `: N` after the title includes all conversations on the list. If some aren't open, `, M not open` follows the count. Hover over it to see `<M> of the <N> conversations on this list are not open and not listed below. They still count toward the list's limit of 100.`
 
@@ -68,7 +68,7 @@ On each ticked row, **Lead** or **Observer** shows the current supervisor's role
 
 Hover over or focus the eye to see `Also managed by N other supervisors` and their names. The lead appears first, marked `lead`, with the others under `also observing`. Click a name in that list, or the name of a supervisor above the list, to open its conversation.
 
-When the panel is 420 pixels wide or narrower, a ticked row's plan titles, state and question count go on a line of their own under its title. So do [**Lead it from here**](#take-the-lead) and the [`a supervisor`](#make-a-conversation-a-supervisor) label. In a wider panel, if a supervisor's row runs low on space, its `a supervisor` label shortens first so the title and its crown stay on one line.
+When the panel is 420 pixels wide or narrower, a ticked row's plan titles, state and question count go on a line of their own under its title. So do [**Lead it from here**](#take-the-lead) and the [`a supervisor`](#make-a-conversation-a-supervisor) label. In a wider panel, if a supervisor's row runs low on space, its `a supervisor` label shortens first so the title and its gold icon stay on one line.
 
 ## Make a conversation a supervisor
 
@@ -241,7 +241,7 @@ If a window already shows the conversation, the reply to a resume request names 
 
 ## See when a conversation needs attention
 
-An open supervisor gets notices from a window that shows it or from the background process, whichever is handling its requests. Each notice begins `Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:`. A supervisor gets at most one notice a minute, with the changes since its last notice. On its page, you see each notice as a single line under Agent Tower's icon and name. Click it to open the whole notice in its place, and click the arrow in the notice's top right corner to fold it again.
+An open supervisor gets notices from a window that shows it or from the background process, whichever is handling its requests. Each notice begins `Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:`. When a conversation starts waiting for your permission, answer, plan approval or action on a held message, or has a new question for you in its plan, its lead gets a notice at once, at most once a minute. Agent Tower groups other changes that call for a notice and sends them once 10 minutes have passed since the last notice reached the supervisor, or at once if no notice reached it in the last 10 minutes. On its page, you see each notice as a single line under Agent Tower's icon and name. Click it to open the whole notice in its place, and click the arrow in the notice's top right corner to fold it again.
 
 When a supervisor answers Agent Tower's notices with only a dash or `[[quiet]]`, turn after turn, its page folds those turns into one line: Agent Tower's mark and "N updates", where N is the number of turns. The line sits where the first of those notices was, so the conversation stays readable when many notices needed nothing from you. Click the line to open it in place: each notice is shown as it would be on its own, and the quiet replies stay hidden. Click it again to fold the notices back. You see a single quiet turn on its own. A notice the supervisor answered in words also appears as usual, as does any message in between. Grouping starts over in each case.
 
@@ -265,7 +265,7 @@ Background work can keep running after a turn. When that work ends and the conve
 
 The lead gets one notice per stop when a conversation has been stopped for 20 minutes with plan rows still in progress. The conversation must have no question for you and no scheduled prompt or alarm of its own that will wake it.
 
-When a conversation closes a top-level row of its plan, as done or dropped, the lead hears about it once, whoever started the turn. Nested rows aren't reported.
+After a turn ends, whoever started it, Agent Tower checks for top-level plan rows the conversation marked done or dropped. The lead hears about each closed row once, in the next notice it gets for another reason; questions the plan no longer asks you also come with that notice. Nested rows aren't reported.
 
 Agent Tower also notifies the lead when it stops one of the conversation's processes. See [Stop the old process](#stop-the-old-process).
 

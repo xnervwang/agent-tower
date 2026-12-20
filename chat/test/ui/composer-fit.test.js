@@ -315,12 +315,12 @@ test("chat.css draws the steps from the bottom up, the buttons' line lowest: the
   assert.match(block, /#tools\[data-lowered~="menu"\] #subBtn \{\n\s*order: 4;\n\s*\}/, 'the subagent filter\'s pill last, after the selection\'s pill');
   /* On a Claude Code or OpenCode page: the page's own buttons that went up one at a time go where / and its neighbours
      go, in the page's order, and the subagent filter's pill is on the model's line whatever the steps, last there. */
-  assert.match(block, /body:not\(\[data-agent="Codex"\]\) #tools\[data-lowered\] > \[data-up\] \{\n\s*order: 3;\n\s*\}/);
-  assert.match(block, /body:not\(\[data-agent="Codex"\]\) #tools\[data-lowered\] #subBtn \{\n\s*order: 5;\n\s*\}/);
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #tools #subBtn \{\n\s*order: -2;\n\s*\}/, 'before any step, on the model\'s line too');
+  assert.match(block, /body\[data-look="panel"\] #tools\[data-lowered\] > \[data-up\] \{\n\s*order: 3;\n\s*\}/);
+  assert.match(block, /body\[data-look="panel"\] #tools\[data-lowered\] #subBtn \{\n\s*order: 5;\n\s*\}/);
+  assert.match(CSS, /body\[data-look="panel"\] #tools #subBtn \{\n\s*order: -2;\n\s*\}/, 'before any step, on the model\'s line too');
   assert.match(SCRIPT, /if \(!shown\(e\) \|\| \(whole && e\.id === 'subBtn'\)\) continue;/, 'and not counted in that line\'s room, so that coming and going it moves nothing');
   assert.match(SCRIPT, /const OWN = Object\.freeze\(\['historyBtn', 'infoBtn', 'focusBtn', 'sound'\]\);/, 'the page\'s own buttons, in the row\'s order');
-  assert.match(SCRIPT, /const whole = document\.body\.dataset\.agent !== 'Codex';/, 'a Codex page keeps its own footer');
+  assert.match(SCRIPT, /const whole = document\.body\.dataset\.look !== 'codex';/, 'a Codex page keeps its own footer');
   assert.match(block, /#tools\[data-lowered~="countdown"\] \.cl-cache\[data-cache-window="warm"\] \{\n\s*display: none;/);
   assert.match(block, /#tools\[data-lowered~="word"\] #addSelection \.sel-word \{\n\s*display: none;/);
   assert.doesNotMatch(block, /flex: (none|999999)/, 'neither the name nor the pill is given a flex of its own here');

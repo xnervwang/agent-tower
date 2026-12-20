@@ -1,0 +1,13 @@
+{
+  "id": "outside-run-hover",
+  "what": "The hover of a session list row an opencode run goes on with names the run's folder once and the run's start on the line of its process, the same with the conversation's tab open and closed",
+  "steps": [
+    "outside-run"
+  ],
+  "looks": [
+    "or5-row-hover-tab-open"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

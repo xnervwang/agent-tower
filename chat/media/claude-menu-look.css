@@ -10,28 +10,28 @@
    than the quiet ink. The sheet comes after chat.css, claude-look.css, claude-command-rows.css,
    claude-command-sections.css and claude-menu-hover.css, whose rules for the lists it replaces, and uses
    claude-look.css's inks. A Codex page keeps its own lists. */
-body:not([data-agent="Codex"]) #menu:is([data-kind="slash"], [data-kind="at"]) {
+body[data-look="panel"] #menu:is([data-kind="slash"], [data-kind="at"]) {
   border-radius: 8px;
   box-shadow: var(--cc-menu-shadow);
 }
-body:not([data-agent="Codex"]) #menu[data-kind="slash"] {
+body[data-look="panel"] #menu[data-kind="slash"] {
   --muted: var(--cc-menu-quiet);
   color: var(--cc-menu-ink);
 }
-body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item {
+body[data-look="panel"] #menu[data-kind="slash"] .menu-item {
   color: var(--cc-menu-ink);
 }
-body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item :is(.menu-desc, .menu-trail, .menu-effort-now) {
+body[data-look="panel"] #menu[data-kind="slash"] .menu-item :is(.menu-desc, .menu-trail, .menu-effort-now) {
   color: var(--cc-menu-quiet);
   opacity: 1;
 }
-body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="slash"] .menu-item.active {
+body[data-look="panel"]:not(.vscode-high-contrast) #menu[data-kind="slash"] .menu-item.active {
   background: var(--at-fill);
   color: var(--cc-menu-ink);
 }
 /* The ring only while the keys lit the row last: none under the pointer or while the pointer leads the list
    (data-pointer-leads, media/claude-pointer-leads.js), as the panel drops its lit command's ring. */
-body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="slash"]:not([data-pointer-leads]) .menu-item.active:not(:hover) {
+body[data-look="panel"]:not(.vscode-high-contrast) #menu[data-kind="slash"]:not([data-pointer-leads]) .menu-item.active:not(:hover) {
   outline: 1px solid var(--at-accent);
   outline-offset: -1px;
 }
@@ -42,13 +42,13 @@ body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="slash
    even that does not fit. An action's words (data-noted="hint", chat.js panelRow) show whole or not at all: words that
    do not fit after the name go to a line the row clips away; a switch's words (Ultracode's Run workflows), between
    its name and its switch, go to a line of their own box that it clips away, as a switch's name wraps too. */
-body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel:not(.menu-switch):has(> .menu-desc) {
+body[data-look="panel"] #menu[data-kind="slash"] .menu-item.panel:not(.menu-switch):has(> .menu-desc) {
   flex-wrap: wrap;
   align-items: baseline;
   column-gap: 10px;
   row-gap: 0;
 }
-body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel > .menu-name {
+body[data-look="panel"] #menu[data-kind="slash"] .menu-item.panel > .menu-name {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
@@ -58,25 +58,25 @@ body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel > .menu
   overflow-wrap: anywhere;
   text-overflow: clip;
 }
-body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel:has(> .menu-desc) > .menu-name {
+body[data-look="panel"] #menu[data-kind="slash"] .menu-item.panel:has(> .menu-desc) > .menu-name {
   min-width: min(8.6em, 30vw);
 }
-body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel:not(.menu-switch) > .menu-desc {
+body[data-look="panel"] #menu[data-kind="slash"] .menu-item.panel:not(.menu-switch) > .menu-desc {
   flex: 1 1 8em;
   min-width: 3em;
   line-height: calc(var(--vscode-chat-font-size, 13px) + 2px);
 }
-body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel[data-noted="hint"] {
+body[data-look="panel"] #menu[data-kind="slash"] .menu-item.panel[data-noted="hint"] {
   overflow: clip;
   overflow-clip-margin: content-box;
 }
-body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel[data-noted="hint"] > .menu-desc {
+body[data-look="panel"] #menu[data-kind="slash"] .menu-item.panel[data-noted="hint"] > .menu-desc {
   flex-basis: auto;
   margin-bottom: -2em;
 }
 /* The lit row's words shown whole, as the panel shows its lit command's: on the name's line while they fit there,
    otherwise on lines of their own under the name, at most five. */
-body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel.active:not(.menu-switch):not([data-noted="hint"]) > .menu-desc {
+body[data-look="panel"] #menu[data-kind="slash"] .menu-item.panel.active:not(.menu-switch):not([data-noted="hint"]) > .menu-desc {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 5;
@@ -84,7 +84,7 @@ body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel.active:
   white-space: normal;
   overflow-wrap: anywhere;
 }
-body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel.menu-switch > .menu-desc {
+body[data-look="panel"] #menu[data-kind="slash"] .menu-item.panel.menu-switch > .menu-desc {
   display: flex;
   flex-wrap: wrap;
   flex: 1 1 0;
@@ -94,28 +94,28 @@ body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel.menu-sw
   line-height: calc(var(--vscode-chat-font-size, 13px) + 2px);
   white-space: nowrap;
 }
-body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel.menu-switch > .menu-desc::before {
+body[data-look="panel"] #menu[data-kind="slash"] .menu-item.panel.menu-switch > .menu-desc::before {
   content: "";
 }
-body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel.menu-switch:has(> .menu-desc) {
+body[data-look="panel"] #menu[data-kind="slash"] .menu-item.panel.menu-switch:has(> .menu-desc) {
   column-gap: 10px;
 }
 /* The highlighted row's words a little stronger than the others', as on the panel (and as the model menu draws a lit
    model's line, claude-look.css). */
-body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="slash"] .menu-item.active :is(.menu-desc, .menu-trail, .menu-effort-now) {
+body[data-look="panel"]:not(.vscode-high-contrast) #menu[data-kind="slash"] .menu-item.active :is(.menu-desc, .menu-trail, .menu-effort-now) {
   color: color-mix(in oklab, var(--cc-quiet) 80%, var(--cc-menu-strong));
 }
 /* Where a file's folder in the @ list does not fit, it is cut at its start so that its end stays in view ("…les/"), as
    the panel cuts it, and the trailing / stays. */
-body:not([data-agent="Codex"]) #menu[data-kind="at"] .menu-item > .menu-desc {
+body[data-look="panel"] #menu[data-kind="at"] .menu-item > .menu-desc {
   direction: rtl;
   text-align: left;
 }
-body:not([data-agent="Codex"]) #menu[data-kind="at"] .menu-item > .menu-desc::after {
+body[data-look="panel"] #menu[data-kind="at"] .menu-item > .menu-desc::after {
   content: "\200E";
 }
 /* Open Claude in Terminal's prompt at the row's right end (chat.js promptIcon). */
-body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel > .menu-prompt-icon {
+body[data-look="panel"] #menu[data-kind="slash"] .menu-item.panel > .menu-prompt-icon {
   flex: none;
   width: 16px;
   height: 16px;
@@ -129,7 +129,7 @@ body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel > .menu
 /* The same prompt at the right end of a Codex page's Open new Codex session in Terminal, drawn in the muted ink of the
    marks at the start of Codex's own rows (codex-chrome.css .cx-slash-mark), and in the row's own ink once the row is
    highlighted. */
-body[data-agent="Codex"] #menu[data-kind="slash"] .menu-item.panel > .menu-prompt-icon {
+body[data-look="codex"] #menu[data-kind="slash"] .menu-item.panel > .menu-prompt-icon {
   flex: none;
   width: 16px;
   height: 16px;
@@ -140,7 +140,7 @@ body[data-agent="Codex"] #menu[data-kind="slash"] .menu-item.panel > .menu-promp
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-body[data-agent="Codex"] #menu[data-kind="slash"] .menu-item.panel.active > .menu-prompt-icon {
+body[data-look="codex"] #menu[data-kind="slash"] .menu-item.panel.active > .menu-prompt-icon {
   stroke: currentColor;
 }
 /* The / and @ lists fade 16px at an end they can still scroll past, as the panel's menus fade (and as the model list
@@ -148,12 +148,12 @@ body[data-agent="Codex"] #menu[data-kind="slash"] .menu-item.panel.active > .men
    scroll position; none in a high contrast theme, none while the list does not scroll. Under the / button's field
    (claude-command-filter.css) the list scrolls and the menu does not: the layers are the list's, as the menu's would
    be items of its column, shrunk while their -16px margins are not, pulling the field up out of the menu. */
-body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="slash"]:not([data-filter])::before,
-body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="slash"][data-filter] > .menu-list::before,
-body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="at"]::before,
-body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="slash"]:not([data-filter])::after,
-body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="slash"][data-filter] > .menu-list::after,
-body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="at"]::after {
+body[data-look="panel"]:not(.vscode-high-contrast) #menu[data-kind="slash"]:not([data-filter])::before,
+body[data-look="panel"]:not(.vscode-high-contrast) #menu[data-kind="slash"][data-filter] > .menu-list::before,
+body[data-look="panel"]:not(.vscode-high-contrast) #menu[data-kind="at"]::before,
+body[data-look="panel"]:not(.vscode-high-contrast) #menu[data-kind="slash"]:not([data-filter])::after,
+body[data-look="panel"]:not(.vscode-high-contrast) #menu[data-kind="slash"][data-filter] > .menu-list::after,
+body[data-look="panel"]:not(.vscode-high-contrast) #menu[data-kind="at"]::after {
   content: "";
   position: sticky;
   z-index: 1;
@@ -168,17 +168,17 @@ body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="at"]:
   animation-fill-mode: none;
   animation-timeline: scroll(nearest);
 }
-body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="slash"]:not([data-filter])::before,
-body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="slash"][data-filter] > .menu-list::before,
-body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="at"]::before {
+body[data-look="panel"]:not(.vscode-high-contrast) #menu[data-kind="slash"]:not([data-filter])::before,
+body[data-look="panel"]:not(.vscode-high-contrast) #menu[data-kind="slash"][data-filter] > .menu-list::before,
+body[data-look="panel"]:not(.vscode-high-contrast) #menu[data-kind="at"]::before {
   top: 0;
   margin-bottom: -16px;
   mask-image: linear-gradient(black, transparent);
   animation-range: 1px calc(100% + 1px);
 }
-body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="slash"]:not([data-filter])::after,
-body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="slash"][data-filter] > .menu-list::after,
-body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="at"]::after {
+body[data-look="panel"]:not(.vscode-high-contrast) #menu[data-kind="slash"]:not([data-filter])::after,
+body[data-look="panel"]:not(.vscode-high-contrast) #menu[data-kind="slash"][data-filter] > .menu-list::after,
+body[data-look="panel"]:not(.vscode-high-contrast) #menu[data-kind="at"]::after {
   bottom: 0;
   margin-top: -16px;
   mask-image: linear-gradient(transparent, black);
@@ -191,6 +191,6 @@ body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="at"]:
 /* The rail at the page's right edge stands over the bar under the log, so that a list or menu opened over the message
    box goes under the rail's buttons where the two meet, as the panel's lists go under the navigation at its right edge.
    The rail keeps 4px clear of the bar's own rows (chat.css #rail). */
-body:not([data-agent="Codex"]) #rail {
+body[data-look="panel"] #rail {
   z-index: 21;
 }

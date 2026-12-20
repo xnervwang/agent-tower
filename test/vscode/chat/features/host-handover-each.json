@@ -1,0 +1,15 @@
+{
+  "id": "host-handover-each",
+  "what": "Two Claude Code conversations, one running a turn and one idle, as an update is installed over a build that hands its conversations over one at a time, with only a reload of the window: the idle one goes to the newer host at once while the other finishes its turn and a message queued behind it in the earlier host, then goes too; a message sent to each meanwhile reaches its claude program once and is answered once, and the earlier host exits after the last conversation has gone",
+  "steps": [
+    "host-handover-each"
+  ],
+  "looks": [
+    "he1-after-handover"
+  ],
+  "settings": [
+    "agentTower.chat.runInBackground"
+  ],
+  "commands": [],
+  "views": []
+}

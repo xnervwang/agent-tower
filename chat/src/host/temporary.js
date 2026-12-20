@@ -168,10 +168,10 @@ function createTemporaries({ sources = {}, engineOf = () => '', fallback = 'open
 }
 
 /*
- * Deletes a temporary conversation for session-source's removeTemporary(id, { children, gone }): first OpenCode's
- * session, unless `gone` (OpenCode no longer has it). Then, for it and each of `children`, the plan with the files
- * beside it, the scratch folder and a lock no live process holds; last, forget(id). Resolves to the names removed,
- * for the log.
+ * Deletes a temporary conversation for session-source's removeTemporary(id, { children, gone, keepScratch }): first
+ * OpenCode's session, unless `gone` (OpenCode no longer has it). Then, for it and each of `children`, the plan with the
+ * files beside it, the scratch folder unless `keepScratch` (Agent Tower removes it then) and a lock no live process
+ * holds; last, forget(id). Resolves to the names removed, for the log.
  *
  *   deleteSession(id)   Promise: OpenCode's delete
  *   removePlan(id)      the names removed (src/workplan removePlan)
@@ -182,12 +182,12 @@ function createTemporaries({ sources = {}, engineOf = () => '', fallback = 'open
  */
 function remover({ deleteSession, removePlan, removeScratch, lockFile, held, forget, log }) {
   const say = (line) => { try { if (log) log(line); } catch (_) { /* not logged */ } };
-  return async (id, { children = [], gone = false } = {}) => {
+  return async (id, { children = [], gone = false, keepScratch = false } = {}) => {
     if (!gone) await deleteSession(id);
     const removed = [];
     for (const s of [id, ...children]) {
       for (const n of removePlan(s) || []) removed.push(n);
-      try { if (removeScratch(s)) removed.push(path.join('scratch', s)); } catch (e) { say(`could not delete the scratch folder of ${s}: ${e.message}`); }
+      try { if (!keepScratch && removeScratch(s)) removed.push(path.join('scratch', s)); } catch (e) { say(`could not delete the scratch folder of ${s}: ${e.message}`); }
       if (lockFile && !(held && held(s))) {
         const f = lockFile(s);
         try { fs.unlinkSync(f); removed.push(path.join('locks', path.basename(f))); } catch (_) { /* none left */ }

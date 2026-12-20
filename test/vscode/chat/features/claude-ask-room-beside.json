@@ -1,0 +1,13 @@
+{
+  "id": "claude-ask-room-beside",
+  "what": "A Claude Code question's card over the message box on a view under 330px and at least 868px wide, as the Claude Code panel's new look lays it out there: each answer on one line, its words at the right of its name, the names in one column at most 30% of the card wide; the card takes its room, under 300px leaving 64px less what three of the chat's lines leave unused around it and reaching 6px less the room under the message box (16px, 8px on a page at most 350px high) nearer the box, and with more than one question its questions' box keeps one height; narrower than 868px the words stay under the names and the card keeps its place",
+  "steps": [
+    "claude-ask-room"
+  ],
+  "looks": [
+    "claude-ask-room-03-low"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

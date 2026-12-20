@@ -61,11 +61,12 @@ test('sets the webview up with the extension\'s scripts and one inline script wi
       path.posix.join(ROOT, '..', 'node_modules/polygon-clipping/dist')],
       'the page\'s own folders, the libraries\' folders, the folder of the pictures the page loads by URL and the Sketch editor\'s library');
     /* The history list draws its rows with the session list's row, from Agent Tower's page folder beside chat/. */
-    assert.match(html, /media\/chat\.css">\n<link rel="stylesheet" href="[^"]*src\/page\/session-row\.css">\n<link rel="stylesheet" href="[^"]*media\/history-list\.css">/,
-      'the row\'s style and then the history list\'s come after the page style');
+    assert.match(html, /media\/chat\.css">\n<link rel="stylesheet" href="[^"]*media\/codex-accent\.css">\n<link rel="stylesheet" href="[^"]*src\/page\/session-row\.css">\n<link rel="stylesheet" href="[^"]*media\/history-list\.css">/,
+      'a Codex page\'s green right after the page style, then the row\'s style and the history list\'s');
     assert.match(html, /media\/chat\.js"><\/script>\n<script src="[^"]*src\/page\/session-row\.js"><\/script>\n<script src="[^"]*media\/history-list\.js"><\/script>/,
       'the history list loads after the drawing of a row');
-    assert.match(html, /codicons\/dist\/codicon\.css">\n<link rel="stylesheet" href="[^"]*media\/chat\.css/, 'the icon font loads before the page style');
+    assert.match(html, /codicons\/dist\/codicon\.css">\n<link rel="stylesheet" href="[^"]*media\/palette\.css">\n<link rel="stylesheet" href="[^"]*media\/chat\.css/,
+      'the icon font loads before the page style, with each agent\'s colours right before it');
     /* Drawn before chat.css applies, an svg without its own size fills the page and a shape without its own fill is black.
        What a <template> holds (the agents' marks for the empty page's rows) is not drawn: a row takes a copy once the page
        runs, the svg with its size and its group's fill. */

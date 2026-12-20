@@ -72,7 +72,7 @@ test("a Claude Code page lists its models in the order the program gives, with n
   assert.match(PAGE, /C\.modelFamilies\(listed\.before, groupOf, \{ ordered: AGENT === 'Claude Code', apart: AGENT === 'Claude Code' \}\)/);
   assert.match(PAGE, /if \(AGENT === 'OpenCode'\) actions\.push\(modelRow\('model-action', 'Reload the model list', '', \{ action: 'reload' \}, false\)\);/,
     "a Codex page's list asks again itself, with Codex's Retry where it could not list them");
-  assert.match(INDEX, /connectProvider: \(conv\.engine \|\| 'opencode'\) === 'opencode' \? \(\) => connectProvider\(\) : undefined,/);
+  assert.match(INDEX, /connectProvider: conv\.engine === 'opencode' \? \(\) => connectProvider\(\) : undefined,/);
 });
 
 test('the listed model a conversation runs is the one of its id, else the one only a context mark tells apart; In use only when none is', () => {

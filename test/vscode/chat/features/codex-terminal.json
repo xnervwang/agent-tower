@@ -1,0 +1,18 @@
+{
+  "id": "codex-terminal",
+  "what": "Open a New Codex Session in Terminal, as Open Claude Code in Terminal starts claude: the command, and Open new Codex session in Terminal in a Codex conversation's command menu (/terminal), whose tooltip says it starts a new session and not this chat, start a new codex in the panel's terminal named Codex with Codex's logo, with the channel's program, arguments and environment and --no-daemon where its help lists it, in the conversation's folder, closed once it ends with exit code 0",
+  "steps": [
+    "cx-terminal"
+  ],
+  "looks": [
+    "cx-terminal-01-menu",
+    "cx-terminal-02-terminal"
+  ],
+  "settings": [
+    "agentTower.chat.codex.channels"
+  ],
+  "commands": [
+    "agentTower.chat.openCodexInTerminal"
+  ],
+  "views": []
+}

@@ -69,9 +69,9 @@ function rulesOf(css) {
 const RULES = rulesOf(CSS);
 /* What the rules for `selector` (in `media`) set, the later over the earlier. */
 const of = (selector, media = '') => Object.assign({}, ...RULES.filter((r) => r.selector === selector && r.media === media).map((r) => r.decl));
-const S = 'body:not([data-agent="Codex"]) .model-effort-steps[role="slider"]';
-const HC = 'body.vscode-high-contrast:not([data-agent="Codex"]) .model-effort-steps[role="slider"]';
-const LIGHT = 'body.vscode-light:not([data-agent="Codex"]) .model-effort-steps[role="slider"]';
+const S = 'body[data-look="panel"] .model-effort-steps[role="slider"]';
+const HC = 'body.vscode-high-contrast[data-look="panel"] .model-effort-steps[role="slider"]';
+const LIGHT = 'body.vscode-light[data-look="panel"] .model-effort-steps[role="slider"]';
 const TRACK = of(S);
 
 /* The length in px that a calc() of the sheet comes to on the track, its custom properties from `vars` and then the
@@ -97,11 +97,11 @@ test('the sheet comes after chat.css and claude-look.css, whose rules for the le
   for (const before of ['chat.css', 'codex-chrome.css', 'claude-look.css']) assert.ok(styles.indexOf(before) >= 0 && styles.indexOf(before) < at, `after ${before}`);
   assert.ok(RULES.length > 0);
   for (const r of RULES) {
-    assert.match(r.selector, /^body(\.vscode-[\w-]+)?:not\(\[data-agent="Codex"\]\) /, `${r.selector}: not on a Codex page`);
+    assert.match(r.selector, /^body(\.vscode-[\w-]+)?\[data-look="panel"\] /, `${r.selector}: not on a Codex page`);
     assert.match(r.selector, /\.model-effort-steps\[role="slider"\]/, `${r.selector}: the slider alone, not a Codex page's buttons`);
   }
   assert.doesNotMatch(LOOK, /\.model-effort-steps/, 'claude-look.css leaves the levels to this sheet');
-  assert.match(PAGE, /const ES = AGENT !== 'Codex' && window\.EffortSlider \? window\.EffortSlider : null;/, 'a Codex page keeps a button for each level');
+  assert.match(PAGE, /const ES = LOOK === 'panel' && window\.EffortSlider \? window\.EffortSlider : null;/, 'a Codex page keeps a button for each level');
 });
 
 test("the track is the panel's: 76px by 18px with round ends, on the strong hairline, its parts kept inside it", () => {
@@ -149,7 +149,7 @@ test('in a high contrast theme the track is framed and not filled, the fill the 
   assert.equal(of(`${HC} > .effort-step`).background, 'var(--vscode-contrastBorder)');
   assert.equal(of(`${HC} > .effort-step[data-passed]`).background, 'var(--at-bg)', 'under the fill in the page\'s colour');
   assert.equal(of(`${HC}:focus-visible`)['outline-width'], '2px');
-  assert.deepEqual(of('body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu:has(.model-effort-steps[role="slider"]:focus-visible) .menu-item.active'),
+  assert.deepEqual(of('body.vscode-high-contrast[data-look="panel"] #modelMenu:has(.model-effort-steps[role="slider"]:focus-visible) .menu-item.active'),
     { outline: '1px solid var(--vscode-contrastBorder)', 'outline-offset': '-1px' }, 'the lit model framed while the slider has the keys');
   /* The passed rules come after the marks' own, of the same weight, so that they win. */
   const at = (sel) => RULES.findIndex((r) => r.selector === sel);

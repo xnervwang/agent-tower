@@ -6,14 +6,15 @@
 'use strict';
 /*
  * The marks shown with a conversation's title: before it, the hourglass of a temporary conversation; after it, the
- * steward crown, then the envelope of a reply not read yet. Older builds also put a bell after a steward's title. The
- * marks are drawn, never stored: a title typed in a rename box, written by an older build, or set by Claude Code is
- * stripped of all of them wherever they stand, and withMarks() and withTemporary() put back one of each that applies.
- * No dependency on Claude Code or VS Code; withoutEnvelope() and withEnvelope() serve an agent that has no steward. The
- * envelope to draw is passed in (src/envelope.js). The plain envelope that earlier builds drew is taken off in both its
- * forms as well, since titles saved then still carry it.
+ * envelope of a reply not read yet. A supervisor's title has no mark: its letter icon shows it (chat/src/host/logo.js).
+ * Earlier builds put a crown after a supervisor's title, and before that a bell. The marks are drawn, never stored: a
+ * title typed in a rename box, written by an earlier build, or set by Claude Code is stripped of all of them, the crown
+ * and the bell included, wherever they stand, and withMarks() and withTemporary() put back one of each that applies.
+ * No dependency on Claude Code or VS Code. The envelope to draw is passed in (src/envelope.js). The plain envelope that
+ * earlier builds drew is taken off in both its forms as well, since titles saved then still carry it.
  */
 
+/* The crown earlier builds put after a supervisor's title, which titles they wrote may still carry. */
 const CROWN = '\u{1F451}';
 const HOURGLASS = '\u23F3';
 const ENVELOPE = require('./envelope').COLOUR;
@@ -47,9 +48,9 @@ function withEnvelope(title, unseen, envelope = ENVELOPE) {
   return unseen ? (t ? t + ' ' + envelope : envelope) : t;
 }
 
-function withMarks(title, { steward = false, unseen = false, envelope = ENVELOPE } = {}) {
-  const t = withoutMarks(title);
-  return withEnvelope(steward ? (t ? t + ' ' + CROWN : CROWN) : t, unseen, envelope);
+/** `title` stripped of every mark, with one envelope (`envelope`, the colour form unless given) last when `unseen`. */
+function withMarks(title, { unseen = false, envelope = ENVELOPE } = {}) {
+  return withEnvelope(withoutMarks(title), unseen, envelope);
 }
 
 /** Puts one hourglass before `title`, which may already carry the other marks. */

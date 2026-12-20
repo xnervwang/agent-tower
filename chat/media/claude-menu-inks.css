@@ -8,30 +8,30 @@
 
 /* The model in use keeps the strong ink while another row is under the pointer or the keys, and the lit row keeps the
    menu's ink, as the panel lights a row by its fill alone. */
-body:not([data-agent="Codex"]):not(.vscode-high-contrast) #modelMenu .menu-item.active:not(.current) .menu-name {
+body[data-look="panel"]:not(.vscode-high-contrast) #modelMenu .menu-item.active:not(.current) .menu-name {
   color: var(--cc-menu-ink);
 }
-body:not([data-agent="Codex"]):not(.vscode-high-contrast) #modelMenu .menu-item.current .menu-name {
+body[data-look="panel"]:not(.vscode-high-contrast) #modelMenu .menu-item.current .menu-name {
   color: var(--cc-menu-strong);
 }
 /* The model in use's drawn check (chat.js drawnCheck) in the strong ink. */
-body:not([data-agent="Codex"]) #modelMenu .model-check {
+body[data-look="panel"] #modelMenu .model-check {
   flex: none;
   width: 16px;
   height: 16px;
   color: var(--cc-menu-strong);
 }
 /* In a high contrast theme a model's line is drawn whole in the lit row too, and the list fades at neither end. */
-body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu .menu-item.active .menu-desc {
+body.vscode-high-contrast[data-look="panel"] #modelMenu .menu-item.active .menu-desc {
   opacity: 1;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu > .model-list {
+body.vscode-high-contrast[data-look="panel"] #modelMenu > .model-list {
   mask-image: none;
 }
 
 /* The mode menu as the panel's: as wide as the model menu (claude-look.css), 29em over a message box 35em wide or more
    and the box's whole width under that; a menu's shadow, 5px over its first row and under its last. */
-body:not([data-agent="Codex"]) .mode-menu {
+body[data-look="panel"] .mode-menu {
   width: clamp(min(29em, 100%), 34965em - 999 * (100% - 2px), 100%);
   padding: 5px 0;
   color: var(--cc-menu-ink);
@@ -39,21 +39,21 @@ body:not([data-agent="Codex"]) .mode-menu {
 }
 /* Each row as the panel's, the icon centred in a 20px space before the words. A mode's line runs on under the check,
    which keeps the name alone clear of it, so that Auto's description fits on one line, as on the panel. */
-body:not([data-agent="Codex"]) .mode-menu .mode-row {
+body[data-look="panel"] .mode-menu .mode-row {
   width: calc(100% - 10px);
   margin-inline: 5px;
   padding-inline: 7px;
   gap: 8px;
   border-radius: 4px;
 }
-body:not([data-agent="Codex"]) .mode-menu .mode-row > :first-child {
+body[data-look="panel"] .mode-menu .mode-row > :first-child {
   margin-inline: 2px;
 }
-body:not([data-agent="Codex"]) .mode-menu .mode-row.current .menu-desc {
+body[data-look="panel"] .mode-menu .mode-row.current .menu-desc {
   margin-inline-end: -24px;
 }
 /* The drawn check of the mode in use (chat.js drawnCheck), in the place of the first line, as the model menu's. */
-body:not([data-agent="Codex"]) .mode-menu .mode-row > .model-check {
+body[data-look="panel"] .mode-menu .mode-row > .model-check {
   flex: none;
   width: 16px;
   height: 16px;
@@ -64,7 +64,7 @@ body:not([data-agent="Codex"]) .mode-menu .mode-row > .model-check {
    one baseline, "Mode" 12px at the usual font size, slightly heavier than the rows, on the same 18px lines; the keys
    and "to switch" in its smaller type, the keys only outlined, with 4px corners. In a high contrast theme "Mode" is in
    the theme's quieter ink and heavier still. */
-body:not([data-agent="Codex"]) .mode-menu-head {
+body[data-look="panel"] .mode-menu-head {
   align-items: baseline;
   padding-block: 4px;
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
@@ -72,16 +72,16 @@ body:not([data-agent="Codex"]) .mode-menu-head {
   line-height: calc(var(--vscode-chat-font-size, 13px) + 5px);
   color: var(--cc-menu-quiet);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .mode-menu-title {
+body.vscode-high-contrast[data-look="panel"] .mode-menu-title {
   color: var(--cc-quiet);
   font-weight: 600;
 }
-body:not([data-agent="Codex"]) .mode-menu-keys {
+body[data-look="panel"] .mode-menu-keys {
   display: inline;
   font-size: calc(var(--vscode-chat-font-size, 13px) * .85);
   font-weight: 400;
 }
-body:not([data-agent="Codex"]) .mode-menu-keys kbd {
+body[data-look="panel"] .mode-menu-keys kbd {
   display: inline-block;
   box-sizing: border-box;
   min-width: 1.55em;
@@ -99,42 +99,42 @@ body:not([data-agent="Codex"]) .mode-menu-keys kbd {
 }
 /* A mode's name on 18px lines in the menu's ink, the mode in use in the strong ink; its line on 15px lines in the
    menu's quiet ink. */
-body:not([data-agent="Codex"]) .mode-menu .mode-row .menu-name {
+body[data-look="panel"] .mode-menu .mode-row .menu-name {
   line-height: 18px;
   color: var(--cc-menu-ink);
 }
-body:not([data-agent="Codex"]) .mode-menu .mode-row.current .menu-name {
+body[data-look="panel"] .mode-menu .mode-row.current .menu-name {
   color: var(--cc-menu-strong);
 }
-body:not([data-agent="Codex"]) .mode-menu .mode-row .menu-desc {
+body[data-look="panel"] .mode-menu .mode-row .menu-desc {
   line-height: 15px;
   color: var(--cc-menu-quiet);
 }
 /* The lit mode's line, under the pointer or the keys, a little stronger, as the panel draws it. */
-body:not([data-agent="Codex"]):not(.vscode-high-contrast) .mode-menu .mode-row:is(:hover, :focus-visible, .active) .menu-desc {
+body[data-look="panel"]:not(.vscode-high-contrast) .mode-menu .mode-row:is(:hover, :focus-visible, .active) .menu-desc {
   color: color-mix(in oklab, var(--cc-quiet) 80%, var(--cc-menu-strong));
 }
 /* The icons of the modes not in use in the quiet ink, the mode in use's icon and its check in the strong ink. */
-body:not([data-agent="Codex"]) .mode-menu .mode-row > :first-child {
+body[data-look="panel"] .mode-menu .mode-row > :first-child {
   color: var(--cc-menu-quiet);
 }
-body:not([data-agent="Codex"]) .mode-menu .mode-row.current > :is(:first-child, .codicon-check) {
+body[data-look="panel"] .mode-menu .mode-row.current > :is(:first-child, .codicon-check) {
   color: var(--cc-menu-strong);
 }
 /* "Mode" and the keys on one line as high as the menu's lines (the chat's size and 5px), their words on one baseline;
    the keys smaller, a space between them (chat.js renderModeMenu), each outlined, as the panel's new look writes "Shift
    Tab to switch". */
-body:not([data-agent="Codex"]) .mode-menu-head {
+body[data-look="panel"] .mode-menu-head {
   align-items: baseline;
   padding: 4px 12px;
   line-height: calc(var(--vscode-chat-font-size, 13px) + 5px);
 }
-body:not([data-agent="Codex"]) .mode-menu-keys {
+body[data-look="panel"] .mode-menu-keys {
   display: inline;
   font-size: calc(var(--vscode-chat-font-size, 13px) * 0.85);
   font-weight: 400;
 }
-body:not([data-agent="Codex"]) .mode-menu-keys kbd {
+body[data-look="panel"] .mode-menu-keys kbd {
   display: inline-block;
   box-sizing: border-box;
   min-width: 1.55em;
@@ -146,15 +146,15 @@ body:not([data-agent="Codex"]) .mode-menu-keys kbd {
 }
 /* A mode's description wraps where it reads best, as on the panel. How far the description of the mode in use runs
    under its check is set with the row's layout at the top of this sheet. */
-body:not([data-agent="Codex"]) .mode-menu .mode-row .menu-desc {
+body[data-look="panel"] .mode-menu .mode-row .menu-desc {
   text-wrap: pretty;
 }
 
 /* The message box keeps its focus edge while the mode menu, which takes the focus, is open over it. */
-body:not([data-agent="Codex"]) #dock:has(> .mode-menu:not([hidden])) #composer {
+body[data-look="panel"] #dock:has(> .mode-menu:not([hidden])) #composer {
   border-color: var(--box-mode);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #dock:has(> .mode-menu:not([hidden])) #composer {
+body.vscode-high-contrast[data-look="panel"] #dock:has(> .mode-menu:not([hidden])) #composer {
   outline: 2px solid var(--box-mode);
   outline-offset: -1px;
 }

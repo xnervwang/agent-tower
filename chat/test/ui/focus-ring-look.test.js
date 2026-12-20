@@ -45,7 +45,7 @@ function value(decls, name) {
 /* The declarations of every rule of chat.css whose selector is exactly `selector`, one after another. */
 const declsOf = (selector) => CHAT.filter(([s]) => s === selector).map(([, d]) => d).join(';\n');
 const ROOT = declsOf(':root');
-const TOKENS = 'body:not([data-agent="Codex"])';
+const TOKENS = 'body[data-look="panel"]';
 
 test("the accent is the theme's focus colour at the panel's lightness with nothing let through", () => {
   assert.equal(value(ROOT, '--at-accent'), 'oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.64, l, 0.8) a b / var(--at-accent-alpha))');
@@ -55,13 +55,13 @@ test("the accent is the theme's focus colour at the panel's lightness with nothi
 });
 
 test("a Codex page's accent keeps the alpha of the theme's focus colour, as Codex's panel takes that colour as it is", () => {
-  assert.equal(value(only(':root:has(> body[data-agent="Codex"])'), '--at-accent-alpha'), 'alpha');
+  assert.equal(value(only(':root:has(> body[data-look="codex"])'), '--at-accent-alpha'), 'alpha');
   assert.equal(CHAT.filter(([, d]) => /--at-accent-alpha\s*:/.test(d)).length, 2, 'set at the root and for a Codex page only');
 });
 
 test("in a high contrast theme a quiet button takes no fill under the pointer, and a request's answer the hover fill framed in the focus colour", () => {
   assert.equal(value(ROOT, '--at-quiet-button-hover'), 'var(--vscode-button-secondaryHoverBackground, var(--at-fill-hover))');
-  assert.equal(value(declsOf('body.vscode-high-contrast:not([data-agent="Codex"])'), '--at-quiet-button-hover'), 'transparent',
+  assert.equal(value(declsOf('body.vscode-high-contrast[data-look="panel"]'), '--at-quiet-button-hover'), 'transparent',
     'the theme has no hover colour for a quiet button there, and the panel gives it none');
   const over = only('body.vscode-high-contrast[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button[data-decision]:hover:enabled', LOOK);
   assert.deepEqual([value(over, 'background'), value(over, 'box-shadow')], ['var(--at-fill-hover)', 'inset 0 0 0 1px var(--at-accent)']);
@@ -72,17 +72,17 @@ test("in a high contrast theme a quiet button takes no fill under the pointer, a
 
 test("in a light high contrast theme the hover fill is the list's hover fill, on a Claude Code or OpenCode page", () => {
   assert.equal(value(declsOf('body.vscode-high-contrast'), '--at-fill-hover'), 'transparent', 'nothing in the dark one, as the panel');
-  assert.equal(value(only('body.vscode-high-contrast-light:not([data-agent="Codex"])'), '--at-fill-hover'), 'var(--vscode-list-hoverBackground)');
+  assert.equal(value(only('body.vscode-high-contrast-light[data-look="panel"]'), '--at-fill-hover'), 'var(--vscode-list-hoverBackground)');
 });
 
 test("the focus ring is 1px of the accent, 2px in a high contrast theme, on a Claude Code or OpenCode page, and 1px of the theme's own accent on a Codex page", () => {
   assert.equal(value(declsOf(TOKENS), '--at-focus-outline'), '1px solid var(--at-accent)');
-  assert.equal(value(declsOf('body.vscode-high-contrast:not([data-agent="Codex"])'), '--at-focus-outline'), '2px solid var(--at-accent)');
+  assert.equal(value(declsOf('body.vscode-high-contrast[data-look="panel"]'), '--at-focus-outline'), '2px solid var(--at-accent)');
   const setters = CHAT.filter(([, d]) => /--at-focus-outline\s*:/.test(d)).map(([s]) => s);
-  assert.deepEqual(setters, [TOKENS, 'body.vscode-high-contrast:not([data-agent="Codex"])', 'body[data-agent="Codex"]'], 'a Codex page sets its own');
+  assert.deepEqual(setters, [TOKENS, 'body.vscode-high-contrast[data-look="panel"]', 'body[data-look="codex"]'], 'a Codex page sets its own');
   /* A Codex page sets the theme's focus colour to its green on its body; its ring uses the theme's own accent,
      computed on the root. */
-  assert.equal(value(declsOf('body[data-agent="Codex"]'), '--at-focus-outline'), '1px solid var(--at-theme-accent)');
+  assert.equal(value(declsOf('body[data-look="codex"]'), '--at-focus-outline'), '1px solid var(--at-theme-accent)');
   assert.equal(value(declsOf(':root'), '--at-theme-accent'), 'oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.64, l, 0.8) a b / var(--at-accent-alpha))');
 });
 
@@ -90,7 +90,7 @@ test('a button, a list box, a summary and a field are ringed 1px outside them, a
   const ring = only('button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-visible');
   assert.equal(value(ring, 'outline'), 'var(--at-focus-outline, 1px solid var(--vscode-focusBorder))');
   assert.equal(value(ring, 'outline-offset'), '1px');
-  const link = only(':where(body:not([data-agent="Codex"])) a:focus-visible');
+  const link = only(':where(body[data-look="panel"]) a:focus-visible');
   assert.deepEqual([value(link, 'outline'), value(link, 'outline-offset'), value(link, 'border-radius')], ['var(--at-focus-outline)', '1px', '4px'],
     "the panel's ring for a link, not the webview's own");
 });
@@ -121,9 +121,9 @@ test("no ring on a Claude Code or OpenCode page's sheets is drawn in the theme's
 
 test("a switch's row in the model menu or the command menu is on the menu's fill under the pointer, dashed in the focus colour in high contrast", () => {
   const ROW = ':is(#modelMenu .model-switch, #menu .menu-item.menu-switch)';
-  assert.equal(value(only(`body:not([data-agent="Codex"]) ${ROW}:is(:hover, :focus-visible)`, LOOK), 'background'), 'var(--at-fill)',
+  assert.equal(value(only(`body[data-look="panel"] ${ROW}:is(:hover, :focus-visible)`, LOOK), 'background'), 'var(--at-fill)',
     "the control's light fill, none in a high contrast theme (where --at-fill is clear), as the panel fills its menus' rows");
-  const dashed = only(`body.vscode-high-contrast:not([data-agent="Codex"]) ${ROW}:hover:not(:focus-visible)`, LOOK);
+  const dashed = only(`body.vscode-high-contrast[data-look="panel"] ${ROW}:hover:not(:focus-visible)`, LOOK);
   assert.deepEqual([value(dashed, 'outline'), value(dashed, 'outline-offset')], ['1px dashed var(--at-accent)', '-1px']);
-  assert.equal(value(only('body:not([data-agent="Codex"]) #modelMenu .model-switch:focus-visible', LOOK), 'outline-offset'), '-2px', "with the keys on it ringed 2px inside it, as a menu's row");
+  assert.equal(value(only('body[data-look="panel"] #modelMenu .model-switch:focus-visible', LOOK), 'outline-offset'), '-2px', "with the keys on it ringed 2px inside it, as a menu's row");
 });

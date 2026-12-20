@@ -176,7 +176,7 @@ test('setup registers the three session hooks, the four plan tools and set_title
   assert.deepEqual(Object.keys(f.hooks).sort(), ['compaction', 'context', 'prompt']);
   assert.equal(f.liveTools().length, 1);
   const added = f.liveTools()[0].added;
-  assert.deepEqual(added.map((t) => t.name), ['set_row', 'add_row', 'set_summary', 'set_status', 'set_title']);
+  assert.deepEqual(added.map((t) => t.name), ['set_row', 'add_row', 'set_summary', 'set_status', 'set_title', 'resources']);
   for (const t of added) {
     assert.equal(t.input.type, 'object');
     assert.equal(t.input.additionalProperties, false);
@@ -403,17 +403,17 @@ test('plans switched off in config.json: nothing injected, the plan tools withdr
   const f = fakeCtx();
   const stop = await plugin.setup(f.ctx);
   const names = () => f.liveTools().flatMap((r) => r.added).map((t) => t.name);
-  assert.deepEqual(names(), ['set_title']);
+  assert.deepEqual(names(), ['set_title', 'resources']);
   const ev = prompt(SID, 'msg_1', 'x');
   await f.hooks.prompt(ev);
   assert.deepEqual(ev.metadata, { source: 'x' });
   assert.deepEqual(env.runs(), []);
   env.config({ enabled: true });
   await f.hooks.prompt(prompt(SID, 'msg_2', 'x'));
-  assert.deepEqual(names(), ['set_row', 'add_row', 'set_summary', 'set_status', 'set_title']);
+  assert.deepEqual(names(), ['set_row', 'add_row', 'set_summary', 'set_status', 'set_title', 'resources']);
   env.config({ enabled: false });
   await f.hooks.prompt(prompt(SID, 'msg_3', 'x'));
-  assert.deepEqual(names(), ['set_title']);
+  assert.deepEqual(names(), ['set_title', 'resources']);
   assert.equal(f.liveTools().length, 1);
   assert.equal(f.toolRegs.length, 3);
   env.config({ enabled: true, extensionMarkers: [path.join(env.root, 'gone')] });
@@ -428,10 +428,10 @@ test('turning the brief off in config.json removes only set_summary and set_stat
   const f = fakeCtx();
   const stop = await plugin.setup(f.ctx);
   const names = () => f.liveTools().flatMap((r) => r.added).map((t) => t.name);
-  assert.deepEqual(names(), ['set_row', 'add_row', 'set_title']);
+  assert.deepEqual(names(), ['set_row', 'add_row', 'set_title', 'resources']);
   env.config({ enabled: true, brief: true });
   await f.hooks.prompt(prompt(SID, 'msg_1', 'x'));
-  assert.deepEqual(names(), ['set_row', 'add_row', 'set_summary', 'set_status', 'set_title']);
+  assert.deepEqual(names(), ['set_row', 'add_row', 'set_summary', 'set_status', 'set_title', 'resources']);
   env.config({ enabled: true });
   await f.hooks.prompt(prompt(SID, 'msg_2', 'x'));
   assert.equal(f.liveTools().length, 1, 'a config.json without brief keeps it on, as plan_common.py does');
@@ -798,7 +798,7 @@ const NIGHT = { sourceId: 'claude-code', sessionId: 'bbbbbbbb-1111-4222-8333-444
 /* The note naming `who` instead of the Docs steward. */
 const naming = (text, who) => text.split(`"Docs steward" (${DOCS.sessionId})`).join(who.title ? `"${who.title}" (${who.sessionId})` : who.sessionId);
 const STEWARD_ID = DOCS.sessionId;
-const PLAN_TOOLS = ['set_row', 'add_row', 'set_summary', 'set_status', 'set_title'];
+const PLAN_TOOLS = ['set_row', 'add_row', 'set_summary', 'set_status', 'set_title', 'resources'];
 const NO_STEWARD = 'Not done: no supervisor leads this conversation now. Say in your reply where it seems to belong, so the user decides.';
 /* The steward file as the extension writes it: `lead`, or none while supervisors only observe. */
 const watch = (env, id = SID, lead = DOCS, open = true) => fs.writeFileSync(path.join(env.plans, `${id}.steward.json`),
@@ -807,7 +807,7 @@ const watch = (env, id = SID, lead = DOCS, open = true) => fs.writeFileSync(path
 const toolNames = (f) => f.liveTools().flatMap((r) => r.added).map((t) => t.name);
 const handoffFiles = (env) => fs.readdirSync(env.plans).filter((n) => n.includes('.handoff-'));
 
-test("the lead's note names the lead by its title without the crown the session list draws after it", async () => {
+test("the lead's note names the lead by its title without the crown an earlier build put after it", async () => {
   const env = makeEnv();
   const f = fakeCtx();
   const stop = await plugin.setup(f.ctx);
@@ -860,7 +860,7 @@ test("the lead's note after the plan and the steward_handoff tool come with a st
   const off = prompt(SID, 'msg_5', 'x');
   await f.hooks.prompt(off);
   assert.ok(!off.metadata.agentWorkPlan || !off.metadata.agentWorkPlan.includes('supervisor'), 'with plans off, the prompt has no supervisor note');
-  assert.deepEqual(toolNames(f), ['set_title'], 'plans off: only set_title');
+  assert.deepEqual(toolNames(f), ['set_title', 'resources'], 'plans off: only set_title and resources');
 
   env.config({ enabled: true });
   fs.unlinkSync(path.join(env.plans, `${SID}.steward.json`));
@@ -1165,7 +1165,7 @@ test('unloaded in config.json (Interface features) removes every tool, addition 
   const back = prompt(SID, 'msg_2', 'again');
   await f.hooks.prompt(back);
   assert.deepEqual(f.liveTools().flatMap((r) => r.added).map((x) => x.name),
-    ['set_title', 'list_conversations', 'message_conversation', 'supervise_list', 'supervise_peek', 'supervise_relay', 'supervise_manage', 'supervise_take_lead', 'supervise_hand_over', 'supervise_model']);
+    ['set_title', 'resources', 'list_conversations', 'message_conversation', 'supervise_list', 'supervise_peek', 'supervise_relay', 'supervise_manage', 'supervise_take_lead', 'supervise_hand_over', 'supervise_model']);
   assert.match(back.metadata.agentWorkPlan, /You are a supervisor: follow the supervisor skill below/);
   env.config(interfaceMode);
   await f.hooks.prompt(prompt(SID, 'msg_3', 'quiet again'));
@@ -1271,7 +1271,7 @@ test('set_wakeup and clear_wakeup are offered only while config.json turns wake-
   assert.equal(names().includes('set_wakeup'), false, 'not offered without wakeUps in config.json, which an extension that sends none leaves out');
   env.config({ wakeUps: true });
   await f.hooks.prompt(prompt(SID, 'msg_1', 'x'));
-  assert.deepEqual(names(), ['set_row', 'add_row', 'set_summary', 'set_status', 'set_title', 'set_wakeup', 'clear_wakeup']);
+  assert.deepEqual(names(), ['set_row', 'add_row', 'set_summary', 'set_status', 'set_title', 'set_wakeup', 'clear_wakeup', 'resources']);
   const set = f.tool('set_wakeup');
   const clear = f.tool('clear_wakeup');
   assert.deepEqual([set.input.required, Object.keys(set.input.properties), set.input.properties.every_minutes.maximum, clear.input.required],

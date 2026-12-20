@@ -1,0 +1,18 @@
+{
+  "id": "claude-end-words",
+  "what": "The words at the end of a Claude Code page's call rows where Claude Code's panel words them by what the program says of the call: a call declined where the program did not say why ends in Not applied with the caret for an Edit or a Write, in nothing for a Bash or a Read, in Failed for an MCP call, and in Declined where the program said so; a Write whose result tells no lines it added ends in '3 lines' with the caret, one that made the file in '+3'; a command that failed naming its exit code only on its last line ends in Failed with that line still in its output, one naming it on its first line in its exit code",
+  "steps": [
+    "claude-end-words"
+  ],
+  "looks": [
+    "claude-end-words-01-start",
+    "claude-end-words-02-end"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

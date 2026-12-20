@@ -21,6 +21,7 @@ const ARCHIVE_MAX = 50;
 const dependents = require('./dependents');
 const compat = require('./compat');
 const PACKAGE = require('../package.json');
+const buildId = require('./build-id');
 const noticeTime = require('./notice-time');
 const confirmRequest = require('./confirm-request');
 const setModel = require('./set-model');
@@ -464,7 +465,9 @@ function start(context, log, opts = {}) {
     return deps;
   };
   rescan();
-  say(`started ${core.version}, protocol ${core.protocol}, accepting ${core.accepts.join(', ')}; `
+  /* Which package this copy is, for telling apart two of the same version (src/build-id.js). */
+  const packedAs = buildId.id();
+  say(`started ${core.version}${packedAs ? `, build ${packedAs}` : ''}, protocol ${core.protocol}, accepting ${core.accepts.join(', ')}; `
     + (deps.length ? `used by ${deps.map((d) => `${d.id} ${d.version}`).join(', ')}` : 'nothing installed uses it'));
 
   /* Once: left alone by the extensions that used it. An untrusted window says nothing and writes nothing down: a
@@ -839,6 +842,7 @@ function start(context, log, opts = {}) {
   const status = async () => {
     const lines = [
       `Agent Tower ${core.version}: protocol ${core.protocol}, accepts ${core.accepts.join(', ')}`,
+      buildId.statusLine(),
       `Workspace trusted: ${host.trusted() ? 'yes' : 'no (Restricted Mode: read only)'}`,
       `Extensions using it: ${deps.map((d) => `${d.id} ${d.version} (protocol ${d.protocol || 'not declared'})`).join(', ') || 'none'}`,
       ...(choice ? choice.statusLines() : []),

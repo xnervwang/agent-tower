@@ -1,0 +1,23 @@
+{
+  "id": "claude-suggestion-key",
+  "what": "Claude Code's prompt suggestion in the empty message box as the Claude Code panel's new look draws it, in Dark 2026, Light 2026 and both high contrast themes: the suggestion in italics at the chat's text size and in the panel's quiet ink, starting where the box's words start, and 8px after it, centred on its line, a Tab key cap at .85 of the chat's text size and weight 500 with a 1px solid edge in a control's edge colour (the quiet ink at 75%, the theme's contrast border in a high contrast theme), corners of 4px, 4px in at its sides, no fill and no shadow; the key only while the box has the keyboard; neither while the box has words in it; with lines selected in an editor that has the keyboard, Ask Claude and the keys that bring the selection in in the suggestion's place, as the panel decides, the suggestion back once the box has the keyboard; a suggestion longer than the box is cut with an ellipsis, the key whole after it; the layer hidden from a screen reader, which reads the box as Message input and the suggestion as its placeholder",
+  "steps": [
+    "claude-suggestion-key"
+  ],
+  "looks": [
+    "claude-suggestion-key-01-dark",
+    "claude-suggestion-key-02-light",
+    "claude-suggestion-key-03-high-contrast",
+    "claude-suggestion-key-04-high-contrast-light",
+    "claude-suggestion-key-05-unfocused-dark",
+    "claude-suggestion-key-06-long-dark",
+    "claude-suggestion-key-07-selection-dark"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

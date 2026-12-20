@@ -1,0 +1,20 @@
+{
+  "id": "claude-wait-dot",
+  "what": "The dot of a Claude Code page's row that waits for your answer, as the Claude Code panel's new look draws a row that needs input, in Dark 2026, Light 2026 and the two high contrast themes: a call whose permission request waits and a question being asked each have the panel's pending blue, lighter in a dark and the dark high contrast theme and darker in a light and the light high contrast one, a 7px circle with a ring of the same blue 1px wide 1.5px off it, the page between; the call once allowed ends with its green dot",
+  "steps": [
+    "claude-wait-dot"
+  ],
+  "looks": [
+    "claude-wait-dot-01-dark",
+    "claude-wait-dot-02-light",
+    "claude-wait-dot-03-high-contrast",
+    "claude-wait-dot-04-high-contrast-light",
+    "claude-wait-dot-05-question-dark",
+    "claude-wait-dot-06-question-light"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [],
+  "views": []
+}

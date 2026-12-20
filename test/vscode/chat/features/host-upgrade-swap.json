@@ -1,0 +1,15 @@
+{
+  "id": "host-upgrade-swap",
+  "what": "A build of the same version installed over a release whose conversation host has work going (a command running, permissions waiting), with only a reload of the window: every Claude Code, Codex and OpenCode chat tab keeps its page and history and loads the installed package's own files from addresses stamped for that install, and the idle conversations of each agent answer through the released host while it goes on with the work; putting the release back the same way leaves the pages whole, and installing the same-version build once more makes each page load its files from addresses different from those of the first install",
+  "steps": [
+    "host-mix"
+  ],
+  "looks": [
+    "hm1-after-swap"
+  ],
+  "settings": [
+    "agentTower.chat.runInBackground"
+  ],
+  "commands": [],
+  "views": []
+}

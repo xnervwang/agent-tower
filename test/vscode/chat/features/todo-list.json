@@ -1,0 +1,17 @@
+{
+  "id": "todo-list",
+  "what": "The model's todo list in the conversation, from OpenCode's todowrite tool, which agentTower.chat.todoList turns on by putting todo in OPENCODE_FLAGS",
+  "steps": [
+    "gap-page",
+    "palette"
+  ],
+  "looks": [
+    "g05-todo-dark",
+    "g05-todo-light"
+  ],
+  "settings": [
+    "agentTower.chat.todoList"
+  ],
+  "commands": [],
+  "views": []
+}

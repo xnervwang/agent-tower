@@ -46,8 +46,9 @@ test('metaRow puts the time in a stamp of its own only when asked to on a Claude
   assert.match(src, /if \(stamped && AGENT === 'Claude Code'\) \{/);
   assert.match(src, /const stamp = el\('span', 'stamp'\);\s*stamp\.appendChild\(time\);\s*meta\.appendChild\(stamp\);\s*return \{ meta, time, stamp \};/);
   assert.match(src, /meta\.appendChild\(time\);\s*return \{ meta, time \};/, 'else as before');
-  /* A reply's row and the calls' rows ask for it; your messages, requests, questions and errors do not. */
-  assert.equal((PAGE.match(/metaRow\('', true\)/g) || []).length, 4, 'a reply, a call, another call and the problems row');
+  /* A reply's row, a narration's and the calls' rows ask for it; your messages, requests, questions and errors do not. */
+  assert.equal((PAGE.match(/metaRow\('', true\)/g) || []).length, 5, 'a reply, a narration, a call, another call and the problems row');
+  assert.match(PAGE, /entry\.el = el\('div', 'msg reply tl narration'\);\s*const \{ meta, time, stamp \} = metaRow\('', true\);[\s\S]{0,120}entry\.stamp = stamp \|\| null;/);
   assert.match(PAGE, /entry\.el = el\('div', 'msg reply tl'\);\s*const \{ meta, time, stamp \} = metaRow\('', true\);[\s\S]{0,120}entry\.stamp = stamp \|\| null;/);
   assert.match(PAGE, /entry\.el = el\('div', 'tool tl'\);\s*const \{ meta, time \} = metaRow\('', true\);/);
   assert.match(PAGE, /entry\.el = el\('div', 'tool other tl'\);\s*const \{ meta, time \} = metaRow\('', true\);/);

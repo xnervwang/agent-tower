@@ -1,0 +1,13 @@
+{
+  "id": "reply-remarks",
+  "what": "A reply's one-line text is a remark, a step with a dot on the line of the calls, when the same reply of the model goes on with a call, and not when its reply ends there, as the Claude Code panel judges it, where the engine names the reply each part belongs to; each row of reply text has its time and the model",
+  "steps": [
+    "timeline-rows"
+  ],
+  "looks": [
+    "tt02-remarks"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

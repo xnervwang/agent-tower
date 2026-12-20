@@ -794,6 +794,16 @@ user's own words in this conversation, including any approval it gives.
 Waits, new questions and the other notices about a conversation go only to its lead. A supervisor that observes it gets
 none; while its lead is not open, they wait for the next lead.
 
+Agent Tower sends you notices on this schedule:
+
+- When a conversation you lead starts waiting for the user, or its plan gets a new question for them, you hear about it
+  at once (at most one notice a minute).
+- Everything else waits until 10 minutes after the last notice that reached you and then comes in one notice; if 10
+  minutes have already passed, it comes right away.
+- Closed top-level rows and withdrawn questions don't bring a notice of their own. They come with the next one.
+
+If a notice does not reach you, Agent Tower tries again a minute later.
+
 After "finished its turn.", you see "Its plan says:" if the conversation recorded its plan's status during the turn.
 Otherwise, you see "Its reply began:" followed by the first lines of its reply. For a Codex or
 OpenCode conversation, "Its reply began:" shows the reply that agent wrote beside the plan.

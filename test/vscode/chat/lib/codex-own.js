@@ -15,7 +15,11 @@
  * stats, the folded hook feedback, whose Hook feedback link opens the Codex settings at the layer of the hook that gave
  * it, and a message a UserPromptSubmit hook blocked with the hook's warning line; then an Agent Tower notice, the
  * wake-up badge, a plan update's explanation, and a permission request with Codex's
- * answers in its order, which a number key answers.
+ * answers in its order, which a number key answers. Last, the row of a reply Codex holds back for a safety check, in
+ * a turn still running: its Dismiss opens a menu drawn whole in the page's body by Dismiss, not in the row the log
+ * clips, which stays open and whole with the pointer away, keeps by Dismiss as the log scrolls, and is put away by Esc
+ * on one of its options (the focus back on Dismiss), by a click elsewhere on the page and by the focus moving to the
+ * message box.
  */
 const fs = require('fs');
 const os = require('os');
@@ -124,6 +128,41 @@ function readPage() {
     title: text(req && req.querySelector('.perm-label')), hint: shown(hint) ? text(hint) : '', where: text(req && req.querySelector('.perm-path')) };
 }
 
+/* The view of a Codex conversation of twelve short turns and a thirteenth still running, whose reply Codex holds back
+   for a safety check: the log scrolls, and the held reply's row is at its end. */
+function heldView(now) {
+  const at = (s) => now - 60000 + s * 1000;
+  const events = [];
+  for (let i = 0; i < 12; i++) {
+    events.push({ type: 'userMessage', text: `Earlier message ${i + 1}.`, at: at(i) }, { type: 'turnStart', turnId: `ch${i}`, at: at(i) },
+      { type: 'text', delta: `Answer ${i + 1}.`, at: at(i) }, { type: 'turnEnd', turnId: `ch${i}`, reason: 'endTurn', at: at(i) });
+  }
+  events.push({ type: 'userMessage', text: 'Check the build again.', at: at(20) }, { type: 'turnStart', turnId: 'chx', at: at(20) },
+    { type: 'other', kind: 'model/safetyBuffering/updated', title: 'Giving this request a little extra thought', id: 'buffering:chx', status: 'running', at: at(21),
+      detail: { model: 'gpt-test', reasons: [], useCases: [] } });
+  let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
+  s = vm.reduceAll(events, s, now);
+  return vm.toView(s);
+}
+
+/* The held reply's row and its Dismiss menu as drawn: where Dismiss and the menu are, whether the menu is in the row or
+   in the page's body, whether each of its corners, 3px in, is the menu's own at that point (so nothing cuts or covers
+   it), its title, and where the focus is. */
+function heldLook() {
+  const row = [...document.querySelectorAll('#log .cx-nudge.cx-buffering')].find((r) => !r.hidden);
+  const btn = row && row.querySelector('button.cx-menu-btn');
+  const menu = [...document.querySelectorAll('.cx-pop-menu')].find((m) => !m.hidden);
+  const box = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
+  const m = box(menu);
+  const own = (x, y) => { const e = document.elementFromPoint(x, y); return !!e && !!menu && menu.contains(e); };
+  const label = menu && menu.querySelector('.model-group-label');
+  const at = document.activeElement;
+  return { row: !!row, open: !!menu, inRow: !!menu && !!row && row.contains(menu), inBody: !!menu && menu.parentElement === document.body,
+    btn: box(btn), menu: m, view: { w: window.innerWidth, h: window.innerHeight },
+    corners: m ? [own(m.x + 3, m.y + 3), own(m.x + m.w - 3, m.y + 3), own(m.x + 3, m.y + m.h - 3), own(m.x + m.w - 3, m.y + m.h - 3)] : [],
+    title: label ? label.textContent.trim() : '', focus: !at ? '' : at === btn ? 'dismiss' : at.id || at.className || at.tagName };
+}
+
 /* How a hook's feedback is drawn (chat/media/codex-timeline.css). */
 function hookLook() {
   const row = [...document.querySelectorAll('#log details.aside.cx-hook')].find((d) => !d.classList.contains('cx-notice'));
@@ -203,17 +242,21 @@ function changesEdge() {
 }
 
 /* What of a drawn row of the log, one that is skipped while out of sight and so cuts what runs past it, reaches past
-   the row's sides: an element in sight with a box of its own, not inside one that scrolls; each named once with the
-   pixels it reaches past at the left and at the right. */
+   the room the row paints in: its sides and the room it keeps beside them (overflow-clip-margin, codex-timeline.css
+   #log > *); an element in sight with a box of its own, not inside one that scrolls; each named once with the pixels
+   it reaches past at the left and at the right. */
 function pastRows() {
   const log = document.getElementById('log');
   const out = [];
   if (!log) return out;
   for (const row of log.children) {
-    if ((getComputedStyle(row).contentVisibility || 'visible') === 'visible') continue;
+    const rs = getComputedStyle(row);
+    if ((rs.contentVisibility || 'visible') === 'visible') continue;
+    const m = /(-?[\d.]+)px/.exec(String(rs.overflowClipMargin || ''));
+    const keep = m ? Number(m[1]) : 0;
     const rr = row.getBoundingClientRect();
-    const left = rr.left + row.clientLeft;
-    const right = rr.left + row.clientLeft + row.clientWidth;
+    const left = rr.left + row.clientLeft - keep;
+    const right = rr.left + row.clientLeft + row.clientWidth + keep;
     for (const e of row.querySelectorAll('*')) {
       const r = e.getBoundingClientRect();
       if (!(r.width > 0 && r.height > 0)) continue;
@@ -528,6 +571,50 @@ async function run(t) {
     const opened = again ? await until(async () => { const h = await head(); return h.title ? h : null; }, 10000) || await head() : null;
     check(!!opened && opened.title === 'General' && opened.on === 'General', 'Codex Settings opened again with no section asked for shows General, not Hooks, where Hook feedback left it', opened);
     await closeSettings();
+  }
+  /* The row of a reply Codex holds back for a safety check: Dismiss opens its menu as Codex's dropdown opens, in the
+     page's body by Dismiss, whole wherever the row is, and put away by Esc, by a click elsewhere and by the focus
+     moving on. */
+  await unasked();
+  await post(heldView(Date.now()));
+  const held = await until(() => chat.evaluate(() => {
+    const row = [...document.querySelectorAll('#log .cx-nudge.cx-buffering')].find((r) => !r.hidden);
+    if (!row) return null;
+    row.scrollIntoView({ block: 'center' });
+    return true;
+  }), 10000);
+  if (check(!!held, "the held reply's row is drawn in the log while its turn runs", held || await chat.evaluate(heldLook))) {
+    const dismissAt = '#log .cx-nudge.cx-buffering button.cx-menu-btn';
+    const openNow = async () => {
+      await chat.click(dismissAt, { timeout: 5000 }).catch(() => {});
+      return until(async () => { const l = await chat.evaluate(heldLook); return l.open ? l : null; }, 5000);
+    };
+    const shut = async () => until(async () => { const l = await chat.evaluate(heldLook); return l.open ? null : l; }, 5000);
+    const whole = (l) => !!l && !!l.menu && l.corners.length === 4 && l.corners.every(Boolean)
+      && l.menu.x >= 0 && l.menu.y >= 0 && l.menu.x + l.menu.w <= l.view.w && l.menu.y + l.menu.h <= l.view.h;
+    const byDismiss = (l) => !!l && !!l.btn && !!l.menu && Math.abs(l.menu.x + l.menu.w - (l.btn.x + l.btn.w)) <= 1.5
+      && (Math.abs(l.menu.y - (l.btn.y + l.btn.h) - 4) <= 1.5 || Math.abs(l.btn.y - (l.menu.y + l.menu.h) - 4) <= 1.5);
+    const open1 = await openNow();
+    check(!!open1 && open1.inBody && !open1.inRow && open1.title === 'Dismiss' && whole(open1) && byDismiss(open1),
+      "Dismiss opens its menu in the page's body, under or over Dismiss by 4px with their right edges together, drawn whole", open1 || await chat.evaluate(heldLook));
+    await pointerAway(chat);
+    const away = await chat.evaluate(heldLook);
+    check(away.open && whole(away), 'with the pointer away from the row the menu stays open and whole, as Codex\'s does', away);
+    await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop -= 60; });
+    const scrolled = await until(async () => { const l = await chat.evaluate(heldLook); return l.open && byDismiss(l) ? l : null; }, 3000);
+    check(!!scrolled, 'it keeps by Dismiss as the log scrolls', scrolled || await chat.evaluate(heldLook));
+    /* Esc on its first option, which the page focuses (press() puts the focus on it before the key). */
+    await chat.press('.cx-pop-menu:not([hidden]) .menu-item', 'Escape', { timeout: 5000 }).catch(() => {});
+    const escaped = await shut();
+    check(!!escaped && escaped.focus === 'dismiss', 'Esc on one of its options puts it away and gives the focus back to Dismiss', escaped || await chat.evaluate(heldLook));
+    const open2 = await openNow();
+    await chat.click('#log', { position: { x: 4, y: 24 }, timeout: 5000 }).catch(() => {});
+    const pressed = open2 && await shut();
+    check(!!pressed, 'a click elsewhere on the page puts it away', pressed || { open2, now: await chat.evaluate(heldLook) });
+    const open3 = await openNow();
+    await chat.evaluate(() => { const b = document.getElementById('input'); if (b) b.focus(); });
+    const moved = open3 && await shut();
+    check(!!moved && moved.focus === 'input', 'the focus moving to the message box puts it away and stays there', moved || { open3, now: await chat.evaluate(heldLook) });
   }
   await call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.toString() === arg);
     if (t) await vscode.window.tabGroups.close(t); return true;`, uri).catch(() => {});

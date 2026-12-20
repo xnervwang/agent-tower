@@ -45,52 +45,52 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
     const off = Object.keys(want).filter((k) => got[k] !== want[k]);
     eq(off.map((k) => `${k}: ${got[k]}`), [], what);
   };
-  has('body:not([data-agent="Codex"]) .switch-line', { 'margin-top': '2px' },
+  has('body[data-look="panel"] .switch-line', { 'margin-top': '2px' },
     'the switched-model line sits 2px lower under the row above, as in the panel\'s message box');
-  has('body:not([data-agent="Codex"]) .switch-line:has(+ .switch-line)', { 'margin-bottom': '2px' },
+  has('body[data-look="panel"] .switch-line:has(+ .switch-line)', { 'margin-bottom': '2px' },
     'and two such lines in a row stay 4px apart');
-  has('body:not([data-agent="Codex"]) .switch-label.openable', { 'padding-block': '4px', 'margin-block': '-4px' },
+  has('body[data-look="panel"] .switch-label.openable', { 'padding-block': '4px', 'margin-block': '-4px' },
     'its shortened label is a 26px-high button that does not make the line taller');
-  has('body:not([data-agent="Codex"]) .switch-label.openable:hover', { color: 'var(--at-fg)' },
+  has('body[data-look="panel"] .switch-label.openable:hover', { color: 'var(--at-fg)' },
     'and they turn the chat\'s ink under the pointer');
   /* Only before a reply that is not a remark on the call, and specific enough to override the room claude-box-foot.css
      leaves under a call's box. */
-  has('body:not([data-agent="Codex"]) .tool.open:not(.has-prompt):has(.started-line)[data-next="reply"]:not(:has(+ .msg.reply.remark))', { 'padding-bottom': '5px' },
+  has('body[data-look="panel"] .tool.open:not(.has-prompt):has(.started-line)[data-next="reply"]:not(:has(+ .msg.reply.remark))', { 'padding-bottom': '5px' },
     'a command in the background keeps 5px under its box before a reply');
-  has('body:not([data-agent="Codex"]) #log > .msg.user + #status[data-retry-note]', { 'margin-top': '12.75px' },
+  has('body[data-look="panel"] #log > .msg.user + #status[data-retry-note]', { 'margin-top': '12.75px' },
     'the retry line stands further under your message');
-  has('body:not([data-agent="Codex"]) #log > #status[data-compacting]', { 'margin-top': '11px' },
+  has('body[data-look="panel"] #log > #status[data-compacting]', { 'margin-top': '11px' },
     'so does the Compacting line');
-  has('body:not([data-agent="Codex"]) #log > .msg.user + .notice.turn-error.tl', { 'margin-top': '9.5px' },
+  has('body[data-look="panel"] #log > .msg.user + .notice.turn-error.tl', { 'margin-top': '9.5px' },
     'so does a failed reply');
-  has('body:not([data-agent="Codex"]) #log > .msg.user + .compaction', { 'margin-top': '6.5px' },
+  has('body[data-look="panel"] #log > .msg.user + .compaction', { 'margin-top': '6.5px' },
     'so does a finished compaction\'s line');
-  has('body:not([data-agent="Codex"]) .turn-error .error-way', { padding: '0 8px', height: '24px', 'font-size': 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)' },
+  has('body[data-look="panel"] .turn-error .error-way', { padding: '0 8px', height: '24px', 'font-size': 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)' },
     'Try again is 24px high, its text at 12/13 of the chat\'s font size with no padding above or below');
-  has('body:not([data-agent="Codex"]) .turn-error.tl .error-ways', { 'margin-left': '-5px', gap: '4px' }, 'its row starts 15px in from the log\'s edge, its buttons 4px apart');
-  has('body:not([data-agent="Codex"]) .turn-error.tl .error-ways > .error-copy', { width: '24px', height: '24px' }, 'Copy in that row is 24px square');
-  has('body.vscode-high-contrast:not([data-agent="Codex"]) #worktreeBar', { color: 'color-mix(in oklab, var(--at-ink-quiet) 65%, var(--at-ink-strong))' },
+  has('body[data-look="panel"] .turn-error.tl .error-ways', { 'margin-left': '-5px', gap: '4px' }, 'its row starts 15px in from the log\'s edge, its buttons 4px apart');
+  has('body[data-look="panel"] .turn-error.tl .error-ways > .error-copy', { width: '24px', height: '24px' }, 'Copy in that row is 24px square');
+  has('body.vscode-high-contrast[data-look="panel"] #worktreeBar', { color: 'color-mix(in oklab, var(--at-ink-quiet) 65%, var(--at-ink-strong))' },
     'in a high contrast theme the worktree bar\'s text takes more of the strong ink in its mix');
-  has('body.vscode-light:not([data-agent="Codex"]) .turn-error .error-way', { background: 'var(--vscode-button-secondaryBackground, transparent)' },
+  has('body.vscode-light[data-look="panel"] .turn-error .error-way', { background: 'var(--vscode-button-secondaryBackground, transparent)' },
     'and on the secondary button\'s ground in a light theme');
-  has('body:not([data-agent="Codex"]) .notice.prompt-blocked', { 'padding-top': '5px', 'padding-bottom': '5px' }, 'a hook\'s block has its title 7px under its top and 5px under its last line');
-  has('body:not([data-agent="Codex"]) #log > .msg.user + .notice.prompt-blocked', { 'margin-top': '6.5px' }, 'the block stands 14.5px under your message');
-  has('body:not([data-agent="Codex"]) .notice.level-warning .blocked-head .codicon', { 'align-self': 'flex-start', width: '15px', 'font-size': '15px', 'margin-left': '-1px',
+  has('body[data-look="panel"] .notice.prompt-blocked', { 'padding-top': '5px', 'padding-bottom': '5px' }, 'a hook\'s block has its title 7px under its top and 5px under its last line');
+  has('body[data-look="panel"] #log > .msg.user + .notice.prompt-blocked', { 'margin-top': '6.5px' }, 'the block stands 14.5px under your message');
+  has('body[data-look="panel"] .notice.level-warning .blocked-head .codicon', { 'align-self': 'flex-start', width: '15px', 'font-size': '15px', 'margin-left': '-1px',
     'margin-top': 'calc((var(--vscode-chat-font-size, 13px) * 1.5 - 15px) / 2)' },
   'its warning sign is 15px, 1px out to the left, on the title\'s line, so the title starts 20px in');
-  has('body:not([data-agent="Codex"]) .notice.prompt-blocked .blocked-source', { 'margin-left': '20px' }, 'the hook\'s name under the title starts 20px in too');
-  has('body:not([data-agent="Codex"]) #worktreeBar', { margin: '8px 16px 4px', 'border-radius': '12px', 'min-height': '36px',
+  has('body[data-look="panel"] .notice.prompt-blocked .blocked-source', { 'margin-left': '20px' }, 'the hook\'s name under the title starts 20px in too');
+  has('body[data-look="panel"] #worktreeBar', { margin: '8px 16px 4px', 'border-radius': '12px', 'min-height': '36px',
     background: 'var(--page-bg, var(--vscode-editor-background, transparent))', color: 'color-mix(in oklab, var(--at-ink-quiet) 75%, var(--at-ink-strong))' },
     'the worktree bar is a card 16px in from each side with 12px corners on the page\'s own ground');
-  has('body:not([data-agent="Codex"]) #worktreeBar .worktree-open', { height: '24px', 'font-weight': '500', 'border-radius': '6px', padding: '0 8px', 'margin-right': '5px',
+  has('body[data-look="panel"] #worktreeBar .worktree-open', { height: '24px', 'font-weight': '500', 'border-radius': '6px', padding: '0 8px', 'margin-right': '5px',
     background: 'var(--at-fill-control, var(--at-fill-hover))', color: 'var(--at-ink-read, var(--at-ink-strong))' },
     'its Open button is 24px high with 6px corners on the controls\' faint fill');
-  if (/bar\.append\(icon\(AGENT === 'Codex' \? 'repo-forked' : 'git-branch'\), el\('span', 'worktree-words', 'In worktree'\)/.test(fs.readFileSync(path.join(root, 'chat', 'media', 'chat.js'), 'utf8')))
+  if (/bar\.append\(icon\(LOOK === 'codex' \? 'repo-forked' : 'git-branch'\), el\('span', 'worktree-words', 'In worktree'\)/.test(fs.readFileSync(path.join(root, 'chat', 'media', 'chat.js'), 'utf8')))
     ok('the worktree bar carries the branch icon on a Claude Code or OpenCode page');
   else bad('the worktree bar carries the branch icon on a Claude Code or OpenCode page');
   /* The sign is the panel's GitBranch drawing (webview/index.js, its 16px shapes), stroked like the new look's other
      icons. It is in the quiet ink at the panel's icon size, 8px before the words (a 6px gap and a 2px margin). */
-  const SIGN = 'body:not([data-agent="Codex"]) #worktreeBar > .codicon-git-branch';
+  const SIGN = 'body[data-look="panel"] #worktreeBar > .codicon-git-branch';
   has(SIGN, { width: 'var(--wt-sign)', height: 'var(--wt-sign)', 'margin-right': '2px', color: 'var(--at-ink-quiet)', 'background-color': 'currentColor',
     '--wt-sign': 'clamp(16px, round(down, var(--vscode-chat-font-size, 13px) + 3px, 2px), 20px)' },
   'the worktree bar\'s sign is in the quiet ink at the panel\'s icon size, 8px before its words');
@@ -111,7 +111,7 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
   const own = fs.readFileSync(path.join(root, 'chat', 'media', 'claude-log-gaps.css'), 'utf8');
   const selectors = [...own.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{};]+)\{/g)].map((m) => m[1].trim()).filter((x) => !x.startsWith('@'))
     .flatMap((x) => x.split(',').map((y) => y.trim()));
-  eq(selectors.filter((x) => !x.includes(':not([data-agent="Codex"])')), [], 'every rule of claude-log-gaps.css leaves a Codex page out');
+  eq(selectors.filter((x) => !x.includes('[data-look="panel"]')), [], 'every rule of claude-log-gaps.css leaves a Codex page out');
 
   /* The page marks the working line only while it says Compacting…. */
   const page = fs.readFileSync(path.join(root, 'chat', 'media', 'chat.js'), 'utf8');
@@ -121,14 +121,14 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
 
   /* On a Claude Code or OpenCode page, the words a call was declined with go in a box of their own under the call, not
      in its OUT box. */
-  if (/const yours = AGENT !== 'Codex' && declined && declined\.label === 'Declined' && !feedback \? declined\.reason : '';\s+if \(yours\) entry\.outBox\.hidden = true;\s+paintDeclinedWords\(entry, yours\);/.test(page))
+  if (/const yours = LOOK === 'panel' && declined && declined\.label === 'Declined' && !feedback \? declined\.reason : '';\s+if \(yours\) entry\.outBox\.hidden = true;\s+paintDeclinedWords\(entry, yours\);/.test(page))
     ok('a call declined with words hides its OUT box and shows the words in a box of their own');
   else bad('a call declined with words hides its OUT box and shows the words in a box of their own');
-  has('body:not([data-agent="Codex"]) .declined-words', { margin: '8px 0 4px', padding: '7px 11px', 'border-radius': 'var(--at-radius, 12px)', 'line-height': '1.5',
+  has('body[data-look="panel"] .declined-words', { margin: '8px 0 4px', padding: '7px 11px', 'border-radius': 'var(--at-radius, 12px)', 'line-height': '1.5',
     background: 'color-mix(in srgb, var(--at-fg) 10%, var(--page-bg))', color: 'var(--at-ink-strong)' },
     'the box with your words has your message\'s fill and the page\'s large corners, in the strong ink');
-  has('body:not([data-agent="Codex"]) .declined-lead', { position: 'absolute', 'clip-path': 'inset(50%)' }, '"You:" before them is for a screen reader');
-  has('body.vscode-high-contrast:not([data-agent="Codex"]) .declined-lead', { position: 'static', 'clip-path': 'none' }, 'and shown in a high contrast theme');
+  has('body[data-look="panel"] .declined-lead', { position: 'absolute', 'clip-path': 'inset(50%)' }, '"You:" before them is for a screen reader');
+  has('body.vscode-high-contrast[data-look="panel"] .declined-lead', { position: 'static', 'clip-path': 'none' }, 'and shown in a high contrast theme');
 
   /* Where an Artifact call's link goes: on a Claude Code or OpenCode page, in the call's body after what it did; on a
      Codex page, in its head. */
@@ -137,11 +137,11 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
   eq([P.artifactWord(art('Created a new Artifact at https://claude.ai/artifact/x1')), P.artifactWord(art('An earlier attempt of this call already created the Artifact at https://claude.ai/a/x')),
     P.artifactWord(art('Published version 2 at https://claude.ai/artifact/x1')), P.artifactWord(art('[Version 3 of this artifact as you last saw it]\n\nOpened the Artifact at https://claude.ai/a/z'))],
   ['Created', 'Created', 'Updated', 'Updated'], 'the word before Open artifact says whether the call made the artifact');
-  if (/if \(href && AGENT !== 'Codex' && !entry\.artifactLine\) \{\s+entry\.artifactLine = el\('div', 'tool-artifact-line'\);[\s\S]{0,300}tail\.append\(entry\.artifactAct\);[\s\S]{0,120}entry\.outBox\.before\(entry\.artifactLine\);/.test(page))
+  if (/if \(href && LOOK === 'panel' && !entry\.artifactLine\) \{\s+entry\.artifactLine = el\('div', 'tool-artifact-line'\);[\s\S]{0,300}tail\.append\(entry\.artifactAct\);[\s\S]{0,120}entry\.outBox\.before\(entry\.artifactLine\);/.test(page))
     ok('Open artifact is in the body over the output on a Claude Code or OpenCode page, in the head on a Codex page');
   else bad('Open artifact is in the body over the output on a Claude Code or OpenCode page, in the head on a Codex page');
-  has('body:not([data-agent="Codex"]) .tool-artifact-line', { opacity: '0.5', margin: '4px 0' }, 'the line of the link is at half strength');
-  has('body:not([data-agent="Codex"]) .tool-artifact-tail', { 'font-size': '0.85em' }, 'the link in code type at 0.85 of the size');
+  has('body[data-look="panel"] .tool-artifact-line', { opacity: '0.5', margin: '4px 0' }, 'the line of the link is at half strength');
+  has('body[data-look="panel"] .tool-artifact-tail', { 'font-size': '0.85em' }, 'the link in code type at 0.85 of the size');
 
   const { copiedLine, copyPick } = require(path.join(root, 'chat', 'src', 'host', 'transcript'));
   const vm = require(path.join(root, 'chat', 'src', 'ui', 'view-model'));
@@ -172,10 +172,10 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
   if (/const ownNote = NEW_LOOK && item\.panelNote === true;\s+if \(ownNote\) entry\.lineTime\.hidden = true;\s+entry\.el\.classList\.toggle\('panel-note', ownNote\);\s+return;/.test(page))
     ok('the /copy note has no time and is marked panel-note');
   else bad('the /copy note has no time and is marked panel-note');
-  has('body:not([data-agent="Codex"]) #log > .notice.level-local.panel-note', { margin: '4.75px 0 0', padding: '3px 0 5px 20px',
+  has('body[data-look="panel"] #log > .notice.level-local.panel-note', { margin: '4.75px 0 0', padding: '3px 0 5px 20px',
     'font-size': 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)', 'line-height': '1.5', color: 'var(--at-ink-quiet, var(--muted))' },
     'the /copy note is at 12/13 of the chat\'s size in the quiet ink, 20px in, close under the reply');
-  has('body:not([data-agent="Codex"]) #log > .notice.level-local.panel-note::before', { content: "''", position: 'absolute', top: '9px', left: '3px', width: '7px', 'border-top': '1px solid currentColor' },
+  has('body[data-look="panel"] #log > .notice.level-local.panel-note::before', { content: "''", position: 'absolute', top: '9px', left: '3px', width: '7px', 'border-top': '1px solid currentColor' },
     'and has a 7px dash in the column of the dots');
 
   /* When the program refuses a /compact ("Not enough messages to compact."), the refusal is drawn as a reply, as the

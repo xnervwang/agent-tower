@@ -727,11 +727,14 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
     if (phase === 'completed') turnChanges.item(item, itemTurn || turnId);
     if (phase === 'completed') tracker.noteItem(item, itemTurn || turnId);
     switch (item.type) {
-      /* A message of questions for the user whose text only lists them is their row alone. */
+      /* A message of questions for the user whose text only lists them is their row alone. Any other message is
+         whole once it completes, whether its words streamed or came with its completion, which its textEnd tells the
+         page (src/engines/contract.js). */
       case 'agentMessage':
         if (item.phase) phases.set(id, String(item.phase));
         if (phase === 'started' && !began.has(id)) began.set(id, at);
         if (phase === 'completed' && !streamed.has(id) && item.text && !native.textListsQuestions(item)) emit({ type: 'text', delta: String(item.text), at: began.get(id) || at, ...phaseOf(item.phase), replyId: id });
+        if (phase === 'completed' && (streamed.has(id) || item.text) && !native.textListsQuestions(item)) emit({ type: 'textEnd', replyId: id });
         if (phase === 'completed') { streamed.delete(id); phases.delete(id); began.delete(id); for (const ev of tracker.questions(item, at)) emit(ev); }
         return;
       case 'reasoning': {

@@ -31,8 +31,8 @@ const beats = (x, y) => {
   return c > 0 || (c === 0 && at(x) > at(y));
 };
 
-const P = 'body:not([data-agent="Codex"])';
-const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
+const HC = 'body.vscode-high-contrast[data-look="panel"]';
 const ITEM = '.cc-place-item';
 const KEYS = '.cc-place-menu[data-roving="keys"]';
 const POINTER = '.cc-place-menu[data-roving="pointer"]';
@@ -73,7 +73,7 @@ test('the menu of places marked "keys": the row with the focus on the faint fill
   assert.equal(of('body.vscode-high-contrast', CHAT_RULES)['--at-fill'], 'transparent');
   assert.ok(beats(`${HC} ${KEYS} ${ITEM}:focus`, `${P} ${ROVING} ${ITEM}:focus`) && beats(`${HC} ${POINTER} ${ITEM}:hover`, `${P} ${ROVING} ${ITEM}:focus`));
   for (const r of RULES.filter((x) => /cc-place-(item|menu)/.test(x.selector))) {
-    assert.ok(/^body[.\w-]*:not\(\[data-agent="Codex"\]\) /.test(r.selector), `${r.selector}: not for a Codex page`);
+    assert.ok(/^body[.\w-]*\[data-look="panel"\] /.test(r.selector), `${r.selector}: not for a Codex page`);
   }
 });
 

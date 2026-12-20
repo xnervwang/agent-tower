@@ -1,0 +1,19 @@
+{
+  "id": "claude-read-lines",
+  "what": "The lines a Claude Code Read reads, on its row, as the Claude Code panel's new look writes them, in Dark 2026, Light 2026 and Default High Contrast: after the file's name the range a Read with an offset asked for, ' (lines 10-13)' with a limit and ' (from line 25)' without one, an offset of 0 reading from line 1; at the row's right the lines a Read with a limit and no offset got when they are all it asked for ('lines 1-5', 'line 1'), and those of a Read the program cut short ('lines 1-40'), on the folder's line and ending where the row's words end; nothing at the right of a row with a range, of a whole file or of a limit past the file's end; both at 12/13 of the chat's text, weight 400, in the panel's quiet ink, the right one with figures of one width",
+  "steps": [
+    "claude-read-lines"
+  ],
+  "looks": [
+    "claude-read-lines-01-dark",
+    "claude-read-lines-02-light",
+    "claude-read-lines-03-high-contrast"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

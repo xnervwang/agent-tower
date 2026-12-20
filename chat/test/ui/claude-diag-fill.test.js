@@ -26,7 +26,7 @@ test('the editor\'s problems are on the call\'s box itself, with no code block\'
   assert.equal(of('.tool-out pre').background, 'var(--vscode-textCodeBlock-background)');
   assert.ok(css.compare(css.specificity('body .tool.diag-row .tool-out pre'), css.specificity('.tool-out pre')) > 0);
   /* The row is marked only where the call is the editor's problems, and not on a Codex page. */
-  assert.match(PAGE, /entry\.el\.classList\.toggle\('diag-row', !!problems && AGENT !== 'Codex'\);/);
+  assert.match(PAGE, /entry\.el\.classList\.toggle\('diag-row', !!problems && LOOK === 'panel'\);/);
   /* No other rule takes the fill off another call's output. */
   for (const r of RULES) if (/\.tool-out pre$/.test(r.selector) && r.decl.background === 'transparent') {
     assert.ok(/\.diag-row|state-error|no-output|cc-shell/.test(r.selector), r.selector);

@@ -32,5 +32,5 @@ test("the home page's model gauge points to the effort, 16px and in the lesser i
 });
 
 test("a conversation's Codex toolbar goes on to a second line for Retry loading models", () => {
-  assert.match(CSS, /body\[data-agent="Codex"\] #tools:has\(#model\[data-cx-model-state="failed"\]\) \{\n\s*flex-wrap: wrap;/);
+  assert.match(CSS, /body\[data-look="codex"\] #tools:has\(#model\[data-cx-model-state="failed"\]\) \{\n\s*flex-wrap: wrap;/);
 });

@@ -1,0 +1,18 @@
+{
+  "id": "claude-file-name-tip",
+  "what": "The hover of the file a Read's, an Edit's or a Write's row names on a Claude Code page, as the Claude Code panel gives it, in Dark 2026 and Light 2026: the name, a link, has an empty title, so that no hover shows on it and the row's own title ('Show the input and result') does not reach it; the rest of the path is the grey folder after the name, its hover that folder, relative inside the conversation's folder, from the root outside it, none at its top; a screen reader hears the name and the folder, with no 'Open <path>'; a Write and an Edit of Claude's plan file name it 'plan', a link whose hover is the plan file's whole path, with no folder after it",
+  "steps": [
+    "claude-file-name-tip"
+  ],
+  "looks": [
+    "claude-file-name-tip-01-rows-dark",
+    "claude-file-name-tip-02-rows-light"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

@@ -338,7 +338,7 @@ test('Esc arms nothing while something else is for it to close, a request waits,
 /* ---- your messages ---- */
 
 test('a Codex message\'s words are on the lines and its time at the start of its first line as on the other pages, and Show more has no arrow', () => {
-  for (const sel of ['body[data-agent="Codex"] .msg.user:not(.queued-msg) .bubble', 'body[data-agent="Codex"] .msg.user:not(.queued-msg) > .meta']) {
+  for (const sel of ['body[data-look="codex"] .msg.user:not(.queued-msg) .bubble', 'body[data-look="codex"] .msg.user:not(.queued-msg) > .meta']) {
     assert.ok(!MSG_CSS.includes(`${sel} {`), `no rule of its own: ${sel}`);
   }
   assert.equal(/\.fold-(more|less)::after/.test(MSG_CSS), false);

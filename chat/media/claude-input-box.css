@@ -12,7 +12,7 @@
    in the 2ch before it as a command's line does (command-lines.css). With data-long-names a row's value goes under its
    name when they do not fit side by side, 12px in. The words on unusual characters over the box are a caution in the
    warning colours (command-odd.css), the panel's warning sign at their start (claude-panel-icons.css). */
-body:not([data-agent="Codex"]) .permission:not(.settled) .perm-detail.cc-inputs {
+body[data-look="panel"] .permission:not(.settled) .perm-detail.cc-inputs {
   box-sizing: border-box;
   margin: 2px 0 6px;
   padding: 5px 0 5px 8px;
@@ -29,46 +29,46 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-detail.cc-inputs 
   tab-size: 2;
   user-select: text;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-detail.cc-inputs {
+body.vscode-high-contrast[data-look="panel"] .permission:not(.settled) .perm-detail.cc-inputs {
   border-color: var(--at-box-border);
 }
-body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-inputs-list {
+body[data-look="panel"] .perm-detail.cc-inputs .cc-inputs-list {
   display: grid;
   grid-template-columns: fit-content(44%) minmax(0, 1fr);
   gap: 3px 12px;
   margin: 0;
 }
-body:not([data-agent="Codex"]) .perm-detail.cc-inputs :is(.cc-input-row, .cc-input-rows) {
+body[data-look="panel"] .perm-detail.cc-inputs :is(.cc-input-row, .cc-input-rows) {
   grid-column: 1 / -1;
 }
-body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-row {
+body[data-look="panel"] .perm-detail.cc-inputs .cc-input-row {
   display: grid;
   grid-template-columns: subgrid;
   align-items: baseline;
 }
-body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-name {
+body[data-look="panel"] .perm-detail.cc-inputs .cc-input-name {
   margin: 0;
   color: var(--cc-quiet);
   font-family: var(--at-page-font);
 }
-body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-row > .cc-input-name {
+body[data-look="panel"] .perm-detail.cc-inputs .cc-input-row > .cc-input-name {
   padding-left: 1.5ch;
   text-indent: -1.5ch;
 }
-body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-value {
+body[data-look="panel"] .perm-detail.cc-inputs .cc-input-value {
   margin: 0;
   white-space: break-spaces;
 }
-body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-rows > .cc-input-value {
+body[data-look="panel"] .perm-detail.cc-inputs .cc-input-rows > .cc-input-value {
   margin-left: 2ch;
 }
-body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-line {
+body[data-look="panel"] .perm-detail.cc-inputs .cc-input-line {
   position: relative;
   min-height: 1.5em;
   padding-left: 2ch;
   text-indent: -2ch;
 }
-body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-line::after {
+body[data-look="panel"] .perm-detail.cc-inputs .cc-input-line::after {
   content: '';
   position: absolute;
   inset: 1lh auto 0 0;
@@ -77,45 +77,45 @@ body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-line::after {
   mask: var(--cc-goes-on-sign) 0 0 / 100% 1lh repeat-y;
   pointer-events: none;
 }
-body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-line[data-goes-on] {
+body[data-look="panel"] .perm-detail.cc-inputs .cc-input-line[data-goes-on] {
   text-indent: 0;
 }
-body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-line[data-goes-on]::after {
+body[data-look="panel"] .perm-detail.cc-inputs .cc-input-line[data-goes-on]::after {
   top: 0;
 }
 @media (forced-colors: active) {
-  body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-line::after {
+  body[data-look="panel"] .perm-detail.cc-inputs .cc-input-line::after {
     forced-color-adjust: none;
     background: CanvasText;
   }
 }
-body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-blanks {
+body[data-look="panel"] .perm-detail.cc-inputs .cc-input-blanks {
   color: var(--cc-quiet);
   font-family: var(--at-page-font);
   font-size: calc(var(--vscode-chat-font-size, 13px) * .85);
 }
-body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-word {
+body[data-look="panel"] .perm-detail.cc-inputs .cc-input-word {
   display: inline-block;
   text-indent: 0;
 }
 /* On a page of at most 22em, as the panel's: a row's value wraps under its name, 12px in, when the box has long names
    and long values (data-long-names), else it runs on after the name with no hanging indent. */
 @container (width <= 22em) {
-  body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-inputs-list:not([data-long-names]) > .cc-input-row > .cc-input-value {
+  body[data-look="panel"] .perm-detail.cc-inputs .cc-inputs-list:not([data-long-names]) > .cc-input-row > .cc-input-value {
     padding-left: 0;
     text-indent: 0;
   }
-  body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-inputs-list:not([data-long-names]) > .cc-input-row > .cc-input-value::after {
+  body[data-look="panel"] .perm-detail.cc-inputs .cc-inputs-list:not([data-long-names]) > .cc-input-row > .cc-input-value::after {
     content: none;
   }
-  body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-inputs-list:not([data-long-names]) > .cc-input-row > .cc-input-value > .cc-input-word {
+  body[data-look="panel"] .perm-detail.cc-inputs .cc-inputs-list:not([data-long-names]) > .cc-input-row > .cc-input-value > .cc-input-word {
     display: inline;
   }
-  body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-inputs-list[data-long-names] > .cc-input-row {
+  body[data-look="panel"] .perm-detail.cc-inputs .cc-inputs-list[data-long-names] > .cc-input-row {
     display: flex;
     flex-wrap: wrap;
   }
-  body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-inputs-list[data-long-names] > div > .cc-input-value {
+  body[data-look="panel"] .perm-detail.cc-inputs .cc-inputs-list[data-long-names] > div > .cc-input-value {
     margin-left: 12px;
   }
 }
@@ -125,21 +125,21 @@ body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-word {
    its button and "End of text" on one line at their last baselines and the end of the last value under both, as a
    command's row does (claude-command-cap.css .cmd-end), in the box's own size and the text colour. Focused from the
    keyboard, the box has a 1px outline of the focus ring inside its edge. */
-body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-detail.cc-inputs:has(+ .box-row:not([hidden])) {
+body[data-look="panel"] .permission:not(.settled) > .perm-detail.cc-inputs:has(+ .box-row:not([hidden])) {
   margin-bottom: -1px;
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
 }
-body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded) > .box-row.cc-inputs-row:not([hidden]) {
+body[data-look="panel"] .permission:not(.settled):not(.folded) > .box-row.cc-inputs-row:not([hidden]) {
   display: grid;
   grid-template-columns: fit-content(100%) minmax(0, 1fr);
   align-items: last baseline;
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) > .box-row.cc-inputs-row > .cmd-end {
+body[data-look="panel"] .permission:not(.settled) > .box-row.cc-inputs-row > .cmd-end {
   color: var(--at-fg);
   font-size: calc(var(--vscode-chat-font-size, 13px) * .9);
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-detail.cc-inputs:focus-visible {
+body[data-look="panel"] .permission:not(.settled) > .perm-detail.cc-inputs:focus-visible {
   outline: 1px solid var(--at-accent);
   outline-offset: -1px;
 }
@@ -147,7 +147,7 @@ body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-detail.cc-input
 .cc-inputs-caution {
   display: none;
 }
-body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded) > .cc-inputs-caution:not([hidden]) {
+body[data-look="panel"] .permission:not(.settled):not(.folded) > .cc-inputs-caution:not([hidden]) {
   display: block;
   position: relative;
   margin: 4px 0;
@@ -159,7 +159,7 @@ body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded) > .cc-inpu
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
   overflow-wrap: anywhere;
 }
-body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded) > .cc-inputs-caution:not([hidden])::before {
+body[data-look="panel"] .permission:not(.settled):not(.folded) > .cc-inputs-caution:not([hidden])::before {
   content: '';
   position: absolute;
   left: 7px;
@@ -169,7 +169,7 @@ body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded) > .cc-inpu
   mask: var(--cc-sign-warning) center / contain no-repeat;
 }
 @media (forced-colors: active) {
-  body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded) > .cc-inputs-caution:not([hidden])::before {
+  body[data-look="panel"] .permission:not(.settled):not(.folded) > .cc-inputs-caution:not([hidden])::before {
     forced-color-adjust: none;
     background: CanvasText;
   }

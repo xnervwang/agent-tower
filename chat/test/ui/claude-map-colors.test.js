@@ -20,6 +20,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('node:vm');
 const { rulesOf, of } = require('./css-rules');
+const { colour, resolve } = require('./palette');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
@@ -34,7 +35,7 @@ function constant(re, name, ctx) {
   vm.runInContext(`${m[0]}\nthis.out = ${name};`, c);
   return c.out;
 }
-const NOT_CODEX = 'body:not([data-agent="Codex"])';
+const NOT_CODEX = 'body[data-look="panel"]';
 const at = (sel) => of(MAP, sel);
 
 test("this conversation's dot is its tab's dot", () => {
@@ -48,8 +49,8 @@ test("this conversation's dot is its tab's dot", () => {
   const ccDot = constant(/\n {2}const meDot = [^\n]+\n/, 'meDot', { MS: S, entriesOf: (m) => m.rows, listOf: (v) => (Array.isArray(v) ? v : []) });
   assert.deepEqual(['working', 'waiting', 'stopped'].map((dot) => ccDot({ dot }, { rows: [{ dot: 'working' }] })), ['working', 'waiting', 'background']);
   assert.equal(ccDot({ dot: 'stopped' }, { rows: [{ ended: true }] }), 'stopped');
-  assert.match(PAGE, /const c = mapCard\('me', AGENT !== 'Codex' \? meDot\(me, m\) : me\.dot \|\| 'stopped', me\.title \|\| ME_NAME,/, 'on its row; a Codex page keeps its own');
-  assert.match(PAGE, /if \(AGENT !== 'Codex' && mapDetail === ME_KEY\) \{[\s\S]{0,600}?el\('span', `map-dot dot-\$\{meDot\(me, m\)\}`\), el\('h3', 'map-title', me\.title \|\| ME_NAME\)/,
+  assert.match(PAGE, /const c = mapCard\('me', LOOK === 'panel' \? meDot\(me, m\) : me\.dot \|\| 'stopped', me\.title \|\| ME_NAME,/, 'on its row; a Codex page keeps its own');
+  assert.match(PAGE, /if \(LOOK === 'panel' && mapDetail === ME_KEY\) \{[\s\S]{0,600}?el\('span', `map-dot dot-\$\{meDot\(me, m\)\}`\), el\('h3', 'map-title', me\.title \|\| ME_NAME\)/,
     'and before the title of its details');
   const idle = at(`${NOT_CODEX} .map-main .map-dot.dot-stopped`);
   assert.deepEqual([idle.background, idle.opacity], ['var(--cc-dialog-quiet)', '.75'], 'idle: the quiet ink at .75');
@@ -69,12 +70,12 @@ test('a row\'s dot, a title\'s in details and a count\'s, while it runs, is the 
   assert.equal(at(`${NOT_CODEX} .map-dialog`)['--map-working-mark'], 'var(--vscode-progressBar-background)', "an OpenCode page's: a running call's dot");
   assert.equal(at('body[data-agent="Claude Code"]:not(.vscode-high-contrast) .map-dialog')['--map-working-mark'],
     'rgb(from color-mix(in srgb, var(--cc-edge), var(--cc-lift)) r g b / 1)', "a Claude Code page's: its edge mixed with the faint light");
-  assert.equal(at('body.vscode-high-contrast[data-agent="Claude Code"] .map-dialog')['--map-working-mark'], '#ff8a5b', 'the icon\'s orange in high contrast');
-  assert.equal(at('body.vscode-high-contrast-light[data-agent="Claude Code"] .map-dialog')['--map-working-mark'], '#c35422', 'its deeper orange in high contrast light');
+  assert.equal(resolve(at('body.vscode-high-contrast[data-agent="Claude Code"] .map-dialog')['--map-working-mark']), colour('claude-code', 'icon'), 'the icon\'s orange in high contrast');
+  assert.equal(resolve(at('body.vscode-high-contrast-light[data-agent="Claude Code"] .map-dialog')['--map-working-mark']), colour('claude-code', 'deep'), 'its deeper orange in high contrast light');
   assert.deepEqual([of(CHAT, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast)')['--cc-edge'], of(CHAT, 'body.vscode-light[data-agent="Claude Code"]')['--cc-edge']],
     ['var(--cc-mark)', 'var(--cc-clay)'], "the edge: the icon's orange, its deeper orange in a light theme");
-  assert.deepEqual([of(CHAT, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast)')['--cc-mark'], of(CHAT, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast)')['--cc-clay']],
-    ['#ff8a5b', '#c35422']);
+  assert.deepEqual([of(CHAT, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast)')['--cc-mark'], of(CHAT, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast)')['--cc-clay']].map(resolve),
+    [colour('claude-code', 'icon'), colour('claude-code', 'deep')]);
 });
 
 test("a row's figures end the mark's size and 10px from its edge, its chevron 7px from the edge in the dialog's quiet ink", () => {
@@ -109,6 +110,6 @@ test('the dialog on the raised surface inside its edge with its shadow; its titl
 
 test('a Codex page names this conversation\'s row without a title its own way; the other two pages as the Claude Code panel does', () => {
   const re = /\n {2}const ME_NAME = [^\n]+\n/;
-  assert.equal(constant(re, 'ME_NAME', { AGENT: 'Codex' }), 'This conversation');
-  for (const agent of ['Claude Code', 'OpenCode']) assert.equal(constant(re, 'ME_NAME', { AGENT: agent }), 'This session', agent);
+  assert.equal(constant(re, 'ME_NAME', { AGENT: 'Codex', LOOK: 'codex' }), 'This conversation');
+  for (const agent of ['Claude Code', 'OpenCode']) assert.equal(constant(re, 'ME_NAME', { AGENT: agent, LOOK: agent === 'Codex' ? 'codex' : 'panel' }), 'This session', agent);
 });

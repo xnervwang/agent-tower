@@ -27,7 +27,7 @@ const OWN = Object.freeze([
   'chat/codex-plugin/agent-work-plan/hooks/run-event.py',
   'chat/codex-plugin/agent-work-plan/hooks/tell-supervisor.py',
 ]);
-const SKILLS = Object.freeze(['maintain', 'messages', 'retitle', 'skill-search', 'supervisor']);
+const SKILLS = Object.freeze(['maintain', 'messages', 'resources', 'retitle', 'skill-search', 'supervisor']);
 const ROOT = 'chat/codex-plugin';
 
 module.exports = async ({ eq, note, tmp, root }) => {

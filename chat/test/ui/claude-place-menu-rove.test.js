@@ -19,7 +19,7 @@ const RC = require('../../media/claude-request-card.js');
 const { fakeEl, fire, fakeDocument } = require('./codex-fake-page');
 
 const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'claude-look.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 /* The parts of selector list `head` between its commas outside brackets. */
 const topLevel = (head) => {
   const out = [];

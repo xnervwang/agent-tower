@@ -22,7 +22,7 @@ const { at } = require('./page-order');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const sheet = (name) => rulesOf(fs.readFileSync(path.join(MEDIA, name), 'utf8'));
-const CARD = 'body:not([data-agent="Codex"]) .permission:not(.settled)';
+const CARD = 'body[data-look="panel"] .permission:not(.settled)';
 const ASK = 'body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)';
 
 /* ---------- a card enough for claude-card-rise.js ---------- */
@@ -220,7 +220,7 @@ test('under 360 a question card is 8px over and under, its room inside that, its
   const low = of(rules, `${ASK}:not(.q-folded)[data-view-under~="360"]`);
   assert.deepEqual([low['padding-top'], low['padding-bottom'], low['max-height']], ['8px', '8px', 'calc(var(--room) + 2 * (8px + 1px))']);
   assert.equal(of(rules, `${ASK}[data-view-under~="360"] .prompt-hint`)['margin-top'], '6px');
-  const open = 'body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs.docked .prompt-hint';
+  const open = 'body[data-look="panel"] .question.cc-ask.cc-tabs.docked .prompt-hint';
   assert.ok(compare(specificity(`${ASK}[data-view-under~="360"] .prompt-hint`), specificity(open)) > 0, 'over the open card\'s 8px');
 });
 
@@ -312,10 +312,10 @@ test('the lit answer keeps its fill and its ring under the pointer', () => {
 });
 
 test('a question\'s row over its waiting card writes its name in the text\'s colour and a medium weight', () => {
-  const row = of(sheet('claude-row-look.css'), 'body:not([data-agent="Codex"]) .tool.asking > .tool-head > .tool-lead > .tool-name');
+  const row = of(sheet('claude-row-look.css'), 'body[data-look="panel"] .tool.asking > .tool-head > .tool-lead > .tool-name');
   assert.deepEqual([row['font-weight'], row.color], ['500', 'var(--cc-primary, var(--at-ink-read))']);
-  const quiet = 'body:where(:not([data-agent="Codex"])) .tool-head .tool-name';
-  assert.ok(compare(specificity('body:not([data-agent="Codex"]) .tool.asking > .tool-head > .tool-lead > .tool-name'), specificity(quiet)) > 0, 'more specific than the quiet text colour of a row\'s name');
+  const quiet = 'body:where([data-look="panel"]) .tool-head .tool-name';
+  assert.ok(compare(specificity('body[data-look="panel"] .tool.asking > .tool-head > .tool-lead > .tool-name'), specificity(quiet)) > 0, 'more specific than the quiet text colour of a row\'s name');
 });
 
 test('the stop button alone beside a card over the message box keeps 32px before it', () => {
@@ -329,7 +329,7 @@ test('the stop button alone beside a card over the message box keeps 32px before
 test('a folded question card\'s fold button stands at the row\'s end, without the margin it keeps before the cancel button', () => {
   const sel = 'body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.q-folded .q-card-fold';
   assert.equal(of(sheet('claude-folded-ask.css'), sel)['margin-right'], '0');
-  const open = 'body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-card-fold';
+  const open = 'body[data-look="panel"] .question.cc-ask.cc-tabs .q-card-fold';
   assert.equal(of(sheet('claude-look.css'), open)['margin-right'], '6px');
   assert.ok(compare(specificity(sel), specificity(open)) > 0);
 });
@@ -351,7 +351,7 @@ test('a file card\'s review note is drawn like the panel\'s card notes, and its 
 
 test('a shell call\'s name and what it does are one run of words from the row\'s start, 3px and a space apart', () => {
   const rules = sheet('claude-call-marks.css');
-  const ROW = 'body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-lead';
+  const ROW = 'body[data-look="panel"] .tool.cc-shell > .tool-head > .tool-lead';
   const lead = of(rules, ROW);
   assert.deepEqual([lead.display, lead.flex, lead['min-width']], ['block', '1 1 auto', '0']);
   assert.equal(of(rules, `${ROW} > :is(.tool-name, .tool-summary)`).display, 'inline');
@@ -364,9 +364,9 @@ test('a shell call\'s name and what it does are one run of words from the row\'s
   assert.equal(of(rules, `${ROW} > .tool-summary:not(:empty)`)['white-space'], 'normal');
   assert.equal(of(rules, `${ROW} > .tool-summary:not(:empty)::before`)['white-space'], 'normal');
   assert.equal(of(rules, 'body[data-agent] .tool.cc-shell > .tool-head .tool-summary:not(:empty)::before').content, '" "');
-  const generic = of(sheet('tool-file-row.css'), 'body:not([data-agent="Codex"]) .tool-lead');
+  const generic = of(sheet('tool-file-row.css'), 'body[data-look="panel"] .tool-lead');
   assert.equal(generic.display, 'contents', 'every other row keeps its name and words as parts of the row');
-  assert.ok(compare(specificity(ROW), specificity('body:not([data-agent="Codex"]) .tool-lead')) > 0);
+  assert.ok(compare(specificity(ROW), specificity('body[data-look="panel"] .tool-lead')) > 0);
 });
 
 test('a row held at a low card\'s foot keeps all of itself, its button\'s part or none, as the panel\'s', () => {

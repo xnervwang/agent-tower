@@ -15,7 +15,7 @@
 /* Some rows lay their run out in sheets of their own (claude-call-heads.css, claude-call-marks.css,
    claude-running-rows.css, claude-plan-states.css, and below for a row with a folder), and a call that asks you a
    question shows its name alone (chat.css .tool.asking); these rows keep the name and the words as parts of the row. */
-body:not([data-agent="Codex"]) .tool-lead {
+body[data-look="panel"] .tool-lead {
   display: contents;
 }
 /* In any other row the run is a box of inline text in the row's line: as wide as its words, and narrower where the row
@@ -24,14 +24,14 @@ body:not([data-agent="Codex"]) .tool-lead {
    part that takes no room (the arrow, an empty state; claude-row-look.css) stays on that first line even when the run
    wraps. The name comes first, then a space in its run and 3px, then the words, as the panel's "Grep " and its 3px
    margin; a Read's line range follows its file's name in the run, with a space between them. */
-body:not([data-agent="Codex"]) .tool:not(.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, .asking, [data-tool="ExitPlanMode"]) > .tool-head:not(:has(> .tool-dir:not([hidden]))) > .tool-lead {
+body[data-look="panel"] .tool:not(.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, .asking, [data-tool="ExitPlanMode"]) > .tool-head:not(:has(> .tool-dir:not([hidden]))) > .tool-lead {
   display: flow-root;
   flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
   overflow-wrap: break-word;
 }
-body:not([data-agent="Codex"]) .tool:not(.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, .asking, [data-tool="ExitPlanMode"]) > .tool-head:not(:has(> .tool-dir:not([hidden]))) > .tool-lead > :is(.tool-name, .tool-summary):not([hidden]) {
+body[data-look="panel"] .tool:not(.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, .asking, [data-tool="ExitPlanMode"]) > .tool-head:not(:has(> .tool-dir:not([hidden]))) > .tool-lead > :is(.tool-name, .tool-summary):not([hidden]) {
   display: inline;
   min-width: 0;
   max-width: none;
@@ -39,26 +39,26 @@ body:not([data-agent="Codex"]) .tool:not(.mcp-row, .mcp-call, .diag-row, .cc-she
   overflow: visible;
   text-overflow: clip;
 }
-body:not([data-agent="Codex"]) .tool:not(.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, .asking, [data-tool="ExitPlanMode"]) > .tool-head:not(:has(> .tool-dir:not([hidden]))) > .tool-lead > .tool-range {
+body[data-look="panel"] .tool:not(.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, .asking, [data-tool="ExitPlanMode"]) > .tool-head:not(:has(> .tool-dir:not([hidden]))) > .tool-lead > .tool-range {
   white-space: pre-wrap;
 }
-body:not([data-agent="Codex"]) .tool:not(.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, .asking, [data-tool="ExitPlanMode"]) > .tool-head:not(:has(> .tool-dir:not([hidden]))):has(> .tool-lead > .tool-summary:not(:empty)) > .tool-lead > .tool-name {
+body[data-look="panel"] .tool:not(.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, .asking, [data-tool="ExitPlanMode"]) > .tool-head:not(:has(> .tool-dir:not([hidden]))):has(> .tool-lead > .tool-summary:not(:empty)) > .tool-lead > .tool-name {
   margin-right: 3px;
 }
-body:not([data-agent="Codex"]) .tool:not(.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, .asking, [data-tool="ExitPlanMode"]) > .tool-head:not(:has(> .tool-dir:not([hidden]))):has(> .tool-lead > .tool-summary:not(:empty)) > .tool-lead > .tool-name::after {
+body[data-look="panel"] .tool:not(.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, .asking, [data-tool="ExitPlanMode"]) > .tool-head:not(:has(> .tool-dir:not([hidden]))):has(> .tool-lead > .tool-summary:not(:empty)) > .tool-lead > .tool-name::after {
   content: " ";
 }
 /* The tool's name in the panel's quiet ink, which its folder has too: --cc-quiet, the panel's own value, where the page
    defines it. Kept as specific as chat.css's rule, so that a row's own colour for its name still wins. */
-body:where(:not([data-agent="Codex"])) .tool-head .tool-name {
+body:where([data-look="panel"]) .tool-head .tool-name {
   color: var(--cc-quiet, var(--at-ink-quiet));
 }
 
-body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir:not([hidden])) {
+body[data-look="panel"] .tool-head:has(> .tool-dir:not([hidden])) {
   flex-wrap: wrap;
   row-gap: 0;
 }
-body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir:not([hidden])) > .tool-lead {
+body[data-look="panel"] .tool-head:has(> .tool-dir:not([hidden])) > .tool-lead {
   display: flow-root;
   flex: 1 1 auto;
   min-width: 0;
@@ -71,20 +71,20 @@ body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir:not([hidden])) > .tool
 }
 /* Within 6em of filling the row, the name takes the row and the folder goes under it. */
 @supports (flex-basis: calc-size(max-content, size)) {
-  body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir:not([hidden]):not([data-whole])) > .tool-lead {
+  body[data-look="panel"] .tool-head:has(> .tool-dir:not([hidden]):not([data-whole])) > .tool-lead {
     flex-basis: calc-size(max-content, max(size, (size - 100% + 6em) * 999));
   }
 }
 /* Between the tool's name and the file's name, a space in the name's font and then 3px, as the panel's "Read " and its
    3px margin: the space is as wide as the font draws one. It is in the name's run, so the name and the file's name do
    not part there. */
-body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir:not([hidden])) > .tool-lead > .tool-name {
+body[data-look="panel"] .tool-head:has(> .tool-dir:not([hidden])) > .tool-lead > .tool-name {
   margin-right: 3px;
 }
-body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir:not([hidden])) > .tool-lead > .tool-name::after {
+body[data-look="panel"] .tool-head:has(> .tool-dir:not([hidden])) > .tool-lead > .tool-name::after {
   content: " ";
 }
-body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir:not([hidden])) > .tool-lead > .tool-summary {
+body[data-look="panel"] .tool-head:has(> .tool-dir:not([hidden])) > .tool-lead > .tool-summary {
   white-space: normal;
 }
 /* A file's row (Read, Edit, Write or NotebookEdit) that draws no folder (a file at the top of the conversation's
@@ -93,7 +93,7 @@ body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir:not([hidden])) > .tool
 /* The folder takes the rest of the row, one line high; its words are cut at their start (direction: rtl) and stay in
    the path's order inside their isolate. A zero-width space before them gives the box its baseline when they have no
    room on that line. */
-body:not([data-agent="Codex"]) .tool-head > .tool-dir:not([hidden]) {
+body[data-look="panel"] .tool-head > .tool-dir:not([hidden]) {
   display: flex;
   flex-wrap: wrap;
   flex: 1000 1 0;
@@ -107,10 +107,10 @@ body:not([data-agent="Codex"]) .tool-head > .tool-dir:not([hidden]) {
   white-space: normal;
   text-overflow: clip;
 }
-body:not([data-agent="Codex"]) .tool-head > .tool-dir::before {
+body[data-look="panel"] .tool-head > .tool-dir::before {
   content: "\200b" / "";
 }
-body:not([data-agent="Codex"]) .tool-head > .tool-dir > span {
+body[data-look="panel"] .tool-head > .tool-dir > span {
   flex: 8ch;
   min-width: 8ch;
   overflow: hidden;
@@ -120,26 +120,26 @@ body:not([data-agent="Codex"]) .tool-head > .tool-dir > span {
   white-space: nowrap;
 }
 @supports (min-width: calc-size(max-content, size)) {
-  body:not([data-agent="Codex"]) .tool-head > .tool-dir:not([data-whole]) > span {
+  body[data-look="panel"] .tool-head > .tool-dir:not([data-whole]) > span {
     min-width: calc-size(max-content, min(size, 8ch));
     flex-basis: 0;
   }
 }
-body:not([data-agent="Codex"]) .tool-head > .tool-dir bdi {
+body[data-look="panel"] .tool-head > .tool-dir bdi {
   direction: ltr;
 }
 
 /* A folder written from the root: whole, up to four lines, after the row's other parts. */
-body:not([data-agent="Codex"]) .tool-head > .tool-dir[data-whole]:not([hidden]) {
+body[data-look="panel"] .tool-head > .tool-dir[data-whole]:not([hidden]) {
   order: 9;
   flex: 1 1 100%;
   height: auto;
   margin-right: 0;
 }
-body:not([data-agent="Codex"]) .tool-head > .tool-dir[data-whole]::before {
+body[data-look="panel"] .tool-head > .tool-dir[data-whole]::before {
   content: none;
 }
-body:not([data-agent="Codex"]) .tool-head > .tool-dir[data-whole] > span {
+body[data-look="panel"] .tool-head > .tool-dir[data-whole] > span {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;

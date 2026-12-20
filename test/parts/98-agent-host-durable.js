@@ -10,14 +10,19 @@
  * since; a window of a build installed later does, though it loaded before; a host from before handing over is stopped once
  * idle; the restart command; after Stop Background Conversations, the window's own reads start no host; a message whose
  * turn a restart cuts off reaches the engine once, whether or not the engine suspends; an engine's accountInfo and each conversation's environment through the host; the
- * journal. In temporary folders, with the fake engine of test/fake-host-engine.js. Then real hosts, each a process of
+ * journal, cut at a turn or after a checkpoint's mark; a program an earlier host left with no checkpoint stopped before
+ * a new conversation starts; and after a host that ended without handing over, the program whose engine checkpointed
+ * it taken on, its journal cut after the mark the checkpoint kept and the rest told again once, one handed over going on
+ * under its epoch, one whose mark does not place kept as it is, and the programs no engine takes stopped. In temporary
+ * folders, with the fake engine of test/fake-host-engine.js. Then real hosts, each a process of
  * its own, running the OpenCode module on test/fake-opencode.js through runners: one is killed while a turn waits on a
  * permission request and the next takes the program on, the request still open; one is killed in the middle of a reply
  * and the next tells the reply whole; a restart leaves the turn running; the program is the same throughout. Then new
  * settings start the program again under the host that took it on, and its reply reaches the window and the history.
  * Then the same for Codex, its engine on the stand-in app-server of test/fake-codex-app-server.js: a host killed while
- * a turn waits on an approval, one killed in the middle of a reply, and the restart command, the app-server the same
- * throughout and its approval answered once.
+ * a turn waits on an approval, one killed in the middle of a reply, the restart command, and a host killed between turns
+ * after Codex sent a token count its last checkpoint is from before, the next host cutting its journal at that
+ * checkpoint's mark so that the count shows once; the app-server the same throughout and its approval answered once.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -48,7 +53,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     [true, false], 'with an install stamp on one side only, the higher version is newer, whichever window loaded last');
     eq([n({ build: 'b2', at: 200, version: 't' }, { build: 'b1', at: 100, version: 't' }), n({ build: 'b1', at: 50, version: 't' }, { build: 'b2', at: 100, version: 't' }),
       n({ build: 'b1', at: 300, installed: 3000 }, { build: 'b1', at: 100, installed: 1000 }), n({ build: '', at: 300, installed: 3000 }, { build: 'b1', at: 0 })],
-    [true, false, false, false], 'with neither telling two builds apart, the one whose window loaded later is newer; the same build or an unknown one never is');
+    [false, false, false, false], 'with neither telling two builds apart, neither is newer, whichever window loaded later; the same build or an unknown one never is');
     const cd = dirs(tmp('claim'));
     eq([handoff.claim(cd, { build: 'b2', at: 100, main: '/m2', installed: 2000, version: 't' }), handoff.claim(cd, { build: 'b1', at: 900, main: '/m1', installed: 1000, version: 't' }), handoff.readClaim(cd)],
       [true, false, { build: 'b2', at: 100, main: '/m2', installed: 2000, version: 't' }], 'the later install\'s claim stands, and a window of the earlier install, loaded since, cannot claim over it');
@@ -97,9 +102,10 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     engines: { opencode: { channels: () => [], storageDir: base } }, ...over });
   const notices = [];
 
-  const h1 = makeHost({ build: 'b1' });
+  /* The builds b0 to b7 are told apart by their install stamps, each installed in the order of its number. */
+  const h1 = makeHost({ build: 'b1', installed: 100 });
   await h1.listen();
-  const w1 = window('b1', 100);
+  const w1 = window('b1', 100, { installed: 100 });
   const c1 = await w1.createSession(base, {});
   await c1.history();
   const seen1 = [];
@@ -108,15 +114,15 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
   eq(seen1.filter((e) => e.type === 'turnEnd').length, 1, 'a conversation runs on the host of build b1');
 
   /* A window of an older build connects: nothing changes. */
-  const w0 = window('b0', 50);
+  const w0 = window('b0', 50, { installed: 50 });
   await w0.listSessions();
   await wait(100);
-  eq([h1.exited || false, notices.length], [false, 0], 'a window of a build that loaded before the host\'s windows does not ask it to hand over');
+  eq([h1.exited || false, notices.length], [false, 0], 'a window of a build installed before the host\'s does not ask it to hand over');
 
   /* A window of a newer build connects while a turn runs: the host hands over once the turn is over. */
   const running = c1.send('stream 20');
   await until(() => seen1.filter((e) => e.type === 'text').length > 2);
-  const w2 = window('b2', 200);
+  const w2 = window('b2', 200, { installed: 200 });
   await w2.listSessions();
   await until(() => notices.length > 0);
   eq([h1.exited || false, handoff.readClaim(d) && handoff.readClaim(d).build], [false, 'b2'], 'a window of a newer build claims it and the host waits while a turn runs');
@@ -164,7 +170,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const cOld = await wOld.createSession(base, {});
     await cOld.history();
     const slow = cOld.send('stream 15');
-    const wNew = window('b3', 300, { oldHostCheckMs: 100 });
+    const wNew = window('b3', 300, { oldHostCheckMs: 100, installed: 300 });
     await wNew.listSessions();
     await wait(150);
     eq(old.exited || false, false, 'a host without yield is left alone while a turn runs');
@@ -179,13 +185,13 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
 
   /* A newer window opens a conversation at once while the quiet host hands over to it: the reads go to the next host. */
   {
-    const hq = makeHost({ build: 'b6' });
+    const hq = makeHost({ build: 'b6', installed: 600 });
     await hq.listen();
-    const wq = window('b6', 600);
+    const wq = window('b6', 600, { installed: 600 });
     const cq = await wq.createSession(base, {});
     await cq.history();
     await cq.send('hello');
-    const wn = window('b7', 700);
+    const wn = window('b7', 700, { installed: 700 });
     let got = null;
     try { const again = await wn.session(cq.id); got = await again.history(); } catch (e) { got = e; }
     /* The quiet host lets go of the conversation a few seconds after its turn ended (host.js movesNow()), then exits. */
@@ -446,9 +452,25 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const cut = j.load(folder, { cutAt: 't6', epoch: 'e2' });
     eq([cut.meta.epoch, cut.events.some((x) => x.ev.turnId === 't6'), cut.start], ['e2', false, back.start],
       'cut at the turn that ran, the log keeps what came before it, under a new epoch');
+    /* Cut after a checkpoint's mark ({ epoch, seq }, host.js markOf()). */
+    const mj = createJournal({ dir: tmp('journal-mark') });
+    const mw = mj.start('opencode:ses_m', { engine: 'opencode', id: 'ses_m', cwd: '/w', epoch: 'm1', base: [] });
+    for (let i = 1; i <= 6; i++) mw.append(i, { type: 'text', delta: `d${i}`, messageId: `m${i}` });
+    mw.close();
+    const mf = mj.list()[0];
+    const atEnd = mj.load(mf, { cutAfter: { epoch: 'm1', seq: 6 }, epoch: 'm2' });
+    const other = mj.load(mf, { cutAfter: { epoch: 'x', seq: 3 }, epoch: 'm2' });
+    const past = mj.load(mf, { cutAfter: { epoch: 'm1', seq: 9 }, epoch: 'm2' });
+    eq([atEnd.meta.epoch, atEnd.events.length, !!atEnd.cut, !!atEnd.unplaced], ['m1', 6, false, false], 'a mark where the log ends leaves it as it is, under its epoch');
+    eq([other.meta.epoch, other.events.length, !!other.unplaced, past.meta.epoch, past.events.length, !!past.unplaced], ['m1', 6, true, 'm1', 6, true],
+      'a mark of another epoch, or past the last event, does not place: the log stays as it is');
+    const after = mj.load(mf, { cutAfter: { epoch: 'm1', seq: 4 }, epoch: 'm2' });
+    eq([after.meta.epoch, after.events.map((x) => x.seq), !!after.cut, after.start], ['m2', [1, 2, 3, 4], true, 0], 'a mark inside the log cuts the events after it, under a new epoch');
+    const again = mj.load(mf);
+    eq([again.meta.epoch, again.events.map((x) => x.ev.delta)], ['m2', ['d1', 'd2', 'd3', 'd4']], 'and the cut log is what a host after that reads');
   }
 
-  /* ── A new host waits for the runners an earlier one left ── */
+  /* ── A new host waits for the runners an earlier one left; one with no checkpoint is stopped ── */
   if (process.platform === 'win32') note('the runner checks use sh and run on Linux and macOS');
   else {
     const { createRunners } = H('runners.js');
@@ -469,9 +491,118 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const w = remote.createBackend({ dirs: rd, version: 't', build: '', start: () => {}, connectMs: 3000, engines: { opencode: { channels: () => [], storageDir: rb } } });
     const t0 = Date.now();
     const c = await w.createSession(rb, {});
-    eq([goneAtCreate, !!c.id], [true, true], `a new conversation waits until the program an earlier host left has stopped (${Date.now() - t0} ms)`);
+    eq([goneAtCreate, !!c.id], [true, true], `a new conversation waits until the program an earlier host left with no checkpoint has stopped (${Date.now() - t0} ms)`);
     await w.dispose();
     await h.close();
+  }
+
+  /* ── A host that ended without handing over: what its engine checkpointed goes on in the next ── */
+  if (process.platform === 'win32') note('the runner checks use sh and run on Linux and macOS');
+  else {
+    const { createRunners } = H('runners.js');
+    const { createJournal } = H('journal.js');
+    const cb = tmp('crash');
+    const cd = dirs(cb);
+    const loop = ['-c', 'while :; do sleep 0.1; done'];
+    /* The earlier host: its stamp names a process that has ended. */
+    const before = createRunners({ d: cd });
+    before.setWriter({ instance: 'earlier', pid: cp.spawnSync('true').pid, start: null, build: 'b0', version: 't', installed: 0 });
+    const started = async () => { const c = before.spawn('sh', loop, { cwd: cd.base, env: process.env }); await new Promise((r) => c.on('spawn', r)); return c; };
+    const j = createJournal({ dir: cd.conversations });
+    const store = { records: new Map(), n: 0 };
+    const ev = (type, x = {}) => ({ type, at: 1, ...x });
+    /* Conversation one runs a turn: the engine checkpointed as it wrote the second message (seq 6), and the earlier host
+       logged two deltas after that before it ended. */
+    const one = 'ses_crash0001';
+    const w1 = j.start(`opencode:${one}`, { engine: 'opencode', id: one, cwd: cb, epoch: 'e1', base: [] });
+    const logged1 = [ev('turnStart', { turnId: 't1' }), ev('userMessage', { text: 'one' }), ev('text', { delta: 'one', messageId: 'a1' }), ev('turnEnd', { turnId: 't1', reason: 'endTurn' }),
+      ev('turnStart', { turnId: 't2' }), ev('userMessage', { text: 'two' }), ev('text', { delta: 'tw', messageId: 'a2' }), ev('text', { delta: 'o', messageId: 'a3' })];
+    logged1.forEach((e, i) => w1.append(i + 1, e));
+    w1.close();
+    const p1 = await started();
+    p1.checkpoint({ engine: 'opencode', id: one, mark: { epoch: 'e1', seq: 6 } });
+    /* Conversation two was handed over: its journal ends at its mark, and its runner was let go of. */
+    const two = 'ses_crash0002';
+    const w2 = j.start(`opencode:${two}`, { engine: 'opencode', id: two, cwd: cb, epoch: 'e2', base: [] });
+    [ev('turnStart', { turnId: 't3' }), ev('userMessage', { text: 'three' }), ev('turnEnd', { turnId: 't3', reason: 'endTurn' })].forEach((e, i) => w2.append(i + 1, e));
+    w2.close();
+    const p2 = await started();
+    p2.checkpoint({ engine: 'opencode', id: two, mark: { epoch: 'e2', seq: 3 } });
+    p2.detach();
+    /* Conversation three's checkpoint is from before its journal began again: its mark does not place. */
+    const three = 'ses_crash0003';
+    const w3 = j.start(`opencode:${three}`, { engine: 'opencode', id: three, cwd: cb, epoch: 'e3', base: [] });
+    [ev('userMessage', { text: 'four' }), ev('text', { delta: 'four', messageId: 'a4' })].forEach((e, i) => w3.append(i + 1, e));
+    w3.close();
+    const p3 = await started();
+    p3.checkpoint({ engine: 'opencode', id: three, mark: { epoch: 'e0', seq: 2 } });
+    /* A program of an engine this host does not run, and one with no checkpoint. */
+    const stray = await started();
+    stray.checkpoint({ engine: 'nobody' });
+    const bare = await started();
+    for (const id of [one, two, three]) store.records.set(id, { cwd: cb, title: id, events: [] });
+    const pids = { p1: p1.pid, p2: p2.pid, p3: p3.pid, stray: stray.pid, bare: bare.pid };
+    /* The earlier host ends: its connections close, the programs go on. */
+    for (const c of [p1, p3, stray, bare]) c.conn.sock.destroy();
+
+    const fe = createFakeEngine({ store });
+    const given = [];
+    const engine = { ...fe.engine,
+      adopt: async (children) => {
+        const out = [];
+        for (const child of children) {
+          given.push({ id: child.kept.id, handedOver: child.handedOver });
+          const conv = await fe.engine.session(child.kept.id);
+          if (child.kept.id === one) conv.status = 'working';
+          out.push({ conv, resumesAt: child.kept.mark, child });
+        }
+        return { conversations: out.map(({ conv, resumesAt }) => ({ conv, resumesAt })),
+          /* The engine tells what its program said after the checkpoint again, then goes on. */
+          start: () => {
+            fe.emitTo(one, ev('text', { delta: 'tw', messageId: 'a2' }));
+            fe.emitTo(one, ev('text', { delta: 'o', messageId: 'a3' }));
+            const c1 = out.find((x) => x.conv.id === one).conv;
+            c1.status = 'idle';
+            fe.emitTo(one, ev('turnEnd', { turnId: 't2', reason: 'endTurn' }));
+          },
+          children: out.map((x) => x.child) };
+      } };
+    let taken = null;
+    const adoptOf = engine.adopt;
+    engine.adopt = async (children) => { taken = await adoptOf(children); return taken; };
+    const hlogs = [];
+    const next = createRunners({ d: cd, log: (l) => hlogs.push(l) });
+    const h = createHost({ d: cd, version: 't', log: (l) => hlogs.push(l), runners: next,
+      makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => engine }) }) });
+    await h.listen();
+    const w = remote.createBackend({ dirs: cd, version: 't', build: '', start: () => {}, connectMs: 3000, engines: { opencode: { channels: () => [], storageDir: cb } } });
+    await w.listSessions();
+    await h.leftStopped;
+    given.sort((a, b) => a.id.localeCompare(b.id));
+    eq(given, [{ id: one, handedOver: false }, { id: two, handedOver: true }, { id: three, handedOver: false }],
+      'the engine is given each program it checkpointed, handed over or not, and told which');
+    await until(() => gone(pids.stray) && gone(pids.bare), 15000);
+    eq([gone(pids.p1), gone(pids.p2), gone(pids.p3), gone(pids.stray), gone(pids.bare)], [false, false, false, true, true],
+      'the programs the engine took on go on; the one of an engine this host does not run and the one with no checkpoint are stopped');
+    const r1 = h.records.get(`opencode:${one}`);
+    const r2 = h.records.get(`opencode:${two}`);
+    const r3 = h.records.get(`opencode:${three}`);
+    const reread = createJournal({ dir: cd.conversations });
+    const logOf = (id) => { const f = reread.list().find((x) => { try { return JSON.parse(fs.readFileSync(path.join(cd.conversations, x, 'meta.json'), 'utf8')).id === id; } catch (_) { return false; } }); return f ? reread.load(f) : null; };
+    const l1 = logOf(one);
+    eq([r1.epoch !== 'e1', l1.meta.epoch === r1.epoch, l1.events.filter((x) => x.ev.type === 'text').map((x) => x.ev.delta), l1.events.map((x) => x.seq)],
+      [true, true, ['one', 'tw', 'o'], [1, 2, 3, 4, 5, 6, 7, 8, 9]],
+      'the conversation whose host ended goes on under a new epoch: what the earlier host logged after the checkpoint is dropped and told again once, and its turn ends there');
+    eq([r2.epoch, logOf(two).events.length, r3.epoch, logOf(three).events.length], ['e2', 3, 'e3', 2],
+      'one handed over at its mark goes on under its epoch; one whose mark does not place keeps its journal as it was');
+    eq(hlogs.some((l) => l.includes('does not place')), true, 'the host log says that a mark did not place');
+    const ev1 = await w.session(one);
+    const shown = await ev1.history();
+    eq(shown.filter((x) => x.type === 'text').map((x) => x.delta).join(''), 'onetwo', 'a window that opens it reads each reply once');
+    await w.dispose();
+    await h.close();
+    for (const c of (taken && taken.children) || []) { try { c.stop(300); } catch (_) { /* gone */ } }
+    await until(() => gone(pids.p1) && gone(pids.p2) && gone(pids.p3), 15000);
   }
 
   /* ── Real hosts on a stand-in OpenCode: killed, restarted, and the program taken on each time ── */
@@ -753,6 +884,56 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
         bad(`the reply after the restart is ${JSON.stringify(told3)}, its turn ${turn3 || '(none seen)'} ${ended3() ? 'ended' : 'not ended'} after ${waited} ms, after ${resets.filter((r) => r.id === c.id).length} reading(s) again: ${shape(latest())}`);
         for (const line of evidence(c.id)) ok(line);
       }
+
+      /* Between turns, after the host's last checkpoint, Codex sends a token count: an event the host logs and the engine
+         writes no checkpoint for. The host is killed then. The next host is given the mark of that checkpoint
+         (resumesAt), cuts its journal there, and the engine tells the count again as it reads the output on: it shows
+         once, and nothing else is lost. */
+      resets.length = 0;
+      seen = [];
+      const checkpointNow = () => {
+        for (const id of fs.existsSync(rd.runners) ? fs.readdirSync(rd.runners) : []) {
+          try { const k = JSON.parse(fs.readFileSync(path.join(rd.runners, id, 'checkpoint.json'), 'utf8')); if (k && k.state && k.state.engine === 'codex') return k; } catch (_) { /* none */ }
+        }
+        return null;
+      };
+      const TOKENS = 4242;
+      const counts = (evs) => evs.filter((e) => e.type === 'usage' && e.lastTotal === TOKENS).length;
+      const h4 = await until(() => { const x = holder(); return x && x !== h3 ? x : 0; });
+      /* The number the host's journal of conversation `id` gives the token count, 0 before it has it. */
+      const countSeq = (id) => {
+        try {
+          const folder = fs.readdirSync(rd.conversations).map((f) => path.join(rd.conversations, f))
+            .find((f) => { try { return JSON.parse(fs.readFileSync(path.join(f, 'meta.json'), 'utf8')).key === `codex:${id}`; } catch (_) { return false; } });
+          const file = fs.readdirSync(folder).filter((f) => /^events-.*\.jsonl$/.test(f)).map((f) => path.join(folder, f)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
+          const row = fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).find((l) => l.e && l.e.type === 'usage' && l.e.lastTotal === TOKENS);
+          return row ? row.s : 0;
+        } catch (_) { return 0; }
+      };
+      const fourth = await c.send(`tokens ${TOKENS} after 1500`);
+      await until(() => counts(seen) === 1);
+      const atCount = checkpointNow();
+      /* Past the half second in which the engine writes again what changes between turns. */
+      await wait(700);
+      const last = checkpointNow();
+      const t4 = last && last.state.threads && last.state.threads[c.id];
+      const at4 = countSeq(c.id);
+      eq([fourth && fourth.reason, textOf(seen), counts(seen), !!atCount && !!last && last.at === atCount.at && !!t4 && !t4.turn, at4 > 0 && (!t4 || !t4.mark || t4.mark.seq < at4)],
+        ['endTurn', 'counted', 1, true, true],
+        `a turn ends, and the token count Codex sends after it is logged (number ${at4}) with no checkpoint written after it: the last one, of no turn running, has ${t4 && t4.mark ? `the mark ${t4.mark.seq}` : 'no mark'} of the journal`);
+      const logAt = (() => { try { return fs.readFileSync(path.join(rd.run, 'host.log'), 'utf8').length; } catch (_) { return 0; } })();
+      process.kill(h4, 'SIGKILL');
+      await until(() => !alive(h4));
+      const redrawn4 = await until(() => resets.find((r) => r.id === c.id));
+      const latest4 = () => { const r = resets.filter((x) => x.id === c.id).pop(); return r ? nowOf(r) : seen; };
+      await until(() => counts(latest4()) >= 1);
+      await until(() => { try { return /read up to where the earlier host left it/.test(fs.readFileSync(path.join(rd.run, 'host.log'), 'utf8').slice(logAt)); } catch (_) { return false; } });
+      await wait(1000);
+      const after4 = latest4();
+      const cutLogged = (() => { try { return /logged events after its program was last checkpointed; they are dropped/.test(fs.readFileSync(path.join(rd.run, 'host.log'), 'utf8').slice(logAt)); } catch (_) { return false; } })();
+      eq([!!redrawn4, counts(after4), textOf(after4), after4.filter((e) => e.type === 'turnEnd').length >= 1, cutLogged, agents()], [true, 1, 'counted', true, true, program],
+        `after the kill the count shows once and the turn before it is whole, the next host having cut its journal at the checkpoint's mark, the same app-server running on (${shape(after4)})`);
+      if (counts(after4) !== 1 || !cutLogged) for (const line of evidence(c.id)) ok(line);
     } catch (e) {
       ok(`(the real hosts check with Codex stopped: ${(e && e.stack) || e})`);
       eq(true, false, 'the real hosts check with Codex ran to its end');

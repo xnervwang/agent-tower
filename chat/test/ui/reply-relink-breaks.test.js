@@ -100,7 +100,7 @@ const breaks = (body) => body.querySelectorAll('wbr[aria-hidden="true"]').length
    they would go into (filesSeen). */
 function page(agent, wb) {
   const make = new Function('window', 'AGENT', 'record',
-    `let filesSeen = null; const linkFiles = (target) => record(target, filesSeen);${fn('joinBreaks')}${fn('relinkFiles')}return relinkFiles;`);
+    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\nlet filesSeen = null; const linkFiles = (target) => record(target, filesSeen);${fn('joinBreaks')}${fn('relinkFiles')}return relinkFiles;`);
   const seen = [];
   const relink = make({ ClaudeWordBreaks: wb }, agent, (target, into) => seen.push({ paths: pathsInTexts(target), into }));
   return { relink, seen };

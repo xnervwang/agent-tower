@@ -1,0 +1,15 @@
+{
+  "id": "codex-page-header",
+  "what": "A Codex conversation in a tab has the same header as a Claude Code or OpenCode page, as in the Claude Code panel's new look: Codex's More and Settings first, then Bookmarks drawn in lines, all in equal-sized square buttons evenly spaced in one row, with equal left and right header insets, and no Recent chats, Session history or New session there (the conversation list shows Codex's conversations, those in progress among them); a new conversation's page has no heading; nothing in the header turns into a spinner while a Codex conversation is in progress (held by the unit check chat/test/ui/codex-panel-cx101shared.test.js)",
+  "steps": [
+    "cx-cx101shared"
+  ],
+  "looks": [
+    "cxs1-head"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

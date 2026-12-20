@@ -21,6 +21,7 @@ const U = require('../../media/context-usage.js');
 const vm = require('../../src/ui/view-model');
 const { contextEventOf } = require('../../src/ui/chat-panel');
 const { at } = require('./page-order');
+const { colour, resolve } = require('./palette');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (f) => fs.readFileSync(path.join(MEDIA, f), 'utf8');
@@ -28,7 +29,7 @@ const FIT = read('claude-popup-fit.css');
 const HUES = read('claude-context-hues.css');
 const PAGE = read('chat.js');
 const EXTRAS = read('claude-extras.js');
-const SCOPE = 'body:not([data-agent="Codex"]) ';
+const SCOPE = 'body[data-look="panel"] ';
 const flat = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
 
 /* The declarations of the top-level rule whose selector is exactly `sel`, as a map of property to value. */
@@ -59,7 +60,7 @@ test('the menus take a share of the view the page measures, within the room left
   /* On a page other than Codex's, chat.js sets two variables on the dock the menus sit in: --menu-view, the height
      from the top of #middle (the part of the page under its header) to the bottom of the box plus 51px, and
      --menu-lift, the box's padding box. */
-  const block = /if \(f\.height && AGENT !== 'Codex'\) \{([\s\S]*?)\n    \}/.exec(PAGE);
+  const block = /if \(f\.height && LOOK === 'panel'\) \{([\s\S]*?)\n    \}/.exec(PAGE);
   assert.ok(block, "floatH's block for a page other than Codex's");
   assert.match(block[1], /putVar\(dock, '--menu-view', `\$\{Math\.round\(f\.bottom - \(mid \? mid\.getBoundingClientRect\(\)\.top : 0\)\) \+ 51\}px`\);/);
   assert.match(block[1], /putVar\(dock, '--menu-lift', `\$\{padded\}px`\);/);
@@ -67,7 +68,7 @@ test('the menus take a share of the view the page measures, within the room left
 
 test("the @ list's rows run up to its bar while it scrolls", () => {
   assert.equal(rule(FIT, `${SCOPE}#menu[data-kind="at"]`)['container-type'], 'scroll-state');
-  assert.match(flat(FIT), /@container scroll-state\(scrollable: y\) \{ body:not\(\[data-agent="Codex"\]\) #menu\[data-kind="at"\] \.menu-item \{ --row-end: 0px; \} \}/);
+  assert.match(flat(FIT), /@container scroll-state\(scrollable: y\) \{ body\[data-look="panel"\] #menu\[data-kind="at"\] \.menu-item \{ --row-end: 0px; \} \}/);
   assert.match(read('claude-file-rows.css'), /margin-inline: var\(--inset\) var\(--row-end, 0px\);/, 'the rows end where --row-end says');
 });
 
@@ -81,8 +82,8 @@ test("a dialog's add button sits in the title bar and shows only its mark on a n
   assert.deepEqual([b.gap, b.margin, b.padding, b['font-weight'], b['line-height'], b.color, b['border-radius']],
     ['2px', 'calc((max(24px, 1lh + 3px) - 1lh - 6px) / 2) 0 0 0', '3px 6px 3px 3px', '500', 'max(18px, 1.4em)', 'var(--cc-primary)', '6px']);
   assert.equal(rule(FIT, `${SCOPE}.cl-dialog-head-slot > .cl-hook-add:hover`).background, 'var(--at-fill-hover)');
-  assert.equal(rule(FIT, 'body.vscode-high-contrast:not([data-agent="Codex"]) .cl-dialog-head-slot > .cl-hook-add > span')['text-decoration'], 'underline');
-  assert.equal(rule(FIT, 'body.vscode-high-contrast:not([data-agent="Codex"]) .cl-dialog-head-slot > .cl-hook-add:hover:not(:focus-visible)').outline, '1px dashed var(--at-accent)');
+  assert.equal(rule(FIT, 'body.vscode-high-contrast[data-look="panel"] .cl-dialog-head-slot > .cl-hook-add > span')['text-decoration'], 'underline');
+  assert.equal(rule(FIT, 'body.vscode-high-contrast[data-look="panel"] .cl-dialog-head-slot > .cl-hook-add:hover:not(:focus-visible)').outline, '1px dashed var(--at-accent)');
   const narrow = /@container \(width <= 22em\) \{(.*?\}) \}/.exec(flat(FIT));
   assert.ok(narrow, 'a query for a page at most 22em wide');
   assert.match(narrow[1], /\.cl-hook-add \{ margin: calc\(\(max\(24px, 1lh \+ 3px\) - 28px\) \/ 2\) -3px -2px 0; padding: calc\(14px - var\(--cc-icon\) \/ 2\); \}/);
@@ -109,10 +110,10 @@ test('the add button ends 3px before the close button, and against it on a narro
 });
 
 test("the MCP servers dialog's link in the panel's link colour", () => {
-  assert.equal(rule(FIT, 'body.vscode-dark:not([data-agent="Codex"]) .cl-mcp-box .cl-link').color,
+  assert.equal(rule(FIT, 'body.vscode-dark[data-look="panel"] .cl-mcp-box .cl-link').color,
     'oklab(from rgb(from color-mix(in srgb, var(--vscode-textLink-foreground), var(--cc-lift)) r g b / calc(alpha * 2)) max(l, .76) a b / 1)');
-  assert.equal(rule(FIT, 'body.vscode-light:not([data-agent="Codex"]) .cl-mcp-box .cl-link').color, 'oklab(from var(--vscode-textLink-foreground) min(l, .52) a b / 1)');
-  const hc = rule(FIT, 'body.vscode-high-contrast:not([data-agent="Codex"]) .cl-mcp-box .cl-link');
+  assert.equal(rule(FIT, 'body.vscode-light[data-look="panel"] .cl-mcp-box .cl-link').color, 'oklab(from var(--vscode-textLink-foreground) min(l, .52) a b / 1)');
+  const hc = rule(FIT, 'body.vscode-high-contrast[data-look="panel"] .cl-mcp-box .cl-link');
   assert.deepEqual([hc['text-decoration'], hc['text-underline-offset']], ['underline color-mix(in srgb, currentColor 75%, transparent)', '2px']);
 });
 
@@ -143,8 +144,8 @@ test('a category that Claude Code names takes its colour from its id, and any ot
 });
 
 test("the hues are the panel's: Claude's orange rotated, at one of three lightnesses for each kind of theme, and the buffer in the quiet ink", () => {
-  const dark = rule(HUES, 'body:not([data-agent="Codex"])');
-  assert.deepEqual([dark['--cu-deep'], dark['--cu-mid'], dark['--cu-pale'], dark['--cu-orange']], ['.62', '.72', '.83', '#d97757']);
+  const dark = rule(HUES, 'body[data-look="panel"]');
+  assert.deepEqual([dark['--cu-deep'], dark['--cu-mid'], dark['--cu-pale'], resolve(dark['--cu-orange'])], ['.62', '.72', '.83', colour('claude-code', 'orange')]);
   const want = { messages: 'mid) .12 calc(h + 210', prompt: 'pale) .12 calc(h + 50', tools: 'deep) .15 calc(h + 260', servers: 'deep) .1 calc(h + 150',
     'server-text': 'pale) .08 calc(h + 135', agents: 'deep) .07 calc(h + 25', memory: 'mid) .14 calc(h + 95', skills: 'mid) .15 calc(h + 315' };
   for (const [k, v] of Object.entries(want)) {
@@ -153,14 +154,14 @@ test("the hues are the panel's: Claude's orange rotated, at one of three lightne
   }
   assert.equal(dark['--context-buffer'], 'var(--cc-dialog-quiet)');
   assert.equal(rule(HUES, `${SCOPE}.cu-c-buffer`).background, 'var(--context-buffer)');
-  const light = rule(HUES, 'body:is(.vscode-light, .vscode-high-contrast-light):not([data-agent="Codex"])');
+  const light = rule(HUES, 'body:is(.vscode-light, .vscode-high-contrast-light)[data-look="panel"]');
   assert.deepEqual([light['--cu-deep'], light['--cu-mid'], light['--cu-pale']], ['.44', '.56', '.65']);
-  assert.equal(rule(HUES, 'body.vscode-high-contrast:not([data-agent="Codex"])')['--context-buffer'], 'color-mix(in srgb, var(--cc-primary) 55%, var(--at-bg))');
+  assert.equal(rule(HUES, 'body.vscode-high-contrast[data-look="panel"]')['--context-buffer'], 'color-mix(in srgb, var(--cc-primary) 55%, var(--at-bg))');
   const charts = ['rgb(from var(--vscode-charts-orange, #f97316) r g b / 1)', 'var(--vscode-charts-blue, #3b82f6)', 'var(--vscode-charts-green, #22c55e)',
     'var(--vscode-charts-yellow, #eab308)', 'var(--vscode-charts-purple, #a855f7)', 'var(--vscode-charts-red, #ef4444)', 'var(--vscode-terminal-ansiCyan)',
     'var(--vscode-charts-foreground, #888)'];
   charts.forEach((c, i) => assert.equal(rule(HUES, `${SCOPE}.cu-chart-${i + 1}`).background, c, `chart ${i + 1}`));
-  assert.equal(rule(HUES, 'body:not([data-agent="Codex"]):not(.vscode-high-contrast) .cu-row:not(.cu-head) .cu-sw:not([class*="sw-"])').background, 'var(--at-hairline-strong)');
+  assert.equal(rule(HUES, 'body[data-look="panel"]:not(.vscode-high-contrast) .cu-row:not(.cu-head) .cu-sw:not([class*="sw-"])').background, 'var(--at-hairline-strong)');
 });
 
 

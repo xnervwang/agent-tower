@@ -120,7 +120,7 @@ test('the page draws a Codex reply\'s file links with their icon and location, a
   assert.equal(abs.textContent, 'budget.py (line 3)', 'drawn once');
   assert.match(PAGE, /linkFiles\(target\);\n\s*if \(CM\) CM\.fileLinks\(target\);/, 'after the page links what it links');
   assert.match(PAGE, /for \(const code of \[\.\.\.target\.querySelectorAll\('code'\)\]\) \{\n\s*if \(CM \|\| code\.closest\('pre, a'\)\) continue;/, 'inline code is no link');
-  assert.match(CSS, /body\[data-agent="Codex"\] \.md a\.cx-file \.codicon \{/);
+  assert.match(CSS, /body\[data-look="codex"\] \.md a\.cx-file \.codicon \{/);
 });
 
 test('a Codex link opens its file in the conversation\'s own group as a tab of its own; a folder opens nothing', async () => {
@@ -190,7 +190,7 @@ test('what went with a Codex message is a chip each above its words in its box, 
   assert.match(PAGE, /const atts = CM \? item\.attachments \|\| \[\] : /, 'a Codex message\'s, as they came');
   assert.match(PAGE, /if \(CM\) CM\.userAttachments\(entry, atts, attachmentEl\);\n\s*else entry\.att\.replaceChildren\(\.\.\.atts\.map\(attachmentEl\)\);/);
   assert.ok(!CSS.includes('.cx-att'), 'no layout of its own at the right');
-  assert.match(CSS, /body\[data-agent="Codex"\] \.msg\.user \.att-card\.cx-pill \{[^}]*padding: 6px 8px;[^}]*font-size: 12px;[^}]*border-radius: 9999px;/, 'Parent chat keeps its pill');
+  assert.match(CSS, /body\[data-look="codex"\] \.msg\.user \.att-card\.cx-pill \{[^}]*padding: 6px 8px;[^}]*font-size: 12px;[^}]*border-radius: 9999px;/, 'Parent chat keeps its pill');
 });
 
 test('a file range an @ names in a Codex message box is a card of Codex\'s own, not a token, and goes as the message\'s range', () => {
@@ -225,7 +225,7 @@ test('a file range an @ names in a Codex message box is a card of Codex\'s own, 
   assert.match(PAGE, /\.\.\.\(CM \? CM\.rangeFiles\(\) : \[\]\)\];/);
   assert.match(PAGE, /\|\| \(!!CM && CM\.hasCards\(\)\);/);
   assert.ok(!CSS.includes('#attachments .att-chip.att-image'), 'and so is a picture in the box');
-  assert.match(CSS, /body\[data-agent="Codex"\] #attachments \.att-card\.cx-res \{[^}]*padding: 6px 24px 6px 6px;[^}]*border-radius: 10px;/);
+  assert.match(CSS, /body\[data-look="codex"\] #attachments \.att-card\.cx-res \{[^}]*padding: 6px 24px 6px 6px;[^}]*border-radius: 10px;/);
 });
 
 test('the larger view of a Codex image has Close image preview, no Previous on the first, no count and no zoom keys', () => {
@@ -257,8 +257,8 @@ test('the larger view of a Codex image has Close image preview, no Previous on t
   assert.match(PAGE, /if \(CM\) CM\.dressViewer\(imageView, closeImage\);/);
   assert.match(PAGE, /if \(CM\) CM\.paintViewer\(imageView, i, list\.length\);\n\s*paintZoom\(\);/);
   assert.match(PAGE, /e\.preventDefault\(\); if \(CM && CM\.viewerZoomKey\(\)\) zoomImage\(/);
-  assert.match(CSS, /body\[data-agent="Codex"\] #imageView \{\n\s*background: rgba\(0, 0, 0, 0\.88\);/, 'an almost black cover');
-  assert.match(CSS, /body\[data-agent="Codex"\] #imageView button\.iv-ctl \{[^}]*border-radius: 50%;/, 'round buttons');
+  assert.match(CSS, /body\[data-look="codex"\] #imageView \{\n\s*background: rgba\(0, 0, 0, 0\.88\);/, 'an almost black cover');
+  assert.match(CSS, /body\[data-look="codex"\] #imageView button\.iv-ctl \{[^}]*border-radius: 50%;/, 'round buttons');
 });
 
 test('with its edge turned off, a Codex message takes the shared fill alone, as on the other pages, with no look of its own', () => {
@@ -483,13 +483,13 @@ const cssRule = (sel) => {
 };
 
 test('a Codex message is the box the other pages draw, with no bubble of its own', () => {
-  for (const sel of ['body[data-agent="Codex"] .msg.user:not(.queued-msg) .user-box', 'body[data-agent="Codex"] .msg.user > .user-att.cx-att']) {
+  for (const sel of ['body[data-look="codex"] .msg.user:not(.queued-msg) .user-box', 'body[data-look="codex"] .msg.user > .user-att.cx-att']) {
     assert.ok(!CSS.includes(`${sel} {`), `no rule ${sel}`);
   }
 });
 
 test('a Codex message\'s time stays at the start of its words in its box, as on the other pages', () => {
-  assert.ok(!CSS.includes('body[data-agent="Codex"] .msg.user:not(.queued-msg) > .meta'), 'no line of its own above the message');
+  assert.ok(!CSS.includes('body[data-look="codex"] .msg.user:not(.queued-msg) > .meta'), 'no line of its own above the message');
   const cm = M.create({ el, icon });
   const entry = { el: el('div', 'msg user'), item: { kind: 'user', text: 'x' } };
   entry.box = el('div', 'user-box');
@@ -534,7 +534,7 @@ test('a supervisor\'s line and another conversation\'s name stay where the other
 });
 
 test('a long Codex message folds as on the other pages, with no fold of its own', () => {
-  for (const sel of ['body[data-agent="Codex"] .msg.user:not(.peer) .fold-clip.folded', 'body[data-agent="Codex"] .msg.user .fold-more']) {
+  for (const sel of ['body[data-look="codex"] .msg.user:not(.peer) .fold-clip.folded', 'body[data-look="codex"] .msg.user .fold-more']) {
     assert.ok(!CSS.includes(sel), `no rule ${sel}`);
   }
   assert.equal(/\.fold-(more|less)::after/.test(CSS), false, 'no arrow drawn after the button');
@@ -546,27 +546,27 @@ test('a Codex reply\'s image has no width of its own, alone in its paragraph or 
 });
 
 test('the larger view of a Codex image has 36px zoom buttons and a percentage at least 64px wide', () => {
-  assert.match(cssRule('body[data-agent="Codex"] #imageView .iv-zoom button.iv-ctl'), /width: 36px;\n\s*height: 36px;/);
-  assert.match(cssRule('body[data-agent="Codex"] #imageView .iv-pct'), /min-width: 64px;/);
+  assert.match(cssRule('body[data-look="codex"] #imageView .iv-zoom button.iv-ctl'), /width: 36px;\n\s*height: 36px;/);
+  assert.match(cssRule('body[data-look="codex"] #imageView .iv-pct'), /min-width: 64px;/);
 });
 
 test('the list of a Codex conversation\'s messages has 11px words, 5px corners and rows 10px in', () => {
-  assert.match(cssRule('body[data-agent="Codex"] #outline'), /padding: 5px 0;\n\s*font-size: 11px;[\s\S]*border-radius: 5px;/);
-  assert.match(cssRule('body[data-agent="Codex"] #outline .outline-filter'), /padding: 3px 6px;\n\s*font-size: 11px;\n\s*border-radius: 3px;/);
-  assert.match(cssRule('body[data-agent="Codex"] #outline .outline-row,\nbody[data-agent="Codex"] #outline .outline-none'), /padding: 4px 10px;/);
+  assert.match(cssRule('body[data-look="codex"] #outline'), /padding: 5px 0;\n\s*font-size: 11px;[\s\S]*border-radius: 5px;/);
+  assert.match(cssRule('body[data-look="codex"] #outline .outline-filter'), /padding: 3px 6px;\n\s*font-size: 11px;\n\s*border-radius: 3px;/);
+  assert.match(cssRule('body[data-look="codex"] #outline .outline-row,\nbody[data-look="codex"] #outline .outline-none'), /padding: 4px 10px;/);
 });
 
 test('a Codex reply that is only a dash is drawn as Markdown, and hidden with its turn\'s figures as on the other pages', () => {
-  assert.ok(!/body\[data-agent="Codex"\][^{]*\.msg\.reply\.quiet/.test(CSS), 'no rule of a Codex page\'s own shows a quiet reply');
+  assert.ok(!/body\[data-look="codex"\][^{]*\.msg\.reply\.quiet/.test(CSS), 'no rule of a Codex page\'s own shows a quiet reply');
   assert.match(PAGE, /if \(e\.item && e\.item\.quiet === true && !CM\) \{ e\.body\.textContent = e\.text;/, 'only a page other than Codex\'s draws it as its words');
 });
 
 test('with userMessageEdge off, a Codex supervisor\'s and another conversation\'s message keep their bar and fill, as on the other pages', () => {
-  assert.ok(!/body\[data-agent="Codex"\]\[data-off~="userMessageEdge"\]/.test(CSS), 'no rule of a Codex page\'s own for the setting');
+  assert.ok(!/body\[data-look="codex"\]\[data-off~="userMessageEdge"\]/.test(CSS), 'no rule of a Codex page\'s own for the setting');
 });
 
 test('a Codex supervisor\'s message and another conversation\'s take the colours every agent\'s page gives them', () => {
-  assert.ok(!CSS.includes('body[data-agent="Codex"] .msg.user.supervisor'), 'no purples of its own');
+  assert.ok(!CSS.includes('body[data-look="codex"] .msg.user.supervisor'), 'no purples of its own');
   assert.ok(!CSS.includes('.sup-badge'), 'no badge of its own');
 });
 test('a Codex file link is judged and written as Codex\'s panel does', () => {
@@ -645,7 +645,7 @@ test('a Codex message that carries out a changed plan says Yes, implement this p
   entry.el.append(entry.box);
   cm.userEntry(entry);
   assert.ok(entry.el.classList.contains('cx-implement'));
-  assert.match(cssRule('body[data-agent="Codex"] .msg.user.cx-implement .edit-msg'), /display: none !important;/);
+  assert.match(cssRule('body[data-look="codex"] .msg.user.cx-implement .edit-msg'), /display: none !important;/);
 });
 
 test('a Codex sub-agent\'s first message that carries on its parent\'s turns shows Parent chat, which opens the parent', () => {
@@ -686,8 +686,8 @@ test('a paste sent with a Codex message is drawn as the page\'s file chip, named
 });
 
 test('a Codex link to another conversation is underlined only on hover, with the page\'s own hover label', () => {
-  assert.match(cssRule('body[data-agent="Codex"] .md a.conv-link'), /color: var\(--vscode-textLink-foreground\);\n\s*text-decoration: none;/);
-  assert.match(cssRule('body[data-agent="Codex"] .md a.conv-link:hover'), /text-decoration: underline;/);
+  assert.match(cssRule('body[data-look="codex"] .md a.conv-link'), /color: var\(--vscode-textLink-foreground\);\n\s*text-decoration: none;/);
+  assert.match(cssRule('body[data-look="codex"] .md a.conv-link:hover'), /text-decoration: underline;/);
   const cm = M.create({ el, icon, linkFile: P.linkFile });
   const md = el('div', 'md');
   const conv = link('#', 'Import bank statements');
@@ -742,15 +742,15 @@ test('on Codex\'s page a path in a reply\'s words and a name taken for an addres
 test('on Codex\'s page Copy, Edit, Fork and Rewind are a row under your message, none over its words, each on one line', () => {
   const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'codex-messages.css'), 'utf8');
   const body = (sel) => { const i = SHEET.indexOf(`${sel} {`); assert.ok(i >= 0, sel); return SHEET.slice(i + sel.length + 2, SHEET.indexOf('}', i)).replace(/\s+/g, ' ').trim(); };
-  const ROW = 'body[data-agent="Codex"] .msg.user > .user-actions';
+  const ROW = 'body[data-look="codex"] .msg.user > .user-actions';
   assert.strictEqual(body(ROW), 'position: static; justify-content: flex-end; align-items: center; min-height: 24px; margin-top: 4px;',
     'in the flow under the box, at its right end, the row\'s height kept while the pointer is away');
-  assert.match(SHEET, /body\[data-agent="Codex"\] \.msg\.user\.peer > \.user-actions,\nbody\.outline-open\[data-agent="Codex"\] \.msg\.user > \.user-actions \{\n {2}justify-content: flex-start;/,
+  assert.match(SHEET, /body\[data-look="codex"\] \.msg\.user\.peer > \.user-actions,\nbody\.outline-open\[data-look="codex"\] \.msg\.user > \.user-actions \{\n {2}justify-content: flex-start;/,
     'at the left under another conversation\'s message and while the list of your messages is open');
   assert.strictEqual(body(`${ROW} > :is(button, .cx-user-time)`), 'flex: none; white-space: nowrap;', 'no button is squeezed or wraps');
   assert.strictEqual(body(`${ROW} > button:has(> span)`), 'flex: 0 1 auto; min-width: 0;', 'Fork from here and Rewind to here give way');
   assert.strictEqual(body(`${ROW} > button > span`), 'min-width: 0; overflow: hidden; text-overflow: ellipsis;', 'their words cut short with an ellipsis');
-  assert.match(SHEET, /@container \(max-width: 28em\) \{\n {2}body\[data-agent="Codex"\] \.msg\.user > \.user-actions > button > span \{\n {4}display: none;/,
+  assert.match(SHEET, /@container \(max-width: 28em\) \{\n {2}body\[data-look="codex"\] \.msg\.user > \.user-actions > button > span \{\n {4}display: none;/,
     'their icons alone in a narrow log');
   /* Their names stay in their tooltips and for a screen reader. */
   assert.match(PAGE, /entry\.rewindBtn\.title = `Rewind to here\\n\$\{rewindTitle\(\)\}`;\n\s*entry\.rewindBtn\.setAttribute\('aria-label', 'Rewind to here'\);/);
@@ -758,11 +758,11 @@ test('on Codex\'s page Copy, Edit, Fork and Rewind are a row under your message,
   assert.match(PAGE, /entry\.rewindBtn\.hidden = !\(caps\.rewind && idle\); entry\.rewindBtn\.title = `Rewind to here\\n\$\{rewindTitle\(\)\}`;/, 'kept as the caps change');
   /* The page puts no rule of its own over them in chat.css: the other pages keep theirs (claude-own-message.css). */
   const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-  assert.ok(!CSS.includes('body[data-agent="Codex"] .msg.user > .user-actions'));
+  assert.ok(!CSS.includes('body[data-look="codex"] .msg.user > .user-actions'));
 });
 
 test('a nested list that ends an item of a reply\'s list has no bottom margin', () => {
-  assert.match(cssRule('body[data-agent="Codex"] .md li > :is(ul, ol):last-child'), /margin-bottom: 0;/);
+  assert.match(cssRule('body[data-look="codex"] .md li > :is(ul, ol):last-child'), /margin-bottom: 0;/);
   /* chat.css's 8px bottom margin still applies to the outer list and to a nested list that is not last in its item. */
   const CHAT = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
   assert.match(CHAT, /\n\.md ul, \.md ol \{\n  margin: 0 0 8px;/);

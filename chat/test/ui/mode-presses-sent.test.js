@@ -34,7 +34,7 @@ function pressed({ agent, perm = false, current, presses }) {
   const sent = [];
   const listeners = {};
   const sel = { value: current, dataset: { current }, addEventListener: (type, fn) => { listeners[type] = fn; } };
-  const make = new Function('optionSels', 'perm', 'AGENT', 'MPK', 'CH', 'api', 'modePicksSent', 'modePickAt', 'stepCycle', HANDLERS);
+  const make = new Function('optionSels', 'perm', 'AGENT', 'MPK', 'CH', 'api', 'modePicksSent', 'modePickAt', 'stepCycle', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n` + HANDLERS);
   make({ mode: sel }, { shown: perm }, agent, null, agent === 'Codex' ? {} : null, { postMessage: (m) => sent.push(m) }, 0, 0, undefined);
   for (const v of presses) { sel.value = v; listeners.change(); }
   return { sent, current: sel.dataset.current };

@@ -19,7 +19,7 @@ const ROOT = path.join(__dirname, '..', '..');
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-composer-footer.css'), 'utf8');
 const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 const RULES = css.rulesOf(SHEET);
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 const LINES = '@container composer (max-width: 400px) or style(--fit-lines: 1)';
 
 /* The rules inside the sheet's blocks headed `head`, as rulesOf() reads a sheet, with where each block starts. */

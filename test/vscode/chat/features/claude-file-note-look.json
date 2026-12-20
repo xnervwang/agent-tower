@@ -1,0 +1,13 @@
+{
+  "id": "claude-file-note-look",
+  "what": "The note of a review in the diff tab on a Claude Code file's request card, as the Claude Code panel's new look writes its notes on its card: the read ink at 12/13 of the chat's text, 2px over and under it; Show or Hide Claude's version in the same size and a medium weight, 6px in to its words, in the control fill ringed by a hairline inside its edge rather than framed",
+  "steps": [
+    "claude-card-diff"
+  ],
+  "looks": [
+    "card-diff-04-not-applied"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

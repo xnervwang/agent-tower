@@ -1,6 +1,6 @@
 # Conversations panel
 
-The **Conversations** tab in VS Code's bottom panel has two views side by side. The **Conversations** view lists the conversations in your workspace. For each conversation, it shows questions from its [work plan](work-plan.md) and the plan rows it's working on. In **Answer**, you can answer a question or see where a conversation stands. To open the tab, run **Agent Tower: Show Conversations** or click the list icon in the **Work plan** view's title bar.
+The **Conversations** tab in VS Code's bottom panel has three views. The **Conversations** view lists the conversations in your workspace. For each conversation, it shows questions from its [work plan](work-plan.md) and the plan rows it's working on. In **Answer**, you can answer a question or see where a conversation stands. **Resources** lists the files, folders and worktrees the conversation in front registered. To open the tab, run **Agent Tower: Show Conversations** or click the list icon in the **Work plan** view's title bar.
 
 ![The Conversations view with a conversation's questions, and the Answer view showing one of them](../images/shots/panel.png)
 
@@ -22,7 +22,7 @@ With nothing to list, the view says `No conversation of this workspace is runnin
 
 ### What a row shows
 
-Each conversation has its agent's logo and the same [activity dot](conversations.md#read-a-row) you see in the **Conversations** sidebar. A red dot means a dialog or plan question is waiting for you. A green dot means a turn is running, and a green ring means only background work is running. A plan question asked while a turn is running keeps the turn's green dot.
+Each conversation has its agent's logo and the same [activity dot](conversations.md#read-a-row) you see in the **Conversations** sidebar. A [supervisor](supervisor.md) has its gold letter icon instead, with the same dot. A red dot means a dialog or plan question is waiting for you. A green dot means a turn is running, and a green ring means only background work is running. A plan question asked while a turn is running keeps the turn's green dot.
 
 After the title, you'll see `N questions`, `N open`, `N in a state this version does not know`, and the conversation's state, separated by ` · `. The question count appears only when the plan has a question for you.
 
@@ -144,6 +144,10 @@ Each part the conversation writes has a width limit: Chinese, Japanese and Korea
 
 If the conversation leaves the list, its last brief stays open with the message `This conversation is no longer in the list. This is how it stood when it last was.`
 
+## The Resources view
+
+**Resources** shows the registered items for the same conversation you see in **Work plan**. You can remove an item now or unregister it. See [Resources](resources.md#the-resources-view).
+
 ## Restricted Mode
 
 In an untrusted workspace, you can read questions in **Answer**, but you can't send answers. You'll see `Restricted Mode: this window does not send answers. Trust the workspace to send one.` The box and **Send** are disabled. Suggestions from a supervisor don't appear in the box.
@@ -154,7 +158,7 @@ Once you trust the workspace, you can use **Answer** without reloading the windo
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `agentTower.conversationsView` | `true` | Shows the **Conversations** and **Answer** views. Off hides both, and the status bar entry then [shows only while a conversation needs you](notifications.md#see-which-conversations-need-you) |
+| `agentTower.conversationsView` | `true` | Shows the **Conversations**, **Answer** and **Resources** views. Off hides all three, and the status bar entry then [shows only while a conversation needs you](notifications.md#see-which-conversations-need-you) |
 
 ## Limits
 

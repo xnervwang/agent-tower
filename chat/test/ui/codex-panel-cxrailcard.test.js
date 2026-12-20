@@ -49,7 +49,7 @@ function resolve(top, h, vars) {
   assert.match(js, /^[\d\s.+\-*/(),Mathmaxin]+$/, `the rail's top resolves to numbers: ${js}`);
   return Function(`return ${js};`)();
 }
-const CODEX_TOP = () => value(rule(CHROME, 'body[data-agent="Codex"] #rail'), 'top') || value(rule(CSS, '#rail'), 'top');
+const CODEX_TOP = () => value(rule(CHROME, 'body[data-look="codex"] #rail'), 'top') || value(rule(CSS, '#rail'), 'top');
 const RAIL_H = 166;
 
 test("a Codex page's rail ends 4px over an open request at the log's foot, and is placed as before without one", () => {
@@ -77,8 +77,8 @@ test("a Codex page's rail ends 4px over the bottom bar's top, out of the bar's f
   assert.equal(at + RAIL_H / 2, 760 - 420 - 4, "the rail ends 4px over the bar's top");
   assert.equal(value(rule(CSS, '#bottom'), 'z-index'), '20', 'the bar stands over the rail');
   assert.equal(value(rule(CSS, '#rail'), 'z-index'), '6', "on a Codex page, whose sheet leaves the rail's z-index as chat.css has it");
-  assert.ok(!/z-index/.test(rule(CHROME, 'body[data-agent="Codex"] #rail') || ''));
-  const other = value(rule(LOOK, 'body:not([data-agent="Codex"]) #rail'), 'top');
+  assert.ok(!/z-index/.test(rule(CHROME, 'body[data-look="codex"] #rail') || ''));
+  const other = value(rule(LOOK, 'body[data-look="panel"] #rail'), 'top');
   assert.equal(resolve(other, 760, { ...page, '--mid-top': 0 }) + RAIL_H / 2, 760 - 420 + 24 - 4,
     "a Claude Code or OpenCode page's rail, drawn over the bar (claude-menu-look.css), ends 4px short of the strip's foot");
 });
@@ -90,8 +90,8 @@ test("with no room for the rail over it, a Codex page's rail is hidden by the ru
   assert.ok(at('codex-chrome.css') >= 0 && at('claude-row-look.css') > at('codex-chrome.css'), 'the page loads claude-row-look.css, on every agent\'s page alike, after codex-chrome.css');
   assert.ok(!/rail-by/.test(CHROME_RULES), 'codex-chrome.css has no rule of its own for rail-by: no request or bar of a Codex page is narrowed for the rail');
   assert.equal(value(rule(CSS, 'body .permission:not(.settled),\nbody .question:not(.settled)'), 'width'), 'var(--ask-w)', 'an open request takes its width from --ask-w');
-  assert.ok(/--ask-w:/.test(rule(CHROME, 'body[data-agent="Codex"]') || ''), "--ask-w comes from the Codex page's body, rail-by or not");
-  const other = value(rule(LOOK, 'body:not([data-agent="Codex"]) #rail'), 'top');
+  assert.ok(/--ask-w:/.test(rule(CHROME, 'body[data-look="codex"]') || ''), "--ask-w comes from the Codex page's body, rail-by or not");
+  const other = value(rule(LOOK, 'body[data-look="panel"] #rail'), 'top');
   assert.ok(other && /var\(--rail-ask-top, 100%\)/.test(other), "a Claude Code or OpenCode page's rail reads --rail-ask-top too");
   assert.ok(!/rail-ask-top|rail-by/.test(CSS), 'chat.css, the three pages\' sheet, has neither: each page\'s own sheet places its rail');
 });

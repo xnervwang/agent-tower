@@ -8,25 +8,52 @@
  * Agent Tower (images/), a file for each theme, whether or not Claude Code's and Codex's official extensions are
  * installed.
  *
- * A chat tab's icon (tabIcons) is the figure of Agent Tower's own icon (images/icon.svg at the package's root): its
- * three blocks, read from that file, all three filled in the colour the file gives the agent's own block (TAB_BLOCKS):
- * the top block's orange for Claude Code, the bottom left one's green for Codex, the bottom right one's blue for
- * OpenCode. Each block is edged in a thin line of the theme's grey (TAB_LINE), so that its colour holds on a light tab
- * bar and on a dark one. A dot at the top right shows the conversation's state, the same dots for every agent (DOTS):
- * green while a turn runs, a green ring while only its background work runs, red while it waits for the user, none
- * once it has stopped. The blocks are cut away round the dot so the dot reads at tab size. A reply nobody has read is
- * not marked on the icon: the window puts an envelope after the tab's title (../src/title-marks.js). File names
- * carry a hash of the drawing: VS Code keeps an image it has loaded for as long as its URL stays the same, so a new
- * drawing, such as one from a changed icon.svg, is a new file.
+ * A chat tab's icon (tabIcons), which the session list's rows and its New bar's agent button and menu draw too, is a
+ * letter icon in the colour Agent Tower's own icon (images/icon.svg at the package's root) gives the agent's block,
+ * read from that file (TAB_BLOCKS): the top block's orange for Claude Code, the bottom left one's green for Codex, the
+ * bottom right one's blue for OpenCode; the agent's letter (LETTERS), C, X or O, is drawn as paths, not text, so that it
+ * looks the same whatever fonts a machine has. How it is drawn (TAB_LOOK) says, the same for every agent, whether the
+ * conversation is started, open in a tab or run in the background: the square filled with the agent's colour and the
+ * letter white; or not: a rounded frame with the letter in that colour. A chat tab is open, so its icon is always the
+ * filled one; the rows of conversations not started, the New bar and the icons of restored tabs not shown yet draw the
+ * frame. A dot at the top right says what it does, the same dots for every agent (DOTS): green while a turn or only its
+ * background work runs, red while it waits for the user, none otherwise. The square and the letter are the same with a
+ * dot or without: the dot is laid over them, nothing cut away round it, in the rounded top right corner of the square,
+ * whose edges go on past it on both sides, in a thin black ring of its own that parts it from the square in either
+ * theme; it may cover the tip of the letter's top right. A reply nobody has read is not marked on the icon: the window puts an envelope after the tab's title (../src/title-marks.js).
+ * A supervisor has an icon of its own for each state (STEWARD_STATES, TAB_STEWARD): the state's, with the letter gold
+ * in a black edge and a gold frame round the square, which its tab, its rows and the Supervisor panel draw. File names
+ * carry a hash of the drawing: VS Code keeps an image it has loaded
+ * for as long as its URL stays the same, so a new drawing, such as one from a changed icon.svg, is a new file.
  */
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
 const THEMES = Object.freeze(['light', 'dark']);
-/* A string is a filled dot; { ring } a ring of that colour, for the background state. */
+/* The colours of the conversations' states where a dot shows them, as the Supervisor panel's dots do: a string is a
+   filled dot; { ring } a ring of that colour, for the background state. A letter icon draws the two filled ones. */
 const DOTS = { working: '#22c55e', waiting: '#ef4444', background: { ring: '#22c55e' } };
+/* A started conversation's states, a chat tab's (chat/src/host/plan-asks.js dotOf); those of one not started, which
+   the session list's rows draw (closedWorking only should a row not started say a turn runs); and both. */
 const TAB_STATES = ['stopped', 'working', 'waiting', 'background'];
+const CLOSED_STATES = ['closed', 'closedWorking', 'closedWaiting'];
+const ICON_STATES = [...TAB_STATES, ...CLOSED_STATES];
+/* A supervisor's icon of a state is named after it: 'steward' and the state's name with a capital, stewardWorking for
+   working. Each is drawn as its state's is, in the supervisor's colours (TAB_STEWARD). */
+const stewardOf = (state) => `steward${String(state).charAt(0).toUpperCase()}${String(state).slice(1)}`;
+const STEWARD_STATES = Object.freeze(ICON_STATES.map(stewardOf));
+/* How each state is drawn: `solid`, the square filled and the letter white, or else a frame and the letter in the
+   agent's colour; `dot`, the DOTS colour of its dot, or none. */
+const TAB_LOOK = Object.freeze({
+  stopped: Object.freeze({ solid: true, dot: '' }),
+  working: Object.freeze({ solid: true, dot: 'working' }),
+  background: Object.freeze({ solid: true, dot: 'working' }),
+  waiting: Object.freeze({ solid: true, dot: 'waiting' }),
+  closed: Object.freeze({ solid: false, dot: '' }),
+  closedWorking: Object.freeze({ solid: false, dot: 'working' }),
+  closedWaiting: Object.freeze({ solid: false, dot: 'waiting' }),
+});
 /* The files beside an agent's conversations, by theme, under images/: its official logo; Codex's in a dark theme is its
    logo in white, as Codex's own dark logo is. */
 const LOGO_FILES = Object.freeze({
@@ -35,17 +62,35 @@ const LOGO_FILES = Object.freeze({
   opencode: Object.freeze({ light: 'logos/opencode-light.svg', dark: 'logos/opencode-dark.svg' }),
 });
 const BOX = 24;
-/* The block of Agent Tower's icon whose colour fills an agent's tab icon, and the width of the ring its background work
-   draws, in the 24-unit box. */
+/* The block of Agent Tower's icon whose colour an agent's tab icon takes, and the agent's letter (LETTERS). */
 const TAB_BLOCKS = Object.freeze({
-  claude: Object.freeze({ block: 'top', ring: 2.2 }),
-  codex: Object.freeze({ block: 'left', ring: 2 }),
-  opencode: Object.freeze({ block: 'right', ring: 2 }),
+  claude: Object.freeze({ block: 'top', letter: 'C' }),
+  codex: Object.freeze({ block: 'left', letter: 'X' }),
+  opencode: Object.freeze({ block: 'right', letter: 'O' }),
 });
-/* The edge of each block on a tab icon: its colour by theme, and its width in the 24-unit box, 0.75px at 16px. */
-const TAB_LINE = Object.freeze({ light: '#3C424B', dark: '#C5C9CF', width: 1.125 });
-/* The dot in the icon's top right corner: its centre, its radius and the gap cut round it, in the 24-unit box. */
-const TAB_DOT = Object.freeze({ cx: 20.5, cy: 3.5, r: 3.5, gap: 1 });
+/* The letters, as path data in the 24-unit box, stroked TAB_LETTER.width wide, 2.3px at 16px: an extra bold capital
+   about 12.5 units tall and 11 wide, 8px by 7px at 16px, in the middle of the square. */
+const LETTERS = Object.freeze({
+  C: 'M14.8 9 A4 4.5 0 1 0 14.8 16',
+  X: 'M8.3 8 L15.7 17 M15.7 8 L8.3 17',
+  O: 'M12 8 A3.9 4.5 0 1 0 12 17 A3.9 4.5 0 1 0 12 8 Z',
+});
+/* The rounded square of a tab icon, and the white of a filled square's letter and the letter's stroke width, in the
+   24-unit box. A frame is drawn inside the same square, its line TAB_FRAME.width wide, 1.5px at 16px; Codex's green is
+   pale on a light tab bar, so there its frame is TAB_FRAME.light.codex wide, 2px at 16px. */
+const TAB_SQUARE = Object.freeze({ x: 1, y: 1, size: 22, r: 5 });
+const TAB_LETTER = Object.freeze({ colour: '#FFFFFF', width: 3.4 });
+const TAB_FRAME = Object.freeze({ width: 2.2, light: Object.freeze({ codex: 2.8 }), dark: Object.freeze({}) });
+/* The dot on the square's top right corner: its centre and the middle of its black ring, `r` from the centre and `edge`
+   wide, in the 24-unit box: its colour 4.5px across at 16px in a ring 0.7px wide, reaching 4.4 from its centre, which
+   keeps it within the square's rounded corner (5 round (18, 6)) but for a tenth of a unit. */
+const TAB_DOT = Object.freeze({ cx: 18.5, cy: 5.5, r: 3.9, edge: 1, edgeColour: '#000000' });
+/* A supervisor's colours, in the 24-unit box. Its letter is stroked TAB_LETTER.width wide in `gold` over the same path
+   `edge` wide in `edgeColour`, so that a black edge 0.75 wide, half a pixel at 16px, shows on each side of the gold
+   and parts it from the square's colour or the theme's. Its frame (`ring`) is a line 1.8 wide, 1.2px at 16px, along
+   the box's edge, drawn over the square's outer 0.8 units: the square left inside it is 20.4 units, 13.6px at 16px, and
+   the letter keeps its size. The dot lies over the frame's corner as it does over the square's. */
+const TAB_STEWARD = Object.freeze({ gold: '#FFC83D', edge: 4.9, edgeColour: '#000000', ring: Object.freeze({ x: 0.9, size: 22.2, r: 5.4, width: 1.8 }) });
 
 /* Agent Tower's icon, for the chat pages' folder `extensionPath`, which is chat/ in the package. */
 const towerIconFile = (extensionPath) => path.join(extensionPath, '..', 'images', 'icon.svg');
@@ -106,34 +151,40 @@ function towerBlocks(extensionPath) {
   try { return blocksOf(fs.readFileSync(towerIconFile(extensionPath), 'utf8')); } catch (_) { return null; }
 }
 
-/* A tab icon: the three `blocks`, all filled with `fill`, edged in `line`; with `dot` (DOTS) at the top right and the
-   blocks cut away round it, a ring's line `ring` wide; no dot for none. */
-function tabDrawing(blocks, fill, line, dot, ring) {
-  const figure = ['top', 'left', 'right'].map((k) => `<path d="${blocks[k].d}" fill="${fill}" stroke="${line}" stroke-width="${TAB_LINE.width}" stroke-linejoin="miter"/>`).join('');
+/* A letter icon in `fill`, a frame's line `frame` wide: with `solid`, the filled square with `letter` (LETTERS) on it in
+   white, and otherwise a frame with the letter in `fill`; with a `dot` colour, the dot in its black ring on the
+   square's top right corner, over the square and the letter. A `steward`'s has the gold frame round the square and the
+   letter gold in its black edge (TAB_STEWARD). */
+function tabDrawing(fill, letter, solid, frame = TAB_FRAME.width, dot = '', steward = false) {
+  const { x, y, size, r: corner } = TAB_SQUARE;
+  const square = solid ? `<rect x="${x}" y="${y}" width="${size}" height="${size}" rx="${corner}" fill="${fill}"/>`
+    : `<rect x="${x + frame / 2}" y="${y + frame / 2}" width="${size - frame}" height="${size - frame}" rx="${corner - frame / 2}" fill="none" stroke="${fill}" stroke-width="${frame}"/>`;
+  const stroke = (colour, width) => `<path d="${LETTERS[letter]}" fill="none" stroke="${colour}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const { gold, ring } = TAB_STEWARD;
+  const figure = !steward ? square + stroke(solid ? TAB_LETTER.colour : fill, TAB_LETTER.width)
+    : square + `<rect x="${ring.x}" y="${ring.x}" width="${ring.size}" height="${ring.size}" rx="${ring.r}" fill="none" stroke="${gold}" stroke-width="${ring.width}"/>`
+      + stroke(TAB_STEWARD.edgeColour, TAB_STEWARD.edge) + stroke(gold, TAB_LETTER.width);
   const open = `<svg xmlns="http://www.w3.org/2000/svg" width="${BOX}" height="${BOX}" viewBox="0 0 ${BOX} ${BOX}">`;
   if (!dot) return `${open}${figure}</svg>`;
-  const { cx, cy, r, gap } = TAB_DOT;
-  const mark = typeof dot === 'string' ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${dot}"/>`
-    : `<circle cx="${cx}" cy="${cy}" r="${r - ring / 2}" fill="none" stroke="${dot.ring}" stroke-width="${ring}"/>`;
-  return `${open}<defs><mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="${BOX}" height="${BOX}">`
-    + `<rect width="${BOX}" height="${BOX}" fill="white"/><circle cx="${cx}" cy="${cy}" r="${r + gap}" fill="black"/></mask></defs>`
-    + `<g mask="url(#cut)">${figure}</g>${mark}</svg>`;
+  const { cx, cy, r, edge, edgeColour } = TAB_DOT;
+  return `${open}${figure}<circle cx="${cx}" cy="${cy}" r="${r}" fill="${dot}" stroke="${edgeColour}" stroke-width="${edge}"/></svg>`;
 }
+
 
 const prefixOf = (engine) => (!engine || engine === 'opencode' ? '' : `${engine}-`);
 
-/* { light, dark } paths of the packed files of `engine`'s logo (LOGO_FILES), or null for an engine with none or a file
-   that is not there. */
+/* { light, dark } paths of the packed files of `engine`'s logo (LOGO_FILES), or null for an engine with none, for '', or
+   for a file that is not there; OpenCode's, the chat pages' own source's, when no engine is given. */
 function logoFiles(extensionPath, engine = 'opencode') {
-  const names = LOGO_FILES[engine || 'opencode'];
+  const names = LOGO_FILES[engine];
   if (!names) return null;
   const files = Object.fromEntries(THEMES.map((theme) => [theme, path.join(extensionPath, 'images', ...names[theme].split('/'))]));
   return Object.values(files).every((f) => { try { return fs.statSync(f).isFile(); } catch (_) { return false; } }) ? files : null;
 }
 
-/* What the tab icons of `engine`'s conversations draw: { [state]: { light, dark } } of SVG text, or null for an engine
-   with no block or when Agent Tower's icon cannot be read: the three blocks in the agent's colour, with no dot once
-   stopped and with the state's dot otherwise. */
+/* What the tab icons of `engine`'s conversations draw: { [state]: { light, dark } } of SVG text (ICON_STATES, then
+   STEWARD_STATES), or null for an engine with no block or when Agent Tower's icon cannot be read: the agent's letter
+   icon in its block's colour, drawn as the state's TAB_LOOK says, and a supervisor's of each state. */
 function tabDrawings(extensionPath, engine = 'opencode') {
   const kind = TAB_BLOCKS[engine];
   if (!kind) return null;
@@ -141,14 +192,20 @@ function tabDrawings(extensionPath, engine = 'opencode') {
   if (!blocks) return null;
   const fill = blocks[kind.block].fill;
   const out = {};
-  for (const state of TAB_STATES) {
-    out[state] = {};
-    for (const theme of THEMES) out[state][theme] = tabDrawing(blocks, fill, TAB_LINE[theme], DOTS[state], kind.ring);
+  for (const steward of [false, true]) {
+    for (const state of ICON_STATES) {
+      const name = steward ? stewardOf(state) : state;
+      out[name] = {};
+      for (const theme of THEMES) {
+        const look = TAB_LOOK[state];
+        out[name][theme] = tabDrawing(fill, kind.letter, look.solid, TAB_FRAME[theme][engine] || TAB_FRAME.width, look.dot ? DOTS[look.dot] : '', steward);
+      }
+    }
   }
   return out;
 }
 
-/* The tab icons' { light, dark } file paths for stopped, working, waiting and background; null when Agent Tower's icon
+/* The tab icons' { light, dark } file paths for each of ICON_STATES and STEWARD_STATES; null when Agent Tower's icon
    cannot be read or the icons cannot be written. */
 function tabIcons(extensionPath, storageDir, engine = 'opencode') {
   const drawn = tabDrawings(extensionPath, engine);
@@ -185,4 +242,5 @@ function tabIconSets({ extensionPath, storageDir, uri }) {
   };
 }
 
-module.exports = { logoFiles, tabIcons, tabDrawings, tabIconSets, towerBlocks, blocksOf, THEMES, DOTS, TAB_STATES, TAB_BLOCKS, TAB_LINE, TAB_DOT };
+module.exports = { logoFiles, tabIcons, tabDrawings, tabIconSets, towerBlocks, blocksOf, stewardOf, THEMES, DOTS, TAB_STATES, CLOSED_STATES, ICON_STATES,
+  STEWARD_STATES, TAB_LOOK, TAB_BLOCKS, LETTERS, TAB_SQUARE, TAB_LETTER, TAB_FRAME, TAB_DOT, TAB_STEWARD };

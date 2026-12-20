@@ -23,7 +23,8 @@ const CH = require('../../media/codex-chrome.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
-const CSS = read('media', 'codex-chrome.css');
+/* codex-chrome.css and the model popup's sheet after it, as a conversation's page loads them. */
+const CSS = read('media', 'codex-chrome.css') + read('media', 'codex-model-popup.css');
 const rule = (css, sel) => { const i = css.indexOf(`${sel} {`); assert.ok(i >= 0, `no rule ${sel}`); return css.slice(i, css.indexOf('}', i)); };
 
 const MODELS = [
@@ -290,7 +291,7 @@ test('the words drawn on both pages: a pick of Ultra or Persistent starts them, 
   assert.match(home, /closePop\(false\);\n\s+homeUsage\.clear\(\);/);
   const r = rule(CSS, '.cx-mp-top[data-usage="true"] .cx-mp-model');
   for (const re of [/position: absolute;/, /inset-inline: 0;/, /grid-area: auto;/, /align-self: end;/, /text-align: center;/]) assert.match(r, re);
-  assert.ok(CSS.indexOf('.cx-mp-top[data-usage="true"] .cx-mp-model {') < CSS.indexOf('/* ---- Model popup: end ---- */'), 'in the part the home page embeds');
+  assert.ok(read('media', 'codex-model-popup.css').includes('.cx-mp-top[data-usage="true"] .cx-mp-model {'), 'in the model popup\'s sheet, which the home page embeds');
   assert.doesNotMatch(r, /transition|animation/, 'no motion, as on Codex\'s');
   assert.match(rule(CSS, '.cx-mp-top[data-explicit="true"] .cx-mp-effort'), /margin-left: 0;/, 'the effort\'s name over the whole head, so that the button narrows round it to Codex\'s 50px');
 });

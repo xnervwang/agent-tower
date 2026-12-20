@@ -62,7 +62,7 @@ test('the page draws Codex\'s queue at the end of the log as your message\'s box
   for (const action of ['steer', 'delete', 'resume']) assert.ok(PAGE.includes(`action: '${action}'`), action);
   assert.match(PAGE, /action: composerSet\.followUp === 'steer' \? 'turnOn' : 'turnOff'/);
   const paint = /function paintAgentQueue\(q\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
-  assert.match(paint, /const row = el\('div', 'msg user queued-msg'\);/, 'your message\'s box, as the Claude Code panel draws a queued one');
+  assert.match(paint, /const row = relayed \|\| el\('div', 'msg user queued-msg'\);/, 'your message\'s box, as the Claude Code panel draws a queued one');
   assert.match(paint, /time\.textContent = it\.at \? stamp\(it\.at\) : '';/, 'with its time');
   assert.match(paint, /row\.append\(box, el\('span', 'queued-state', W\.label\), acts\);/, 'and Queued at its top right');
   assert.match(paint, /act\('edit', 'edit', W\.edit, \(\) => api\.postMessage\(\{ type: 'queueAction', action: 'edit', id: it\.id \}\)\)/,
@@ -155,7 +155,7 @@ test('a queued Codex message has Delete, Edit message and Steer among the box\'s
   assert.ok(!PAGE.includes('queueButton('), 'no row of chips of its own');
   assert.ok(!PAGE.includes('queue-menu-edit'), 'Edit message is the box\'s own button, not a row of the … as well');
   assert.match(PAGE, /mode\.querySelector\('\.menu-name'\)\.textContent = steering \? T\.QUEUE_WORDS\.turnOn \|\| 'Turn on queueing' : T\.QUEUE_WORDS\.turnOff;/);
-  assert.match(PAGE, /if \(AGENT === 'Codex' && caps\.queue\) sendBtn\.setAttribute\('aria-label', busy && typed \? \(composerSet\.followUp === 'steer' \? 'Steer' : 'Queue'\) : 'Send'\);/, 'its name, not its hover');
+  assert.match(PAGE, /if \(LOOK === 'codex' && caps\.queue\) sendBtn\.setAttribute\('aria-label', busy && typed \? \(composerSet\.followUp === 'steer' \? 'Steer' : 'Queue'\) : 'Send'\);/, 'its name, not its hover');
   assert.match(PAGE, /followUp: m\.followUp === 'steer' \? 'steer' : 'queue' \};/);
   assert.match(CSS, /\.queued-act \{[^}]*width: 24px;[^}]*height: 24px;/);
   assert.ok(!CSS.includes('.chip-queue'));

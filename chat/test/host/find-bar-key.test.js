@@ -23,11 +23,11 @@ const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 const page = (id, engine, inSidebar = false) => ({ panel: { inSidebar }, conversation: engine === undefined ? { id } : { id, engine } });
 
 test('the tab in front has the find bar for a Claude Code, an OpenCode, a Codex or an Antigravity conversation', () => {
-  assert.deepEqual(ENGINES, ['claude', 'opencode', 'codex', 'antigravity']);
+  assert.deepEqual([...ENGINES].sort(), ['antigravity', 'claude', 'codex', 'opencode']);
   const chats = new Set([page('cc-1', 'claude'), page('oc-1', 'opencode'), page('oc-2'), page('cx-1', 'codex')]);
   assert.equal(findBarTab('cc-1', chats), true, 'Claude Code');
   assert.equal(findBarTab('oc-1', chats), true, 'OpenCode');
-  assert.equal(findBarTab('oc-2', chats), true, 'a conversation that names no engine is OpenCode\'s');
+  assert.equal(findBarTab('oc-2', chats), false, 'a conversation that names no engine has none');
   assert.equal(findBarTab('cx-1', chats), true, 'Codex, whose page has the same bar');
   assert.equal(findBarTab('xx-1', new Set([page('xx-1', 'other')])), false, 'an engine whose page has no bar');
 });

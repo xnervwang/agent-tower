@@ -26,6 +26,7 @@
  * No editor API here.
  */
 const { engineOfModel } = require('../../../src/engines/index');
+const engineRegistry = require('../../../src/engines/registry');
 const { withoutMarks } = require('../../../src/title-marks');
 const brand = require('../brand');
 
@@ -95,12 +96,11 @@ const listing = (models, agent = 'OpenCode', engine = 'opencode') => {
   }
   return shown.length ? `it can switch to: ${shown.join(', ')}${models.length > shown.length ? `, and ${models.length - shown.length} more` : ''}` : `${agent} lists no models yet`;
 };
-const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' });
 /* Why a conversation of `engine` cannot take `model`, `list` being the models it can switch to. A Codex
    conversation's reason has its own wording. */
 const notOffered = (engine, model, list) => {
   if (engine === 'codex') return `Codex has no model ${model} for this conversation; it can switch to ${list.slice(0, MAX_LISTED).map((m) => asNamed(engine, fullId(m))).join(', ')}`;
-  const agent = AGENT_NAMES[engine] || 'OpenCode';
+  const agent = engineRegistry.labelOf(engine) || 'This agent';
   return `${agent} does not offer ${model}; ${listing(list, agent, engine)}`;
 };
 
@@ -109,7 +109,8 @@ const notOffered = (engine, model, list) => {
  *   manager            src/host/session-manager.js: get(id) gives { conversation, title, state } for one open here
  *   models()           Promise of the models the picker shows (ModelInfo[]), of every agent
  *   engineOf(id)       optional: 'opencode', 'claude', 'codex' or 'antigravity', the conversation's agent, whose models alone it can
- *                      take; without it, OpenCode
+ *                      take; without it, the default engine's (src/engines/registry.js isDefault). A conversation
+ *                      it gives no engine for is refused
  *   files              src/host/model-file.js
  *   keep(id, { model, effort })  Promise<boolean>: the backend's keepSupervisorChoice
  *   title(id)          optional: the conversation's title for the notice
@@ -155,13 +156,23 @@ function createSetModel(deps) {
     const a = args && typeof args === 'object' ? args : {};
     const model = typeof a.model === 'string' ? a.model : '';
     const effort = typeof a.effort === 'string' ? a.effort : '';
-    /* The supervisor's title without the marks a list puts on it (the crown), as Codex's own extension names it. */
+    /* The supervisor's title without any mark in it, such as the crown an earlier build put after it, as Codex's own
+       extension names it. */
     const by = { key: text(a.by && a.by.key), title: text(withoutMarks(String((a.by && a.by.title) || '')).trim()) };
     const none = { model: '', effort: '', label: '' };
-    const engine = (() => { try { return (deps.engineOf && deps.engineOf(sessionId)) || 'opencode'; } catch (_) { return 'opencode'; } })();
-    const agent = AGENT_NAMES[engine] || 'OpenCode';
+    const engine = typeof deps.engineOf !== 'function' ? engineRegistry.defaultEngine().id
+      : (() => { try { return String(deps.engineOf(sessionId) || ''); } catch (_) { return ''; } })();
+    const agent = engineRegistry.labelOf(engine);
     const answer = answerFor(engine);
-    if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId)) return answer('refused', `that is not ${agent === 'OpenCode' ? 'an' : 'a'} ${agent} conversation id`, none, none);
+    if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId)) {
+      return answer('refused', agent ? `that is not ${/^[AEIOU]/.test(agent) ? 'an' : 'a'} ${agent} conversation id` : 'that is not a conversation id', none, none);
+    }
+    /* A conversation whose agent this window does not know: no model list to check the change against, and no engine
+       to make it. */
+    if (!agent) {
+      log(`a model change for ${sessionId}: no engine here knows the conversation`);
+      return answer('refused', 'no agent here knows this conversation', none, none);
+    }
     if (!model && !effort) return answer('refused', 'name a model, an effort or both', none, none);
     if (engine === 'codex' && typeof deps.planOn === 'function' && deps.planOn() === false) {
       return answer('refused', `${brand.displayName} keeps no model file here, as the work plan is off`, none, none);
@@ -174,7 +185,7 @@ function createSetModel(deps) {
     }
     let list = [];
     try { list = await deps.models(); } catch (e) { return answer('failed', `listing the models failed: ${(e && e.message) || e}`, none, none); }
-    list = Array.isArray(list) ? list.filter((m) => m && m.id && (engineOfModel(m) || 'opencode') === engine) : [];
+    list = Array.isArray(list) ? list.filter((m) => m && m.id && engineOfModel(m) === engine) : [];
     const picked = model ? list.find((m) => fullId(m) === model || m.id === model || m.invokeId === model) : null;
     if (model && !picked) return answer('refused', notOffered(engine, model, list), none, none);
     const change = (from) => ({ by: by.key, byTitle: by.title, at: now(), from: { model: text(from.model), effort: text(from.effort) } });

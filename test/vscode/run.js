@@ -62,7 +62,7 @@ function cleanEnv(root, extra = {}) {
   const env = { ...process.env };
   for (const k of Object.keys(env)) if (/^(VSCODE_|ELECTRON_|AGENT_WORK_PLAN_)/.test(k) || k === 'LD_LIBRARY_PATH' || k === 'CLAUDE_CONFIG_DIR') delete env[k];
   const home = path.join(root, 'home');
-  Object.assign(env, { HOME: home, CODEX_HOME: path.join(home, '.codex'), AGENT_TOWER_UI_PLANS: path.join(root, 'plans'), AGENT_TOWER_CHAT_TEST_CONTROL: '1', AGENT_TOWER_CHAT_TEST_UNWOKEN_GRACE_MS: '0' }, extra);
+  Object.assign(env, { HOME: home, CODEX_HOME: path.join(home, '.codex'), AGENT_TOWER_UI_PLANS: path.join(root, 'plans'), AGENT_TOWER_CHAT_TEST_CONTROL: '1', AGENT_TOWER_CHAT_TEST_UNWOKEN_GRACE_MS: '0', AGENT_TOWER_CHAT_TEST_NOTICE_BATCH_MS: '0' }, extra);
   if (process.platform === 'win32') Object.assign(env, { USERPROFILE: home, APPDATA: path.join(home, 'AppData', 'Roaming'), LOCALAPPDATA: path.join(home, 'AppData', 'Local') });
   if (process.platform === 'linux') Object.assign(env, { XDG_CONFIG_HOME: path.join(home, '.config'), XDG_CACHE_HOME: path.join(home, '.cache'), XDG_DATA_HOME: path.join(home, '.local', 'share') });
   return env;

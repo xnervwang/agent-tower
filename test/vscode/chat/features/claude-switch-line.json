@@ -1,0 +1,20 @@
+{
+  "id": "claude-switch-line",
+  "what": "The line across a Claude Code page's log where the model switched between turns, as the Claude Code panel's new look draws it: 'Switched to Sonnet 5.5' between two wavy lines 7px high, the 14px wave repeated whole and centred on the words, 10px from them; the words in the panel's quiet ink (a high contrast theme's description colour), not the text colour, at 12/13 of the chat's size on lines 1.5 high, on one line; the waves in the quiet ink at half its alpha (a high contrast theme's contrast border); the line 8px over and under its words, 31px over the box of the message after it and 4px over another such line right under it; the arrow pointer over it, no fill under the pointer, no tooltip and no role; the date line where the day changes keeps its straight lines; in Default Dark Modern, Default Light Modern and both high contrast themes",
+  "steps": [
+    "claude-switch-line"
+  ],
+  "looks": [
+    "claude-switch-line-01-dark",
+    "claude-switch-line-02-light",
+    "claude-switch-line-03-high-contrast",
+    "claude-switch-line-04-high-contrast-light"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

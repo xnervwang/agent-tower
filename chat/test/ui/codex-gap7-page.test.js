@@ -25,9 +25,11 @@ const COMPOSER = require('../../media/codex-composer.js');
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const OWN = read('media', 'codex-chrome.js');
-const CSS = read('media', 'codex-chrome.css');
+/* codex-chrome.css and the model popup's sheet after it, as a conversation's page loads them. */
+const CSS = read('media', 'codex-chrome.css') + read('media', 'codex-model-popup.css');
 const COMPOSER_JS = read('media', 'codex-composer.js');
-const COMPOSER_CSS = read('media', 'codex-composer.css');
+/* The Share feedback dialog's sheet and codex-composer.css after it, as a conversation's page loads them. */
+const COMPOSER_CSS = read('media', 'codex-feedback-dialog.css') + read('media', 'codex-composer.css');
 const rule = (css, sel) => { const i = css.indexOf(`${sel} {`); assert.ok(i >= 0, `no rule ${sel}`); return css.slice(i, css.indexOf('}', i)); };
 
 test('a sub-agent\'s header: its dot and name while listed, its own title, dot and nickname once its last turn stopped or failed', () => {
@@ -71,9 +73,9 @@ test('a read-only sub-agent\'s page has no message box, no line saying why, and 
   assert.match(OWN, /if \(m\.type === 'draftMessage'\) \{ api\.postMessage\(\{ type: 'messageDrafted', id: m\.id, ok: false, noBox: true \}\); return; \}/);
   assert.match(OWN, /if \(m\.type === 'prefill'\) \{ api\.postMessage\(\{ type: 'prefilled', id: m\.id, ok: false, noBox: true \}\); return; \}/);
   for (const sel of ['#heldBar', '#composer', '.cx-where', '.cx-upgrade-wrap', '#queued', '#implementAsk']) {
-    assert.ok(CSS.includes(`body[data-agent="Codex"].cx-child-ro ${sel}`), `hides ${sel}`);
+    assert.ok(CSS.includes(`body[data-look="codex"].cx-child-ro ${sel}`), `hides ${sel}`);
   }
-  assert.match(CSS, /body\[data-agent="Codex"\]\.cx-child-ro #implementAsk \{\n\s+display: none !important;/);
+  assert.match(CSS, /body\[data-look="codex"\]\.cx-child-ro #implementAsk \{\n\s+display: none !important;/);
 });
 
 test('a conversation\'s Share feedback dialog has Codex\'s words, as on the home page, and no Save locally', () => {
@@ -114,11 +116,11 @@ test('Ultra is Codex\'s highlighted effort and Persistent\'s band takes Codex\'s
   assert.match(home, /const track = node\('div', `home-effort-track\$\{max \? ' max' : ''\}`\);/);
   /* Codex's colours from the theme's chart purple, a conversation's page's for Persistent's button and the speed
      control's tones; its efforts are the panel's row (codex-shared-menus.test.js), with no Ultra or orbit of their own. */
-  const vars = rule(CSS, 'body[data-agent="Codex"]');
+  const vars = rule(CSS, 'body[data-look="codex"]');
   assert.match(vars, /--cx-persistent: color-mix\(in srgb, var\(--cx-chart-purple\) 52%, black\);/);
   assert.match(vars, /--cx-persistent-text: color-mix\(in srgb, var\(--cx-chart-purple\) 50%, white\);/);
   assert.doesNotMatch(vars, /--cx-max-fill|--cx-orbit-fill|--cx-effort-tint/, 'none left of the slider a conversation\'s page no longer has');
-  assert.match(CSS, /body\.vscode-light\[data-agent="Codex"\], body\.vscode-high-contrast-light\[data-agent="Codex"\] \{\n\s+--cx-persistent-text: var\(--cx-persistent\);/, 'the solid purple for its words on a light theme');
+  assert.match(CSS, /body\.vscode-light\[data-look="codex"\], body\.vscode-high-contrast-light\[data-look="codex"\] \{\n\s+--cx-persistent-text: var\(--cx-persistent\);/, 'the solid purple for its words on a light theme');
   assert.match(rule(CSS, '.cx-effort-persistent.current'), /color: var\(--cx-persistent\);/);
   const html = require('../../src/host/chat-sidebar').emptyPage('n0nce', { csp: 'x', head: '', tail: '' });
   assert.match(html, /--home-purple-deep: color-mix\(in srgb, var\(--home-chart-purple\) 36%, black\);/);

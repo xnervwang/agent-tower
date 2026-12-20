@@ -16,36 +16,36 @@
                     dark theme at .74 to .78 with a chroma of at most .16, two thirds over the faint light that lifts a
                     middling dark page (--cc-lift, media/claude-look.css); at most .47 light in a light theme and a high
                     contrast light one. */
-body[data-agent="Codex"] .tool.cc-shell,
-body[data-agent="Codex"] .permission,
-body:not([data-agent="Codex"]) {
+body[data-look="codex"] .tool.cc-shell,
+body[data-look="codex"] .permission,
+body[data-look="panel"] {
   --cc-error: oklch(from var(--vscode-errorForeground) max(l, .5 * round(up, .07 - c, 1)) max(c, .17 * round(up, .07 - c, 1)) calc(h + (25 - h) * round(up, .07 - c, 1)));
   --cc-error-text: oklch(from var(--cc-error) clamp(.76, l, .82) max(c, .12) h / 1);
 }
-body.vscode-dark[data-agent="Codex"] .tool.cc-shell,
-body.vscode-dark[data-agent="Codex"] .permission,
-body.vscode-dark:not([data-agent="Codex"]) {
+body.vscode-dark[data-look="codex"] .tool.cc-shell,
+body.vscode-dark[data-look="codex"] .permission,
+body.vscode-dark[data-look="panel"] {
   --cc-error: oklch(from var(--vscode-errorForeground) l max(c, .17) max(h - max(0, h - 20) * clamp(round(up, .07 - c, 1), 61 - h, 1), 17 * round(up, .07 - c, 1)) / 1);
   --cc-error-text: rgb(from color-mix(in srgb, oklch(from var(--cc-error) clamp(.74, l, .78) min(c, .16) h / 1) 67%, var(--cc-lift)) r g b / 1);
 }
-body.vscode-light[data-agent="Codex"] .tool.cc-shell,
-body.vscode-high-contrast-light[data-agent="Codex"] .tool.cc-shell,
-body.vscode-light[data-agent="Codex"] .permission,
-body.vscode-high-contrast-light[data-agent="Codex"] .permission,
-body.vscode-light:not([data-agent="Codex"]),
-body.vscode-high-contrast-light:not([data-agent="Codex"]) {
+body.vscode-light[data-look="codex"] .tool.cc-shell,
+body.vscode-high-contrast-light[data-look="codex"] .tool.cc-shell,
+body.vscode-light[data-look="codex"] .permission,
+body.vscode-high-contrast-light[data-look="codex"] .permission,
+body.vscode-light[data-look="panel"],
+body.vscode-high-contrast-light[data-look="panel"] {
   --cc-error-text: oklab(from var(--cc-error) min(l, .47) a b / 1);
 }
-body.vscode-high-contrast:not(.vscode-high-contrast-light)[data-agent="Codex"] .tool.cc-shell,
-body.vscode-high-contrast:not(.vscode-high-contrast-light)[data-agent="Codex"] .permission,
-body.vscode-high-contrast:not(.vscode-high-contrast-light):not([data-agent="Codex"]) {
+body.vscode-high-contrast:not(.vscode-high-contrast-light)[data-look="codex"] .tool.cc-shell,
+body.vscode-high-contrast:not(.vscode-high-contrast-light)[data-look="codex"] .permission,
+body.vscode-high-contrast:not(.vscode-high-contrast-light)[data-look="panel"] {
   --cc-error: oklch(from var(--vscode-errorForeground) calc(l + .01) max(c, .17) max(h - max(0, h - 20) * clamp(round(up, .07 - c, 1), 61 - h, 1), 17 * round(up, .07 - c, 1)) / 1);
 }
 
 /* ---------- a getDiagnostics call's problems ---------- */
 
 /* An error's severity in the error ink, as the panel draws it; a warning, a note and a hint keep chat.css's colours. */
-body:not([data-agent="Codex"]) .tool-out .sev-error {
+body[data-look="panel"] .tool-out .sev-error {
   color: var(--cc-error-text);
 }
 
@@ -54,15 +54,15 @@ body:not([data-agent="Codex"]) .tool-out .sev-error {
 /* Its first words ("API Error") in the panel's error colour at a weight of 500, as the panel's new look sets them in a
    failed reply; and Copy's icon 16px across, the panel's own Copy (ThirdPartyNotices.txt) in lines of 1.25, as the panel
    draws its copy icon there. */
-body:not([data-agent="Codex"]) .turn-error .error-head {
+body[data-look="panel"] .turn-error .error-head {
   color: var(--cc-error);
   font-weight: 500;
 }
-body:not([data-agent="Codex"]) .turn-error .error-copy > .codicon-copy {
+body[data-look="panel"] .turn-error .error-copy > .codicon-copy {
   width: 16px;
   height: 16px;
 }
-body:not([data-agent="Codex"]) .turn-error .error-copy > .codicon-copy::before {
+body[data-look="panel"] .turn-error .error-copy > .codicon-copy::before {
   content: '';
   display: block;
   width: 16px;
@@ -73,7 +73,7 @@ body:not([data-agent="Codex"]) .turn-error .error-copy > .codicon-copy::before {
 }
 /* Its time stays at the start of its first line in any width, the words going on after it and wrapping back under it,
    as the panel draws a failed reply; in a narrow log the other rows' times take a line of their own (chat.css). */
-body:not([data-agent="Codex"]) .notice.level-error.turn-error.tl > .meta {
+body[data-look="panel"] .notice.level-error.turn-error.tl > .meta {
   float: left;
   margin-right: 6px;
 }

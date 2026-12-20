@@ -56,7 +56,7 @@ test('numberInCard: a number answers only with the focus on the card or inside i
 });
 
 test("on a Codex page the keydown that answers with a number gives it up unless the focus is in the request's card; other pages keep their own rule", () => {
-  const guard = "if (AGENT === 'Codex' && /^[1-9]$/.test(e.key) && (!P.numberInCard(document.activeElement, (openPermission() || dockedAsk() || {}).el) || (!openPermission() && !!dockedAsk() && cxCovered(dockedAsk().el)))) return;";
+  const guard = "if (LOOK === 'codex' && /^[1-9]$/.test(e.key) && (!P.numberInCard(document.activeElement, (openPermission() || dockedAsk() || {}).el) || (!openPermission() && !!dockedAsk() && cxCovered(dockedAsk().el)))) return;";
   const at = PAGE.indexOf(guard);
   assert.ok(at > 0, 'the guard is there');
   const block = PAGE.indexOf("    if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && (CS && CS.numberAnswers(document.activeElement, !!menu) !== null ? CS.numberAnswers(document.activeElement, !!menu) : P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu))) {\n      const entry = openPermission();", at);
@@ -67,7 +67,7 @@ test("on a Codex page the keydown that answers with a number gives it up unless 
 test('on a Codex page a press on a waiting card outside its controls keeps the focus in the card: where it was if it was already in the card, otherwise on the card itself', () => {
   const start = PAGE.indexOf('  function keepFocusOnPress(entry) {');
   const body = PAGE.slice(start, PAGE.indexOf('\n  }\n', start));
-  assert.match(body, /if \(e\.button !== 0 \|\| !entry\.item \|\| entry\.item\.decision \|\| entry\.sent \|\| !P\.pressKeepsFocus\(e\.target, card\)\) return;\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*if \(AGENT === 'Codex' && !card\.contains\(document\.activeElement\)\) return;\n\s*from = document\.activeElement;\n\s*kept = card\.tabIndex;/,
+  assert.match(body, /if \(e\.button !== 0 \|\| !entry\.item \|\| entry\.item\.decision \|\| entry\.sent \|\| !P\.pressKeepsFocus\(e\.target, card\)\) return;\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*if \(LOOK === 'codex' && !card\.contains\(document\.activeElement\)\) return;\n\s*from = document\.activeElement;\n\s*kept = card\.tabIndex;/,
     'from outside the card the press is left to the browser, which focuses the card; from inside, the focus goes back');
   assert.match(body, /const was = from;\n\s*from = null;\n\s*if \(kept !== null\) \{ card\.tabIndex = kept; kept = null; \}/, 'and the card gets back the tabindex it had');
   assert.match(PAGE, /entry\.el = el\('div', 'permission'\);\n(?:\s*\/\*.*\*\/\n)?\s*entry\.el\.tabIndex = -1;\n\s*keepFocusOnPress\(entry\);/, 'chat.js makes it with -1, as for the other pages');

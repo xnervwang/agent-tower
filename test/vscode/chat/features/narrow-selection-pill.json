@@ -1,0 +1,15 @@
+{
+  "id": "narrow-selection-pill",
+  "what": "With lines selected in an editor beside the chat and the chat about 360 pixels wide, the model's name and the whole selection pill share a line over the buttons, and the mode and the send button stay on the buttons' line; in a wide chat all of them are on one line",
+  "steps": [
+    "narrow-composer"
+  ],
+  "looks": [
+    "n01-narrow-selection",
+    "n03-beside-541-selection",
+    "n02-wide-selection"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

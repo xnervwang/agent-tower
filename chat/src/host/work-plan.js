@@ -41,7 +41,7 @@ const noticeTime = require('../../../src/notice-time');
 
 /* By the token mode's feature id. */
 const KEYS = Object.freeze({ workPlan: `${brand.prefix}.workPlan`, conversationBrief: `${brand.prefix}.conversationBrief`,
-  timeZone: `${brand.prefix}.tellOpenCodeYourTimeZone`, wakeUps: `${brand.prefix}.opencode.wakeUps` });
+  timeZone: `${brand.prefix}.tellOpenCodeYourTimeZone`, wakeUps: `${brand.prefix}.opencode.wakeUps`, resources: `${brand.prefix}.resources` });
 /* Whether the chat pages draw a reply's images, and so whether the plugin tells the model it can show one. */
 const REPLY_IMAGES = `${brand.prefix}.replyImages`;
 const DOWNLOAD = `${brand.prefix}.downloadPython`;
@@ -51,6 +51,9 @@ const WITHOUT = 'Until then the plugin adds nothing to the conversations.';
    which another machine removes a record nobody rewrote (chat/src/claude-workplan/pythons.js RECORD_TTL_MS). */
 const KEEP_RECORD_MS = 6 * 3600e3;
 const TOLD_KEY = `${brand.prefix}.toldWorkPlanNeedsOpenCode2`;
+/* A build as the plugin copy's note gives it (src/workplan install()), for the log. */
+const buildText = (b) => [b && b.version ? b.version : 'no version', b && b.installed ? `installed ${new Date(b.installed).toISOString()}` : 'not installed by VS Code',
+  ...(b && b.build ? [`build ${b.build}`] : [])].join(', ');
 
 /*
  * deps:
@@ -86,6 +89,7 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
   const values = () => {
     const unloaded = tokenMode.unloadsPlugin(tokenMode.modeNow(vscode));
     return { enabled: runs('workPlan'), brief: runs('conversationBrief'), tellTimeZone: runs('timeZone'), wakeUps: !unloaded && runs('wakeUps'),
+      resources: !unloaded && runs('resources'),
       replyImages: !unloaded && vscode.workspace.getConfiguration(brand.prefix).get('replyImages', true) !== false,
       skillSearch: tokenMode.skillSearchValue(vscode), unloaded, ...planOffer.offerValues(vscode) };
   };
@@ -104,13 +108,10 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
 
   function install() {
     try {
-      const p = workplan.installPlugin();
-      const s = workplan.installScripts({ source: path.join(extensionPath, 'opencode-plugin', workplan.PLUGIN_ID, 'hooks') });
-      const k = workplan.installSkills({ source: path.join(extensionPath, 'opencode-plugin', 'skills') });
-      const v = workplan.installVendor({ source: path.join(extensionPath, 'opencode-plugin', workplan.PLUGIN_ID, 'vendor') });
-      if (p.changed || s.changed.length || k.changed.length || v.changed.length) {
-        log(`work plan plugin copied to ${p.dir}${s.changed.length ? ` with ${s.changed.length} scripts` : ''}${k.changed.length ? `, skills ${k.changed.join(', ')}` : ''}${v.changed.length ? `, ${v.changed.length} vendored files` : ''}`);
-      }
+      const r = workplan.install({ from: path.join(extensionPath, 'opencode-plugin') });
+      if (r.changed) log(`work plan plugin copied to ${r.dir}`);
+      if (r.newer) log(`work plan plugin: the copy a newer build of Agent Tower put in ${r.dir} (${buildText(r.newer)}) is left in place`);
+      if (r.tie) log(`work plan plugin: the copy another build of Agent Tower put in ${r.dir} (${buildText(r.tie)}) is left in place: neither build is newer than the other`);
       installProblem = null;
     } catch (e) {
       installProblem = { step: 'Copying the work plan plugin', said: e.message };
@@ -155,9 +156,9 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
     async () => {
       const r = await download(undefined, { userAgent: brand.packageName });
       log(`python download: ${r.said}`);
-      if (!r.ok) { Promise.resolve(noticeTime.error(vscode, `${brand.displayName}: downloading Python failed. ${r.said}`)).catch(() => {}); return false; }
+      if (!r.ok) { Promise.resolve(noticeTime.error(vscode, `Downloading Python failed. ${r.said}`)).catch(() => {}); return false; }
       await findPython();
-      tell(`${brand.displayName}: Python is installed; the work plan starts with the next message.`);
+      tell(`Python is installed; the work plan starts with the next message.`);
       return true;
     }));
 
@@ -181,7 +182,7 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
     vscode.commands.registerCommand(DOWNLOAD, async () => {
       /* python.org's embeddable build is for Windows only: elsewhere the command says how to get one instead. */
       if (!build()) {
-        Promise.resolve(noticeTime.info(vscode, `${brand.displayName}: python.org publishes an embeddable Python for Windows only. `
+        Promise.resolve(noticeTime.info(vscode, `python.org publishes an embeddable Python for Windows only. `
           + `On this machine, install Python 3 and run "${brand.displayName}: Look for Python Again for Work Plans".`)).catch(() => {});
         return false;
       }

@@ -50,12 +50,12 @@ test('the sheet loads after the sheets whose rules it replaces and whose inks it
 test('the rules apply to a Codex page as to the others, except that the exit code rule applies only in a shell call\'s row and the link colour is worked out in its rows', () => {
   const heads = [...CSS.matchAll(/([^{}]+)\{/g)].map((m) => m[1]);
   for (const head of heads) for (const one of head.split(/,(?![^()]*\))/)) {
-    assert.match(one.trim(), /^body[^ ]*(:not\(\[data-agent="Codex"\]\)|\[data-agent\] |\[data-agent="Codex"\] \.tool\.cc-shell > |\[data-agent="Codex"\] \.tool-head$)/, one);
+    assert.match(one.trim(), /^body[^ ]*(\[data-look="panel"\]|\[data-agent\] |\[data-look="codex"\] \.tool\.cc-shell > |\[data-look="codex"\] \.tool-head$)/, one);
   }
 });
 
 test("a failed command's exit code is the panel's failure pill", () => {
-  const d = decl('body:not([data-agent="Codex"]) .tool-head > .exit-code, body[data-agent="Codex"] .tool.cc-shell > .tool-head > .exit-code');
+  const d = decl('body[data-look="panel"] .tool-head > .exit-code, body[data-look="codex"] .tool.cc-shell > .tool-head > .exit-code');
   assert.equal(d['font-size'], 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)');
   assert.equal(d['font-weight'], '500');
   assert.equal(d['border-radius'], '1em');
@@ -63,9 +63,9 @@ test("a failed command's exit code is the panel's failure pill", () => {
   assert.equal(d['line-height'], 'normal');
   assert.equal(d['background'], 'color-mix(in srgb, var(--ef-error-mark) 24%, transparent)');
   assert.equal(d['color'], 'var(--ef-error-label)');
-  assert.equal(decl('body.vscode-light:not([data-agent="Codex"]) .tool-head > .exit-code, body.vscode-light[data-agent="Codex"] .tool.cc-shell > .tool-head > .exit-code')['background'],
+  assert.equal(decl('body.vscode-light[data-look="panel"] .tool-head > .exit-code, body.vscode-light[data-look="codex"] .tool.cc-shell > .tool-head > .exit-code')['background'],
     'color-mix(in srgb, var(--ef-error-mark) 15%, transparent)');
-  const hc = decl('body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .exit-code, body.vscode-high-contrast[data-agent="Codex"] .tool.cc-shell > .tool-head > .exit-code');
+  const hc = decl('body.vscode-high-contrast[data-look="panel"] .tool-head > .exit-code, body.vscode-high-contrast[data-look="codex"] .tool.cc-shell > .tool-head > .exit-code');
   assert.equal(hc['background'], 'none');
   assert.equal(hc['outline-color'], 'var(--cc-error-text)');
   assert.equal(hc['color'], 'var(--cc-error-text)');
@@ -121,9 +121,9 @@ test('clickable text is underlined at 75% of its colour, in a high contrast them
 test("in a dark theme a row's file link keeps the page's link colour on hover", () => {
   /* On a Claude Code or OpenCode page claude-page-inks.css already lightens the theme's link colour, so doing it here
      too would lighten it twice. That sheet does not apply to a Codex page, so a Codex page is lightened here. */
-  assert.equal(decl('body.vscode-dark:not([data-agent="Codex"])'), null);
-  assert.equal(decl('body.vscode-dark:not([data-agent="Codex"]) .tool-head')['--cm-link'], 'var(--vscode-textLink-foreground)');
-  assert.match(decl('body.vscode-dark[data-agent="Codex"] .tool-head')['--cm-link'], /^rgb\(from color-mix\(in srgb, var\(--vscode-textLink-foreground\), oklch\(from var\(--at-bg\) 1 0 0 /);
+  assert.equal(decl('body.vscode-dark[data-look="panel"]'), null);
+  assert.equal(decl('body.vscode-dark[data-look="panel"] .tool-head')['--cm-link'], 'var(--vscode-textLink-foreground)');
+  assert.match(decl('body.vscode-dark[data-look="codex"] .tool-head')['--cm-link'], /^rgb\(from color-mix\(in srgb, var\(--vscode-textLink-foreground\), oklch\(from var\(--at-bg\) 1 0 0 /);
   assert.equal(decl('body.vscode-dark[data-agent] .tool-head .tool-summary.file-link, body.vscode-dark[data-agent] .tool-head .tool-summary.file-link:hover')['color'],
     'var(--cm-link)');
 });

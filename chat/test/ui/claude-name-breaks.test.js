@@ -17,7 +17,7 @@ const pageFiles = require('../../src/ui/page-files');
 const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 const CARD = `${P} .permission:not(.settled)`;
 const RULE = 'mcp__claude-vscode__getDiagnostics';
 

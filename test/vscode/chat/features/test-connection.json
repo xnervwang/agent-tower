@@ -1,0 +1,17 @@
+{
+  "id": "test-connection",
+  "what": "Test OpenCode Connection reports on the OpenCode found, and in Restricted Mode only says to trust the workspace",
+  "steps": [
+    "palette",
+    "restricted"
+  ],
+  "looks": [
+    "palette-03-test-connection",
+    "r03-command-restricted"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.testConnection"
+  ],
+  "views": []
+}

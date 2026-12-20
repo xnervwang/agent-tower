@@ -11,16 +11,16 @@
    The sheet comes after claude-look.css and claude-place-menu.css, whose rules for the answers and the arrow these
    follow. A Codex page draws its cards its own way. */
 
-body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]:not(.primary):not(:focus):has(.perm-place:hover, > .perm-more:hover) {
+body[data-look="panel"] .permission:not(.settled) .perm-actions > button[data-decision]:not(.primary):not(:focus):has(.perm-place:hover, > .perm-more:hover) {
   background: transparent;
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]:has(.perm-place-at:hover) > .perm-more {
+body[data-look="panel"] .permission:not(.settled) .perm-actions > button[data-decision]:has(.perm-place-at:hover) > .perm-more {
   background: color-mix(in srgb, currentColor 12%, transparent);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-fold:hover {
+body.vscode-high-contrast[data-look="panel"] .permission:not(.settled) .perm-fold:hover {
   background: transparent;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-fold:hover:not(:focus-visible) {
+body.vscode-high-contrast[data-look="panel"] .permission:not(.settled) .perm-fold:hover:not(:focus-visible) {
   outline: 1px dashed var(--at-accent);
   outline-offset: -1px;
 }

@@ -28,7 +28,7 @@ const MODEL = css.rulesOf(read('claude-model-pill.css'));
 const chatJs = read('chat.js');
 const H = require(path.join(ROOT, 'media', 'claude-mode-hold.js'));
 
-const NC = 'body:not([data-agent="Codex"])';
+const NC = 'body[data-look="panel"]';
 const MODE_PICK = `${NC} #tools .send-group .mode-pick`;
 const BYPASS = `${NC} #composer:has(#mode :is(option[value="bypassPermissions"], option[value="build:bypass"]):checked)`;
 
@@ -118,7 +118,7 @@ test('while permissions are bypassed the send and stop buttons are filled in the
   const hc = css.of(PILL, `body.vscode-high-contrast${NC.slice(4)} #composer:has(#mode :is(option[value="bypassPermissions"], option[value="build:bypass"]):checked) #send.empty`);
   assert.deepEqual([hc['border-style'], hc.background, hc.color], ['dashed', 'transparent', 'color-mix(in srgb, var(--vscode-disabledForeground) 60%, var(--box-raised))']);
   for (const other of ['body[data-agent="Claude Code"]:not(.vscode-high-contrast) .send-btn', 'body[data-agent="Claude Code"]:not(.vscode-high-contrast) #send.empty',
-    'body.vscode-high-contrast[data-agent="Claude Code"] #stop', 'body.vscode-high-contrast:not([data-agent="Codex"]) #send.empty']) {
+    'body.vscode-high-contrast[data-agent="Claude Code"] #stop', 'body.vscode-high-contrast[data-look="panel"] #send.empty']) {
     assert.ok(css.compare(css.specificity(`${BYPASS} #send.empty`), css.specificity(other)) > 0, `outranks ${other}`);
     assert.ok(css.compare(css.specificity(`${BYPASS} .send-btn`), css.specificity(other.replace('#send.empty', '.send-btn'))) > 0, `outranks ${other} for a filled button`);
   }

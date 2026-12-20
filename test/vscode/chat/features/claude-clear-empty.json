@@ -1,0 +1,18 @@
+{
+  "id": "claude-clear-empty",
+  "what": "/clear with words after it in a Claude Code conversation that has had no reply yet, as the Claude Code panel's new look has it: a new conversation opens in its tab, none of the words is sent, and its page says only 'The text after /clear wasn't sent.', not that the earlier session is named after them, in Dark Modern and in Light Modern; the new page has the keyboard in its message box, as the Claude Code panel's box keeps it after /clear, and a bare /clear in the sidebar's conversation leaves the view a new one with the keyboard in its box too",
+  "steps": [
+    "claude-clear-empty"
+  ],
+  "looks": [
+    "claude-clear-empty-01-dark",
+    "claude-clear-empty-02-light"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

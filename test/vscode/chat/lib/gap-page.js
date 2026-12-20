@@ -559,7 +559,7 @@ async function run(t) {
   check(!!keptOff && !keptOff.on && keptOff.pressed === 'false', 'agentTower.chat.focusView set to true leaves this conversation, whose Focus view was turned here, as it is', keptOff);
 
   // G8b. In any width the time of each reply takes a line of its own under its text (over it on a Codex page,
-  //      chat.js META_OVER), so that the text keeps one left edge; your message's time stays at the start of its first
+  //      as chat.js puts it on every page), so that the text keeps one left edge; your message's time stays at the start of its first
   //      line (chat/media/chat.css).
   const metaOf = () => chat.evaluate(() => { const r = document.querySelector('#log .msg.reply:not(.remark) .meta'); const u = document.querySelector('#log .msg.user .meta');
     const md = r && r.parentElement.querySelector(':scope > .md'); const l = document.getElementById('log');

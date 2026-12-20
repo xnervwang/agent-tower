@@ -63,13 +63,15 @@ If you choose any option on an old notification or list line for a conversation 
 
 ### What is deleted
 
-Agent Tower deletes only what belongs to the conversation. Your repository files and worktrees stay in place. Deleting it also stops the background commands and sub-agents the conversation left running. It doesn't delete Claude Code background sessions started with `claude --bg`.
+Agent Tower deletes only what belongs to the conversation, with the items it registered that are ticked by default (below). Your other repository files and worktrees stay in place. Deleting it also stops the background commands and sub-agents the conversation left running. It doesn't delete Claude Code background sessions started with `claude --bg`.
 
-For Claude Code, Agent Tower stops the `claude` program the conversation ran in, then deletes the transcript and the folder beside it, which contains sub-agents' transcripts and saved tool output. It also deletes the conversation's file checkpoints, session environment, todo lists, debug log and work plan.
+For Claude Code, Agent Tower stops the `claude` program the conversation ran in, then deletes the transcript and the folder beside it, which contains sub-agents' transcripts and saved tool output. It also deletes the conversation's file checkpoints, session environment, todo lists, debug log and work plan, and then its scratch folder.
 
-For Codex, Agent Tower deletes the sub-agents' threads first, then the conversation's own thread. It deletes the work plan files and the folder under `$CODEX_HOME/scratch` for each thread.
+For Codex, Agent Tower deletes the sub-agents' threads first, then the conversation's own thread. It deletes the work plan files, and then the folder under `$CODEX_HOME/scratch` for each thread.
 
-For OpenCode, Agent Tower deletes the conversation's session, which also deletes its sub-agents' sessions. It deletes the work plan and scratch folder for the conversation and for each sub-agent.
+For OpenCode, Agent Tower deletes the conversation's session, which also deletes its sub-agents' sessions. It deletes the work plan for the conversation and for each sub-agent, and then their scratch folders.
+
+You don't see a confirmation list. After the agent deletes the conversation, Agent Tower removes the items that would be ticked by default: the scratch folders, registered worktrees that git still lists, and registered files and folders inside the temporary folder. It removes an item only if it is unchanged, this machine made it and no other conversation holds it. A folder goes to the system's trash, or to Agent Tower's own trash folder if the system has none. Other registered items stay in place. See [Resources](resources.md#deletions-with-no-list).
 
 ### If VS Code is closed
 

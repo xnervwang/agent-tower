@@ -61,7 +61,7 @@ Agent Tower lists work the agent itself keeps running in the background on every
 
 ## Marks drawn as text
 
-- VS Code draws the marks in chat tab titles and in the Conversations panel as plain text: the envelope (📩), crown (👑) and hourglass (⏳). They need an emoji font. macOS and Windows have one, and so does Ubuntu Desktop. If VS Code runs on Linux without one, as on a server image, these marks show as boxes until you install an emoji font such as the `fonts-noto-color-emoji` package.
+- VS Code draws the marks in chat tab titles and in the Conversations panel as plain text: the envelope (📩) and hourglass (⏳). They need an emoji font. macOS and Windows have one, and so does Ubuntu Desktop. If VS Code runs on Linux without one, as on a server image, these marks show as boxes until you install an emoji font such as the `fonts-noto-color-emoji` package.
 - The Supervisor panel, the Agent map and the Conversations sidebar draw these marks without a font.
 
 ## VS Code versions
@@ -75,6 +75,7 @@ Agent Tower requires VS Code 1.96 or later. VS Code has the [request limit](requ
 - Over Remote-SSH, OpenCode and its provider credentials are on the remote machine: [OpenCode](opencode.md#limits).
 - In a remote window, the times in a row's details use the remote machine's time zone: [Conversations sidebar](conversations.md#limits).
 - Agent Tower shows no plan for a plan file over 8 MB: [Work plan](work-plan.md#limits).
+- What a conversation deleted outside Agent Tower registered stays on disk, and the delete confirmation lists no scratch folder for another extension's conversation: [Resources](resources.md#limits).
 - Notifications appear only in a focused VS Code window, and there are no system notifications: [Notifications and the status bar](notifications.md#which-window-shows-a-notification).
 - OpenCode 1 conversations lack the work plan, messages, supervising and several other features: [OpenCode](opencode.md#opencode-versions).
 - A conversation Agent Tower reads back from OpenCode shows fewer details: [OpenCode](opencode.md#reopening-an-opencode-conversation).

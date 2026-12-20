@@ -1,0 +1,27 @@
+{
+  "id": "chat-tab-icons",
+  "what": "Each chat tab's icon is the three blocks of Agent Tower's icon, all three in its agent's colour: the orange of the icon's top block for Claude Code, the green of its bottom left block for Codex and the blue of its bottom right block for OpenCode, each block edged in the theme's grey. The icons stay the same with or without Claude Code's and Codex's official extensions. All agents use the same status marks at the icon's top right: a green dot while a turn runs, a green ring while only background work runs, a red dot while the conversation waits for the user and no mark once the conversation has stopped; marking a reply unread adds an envelope after the title without changing the icon. Claude Code's tab is shown in each of these states in both a light and a dark theme",
+  "steps": [
+    "tab-icons"
+  ],
+  "looks": [
+    "tab-icons-none-01-light",
+    "tab-icons-none-02-dark-working",
+    "tab-icons-none-03-light-working",
+    "tab-icons-claude-01-dark-stopped",
+    "tab-icons-claude-02-dark-background",
+    "tab-icons-claude-03-light-background",
+    "tab-icons-claude-04-dark-waiting",
+    "tab-icons-claude-05-light-waiting",
+    "tab-icons-claude-06-dark-unread",
+    "tab-icons-claude-07-light-unread",
+    "tab-icons-official-01-light",
+    "tab-icons-official-02-dark-working",
+    "tab-icons-official-03-light-working"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.markUnread"
+  ],
+  "views": []
+}

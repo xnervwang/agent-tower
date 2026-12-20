@@ -25,7 +25,7 @@ const CSS = fs.readFileSync(path.join(ROOT, 'media', 'command-odd.css'), 'utf8')
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 const RULES = rulesOf(CSS);
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 const BOX = `body[data-agent] .permission:not(.settled) .perm-what.mono`;
 const WORDS = `body[data-agent] .permission:not(.settled):not(.folded) > .cmd-caution:has(+ .perm-what.mono:not([hidden]))`;
 const READ = `body.vscode-using-screen-reader[data-agent] .permission:not(.settled):not(.folded) > .cmd-caution:has(+ .perm-what.mono:not([hidden]))`;
@@ -236,14 +236,14 @@ test('the card\'s words are for a screen reader alone, and show as a caution whi
   assert.equal(tokens['--cc-warning-fill'], 'color-mix(in srgb, var(--cc-warning-accent) 10%, transparent)');
   assert.equal(tokens['--cc-warning-border'], 'color-mix(in srgb, var(--cc-warning-mark) 48%, transparent)');
   assert.equal(tokens['--cc-icon'], 'clamp(16px, round(down, var(--vscode-chat-font-size, 13px) + 3px, 2px), 20px)');
-  assert.deepEqual(of(RULES, 'body.vscode-light:not([data-agent="Codex"])'), { '--cc-warning-mark': '#a87a00', '--cc-warning-fill': 'oklch(from var(--at-raised) calc(l - .03) .03 80)', '--cc-warning-border': 'color-mix(in srgb, var(--cc-warning-mark) 85%, transparent)' });
-  assert.deepEqual(of(RULES, 'body.vscode-high-contrast:not([data-agent="Codex"])'), { '--cc-warning-fill': 'transparent', '--cc-warning-border': 'var(--cc-warning-mark)' });
-  assert.deepEqual(of(RULES, 'body.vscode-high-contrast-light:not([data-agent="Codex"])'), { '--cc-warning-mark': '#8a6408' });
+  assert.deepEqual(of(RULES, 'body.vscode-light[data-look="panel"]'), { '--cc-warning-mark': '#a87a00', '--cc-warning-fill': 'oklch(from var(--at-raised) calc(l - .03) .03 80)', '--cc-warning-border': 'color-mix(in srgb, var(--cc-warning-mark) 85%, transparent)' });
+  assert.deepEqual(of(RULES, 'body.vscode-high-contrast[data-look="panel"]'), { '--cc-warning-fill': 'transparent', '--cc-warning-border': 'var(--cc-warning-mark)' });
+  assert.deepEqual(of(RULES, 'body.vscode-high-contrast-light[data-look="panel"]'), { '--cc-warning-mark': '#8a6408' });
 });
 
 test('the rules reach every page, including a Codex page\'s request card and shell call, and the sheet and the script load where they are used', () => {
-  assert.deepEqual(RULES.filter((r) => r.selector !== '.cmd-caution' && !/^body(\.[\w-]+)*(:not\(\[data-agent="Codex"\]\)|\[data-agent\] \.permission[:. ]|\[data-agent="Codex"\] \.permission$)/.test(r.selector)).map((r) => r.selector),
-    ['body[data-agent="Codex"] .tool.cc-shell'], 'except the odd characters\' edge on a Codex page\'s shell call');
+  assert.deepEqual(RULES.filter((r) => r.selector !== '.cmd-caution' && !/^body(\.[\w-]+)*(\[data-look="panel"\]|\[data-agent\] \.permission[:. ]|\[data-look="codex"\] \.permission$)/.test(r.selector)).map((r) => r.selector),
+    ['body[data-look="codex"] .tool.cc-shell'], 'except the odd characters\' edge on a Codex page\'s shell call');
   assert.equal(at('command-odd.css'), at('command-lines.css') + 1, 'right after the sheet of the box it marks');
   assert.equal(at('command-odd.js'), at('command-lines.js') - 1, 'right before the script that uses it');
   assert.equal(ORDER.filter((f) => f === 'command-odd.js' || f === 'command-odd.css').length, 2);

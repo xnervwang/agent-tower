@@ -1,0 +1,20 @@
+{
+  "id": "codex-panel-commands",
+  "what": "Codex's own commands, keys and settings around its panel: New Chat in ChatGPT Sidebar, Open Codex, Open Codex Sidebar, and its button on the title bar while agentTower.chat.tabBarButton is sidebar, Agent Tower: Open Codex Sidebar, Ctrl+N in a Codex tab's message box, the three Enter behaviors of a Codex message box, the sidebar shown at start, the chat tabs reopened after VS Code dropped them, and whether Ctrl+Shift+T reopens a conversation",
+  "steps": [],
+  "looks": [],
+  "settings": [
+    "agentTower.chat.codex.composerEnterBehavior",
+    "agentTower.chat.openOnStartup",
+    "agentTower.chat.reopenDroppedTabs",
+    "agentTower.chat.reopenClosedSessionShortcut"
+  ],
+  "commands": [
+    "agentTower.chat.newCodexConversationInSidebar",
+    "agentTower.chat.openCodex",
+    "agentTower.chat.openCodexSidebar",
+    "agentTower.chat.tabBarOpenCodexSidebar"
+  ],
+  "views": [],
+  "notInWindow": "No window step focuses a Codex conversation for Ctrl+N yet (the Codex steps open Codex pages on a stand-in app-server, test/fake-codex-app-server.js); dropped tabs need VS Code to lose them over a lost connection, and the sidebar at start a window started with the setting on. chat/test/host/codex-cmds.test.js covers the commands, their keys, menus and settings in package.json, the Enter behaviors, the sidebar at start and the dropped tabs."
+}

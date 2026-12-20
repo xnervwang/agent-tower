@@ -61,6 +61,7 @@
  *                  usage, passed on as it is
  *   logo           the agent's official logo packed with Agent Tower (deps.logo), whether or not its official
  *                  extension is installed
+ *   rowIcons       the icons of its rows in the session list, its chat tabs' icons for each state (deps.rowIcons)
  *
  * registerAll(deps) returns { dispose }. deps:
  *   vscode, core            VS Code's API and Agent Tower's agentTower interface (registerSource and the rest)
@@ -86,7 +87,7 @@
  *   hostEngine(id)          optional: the engine of conversation `id` as the conversation host has it open
  *                           (src/agent-host/alive.js engineOf), or '', for one the backend has not listed
  *   hosted(engine)          optional: Promise of what the conversation host says of that engine's conversations,
- *                           [{ id, state, waitingFor, lastReplyAt, lastTurnByUser? }] (src/host/host-states.js hostConversations). A row
+ *                           [{ id, state, waitingFor, lastReplyAt, lastTurnByUser?, lastTurnBySupervisor? }] (src/host/host-states.js hostConversations). A row
  *                           no page of this window shows takes its state from there: the engine's list says only whether
  *                           a turn runs, not that background work goes on after it
  *   open(id, where, how)    Promise<boolean>: opens the conversation in this window, `where` 'tab' or 'sidebar'; `how`
@@ -126,6 +127,8 @@
  *   folders()               the window's folders as paths
  *   logo(engine)            optional: { light, dark } Uris of the agent's official logo packed with Agent Tower
  *                           (src/host/logo.js logoFiles)
+ *   rowIcons(engine)        optional: { stopped, working, waiting, background } of { light, dark } Uris, the agent's
+ *                           chat tab icons (src/host/logo.js tabIconSets), which its rows in the session list draw
  *   messages                optional: { madeRequest(sessionId, kind, text, details), draft(sessionId, text, deadline) }
  *   trustHeld(sessionId)    optional: Promise<boolean>, whether the Claude Code conversation's chat page keeps what is
  *                           delivered to it in its message box because its folder is not trusted (ChatPanel
@@ -156,6 +159,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { isMessage } = require('../../../src/message-line');
+const engineRegistry = require('../../../src/engines/registry');
 const { crossSessionInbound } = require('./peer-inbound');
 const supervisorLine = require('../../../src/supervisor-line');
 const { isNotice } = require('../notices');
@@ -179,15 +183,13 @@ const NO_BOX = 'its chat page shows no message box for it';
 /* Why a message to a Claude Code conversation waits in its message box (trustHeld). */
 const UNTRUSTED = 'Claude Code does not trust its folder yet, so no session starts until the user answers in its chat page';
 const EXTENSION_ID = 'xnervwang.agent-tower';
-/* The agents these pages run besides OpenCode; `extension`, the official extension the notice that Codex is missing shows. */
-const AGENTS = Object.freeze([
-  { engine: 'claude', id: 'claude-code', label: 'Claude Code', planDir: 'agent-work-plan-agent-tower',
-    home: (env, home) => env.CLAUDE_CONFIG_DIR || path.join(home, '.claude') },
-  { engine: 'codex', id: 'codex', label: 'Codex', planDir: 'agent-work-plan-agent-tower',
-    home: (env, home) => env.CODEX_HOME || path.join(home, '.codex'), extension: 'openai.chatgpt' },
-  { engine: 'antigravity', id: 'antigravity', label: 'Antigravity', planDir: 'agent-work-plan-agent-tower',
-    home: (env, home) => path.join(home, '.gemini'), rename: false, remove: false, temporary: false },
-]);
+/* The agents these pages register a source of their own for (src/engines/registry.js ownSource): Claude Code, Codex
+   and Antigravity, OpenCode's being the pages' own source. `extension` is the agent's own extension, which the notice
+   that Codex is missing shows. Rename and remove are false for an agent whose program cannot rename or delete a
+   conversation (renames, deletes), and temporary false for one that cannot delete it. */
+const AGENTS = Object.freeze(engineRegistry.ENGINES.filter((d) => d.ownSource).map((d) => Object.freeze({ engine: d.id, id: d.sourceIds[0], label: d.label,
+  planDir: d.ownSource.planDir, home: d.ownSource.home, ...(d.officialExtension ? { extension: d.officialExtension } : {}),
+  ...(d.renames ? {} : { rename: false }), ...(d.deletes ? {} : { remove: false, temporary: false }) })));
 const PLACES = Object.freeze(['tab', 'sidebar']);
 const SIDEBAR_FIRST = Object.freeze(['sidebar', 'tab']);
 /* Where an agent starts a temporary conversation: Claude Code's only in a tab, Codex's in either. The list greys out
@@ -279,6 +281,7 @@ function toConversation(s, untitled = 'New conversation') {
      leaves out: its supervisor is told of that turn's end. */
   if (s.quietAt > 0) out.quietAt = s.quietAt;
   if (s.lastTurnByUser === false) out.lastTurnByUser = false;
+  if (s.lastTurnBySupervisor === true) out.lastTurnBySupervisor = true;
   /* Something of its own will wake it: a scheduled prompt, or what its engine's pending event lists (an alarm, a wait). */
   if (Number(s.waits) > 0 || (Array.isArray(s.scheduled) && s.scheduled.length)) out.alarm = true;
   if (activity === 'waiting') {
@@ -365,7 +368,7 @@ const backgroundPlace = (e) => String(e.kind || 'other') === 'other' && BACKGROU
    `host` is what the conversation host says of it ({ activity, waitingFor, lastReplyAt, quietAt }, hostRuns()), or null;
    `untitled` the title of a row with none; `official`, the official agent whose tab in this window holds it as this
    window finds it, marks the place where another program has it open as that tab, when its engine did not; `steward`
-   that the conversation is a supervisor, which the list crowns. */
+   that the conversation is a supervisor, whose row the list draws with the supervisor's icon. */
 function toSession(row, here, { goal = null, fork = false, othersOnly = false, host = null, untitled = 'New conversation', official = '', steward = false, keptIsLive = false } = {}) {
   /* `untitled` is the title of a new conversation, one with no message yet. */
   const spoke = Number(row.lastActiveAt) > 0 || Number(row.lastUserAt) > 0 || Number(row.lastReplyAt) > 0
@@ -550,13 +553,13 @@ function createEngineSource(agent, deps) {
   /* A conversation of this engine: as the backend knows it from the lists it read and the conversations it opened, or,
      for one it knows nothing of, as the conversation host has it open (deps.hostEngine), such as one of another
      window's folders whose tab closed while its agent goes on. */
-  const mine = (id) => {
-    if (!id) return false;
+  const engineKnown = (id) => {
     let e = '';
     try { e = String(deps.backend.engineOf(id) || ''); } catch (_) { e = ''; }
     if (!e && typeof deps.hostEngine === 'function') { try { e = String(deps.hostEngine(id) || ''); } catch (_) { e = ''; } }
-    return e === agent.engine;
+    return e;
   };
+  const mine = (id) => !!id && engineKnown(id) === agent.engine;
   const snapshotOf = (id) => { try { return deps.manager.has(id) ? deps.manager.snapshot(id) : null; } catch (_) { return null; } };
   /* Closing its page ends nothing of a conversation that goes on without it. */
   const outlives = (id) => { try { return typeof deps.goesOn === 'function' && deps.goesOn(id) === true; } catch (_) { return false; } };
@@ -626,7 +629,7 @@ function createEngineSource(agent, deps) {
   const planOn = (full = false) => { try { return typeof deps.planOn !== 'function' || deps.planOn(agent.engine, full) !== false; } catch (_) { return true; } };
   /* The plan file a conversation's listing counts, while the work plan runs. */
   const keepsPlan = (id) => planOn() && exists(planFile(id));
-  /* Whether the conversation is a supervisor (deps.steward, the crowns of src/host/supervisor-marks.js). */
+  /* Whether the conversation is a supervisor (deps.steward, from src/host/supervisor-marks.js). */
   const stewardOf = (id) => { try { return deps.steward ? deps.steward(id) === true : false; } catch (_) { return false; } };
   const messages = deps.messages && typeof deps.messages === 'object' ? deps.messages : null;
   const supervise = deps.supervise && typeof deps.supervise === 'object' ? deps.supervise : null;
@@ -814,7 +817,7 @@ function createEngineSource(agent, deps) {
       const h = lastHosted.get(String(r.id)) || {};
       out.push(toConversation({ sessionId: r.id, title: r.title, cwd: String(r.cwd || ''), activity: a.activity, running: a.running, unseen: r.unseen === true,
         lastActiveAt: Number(r.lastActiveAt) || 0, lastUserAt: Number(r.lastUserAt) || 0, lastReplyAt: Math.max(Number(r.lastReplyAt) || 0, Number(h.lastReplyAt) || 0),
-        lastTurnByUser: h.lastTurnByUser, waitingFor: a.waitingFor }, untitledOf(agent.engine).entry));
+        lastTurnByUser: h.lastTurnByUser, lastTurnBySupervisor: h.lastTurnBySupervisor, waitingFor: a.waitingFor }, untitledOf(agent.engine).entry));
     }
     return out;
   }
@@ -831,8 +834,9 @@ function createEngineSource(agent, deps) {
   let checkProgram = () => Promise.resolve();
   /* What the conversation host says of this engine's conversations, by id: { activity, waitingFor } for one that runs a
      turn, waits for an answer or runs background work, lastReplyAt when its last reply landed, quietAt when its latest
-     turn ended answering with quiet replies only, and lastTurnByUser false when a message from another conversation or
-     a notice started its last turn and the user wrote nothing in it. Every one the host keeps open is there, with
+     turn ended answering with quiet replies only, lastTurnByUser false when a message from another conversation or
+     a notice started its last turn and the user wrote nothing in it, and lastTurnBySupervisor true when a supervisor's
+     message for the user did. Every one the host keeps open is there, with
      `kept` (toSession keptIsLive). */
   async function hostRuns() {
     const out = new Map();
@@ -849,6 +853,7 @@ function createEngineSource(agent, deps) {
       if (Number(c.lastReplyAt) > 0) r.lastReplyAt = Number(c.lastReplyAt);
       if (Number(c.quietAt) > 0) r.quietAt = Number(c.quietAt);
       if (c.lastTurnByUser === false) r.lastTurnByUser = false;
+      if (c.lastTurnBySupervisor === true) r.lastTurnBySupervisor = true;
       out.set(c.id, r);
     }
     return out;
@@ -928,7 +933,7 @@ function createEngineSource(agent, deps) {
     try { return (agent.engine === 'codex' || agent.engine === 'claude') && typeof deps.temporary === 'function' ? deps.temporary(agent.engine) : null; } catch (_) { return null; }
   };
   const canTemp = () => { const t = temps(); try { return !!t && t.supported() === true; } catch (_) { return false; } };
-  async function removeTemporary(id) {
+  async function removeTemporary(id, args) {
     const t = temps();
     if (!canTemp()) return { sessionId: id, outcome: 'refused', reason: 'Not deleted: this window does not keep temporary conversations.' };
     if (!t.registered(id)) return { sessionId: id, outcome: 'refused', reason: 'Not deleted: it is not a temporary conversation.' };
@@ -936,7 +941,7 @@ function createEngineSource(agent, deps) {
     let e = null;
     try { e = deps.backend && typeof deps.backend.engine === 'function' ? deps.backend.engine(agent.engine) : null; } catch (_) { e = null; }
     if (!e || typeof e.deleteTemporary !== 'function') return { sessionId: id, outcome: 'refused', reason: `Not deleted: ${agent.label} has not started in this window yet.` };
-    const r = (await e.deleteTemporary(id)) || {};
+    const r = (await (args && args.keepScratch === true ? e.deleteTemporary(id, { keepScratch: true }) : e.deleteTemporary(id))) || {};
     const outcome = ['done', 'refused', 'failed'].includes(r.outcome) ? r.outcome : 'failed';
     if (outcome === 'done') {
       saidDeleted(id);
@@ -996,12 +1001,13 @@ function createEngineSource(agent, deps) {
         return { sessionId: id, outcome: 'done', reason: '' };
       }
       if (action === 'delete') {
-        if (args && args.temporary === true) return removeTemporary(id);
+        if (args && args.temporary === true) return removeTemporary(id, args);
         if (deps.manager.has(id)) return { sessionId: id, outcome: 'refused', reason: 'it is open in this window' };
         const snap = await listSessions({ folders: [] }).then((r) => r.sessions.find((s) => s.sessionId === id), () => null);
         if (snap && (snap.activity === 'working' || snap.activity === 'waiting')) return { sessionId: id, outcome: 'refused', reason: 'it is running in another process' };
         let r = null;
-        try { r = await deps.backend.deleteSession(id); } catch (e) {
+        /* keepScratch: the scratch folders stay, for Agent Tower to remove those the user leaves ticked. */
+        try { r = await (args && args.keepScratch === true ? deps.backend.deleteSession(id, { keepScratch: true }) : deps.backend.deleteSession(id)); } catch (e) {
           /* Another process holds it, or is letting go of it: the engine's words say which, and when to try again. */
           if (e && e.code === 'elsewhere') return { sessionId: id, outcome: 'refused', reason: String(e.message || 'it is open in another process').slice(0, 300) };
           throw e;
@@ -1073,6 +1079,7 @@ function createEngineSource(agent, deps) {
     label: agent.label,
     extensionId: EXTENSION_ID,
     get logo() { return logoOf(agent, deps.logo); },
+    get rowIcons() { return logoOf(agent, deps.rowIcons); },
     planDir,
     planPath: (sessionId) => (typeof sessionId === 'string' && SESSION_ID.test(sessionId) && planOn() ? planFile(sessionId) : null),
     /* The other copy's folders planPath() points into while it keeps the plans, for the core to watch. */
@@ -1116,7 +1123,8 @@ function createEngineSource(agent, deps) {
       const stopped = (r) => ({ sessionId: r.id, title: String(r.title || untitledOf(agent.engine).entry).slice(0, 200), cwd: String(r.cwd || ''), state: 'idle',
         activity: 'stopped', unseen: false, running: false, lastActiveAt: Number(r.lastActiveAt) || 0,
         ...(r.lastUserAt > 0 ? { lastUserAt: r.lastUserAt } : {}), ...(r.lastReplyAt > 0 ? { lastReplyAt: r.lastReplyAt } : {}),
-        ...((lastHosted.get(String(r.id)) || {}).lastTurnByUser === false ? { lastTurnByUser: false } : {}) });
+        ...((lastHosted.get(String(r.id)) || {}).lastTurnByUser === false ? { lastTurnByUser: false } : {}),
+        ...((lastHosted.get(String(r.id)) || {}).lastTurnBySupervisor === true ? { lastTurnBySupervisor: true } : {}) });
       if (agent.engine === 'codex') {
         for (const c of listedElsewhere()) if (!seen.has(c.sessionId)) { seen.add(c.sessionId); here.push(c); }
       } else {
@@ -1193,13 +1201,16 @@ function createEngineSource(agent, deps) {
     source.messaging = Object.freeze({ generic: true, channels: Object.freeze([]) });
   }
   if (messages || supervise) {
-    /* 'send' goes to deps.messages and the supervisor kinds to deps.supervise. Never rejects; anything but true
-       refuses the request. */
+    /* 'send' goes to deps.messages and the supervisor kinds to deps.supervise, told which agent asks. A send from a
+       Claude Code conversation that neither the backend nor the conversation host knows, such as a claude --bg session
+       started in another folder, goes there too: the message check confirms it from that conversation's transcript.
+       Never rejects; anything but true refuses the request. */
     source.madeRequest = (sessionId, kind, text, details) => Promise.resolve()
       .then(() => {
-        if (!mine(sessionId)) return false;
+        const unknownClaude = kind === 'send' && agent.engine === 'claude' && !!sessionId && !engineKnown(sessionId);
+        if (!mine(sessionId) && !unknownClaude) return false;
         const by = kind === 'send' ? messages : supervise;
-        return by && typeof by.madeRequest === 'function' ? by.madeRequest(sessionId, kind, text, details) : false;
+        return by && typeof by.madeRequest === 'function' ? by.madeRequest(sessionId, kind, text, details, { engine: agent.engine }) : false;
       })
       .then((r) => r === true, () => false);
   }
@@ -1411,7 +1422,7 @@ function createEngineSource(agent, deps) {
     refocus,
     /* Account & usage reads this source's part again, as after a log out. */
     accountChanged: () => { if (accountChanged) accountChanged(); },
-    /* The supervisors' crowns changed: the list and the Conversations view read the rows again. */
+    /* Which conversations are supervisors changed: the list and the Conversations view read the rows again. */
     stewardsChanged: () => { conversationsChanged.fire(); sessionsChanged.fire(); },
     dispose() {
       for (const s of subs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } }
@@ -1445,7 +1456,7 @@ function registerAll(deps) {
   return {
     /* Account & usage reads every source's part again. */
     accountChanged() { for (const m of made) { try { m.s.accountChanged(); } catch (_) { /* read again with the next change */ } } },
-    /* Every source lists its rows again, with the supervisors' crowns as they are now. */
+    /* Every source lists its rows again, with the supervisors as they are now. */
     stewardsChanged() { for (const m of made) { try { m.s.stewardsChanged(); } catch (_) { /* read again with the next change */ } } },
     dispose() {
       for (const m of made.splice(0)) {

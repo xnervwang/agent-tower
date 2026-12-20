@@ -1,0 +1,17 @@
+{
+  "id": "claude-long-word-marks",
+  "what": "When a Claude Code Edit's row cuts a long line short, the characters it marks depend on how much of the line is visible, as in the Claude Code panel's new look. In Dark 2026, a 60-character line with an added comment of 240 letters, on a page about 262 pixels wide, is cut short with '... N more characters, with changes' after it and the row marks the visible part of the comment ('  # ' and the visible letters) as added; on a page about 541 pixels wide the row shows more of the comment and marks nothing in the line.",
+  "steps": [
+    "claude-long-word-marks"
+  ],
+  "looks": [
+    "claude-long-word-marks-01-narrow-dark"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

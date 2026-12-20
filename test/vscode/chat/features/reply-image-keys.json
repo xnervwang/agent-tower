@@ -1,0 +1,13 @@
+{
+  "id": "reply-image-keys",
+  "what": "A reply's image that a click opens larger is reached from the keyboard as the Claude Code panel's image, a link, is: Tab stops on it with the focus ring, Enter and Space each open it larger, and Esc closes it with the focus back on the image; an image that does not open larger is not in the Tab order (chat/test/ui/reply-image-keys.test.js)",
+  "steps": [
+    "replyimg-keys"
+  ],
+  "looks": [
+    "replyimg-keys-01-focus"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

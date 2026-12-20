@@ -23,7 +23,7 @@ const FOOT = rulesOf(fs.readFileSync(path.join(MEDIA, 'claude-box-foot.css'), 'u
 const CHAT = rulesOf(fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8'));
 const MARKS = rulesOf(fs.readFileSync(path.join(MEDIA, 'claude-call-marks.css'), 'utf8'));
 
-const CC = 'body:not([data-agent="Codex"])';
+const CC = 'body[data-look="panel"]';
 const OPEN = '.tool.open:not(.has-prompt)';
 const ROW = `${CC} ${OPEN}[data-next="row"]`;
 const REPLY = `${CC} ${OPEN}[data-next="reply"]:not(:has(+ .msg.reply.remark))`;

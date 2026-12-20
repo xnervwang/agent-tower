@@ -26,8 +26,8 @@ const pageFiles = require('../../src/ui/page-files');
 const { at } = require('./page-order');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const P = 'body:not([data-agent="Codex"])';
-const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
+const HC = 'body.vscode-high-contrast[data-look="panel"]';
 /* claude-box-cap.css applies to a request card's change and the row under it on every page. */
 const CARD = 'body[data-agent] .permission:not(.settled)';
 const CARD_HC = 'body.vscode-high-contrast[data-agent]';
@@ -347,7 +347,7 @@ const CAP = sheet('claude-box-cap.css');
 const CMD = sheet('claude-command-cap.css');
 
 test('the row\'s sheet applies only to Claude Code and OpenCode pages and the card\'s to every page, and both load after the sheets they replace', () => {
-  const OWN = [P, HC, 'body:not(.vscode-high-contrast):not([data-agent="Codex"])'];
+  const OWN = [P, HC, 'body:not(.vscode-high-contrast)[data-look="panel"]'];
   for (const r of FOLD) assert.ok(OWN.some((o) => r.selector.startsWith(o)), r.selector);
   const EVERY = ['body[data-agent] ', `${CARD_HC} `, 'body:not(.vscode-high-contrast)[data-agent] '];
   for (const r of CAP) assert.ok(EVERY.some((o) => r.selector.startsWith(o)), r.selector);
@@ -434,7 +434,7 @@ test('every open card has the room a card with a command has; a request\'s other
 
 test('the page folds a row\'s change on a Claude Code or OpenCode page and holds the card\'s change after its command', () => {
   const src = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
-  assert.match(src, /const DF = AGENT !== 'Codex' && CD && window\.ClaudeDiffFold \? window\.ClaudeDiffFold\.folds\(window, SIDES \? SIDES\.widthOf : null\) : null;/);
+  assert.match(src, /const DF = LOOK === 'panel' && CD && window\.ClaudeDiffFold \? window\.ClaudeDiffFold\.folds\(window, SIDES \? SIDES\.widthOf : null\) : null;/);
   assert.match(src, /const split = SIDES [^\n]*\n\s*if \(typeof DF !== 'undefined' && DF\) DF\.hold\(entry\.diffBox, \(\) => !!change && CD\.rowNotApplied\(entry\.item\)\);\n\s*const painter = rowPainter\(change\);/, 'a row\'s box is held before it is drawn');
   assert.match(src, /entry\.diffBox\.classList\.toggle\('not-applied', [^\n]*\n(?:[^\n]*\n){0,3}?\s*if \(DF\) DF\.recheck\(entry\.diffBox\);/, 'drawn again once it is not applied');
   const fn = src.slice(src.indexOf('  function drawChange('), src.indexOf('  function changeLabel('));

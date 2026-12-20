@@ -109,4 +109,22 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'it is for the chat pages, not a feature of the protocol');
     b.close();
   }
+  {
+    /* A supervisor's icon for each source that gives one, which the history draws after a supervisor's title where its
+       rows draw the logo (chat/media/history-list.js stewardMark). */
+    const fs = require('fs');
+    const path = require('path');
+    const { historyOf } = require(path.join(root, 'src', 'session-history.js'));
+    const dir = tmp('history-stewards');
+    const file = (name) => { const f = path.join(dir, `${name}.svg`); fs.writeFileSync(f, `<svg xmlns="http://www.w3.org/2000/svg"><title>${name}</title></svg>`); return f; };
+    const pair = (name) => ({ light: file(`${name}-l`), dark: file(`${name}-d`) });
+    const uriOf = (name) => `data:image/svg+xml;base64,${Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg"><title>${name}</title></svg>`).toString('base64')}`;
+    const list = { rows: () => [], model: () => ({ sections: [], restricted: false, sources: [
+      { id: 'codex', label: 'Codex', logo: pair('codex'), rowIcons: { stopped: pair('stopped'), stewardStopped: pair('steward') } },
+      { id: 'plain', label: 'Plain', logo: pair('plain'), rowIcons: { stopped: pair('stopped2') } },
+      { id: 'bare', label: 'Bare', logo: null, rowIcons: null }] }) };
+    const h = historyOf(list);
+    eq(h.stewards, { codex: { light: uriOf('steward-l'), dark: uriOf('steward-d') }, plain: null, bare: null },
+      "each source's supervisor icon, started with no dot, as data: URIs, or null for a source that has none");
+  }
 };

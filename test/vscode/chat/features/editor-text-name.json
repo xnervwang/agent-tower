@@ -1,0 +1,13 @@
+{
+  "id": "editor-text-name",
+  "what": "A text an editor command attached, such as the problem Fix with Agent Tower puts above the box, keeps its whole name, slashes and all, on its card and on the sent message, as OpenCode's engine names it",
+  "steps": [
+    "shared-page"
+  ],
+  "looks": [
+    "pt05-problem-card-sent"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

@@ -177,7 +177,7 @@ test('the answer draws "this tool" as a span of its own with its tooltip, in the
 test('when folded, the question card\'s fold button has no space after it where the cancel button was', () => {
   const look = rulesOf(read('claude-look.css'));
   const sheet = rulesOf(read('claude-folded-ask.css'));
-  const OPEN = 'body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-card-fold';
+  const OPEN = 'body[data-look="panel"] .question.cc-ask.cc-tabs .q-card-fold';
   assert.equal(of(look, OPEN)['margin-right'], '6px', 'open, 6px between it and the cancel button');
   const FOLDED = `${CC} .question.cc-ask.cc-tabs.q-folded .q-card-fold`;
   assert.deepEqual(of(sheet, FOLDED), { 'margin-right': '0' });

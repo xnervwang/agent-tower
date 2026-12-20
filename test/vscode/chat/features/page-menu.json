@@ -1,0 +1,17 @@
+{
+  "id": "page-menu",
+  "what": "The chat page's right-click menu on a link, on words selected in a reply, and Add to Group for its conversation",
+  "steps": [],
+  "looks": [],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.copyLink",
+    "agentTower.chat.openLinkInBrowser",
+    "agentTower.chat.addToGroup",
+    "agentTower.chat.markSessionUnread",
+    "agentTower.chat.renameSessionTab",
+    "agentTower.chat.addSessionTabToGroup"
+  ],
+  "views": [],
+  "notInWindow": "No window step picks Copy Link, Open in Integrated Browser, or Add to Group from the page's right-click menu. On a Claude Code or OpenCode page, no window step picks Mark Session as Unread, Rename Session Tab and Add Session Tab to Group from the page's right-click menu, which VS Code draws outside the page. claude-page-menu reads their labels in that menu; page-menu-reveal-quote picks Reveal in Explorer View and Quote Reply Text from the same menu. chat/test/ui/page-menu.test.js covers the menu's context, its items and what the panel does, and chat/test/host/extension-page-menu.test.js covers the commands. chat/test/host/claude-session-menu.test.js checks the panel's labels for the three session menu items and the commands they run, and test/parts/92-session-list.js and 94d-session-add-to-group.js the groups Add to Group offers."
+}

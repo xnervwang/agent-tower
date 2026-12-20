@@ -137,7 +137,7 @@ test('the panel sends the page the composer settings, what the editor offers and
   const { panel, chat } = panelFor(conv, { composer: () => settings, selection: tracker(ctx), permissionMode: { get: () => auto, set: (on) => { auto = on; }, onDidChange: () => ({ dispose() {} }) } });
   panel.fromPage({ type: 'ready' });
   await settle();
-  assert.deepEqual(posted(panel, 'composer').map(({ now, ...m }) => m), [{ type: 'composer', typingDelay: true, typingDelayLogAbove: 50, ctrlEnter: false, ctrlJ: true, escapeStops: true, contextThreshold: 0, attachFile: true, attachSelection: true, hideOnboarding: false }]);
+  assert.deepEqual(posted(panel, 'composer').map(({ now, ...m }) => m), [{ type: 'composer', typingDelay: true, typingDelayLogAbove: 50, ctrlEnter: false, ctrlJ: true, escapeStops: true, contextThreshold: 0, attachFile: true, attachSelection: true, replyStreaming: 'paragraphs', hideOnboarding: false }]);
   assert.deepEqual(posted(panel, 'selection').pop().context, { selection: { path: '/w/a.js', name: 'a.js', label: 'a.js:2', key: '/w/a.js:2-2', startLine: 2, endLine: 2 },
     file: { path: '/w/a.js', name: 'a.js', label: 'a.js', key: '/w/a.js' } }, 'a selection with its lines, which the page counts');
   assert.deepEqual(posted(panel, 'permissionMode').map(({ now, ...m }) => m), [{ type: 'permissionMode', shown: true, auto: false, bypass: false }]);
@@ -339,7 +339,7 @@ test('a changed model list of the agent is listed again in this tab and told to 
   assert.equal(chat.state.items.length, 0, 'it is not a row of the conversation');
   chat.dispose();
   const INDEX = require('fs').readFileSync(path.join(ROOT, 'index.js'), 'utf8');
-  assert.match(INDEX, /modelsChanged: \(\) => \{\n\s*if \(typeof conv\.listModels === 'function'\) return;\n\s*for \(const c of chats\) if \(c !== chat && !c\.disposed && c\.conversation && \(c\.conversation\.engine \|\| 'opencode'\) === \(conv\.engine \|\| 'opencode'\)\) c\.reloadModels\(\);/,
+  assert.match(INDEX, /modelsChanged: \(\) => \{\n\s*if \(typeof conv\.listModels === 'function'\) return;\n\s*for \(const c of chats\) if \(c !== chat && !c\.disposed && c\.conversation && c\.conversation\.engine === conv\.engine\) c\.reloadModels\(\);/,
     "the core lists the models again in the agent's other tabs");
 });
 

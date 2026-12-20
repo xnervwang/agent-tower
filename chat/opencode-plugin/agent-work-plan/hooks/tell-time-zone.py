@@ -20,9 +20,10 @@ once the context has grown well past where it was last said. The sentence is abo
 message cost that much again each time for a fact that had not changed. Nothing at all is said while the two zones
 agree, which keeps a window on its own machine at no cost.
 
-The zone comes from the panel, by way of the extension (src/panel-tz.js reports it, extension.js leaves it in
-ZONE_FILE). The hook has no zone database of its own - Python 3.9's zoneinfo is not there on every machine this runs
-on - so it asks the C library, through TZ and the system's zone files, what the time is there.
+The zone comes from the panel, by way of the extension (src/panel-tz.js reports it, extension.js leaves it in this
+machine's file under ZONE_DIR, or in ZONE_FILE when it names no machine). The hook has no zone database of its own -
+Python 3.9's zoneinfo is not there on every machine this runs on - so it asks the C library, through TZ and the
+system's zone files, what the time is there.
 """
 import json
 import os
@@ -40,6 +41,10 @@ from plan_path import (AGENT, TOLD_BY, TOLD_SUFFIX, agent_told, current_context,
                        settings, side_file, write_quietly)
 
 ZONE_FILE = "client-time-zone.json"
+# Each machine's file of the zone, <machine>.json, as shared/host/hook-settings.js zoneFile() names it: machines that
+# share the home folder share this folder too, and each has a reader of its own. ZONE_FILE, one file for every
+# machine, is read when this machine has none.
+ZONE_DIR = "client-time-zone"
 # An IANA name as Intl reports it. It becomes a path under the zone database, so nothing that could climb out of it.
 ZONE_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$")
 ZONE_DIRS = ("/usr/share/zoneinfo", "/usr/lib/zoneinfo", "/usr/share/lib/zoneinfo")
@@ -49,14 +54,28 @@ ZONE_DIRS = ("/usr/share/zoneinfo", "/usr/lib/zoneinfo", "/usr/share/lib/zoneinf
 REPEAT_TOKENS = 100_000
 
 
-def reported_zone(directory=None):
+def zone_files(directory):
+    """Where the zone may be, in the order it is looked for: this machine's file, then ZONE_FILE."""
     try:
-        with open(os.path.join(directory or data_dir(), ZONE_FILE), encoding="utf-8") as fh:
-            given = json.load(fh)
+        import proc_alive
+        own = proc_alive.machine_name()
     except Exception:
-        return ""
-    zone = given.get("timeZone") if isinstance(given, dict) else None
-    return zone if isinstance(zone, str) and ZONE_NAME.match(zone) else ""
+        own = ""
+    files = [os.path.join(directory, ZONE_DIR, own + ".json")] if own and own not in (".", "..") else []
+    return files + [os.path.join(directory, ZONE_FILE)]
+
+
+def reported_zone(directory=None):
+    for path in zone_files(directory or data_dir()):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                given = json.load(fh)
+        except Exception:
+            continue
+        zone = given.get("timeZone") if isinstance(given, dict) else None
+        if isinstance(zone, str) and ZONE_NAME.match(zone):
+            return zone
+    return ""
 
 
 def clock_in(zone, now):

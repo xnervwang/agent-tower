@@ -1,0 +1,17 @@
+{
+  "id": "claude-usage-dialog-compact",
+  "what": "Compact in the Context usage dialog of a Claude Code page as Claude Code's panel sets it in its new look: 4px under the top of what is in the dialog beside the count, with corners of 4px, keeping its fill under the pointer; and the dialog's close button taking the panel's hover fill under the pointer (the text colour at 14%, 11% in a light theme), in Dark Modern and Light Modern",
+  "steps": [
+    "claude-usage-dialogs"
+  ],
+  "looks": [
+    "claude-usage-dialogs-01-context-dark"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

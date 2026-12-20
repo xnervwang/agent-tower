@@ -57,7 +57,7 @@ function specificity(sel) {
 }
 const beats = (a, b) => a[0] !== b[0] ? a[0] > b[0] : a[1] !== b[1] ? a[1] > b[1] : a[2] > b[2];
 
-const ASK_IN_DOCK = 'body[data-agent="Codex"] #dock > .question.cc-ask.docked:not(.settled)';
+const ASK_IN_DOCK = 'body[data-look="codex"] #dock > .question.cc-ask.docked:not(.settled)';
 const OPEN_ASK = 'body .permission:not(.settled),\nbody .question:not(.settled)';
 
 test("a question of Codex's own over the message box is as wide as the box, its right side at the box's", () => {
@@ -73,7 +73,7 @@ test("a question of Codex's own over the message box is as wide as the box, its 
 });
 
 test("the width Codex's page gives an open request would run a card in the dock past the page's right side", () => {
-  const ask = value(rule(CHROME, 'body[data-agent="Codex"]'), '--ask-w');
+  const ask = value(rule(CHROME, 'body[data-look="codex"]'), '--ask-w');
   assert.ok(ask, "codex-chrome.css sets --ask-w on a Codex page");
   /* Pages 1082, 540, 343 and 259 wide, the dock 16px in from each side, the log's scrollbar 10px or none. */
   for (const [w, sb] of [[1082, 10], [540, 10], [343, 10], [259, 10], [259, 0]]) {
@@ -86,7 +86,7 @@ test("the width Codex's page gives an open request would run a card in the dock 
 });
 
 test('the rule is the Codex page\'s, for its own question waiting in the dock only', () => {
-  assert.ok(ASK_IN_DOCK.startsWith('body[data-agent="Codex"] '), "it starts at a Codex page's body");
+  assert.ok(ASK_IN_DOCK.startsWith('body[data-look="codex"] '), "it starts at a Codex page's body");
   assert.ok(/#dock > /.test(ASK_IN_DOCK) && /\.docked:not\(\.settled\)$/.test(ASK_IN_DOCK), 'a card in the dock that still waits');
   assert.ok(!/#dock > \.question\.cc-ask\.docked/.test(CSS), "chat.css, the three pages' sheet, has no such rule of its own");
   const widths = [...CHROME.matchAll(/(?:^|\n)([^\n{}]*\.question[^\n{}]*) \{\n([^}]*)\}/g)]

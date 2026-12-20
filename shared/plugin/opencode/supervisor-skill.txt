@@ -326,10 +326,11 @@ Judge what the row waits for from its title and note; if they do not say, read t
 send nothing, do not tell the user, and reply with a single dash (`-`) and nothing else.
 
 === closed-rows-peek
-You get the notice after the turn ends, when the conversation is idle, has stopped with a reply the user has not read,
-or has only background work left running, whoever started that turn. Agent Tower reports each closed row once, retrying
-a little later if the notice does not reach you. A row closed in a turn you started comes with that turn's "finished its
-turn." line. `supervise_peek` with the conversation's session id shows its latest reply.
+After the turn ends, whoever started it, Agent Tower checks for closed top-level rows when the conversation is idle, has
+stopped with a reply the user has not read, or has only background work left running. You see those rows in the next
+notice you get for another reason. Agent Tower reports each closed row once, retrying a little later if the notice does
+not reach you. A row closed in a turn you started comes with that turn's "finished its turn." line. `supervise_peek`
+with the conversation's session id shows its latest reply.
 === handoff-said
 1. Find the user's own words in that conversation: call `supervise_peek` with its session id or key and `said` set to
    true. It returns the user's latest messages there, with their times. Only words you find there count as the user's.
@@ -437,7 +438,7 @@ comes when the user moved the conversation to another supervisor in the Supervis
 === notices-intro
 Agent Tower sends you a line that begins "Supervisor notice from Agent Tower, not a message from the user" when a
 conversation you lead starts waiting for the user (a permission prompt, a question it asked the user, its plan's
-approval), has a new question for the user in its plan, closes a top-level row of its plan, or has background work that
+approval), has a new question for the user in its plan, or has background work that
 ended and that no turn has looked at since. You also get a notice when the conversation finishes the first turn after a
 message you sent it, once per message. Later turns, such as a turn that starts when its own background work ends, are
 not reported, and a row of your own plan that names the conversation brings no notice.

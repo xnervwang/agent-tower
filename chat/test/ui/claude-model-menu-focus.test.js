@@ -233,7 +233,7 @@ test('wired, Tab moves the keys only while the menu is open, and the focus leavi
 /* ---------- the page's wiring ---------- */
 
 test('on a Claude Code page the model button keeps the keys as a combobox named as the panel\'s; on an OpenCode page the filter box; a Codex page as it was', () => {
-  assert.match(PAGE, /const MF = AGENT !== 'Codex' && window\.ModelMenuFocus \? window\.ModelMenuFocus : null;/);
+  assert.match(PAGE, /const MF = LOOK === 'panel' && window\.ModelMenuFocus \? window\.ModelMenuFocus : null;/);
   assert.match(PAGE, /const keyHolder = \(\) => \(modelFilter\.hidden \? modelSel : modelFilter\);/);
   const init = partOf('  if (MF) {\n    modelMenu.removeAttribute(\'role\');', '  /* "Model" over the list;');
   assert.match(init, /modelMenu\.removeAttribute\('aria-label'\);/, 'the menu no dialog of its own');
@@ -254,7 +254,7 @@ test('the keys go on from the models to the Effort row and the switches, which a
   assert.match(PAGE, /el: modelMenu, rows: modelRows, pick: \(row\) => \{ modelIndex = modelRows\(\)\.indexOf\(row\); nameLit\(\); \}/, 'a row the pointer lit named too');
   assert.match(partOf('  function closeModels(refocus) {', '    if (refocus) input.focus();'), /if \(MF\) markModel\(\);/, 'shut, the button names none');
   assert.match(partOf('  function renderEffort() {', '    effortBox.title = '), /if \(ES\) label\.setAttribute\('role', 'option'\);/);
-  assert.match(PAGE, /const ES = AGENT !== 'Codex' && window\.EffortSlider \? window\.EffortSlider : null;/, 'on the pages MF wires, not on a Codex page');
+  assert.match(PAGE, /const ES = LOOK === 'panel' && window\.EffortSlider \? window\.EffortSlider : null;/, 'on the pages MF wires, not on a Codex page');
   assert.match(partOf('  function renderSwitches() {', '  function flipSwitch(row) {'), /if \(MF\) \{ row\.setAttribute\('role', 'option'\); row\.tabIndex = -1; \}\n\s*row\.setAttribute\('aria-checked', on \? 'true' : 'false'\);/);
   assert.match(PAGE, /if \(!MF\) \{\n\s*effortBox\.setAttribute\('role', 'group'\);/, 'no group round the slider but on a Codex page');
   assert.match(PAGE, /if \(!MF\) \{\n\s*switchBox\.setAttribute\('role', 'group'\);/);
@@ -304,15 +304,15 @@ test('Left and Right with the Effort row lit move the effort, as the panel passe
 test('the lit row has the focus\'s ring while the keys moved it, none under the pointer or after a press, a clear one while the slider has the keys', () => {
   const rule = (sel) => { const i = CSS.indexOf(sel); assert.ok(i >= 0, sel); return CSS.slice(CSS.indexOf('{', i), CSS.indexOf('}', i) + 1); };
   assert.match(rule('#modelMenu:not([data-pointer-leads], [data-pressed-last]) :is(.menu-item, .model-switch).active:not(:hover)'), /outline: 1px solid var\(--at-accent\);\s*outline-offset: -1px;/);
-  assert.match(rule('body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu:not([data-pointer-leads]) :is(.menu-item, .model-switch).active'), /outline: 2px solid var\(--at-accent\);\s*outline-offset: -2px;/);
-  assert.match(rule('body:not([data-agent="Codex"]) #modelMenu:has(.model-effort-steps[role="slider"]:focus-visible) :is(.menu-item, .model-switch).active'), /outline: 1px solid transparent;\s*outline-offset: -1px;/);
-  assert.match(rule('body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu:has(.model-effort-steps[role="slider"]:focus-visible) :is(.menu-item, .model-switch).active'), /outline-color: var\(--vscode-contrastBorder\);/);
-  assert.match(CSS, /@media \(forced-colors: none\) \{\n\s*body:not\(\[data-agent="Codex"\]\) #tools \.model-pill #model\[aria-activedescendant\]:focus-visible \{\n\s*outline: none;/, 'the button no ring of its own');
-  assert.match(rule('body.vscode-high-contrast:not([data-agent="Codex"]) #tools .model-pill #model[aria-activedescendant]:focus-visible'), /outline: 1px dashed var\(--at-accent\);\s*outline-offset: -1px;/);
-  assert.match(rule('body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu[data-pointer-leads] .model-switch.active'), /outline: 1px dashed var\(--at-accent\);\s*outline-offset: -1px;/,
+  assert.match(rule('body.vscode-high-contrast[data-look="panel"] #modelMenu:not([data-pointer-leads]) :is(.menu-item, .model-switch).active'), /outline: 2px solid var\(--at-accent\);\s*outline-offset: -2px;/);
+  assert.match(rule('body[data-look="panel"] #modelMenu:has(.model-effort-steps[role="slider"]:focus-visible) :is(.menu-item, .model-switch).active'), /outline: 1px solid transparent;\s*outline-offset: -1px;/);
+  assert.match(rule('body.vscode-high-contrast[data-look="panel"] #modelMenu:has(.model-effort-steps[role="slider"]:focus-visible) :is(.menu-item, .model-switch).active'), /outline-color: var\(--vscode-contrastBorder\);/);
+  assert.match(CSS, /@media \(forced-colors: none\) \{\n\s*body\[data-look="panel"\] #tools \.model-pill #model\[aria-activedescendant\]:focus-visible \{\n\s*outline: none;/, 'the button no ring of its own');
+  assert.match(rule('body.vscode-high-contrast[data-look="panel"] #tools .model-pill #model[aria-activedescendant]:focus-visible'), /outline: 1px dashed var\(--at-accent\);\s*outline-offset: -1px;/);
+  assert.match(rule('body.vscode-high-contrast[data-look="panel"] #modelMenu[data-pointer-leads] .model-switch.active'), /outline: 1px dashed var\(--at-accent\);\s*outline-offset: -1px;/,
     'under the pointer in high contrast the Effort and switch rows dashed, as claude-menu-hover.css draws the rows of models');
   assert.match(rule('#modelMenu > .model-effort-box:has(> .model-effort-label.active)::after {'), /inset: 5px 5px 0;[\s\S]*z-index: -1;[\s\S]*border-radius: 4px;/, 'the Effort row inset as the list\'s rows');
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\):not\(\.vscode-high-contrast\) #modelMenu \.model-switch\.active,\n[^{]*\{\n\s*background: var\(--at-fill\);/, 'lit on the list\'s fill');
+  assert.match(CSS, /body\[data-look="panel"\]:not\(\.vscode-high-contrast\) #modelMenu \.model-switch\.active,\n[^{]*\{\n\s*background: var\(--at-fill\);/, 'lit on the list\'s fill');
   assert.ok(pageAt('model-menu-focus.css') > pageAt('claude-model-pill.css') && pageAt('claude-model-pill.css') > pageAt('effort-slider.css') && pageAt('effort-slider.css') > pageAt('claude-look.css'),
     'after the sheets whose rules it adds to');
 });

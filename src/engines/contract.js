@@ -209,6 +209,10 @@
  *                              'unsupported' for a conversation Codex keeps no record of to hold the name (one started
  *                              as ephemeral). Codex's deleteSession resolves with { children }, the ids of the
  *                              subagents deleted with it, and refuses one whose subagent is open or running.
+ *                              deleteSession(id, { keepScratch: true }) leaves the conversation's scratch folders, which
+ *                              Agent Tower then removes as the user chose (src/resources.js); Claude Code's and
+ *                              Codex's engines take it, and for OpenCode the chat pages' source does instead
+ *                              (chat/src/host/session-source.js).
  *   keepSupervisorChoice(id, { model, effort })   optional: keeps the model and effort a supervisor chose for a
  *                              conversation no window shows, for whichever window opens it next to set (Codex's also
  *                              sets it at once on one open in this window); true, or a Promise of it (Claude Code's and
@@ -242,12 +246,13 @@
  *                              title colours (src/engines/claude/earlier-lists.js), or null when they cannot be read yet
  *   unarchive(id)              optional (Codex): Promise; takes the conversation out of Codex's archive. session() and
  *                              renameSession() do so themselves for one in it.
- *   describeDeletion(ids, { planDir })   optional (Codex): Promise of [{ sessionId, what }], what deleting each removes,
+ *   describeDeletion(ids, { planDir })   optional (Codex): Promise of [{ sessionId, what, scratch }], what deleting each removes,
  *                              for the confirmation: Codex's record of it and of its subagents with their size on disk,
  *                              its work plan and wake-up in `planDir` when the caller gives it, the long pastes it was
  *                              sent ("the pasted text", "N pasted texts": the folders the chat page keeps them in,
  *                              src/engines/codex/pasted.js), and a word when it or a subagent is open elsewhere and so
- *                              is not deleted now
+ *                              is not deleted now; `scratch` lists the work plan plugin's scratch folders of it and of
+ *                              its subagents, which deleteSession(id, { keepScratch: true }) leaves in place
  *   canTemporary(), deleteTemporary(id)   optional (Codex, src/engines/codex/temporary.js): canTemporary() true says
  *                              deleteTemporary(id) deletes a temporary conversation once Agent Tower asks. It never
  *                              rejects: Promise of { sessionId, outcome: 'done' | 'refused' | 'failed', reason, gone,
@@ -353,6 +358,12 @@
  *                              { dispose }
  *   dispose()                  Promise; stops every process the engine started
  *                              (Codex's: and starts none after it, rejecting what would need its app-server)
+ *   bedrockStatus(), detect(), restart(settings), info(), mcpList(), savedData(op, args), dataPaths(), credentials(),
+ *   sessionStore()             optional (OpenCode's): what the engine's program answers with no conversation named, its
+ *                              Amazon Bedrock status, finding and restarting its program, the program running, its MCP
+ *                              servers, what it keeps on disk for a folder, its folders, credentials and session store
+ *                              (chat/src/host/backend.js). The router gives these calls to the default engine
+ *                              (src/engines/registry.js isDefault) when it has them, and to no other
  *   Codex's engine and conversations have more calls of their own (wake-ups, the work plan plugin, commands left
  *   running, readHistory), each described in its part of the engine; src/engines/codex/features.js lists the parts.
  *   Among the work plan plugin's (src/engines/codex/plugin.js):
@@ -548,6 +559,9 @@
  *     dataDir                    as in a window, ~/.agent-tower/engines/<engine>; storageDir is the storage folder
  *                                of the window that configured the host first
  *     log(line)                  the host's log; nothing a conversation says goes into it
+ *     journalMark(id)            where the host's journal of conversation `id` stands now: { epoch, seq }, seq the
+ *                                number of the last event the host has from it; null when the host has no journal of
+ *                                it. Read as a checkpoint is written (below) and kept in it as it is
  *   There is no vscode module, no window, and no other extension.
  *
  *   reportsPending: true says that each of its conversations sends a `pending` event listing what it still waits for
@@ -576,14 +590,28 @@
  *
  *   A host that restarts, crashes or hands over to a newer build takes over the programs of the one before it. An
  *   engine that can (OpenCode and Codex do) keeps a checkpoint with its program's runner (the spawned child's
- *   checkpoint(state)) and offers:
- *     adopt(children)            Promise of { conversations: [{ conv, replaysTurn }], start() }: of the runners an
- *                                earlier host left, `children` (each with `kept`, the engine's last checkpoint, and
- *                                follow(from) to read the program's output from byte `from`), it takes the one it
- *                                checkpointed and stops the others. Each conversation comes back as an object;
- *                                `replaysTurn` names the turn that was running, which start() tells again from its
- *                                first event before the output is read on, and the host drops what it had logged of it
+ *   checkpoint(state), true once written; `state` names the engine as `engine`) and offers:
+ *     adopt(children)            Promise of { conversations: [{ conv, replaysTurn } or { conv, resumesAt }], start() }:
+ *                                of the runners an earlier host left, `children` (each with `kept`, the engine's last
+ *                                checkpoint, `handedOver`, whether that host let go of it rather than ending without
+ *                                doing so, and follow(from) to read the program's output from byte `from`), it takes
+ *                                the one it checkpointed and stops the others. Each conversation comes back as an
+ *                                object, its turnRunning as at that checkpoint. `replaysTurn` names the turn that was
+ *                                running, which start() tells again from its first event before the output is read on,
+ *                                and the host drops what it had logged of it. `resumesAt` is the journalMark() kept with
+ *                                that checkpoint: the host drops what it logged after it, and start() tells again
+ *                                everything after the checkpoint; a journal that ends there goes on as it is. One of the
+ *                                two at most
  *     suspend()                  a last checkpoint, then the runners are let go of without stopping the programs
+ *   A host may end without suspend(), so an engine whose programs are to go on after a crash keeps the checkpoint up to
+ *   date while they run: written at once before a message goes to the program or a turn starts, as a turn ends, as the
+ *   program asks something and once its answer is written, as work in the background starts or ends, and after any event
+ *   the engine gives that the program's output will not give again (a userMessage, a turnEnd of its own, a
+ *   historyReplaced); otherwise within half a second of a change. A checkpoint read for resumesAt holds the byte of the
+ *   output read so far and the journalMark() taken in the same moment, when every event of the output before that byte
+ *   has been given and none after. A host that asks a program to stop (child.stop(), kill() with SIGTERM or SIGKILL)
+ *   removes its checkpoint, and checkpoint() is false from then on; a checkpoint whose format an engine does not know is
+ *   one it leaves the program to finish rather than stops, where it can.
  *   An engine without them has its programs stopped when the host goes, and its conversations open again from its
  *   records. Claude Code's engine has both. A program that has answered initialize and has something going is left as it
  *   runs, its input open: a turn, a permission prompt or a question waiting, messages queued, work in the background, a
@@ -867,6 +895,21 @@
  *                    on a reasoning event without words just before the thought ends, and for a replayed thought on the
  *                    reasoning event itself, from the times OpenCode's export gives. A live one carries the time it
  *                    came as `at` (see `at`).
+ *   textEnd          the text the page is writing as its reply's last row (the last text since the turn's last other
+ *                    row) is whole: the agent finished that block of its reply, as Claude Code's content_block_stop of a
+ *                    text block says, and a page that holds back part of a reply still being written (by paragraphs
+ *                    or by lines) draws it all at once. `replyId` names the reply where the engine knows it; one of
+ *                    another reply than that row's, or with no such row, changes nothing. Text that comes after it for
+ *                    the same row goes on it, and is held back again until the next textEnd. Only live: a replay's text
+ *                    is whole and has none. The Claude engine gives one for each text block of the conversation's own
+ *                    model calls whose words streamed, not a subagent's. The Codex engine gives one, after the item's
+ *                    text, as an agentMessage item of a live turn completes, whether its words streamed or came whole
+ *                    with item/completed; none for a message that only lists questions, nor for reasoning. OpenCode
+ *                    says over ACP when text comes but not when it is whole, so its engine gives one live before what
+ *                    next comes that is not more of the same reply's text: a call (from the pending tool_call OpenCode
+ *                    sends as the model starts writing the call's input), thinking, a permission request, a
+ *                    compaction, a note for the model or another reply's text, and before the turn's end unless the
+ *                    turn failed or was stopped (chat/src/opencode/mapper.js, which agy acp's engine shares).
  *   replyId          on text, reasoning and toolCall: the model's reply the event is part of, the message one model call
  *                    answered with (Claude Code's assistant message.id, OpenCode's assistant message id), live and
  *                    replayed; the events of one reply have the same one. Left out where the engine cannot tell, as for
@@ -1158,6 +1201,7 @@
  *   { type: 'goal', goal: Goal | null, achieved?: Achievement } |
  *   { type: 'text', delta: string, at?: number, phase?: string, replyId?: string } |
  *   { type: 'reasoning', delta: string, at?: number, durationMs?: number, replyId?: string } |
+ *   { type: 'textEnd', replyId?: string } |
  *   { type: 'thinkingTokens', estimate: number | null } |
  *   { type: 'toolCall', id: string, name: string, input: object, at: number, namespace?: string, subagent?: { childId: string, title: string },
  *     replyId?: string, besideWords?: boolean } |
@@ -1612,7 +1656,8 @@
  * }} Conversation
  */
 
-const ENGINE_IDS = Object.freeze(['opencode', 'claude', 'codex', 'antigravity']);
+/* The engines, in the order the router loads them (src/engines/registry.js). */
+const { ENGINE_IDS } = require('./registry');
 const STOP_REASONS = Object.freeze(['endTurn', 'toolUse', 'maxTokens', 'refused', 'reasoningOnly']);
 const ERROR_KINDS = Object.freeze(['auth', 'permission', 'modelNotEnabled', 'throttled', 'usageLimit', 'contextTooLong', 'badRequest', 'refused', 'unavailable', 'aborted', 'notStarted', 'exited']);
 const PERMISSION_DECISIONS = Object.freeze(['allowOnce', 'allowSession', 'deny']);

@@ -113,12 +113,12 @@ test('the pills, the list and the Add comment button look as they do in the pane
   assert.match(rule(CSS, '.plan-notes.numbered .plan-note'), /padding-left: 0;\n\s*border-left: none;/, 'no line down the comment');
   assert.match(rule(CSS, '.plan-notes.numbered .plan-note-body'), /padding-left: 2em;\n\s*color: var\(--at-ink-read\);/);
   assert.match(rule(CSS, '.plan-notes.numbered .plan-note-quote'), /color: var\(--at-ink-quiet\);[\s\S]*font-size: 0\.95em;\n\s*font-style: normal;/, 'the quote not italic');
-  const btn = rule(CSS, 'body:not([data-agent="Codex"]) .plan-note-btn');
+  const btn = rule(CSS, 'body[data-look="panel"] .plan-note-btn');
   for (const d of ['padding: 4px 12px;', 'border: 1px solid transparent;', 'border-radius: 6px;', 'background: var(--at-main-button-fill);',
     'font: 600 var(--vscode-chat-font-size, 13px) / 1.4 var(--at-page-font);', 'white-space: nowrap;']) {
     assert.ok(btn.includes(d), `the Add comment button: ${d}`);
   }
-  assert.match(rule(CSS, 'body.vscode-high-contrast:not([data-agent="Codex"]) .plan-note-btn'), /border-color: var\(--vscode-contrastBorder\);\n\s*box-shadow: none;/);
+  assert.match(rule(CSS, 'body.vscode-high-contrast[data-look="panel"] .plan-note-btn'), /border-color: var\(--vscode-contrastBorder\);\n\s*box-shadow: none;/);
 });
 
 test("the plan's tab: a head line over a hairline, its words 1px over the chat text", () => {

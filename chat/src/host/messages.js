@@ -22,10 +22,18 @@
  * Each call confirms one request. "Here" is a window's chat pages, or the conversation host, which feeds it the events
  * of the conversations it runs (Agent Tower's src/agent-host/checks.js).
  *
+ * A Claude Code conversation that runs nowhere here, in a terminal or as a claude --bg session, has no events here.
+ * When the Claude Code source asks about one (it names its agent in madeRequest's `ctx`), the check reads the
+ * conversation's transcript instead (deps.transcriptOf), as src/host/retitle.js does for a rename: Claude Code writes a
+ * Bash call there before it runs the command. The call has to be in a record of the conversation itself, not of a
+ * subagent, run message.py send with the same `to` and text, and be made in the same window of time around the
+ * request; each such call confirms one request too.
+ *
  * No editor API here: the conversation host loads this file too.
  */
 const { messageSends, asksByCommand, shellCommand } = require('./shell-calls');
 const approvedCalls = require('./approved-calls');
+const { tailRecords } = require('./record-tail');
 
 /* The tool's name as the conversation reports the call; OpenCode may put a prefix before a plugin's tool. */
 const TOOL = /(?:^|[_.:/-])message_conversation$/;
@@ -44,23 +52,35 @@ const CALL_AFTER_MS = 8000;
 const CONFIRM_MS = 8000;
 const POLL_MS = 200;
 const KEPT = 16;
+/* How often madeRequest() reads a transcript again while it waits for the call to be written there. */
+const RECORD_POLL_MS = 500;
+/* How many transcript calls that confirmed a request are remembered, so that none confirms a second one. */
+const USED_KEPT = 256;
 
 /*
  * deps (all optional):
  *   isOpen(id)          whether the conversation is open in this window
  *   engineOf(id)        'opencode', 'claude', 'codex' or 'antigravity'; another answer counts as 'opencode'
- *   now(), confirmMs, pollMs, log(line)
+ *   transcriptOf(id)    the path of a Claude Code conversation's transcript, or ''. With it, a Claude Code conversation
+ *                       that is not open here is confirmed from its transcript
+ *   now(), confirmMs, pollMs, recordPollMs, log(line)
  */
 function createMessageChecks(deps = {}) {
   const now = deps.now || Date.now;
   const confirmMs = deps.confirmMs == null ? CONFIRM_MS : deps.confirmMs;
   const pollMs = deps.pollMs || POLL_MS;
+  const recordPollMs = deps.recordPollMs || RECORD_POLL_MS;
   const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
   const open = (id) => { try { return deps.isOpen ? deps.isOpen(id) === true : true; } catch (_) { return false; } };
   const engineOf = (id) => { try { return deps.engineOf ? String(deps.engineOf(id) || '') : ''; } catch (_) { return ''; } };
+  const readsTranscripts = typeof deps.transcriptOf === 'function';
+  const transcriptOf = (id) => { try { return String(deps.transcriptOf(id) || ''); } catch (_) { return ''; } };
   /* id -> [{ to, text, via, command, toolId, at, waiting? }], the calls seen in it lately, oldest first; `text` null for a
      command whose text came from a pipe, which `command` then has to contain */
   const calls = new Map();
+  /* The transcript calls that have confirmed a request, as `<tool call id>#<the send's place in its command>`, oldest
+     first. */
+  const used = new Set();
   let gone = false;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -100,17 +120,66 @@ function createMessageChecks(deps = {}) {
       && (!at || (c.at >= at - (via === 'command' ? COMMAND_BEFORE_MS : CALL_BEFORE_MS) && c.at <= at + CALL_AFTER_MS)));
   }
 
-  /* Agent Tower's madeRequest(sessionId, kind, text, details): resolves to true once a matching call is seen within
-     confirmMs, and to false otherwise. */
-  async function madeRequest(id, kind, text, details) {
-    if (kind !== 'send' || typeof id !== 'string' || typeof text !== 'string' || !open(id)) return false;
+  /* The message.py send in Claude Code transcript `file` that sent `text` to `to`, in a record of the conversation
+     itself made from COMMAND_BEFORE_MS before `at` to CALL_AFTER_MS after it, and not in `used`: its key in `used`, or
+     ''. A call without an id cannot be told apart from another one, so it confirms nothing. */
+  function transcriptSend(file, to, text, at) {
+    const recs = tailRecords(file);
+    for (let i = recs.length - 1; i >= 0; i--) {
+      const r = recs[i];
+      if (r.type !== 'assistant' || r.isSidechain === true) continue;
+      const t = Date.parse(r.timestamp);
+      if (!(t >= at - COMMAND_BEFORE_MS && t <= at + CALL_AFTER_MS)) continue;
+      const blocks = r.message && Array.isArray(r.message.content) ? r.message.content : [];
+      for (const b of blocks) {
+        if (!b || b.type !== 'tool_use' || b.name !== 'Bash' || typeof b.id !== 'string' || !b.id || !b.input || typeof b.input.command !== 'string') continue;
+        const command = b.input.command;
+        const sends = messageSends(command);
+        for (let j = 0; j < sends.length; j++) {
+          const s = sends[j], key = `${b.id}#${j}`;
+          if (used.has(key) || s.to.trim() !== to) continue;
+          if (s.text === null ? !!text && command.includes(text) : s.text === text) return key;
+        }
+      }
+    }
+    return '';
+  }
+
+  /* madeRequest() for a Claude Code conversation not open here: true once its transcript shows the call, read again
+     every recordPollMs for up to confirmMs. */
+  async function fromTranscript(id, to, text, at) {
+    if (!at) { log(`message from ${id} to ${to}: the request gives no time to look for its call by`); return false; }
+    const file = transcriptOf(id);
+    if (!file) { log(`message from ${id} to ${to}: no transcript of this Claude Code conversation was found`); return false; }
+    for (let waited = 0; !gone; waited += recordPollMs) {
+      const key = transcriptSend(file, to, text, at);
+      if (key) {
+        used.add(key);
+        if (used.size > USED_KEPT) used.delete(used.values().next().value);
+        return true;
+      }
+      if (waited >= confirmMs) break;
+      await sleep(recordPollMs);
+    }
+    log(`message from ${id} to ${to}: its transcript has no message.py send command with that text`);
+    return false;
+  }
+
+  /* Agent Tower's madeRequest(sessionId, kind, text, details), with `ctx` { engine } from the source that asks: resolves
+     to true once a matching call is seen within confirmMs, and to false otherwise. */
+  async function madeRequest(id, kind, text, details, ctx) {
+    if (kind !== 'send' || typeof id !== 'string' || typeof text !== 'string') return false;
+    const here = open(id);
+    const elsewhere = !here && readsTranscripts && !!ctx && ctx.engine === 'claude';
+    if (!here && !elsewhere) return false;
     const to = details && typeof details.to === 'string' ? details.to.trim() : '';
     const at = details && Number.isFinite(details.at) ? details.at : 0;
     /* A request without `via` comes from a plugin older than `via`, which had only the tool. */
     const via = details && details.via !== undefined ? details.via : 'tool';
     if (!to) return false;
     /* A Claude Code or Antigravity conversation sends with a command, the others with a tool. */
-    if (via !== (asksByCommand(engineOf(id)) ? 'command' : 'tool')) { log(`message from ${id} to ${to}: via ${JSON.stringify(via)} is not how this conversation sends`); return false; }
+    if (via !== (asksByCommand(here ? engineOf(id) : 'claude') ? 'command' : 'tool')) { log(`message from ${id} to ${to}: via ${JSON.stringify(via)} is not how this conversation sends`); return false; }
+    if (elsewhere) return fromTranscript(id, to, text, at);
     for (let waited = 0; !gone; waited += pollMs) {
       const i = find(id, to, text, at, via);
       if (i >= 0) {
@@ -130,8 +199,8 @@ function createMessageChecks(deps = {}) {
     madeRequest,
     /* Call when the conversations open here change. */
     forget(ids) { const keep = new Set(ids); for (const id of [...calls.keys()]) if (!keep.has(id)) calls.delete(id); },
-    dispose() { gone = true; calls.clear(); },
+    dispose() { gone = true; calls.clear(); used.clear(); },
   };
 }
 
-module.exports = { createMessageChecks, TOOL, CODEX_TOOL, CALL_BEFORE_MS, COMMAND_BEFORE_MS, CALL_AFTER_MS, CONFIRM_MS };
+module.exports = { createMessageChecks, TOOL, CODEX_TOOL, CALL_BEFORE_MS, COMMAND_BEFORE_MS, CALL_AFTER_MS, CONFIRM_MS, RECORD_POLL_MS };

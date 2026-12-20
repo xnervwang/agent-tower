@@ -288,8 +288,8 @@ function boxState() {
  *   inherited   the same through a custom property that is inherited, so that every row's style has it
  *   block       `after` with the log laid out as a block, not a column flex container
  *   hidden      `padding` with the log's rows content-visibility: auto, so that those out of sight are not laid out
- * The result also gives `rows`, the number of the log's children; `elements`, the number of its elements; and
- * `container`, the log's container-type. Nothing of it is left on the page.
+ * The result also gives `rows`, the number of the log's rows, those in its blocks too; `children`, the number of its
+ * children; `elements`, the number of its elements; and `container`, the log's container-type. Nothing of it is left on the page.
  */
 function relayoutCosts(n) {
   const log = document.getElementById('log');
@@ -336,7 +336,8 @@ function relayoutCosts(n) {
   log.classList.remove('typing-lag-hidden');
   style.remove();
   void log.scrollHeight;
-  return { padding, after, inherited, block, hidden, rows: log.children.length, elements: log.getElementsByTagName('*').length, container: getComputedStyle(log).containerType };
+  const rows = [...log.children].reduce((k, e) => k + (e.classList.contains('log-block') ? e.childElementCount : 1), 0);
+  return { padding, after, inherited, block, hidden, rows, children: log.children.length, elements: log.getElementsByTagName('*').length, container: getComputedStyle(log).containerType };
 }
 
 /*
@@ -723,7 +724,7 @@ async function cases(t, f, who, list, { id = '', dir, grow = false }) {
   const lay = await f.evaluate(relayoutCosts, 10).catch(() => null);
   if (lay) {
     out.relayout = lay;
-    console.log(`  note  typing-lag: ${who}: room under the log made again (median of 10, ${lay.rows} rows, ${lay.elements} elements, container-type ${lay.container}): log padding ${lay.padding} ms, a box after the last row by a property not inherited ${lay.after} ms, by an inherited one ${lay.inherited} ms, the box with the log a block ${lay.block} ms, the padding with the rows content-visibility: auto ${lay.hidden} ms`);
+    console.log(`  note  typing-lag: ${who}: room under the log made again (median of 10, ${lay.rows} rows in ${lay.children} children, ${lay.elements} elements, container-type ${lay.container}): log padding ${lay.padding} ms, a box after the last row by a property not inherited ${lay.after} ms, by an inherited one ${lay.inherited} ms, the box with the log a block ${lay.block} ms, the padding with the rows content-visibility: auto ${lay.hidden} ms`);
   }
   /* The same change of the room under the list of messages on any page, Claude Code's panel too (roomCosts()). */
   const room = await f.evaluate(roomCosts, 10).catch(() => null);
@@ -818,10 +819,10 @@ async function longLog(t, o, agent, { request = false } = {}) {
   const view = vm.toView(vm.reduceAll(events, vm.reduce(vm.initialState(), { type: 'ui.agent', engine }), Date.now()));
   const sent = await t.call(`${CHAT} return api.test.postTo(arg.id, { type: 'reset', items: arg.items });`, { id: o.id, items: view.items }).catch((e) => String(e));
   /* Waits until the log, which groups a turn's calls together, has more than a hundred rows and three reads in a row
-     give the same count. */
+     give the same count; a block's rows (chat.js P.logBlocks) are counted as rows. */
   let last = -1, same = 0;
   const rows = await t.until(async () => {
-    const n = await o.f.evaluate(() => document.getElementById('log').children.length).catch(() => 0);
+    const n = await o.f.evaluate(() => [...document.getElementById('log').children].reduce((k, e) => k + (e.classList.contains('log-block') ? e.childElementCount : 1), 0)).catch(() => 0);
     same = n === last ? same + 1 : 0;
     last = n;
     return n > 100 && same >= 2 ? n : null;
@@ -861,7 +862,8 @@ function overLong(r, agent, limits = LONG_LIMITS) {
 
 /* Gives page `o` of `agent` a made-up conversation of `rows` rows (lib/shaped-history-events.js) through the host's
    channel and waits until its log's count of rows has stayed the same for DRAWN_MS. Returns what was drawn
-   ({ items, rows, elements, skipped, ms }), or null if the page did not draw it. */
+   ({ items, rows, children, blocks, elements, skipped, ms }: the rows those in the log's blocks too, chat.js
+   P.logBlocks; `skipped` the log's children skipped while out of sight), or null if the page did not draw it. */
 async function shapedLog(t, o, agent, rows) {
   const shaped = require('./shaped-history-events');
   const engine = { Codex: 'codex', 'Claude Code': 'claude', OpenCode: 'opencode' }[agent];
@@ -870,7 +872,7 @@ async function shapedLog(t, o, agent, rows) {
   const sent = await t.call(`${CHAT} return api.test.postTo(arg.id, { type: 'reset', items: arg.items });`, { id: o.id, items: view.items }).catch((e) => String(e));
   let last = -1, since = Date.now();
   const got = await t.until(async () => {
-    const n = await o.f.evaluate(() => document.getElementById('log').children.length).catch(() => 0);
+    const n = await o.f.evaluate(() => [...document.getElementById('log').children].reduce((k, e) => k + (e.classList.contains('log-block') ? e.childElementCount : 1), 0)).catch(() => 0);
     if (n !== last) { last = n; since = Date.now(); }
     return n >= Math.min(rows, 40) / 2 && Date.now() - since >= DRAWN_MS ? n : null;
   }, 300000, 500);
@@ -879,7 +881,10 @@ async function shapedLog(t, o, agent, rows) {
   const dom = await o.f.evaluate(() => {
     const l = document.getElementById('log');
     l.scrollTop = l.scrollHeight;
-    return { rows: l.children.length, elements: l.getElementsByTagName('*').length, skipped: [...l.children].filter((e) => getComputedStyle(e).contentVisibility === 'auto').length };
+    const kids = [...l.children];
+    const blocks = kids.filter((e) => e.classList.contains('log-block'));
+    return { rows: kids.length - blocks.length + blocks.reduce((k, b) => k + b.childElementCount, 0), children: kids.length, blocks: blocks.length,
+      elements: l.getElementsByTagName('*').length, skipped: kids.filter((e) => getComputedStyle(e).contentVisibility === 'auto').length };
   }).catch(() => null);
   await t.sleep(1000);
   return { items: view.items.length, ms: Date.now() - t0 - DRAWN_MS, ...(dom || {}) };
@@ -955,7 +960,7 @@ async function runLong(t) {
         await o.f.evaluate(markBox);
         const k = await pacedKeys(t, o.f);
         all.pages[agent][rows] = { log, ...k };
-        console.log(`  note  typing-lag-long: ${agent}, ${rows} rows (${log.rows} rows of the log, ${log.elements} elements, ${log.skipped} skipped while out of sight, drawn in ${log.ms} ms): a letter median ${k.letter.median} p95 ${k.letter.p95}; Shift+Enter median ${k.enter.median} p95 ${k.enter.p95}; Backspace median ${k.backspace.median} p95 ${k.backspace.p95} ms`);
+        console.log(`  note  typing-lag-long: ${agent}, ${rows} rows (${log.rows} rows of the log in ${log.children} children, ${log.blocks} of them blocks, ${log.elements} elements, ${log.skipped} children skipped while out of sight, drawn in ${log.ms} ms): a letter median ${k.letter.median} p95 ${k.letter.p95}; Shift+Enter median ${k.enter.median} p95 ${k.enter.p95}; Backspace median ${k.backspace.median} p95 ${k.backspace.p95} ms`);
         check(k.landed && k.letter.n === LONG_KEYS.length && k.enter.n === LONG_GROW && k.backspace.n === LONG_GROW, `typing-lag-long, ${agent}, ${rows} rows: every key went into the box, and the box holds the letters at the end`,
           { landed: k.landed, letters: k.letter.n, enter: k.enter.n, backspace: k.backspace.n });
         if (rows === LONG_SIZES[1]) {

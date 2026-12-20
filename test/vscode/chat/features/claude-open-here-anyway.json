@@ -1,0 +1,14 @@
+{
+  "id": "claude-open-here-anyway",
+  "what": "A message in a Claude Code conversation that a terminal's claude has open, which would start Agent Tower's program, waits: its line says where at once, and once it has waited as long as Claude Code's panel waits before its notice, the line is that notice, with the panel's caution and Open here anyway, which starts the program here anyway and sends the message",
+  "steps": [
+    "claude-other-process"
+  ],
+  "looks": [
+    "claude-other-process-04-open-here",
+    "claude-other-process-05-opened"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

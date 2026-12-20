@@ -49,7 +49,7 @@ function splitList(s) {
   return out;
 }
 const SHEET_RULES = rules(SHEET);
-const PAGE = 'body:not([data-agent="Codex"])';
+const PAGE = 'body[data-look="panel"]';
 /* The declarations of the rule of the sheet with `selector` among its selectors. */
 function decls(selector) {
   const r = SHEET_RULES.find((x) => x.selectors.includes(selector));
@@ -66,7 +66,7 @@ test('every rule is for Claude Code and OpenCode pages only, except the rules fo
   /* A shell call's box is drawn the same on every agent's page (body[data-agent]); a Codex page sets its colours on the
      shell call's row. */
   const shell = (s) => /\.tool\.cc-shell/.test(s) && !/cc-live/.test(s) && (s.startsWith('body[data-agent] ') || s.startsWith('body[data-agent]:not(.vscode-high-contrast) ')
-    || /^body[.\w-]*\[data-agent="Codex"\] \.tool\.cc-shell$/.test(s));
+    || /^body[.\w-]*\[data-look="codex"\] \.tool\.cc-shell$/.test(s));
   /* The rail with no room over an open request (rail-over.js) is hidden on every agent's page. */
   const railBy = (s) => s === 'body #rail.rail-by';
   for (const r of SHEET_RULES) for (const s of r.selectors) assert.ok(s.startsWith(PAGE) || shell(s) || railBy(s), s);

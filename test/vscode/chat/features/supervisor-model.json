@@ -1,0 +1,13 @@
+{
+  "id": "supervisor-model",
+  "what": "Agent Tower's setModel() moving a conversation to another model and effort: the picker shows them, a notice names the supervisor, the model file records it",
+  "steps": [
+    "supervisor-model"
+  ],
+  "looks": [
+    "sm1-model-set-by-supervisor"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

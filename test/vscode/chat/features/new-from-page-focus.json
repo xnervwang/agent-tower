@@ -1,0 +1,16 @@
+{
+  "id": "new-from-page-focus",
+  "what": "With agentTower.chat.enableNewConversationShortcut on and a chat tab in front, Ctrl+N (Cmd+N on macOS) with the keyboard in the Explorer or in the bottom panel's Output opens a new chat tab and no Untitled editor, as Claude Code's shortcut for its panel in a tab does",
+  "steps": [
+    "new-from-page-focus"
+  ],
+  "looks": [
+    "new-from-page-focus-01-explorer",
+    "new-from-page-focus-02-panel"
+  ],
+  "settings": [
+    "agentTower.chat.enableNewConversationShortcut"
+  ],
+  "commands": [],
+  "views": []
+}

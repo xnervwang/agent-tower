@@ -1,0 +1,16 @@
+{
+  "id": "claude-cache-clock-room",
+  "what": "The prompt cache's clock under the message box of a Claude Code page once the cache has gone cold, as in the Claude Code panel's new look: just the icon, centred in a box 20px wide and 26px high, right after the context ring; in a side bar 240 pixels wide the buttons may wrap onto several lines, but the model's name, the mode and the selection's pill '3 lines' are shown in full, no two buttons on a line overlap and none reaches outside the row; at 300 and 344 pixels wide the clock stays right after the ring. All of this holds with and without lines selected, in a dark and a light theme",
+  "steps": [
+    "claude-cache-clock-room"
+  ],
+  "looks": [
+    "claude-cache-clock-room-01-240-dark",
+    "claude-cache-clock-room-02-240-selection-dark",
+    "claude-cache-clock-room-03-344-selection-dark",
+    "claude-cache-clock-room-04-240-selection-light"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

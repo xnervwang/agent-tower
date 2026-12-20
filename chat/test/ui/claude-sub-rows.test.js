@@ -141,7 +141,7 @@ test('the filter\'s button has its fill only while a subagent runs', () => {
   assert.equal(C.subagentsRun([]), false);
   assert.equal(C.subagentsRun(null), false);
   assert.match(PAGE, /subBtn\.classList\.toggle\('runs', C\.subagentsRun\(subViews\)\);/);
-  const btn = 'body:not([data-agent="Codex"]) #tools #subBtn';
+  const btn = 'body[data-look="panel"] #tools #subBtn';
   assert.equal(rule(CSS, `${btn}:not(.runs)`), 'height: 26px; line-height: 26px;');
   assert.equal(rule(CSS, `${btn}:not(.runs):not(.filtered):not(:hover)`), 'background: transparent;');
   assert.equal(rule(CSS, `${btn}.runs`), 'height: 20px; line-height: 20px;');
@@ -150,23 +150,23 @@ test('the filter\'s button has its fill only while a subagent runs', () => {
 });
 
 test('a row\'s second line in the agent map stays on one line, cut with an ellipsis', () => {
-  assert.equal(rule(CSS, 'body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-card.map-row > .map-meta:not(.map-nums)'),
+  assert.equal(rule(CSS, 'body[data-look="panel"] :is(.map-tree, .map-tasks) .map-card.map-row > .map-meta:not(.map-nums)'),
     'display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; overflow-wrap: normal;');
   assert.ok(at('claude-sub-rows.css') > at('agent-map-detail.css'));
 });
 
 test('on a Claude Code or OpenCode page the filter\'s button has no margin of its own and is spaced from its neighbours by the row\'s gap', () => {
-  assert.equal(rule(CSS, 'body:not([data-agent="Codex"]) #tools #subBtn'), 'margin: 0;');
+  assert.equal(rule(CSS, 'body[data-look="panel"] #tools #subBtn'), 'margin: 0;');
   assert.match(flat(read('chat.css')), /\.pill \{[^}]*margin: 0 2px;/, 'the pill rule every page shares still gives a Codex page its margin');
 });
 
 test('in a Claude Code or OpenCode agent map, a subagent or task row is two lines: the title and its time, then the second line and the tokens', () => {
-  const row = 'body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-card.map-row';
+  const row = 'body[data-look="panel"] :is(.map-tree, .map-tasks) .map-card.map-row';
   assert.equal(rule(CSS, row), 'display: flex; flex-flow: row wrap; align-items: baseline; column-gap: 10px; row-gap: 0;');
   assert.equal(rule(CSS, `${row}::after`), 'content: ""; order: 1; width: 100%;', 'a break between the first line and the second');
   assert.equal(rule(CSS, `${row} > .map-line`), 'flex: 1 1 0; min-width: 0;', 'the title takes the room its time leaves');
   assert.equal(rule(CSS, `${row} > .map-meta.map-nums`), 'display: contents;', 'the time and the tokens each on its own line');
-  assert.match(flat(CSS), /\} body:not\(\[data-agent="Codex"\]\) :is\(\.map-tree, \.map-tasks\) \.map-card\.map-row > \.map-meta:not\(\.map-nums\) \{ order: 2; flex: 1 1 0; min-width: 0; \}/,
+  assert.match(flat(CSS), /\} body\[data-look="panel"\] :is\(\.map-tree, \.map-tasks\) \.map-card\.map-row > \.map-meta:not\(\.map-nums\) \{ order: 2; flex: 1 1 0; min-width: 0; \}/,
     'the second line takes the space the tokens leave, however long its text');
   assert.equal(rule(CSS, `${row} > .map-nums > .map-part:not(:first-child)`), 'order: 2; flex: none;',
     'the tokens after the second line, at the right');
@@ -178,7 +178,7 @@ test('in a Claude Code or OpenCode agent map, a subagent or task row is two line
 test('in the agent map a card that runs has the tree\'s green, and the conversation\'s own ring is 3px wide', () => {
   assert.equal(rule(MAP, 'body[data-agent="Claude Code"] .map-dialog .map-card .map-dot.dot-working'), 'background: var(--map-working-mark);');
   assert.match(flat(MAP), /--map-working-mark: #22c55e;/);
-  assert.match(rule(MAP, 'body:not([data-agent="Codex"]) .map-main .map-dot.dot-background, body:not([data-agent="Codex"]) .map-top > .map-dot.dot-background'),
+  assert.match(rule(MAP, 'body[data-look="panel"] .map-main .map-dot.dot-background, body[data-look="panel"] .map-top > .map-dot.dot-background'),
     /border: 0;.*box-shadow: inset 0 0 0 calc\(3px \/ 1\.71429\) #22c55e;.*scale: 1\.71429;/, 'a shadow, because unlike a border it is not rounded to whole pixels before the scale');
   /* chat.css's rule for every agent's page keeps var(--ok): OpenCode's and Codex's pages have green marks of their
      own. */

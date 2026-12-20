@@ -10,14 +10,15 @@
  * before chat.js; the tests require it. A page that does not use it keeps media/focus-view.js's rows for its runs of
  * calls alone, a thought with words in a row of its own.
  *
- *   folded(items, hidden)  the ids Focus view hides (chat.js focusHidden's set) and every thought besides
+ *   folded(items, hidden)  the ids Focus view hides (chat.js focusHidden's set) and every thought besides, but for a
+ *                          narration
  *   lines(items, hidden, opts)
  *                          the folds, by the id of each one's first row, in the shape of chat.js focusLines' runs and
  *                          with a fold's own counts (lines below)
  *   title(fold)            the fold's name where it has no call, as the panel writes it (titleOf below)
  *   words(calls, fold, opts)
  *                          the row's words, in the shape of media/focus-view.js lineWords
- *   stampOf(fold, itemOf, live)
+ *   stampOf(fold, itemOf, live, opts)
  *                          the one time line the row has for the whole fold: { at, end, item }
  *   toggled(fold, expanded, sub)
  *                          what a click that opens or folds the row records, by the panel's event's fields
@@ -51,13 +52,21 @@
   }
 
   /* `hidden` with every thought of `items` in it: a fold takes each thought into the steps between two kept rows, the
-     words of one too. */
+     words of one too, but for a narration (Claude Code's `narration`, the model's words to the user between its steps),
+     which the panel keeps out of its folds: a row kept, it ends the fold before it. */
   function folded(items, hidden) {
     if (!hidden) return hidden;
     const out = new Set(hidden);
-    for (const it of items || []) if (it && it.kind === 'reasoning') out.add(it.id);
+    for (const it of items || []) if (it && it.kind === 'reasoning' && it.narration !== true) out.add(it.id);
     return out;
   }
+
+  /* Whether hidden row `it`, neither a call nor a thought, is a notice: a line of the program's or of Agent Tower's
+     (a background task that ended, a turn the agent began itself, a limit it reached), a hook's feedback, or a message
+     another conversation or a subagent sent the agent, which a fold takes in with nothing to open for. The other rows
+     (the problems an edit brought, a rewind of the code, a request or form answered, a subagent's card with no call)
+     are steps to open and read. */
+  const noticeRow = (it) => it.kind === 'notice' || it.kind === 'aside' || it.kind === 'user';
 
   /*
    * The folds of `items`, `hidden` the ids Focus view hides with the thoughts in it (folded). A fold is the rows of a
@@ -70,10 +79,13 @@
    *   thinkingMillis how long they thought in all, from opts.thoughtMs(item) (a number, or null when not known), or
    *                  null when none says;
    *   thinkingOnly   whether it holds thoughts and nothing else;
+   *   opens          how many of its rows are neither a call, a thought nor a notice (noticeRow), steps to open;
    *   progress       'live' while its turn is the one in progress (opts.busy, the turn of the last row with one),
    *                  'provisionallySettled' while that turn has no call running and a message of yours has come
    *                  after it, else 'settled', as the panel keeps a fold's progress.
-   * A fold with neither a call of its own nor a thought gets no row, as before: rows of other kinds alone fold away.
+   * A fold with neither a call of its own, a thought nor a step to open gets no row: notices alone fold away unseen, as
+   * they mostly come just before your message, which a row would sit on. One with a step to open has the panel's row,
+   * "N hidden steps".
    */
   function lines(items, hidden, opts = {}) {
     const out = new Map();
@@ -96,7 +108,7 @@
       if (it.turn == null) continue;
       if (!line || line.turn !== it.turn) {
         line = { before: it.id, last: it.id, rows: [], turn: it.turn, ids: [], calls: 0, running: 0, failed: 0, latest: null,
-          steps: 0, thoughts: [], thinkingMillis: null, thinkingOnly: false, other: 0, progress: 'settled' };
+          steps: 0, thoughts: [], thinkingMillis: null, thinkingOnly: false, other: 0, opens: 0, progress: 'settled' };
         out.set(it.id, line);
         if (busy != null && it.turn === busy) ofBusy.push(line);
       }
@@ -109,7 +121,7 @@
         if (m !== null) line.thinkingMillis = (line.thinkingMillis || 0) + m;
         continue;
       }
-      if (it.kind !== 'tool') { line.other += 1; continue; }
+      if (it.kind !== 'tool') { line.other += 1; if (!noticeRow(it)) line.opens += 1; continue; }
       if (it.subagent) continue;
       line.ids.push(it.id);
       line.calls += 1;
@@ -119,7 +131,7 @@
     }
     const pending = ofBusy.some((l) => l.running > 0);
     for (const [key, run] of out) {
-      if (!run.calls && !run.thoughts.length) { out.delete(key); continue; }
+      if (!run.calls && !run.thoughts.length && !run.opens) { out.delete(key); continue; }
       run.thinkingOnly = !run.calls && !run.other;
       if (ofBusy.includes(run)) run.progress = !pending && yours ? 'provisionallySettled' : 'live';
     }
@@ -154,15 +166,18 @@
    * step started, `end` the time its last ended once the fold is not `live` (else null: the row then has the time and
    * the delay after your message, as a step still running does, and a span once it has ended), and `item` the newest
    * of its steps that has figures (a call's callFigures, a thought's rowModel), whose figures the line has; null when
-   * none of its steps has a time.
+   * none of its steps has a time. A thought ends as long after it started as it thought by `opts.thoughtMs(item)`, the
+   * measure lines() gives the fold's thinkingMillis by (its durationMs without one), and where it started when that is
+   * not known.
    */
-  function stampOf(fold, itemOf, live) {
+  function stampOf(fold, itemOf, live, opts = {}) {
     if (!fold || typeof itemOf !== 'function') return null;
+    const ms = typeof opts.thoughtMs === 'function' ? opts.thoughtMs : (it) => num(it.durationMs);
     const steps = (fold.rows || []).map((id) => itemOf(id)).filter((it) => it && !it.subagent);
     const timed = steps.filter((it) => Number(it.at) > 0);
     if (!timed.length) return null;
     const at = Math.min(...timed.map((it) => Number(it.at)));
-    const ends = timed.map((it) => (it.kind === 'reasoning' ? Number(it.at) + (num(it.durationMs) || 0) : Math.max(Number(it.at), Number(it.doneAt) || 0)));
+    const ends = timed.map((it) => (it.kind === 'reasoning' ? Number(it.at) + (num(ms(it)) || 0) : Math.max(Number(it.at), Number(it.doneAt) || 0)));
     const open = live || steps.some((it) => it.kind === 'tool' && it.state === 'running');
     const item = [...steps].reverse().find((it) => String((it.kind === 'tool' ? it.callFigures : it.rowModel) || '')) || null;
     return { at, end: open ? null : Math.max(...ends), item };

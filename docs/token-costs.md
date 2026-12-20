@@ -10,13 +10,13 @@ Click the token mode entry on the right of the status bar, next to **Conversatio
 
 A line under each mode's name says what it adds. Look for a check mark and `current` beside your current mode. You'll see `no tokens` beside **Interface features** and `default` beside **All features**.
 
-Choosing **Custom** opens the **Settings** editor at Agent Tower's eleven per-feature settings. Your choice of mode applies in every workspace because `agentTower.tokenMode` is a user setting. Its default is `all` (**All features**).
+Choosing **Custom** opens the **Settings** editor at Agent Tower's twelve per-feature settings. Your choice of mode applies in every workspace because `agentTower.tokenMode` is a user setting. Its default is `all` (**All features**).
 
 ![The list of token modes, with All features current](../images/shots/token-mode.png)
 
 Hover over the status bar entry to see what your current mode adds. The hover starts with `Token mode: <mode>`, followed by `Adds to the agent's context: <features>`, or `nothing` when the mode adds nothing.
 
-The hover lists the work plan, the time-zone note, the conversation brief, wake-ups, notices when a detached command stops, the image note, the supervisor note and skill search. It shows `skill search (auto)` when `agentTower.skillSearch` is `auto`. Any features that are off appear on a `Left out: <features>` line.
+The hover lists the work plan, the time-zone note, the conversation brief, wake-ups, notices when a detached command stops, resource registration, the image note, the supervisor note and skill search. It shows `skill search (auto)` when `agentTower.skillSearch` is `auto`. Any features that are off appear on a `Left out: <features>` line.
 
 ![The token mode entry's hover, listing what the mode adds to the agent's context](../images/shots/token-mode-hover.png)
 
@@ -26,7 +26,7 @@ In every mode except **Interface features**, skill search follows `agentTower.sk
 | --- | --- |
 | Interface features | Nothing. Claude Code and Codex stop loading the work plan plugin in conversations started after the switch; in OpenCode the plugin stays loaded but gives the model no tools |
 | Essential features | The work plan, the time-zone note, the image note, the supervisor note and the note on a message from another conversation |
-| All features (default) | Essential features, plus the conversation brief, wake-ups and detached-command notices |
+| All features (default) | Essential features, plus the conversation brief, wake-ups, detached-command notices and resource registration |
 | Custom | Each feature with a setting follows it, and all are on until you turn one off. The supervisor note and the note on a message from another conversation have no setting and stay on. The conversation brief comes with the work plan, so it needs the work plan on too |
 
 ## The first time
@@ -49,7 +49,7 @@ Your per-feature settings apply only in **Custom**. They keep their values while
 
 If you change one of them in another mode, you see a notice such as `The token mode is All features, so agentTower.chat.codex.wakeUps has no effect until the mode is Custom.` Choose **Switch to Custom** in the notice to apply the setting.
 
-In **Custom**, the work plan plugin stays loaded even with all eleven settings off. The supervisor note has no setting and stays on. In OpenCode, the line of that note naming the conversation's lead supervisor comes with the work plan, so turning off `agentTower.chat.workPlan` drops it.
+In **Custom**, the work plan plugin stays loaded even with all twelve settings off. The supervisor note has no setting and stays on. In OpenCode, the line of that note naming the conversation's lead supervisor comes with the work plan, so turning off `agentTower.chat.workPlan` drops it.
 
 **Interface features** turns off everything the plugin adds, including the image note and the supervisor note.
 
@@ -83,6 +83,7 @@ Sizes are in characters of English text, measured from the plugin code with a sm
 | Background-work notices (Claude Code conversations) | A notice to the conversation that left a command running detached or started a `claude -p` worker, once it is no longer running, and when a `claude --bg` session it started ends or waits for an answer | One short notice | Off | Off | On | `agentTower.chat.claude.detachedEndNotices` |
 | Wake-ups (OpenCode conversations) | The model gets the `set_wakeup` and `clear_wakeup` tools. While a VS Code window shows the conversation, Agent Tower sends each prompt the model scheduled to that conversation when the prompt is due | The prompt, up to 4,000; the two tools' descriptions 1,600 with every request | Off | Off | On | `agentTower.chat.opencode.wakeUps` |
 | Detached-command notices (OpenCode conversations, Linux only) | A notice to the conversation that left a command running detached, once the command is no longer running | One short notice | Off | Off | On | `agentTower.chat.opencode.detachedEndNotices` |
+| Resource registration | The `resources` tool that registers the files, folders and git worktrees a conversation made, so that deleting it offers to remove them ([Resources](resources.md)): in OpenCode its description goes with every request while this is on. In Claude Code and Codex conversations started while this is on, the `resources` skill's entry, and in Codex the `resources` tool. The answer of each registration | 1,500 for the OpenCode tool with every request; the skill entry and the Codex tool are under [Tool descriptions, guides and notices](#tool-descriptions-guides-and-notices); about 60 for each answer | Off | Off | On | `agentTower.chat.resources` |
 | Image note | Where to save an image so that the chat page shows it in a reply: once in a conversation and after compaction | 440 | Off | `agentTower.chat.replyImages` | `agentTower.chat.replyImages` | `agentTower.chat.replyImages` |
 | Supervisor note | In a supervisor, the conversations it looks after and what changed; in a supervised conversation, which conversation leads it. Only while supervisors are in use | Not measured; it grows with the number of conversations managed | Off | On | On | No setting: on |
 | Note on a message from another conversation | Who sent the message, and that it is not your request; only on a turn that brings one | 450 | Off | On | On | No setting: on |
@@ -100,15 +101,15 @@ The model also gets the following, with sizes in characters as above.
 
 | Addition | When it goes | About how much | How to leave it out |
 | --- | --- | --- | --- |
-| Tool descriptions (OpenCode conversations) | With every request: `set_title`; the plan tools `add_row` and `set_row`; `set_summary` and `set_status` while the brief is on; `set_wakeup` and `clear_wakeup` while wake-ups are on; `steward_handoff` while one of OpenCode's conversations has a lead supervisor; `list_conversations` and `message_conversation` while Agent Tower takes messages on the machine; the seven `supervise_*` tools while one of OpenCode's conversations supervises. OpenCode's own `todowrite` comes with OpenCode's todo list | `set_title` 4,700; plan tools 3,000; brief tools 1,400; wake-up tools 1,600; `steward_handoff` 860; message tools 6,300; supervisor tools 4,300 | **Interface features**; in **Custom**, turning off the work plan leaves out the plan, brief and `steward_handoff` tools, and turning off `agentTower.chat.opencode.wakeUps` the wake-up tools. See [Turn additions off](#turn-additions-off) for the todo list |
-| Tool descriptions (Codex conversations) | With every request while Codex loads the plugin: the plan, brief and wake-up tools, `set_title`, `list_conversations` and `message_conversation`, and the seven `supervise_*` tools | 19,700 in all: plan tools 3,800, brief tools 2,400, wake-up tools 2,400, `set_title` 1,700, message tools 1,700, supervisor tools 7,800 | **Interface features**, in which Codex stops loading the plugin |
+| Tool descriptions (OpenCode conversations) | With every request: `set_title`; the plan tools `add_row` and `set_row`; `set_summary` and `set_status` while the brief is on; `set_wakeup` and `clear_wakeup` while wake-ups are on; `resources` while resource registration is on; `steward_handoff` while one of OpenCode's conversations has a lead supervisor; `list_conversations` and `message_conversation` while Agent Tower takes messages on the machine; the seven `supervise_*` tools while one of OpenCode's conversations supervises. OpenCode's own `todowrite` comes with OpenCode's todo list | `set_title` 4,700; plan tools 3,000; brief tools 1,400; wake-up tools 1,600; `resources` 1,500; `steward_handoff` 860; message tools 6,300; supervisor tools 4,300 | **Interface features**; in **Custom**, turning off the work plan leaves out the plan, brief and `steward_handoff` tools, turning off `agentTower.chat.opencode.wakeUps` the wake-up tools, and turning off `agentTower.chat.resources` the `resources` tool. See [Turn additions off](#turn-additions-off) for the todo list |
+| Tool descriptions (Codex conversations) | With every request while Codex loads the plugin: the plan, brief and wake-up tools, `set_title`, `list_conversations` and `message_conversation`, and the seven `supervise_*` tools; `resources` in conversations started while resource registration is on | 21,400 in all, 19,700 without `resources`: plan tools 3,800, brief tools 2,400, wake-up tools 2,400, `set_title` 1,700, message tools 1,700, supervisor tools 7,800, `resources` 1,700 | **Interface features**, in which Codex stops loading the plugin; `resources` alone: resource registration off (**Essential features**, or `agentTower.chat.resources` off in **Custom**) |
 | Supervisor guide (OpenCode conversations) | The supervisor skill's text, in a conversation that supervises: on its first turn as a supervisor, after each compaction, and when the guide changes | 47,600 | **Interface features** |
 | Plan in the compaction request (OpenCode conversations) | The plan file, in the request that writes the compaction's summary | Up to 6,000 | **Interface features**, or the work plan off in **Custom** |
 | Supervisor notice | Sent by Agent Tower to a supervisor when a conversation it manages changes, such as when it starts waiting for you or finishes a turn. An idle supervisor starts a turn. The token mode does not change it | About 260, plus about 100 for each conversation it names, more for one that waits for you or asks a question | Untick the conversations it manages in the [Supervisor panel](supervisor.md) |
-| Skill entries (Claude Code and Codex conversations) | In the agent's list of skills, in every conversation that loads the plugin: the names and descriptions of the plugin's five skills. Codex lists only their names and paths by default | About 2,100 in Claude Code, the `skill-search` entry included | **Interface features**, in which Claude Code and Codex stop loading the plugin |
+| Skill entries (Claude Code and Codex conversations) | In the agent's list of skills, in every conversation that loads the plugin: the names and descriptions of the plugin's skills, six in a conversation started while resource registration is on and five without `resources`. Codex lists only their names and paths by default | About 2,300 in Claude Code, 2,100 without the `resources` entry; the `skill-search` entry included | **Interface features**, in which Claude Code and Codex stop loading the plugin; the `resources` entry alone: resource registration off (**Essential features**, or `agentTower.chat.resources` off in **Custom**) |
 | Handoff | Sent by Agent Tower to the lead supervisor when a conversation passes on a message that belongs elsewhere. The token mode does not change it | About 390 with a 40-character conversation title, plus the text it passes on | Untick that conversation in the [Supervisor panel](supervisor.md) |
 
-In Claude Code, the plugin loads hooks and its five skills but no tools; in Codex it loads tools too.
+In Claude Code, the plugin loads hooks and skills but no tools; in Codex it loads tools too.
 
 Without Python on the machine where you run OpenCode, the work plan scripts add no plan and no notes to requests. The plugin still adds its tool descriptions, and also the note naming the conversation's lead supervisor and the supervisor guide when they apply.
 
@@ -127,6 +128,7 @@ In OpenCode, `agentTower.chat.todoList` turns its own todo list tool on or off. 
 | Everything the work plan plugin adds | Choose **Interface features** |
 | Work plan | Choose **Custom** and turn off `agentTower.chat.workPlan`; the conversation brief goes with it |
 | Conversation brief | Choose **Custom** and turn off `agentTower.chat.conversationBrief` |
+| Resource registration | Choose **Custom** and turn off `agentTower.chat.resources` |
 | Time-zone note | Choose **Custom** and turn off `agentTower.chat.tellClaudeYourTimeZone`, `agentTower.chat.tellCodexYourTimeZone`, `agentTower.chat.tellAntigravityYourTimeZone` or `agentTower.chat.tellOpenCodeYourTimeZone` |
 | Wake-ups | Choose **Custom** and turn off `agentTower.chat.codex.wakeUps` or `agentTower.chat.opencode.wakeUps` |
 | Detached-command and background-work notices | Choose **Custom** and turn off `agentTower.chat.codex.detachedEndNotices`, `agentTower.chat.claude.detachedEndNotices` or `agentTower.chat.opencode.detachedEndNotices` |
@@ -145,6 +147,10 @@ The chat page, the [plan bar](plan-bar.md), conversation links and chimes work i
 In a running conversation, your new mode applies to plan rows, reminders, the time-zone note, the conversation brief and the skill-search note starting with your next message. OpenCode's plugin tools follow the new mode from that message too. Wake-ups and detached-command notices follow the new mode from the next one due.
 
 Claude Code and Codex load or unload the work plan plugin only in conversations you start after switching modes. In both agents the plugin brings skills and hooks (commands the agent runs on conversation events), and in Codex tools as well.
+
+Resource registration is on in **All features** and off in **Essential features** and **Interface features**. In **Custom**, `agentTower.chat.resources` controls registration. Agent Tower applies the change as soon as you switch modes or change the setting, before you start another conversation. Claude Code and Codex conversations you start after the change list the work plan plugin's `resources` skill only if registration is on; the same rule applies to the plugin's `resources` tool in Codex.
+
+A Codex conversation that is already open keeps the tool list it started with, whether or not it includes `resources`. If a conversation still has the skill or the tool while registration is off, an attempt to register returns a message saying registration is switched off and registers nothing. If you started a conversation while registration was off, turn it on and start a new conversation to have the agent register resources.
 
 Interface features leaves the plugin's hooks running in Codex conversations that are already open, but they add nothing from your next message. Agent Tower rewrites the plugin's settings file as soon as you switch modes, and the hooks read it on every message. Switch from **Interface features** to another mode and those conversations get that mode's text again from your next message.
 

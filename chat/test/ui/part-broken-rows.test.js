@@ -17,6 +17,8 @@ const { fakeEl, matches } = require('./codex-fake-page');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+/* The log's rows as the page walks them (media/chat.js LB). */
+const { logRows } = require('./log-rows');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
@@ -78,10 +80,12 @@ function page() {
     entry.el.textContent = item.text;
   };
   const names = ['nodes', 'ordered', 'userEntries', 'turnLast', 'toRender', 'plainOpen', 'thinking', 'resetting', 'entriesDrawn', 'create', 'fill', 'log',
-    'staged', 'keepQueuedLast', 'paintThinking', 'scheduleRender', 'el', 'icon', 'api', 'console', 'markLines', 'AGENT', 'cardRows', 'statusEl', 'queuedEl'];
+    'staged', 'keepQueuedLast', 'paintThinking', 'scheduleRender', 'el', 'icon', 'api', 'console', 'markLines', 'AGENT', 'LOOK', 'cardRows', 'statusEl', 'queuedEl',
+    'packSoon'];
   const values = [new Map(), [], [], new Map(), new Set(), new Set(), new Set(), false, 0, create, fill, log,
     node('div'), () => {}, () => {}, () => {}, (tag, cls, text) => node(tag, cls, text), (n) => node('span', `codicon codicon-${n}`),
-    { postMessage: (m) => posted.push(m) }, { error: (e) => errors.push(e) }, () => lined.push(shown()), 'OpenCode', new WeakMap(), node('div', 'status'), node('div', 'queued')];
+    { postMessage: (m) => posted.push(m) }, { error: (e) => errors.push(e) }, () => lined.push(shown()), 'OpenCode', 'panel', new WeakMap(), node('div', 'status'), node('div', 'queued'),
+    () => {}];
   const rows = new Function(...names, `${PAGE.slice(from, to)}\nreturn { upsert, turnBroke };`)(...values);
   /* What the log shows, in order: each row's id, with a hidden one in brackets, and a card as "card: <its words>",
      "step card: <its words>" when it stands in its turn's line of steps. */
@@ -185,7 +189,7 @@ test('the line of a turn\'s steps leaves out the hidden row a card stands for', 
   /* An OpenCode page marks the replies it shows Copy and Bookmark under, by the page's own helpers. */
   const P = require('../../media/chat.js');
   /* The working line and the queue, which markLines never counts as rows after a reply. */
-  new Function('document', 'log', 'earlierEl', 'AGENT', 'remarkRows', 'cardRows', 'P', 'statusEl', 'queuedEl', `${m[1]}`)(document, log, node('div'), 'OpenCode', remarkRows, new WeakMap(), P, node('div', 'status'), node('div', 'queued'));
+  new Function('document', 'log', 'earlierEl', 'AGENT', 'remarkRows', 'cardRows', 'P', 'statusEl', 'queuedEl', 'LB', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${m[1]}`)(document, log, node('div'), 'OpenCode', remarkRows, new WeakMap(), P, node('div', 'status'), node('div', 'queued'), logRows(log));
   assert.equal(call.dataset.steps, undefined, 'the call is a step alone');
   assert.equal(call.dataset.line, 'first last', 'and alone on its line');
   assert.equal(hidden.dataset.steps, undefined);

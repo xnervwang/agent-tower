@@ -4,7 +4,7 @@
       "to": "chat/claude-plugin/agent-work-plan",
       "hooks": ["*"],
       "own": ["claude/*"],
-      "skills": ["maintain", "messages", "retitle", "skill-search", "supervisor"],
+      "skills": ["maintain", "messages", "retitle", "skill-search", "supervisor", "resources"],
       "vendor": ["skillfind"]
     },
     "codex": {
@@ -13,7 +13,7 @@
       "except": ["message.py"],
       "own": ["codex/*"],
       "extra": ["claude/agent_states.py", "claude/proc_alive.py", "claude/steward.py", "claude/steward_table.py"],
-      "skills": ["maintain", "messages", "retitle", "skill-search", "supervisor"],
+      "skills": ["maintain", "messages", "retitle", "skill-search", "supervisor", "resources"],
       "vendor": ["skillfind"]
     },
     "opencode": {

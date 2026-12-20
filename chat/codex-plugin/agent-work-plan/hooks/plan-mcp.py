@@ -19,6 +19,11 @@ set_wakeup and clear_wakeup keep a conversation's wake-up, <thread id>.wakeup in
 extension reads it in every window and, when it is due, queues the prompt for that conversation (src/engines/codex/wakeup.js
 there).
 
+resources hands its call to resources.py's run(), so the rules for what may be registered live in one place: it records
+the files, folders and worktrees this conversation made, in Agent Tower's own folder, for Agent Tower to offer to remove
+with the conversation. It removes nothing. tools/list leaves it out while the plugin's config.json switches registering
+off.
+
 set_title hands the new title to plan_common.request_retitle, which runs plan_common.check_title on it, puts a request
 in retitle/ of the same data directory and waits for the window hosting the conversation to answer (src/retitle.js
 there). With suggest it renames nothing and only writes the title into the conversation's titling record, as
@@ -56,15 +61,19 @@ from plan_path import (BRIEF_WIDTH, PLAN_NAME, PLUGIN_DIR_NAME, SESSION_NAME, ST
                        write_atomic)
 
 
-def load_row_command():
-    spec = importlib.util.spec_from_file_location("plan_row", os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                                                           "plan-row.py"))
+def load_script(name, file_name):
+    spec = importlib.util.spec_from_file_location(name, os.path.join(os.path.dirname(os.path.abspath(__file__)), file_name))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
+def load_row_command():
+    return load_script("plan_row", "plan-row.py")
+
+
 ROW = load_row_command()
+RESOURCES = load_script("resources", "resources.py")
 import plan_common  # noqa: E402
 import messaging  # noqa: E402
 import peeking  # noqa: E402
@@ -74,6 +83,8 @@ PROTOCOL = "2025-06-18"
 WAKEUP_DAYS = 7
 MAX_EVERY_MINUTES = 24 * 60
 MAX_PROMPT_CHARS = 4000
+RESOURCE_ACTIONS = ("add", "drop", "list", "share")
+RESOURCE_KINDS = ("file", "dir", "worktree")
 THREAD = {"type": "string", "description": "This conversation's thread id: the value of $CODEX_THREAD_ID in a shell "
           "command, and the name of the plan file without .json."}
 
@@ -170,6 +181,23 @@ TOOLS = [
                    "this conversation to be renamed. When asked is true, the tool checks only the width limit."},
          "suggest": {"type": "boolean", "description": "Record the title as a suggestion instead of renaming, to put it "
                      "to the user in your reply. Not together with asked."}}}},
+    {"name": "resources", "description": "Register a file, folder or git worktree this conversation made on this "
+     "machine for its own work, so that Agent Tower offers to remove it when the conversation is deleted; or drop, list "
+     "or share such registrations. The scratch folder needs none. It removes nothing itself. Load the resources skill "
+     "before the first call.",
+     "annotations": dict(ANNOTATIONS, title="Register what this conversation made"),
+     "inputSchema": {"type": "object", "required": ["plan", "action"], "additionalProperties": False, "properties": {
+         "plan": PLAN,
+         "action": {"type": "string", "enum": list(RESOURCE_ACTIONS)},
+         "path": {"type": "string", "description": "An absolute path: what to add or drop, or for share one registered "
+                  "path (every one when left out)."},
+         "kind": {"type": "string", "enum": list(RESOURCE_KINDS), "description": "For add: guessed as file or dir when "
+                  "left out; a worktree must say worktree."},
+         "note": {"type": "string", "description": "For add: a few words on what it is."},
+         "to": {"type": "string", "description": "For share: the other conversation's key, a Claude Code session id, "
+                "codex:<thread id> or opencode:<session id>."},
+         "move": {"type": "boolean", "description": "For share: hand the paths over, so that they leave this "
+                  "conversation's registration."}}}},
     {"name": "list_conversations", "description": "List the other conversations on this machine that this one can "
      "message through Agent Tower, in any VS Code window. For each it gives the title, agent and key, says whether a window "
      "shows it, and how to send to it. Load the messages skill before messaging one.",
@@ -482,9 +510,41 @@ def supervise_request(name, args):
     return said
 
 
+def resources(args):
+    """One call of the resources tool, as resources.py PLAN ACTION ... would run it."""
+    action = args.get("action")
+    if action not in RESOURCE_ACTIONS:
+        raise Refused("action is one of %s, not %r." % (", ".join(RESOURCE_ACTIONS), action))
+    ns = types.SimpleNamespace(plan=plan_path(args.get("plan")), action=action)
+    given = args.get("path")
+    if given is not None and (not isinstance(given, str) or not os.path.isabs(os.path.expanduser(given))):
+        raise Refused("path is an absolute path, not %r." % (given,))
+    if action in ("add", "drop"):
+        if not given:
+            raise Refused("%s needs path." % action)
+        ns.path = given
+    if action == "add":
+        kind = args.get("kind")
+        if kind is not None and kind not in RESOURCE_KINDS:
+            raise Refused("kind is one of %s, not %r." % (", ".join(RESOURCE_KINDS), kind))
+        ns.kind, ns.note = kind, args.get("note") if isinstance(args.get("note"), str) else None
+    if action == "share":
+        ns.key = str(args.get("to") or "")
+        ns.paths = [given] if given else []
+        ns.move = args.get("move") is True
+    try:
+        return RESOURCES.run(ns)
+    except RESOURCES.Refused as e:
+        raise Refused(str(e))
+    except OSError as e:
+        raise Refused("Nothing was changed: %s" % (e.strerror or e))
+
+
 def call(name, args):
     if not isinstance(args, dict):
         raise Refused("The arguments are not an object.")
+    if name == "resources":
+        return resources(args)
     if name == "supervise_list":
         return supervise_list(args)
     if name == "supervise_peek":
@@ -530,6 +590,15 @@ def call(name, args):
         raise Refused(str(e))
 
 
+def listed_tools():
+    """The tools tools/list gives: resources only while config.json switches registering on, as the extension writes it
+    from its token mode. Codex asks once, when it starts the server for a conversation, so a conversation started while
+    registering is off is not offered a tool that would refuse to register. A call of it is still answered."""
+    if plan_common.settings(PLAN_DIR).get("resources", True):
+        return TOOLS
+    return [t for t in TOOLS if t["name"] != "resources"]
+
+
 def respond(msg):
     method = msg.get("method")
     if method == "initialize":
@@ -539,7 +608,7 @@ def respond(msg):
                 "instructions": "Changes rows of this conversation's work plan and writes its brief; the plan file's "
                                 "path is in the work plan block at the start of each turn."}
     if method == "tools/list":
-        return {"tools": TOOLS}
+        return {"tools": listed_tools()}
     if method == "tools/call":
         params = msg.get("params") or {}
         try:

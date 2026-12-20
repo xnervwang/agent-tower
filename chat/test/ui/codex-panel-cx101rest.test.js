@@ -75,7 +75,7 @@ function goalCss() {
 
 /* ---- the message box's cards ---- */
 
-const B = 'body[data-agent="Codex"] #attachments';
+const B = 'body[data-look="codex"] #attachments';
 
 function cards() {
   const posted = [];

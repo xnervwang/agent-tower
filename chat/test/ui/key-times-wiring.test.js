@@ -37,7 +37,7 @@ test('a keydown listener of the message box times the key and does nothing else'
   const make = PAGE.slice(made, PAGE.indexOf('}) : null;', made));
   assert.match(make, /raf: \(fn\) => requestAnimationFrame\(fn\)/);
   assert.match(make, /channel: \(\) => new MessageChannel\(\)/);
-  assert.match(make, /rows: \(\) => log\.childElementCount/, 'the log counted only for a slow key, by its own count');
+  assert.match(make, /rows: \(\) => LB\.count\(\)/, 'the log\'s rows counted only for a slow key, those in its blocks too');
   assert.match(PAGE, /document\.addEventListener\('visibilitychange', \(\) => \{ if \(document\.hidden\) KT\.hidden\(\); \}\);/);
 });
 

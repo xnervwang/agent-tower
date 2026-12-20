@@ -26,7 +26,8 @@ const CH = require('../../media/codex-chrome.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
-const CSS = read('media', 'codex-chrome.css');
+/* codex-chrome.css and the model popup's sheet after it, as a conversation's page loads them. */
+const CSS = read('media', 'codex-chrome.css') + read('media', 'codex-model-popup.css');
 const rule = (css, sel) => { const i = css.indexOf(`${sel} {`); assert.ok(i >= 0, `no rule ${sel}`); return css.slice(i, css.indexOf('}', i)); };
 const homeHtml = () => require('../../src/host/chat-sidebar').emptyPage('n0nce', { csp: 'x', head: '', tail: '' });
 
@@ -339,7 +340,7 @@ test('a Codex conversation\'s page draws its own popup as every agent\'s page; t
   const page = read('media', 'chat.js');
   assert.match(page, /modelList\.replaceChildren\(\.\.\.titled\(CH\.listRows\(\{ list: models\.list, current, error: models\.error \}\)\.map\(own\)\)\);/, 'its list\'s rows Codex\'s');
   assert.doesNotMatch(page, /CH\.paintModels|CH\.modelsOpened/);
-  assert.match(page, /const CH = AGENT === 'Codex' && window\.CodexChrome \? window\.CodexChrome\.create\(/, 'the Codex module is a Codex page\'s only');
+  assert.match(page, /const CH = LOOK === 'codex' && window\.CodexChrome \? window\.CodexChrome\.create\(/, 'the Codex module is a Codex page\'s only');
   const own = read('media', 'codex-chrome.js');
   assert.doesNotMatch(own, /pickerShell\(menuEl/, 'no shell over the page\'s list');
   assert.match(own, /picked = true;\n\s+if \(modelId !== modelNow\(\)\) api\.postMessage\(\{ type: 'setModel', id: modelId \}\);/, 'a model picked makes the choice explicit, its effort the engine\'s');
@@ -350,7 +351,7 @@ test('a Codex conversation\'s page draws its own popup as every agent\'s page; t
   assert.match(home, /paint\(\);\n\s+drawModel\(\);\n\s+modelShell\.flip\('simple'\);/);
   assert.doesNotMatch(home, /listOpen/, 'no list unfolding under the slider');
   const html = homeHtml();
-  assert.ok(html.includes('/* ---- Model popup: start ----') && html.includes('/* ---- Model popup: end ---- */'), 'the home page embeds the popup\'s part of the style');
+  assert.ok(html.includes(read('media', 'codex-model-popup.css')), 'the home page embeds the popup\'s sheet whole');
   assert.ok(html.indexOf('\n.home-pop.cx-mp-box {') > html.indexOf('.home-pop {'), 'after its own popups\' rules, which it takes over');
   assert.doesNotMatch(html, /\.home-model-list \{|\.home-effort-model \{/, 'none of the unfolding list\'s rules left');
 });

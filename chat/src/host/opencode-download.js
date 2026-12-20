@@ -58,7 +58,7 @@ function createOpenCodeDownload({ vscode, done = () => {}, ask, tell = () => {},
         log(`OpenCode download: ${r.said}`);
         if (r.cancelled) { tell(r.said); return false; }
         if (!r.ok) {
-          Promise.resolve(noticeTime.error(vscode, `${brand.displayName}: downloading OpenCode failed. ${r.said}`)).catch(() => {});
+          Promise.resolve(noticeTime.error(vscode, `Downloading OpenCode failed. ${r.said}`)).catch(() => {});
           return false;
         }
         await Promise.resolve().then(() => done(r)).catch((e) => log(`handling the finished OpenCode download failed: ${(e && e.message) || e}`));

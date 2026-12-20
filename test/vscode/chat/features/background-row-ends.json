@@ -1,0 +1,13 @@
+{
+  "id": "background-row-ends",
+  "what": "A command moved to the background starts its row with a hollow ring while it runs; once it ended, the row has a red dot when it failed, a grey hollow ring when it was stopped and its own dot when it completed, as the Claude Code panel's new look draws them from how the engine says it ended",
+  "steps": [
+    "timeline-rows"
+  ],
+  "looks": [
+    "tt01-background-ends"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

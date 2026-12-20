@@ -50,8 +50,8 @@ test('a supervisor Agent Tower does not know of is named in the words of the pla
     await settle();
     assert.equal(t.opened.length, 2, 'both open the supervisor\'s conversation');
     assert.deepEqual([t.vscode.rec.infos, t.vscode.rec.errors], [[
-      "Agent Tower: this conversation's supervisor is not among the conversations Agent Tower knows of.",
-      "Agent Tower: the supervisor's conversation that sent this message is not among the conversations Agent Tower knows of.",
+      "This conversation's supervisor is not among the conversations Agent Tower knows of.",
+      "The supervisor's conversation that sent this message is not among the conversations Agent Tower knows of.",
     ], []]);
   } finally { t.chat.dispose(); }
 });

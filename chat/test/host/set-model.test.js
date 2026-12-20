@@ -38,7 +38,7 @@ function conversation(model, effort) {
   return c;
 }
 
-function setup(t, { open = null, state = 'stopped', keep } = {}) {
+function setup(t, { open = null, state = 'stopped', keep, engineOf } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oap-set-model-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const files = createModelFiles({ dir: () => dir, models: () => [A, B, C], now: () => 1765555200000 });
@@ -54,6 +54,7 @@ function setup(t, { open = null, state = 'stopped', keep } = {}) {
     language: () => 'en',
     now: () => 1765555300000,
     log: (l) => lines.push(l),
+    ...(engineOf ? { engineOf } : {}),
   });
   return { s, dir, files, notices, lines, kept, read: () => JSON.parse(fs.readFileSync(path.join(dir, `${ID}.model.json`), 'utf8')) };
 }
@@ -224,4 +225,19 @@ test('the notice of a change kept while no window showed the conversation names 
   files.write(TH, conv);
   assert.deepEqual(notices, ['Supervisor "Codex lead" changed the model of "Import bank statements" to GPT-5.1, effort low, as you asked.'],
     'the conversation\'s title, not its id');
+});
+
+test("a conversation whose agent this window does not know is refused and logged, and nothing is written or kept", async (t) => {
+  for (const [how, engineOf] of [['answers no engine', () => ''], ['throws', () => { throw new Error('gone'); }]]) {
+    const s = setup(t, { open: conversation(A.id, 'low'), engineOf });
+    const r = await s.s.setModel(ID, { model: B.id, effort: 'max', by: BY, shown: true });
+    assert.deepEqual([r.outcome, r.reason], ['refused', 'no agent here knows this conversation'], `engineOf ${how}`);
+    assert.ok(s.lines.includes(`a model change for ${ID}: no engine here knows the conversation`), JSON.stringify(s.lines));
+    assert.equal(fs.existsSync(path.join(s.dir, `${ID}.model.json`)), false, 'no model file is written');
+    assert.deepEqual([s.kept, s.notices], [[], []], 'nothing is kept and nobody is told');
+  }
+  const words = async (engineOf) => (await setup(t, { engineOf }).s.setModel('not an id!', { model: B.id, by: BY })).reason;
+  assert.deepEqual([await words(() => ''), await words(() => 'antigravity'), await words(() => 'opencode'), await words(() => 'codex')],
+    ['that is not a conversation id', 'that is not an Antigravity conversation id', 'that is not an OpenCode conversation id', 'that is not a Codex conversation id'],
+    "an id that is no conversation's names the agent only when it is known");
 });

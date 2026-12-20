@@ -287,15 +287,15 @@ test('an OpenCode or Codex page\'s command menu lists Open in Terminal in Custom
 test('the terminal\'s prompt at the right of Open in Terminal is an icon\'s size on a Codex page as on the other pages', () => {
   const css = read(ROOT, 'media', 'claude-menu-look.css');
   const rule = (who) => new RegExp(`${who} #menu\\[data-kind="slash"\\] \\.menu-item\\.panel > \\.menu-prompt-icon \\{[^}]*\\bwidth: 16px;[^}]*\\bheight: 16px;[^}]*\\bfill: none;`);
-  assert.match(css, rule('body:not\\(\\[data-agent="Codex"\\]\\)'), 'a Claude Code or OpenCode page\'s, as it was');
-  assert.match(css, rule('body\\[data-agent="Codex"\\]'), 'a Codex page\'s, which the other pages\' rule leaves out');
+  assert.match(css, rule('body\\[data-look="panel"\\]'), 'a Claude Code or OpenCode page\'s, as it was');
+  assert.match(css, rule('body\\[data-look="codex"\\]'), 'a Codex page\'s, which the other pages\' rule leaves out');
 });
 
 test('an OpenCode and a Codex page offer /terminal, which runs the commands for the conversation\'s folder, and a Codex one\'s channel in the panel', () => {
   const index = read(ROOT, 'index.js');
   assert.match(index, /if \(engine === 'opencode' \|\| codex\) list\.push\(\{ name: 'terminal', description: TERMINAL_HOVER\[engine\], icon: 'terminal' \}\);/);
   assert.match(index, /opencode: 'Start a new opencode session in a terminal\. This conversation stays here',\n\s*codex: 'Start a new Codex session in a terminal\. This chat stays here',/);
-  assert.match(index, /if \(name === 'terminal' && \(conv\.engine \|\| 'opencode'\) !== 'claude'\) return terminalHere\(conv\);/);
+  assert.match(index, /if \(name === 'terminal' && conv\.engine !== 'claude'\) return terminalHere\(conv\);/);
   assert.match(index, /executeCommand\(codex \? CODEX_TERMINAL : OPENCODE_TERMINAL, \{ cwd: typeof conv\.cwd === 'string' \? conv\.cwd : '',\n\s*\.\.\.\(channel \? \{ channel \} : \{\}\), \.\.\.\(codex \? \{ location: 'bottom' \} : \{\}\) \}\)/);
   assert.match(index, /find\(\(x\) => x && x\.id === 'channel'\)/, 'a Codex page\'s channel is the one its options name');
   assert.match(index, /createOpenCodeTerminal\(\{ vscode, found: \(\) => Promise\.resolve\(\)\.then\(\(\) => backend\.detect\(\)\)\.catch\(\(\) => null\),\n\s*env: \(\) => settings\.options\(\)\.env, extensionPath: context\.extensionPath, log \}\)/,

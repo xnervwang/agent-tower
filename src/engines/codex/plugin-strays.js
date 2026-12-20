@@ -50,7 +50,7 @@
  *                    one with a plan that parses nowhere, with what parses copied. The time of the move is kept beside
  *                    the plans, and the link goes LINK_MS later unless config.toml registers that copy again
  *                    (dropOldLinks). Returns [{ id, copied: [thread id], linked }].
- *   dropOldCaches(home, config, { now, starts })
+ *   dropOldCaches(home, config, { now, starts, machine })
  *                    removes Codex's cache of the plugin copies that the extensions Agent Tower replaces had installed
  *                    (REPLACED_MARKETS), <home>/plugins/cache/<marketplace> (`home` being CODEX_HOME), once no codex
  *                    program can still run their hooks. The replaced extensions' last releases take the registration
@@ -61,10 +61,16 @@
  *                    file's time cannot be read): a codex program started after that time read a config.toml that names
  *                    nothing of the copy. With `config` null the test is whether the text of <home>/config.toml
  *                    mentions the marketplace's name at all, so that a window can look without starting Codex. A later
- *                    call removes the folder once every codex program of the user that is running started after the
- *                    recorded time (`starts()`, codex-starts.js), so that none of them loaded that copy; when the start
- *                    times cannot be read, the folder stays. While config.toml names it again, the record goes. A cache
- *                    folder that is a link is left alone. Resolves to the marketplaces whose cache went.
+ *                    call, once every codex program of the user running on this machine started after the recorded
+ *                    time (`starts()`, codex-starts.js), writes that down for machine `machine` (pythons.js
+ *                    machineName(), cacheClearFile): none of them loaded that copy, and none started later will. When
+ *                    the start times cannot be read, nothing is written. Machines that share a home folder (a home on
+ *                    NFS) share CODEX_HOME, and each can read only its own processes, so the folder goes once every
+ *                    machine that may run codex with it has written that down: this one and each with a Python on
+ *                    record in this copy's plan folder (pythons.js, which each machine rewrites when it stages the copy)
+ *                    that a machine rewrote within RECORD_TTL_MS. While config.toml names it again, the record and what
+ *                    each machine wrote down go. A cache folder that is a link is left alone. Resolves to the
+ *                    marketplaces whose cache went.
  *   installedHere(id, home)     whether an editor on this machine holds a copy of extension `id` it has not marked for
  *                    deletion (chat/src/shared/installed-copies.js)
  */
@@ -75,6 +81,7 @@ const copies = require('../../../chat/src/shared/installed-copies');
 const names = require('./plugin-names');
 const plans = require('./plugin-plans');
 const { codexStarts } = require('./codex-starts');
+const pythons = require('../../../chat/src/claude-workplan/pythons');
 /* The extensions Agent Tower replaces; they keep no copy (kept()). */
 const REPLACED = require('../../old-extensions').IDS;
 
@@ -209,6 +216,30 @@ function dropOldLinks(home, config, { now = Date.now() } = {}) {
 const REPLACED_MARKETS = Object.freeze(['codex-plus', 'codex-extras']);
 /* The record dropOldCaches keeps for one of REPLACED_MARKETS, beside this copy's plans: { at }. */
 const cacheLeftFile = (market) => `cache-left-${market}.json`;
+/* What machine `machine` wrote down for that record, beside it: { at }, the record's time, once none of its codex
+   programs started before that time. One file per machine, so that machines writing at once lose nothing. */
+const cacheClearFile = (market, machine) => `cache-clear-${market}.${machine}.json`;
+
+/* The time in the file `file` holds as { at }, 0 when it holds none. */
+const atIn = (file) => { try { return Number(JSON.parse(fs.readFileSync(file, 'utf8')).at) || 0; } catch (_) { return 0; } };
+
+/* Removes what every machine wrote down for marketplace `market` in plan folder `mine`. */
+function dropClears(mine, market) {
+  let list = [];
+  try { list = fs.readdirSync(mine); } catch (_) { return; }
+  const lead = `cache-clear-${market}.`;
+  for (const n of list) if (n.startsWith(lead) && n.endsWith('.json')) { try { fs.unlinkSync(path.join(mine, n)); } catch (_) { /* gone */ } }
+}
+
+/* The machines that may run codex with the CODEX_HOME of plan folder `mine`: `machine`, and each with a Python on
+   record there that a machine rewrote within RECORD_TTL_MS. */
+function machinesOf(mine, machine, now) {
+  const out = new Set([machine]);
+  for (const n of pythons.names(mine)) {
+    try { if (now - fs.statSync(path.join(mine, pythons.DIR, n)).mtimeMs <= pythons.RECORD_TTL_MS) out.add(n); } catch (_) { /* gone */ }
+  }
+  return [...out];
+}
 
 /* Whether config.toml names marketplace `market` or a plugin of it: from `config` (plugin.js readConfig), or with none
    from the text of <home>/config.toml, where any mention of the name counts, and so does a file that cannot be read. */
@@ -220,7 +251,7 @@ function namedIn(config, home, market) {
   try { return fs.readFileSync(path.join(home, 'config.toml'), 'utf8').includes(market); } catch (e) { return !(e && e.code === 'ENOENT'); }
 }
 
-async function dropOldCaches(home, config, { now = Date.now(), starts = codexStarts } = {}) {
+async function dropOldCaches(home, config, { now = Date.now(), starts = codexStarts, machine = pythons.machineName() } = {}) {
   const gone = [];
   const mine = names.planDir(home);
   for (const market of REPLACED_MARKETS) {
@@ -231,20 +262,26 @@ async function dropOldCaches(home, config, { now = Date.now(), starts = codexSta
     try { st = fs.lstatSync(dir); } catch (_) { st = null; }
     if (named || !st || !st.isDirectory()) {
       try { fs.unlinkSync(record); } catch (_) { /* none */ }
+      dropClears(mine, market);
       continue;
     }
-    let at = 0;
-    try { at = Number(JSON.parse(fs.readFileSync(record, 'utf8')).at) || 0; } catch (_) { at = 0; }
+    const at = atIn(record);
     if (!at) {
       let written = now;
       try { written = Math.min(now, fs.statSync(path.join(home, 'config.toml')).mtimeMs); } catch (_) { written = now; }
       try { fs.mkdirSync(mine, { recursive: true }); fs.writeFileSync(record, `${JSON.stringify({ at: written })}\n`); } catch (_) { /* written next time */ }
       continue;
     }
-    const list = await starts();
-    if (!Array.isArray(list) || list.some((ms) => !(ms > at))) continue;
+    const cleared = (m) => atIn(path.join(mine, cacheClearFile(market, m))) === at;
+    if (!cleared(machine)) {
+      const list = await starts();
+      if (!Array.isArray(list) || list.some((ms) => !(ms > at))) continue;
+      try { fs.writeFileSync(path.join(mine, cacheClearFile(market, machine)), `${JSON.stringify({ at })}\n`); } catch (_) { continue; }
+    }
+    if (!machinesOf(mine, machine, now).every(cleared)) continue;
     try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { continue; }
     try { fs.unlinkSync(record); } catch (_) { /* gone */ }
+    dropClears(mine, market);
     gone.push(market);
   }
   return gone;
@@ -281,5 +318,5 @@ async function dropOffStrays({ server, installed = installedHere, readConfig }) 
   return ids.length ? takeOut(server, readConfig, before, ids) : { dropped: [], left: [] };
 }
 
-module.exports = { homeOwnerOf, idsNamed, strays, offStrays, leftStrays, EARLIER, dropStrays, dropOffStrays, takeOverPlans, dropOldLinks, dropOldCaches, REPLACED_MARKETS, cacheLeftFile, otherDataDirs, ownerOf, installedHere,
+module.exports = { homeOwnerOf, idsNamed, strays, offStrays, leftStrays, EARLIER, dropStrays, dropOffStrays, takeOverPlans, dropOldLinks, dropOldCaches, REPLACED_MARKETS, cacheLeftFile, cacheClearFile, otherDataDirs, ownerOf, installedHere,
   LINK_MS, movedFile };

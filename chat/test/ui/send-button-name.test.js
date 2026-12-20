@@ -41,6 +41,6 @@ test("a Codex page is built with the same button, and names it as Codex's own pa
 });
 
 test('the page keeps "Send message" whichever key sends, and lets the Codex page name its own', () => {
-  assert.match(PAGE, /if \(AGENT !== 'Codex'\) \{\n\s*sendBtn\.title = 'Send message';\n\s*sendBtn\.setAttribute\('aria-label', 'Send message'\);\n\s*\}/);
+  assert.match(PAGE, /if \(LOOK === 'panel'\) \{\n\s*sendBtn\.title = 'Send message';\n\s*sendBtn\.setAttribute\('aria-label', 'Send message'\);\n\s*\}/);
   assert.doesNotMatch(PAGE, /sendBtn\.title = `Send \(/, 'no key in its hover');
 });

@@ -1,0 +1,25 @@
+{
+  "id": "code-block-ink",
+  "what": "A reply's code block on a Claude Code or an OpenCode page, as in the Claude Code panel's new look: its plain text in the editor's text colour rather than the page's, and its code in the kinds and colours of a change's lines, in a dark, a light and a high contrast theme; a block without a language stays plain; in a narrow page a long code line breaks where the panel breaks it, without splitting a keyword from its neighbour, an operator from its operand or = from a short value that follows it; on a Codex page, with the block's Wrap button let go, a long code line stays on one row that the block scrolls sideways to the line's end, its text and what Copy takes unchanged, and with Wrap pressed again the line breaks as before",
+  "steps": [
+    "code-block-ink"
+  ],
+  "looks": [
+    "code-ink-01-claude-dark",
+    "code-ink-02-claude-light",
+    "code-ink-03-claude-hc",
+    "code-ink-04-opencode-dark",
+    "code-ink-05-opencode-light",
+    "code-ink-06-claude-copy-squares",
+    "code-ink-06-claude-user-box",
+    "code-ink-06-claude-narrow-footer",
+    "code-ink-07-opencode-copy-squares",
+    "code-ink-07-opencode-user-box",
+    "code-ink-07-opencode-narrow-footer",
+    "code-ink-08-claude-narrow-wrap",
+    "code-ink-09-opencode-narrow-wrap"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

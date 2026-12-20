@@ -1,0 +1,13 @@
+{
+  "id": "views-first-reload",
+  "what": "A new Claude Code conversation sent its first message keeps, across the first reload of the window, which puts its tab under its title before its page is made, and across the next one, the list of your messages left open, a reply's bookmark and the subagent filter",
+  "steps": [
+    "views-first-reload"
+  ],
+  "looks": [
+    "views-first-reload-01"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

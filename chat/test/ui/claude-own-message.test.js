@@ -66,9 +66,9 @@ test('an opened message\'s words scroll within at most two fifths of the window,
 
 test('code in your message is in the strong ink at nine tenths of the size, a high contrast theme giving the theme\'s code colours', () => {
   /* A Codex page keeps Codex's colour for it; codex-panel-inkcx.test.js checks that one. */
-  assert.strictEqual(rule('body:not([data-agent="Codex"]) .msg.user .bubble code'), 'font-size: 0.9em; padding: 1px 3px; color: var(--at-ink-strong);');
-  assert.ok(/var\(--vscode-textPreformat-background/.test(rule('body.vscode-high-contrast:not([data-agent="Codex"]) .msg.user .bubble code')));
-  assert.strictEqual(rule('body.vscode-light:not([data-agent="Codex"]) .msg.user .bubble code'), 'background: color-mix(in srgb, var(--vscode-foreground) 7%, transparent);');
+  assert.strictEqual(rule('body[data-look="panel"] .msg.user .bubble code'), 'font-size: 0.9em; padding: 1px 3px; color: var(--at-ink-strong);');
+  assert.ok(/var\(--vscode-textPreformat-background/.test(rule('body.vscode-high-contrast[data-look="panel"] .msg.user .bubble code')));
+  assert.strictEqual(rule('body.vscode-light[data-look="panel"] .msg.user .bubble code'), 'background: color-mix(in srgb, var(--vscode-foreground) 7%, transparent);');
 });
 
 test('Fork or rewind is a 24px square inside the box, 6px from its right, with a 16px arrow on the message\'s fill', () => {
@@ -106,12 +106,12 @@ test('the pinned copy leaves 35px on its right for a 24px arrow in the text colo
   assert.strictEqual(rule(`${P} #pinned`, true), 'padding: 7px 35px 7px 9px;');
   /* On Claude Code and OpenCode pages claude-pin-place.css places it 10px under the log's top and fills those 10px
      with the page's background. */
-  assert.match(fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'claude-pin-place.css'), 'utf8'), /\nbody:not\(\[data-agent="Codex"\]\) #pinned \{\n  top: 10px;/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'claude-pin-place.css'), 'utf8'), /\nbody\[data-look="panel"\] #pinned \{\n  top: 10px;/);
   const place = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'claude-pin-place.css'), 'utf8');
   /* The strip over it starts at the log's top, 11px over its box, and reaches down to 2px under it and across the whole
      log, the pin and 2px round it cut out of it, so that its edges, a high contrast theme's frame among them, are drawn. */
-  assert.match(place, /\nbody:not\(\[data-agent="Codex"\]\) #pinned::before \{\n  top: -11px;\n  bottom: -3px;\n  left: calc\(-1 \* var\(--pin-l\) - var\(--pin-bl\)\);\n  right: calc\(-1 \* var\(--pin-r\) - 1px\);\n  height: auto;\n  clip-path: polygon\(/);
-  assert.match(place, /\nbody\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) #pinned::before \{\n  top: -11px;\n\}/);
+  assert.match(place, /\nbody\[data-look="panel"\] #pinned::before \{\n  top: -11px;\n  bottom: -3px;\n  left: calc\(-1 \* var\(--pin-l\) - var\(--pin-bl\)\);\n  right: calc\(-1 \* var\(--pin-r\) - 1px\);\n  height: auto;\n  clip-path: polygon\(/);
+  assert.match(place, /\nbody\.vscode-high-contrast\[data-look="panel"\] #pinned::before \{\n  top: -11px;\n\}/);
   assert.strictEqual(rule(`${P} #pinned > .pin-more`), 'position: absolute; right: 5px; bottom: calc(var(--vscode-chat-font-size, 13px) * 0.75 - 5px); width: 24px; height: 24px; color: var(--at-fg);');
 });
 
@@ -124,16 +124,16 @@ test('the sheet comes after chat.css and claude-row-look.css, whose rules for yo
   for (const f of ['chat.css', 'claude-row-look.css']) assert.ok(at(f) >= 0 && at(f) < at('claude-own-message.css'), f);
 });
 
-test('every rule but the code\'s and the first message\'s room is for every agent\'s page, on body[data-agent], which is as specific as body:not([data-agent="Codex"])', () => {
+test('every rule but the code\'s and the first message\'s room is for every agent\'s page, on body[data-agent], which is as specific as body[data-look="panel"]', () => {
   const heads = css.replace(/\/\*[\s\S]*?\*\//g, '').match(/[^{}]+(?=\{)/g).flatMap((h) => h.split(',')).map((h) => h.trim());
   assert.ok(heads.length >= 40);
   for (const h of heads) {
     /* The property the fold buttons are sized by, registered so that it holds the box's own line height. */
     if (h.startsWith('@')) { assert.equal(h, '@property --fold-line', h); continue; }
-    if (/ \.msg\.user \.bubble code$/.test(h)) assert.match(h, /^body(\.[\w-]+)?:not\(\[data-agent="Codex"\]\) /, h);
+    if (/ \.msg\.user \.bubble code$/.test(h)) assert.match(h, /^body(\.[\w-]+)?\[data-look="panel"\] /, h);
     /* On Claude Code and OpenCode pages the first message sits 30px under the log's top, where the Claude Code panel
        puts its first turn. */
-    else if (/ #log > \.msg\.user:first-child$/.test(h)) assert.equal(h, 'body:not([data-agent="Codex"]) #log > .msg.user:first-child');
+    else if (/ #log > \.msg\.user:first-child$/.test(h)) assert.equal(h, 'body[data-look="panel"] #log > .msg.user:first-child');
     else assert.match(h, /^body(\.[\w-]+|:not\(\.vscode-high-contrast\)|\[data-off~="userMessageEdge"\])*\[data-agent\] /, h);
   }
 });

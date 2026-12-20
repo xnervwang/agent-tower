@@ -32,7 +32,7 @@ test("on Windows a worker's Stop says it is ended with taskkill once its creatio
 
 test("the page words a worker's Stop by the system its caps name, and draws the map again when that system comes", () => {
   assert.match(PAGE, /e\.kind === 'worker'\s*\n\s*\? P\.workerStopTip\(caps\.hostOs\)/);
-  assert.match(PAGE, /caps\.hostOs = typeof m\.hostOs === 'string' \? m\.hostOs\.slice\(0, 20\) : '';\n\s*if \(agentMap && osWas !== caps\.hostOs\) drawMap\(\);/);
+  assert.match(PAGE, /caps\.hostOs = typeof m\.hostOs === 'string' \? m\.hostOs\.slice\(0, 20\) : '';\n\s*noteCaps\(\);\n\s*if \(agentMap && osWas !== caps\.hostOs\) drawMap\(\);/);
 });
 
 test("the panel's caps name the system this extension host runs on", async () => {

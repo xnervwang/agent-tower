@@ -5,9 +5,9 @@
 'use strict';
 /*
  * Through extension.js with the window tests' fake backend: agentTower.chat.preferredLocation, as the Claude Code
- * panel's claudeCode.preferredLocation, and Open (the editor title bar's button and the status bar's item), as that
- * panel's Open. Open shows the chat sidebar while the setting says sidebar. Else, on a chat tab's own title bar it goes
- * to a conversation that has had no message, or starts one; anywhere else it brings back the chat tab used last.
+ * panel's claudeCode.preferredLocation, and Open (the editor title bar's button), as that panel's Open. Open shows the
+ * chat sidebar while the setting says sidebar. Else, on a chat tab's own title bar it goes to a conversation that has
+ * had no message, or starts one; anywhere else it brings back the chat tab used last.
  * The commands that start a conversation in a new tab, Ctrl+Shift+Esc among them, set the setting to panel in the
  * user's settings, and Open the Chat Sidebar sets it to sidebar; Ctrl+N and Open in Primary Editor leave it. The
  * Conversations list opens a row of these agents that names no place, and was not open before, where the setting says.
@@ -129,7 +129,7 @@ test('Open on a chat tab\'s own title bar starts a conversation, or goes back to
   assert.strictEqual(starts(), before + 1, 'no second new conversation while one is still unused');
   assert.strictEqual(b.revealed, revealedB + 1, 'the unused conversation\'s tab comes to the front');
 
-  /* From a file's title bar and from the status bar (no argument): the chat tab used last, nothing started. */
+  /* From a file's title bar, and with no argument: the chat tab used last, nothing started. */
   control.setTabs([control.fileTab('/w/notes.txt'), control.chatTab(idOf(a.uri), a.uri), control.chatTab(idOf(uriB), uriB)], 0);
   for (const arg of [vscode.Uri.file('/w/notes.txt'), undefined]) {
     const shown = a.panel.revealed + b.revealed;
@@ -159,7 +159,7 @@ test('Open and the commands that set where it opens', async () => {
   await run('agentTower.chat.openLastConversation', vscode.Uri.file('/w/notes.txt'));
   await run('agentTower.chat.openLastConversation', a.uri);
   await run('agentTower.chat.openLastConversation');
-  assert.strictEqual(sidebarShown(), sidebarBefore + 4, 'Open shows the sidebar, from any title bar and the status bar');
+  assert.strictEqual(sidebarShown(), sidebarBefore + 4, 'Open shows the sidebar, from any title bar and with no argument');
   assert.strictEqual(a.panel.revealed, shown, 'and brings no tab forward');
   assert.strictEqual(starts(), before, 'and starts nothing');
   assert.strictEqual(writes().length, n0 + 1, 'the setting already says sidebar');

@@ -167,9 +167,9 @@ test('Export session and Switch to bypass permissions? stand in the middle of th
 
 test("on a Claude Code or OpenCode page a dialog near the top stands 43px under it, 8px in a view under 600px high; a Codex page's keeps 16px", () => {
   const extras = read('claude-extras.css');
-  const cover = 'body:not([data-agent="Codex"]) .cl-cover';
+  const cover = 'body[data-look="panel"] .cl-cover';
   assert.equal(value(extras, cover, '--cl-top'), '8px', 'in a low view');
-  assert.match(extras, /\n@media \(min-height: 600px\) \{\n {2}body:not\(\[data-agent="Codex"\]\) \.cl-cover \{\n {4}--cl-top: 43px;\n {2}\}\n\}/, 'in one 600px high or more');
+  assert.match(extras, /\n@media \(min-height: 600px\) \{\n {2}body\[data-look="panel"\] \.cl-cover \{\n {4}--cl-top: 43px;\n {2}\}\n\}/, 'in one 600px high or more');
   assert.equal(value(extras, `${cover}:is(.cl-export-cover, .cl-switch-cover)`, '--cl-top'), '8px', 'the dialogs in the middle: 8px over them');
   const box = `${cover} > .cl-dialog-box`;
   assert.equal(value(extras, box, 'margin'), 'var(--cl-top) 16px 8px');
@@ -181,7 +181,7 @@ test("on a Claude Code or OpenCode page a dialog near the top stands 43px under 
 test("a dialog's frame, title, × and answers on a Claude Code or OpenCode page as the panel's new look draws them", () => {
   const extras = read('claude-extras.css');
   const ex = read('claude-export.css');
-  const page = 'body:not([data-agent="Codex"]) .cl-cover';
+  const page = 'body[data-look="panel"] .cl-cover';
   assert.equal(value(extras, `${page} > .cl-dialog-box`, 'padding'), '16px 8px 16px 16px', '8px at the right as the panel\'s');
   assert.equal(value(extras, `${page} > .cl-dialog-box > :not(.cl-dialog-head, .cl-subcover)`, 'margin-right'), '8px',
     "and the 8px its scroll bar keeps there: the words end 16px from the edge, × 8px");

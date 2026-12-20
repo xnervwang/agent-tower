@@ -1,0 +1,17 @@
+{
+  "id": "editor-groups",
+  "what": "Chat tabs in a locked editor group of their own, or with the setting off in the main editor area, and no frame drawn black while chat tabs are switched or a new one opens",
+  "steps": [
+    "split",
+    "tab-switch"
+  ],
+  "looks": [
+    "08-chat-group",
+    "08-main-editor-area"
+  ],
+  "settings": [
+    "agentTower.chat.lockEditorGroups"
+  ],
+  "commands": [],
+  "views": []
+}

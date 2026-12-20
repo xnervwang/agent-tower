@@ -1,0 +1,14 @@
+{
+  "id": "cx-scope-official",
+  "what": "What Codex's own page shows of a few of its switches, for comparing Agent Tower's Codex pages with it: a new chat with no sign-in, what the composer shows once Full access is picked, and the General section of Codex's settings, each kept as the page's words and a picture",
+  "steps": [
+    "cx-scope-official"
+  ],
+  "looks": [
+    "cx-scope-official-01-full-access",
+    "cx-scope-official-02-settings"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

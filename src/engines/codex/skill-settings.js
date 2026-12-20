@@ -28,11 +28,19 @@
  * The settings are applied on an app-server before it opens a conversation (index.js openConfig waits for apply()), and
  * again on every running app-server when the settings change (ctx.onDidChangeSettings). The part gives
  * skillSettings.apply(server), a Promise of the record for that server's CODEX_HOME after the writes.
+ *
+ * The work plan plugin's resources skill (RESOURCES_SKILL) is turned off the same way while resource registration does
+ * not run (ctx.codexSettings().resources false, from the token mode): the plugin's copy stays whole, since Codex keeps
+ * each hook's trust by a hash that covers every file of the plugin, and a copy without the skill would have the user
+ * trust every hook again. Its entry is kept to what config.toml says rather than to the record: while registration runs
+ * and agentTower.chat.codex.disabledSkills does not name the skill, an entry that turns it off by name is taken out,
+ * whoever wrote it, so that one left by an uninstall or by another editor's choice does not keep it off.
  */
 const fs = require('fs');
 const path = require('path');
-const { tidy } = require('./codex-config');
+const { tidy, skillsConfigOf } = require('./codex-config');
 const { withLock, writeLocked, readWhole } = require('../../supervisors/lock');
+const { RESOURCES_SKILL } = require('./plugin-names');
 
 const STATE_FILE = 'codex-skill-settings.json';
 
@@ -70,8 +78,9 @@ function create(api) {
     } catch (e) { log(`the skill settings written to Codex could not be kept: ${msgOf(e)}`); return null; }
   };
   const wanted = () => {
-    const s = tidy(typeof ctx.codexSettings === 'function' ? ctx.codexSettings() : {});
-    return { maxTokens: s.skillsListBudget, disabled: s.disabledSkills };
+    const raw = typeof ctx.codexSettings === 'function' ? ctx.codexSettings() : {};
+    const s = tidy(raw);
+    return { maxTokens: s.skillsListBudget, disabled: s.disabledSkills, resources: !(raw && raw.resources === false) };
   };
 
   /* One CODEX_HOME at a time, in order, so that two changes of the settings do not write past each other. */
@@ -110,7 +119,20 @@ function create(api) {
     if (JSON.stringify(next) !== JSON.stringify(last)) {
       log(`skill settings in ${home}: skills.max_context_tokens ${next.maxTokens || 'not set'}, turned off ${next.disabled.join(', ') || 'none'}`);
     }
-    return next;
+    const kept = await resourcesSkill(s, home, !want.resources || want.disabled.includes(RESOURCES_SKILL), ask);
+    return { next, kept };
+  }
+
+  /* The resources skill's entry in config.toml as `off` has it: written when it is not there, taken out when it is.
+     Resolves to false when Codex refused the write. */
+  async function resourcesSkill(s, home, off, ask) {
+    let entries;
+    try { entries = skillsConfigOf(await s.request('config/read', { includeLayers: false })); } catch (e) { log(`could not read Codex's config.toml: ${msgOf(e)}`); return true; }
+    const has = entries.some((e) => e.name === RESOURCES_SKILL && e.enabled === false);
+    if (has === off) return true;
+    if (!await ask('skills/config/write', { name: RESOURCES_SKILL, enabled: !off }, off ? `turn off ${RESOURCES_SKILL}` : `turn ${RESOURCES_SKILL} back on`)) return false;
+    log(`skill settings in ${home}: ${RESOURCES_SKILL} turned ${off ? 'off, as resource registration does not run' : 'on again'}`);
+    return true;
   }
 
   function apply(s) {
@@ -118,13 +140,15 @@ function create(api) {
     if (!s || !home) return Promise.resolve(null);
     const want = wanted();
     const sig = JSON.stringify(want);
+    const asked = JSON.stringify({ maxTokens: want.maxTokens, disabled: want.disabled });
     const was = applied.get(s);
     if (was && was.sig === sig) return was.done;
-    const done = (queues.get(home) || Promise.resolve()).then(() => write(s, home, want)).catch((e) => { log(`skill settings: ${msgOf(e)}`); return null; });
+    const ran = (queues.get(home) || Promise.resolve()).then(() => write(s, home, want)).catch((e) => { log(`skill settings: ${msgOf(e)}`); return null; });
+    const done = ran.then((w) => (w ? w.next : null));
     queues.set(home, done);
     applied.set(s, { sig, done });
     /* A write Codex refused is tried again before the next conversation this app-server opens. */
-    done.then((r) => { if (!r || JSON.stringify(r) !== sig) { const now = applied.get(s); if (now && now.done === done) applied.delete(s); } });
+    ran.then((w) => { if (!w || !w.kept || JSON.stringify(w.next) !== asked) { const now = applied.get(s); if (now && now.done === done) applied.delete(s); } });
     return done;
   }
 
@@ -145,4 +169,4 @@ function create(api) {
   };
 }
 
-module.exports = { create, STATE_FILE };
+module.exports = { create, STATE_FILE, RESOURCES_SKILL };

@@ -81,7 +81,7 @@ function specificity(sel) {
 }
 const atLeast = (a, b) => a[0] !== b[0] ? a[0] > b[0] : a[1] !== b[1] ? a[1] > b[1] : a[2] >= b[2];
 
-const NOT_CODEX = 'body:not([data-agent="Codex"])';
+const NOT_CODEX = 'body[data-look="panel"]';
 const EVERY = 'body[data-agent]';
 const BOX = `${EVERY} .tool.cc-shell > .tool-body`;
 const ROWS = `${EVERY} .tool.cc-shell > .tool-body > .tool-row`;
@@ -103,16 +103,16 @@ const LINE = 13 * 0.85 * 1.5;
 test('a shell call\'s box is filled with the page\'s well, whose colour the page works out as the panel does for each place and kind of theme', () => {
   assert.equal(of(ROW, BOX).background, 'var(--cc-well)');
   assert.equal(of(LOOK, NOT_CODEX)['--cc-well'], '#00000042', 'darker than a dark side bar');
-  assert.equal(of(LOOK, ':root[data-place="tab"] body.vscode-dark:not([data-agent="Codex"])')['--cc-well'], '#ffffff0b', 'faintly lighter than a dark tab');
-  assert.equal(of(LOOK, 'body.vscode-light:not([data-agent="Codex"])')['--cc-well'], 'var(--vscode-editor-background)', 'the editor\'s background in a light side bar');
-  assert.equal(of(LOOK, ':root[data-place="tab"] body.vscode-light:not([data-agent="Codex"])')['--cc-well'], '#00000008', 'faintly darker than a light tab');
-  assert.equal(of(LOOK, 'body.vscode-high-contrast:not([data-agent="Codex"])')['--cc-well'], 'transparent', 'nothing in a high contrast theme');
+  assert.equal(of(LOOK, ':root[data-place="tab"] body.vscode-dark[data-look="panel"]')['--cc-well'], '#ffffff0b', 'faintly lighter than a dark tab');
+  assert.equal(of(LOOK, 'body.vscode-light[data-look="panel"]')['--cc-well'], 'var(--vscode-editor-background)', 'the editor\'s background in a light side bar');
+  assert.equal(of(LOOK, ':root[data-place="tab"] body.vscode-light[data-look="panel"]')['--cc-well'], '#00000008', 'faintly darker than a light tab');
+  assert.equal(of(LOOK, 'body.vscode-high-contrast[data-look="panel"]')['--cc-well'], 'transparent', 'nothing in a high contrast theme');
   /* A Codex page sets the same well on a shell call's row. */
-  assert.equal(of(LOOK, 'body[data-agent="Codex"] .tool.cc-shell')['--cc-well'], '#00000042');
-  assert.equal(of(LOOK, ':root[data-place="tab"] body.vscode-dark[data-agent="Codex"] .tool.cc-shell')['--cc-well'], '#ffffff0b');
-  assert.equal(of(LOOK, 'body.vscode-light[data-agent="Codex"] .tool.cc-shell')['--cc-well'], 'var(--vscode-editor-background)');
-  assert.equal(of(LOOK, ':root[data-place="tab"] body.vscode-light[data-agent="Codex"] .tool.cc-shell')['--cc-well'], '#00000008');
-  assert.equal(of(LOOK, 'body.vscode-high-contrast[data-agent="Codex"] .tool.cc-shell')['--cc-well'], 'transparent');
+  assert.equal(of(LOOK, 'body[data-look="codex"] .tool.cc-shell')['--cc-well'], '#00000042');
+  assert.equal(of(LOOK, ':root[data-place="tab"] body.vscode-dark[data-look="codex"] .tool.cc-shell')['--cc-well'], '#ffffff0b');
+  assert.equal(of(LOOK, 'body.vscode-light[data-look="codex"] .tool.cc-shell')['--cc-well'], 'var(--vscode-editor-background)');
+  assert.equal(of(LOOK, ':root[data-place="tab"] body.vscode-light[data-look="codex"] .tool.cc-shell')['--cc-well'], '#00000008');
+  assert.equal(of(LOOK, 'body.vscode-high-contrast[data-look="codex"] .tool.cc-shell')['--cc-well'], 'transparent');
   const filled = 'body:not(.vscode-high-contrast) .tool.cc-shell > .tool-body';
   assert.equal(of(CHAT, filled).background, 'color-mix(in srgb, var(--at-fg) 5%, transparent)', 'chat.css fills it with the text colour at 5% under the well');
   assert.ok(atLeast(specificity(BOX), specificity(filled)) && atLeast(specificity(BOX), specificity('.tool-body')), 'and the well wins over that and over a box\'s own fill');
@@ -164,7 +164,7 @@ test('the live box reaches no Codex page and the frame reaches every page, and n
     assert.ok(rulesOf(ROW).some((r) => r.selector === sel), `there is a rule for ${sel}`);
   }
   for (const r of rulesOf(ROW).filter((x) => /cc-live/.test(x.selector))) {
-    assert.ok(r.selector.startsWith('body') && r.selector.includes(':not([data-agent="Codex"])'), `no Codex page: ${r.selector}`);
+    assert.ok(r.selector.startsWith('body') && r.selector.includes('[data-look="panel"]'), `no Codex page: ${r.selector}`);
     assert.ok(!/:has\(/.test(r.selector), `no :has(): ${r.selector}`);
   }
   for (const r of rulesOf(ROW).filter((x) => !/cc-live/.test(x.selector) && /\.out-more|\.out-open|\.tool-row pre|> \.tool-body > \.tool-row$/.test(x.selector))) {

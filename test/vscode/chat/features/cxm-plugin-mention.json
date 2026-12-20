@@ -1,0 +1,13 @@
+{
+  "id": "cxm-plugin-mention",
+  "what": "A plugin a Codex message names is drawn in the message's words as the plugin, its mark and its name in the link colour with no @, and no card for it; a click on it opens the Plugins section of Codex Settings",
+  "steps": [
+    "cx-messages-review"
+  ],
+  "looks": [
+    "cxm14-plugin-mention"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

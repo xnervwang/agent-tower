@@ -366,7 +366,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       /n\.stop \? 'cl-usage-reset cl-usage-stop' : 'cl-usage-reset'/.test(row)], [true, true, true, true, true],
     'credits: the chat page\'s dialog draws the row under the bars, its share or its text beside its name, a bar only when it has a share, and its notes, with those that stop spending marked');
     const rule = (sel) => { const i = look.indexOf(`${sel} {`); return i < 0 ? '' : look.slice(i, look.indexOf('}', i) + 1); };
-    const stop = rule('body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-stop'), sign = rule('body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-stop::before');
+    const stop = rule('body[data-look="panel"] .cl-usage-box .cl-usage-stop'), sign = rule('body[data-look="panel"] .cl-usage-box .cl-usage-stop::before');
     eq([/color: var\(--at-ink-strong\);/.test(stop), /font-weight: 500;/.test(stop), /column-gap: 6px;/.test(stop), /flex-wrap: nowrap;/.test(stop),
       /background: var\(--cc-warning-mark\);/.test(sign), /mask: var\(--cc-sign-warning\) center \/ contain no-repeat;/.test(sign)], [true, true, true, true, true, true],
     'credits: the note that no more can be spent is in the strong text colour and one weight heavier, after the panel\'s warning sign in the warning colour, on one line beside it');
@@ -584,7 +584,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     const ring = (/\.cl-usage-box \.cl-usage-loading::before \{([^}]*)\}/.exec(look) || ['', ''])[1];
     eq([/el\('p', 'cl-help cl-usage-loading', v\.usage\.text\)/.test(extras), /border-top-color: transparent;/.test(ring), /border-radius: 50%;/.test(ring),
       /animation: cl-usage-turn 1s linear infinite;/.test(ring), /@keyframes cl-usage-turn \{ to \{ rotate: 1turn; \} \}/.test(look),
-      /@media \(prefers-reduced-motion: reduce\) \{\s*body:not\(\[data-agent="Codex"\]\) \.cl-usage-box \.cl-usage-loading::before \{\s*animation: none;/.test(look)],
+      /@media \(prefers-reduced-motion: reduce\) \{\s*body\[data-look="panel"\] \.cl-usage-box \.cl-usage-loading::before \{\s*animation: none;/.test(look)],
     [true, true, true, true, true, true], 'opening: the chat page writes Loading usage data… after a ring that turns once a second, still where motion is reduced, as the panel\'s new look does');
 
     const L = require(path.join(root, 'chat', 'media', 'learn.js'));

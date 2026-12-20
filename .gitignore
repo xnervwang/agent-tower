@@ -4,6 +4,12 @@ node_modules/
 # Python byte code the plugins' scripts leave beside them when run.
 __pycache__/
 
+# The time each part of test/check.js took in the last run of every part, which the next run splits the parts by.
+/test/.check-times.json
+
 # The demo pack test/vscode/readme-shots.js reads, copied in to run it elsewhere: its records hold the paths of the
 # machine they were recorded on.
 /.shots-pack/
+
+# The build id the release writes into its checkout before vsce packs it (build/pack-stage.js).
+/build-id.json

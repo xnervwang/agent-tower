@@ -67,7 +67,7 @@ function selectors(list) {
 
 /* A compound selector of the page's root or body: { el: 'root' | 'body', test(page), spec: [b, c] }; null for a
    compound of any other element. Throws on a part it does not know, so that a new shape of rule for these tokens is not
-   passed over. `page` is { classes: Set, agent, place }. */
+   passed over. `page` is { classes: Set, agent, look, place }. */
 function compound(s) {
   const m = /^(body|html|:root)(.*)$/.exec(s);
   if (!m) return null;
@@ -79,10 +79,11 @@ function compound(s) {
     let x;
     if ((x = /^\.([\w-]+)/.exec(rest))) { const k = x[1]; tests.push((p) => p.classes.has(k)); b++; }
     else if ((x = /^\[data-agent="([^"]+)"\]/.exec(rest))) { const a = x[1]; tests.push((p) => p.agent === a); b++; }
+    else if ((x = /^\[data-look="([^"]+)"\]/.exec(rest))) { const v = x[1]; tests.push((p) => p.look === v); b++; }
     else if ((x = /^\[data-place="([^"]+)"\]/.exec(rest))) { const a = x[1]; tests.push((p) => p.place === a); b++; }
     else if ((x = /^\[data-ground(?:="([^"]+)")?\]/.exec(rest))) { const g = x[1]; tests.push((p) => (g === undefined ? !!p.ground : p.ground === g)); b++; }
     else if ((x = /^:not\(\[data-agent="([^"]+)"\]\)/.exec(rest))) { const a = x[1]; tests.push((p) => p.agent !== a); b++; }
-    else if ((x = /^:has\(> body((?:\.[\w-]+|:not\(\[data-agent="[^"]+"\]\)|\[data-agent="[^"]+"\]|\[data-ground(?:="[^"]+")?\])*)\)/.exec(rest)) && el === 'root') {
+    else if ((x = /^:has\(> body((?:\.[\w-]+|:not\(\[data-agent="[^"]+"\]\)|\[data-agent="[^"]+"\]|\[data-look="[^"]+"\]|\[data-ground(?:="[^"]+")?\])*)\)/.exec(rest)) && el === 'root') {
       const inner = compound(`body${x[1]}`);
       tests.push(inner.test);
       b += inner.spec[0]; c += inner.spec[1];
@@ -143,7 +144,7 @@ const THEMES = {
   'high contrast': ['vscode-high-contrast'],
   'light high contrast': ['vscode-high-contrast', 'vscode-high-contrast-light'],
 };
-const page = (agent, theme, place = 'tab') => ({ agent, place, classes: new Set(THEMES[theme]) });
+const page = (agent, theme, place = 'tab') => ({ agent, look: agent === 'Codex' ? 'codex' : 'panel', place, classes: new Set(THEMES[theme]) });
 
 const DARK_INK = 'oklab(from var(--vscode-foreground) max(l, clamp(0, (l - .45) * 1000, .79)) a b)';
 const LIGHT_INK = 'oklab(from var(--vscode-foreground) min(l, max(.5, (l - .73) * 1000)) a b)';
@@ -208,7 +209,7 @@ test("claude-look.css's hairlines are in the rules that reach only a Claude Code
   const mine = DECLS.filter((d) => d.file === 'claude-look.css' && /^--at-/.test(d.prop));
   assert.ok(mine.length >= 5);
   for (const d of mine) {
-    assert.match(d.sel, /:not\(\[data-agent="Codex"\]\)$/, `${d.prop} in ${d.sel}`);
+    assert.match(d.sel, /\[data-look="panel"\]$/, `${d.prop} in ${d.sel}`);
     assert.equal(d.test(page('Codex', 'dark')) || d.test(page('Codex', 'high contrast')), false, `${d.sel} does not reach a Codex page`);
   }
 });

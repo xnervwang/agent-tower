@@ -28,6 +28,8 @@ const tick = () => new Promise((r) => setImmediate(r));
 const later = () => new Promise((r) => setTimeout(r, 5));
 
 module.exports = async ({ eq, root }) => {
+  const { colour, resolve } = require(path.join(root, 'chat', 'test', 'ui', 'palette.js'));
+  const ORANGE = colour('claude-code', 'orange'), CLAY = colour('claude-code', 'clay');
   const NOW = Date.UTC(2026, 11, 19, 12, 0, 0);
 
   /* ── list ── */
@@ -37,8 +39,8 @@ module.exports = async ({ eq, root }) => {
     const ring = (/\n\.sl-usage-loading::before \{([^}]*)\}/.exec(css) || ['', ''])[1];
     const own = (/\n\.sl-usage-loading \{([^}]*)\}/.exec(css) || ['', ''])[1];
     eq([/--sl-usage-ring: calc\(clamp\(10px, round\(down, var\(--vscode-chat-font-size, 13px\) - 1px, 2px\), 24px\) - 2px\);/.test(own),
-      /--sl-usage-ring-ink: #d97757;/.test(own),
-      /\nbody\.vscode-light \.sl-usage-loading,\s*body\.vscode-high-contrast-light \.sl-usage-loading \{ --sl-usage-ring-ink: #c6613f; \}/.test(css)],
+      resolve(own).includes(`--sl-usage-ring-ink: ${ORANGE};`),
+      new RegExp(`\\nbody\\.vscode-light \\.sl-usage-loading,\\s*body\\.vscode-high-contrast-light \\.sl-usage-loading \\{ --sl-usage-ring-ink: ${CLAY}; \\}`).test(resolve(css))],
     [true, true, true], 'list: the ring is Claude\'s orange, the deeper clay in a light theme, and two pixels smaller than the panel\'s small icon, as the panel\'s dialogs have it');
     eq([/width: var\(--sl-usage-ring\);/.test(ring), /height: var\(--sl-usage-ring\);/.test(ring), /border: 1\.5px solid var\(--sl-usage-ring-ink\);/.test(ring),
       /border-top-color: transparent;/.test(ring), /border-radius: 50%;/.test(ring), /margin-inline: 1px 8px;/.test(ring), /progressBar/.test(ring)],
@@ -54,12 +56,12 @@ module.exports = async ({ eq, root }) => {
   /* ── dialogs ── */
   {
     const look = fs.readFileSync(path.join(root, 'chat', 'media', 'claude-look.css'), 'utf8');
-    const SEL = 'body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] [data-working]';
+    const SEL = 'body[data-agent="Claude Code"][data-look="panel"] [role="dialog"] [data-working]';
     const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const block = (sel) => (new RegExp(`\\n${esc(sel)} \\{([^}]*)\\}`).exec(look) || ['', ''])[1];
     const own = block(SEL), ring = block(`${SEL}::before`);
-    eq([/--cl-working-ring: calc\(clamp\(10px, round\(down, var\(--vscode-chat-font-size, 13px\) - 1px, 2px\), 24px\) - 2px\);/.test(own), /--cl-working-ink: #d97757;/.test(own),
-      new RegExp(`\\n${esc(SEL.replace('body[', 'body.vscode-light['))},\\s*${esc(SEL.replace('body[', 'body.vscode-high-contrast-light['))} \\{\\s*--cl-working-ink: #c6613f;`).test(look)],
+    eq([/--cl-working-ring: calc\(clamp\(10px, round\(down, var\(--vscode-chat-font-size, 13px\) - 1px, 2px\), 24px\) - 2px\);/.test(own), resolve(own).includes(`--cl-working-ink: ${ORANGE};`),
+      new RegExp(`\\n${esc(SEL.replace('body[', 'body.vscode-light['))},\\s*${esc(SEL.replace('body[', 'body.vscode-high-contrast-light['))} \\{\\s*--cl-working-ink: ${CLAY};`).test(resolve(look))],
     [true, true, true], 'dialogs: on a Claude Code page, what a dialog marks as working has the panel\'s ring: Claude\'s orange, the deeper clay in a light theme');
     eq([/content: "";/.test(ring), /width: var\(--cl-working-ring\);/.test(ring), /border: 1\.5px solid var\(--cl-working-ink\);/.test(ring), /border-top-color: transparent;/.test(ring),
       /border-radius: 50%;/.test(ring), /margin-inline: 1px 8px;/.test(ring), /vertical-align: calc\(\.5cap - var\(--cl-working-ring\) \/ 2\);/.test(ring),

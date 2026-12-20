@@ -50,7 +50,7 @@ test('the top of a Codex page\'s log shows nothing while the older turns are rea
 });
 
 test('the page takes those rules for a Codex conversation only, and a scroll up with the wheel says so', () => {
-  assert.match(PAGE, /const OLDER = AGENT === 'Codex' && window\.CodexTimeline && window\.CodexTimeline\.olderDue\s*\? \{ view: window\.CodexTimeline\.olderView, due: window\.CodexTimeline\.olderDue \} : \{ view: P\.earlierView, due: null \};/);
+  assert.match(PAGE, /const OLDER = LOOK === 'codex' && window\.CodexTimeline && window\.CodexTimeline\.olderDue\s*\? \{ view: window\.CodexTimeline\.olderView, due: window\.CodexTimeline\.olderDue \} : \{ view: P\.earlierView, due: null \};/);
   assert.match(PAGE, /const v = OLDER\.view\(earlierAsk\);/);
   assert.match(PAGE, /const wheel = wheelUp;\s*wheelUp = false;\s*if \(!OLDER\.due \|\| !OLDER\.due\(\{[\s\S]*?view: log\.clientHeight, wheel \}\)\) return;/);
   assert.match(PAGE, /log\.addEventListener\('wheel', \(e\) => \{ if \(e\.deltaY < 0\) wheelUp = true; \}, \{ passive: true \}\);\n\s*log\.addEventListener\('scroll', askEarlier/,

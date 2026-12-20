@@ -1,0 +1,13 @@
+{
+  "id": "claude-list-long-tail",
+  "what": "A Claude Code conversation whose last message carries a large image has that message's time in the session list, not the time it started",
+  "steps": [
+    "claude-list-long-tail"
+  ],
+  "looks": [
+    "claude-list-long-tail-01"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

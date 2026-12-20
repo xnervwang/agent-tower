@@ -59,7 +59,7 @@ function replyButtons(agent, kept) {
   };
   const line = (re) => { const m = re.exec(PAGE); assert.ok(m, String(re)); return m[0]; };
   const make = new Function('AGENT', 'kept', 'el', 'icon', 'addBranchButton', 'MP',
-    `${line(/\n {2}let marked = new Set\([^\n]*\n/)}${line(/\n {2}const MARK_TIP = [^\n]*\n/)}${line(/\n {2}const REPLY_COPY = [^\n]*\n/)}${fn('actButton')}${fn('replyActions')}${fn('paintMark')}
+    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${line(/\n {2}let marked = new Set\([^\n]*\n/)}${line(/\n {2}const MARK_TIP = [^\n]*\n/)}${line(/\n {2}const REPLY_COPY = [^\n]*\n/)}${fn('actButton')}${fn('replyActions')}${fn('paintMark')}
      return { replyActions, marked: () => marked };`);
   return make(agent, kept, el, icon, (host) => { host.branchBtn = el('button', 'reply-act reply-branch'); host.acts.append(host.branchBtn); }, null);
 }
@@ -114,7 +114,7 @@ test('a Codex page drawn again from its saved state has the Bookmark of the repl
   const rows = C.outlineRows(items, page.marked(), { rules: true, clock: () => '10:00' });
   assert.deepEqual(rows.map((r) => [r.kind, r.id, r.label]), [['user', 'i1', 'What does the importer do?'], ['bookmark', 'i3', 'The importer reads bank statements.'],
     ['rule', 'i5', 'Context compacted 10:00'], ['user', 'i6', 'And the categories?']], 'the bookmarked reply is listed, with the compaction\'s rule');
-  assert.match(PAGE, /const rows = C\.outlineRows\(entries\.map\(\(e\) => e\.item\)\.filter\(Boolean\), MP \? null : marked,\n\s+AGENT === 'Codex' \? \{ rules: true, clock:/,
+  assert.match(PAGE, /const rows = C\.outlineRows\(entries\.map\(\(e\) => e\.item\)\.filter\(Boolean\), MP \? null : marked,\n\s+LOOK === 'codex' \? \{ rules: true, clock:/,
     'a page with no Bookmarks panel lists its own bookmarks with Codex\'s rules');
   assert.doesNotMatch(CHROME_CSS, /\.reply-mark\s*\{[^}]*display:\s*none/, 'nothing hides a Codex reply\'s Bookmark');
 

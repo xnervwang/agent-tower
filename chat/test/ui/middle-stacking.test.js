@@ -49,7 +49,7 @@ test('#middle has no layout or paint containment and nothing else that makes it 
 });
 
 test('the rail of a Claude Code or OpenCode page stands over the bottom bar', () => {
-  const rail = declsOf(MENU_CSS, 'body:not([data-agent="Codex"]) #rail').find(([p]) => p === 'z-index');
+  const rail = declsOf(MENU_CSS, 'body[data-look="panel"] #rail').find(([p]) => p === 'z-index');
   const bar = declsOf(CHAT_CSS, '#bottom').find(([p]) => p === 'z-index');
   assert.ok(rail && bar, 'both have a z-index');
   assert.ok(Number(rail[1]) > Number(bar[1]), `rail ${rail[1]} over bar ${bar[1]}`);

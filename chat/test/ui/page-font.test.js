@@ -78,7 +78,7 @@ test("every agent's page carries them in a style element of its own, after its s
     assert.ok(at > head.lastIndexOf('<link rel="stylesheet"'), `${engine}: the style element after the page's style sheets`);
     const text = head.slice(at, head.indexOf('</style>', at));
     assert.match(text, /:root \{\n {2}--vscode-chat-font-size: 15px;\n {2}--vscode-chat-font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;\n\}/, `${engine}: the chat font and size on the root`);
-    assert.match(text, /:root:has\(> body:not\(\[data-agent="Codex"\]\)\) \{\n {2}--vscode-editor-font-size: 14px !important;\n {2}--vscode-editor-font-family: Fira Code !important;\n\}/,
+    assert.match(text, /:root:has\(> body\[data-look="panel"\]\) \{\n {2}--vscode-editor-font-size: 14px !important;\n {2}--vscode-editor-font-family: Fira Code !important;\n\}/,
       `${engine}: the code's font and size, for a page that is not Codex's`);
   }
   const plain = fonts.css(fonts.read(vscodeWith()));
@@ -118,7 +118,7 @@ test("a Claude Code or OpenCode page's text is in the chat font and size, a Code
   assert.match(base, /\n {2}--at-page-font: var\(--vscode-font-family\);/);
   assert.match(base, /\n {2}font-family: var\(--at-page-font\);/);
   assert.match(base, /\n {2}font-size: var\(--vscode-font-size\);/, "Codex's page in the workbench's size, as Codex's own");
-  const own = rules(CSS).filter(([sel, body]) => sel === 'body:not([data-agent="Codex"])' && /--at-page-font:/.test(body));
+  const own = rules(CSS).filter(([sel, body]) => sel === 'body[data-look="panel"]' && /--at-page-font:/.test(body));
   assert.equal(own.length, 1, 'one rule sets the page font of a Claude Code or OpenCode page');
   assert.match(own[0][1], /\n {2}--at-page-font: var\(--vscode-chat-font-family, var\(--vscode-font-family\)\);/);
   assert.match(own[0][1], /\n {2}font-size: var\(--vscode-chat-font-size, 13px\);/);
@@ -133,7 +133,7 @@ test("no rule of a page's style sheets puts the workbench's font on a Claude Cod
     for (const [sel, body] of rules(fs.readFileSync(path.join(ROOT, 'media', file), 'utf8'))) {
       if (!/var\(--vscode-font-(?:family|size)\b/.test(body)) continue;
       if (file === 'chat.css' && sel === 'body') continue;
-      if (sel.split(',').every((s) => /\[data-agent="Codex"\]/.test(s))) continue;
+      if (sel.split(',').every((s) => /\[data-look="(?:codex|panel)"\]/.test(s))) continue;
       /* Only a Claude Code page draws a Claude Code request card's file box (.cc-card), and the box takes the chat's
          font through its own formula, the one its call row's rules use. */
       if (sel.split(',').every((s) => /\.perm-diff\.cc-card\b/.test(s))) continue;

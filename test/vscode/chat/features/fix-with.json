@@ -1,0 +1,18 @@
+{
+  "id": "fix-with",
+  "what": "Fix with Agent Tower among an error's quick fixes puts \"Fix this problem in\" the place after what the message box holds, and the problem in a card above the box; agentTower.chat.showFixActions off leaves it out",
+  "steps": [
+    "gap-host"
+  ],
+  "looks": [
+    "host-08-quick-fix",
+    "host-09-fix-draft"
+  ],
+  "settings": [
+    "agentTower.chat.showFixActions"
+  ],
+  "commands": [
+    "agentTower.chat.fixWithOpenCode"
+  ],
+  "views": []
+}

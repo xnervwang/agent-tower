@@ -19,7 +19,7 @@ const { fakeEl } = require('./codex-fake-page');
 const { rulesOf, of } = require('./css-rules');
 
 const SHEET = rulesOf(fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'claude-ended-fold.css'), 'utf8'));
-const PG = 'body:not([data-agent="Codex"])';
+const PG = 'body[data-look="panel"]';
 const DOC = { createElementNS: (ns, tag) => Object.assign(fakeEl(tag), { ns }) };
 const EDIT = Object.freeze({ kind: 'edit', added: 1, removed: 1, rows: Object.freeze([{ k: '-', t: 'a' }, { k: '+', t: 'b' }]) });
 
