@@ -192,5 +192,6 @@ test('the page of a conversation that takes no images says so of the pictures ha
   /* The window hands them to the page once it is ready, a page made for the conversation after it opened too. */
   const index = read('index.js');
   assert.match(index, /tellPage: \(id, msg\) => readyPageOf\(id, 15000\)\.then\(\(c\) => \{ if \(c\) c\.post\(msg\); return !!c; \}\),/);
-  assert.match(index, /chats\.add\(chat\);\n {4}const keptDraft = followDrafts\(\{ chat, panel, record: draftRecord, chats \}\);\n {4}for \(const wake of \[\.\.\.pageWaiters\]\) wake\(chat\);/);
+  /* Once the page is among the window's pages (chats.add) and has its draft: a line or two may come between. */
+  assert.match(index, /chats\.add\(chat\);\n(?: {4}[^\n]*\n)*? {4}const keptDraft = followDrafts\(\{ chat, panel, record: draftRecord, chats \}\);\n {4}for \(const wake of \[\.\.\.pageWaiters\]\) wake\(chat\);/);
 });
