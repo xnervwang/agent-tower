@@ -122,16 +122,18 @@ function probe() {
     types: typeof PerformanceObserver === 'function' ? (PerformanceObserver.supportedEntryTypes || []).slice() : [] };
   window.__longHistory = p;
   let last = performance.now();
-  /* When the log first had more than it has now, and when what it has last changed, read each frame. */
+  /* When the log first had more rows than it has now, and when what it has last changed, read each frame. A long
+     conversation's rows are in blocks (chat.js P.logBlocks), each block's counted by its rows. */
   const log = document.getElementById('log');
-  p.base = log ? log.childElementCount : 0;
+  const rows = (l) => { let k = 0; for (const n of l.children) k += n.classList.contains('log-block') ? n.childElementCount : 1; return k; };
+  p.base = log ? rows(log) : 0;
   p.count = p.base;
   p.firstRow = 0;
   p.lastChange = 0;
   const tick = (t) => {
     p.frames.push([t, t - last]);
     last = t;
-    const c = log ? log.childElementCount : 0;
+    const c = log ? rows(log) : 0;
     if (c !== p.count) { const now = performance.now(); p.count = c; if (!p.firstRow && c > p.base) p.firstRow = now; p.lastChange = now; }
     if (!p.stop) requestAnimationFrame(tick);
   };
@@ -145,12 +147,12 @@ function probe() {
 }
 
 /* In the page: how many rows of the view's first `items` items (ids i1 to i<items>) the log has, leaving out the row
-   of a message sent since. */
+   of a message sent since; those in the log's blocks (chat.js P.logBlocks) too. */
 function rowCount(items) {
   const own = (n) => !!(n.dataset && /^i\d+$/.test(n.dataset.id || '') && Number(n.dataset.id.slice(1)) <= items);
   const log = document.getElementById('log');
   let n = 0;
-  for (let r = log ? log.firstElementChild : null; r; r = r.nextElementSibling) if (own(r)) n++;
+  for (const r of log ? [...log.children].flatMap((x) => (x.classList.contains('log-block') ? [...x.children] : [x])) : []) if (own(r)) n++;
   return n;
 }
 
@@ -158,7 +160,7 @@ function rowCount(items) {
 function rowHashes(items) {
   const own = (n) => !!(n.dataset && /^i\d+$/.test(n.dataset.id || '') && Number(n.dataset.id.slice(1)) <= items);
   const log = document.getElementById('log');
-  const rows = log ? [...log.children].filter(own) : [];
+  const rows = log ? [...log.children].flatMap((x) => (x.classList.contains('log-block') ? [...x.children] : [x])).filter(own) : [];
   const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(16); };
   return rows.map((n) => hash(`${n.dataset.id}|${n.className}|${n.hidden ? 'h' : ''}|${n.textContent.replace(/\s+/g, ' ').trim()}`));
 }
@@ -284,7 +286,7 @@ async function run(t) {
 /* In the page: how far below the log's top the row `id` starts, or null when it is not drawn. */
 function offsetOf(id) {
   const log = document.getElementById('log');
-  const n = log.querySelector(`:scope > [data-id="${id}"]`);
+  const n = log.querySelector(`:scope > [data-id="${id}"], :scope > .log-block > [data-id="${id}"]`);
   return n && n.getClientRects().length ? Math.round(n.getBoundingClientRect().top - log.getBoundingClientRect().top) : null;
 }
 
@@ -338,7 +340,7 @@ async function olderPages({ chat, call, check, until, sleep, shot, engine }) {
     let last = -1;
     const end = Date.now() + 60000;
     while (got && Date.now() < end) {
-      const n = await chat.evaluate(() => document.querySelectorAll('#log > [data-id]').length);
+      const n = await chat.evaluate(() => document.querySelectorAll('#log > [data-id], #log > .log-block > [data-id]').length);
       if (n === last) { if (Date.now() - steady >= 1500) break; } else { last = n; steady = Date.now(); }
       await sleep(150);
     }
@@ -387,7 +389,7 @@ async function olderTurns({ chat, call, check, until, sleep, shot, turns }) {
     let last = -1;
     const end = Date.now() + 60000;
     while (got && Date.now() < end) {
-      const n = await chat.evaluate(() => document.querySelectorAll('#log > [data-id]').length);
+      const n = await chat.evaluate(() => document.querySelectorAll('#log > [data-id], #log > .log-block > [data-id]').length);
       if (n === last) { if (Date.now() - steady >= 1500) break; } else { last = n; steady = Date.now(); }
       await sleep(150);
     }
