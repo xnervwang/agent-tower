@@ -24,7 +24,7 @@ const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const sheet = (f) => css.rulesOf(fs.readFileSync(path.join(MEDIA, f), 'utf8'));
-const CHAT = sheet('chat.css');
+const CHAT = css.rulesOf(chatText.style());
 const ROOM = sheet('claude-reply-room.css');
 const GAPS = sheet('claude-log-gaps.css');
 const NOTE = sheet('retry-note.css');

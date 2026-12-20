@@ -87,7 +87,8 @@ test("the jump button's look is the panel's on every agent's page: 28px round, 8
   const dot = rule('body #toBottom.has-new::after');
   for (const decl of ['width: 7px;', 'height: 7px;', 'top: -1px;', 'right: -1px;', 'box-shadow: 0 0 0 2px var(--page-bg);']) assert.ok(dot.includes(decl), decl);
   assert.equal(resolve((/\n\s*background: ([^;]+);/.exec(dot) || [])[1]), colour('claude-code', 'icon'), 'its dot in the icon\'s orange');
-  for (const f of fs.readdirSync(path.join(ROOT, 'media')).filter((n) => /^codex-.*\.css$/.test(n))) {
+  /* Codex's own sheets; codex-chat.css is chat.css's rules for a Codex page alone, read above with chat.css. */
+  for (const f of fs.readdirSync(path.join(ROOT, 'media')).filter((n) => /^codex-.*\.css$/.test(n) && !chatText.files('style').includes(n))) {
     assert.ok(!read('media', f).includes('#toBottom'), `${f} leaves it as it is`);
   }
 });
