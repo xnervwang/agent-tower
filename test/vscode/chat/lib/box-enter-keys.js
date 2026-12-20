@@ -5,8 +5,8 @@
 'use strict';
 /*
  * The message box's keys around Enter, for test/vscode/chat/run.js on the fake backend: on a Claude Code page (the
- * stand-in claude program), a Codex page (the stand-in app-server), an OpenCode page and the side bar's home page
- * (chat/media/enter-keys.js, chat/media/chat.js, chat/src/host/chat-sidebar.js). Each key is pressed with the shortcut
+ * stand-in claude program), a Codex page (the stand-in app-server) and the side bar's home page, with an OpenCode tab in
+ * front (chat/media/enter-keys.js, chat/media/chat.js, chat/src/host/chat-sidebar.js). Each key is pressed with the shortcut
  * the test machine's system uses (keysOf). The box is read back, and the step notes whether the key reached the page's
  * window, where VS Code's webview hands it on to VS Code's own keys (a Ctrl+J that does not get there does not toggle
  * VS Code's panel):
@@ -22,6 +22,11 @@
  *   the home page            with a chat tab in front: Select All, Undo of words typed, Shift+Enter, Alt+Enter and Ctrl+J
  *                            new lines, Enter a new line while useCtrlEnterToSend is on, and sending with it off
  * The settings are put back as they were, and the secondary side bar left as the step found it.
+ *
+ * An OpenCode page's box takes these keys as a Claude Code page's does: media/chat.js gives both the same keydown, in
+ * the panel's look (LOOK), whose only branch of an OpenCode page's own is on Esc (its rewind list), and the @ list is
+ * the same on both; so the Claude Code page stands for both, and the OpenCode page here is only the tab in front of the
+ * home page.
  */
 const path = require('path');
 const claude = require('./t6-asks-claude');
@@ -231,11 +236,10 @@ async function run(t) {
       await setting('agentTower.chat.codex.channels', was['agentTower.chat.codex.channels']).catch(() => {});
     }
 
-    /* The OpenCode page, then the side bar's home page with the OpenCode tab in front. */
+    /* The side bar's home page with an OpenCode tab in front. */
     const oc = await opencode.open(t);
     if (oc) {
       try {
-        await keys(oc.f, 'OpenCode');
         await homeKeys();
       } finally { await oc.close(); }
     }
