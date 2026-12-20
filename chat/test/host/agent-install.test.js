@@ -199,3 +199,16 @@ test('nothing is looked for until the session list first draws the icons; an eng
   await tick();
   assert.equal(asked.length, 4, 'a setting changed since looks at every agent again');
 });
+
+test('a look at one agent before a new conversation is not the first look: the session list drawing the icons still looks at every agent', async () => {
+  const asked = [];
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  const installs = createAgentInstall({ vscode: fakeVscode().vscode, engines: () => ['claude', 'codex', 'antigravity', 'opencode'].map((id) => ({ id })),
+    programHere: async (e) => { asked.push(e.id); return e.id === 'claude'; } });
+  assert.equal(await installs.ready('claude'), true);
+  assert.deepEqual(asked, ['claude']);
+  installs.lookOnce();
+  await tick();
+  assert.deepEqual(asked, ['claude', 'claude', 'codex', 'antigravity', 'opencode'], 'every agent is looked for');
+  assert.equal(installs.missing('antigravity'), true, 'so an agent never started here is drawn grey too');
+});

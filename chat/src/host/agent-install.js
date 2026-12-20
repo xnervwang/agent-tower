@@ -28,7 +28,8 @@
  *
  *   createAgentInstall({ vscode, engines, stopped, download, programHere, order, platform, onAsked, log })
  *     look(ids)       Promise, never rejected: looks for the programs of the engines `ids` (all of `order` by default)
- *     lookOnce()      the first look, unless one has been started
+ *     lookOnce()      the first look at every agent, unless one has been started; a look at one agent before a new
+ *                     conversation does not count
  *     lookAgain()     a look at every agent, once the first has been started
  *     missing(engine) whether the last look found no program for `engine`, and the host is not stopped now
  *     ready(engine)   Promise of whether a conversation of `engine` the user starts may go on: true once its program is
@@ -107,10 +108,11 @@ function createAgentInstall({ vscode, engines = () => [], stopped = () => false,
   const found = new Map();
   const listeners = new Set();
   /* Whether a look was left undone because the host was stopped, and whether it was stopped at the last change; the
-     engines that had not loaded at their last look; whether any look has started. */
+     engines that had not loaded at their last look; whether any look has started, and one at every agent. */
   let skipped = false;
   const unloaded = new Set();
   let started = false;
+  let all = false;
   const isStopped = () => { try { return stopped() === true; } catch (_) { return false; } };
   let wasStopped = isStopped();
   const looking = new Map();
@@ -145,6 +147,7 @@ function createAgentInstall({ vscode, engines = () => [], stopped = () => false,
 
   async function look(ids = order) {
     started = true;
+    if (order.every((id) => (Array.isArray(ids) ? ids : [ids]).includes(id))) all = true;
     if (isStopped()) { skipped = true; changed(); return; }
     skipped = false;
     try { await Promise.all((Array.isArray(ids) ? ids : [ids]).filter((id) => order.includes(id)).map(lookOne)); } catch (e) { log(`looking for the agents' programs failed: ${(e && e.message) || e}`); }
@@ -206,7 +209,7 @@ function createAgentInstall({ vscode, engines = () => [], stopped = () => false,
 
   return {
     look,
-    lookOnce() { if (!started) look(); },
+    lookOnce() { if (!all) look(); },
     lookAgain() { if (started) look(); },
     missing,
     ready,
