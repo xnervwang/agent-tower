@@ -157,7 +157,7 @@ const RUN_EVENT_NOTE = [
 const TRUSTED_NOTE = 'The work plan hooks are trusted.';
 const TRUSTED_NOTE_MS = 4000;
 const INSTALLED_NOTE = 'The work plan plugin is installed in Codex, and its hooks are trusted.';
-const RESTRICTED = `${brand.displayName}: in Restricted Mode nothing is installed or changed. Trust the workspace first.`;
+const RESTRICTED = `In Restricted Mode nothing is installed or changed. Trust the workspace first.`;
 /* The error localOpener gives when there is no codex program to start, and the row's step and reason for it. */
 const NO_CODEX = 'ENOCODEX';
 const FIND_STEP = 'Finding the codex program of the Codex extension';
@@ -176,7 +176,7 @@ const NOT_TRUSTED = Object.freeze({ title: 'Codex does not run the work plan hoo
 const NOT_OURS = Object.freeze({ title: 'Work plan hooks are waiting for trust', description: 'click to see where',
   detail: 'Codex has another Agent Tower build\'s copy of the work plan plugin. Send a message to a Codex conversation in a window running '
     + 'that build to see the trust card. You can also trust the hooks in Codex Settings > Hooks.', command: COMMANDS.trust, arguments: Object.freeze([]) });
-const NOT_OURS_SAY = `${brand.displayName}: A window running the build whose plugin copy is in Codex will ask you to trust the hooks when you next `
+const NOT_OURS_SAY = `A window running the build whose plugin copy is in Codex will ask you to trust the hooks when you next `
   + 'send a message to a Codex conversation there. You can also trust them in Codex Settings > Hooks.';
 const msgOf = (e) => String((e && e.message) || e || 'no reason was given');
 /* What a failure said, or '' when it said nothing. */
@@ -303,7 +303,7 @@ function olderInstalled(build, { home } = {}) {
 /* The back-off notification, naming `versions` (olderInstalled) when there are any. */
 function olderNotice(versions) {
   const who = versions.length ? `the older ${brand.displayName} ${versions.join(' or ')}` : `an older build of ${brand.displayName}`;
-  return `${brand.displayName}: Another VS Code window replaced the shared work plan plugin in Codex. Reload or close the window running ${who} `
+  return `Another VS Code window replaced the shared work plan plugin in Codex. Reload or close the window running ${who} `
     + 'to stop it from putting its copy back.';
 }
 
@@ -473,7 +473,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Downloading Python ${runtime.VERSION} from python.org` },
       () => download(undefined, { userAgent: brand.packageName }));
     say(`python download: ${r.said}`);
-    if (!r.ok) { ask('error', `${brand.displayName}: downloading Python failed. ${r.said}`); return null; }
+    if (!r.ok) { ask('error', `Downloading Python failed. ${r.said}`); return null; }
     return r;
   });
 
@@ -976,7 +976,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   async function downloadCommand() {
     if (restricted()) return false;
     if (!runtime.build()) {
-      tell(`${brand.displayName}: python.org publishes an embeddable Python for Windows only. On this machine, install Python 3 and run `
+      tell(`python.org publishes an embeddable Python for Windows only. On this machine, install Python 3 and run `
         + `"${brand.displayName}: Install the Work Plan Plugin into Codex".`);
       return false;
     }
@@ -993,7 +993,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     problems.trust = null;
     besides(others, false);
     note();
-    tell(`${brand.displayName}: Codex will not load the work plan plugin. It stays installed, with its hooks still trusted; run `
+    tell(`Codex will not load the work plan plugin. It stays installed, with its hooks still trusted; run `
       + `"${brand.displayName}: Install the Work Plan Plugin into Codex" to load it again.`);
     return true;
   }

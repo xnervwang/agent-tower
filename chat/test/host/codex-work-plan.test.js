@@ -738,7 +738,7 @@ test('in Restricted Mode each work plan command says that nothing is installed o
   const t = make();
   t.vscode.workspace.isTrusted = false;
   for (const id of [COMMANDS.install, COMMANDS.stop, COMMANDS.trust, COMMANDS.download]) assert.equal(await t.control.state.handlers[id](), false, id);
-  assert.equal(said(t, 'Agent Tower: in Restricted Mode nothing is installed or changed. Trust the workspace first.').length, 4);
+  assert.equal(said(t, 'In Restricted Mode nothing is installed or changed. Trust the workspace first.').length, 4);
   assert.equal(t.f.opens, 0);
   t.plan.dispose();
 });
@@ -794,7 +794,7 @@ test('Stop Loading says the plugin stays installed with its hooks still trusted'
   const t = make();
   t.f.st.current = true; t.f.st.python = PY; t.f.st.loaded = true;
   assert.equal(await t.control.state.handlers[COMMANDS.stop](), true);
-  assert.deepEqual(said(t, 'will not load the work plan plugin').map((s) => s.message), ['Agent Tower: Codex will not load the work plan plugin. It stays installed, '
+  assert.deepEqual(said(t, 'will not load the work plan plugin').map((s) => s.message), ['Codex will not load the work plan plugin. It stays installed, '
     + 'with its hooks still trusted; run "Agent Tower: Install the Work Plan Plugin into Codex" to load it again.']);
   t.plan.dispose();
 });
