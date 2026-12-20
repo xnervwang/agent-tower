@@ -759,34 +759,45 @@
     return memo.shown;
   }
   /* What a reply still being written shows by paragraphs, as the Claude Code panel's new look draws one: the first
-     paragraph as it comes, as it will look; then up to its last blank line, or up to the list item arriving. */
-  function paragraphShown(text, memo) {
+     paragraph as it comes, as it will look (`look`); then up to its last blank line, or up to the list item arriving. */
+  function paragraphShown(text, memo, look = asItWillLook) {
     const t = String(text || '');
     const items = upToArrivingItem(t, memo || {});
-    return items !== undefined ? items : settledText(asItWillLook(t));
+    return items !== undefined ? items : settledText(look(t));
+  }
+  /* What of a reply still being written by paragraphs has settled: what it shows less how its first paragraph will
+     look, which changes only when that does. The panel asks it of each delta, and works out the rest to draw. */
+  function paragraphSettled(text, memo) {
+    const t = String(text || '');
+    const items = upToArrivingItem(t, memo || {});
+    return items !== undefined ? items : settledText(withoutUnsettledLine(t));
   }
 
   /* Holds back the text of each reply that mode(key) says is drawn by 'paragraphs' or by 'lines', as the Claude Code
      panel holds back the text of a reply it streams: textOf(key) is all the reply has, shownOf(key) what it shows, by
      default key.text and key.rendered. shown(key) is what it is to show now (paragraphShown or replyShown); changed(key)
-     is told its text grew and says whether what it is to show changed; drew(key, grew) that it was given what to show,
-     `grew` when that is more than before; delay(key) how long its next drawing is to wait at least. By lines, a line
+     is told its text grew and says whether what it is to show changed, by paragraphs whether what has settled changed
+     (paragraphSettled), as shown(key), the costlier, is to be worked out when it is drawn; drew(key, grew) that it was
+     given what to show, `grew` when that is more than before; delay(key) how long its next drawing is to wait at least.
+     `look` is how the first paragraph is to look (asItWillLook). By lines, a line
      that has not ended waits `ms` from its first character not shown; then due(key) is called, and what it has is to be
      shown. By paragraphs nothing waits on time. By either, what was drawn is not taken back. release() draws, with
      draw(key), the keys no longer held that do not show all their text, and drops their waits: their reply ended, a
      row came after it or the turn stopped. A key not held is to show all its text. */
-  function replyHold({ mode, textOf = (k) => k.text, shownOf = (k) => k.rendered, draw, due, setTimeout: later, clearTimeout: cancel, ms = LINE_HOLD_MS }) {
+  function replyHold({ mode, textOf = (k) => k.text, shownOf = (k) => k.rendered, draw, due, setTimeout: later, clearTimeout: cancel, ms = LINE_HOLD_MS, look = asItWillLook }) {
     /* The keys held that do not show all their text, with the wait of the line each is writing. */
     const behind = new Map();
+    /* Each key's memo for upToArrivingItem, and what of it had settled at its last delta by paragraphs. */
     const items = new WeakMap();
+    const settled = new WeakMap();
+    const memoOf = (key) => { if (!items.has(key)) items.set(key, {}); return items.get(key); };
     const how = (key) => { const m = mode(key); return m === 'paragraphs' || m === 'lines' ? m : ''; };
     const shown = (key) => {
       const m = how(key);
       if (m === 'lines') return replyShown(textOf(key), shownOf(key), !!(behind.get(key) || {}).due);
       if (!m) return textOf(key);
       const t = String(textOf(key) || '');
-      if (!items.has(key)) items.set(key, {});
-      const next = paragraphShown(t, items.get(key));
+      const next = paragraphShown(t, memoOf(key), look);
       const drawn = shownOf(key);
       return typeof drawn === 'string' && drawn.length > next.length && t.startsWith(drawn) ? drawn : next;
     };
@@ -812,7 +823,16 @@
     return {
       shown,
       /* A reply that shows nothing yet, whose first line is still being written, is to show nothing still. */
-      changed(key) { keep(key); return shown(key) !== (shownOf(key) === undefined && how(key) ? '' : shownOf(key)); },
+      changed(key) {
+        keep(key);
+        if (how(key) === 'paragraphs') {
+          const now = paragraphSettled(textOf(key), memoOf(key));
+          const was = settled.has(key) ? settled.get(key) : '';
+          settled.set(key, now);
+          return now !== was;
+        }
+        return shown(key) !== (shownOf(key) === undefined && how(key) ? '' : shownOf(key));
+      },
       /* Being given more to show ends the wait: the line left out, if any, waits from now. */
       drew(key, grew) { if (grew) stop(key); keep(key); },
       /* By paragraphs, a reply of LONG_BLOCK_CHARS or more with no blank line yet is drawn again LONG_BLOCK_MS on. */
@@ -3467,7 +3487,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, runWords, TOWER_NOTICE, TOWER_CARD, noticeTitle, noticeAllWords, noticeCard, noticeLong, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, queuedCards, codexQueueWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, endedOut, resultShown, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtsShown, thoughtShownOpen, thoughtsAfterKey, thoughtsAfterClick, thoughtsShifted, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX, focusSubCalls, numberInCard, CARD_WORDS, pageCardKey, layerShown, REPLY_STREAMING, replyStreamingOf, LINE_HOLD_MS, LONG_BLOCK_CHARS, LONG_BLOCK_MS, replyShown, asItWillLook, upToArrivingItem, paragraphShown, replyHold };
+  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, runWords, TOWER_NOTICE, TOWER_CARD, noticeTitle, noticeAllWords, noticeCard, noticeLong, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, queuedCards, codexQueueWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, endedOut, resultShown, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtsShown, thoughtShownOpen, thoughtsAfterKey, thoughtsAfterClick, thoughtsShifted, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX, focusSubCalls, numberInCard, CARD_WORDS, pageCardKey, layerShown, REPLY_STREAMING, replyStreamingOf, LINE_HOLD_MS, LONG_BLOCK_CHARS, LONG_BLOCK_MS, replyShown, asItWillLook, upToArrivingItem, paragraphShown, paragraphSettled, replyHold };
 }));
 
 (function () {
@@ -5363,7 +5383,7 @@
   }
   /* A streaming reply is drawn at the pace P.pacer sets, so that a long one does not take every frame. */
   const pace = P.pacer({
-    draw: (e) => { if (e.rendered === e.text) return; drawEntry(e); paintUnwritten(e); if (stick) scrollEnd(); },
+    draw: (e) => { if (heldAs(e) === 'paragraphs') e.text = heldReply.shown(e); if (e.rendered === e.text) return; drawEntry(e); paintUnwritten(e); if (stick) scrollEnd(); },
     now: () => performance.now(),
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (t) => clearTimeout(t),
@@ -5399,12 +5419,17 @@
     else showText(entry);
   }
   /* A row being written shows what heldReply gives it, drawn at the pace P.pacer sets, by paragraphs no sooner than
-     heldReply.delay says; nothing is drawn when that is what it shows. */
+     heldReply.delay says and with what it shows worked out as it is drawn; nothing is drawn when that is what it
+     shows. */
   function showText(entry) {
-    const next = heldReply.shown(entry);
-    const grew = next !== (entry.text === undefined && heldAs(entry) ? '' : entry.text);
-    if (grew) { entry.text = next; pace.schedule(entry, heldReply.delay(entry)); }
-    heldReply.drew(entry, grew);
+    if (heldAs(entry) === 'paragraphs') {
+      if (heldReply.changed(entry)) pace.schedule(entry, heldReply.delay(entry));
+    } else {
+      const next = heldReply.shown(entry);
+      const grew = next !== (entry.text === undefined && heldAs(entry) ? '' : entry.text);
+      if (grew) { entry.text = next; pace.schedule(entry, heldReply.delay(entry)); }
+      heldReply.drew(entry, grew);
+    }
     paintUnwritten(entry);
   }
   /* A reply's row being written by paragraphs or lines is out of sight until it is drawn with words, so that it does

@@ -143,6 +143,22 @@ test('by paragraphs nothing is drawn by time: the paragraph being written waits 
   assert.equal(r.h.waiting, 0);
 });
 
+test('by paragraphs a delta only asks whether the text up to the last blank line changed; how the text will look is worked out once for each drawing, as the panel does', () => {
+  let looks = 0;
+  const look = (t) => { looks++; return P.asItWillLook(t); };
+  const key = { text: '', rendered: undefined };
+  const h = P.replyHold({ mode: () => 'paragraphs', look, draw() {}, due() {}, setTimeout: () => 0, clearTimeout() {} });
+  let asked = 0;
+  for (let i = 0; i < 200; i++) { key.text += i === 100 ? '**bold ' : 'word '; if (h.changed(key)) asked++; }
+  assert.equal(asked, 200, 'each delta of the first paragraph asks for a drawing');
+  assert.equal(looks, 0, 'and none works out how it will look');
+  key.rendered = h.shown(key);
+  assert.equal(looks, 1, 'the drawing does, once');
+  assert.ok(key.rendered.endsWith('word**'), 'with the open ** closed');
+  const page = PAGE.slice(PAGE.indexOf('  /* A streaming reply is drawn at the pace P.pacer sets'), PAGE.indexOf('  /* ---------- earlier messages ---------- */'));
+  assert.match(page, /draw: \(e\) => \{ if \(heldAs\(e\) === 'paragraphs'\) e\.text = heldReply\.shown\(e\);/, "the page works out a paragraph reply's text when it draws it");
+});
+
 test('by lines a line is drawn when it ends; one still being written after a second is drawn as it is; the wait counts from its first undrawn character', () => {
   const r = holder('lines');
   r.add('Hel');
