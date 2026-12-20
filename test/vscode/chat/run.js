@@ -4234,6 +4234,9 @@ async function main() {
     if (!real && step('page-parts-workspace')) await require('./lib/page-parts-workspace').run({ page, call, check, shot, until, folder: p.folder, root });
     /* Two windows of one conversation host, each with its own prompt suggestions setting (lib/host-window-settings.js). */
     if (!real && step('host-window-settings')) await require('./lib/host-window-settings').run({ check, shot, until, second, folder: p.folder, root });
+    /* Two windows of one conversation host that start Claude Code each its own way: a window that configures the host
+       again stops neither window's conversation's program (lib/host-window-launch.js). */
+    if (!real && step('host-window-launch')) await require('./lib/host-window-launch').run({ check, shot, until, sleep, second, folder: p.folder, home: p.home, root });
     /* Where each key of the extension's state is kept (lib/state-stores.js), after the steps before have used the window. */
     if (step('state-stores')) await require('./lib/state-stores').run({ check, shot, call, ext, home: p.home });
     if (!real && step('old-settings')) {
