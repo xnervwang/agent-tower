@@ -65,7 +65,7 @@ For all three agents, a dot on the top right corner of the square shows the conv
 - Red dot: The conversation is waiting for you, for example to grant permission or answer a question. When no turn is running, the dot is also red if the conversation's work plan contains a question asked after your last message.
 - No dot: None of these.
 
-An unread reply leaves the icon unchanged. An envelope appears after the tab's title.
+A [supervisor](supervisor.md)'s tab has a gold letter with a black edge, and a gold frame around the square, with the same dots. An unread reply leaves the icon unchanged. An envelope appears after the tab's title.
 
 ### While a conversation opens
 

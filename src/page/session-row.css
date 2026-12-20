@@ -96,14 +96,13 @@ body.vscode-high-contrast, body.vscode-high-contrast-light { --sl-dim: 70%; }
 .sl-marks { display: contents; }
 .sl-marks > * { flex: none; margin-left: 4px; }
 .sl-marks > :first-child { margin-left: 6px; }
-.sl-crown, .sl-unread { display: inline-flex; line-height: 1; }
+.sl-steward, .sl-unread { display: inline-flex; line-height: 1; }
 /* An unread reply is an 8 px dot in Claude Code's orange, as the Claude Code panel's session list marks one. */
 .sl-unread { align-items: center; }
 .sl-unread-dot { width: 8px; height: 8px; border-radius: 50%; background: #d97757; }
-/* The crown's drawing leaves about 2 px blank at each side of its square. The margins take that back, so that the crown
-   starts as far after the title as a badge does. */
-.sl-crown svg.sl-icon { width: 15px; height: 15px; margin: 0 -2px; color: var(--vscode-charts-yellow, #cca700); }
-.sl-crown svg.sl-icon path:last-child { fill: currentColor; }
+/* A supervisor's icon after the title of a row that draws its logo: the size of the row's own icon, the size it is
+   drawn for. */
+.sl-steward-img { width: 16px; height: 16px; }
 .sl-badge { font-size: .8em; padding: 0 5px; border-radius: 8px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
 .sl-badge.sl-dim { opacity: .6; }
 .sl-procs {

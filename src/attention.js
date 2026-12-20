@@ -254,9 +254,11 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
       if (!activity || (activity === 'stopped' && !unseen && raw.here !== true)) continue;
       const k = keyOf(raw.sourceId, raw.sessionId);
       const title = clip(raw.title, MAX_TITLE);
-      const steward = typeof raw.steward === 'boolean' ? raw.steward : title.includes(titleMarks.CROWN);
+      /* Only `steward` says whether it is a supervisor. A crown that a title in these files may still carry is taken off
+         with the other marks and says nothing. */
+      const steward = raw.steward === true;
       const it = { key: k, from: new Set([n]), sourceId: raw.sourceId, sessionId: raw.sessionId, source: clip(raw.source, 40) || raw.sourceId,
-        title: titleMarks.withMarks(title, { steward }) || raw.sessionId, steward, cwd: typeof raw.cwd === 'string' ? raw.cwd : '', activity,
+        title: titleMarks.withMarks(title) || raw.sessionId, steward, cwd: typeof raw.cwd === 'string' ? raw.cwd : '', activity,
         unseen, legacy, here: raw.here === true, lastActiveAt: Number.isFinite(raw.lastActiveAt) ? raw.lastActiveAt : 0,
         lastUserAt: Number.isFinite(raw.lastUserAt) && raw.lastUserAt > 0 ? raw.lastUserAt : 0,
         lastReplyAt: Number.isFinite(raw.lastReplyAt) && raw.lastReplyAt > 0 ? raw.lastReplyAt : 0,

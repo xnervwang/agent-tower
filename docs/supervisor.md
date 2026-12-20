@@ -26,7 +26,7 @@ Your choice stays in place when you switch tabs. Choose **The conversation in fr
 
 The heading reads `Managed by <title>`, with the title of the conversation whose list you're viewing, or `this new conversation` if it doesn't have a title yet. A long title ends with `…` just before the count when there's no room for it on the line; hovering over it shows the full title.
 
-A crown follows the title when the conversation manages at least one other conversation. You'll also see the crown when **All, including new ones** or **New conversations** is on, even with an empty list.
+The conversation's gold letter icon follows the title when it manages at least one other conversation. You'll also see the icon when **All, including new ones** or **New conversations** is on, even with an empty list.
 
 The count `: N` after the title includes all conversations on the list. If some aren't open, `, M not open` follows the count. Hover over it to see `<M> of the <N> conversations on this list are not open and not listed below. They still count toward the list's limit of 100.`
 
@@ -68,7 +68,7 @@ On each ticked row, **Lead** or **Observer** shows the current supervisor's role
 
 Hover over or focus the eye to see `Also managed by N other supervisors` and their names. The lead appears first, marked `lead`, with the others under `also observing`. Click a name in that list, or the name of a supervisor above the list, to open its conversation.
 
-When the panel is 420 pixels wide or narrower, a ticked row's plan titles, state and question count go on a line of their own under its title. So do [**Lead it from here**](#take-the-lead) and the [`a supervisor`](#make-a-conversation-a-supervisor) label. In a wider panel, if a supervisor's row runs low on space, its `a supervisor` label shortens first so the title and its crown stay on one line.
+When the panel is 420 pixels wide or narrower, a ticked row's plan titles, state and question count go on a line of their own under its title. So do [**Lead it from here**](#take-the-lead) and the [`a supervisor`](#make-a-conversation-a-supervisor) label. In a wider panel, if a supervisor's row runs low on space, its `a supervisor` label shortens first so the title and its gold icon stay on one line.
 
 ## Make a conversation a supervisor
 

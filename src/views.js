@@ -18,7 +18,7 @@ const sources = require('./sources');
 const sessionWindows = require('./session-windows');
 const { readPlanAt, closedFileOf, countOpen, countUnknown, doingTitles, MAX_PLAN_BYTES } = require('./workplan');
 const { WorkPlanProvider, ageSince, cutTitle } = require('./workplan-view');
-const { ConversationsProvider, questionOf, briefOf, briefKey } = require('./conversations-view');
+const { ConversationsProvider, questionOf, briefOf, briefKey, stewardIcon } = require('./conversations-view');
 const conversations = require('./conversations');
 const conversationsText = require('./conversations-text');
 const folders = require('./folders');
@@ -1066,6 +1066,7 @@ function create(host, opts = {}) {
   };
   const askAll = () => { for (const entry of registry.list()) listState(entry).askNext = true; };
   const rowIcons = new Map(), rowIconUris = new Map();
+  const iconUri = (f) => { if (!rowIconUris.has(f)) rowIconUris.set(f, vscode.Uri.file(f)); return rowIconUris.get(f); };
   const iconsDir = () => path.join(context.globalStorageUri.fsPath, 'conversation-icons');
   const rowIcon = (source, activity) => {
     if (!trusted()) return undefined;
@@ -1073,8 +1074,7 @@ function create(host, opts = {}) {
     if (!logo) return undefined;
     const files = sourceIcons.iconsFor(logo, activity, iconsDir(), rowIcons);
     if (!files) return undefined;
-    const uri = (f) => { if (!rowIconUris.has(f)) rowIconUris.set(f, vscode.Uri.file(f)); return rowIconUris.get(f); };
-    return { light: uri(files.light), dark: uri(files.dark) };
+    return { light: iconUri(files.light), dark: iconUri(files.dark) };
   };
   const refreshConversations = async (askAgain, cachedOnly = false) => {
     if (closing) return;
@@ -1116,7 +1116,11 @@ function create(host, opts = {}) {
         const source = registry.get(c.sourceId);
         c.source = { id: c.sourceId, label: sources.labelOf(source) || c.sourceId };
         c.briefs = sources.supports(source, 'brief');
-        if (several) { try { const icon = rowIcon(source, c.dot || ''); if (icon) c.icon = icon; } catch (_) { /* the row keeps the plain dot */ } }
+        /* A supervisor's row has its source's supervisor icon (src/conversations-view.js stewardIcon); with more than one
+           source, any other has its source's logo with its dot. */
+        const steward = c.steward ? stewardIcon(sources.rowIconsOf(source), c, iconUri) : undefined;
+        if (steward) c.icon = steward;
+        else if (several) { try { const icon = rowIcon(source, c.dot || ''); if (icon) c.icon = icon; } catch (_) { /* the row keeps the plain dot */ } }
       }
       const problem = problems.map(([source, what]) => (several ? sources.labelOf(source) + ': ' + what : what)).join('\n');
       conversationsTree.set(data, problem, conversationsLang());

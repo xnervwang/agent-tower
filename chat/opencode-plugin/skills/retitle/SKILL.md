@@ -34,7 +34,7 @@ Sum up the work as a whole. Write in the conversation's language and use words t
 
 Keep the width at or below 32. A CJK or full-width character, or an emoji, counts as 2, and any other character as 1. That allows about 32 English letters or 16 Chinese characters. The window refuses a wider title without cutting it.
 
-Leave out dates, percentages, progress words such as "done" or "WIP" in any language, progress counts such as (3/5), and check marks. They go stale. If the user did not ask for the rename, a date, a percentage, "WIP" anywhere or a check mark gets a "Not renamed" answer. So does a progress count in brackets, such as (3/5), or a count such as "step 3 of 5". Other progress words, such as "done", "finished" or "in progress", cause a refusal only in brackets or when a colon, dash or bar sets them off at the start or end of the title. "Show done rows" passes this check. Leave out marks such as a crown or an envelope. The extensions draw those marks and strip them from requested titles.
+Leave out dates, percentages, progress words such as "done" or "WIP" in any language, progress counts such as (3/5), and check marks. They go stale. If the user did not ask for the rename, a date, a percentage, "WIP" anywhere or a check mark gets a "Not renamed" answer. So does a progress count in brackets, such as (3/5), or a count such as "step 3 of 5". Other progress words, such as "done", "finished" or "in progress", cause a refusal only in brackets or when a colon, dash or bar sets them off at the start or end of the title. "Show done rows" passes this check. Leave out marks such as an envelope or a crown. The extensions strip them from requested titles.
 
 ## How to rename
 

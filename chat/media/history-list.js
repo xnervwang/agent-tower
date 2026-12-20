@@ -199,13 +199,17 @@
   const light = () => /\bvscode-(light|high-contrast-light)\b/.test(document.body.className);
   const labels = () => { const out = {}; for (const s of (list && list.sources) || []) out[s.id] = s.label; return out; };
   const logoOf = (sourceId) => { const l = list && list.logos && list.logos[sourceId]; return l ? (light() ? l.light : l.dark) || '' : ''; };
+  /* A source's supervisor icon (src/session-history.js stewards), which a supervisor's row has after its title. */
+  const stewardOf = (sourceId) => { const l = list && list.stewards && list.stewards[sourceId]; return l ? (light() ? l.light : l.dark) || '' : ''; };
   const painter = Row.createRowPainter({
     el, icon, button, setText,
     themeColor: (id) => (id ? `var(--vscode-${String(id).replace(/\./g, '-')})` : ''),
     setLogo: (img, sourceId) => { const src = logoOf(sourceId) || Row.letterLogo(labels()[sourceId] || sourceId); if (img.getAttribute('src') !== src) img.setAttribute('src', src); img.alt = labels()[sourceId] || sourceId; },
+    stewardMark: (img, sourceId) => { const src = stewardOf(sourceId); if (!src) return false; if (img.getAttribute('src') !== src) img.setAttribute('src', src); return true; },
     term: () => input.value.trim(),
     restricted: () => !!(list && list.restricted),
-    sig: () => [input.value.trim(), light(), !!(list && list.restricted), list ? list.self : '', JSON.stringify((list && list.logos) || {}).length],
+    sig: () => [input.value.trim(), light(), !!(list && list.restricted), list ? list.self : '', JSON.stringify((list && list.logos) || {}).length,
+      JSON.stringify((list && list.stewards) || {}).length],
     filled: (r, row) => {
       r.setAttribute('role', 'option');
       r.title = row.hover || row.title || '';

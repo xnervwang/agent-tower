@@ -31,7 +31,8 @@
  *                   deliverAnswer as any answer does, even where tools run without asking; only a message from another
  *                   conversation is held there.
  *                   listConversations() and listAllConversations() give a supervisor `steward: true` (`deps.steward`,
- *                   src/host/supervisor-marks.js), which Agent Tower draws as a crown; for a conversation another
+ *                   src/host/supervisor-marks.js), whose rows Agent Tower draws with the supervisor's gold letter
+ *                   icon (rowIcons, src/host/logo.js STEWARD_STATES); for a conversation another
  *                   window reported, this window's reading of the table decides
  *   models          listed with 'setModel' when `deps.setModel` is given: at the user's request, a supervisor changes
  *                   the model or effort a conversation uses from its next message (src/host/set-model.js)
@@ -343,7 +344,7 @@ function createAgentTowerSource(deps) {
   const outlives = (id) => { try { return typeof deps.goesOn === 'function' && deps.goesOn(id) === true; } catch (_) { return false; } };
   const own = () => deps.manager.list().filter((x) => ownsId(x.sessionId) && !hiddenId(x.sessionId))
     .map((x) => { const c = toConversation(x, stewardOf(x.sessionId)); if (outlives(x.sessionId)) c.outlivesPage = true; return c; });
-  const crowned = (c) => {
+  const withSteward = (c) => {
     const out = { ...c };
     delete out.steward;
     if (stewardOf(c.sessionId)) out.steward = true;
@@ -416,7 +417,7 @@ function createAgentTowerSource(deps) {
     async listAllConversations() {
       if (!deps.allConversations) return own();
       const all = await deps.allConversations();
-      return (Array.isArray(all) ? all : []).filter((c) => c && ownsId(c.sessionId) && !hiddenId(c.sessionId)).map(crowned);
+      return (Array.isArray(all) ? all : []).filter((c) => c && ownsId(c.sessionId) && !hiddenId(c.sessionId)).map(withSteward);
     },
 
     timeZone() {

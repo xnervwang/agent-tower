@@ -3,7 +3,8 @@
 // All rights reserved.
 
 'use strict';
-/* A chat tab's state dot (its icon), the envelope after its title while a reply is unread, and a supervisor's crown. */
+/* A chat tab's state dot (its icon), the envelope after its title while a reply is unread, and a supervisor's gold
+   letter icon, with no crown in its title. */
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -16,7 +17,7 @@ fake.install(vscode);
 const { ChatEditorProvider } = require('../../src/host/chat-editor');
 const { createSessionManager } = require('../../src/host/session-manager');
 const { uriOf } = require('../../src/host/agenttower-source');
-const { tabIcons } = require('../../src/host/logo');
+const { tabIcons, stewardOf } = require('../../src/host/logo');
 const marks = require('../../src/shared/title-marks');
 const envelope = require('../../src/shared/envelope');
 const { createSupervisorMarks } = require('../../src/host/supervisor-marks');
@@ -137,10 +138,10 @@ test('a title that already carries an envelope or a crown shows without them, an
   assert.strictEqual(panel.title, 'Report draft \u{1F4E9}', 'a stopped turn leaves the earlier unread reply unread');
 });
 
-test('a supervisor\'s tab: the crown after the title and before the envelope of an unread reply', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-crown-'));
+test("a supervisor's tab: its state's gold letter icon while the table names it, and no crown in its title", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-steward-'));
   const table = path.join(dir, 'stewards.json');
-  const crowns = createSupervisorMarks({ file: table });
+  const supervisorMarks = createSupervisorMarks({ file: table });
   const write = (stewards) => { fs.writeFileSync(`${table}.tmp`, JSON.stringify({ version: 5, stewards })); fs.renameSync(`${table}.tmp`, table); };
   let temporary = false;
   const convs = [];
@@ -153,46 +154,53 @@ test('a supervisor\'s tab: the crown after the title and before the envelope of 
       return c;
     },
   });
-  /* As extension.js titles a chat tab. */
+  const icons = Object.fromEntries(['stopped', 'working', 'waiting', 'background'].flatMap((st) => [[st, st], [stewardOf(st), stewardOf(st)]]));
+  /* As extension.js titles a chat tab and picks its icon. */
   const provider = new ChatEditorProvider({
     manager,
     show: () => ({ dispose() {} }),
     focus: () => {},
     label: (s) => {
-      const t = marks.withMarks(s.title, { steward: crowns.has(s.sessionId), unseen: s.unseen, envelope: envelope.COLOUR });
+      const t = marks.withMarks(s.title, { unseen: s.unseen, envelope: envelope.COLOUR });
       return temporary ? marks.withTemporary(t) : t;
     },
-    onDidChangeLook: (fn) => crowns.onDidChange(() => fn()),
+    iconFor: (a, s) => { const st = dotOf(a, false); return icons[s && supervisorMarks.has(s.sessionId) ? stewardOf(st) : st]; },
+    onDidChangeLook: (fn) => supervisorMarks.onDidChange(() => fn()),
   });
   try {
     const panel = control.panel();
     await open(provider, uriOf(A), panel);
     assert.strictEqual(panel.title, 'Report');
+    assert.strictEqual(panel.iconPath, 'stopped');
     write({ [`opencode-plus:${A}`]: { manages: ['3f2b6c1e-0000-4000-8000-00000000000a'] } });
-    assert.strictEqual(crowns.check(), true);
-    assert.strictEqual(panel.title, 'Report \u{1F451}', 'the table names it, so the title ends with a crown');
+    assert.strictEqual(supervisorMarks.check(), true);
+    assert.strictEqual(panel.iconPath, 'stewardStopped', 'the table names it, so the tab takes the supervisor\'s icon at once');
+    assert.strictEqual(panel.title, 'Report', 'and its title has no crown');
     convs[0].fire({ type: 'turnStart', at: 1 });
+    assert.strictEqual(panel.iconPath, 'stewardWorking', 'a running turn: the supervisor\'s icon with the green dot');
     convs[0].fire({ type: 'turnEnd', reason: 'endTurn', at: 2 });
-    assert.strictEqual(panel.title, 'Report \u{1F451} \u{1F4E9}', 'the envelope of an unread reply comes last');
+    assert.strictEqual(panel.title, 'Report \u{1F4E9}', 'the envelope of an unread reply is the one mark after the title');
+    assert.strictEqual(panel.iconPath, 'stewardStopped');
     write({});
-    crowns.check();
-    assert.strictEqual(panel.title, 'Report \u{1F4E9}', 'off the table, only the envelope is left after the title');
+    supervisorMarks.check();
+    assert.strictEqual(panel.iconPath, 'stopped', 'off the table, the tab has the plain icon again');
     write({ [`opencode-plus:${A}`]: { manages: [], all: true } });
-    crowns.check();
-    assert.strictEqual(panel.title, 'Report \u{1F451} \u{1F4E9}');
+    supervisorMarks.check();
+    assert.strictEqual(panel.iconPath, 'stewardStopped');
     panel.setActive(false);
     panel.setActive(true);
-    assert.strictEqual(panel.title, 'Report \u{1F451}', 'once the reply is seen, the crown stays');
+    assert.strictEqual(panel.title, 'Report', 'once the reply is seen, nothing follows the title');
     temporary = true;
     write({ [`opencode-plus:${A}`]: { manages: [], newSince: 1 } });
-    crowns.check();
-    assert.strictEqual(crowns.has(A), true);
+    supervisorMarks.check();
+    assert.strictEqual(supervisorMarks.has(A), true);
     convs[0].fire({ type: 'turnStart', at: 3 });
     convs[0].fire({ type: 'turnEnd', reason: 'endTurn', at: 4 });
-    assert.strictEqual(panel.title, '\u23F3 Report \u{1F451} \u{1F4E9}', 'a temporary supervisor: the hourglass before the title, then the crown and the envelope');
+    assert.strictEqual(panel.title, '\u23F3 Report \u{1F4E9}', 'a temporary supervisor: the hourglass before the title and the envelope after it');
+    assert.strictEqual(panel.iconPath, 'stewardStopped');
     panel.dispose();
   } finally {
-    crowns.dispose();
+    supervisorMarks.dispose();
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
@@ -201,11 +209,15 @@ test("tab icons: the agent's letter, a green dot for a turn or background work, 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-icons-'));
   try {
     const files = tabIcons(ROOT, dir);
-    assert.deepStrictEqual(Object.keys(files), ['stopped', 'working', 'waiting', 'background', 'closed', 'closedWorking', 'closedWaiting']);
+    const states = ['stopped', 'working', 'waiting', 'background', 'closed', 'closedWorking', 'closedWaiting'];
+    assert.deepStrictEqual(Object.keys(files), [...states, ...states.map(stewardOf)], "each state's, then a supervisor's of each");
     const read = (f) => fs.readFileSync(f, 'utf8');
     const dot = (f) => ((/<circle [^>]*fill="(#[^"]+)" stroke="#000000"/.exec(read(f))) || [])[1] || '';
     /* OpenCode's O: filled while started, framed otherwise; one green dot for a turn and for background work alone. */
-    assert.deepStrictEqual(Object.keys(files).map((s) => dot(files[s].dark)), ['', '#22c55e', '#ef4444', '#22c55e', '', '#22c55e', '#ef4444']);
+    const dots = ['', '#22c55e', '#ef4444', '#22c55e', '', '#22c55e', '#ef4444'];
+    assert.deepStrictEqual(Object.keys(files).map((s) => dot(files[s].dark)), [...dots, ...dots], "a supervisor's with the same dots");
+    assert.match(read(files.stewardStopped.dark), /stroke="#FFC83D" stroke-width="1\.8"\/><path d="[^"]+" fill="none" stroke="#000000" stroke-width="4\.9"[^>]*\/><path d="[^"]+" fill="none" stroke="#FFC83D" stroke-width="3\.4"/,
+      "a supervisor's: a gold frame, then its letter gold over black");
     assert.match(read(files.stopped.dark), /<rect x="1" y="1" width="22" height="22" rx="5" fill="#[0-9A-F]{6}"\/><path d="[^"]+" fill="none" stroke="#FFFFFF"/);
     assert.match(read(files.closed.dark), /<rect [^>]*fill="none" stroke="#[0-9A-F]{6}"/);
     assert.doesNotMatch(read(files.working.dark), /currentColor/);

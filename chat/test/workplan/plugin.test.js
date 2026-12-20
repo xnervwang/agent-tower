@@ -807,7 +807,7 @@ const watch = (env, id = SID, lead = DOCS, open = true) => fs.writeFileSync(path
 const toolNames = (f) => f.liveTools().flatMap((r) => r.added).map((t) => t.name);
 const handoffFiles = (env) => fs.readdirSync(env.plans).filter((n) => n.includes('.handoff-'));
 
-test("the lead's note names the lead by its title without the crown the session list draws after it", async () => {
+test("the lead's note names the lead by its title without the crown an earlier build put after it", async () => {
   const env = makeEnv();
   const f = fakeCtx();
   const stop = await plugin.setup(f.ctx);

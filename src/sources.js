@@ -181,17 +181,29 @@ function logoOf(source) {
    those of one not started, each of which the started state it names stands in for when the source leaves it out. */
 const ROW_ICON_STATES = Object.freeze(['stopped', 'working', 'waiting', 'background', 'closed', 'closedWorking', 'closedWaiting']);
 const ROW_ICON_STAND_IN = Object.freeze({ closed: 'stopped', closedWorking: 'working', closedWaiting: 'waiting' });
-/* The icons of the source's rows in the session list, one for each state: { [state]: { light, dark } } of file paths, or
-   null unless it gives the first four. */
-function rowIconsOf(source) {
-  const icons = get(source, 'rowIcons');
+/* A supervisor's icon of each of those states: 'steward' and the state's name with a capital, as stewardWorking, the
+   names the chat pages draw them under (chat/src/host/logo.js stewardOf). */
+const stewardIconOf = (state) => `steward${state.charAt(0).toUpperCase()}${state.slice(1)}`;
+const STEWARD_ICON_STATES = Object.freeze(ROW_ICON_STATES.map(stewardIconOf));
+/* `icons`' files for each of ROW_ICON_STATES under the name `nameOf` gives it, each of the three not started taking the
+   started state's it stands for when left out: { [name]: { light, dark } }, or null unless the first four are there. */
+function iconFilesOf(icons, nameOf) {
   const out = {};
   for (const state of ROW_ICON_STATES) {
-    const files = themeFiles(get(icons, state)) || out[ROW_ICON_STAND_IN[state]] || null;
+    const stand = ROW_ICON_STAND_IN[state];
+    const files = themeFiles(get(icons, nameOf(state))) || (stand ? out[nameOf(stand)] : null) || null;
     if (!files) return null;
-    out[state] = files;
+    out[nameOf(state)] = files;
   }
   return out;
+}
+/* The icons of the source's rows in the session list, one for each state: { [state]: { light, dark } } of file paths, or
+   null unless it gives the first four. A supervisor's of each state (STEWARD_ICON_STATES) come after them when the
+   source gives the first four of those; a supervisor's row draws them. */
+function rowIconsOf(source) {
+  const icons = get(source, 'rowIcons');
+  const out = iconFilesOf(icons, (state) => state);
+  return out && Object.assign(out, iconFilesOf(icons, stewardIconOf));
 }
 
 function planFileOf(source, sessionId) {
@@ -320,7 +332,7 @@ function conversation(raw) {
   const doing = ACTIVITIES.includes(activity) ? activity : activityOfState(state);
   return {
     sessionId,
-    title: titleMarks.withMarks(typeof title === 'string' ? title.slice(0, 500) : '', { steward }),
+    title: titleMarks.withMarks(typeof title === 'string' ? title.slice(0, 500) : ''),
     steward,
     cwd: typeof cwd === 'string' ? cwd : '',
     state,
@@ -537,6 +549,6 @@ async function prefill(source, sessionId, text, waitMs) {
 
 module.exports = {
   PROTOCOL, ACCEPTS, FEATURES, STATES, ACTIVITIES, MAX_ID, MAX_CONVERSATIONS, MAX_STEWARDS, MAX_STEWARD_TITLE, MAX_MANAGED, REFUSED,
-  emitter, get, activityOfState, idOf, usableId, keyPart, verdict, refusal, supports, optional, call, listen, labelOf, extensionOf, logoOf, rowIconsOf, ROW_ICON_STATES,
+  emitter, get, activityOfState, idOf, usableId, keyPart, verdict, refusal, supports, optional, call, listen, labelOf, extensionOf, logoOf, rowIconsOf, stewardIconOf, ROW_ICON_STATES, STEWARD_ICON_STATES,
   planFileOf, planDirOf, planReadDirsOf, noticeOf, stewardOf, stewardsOf, managedBy, keepsStewards, prefill, PREFILL_OUTCOMES, timeZoneOf, conversation, conversations, Registry, Focus,
 };

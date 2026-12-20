@@ -155,7 +155,8 @@ function createSetModel(deps) {
     const a = args && typeof args === 'object' ? args : {};
     const model = typeof a.model === 'string' ? a.model : '';
     const effort = typeof a.effort === 'string' ? a.effort : '';
-    /* The supervisor's title without the marks a list puts on it (the crown), as Codex's own extension names it. */
+    /* The supervisor's title without any mark in it, such as the crown an earlier build put after it, as Codex's own
+       extension names it. */
     const by = { key: text(a.by && a.by.key), title: text(withoutMarks(String((a.by && a.by.title) || '')).trim()) };
     const none = { model: '', effort: '', label: '' };
     const engine = (() => { try { return (deps.engineOf && deps.engineOf(sessionId)) || 'opencode'; } catch (_) { return 'opencode'; } })();
