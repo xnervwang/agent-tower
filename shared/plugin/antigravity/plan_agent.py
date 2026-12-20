@@ -1,6 +1,7 @@
 # BSD 3-Clause License
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
+# Source: agent-tower shared/plugin/antigravity/plan_agent.py; sync-shared.js copies it, so edit it there.
 
 """Antigravity's side of the work plan hooks in the plugin Agent Tower puts in ~/.gemini/config/plugins/: where the
 plans are, how the plugin's turn record is read, its MCP server, and what it calls things. plan_common.py imports this
