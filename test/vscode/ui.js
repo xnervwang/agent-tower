@@ -53,6 +53,9 @@ const PLUGIN_NOTES = ['image note', 'supervisor note'];
 /* Skill search ends the hover's list. No step changes agentTower.skillSearch, so it stays at auto and the item reads
    skill search (auto) wherever the mode adds it. */
 const SEARCH_AUTO = 'skill search (auto)';
+/* How a Codex conversation's row and tab are marked in look expectations: the letter icon (chat/src/host/logo.js) that took
+   the place of Codex's logo, filled while the conversation is open in a tab or runs in the background. */
+const CX_LETTER = "Codex's letter icon (an X in a rounded square: a white X on a green square for a conversation open in a tab or running, a green X in a green outline for one that is not)";
 const CHAT_SWITCHES = ['agentTower.chat.workPlan', 'agentTower.chat.tellClaudeYourTimeZone', 'agentTower.chat.tellCodexYourTimeZone',
   'agentTower.chat.tellOpenCodeYourTimeZone', 'agentTower.chat.conversationBrief', 'agentTower.chat.codex.wakeUps', 'agentTower.chat.codex.detachedEndNotices',
   'agentTower.chat.claude.detachedEndNotices', 'agentTower.chat.opencode.wakeUps', 'agentTower.chat.opencode.detachedEndNotices', 'agentTower.chat.resources'];
@@ -2670,7 +2673,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     const want = tipFor('All features', [...ALL_FEATURES, ...PLUGIN_NOTES, SEARCH_AUTO], []);
     const t = await tip();
     check(t.replace(/\r/g, '') === want, 'its hover says what the mode adds to the agent\'s context', { got: t, want });
-    await look('token-mode-hover', { pointer: true, toasts: true, expect: 'A hover box over the token mode entry All at the bottom right: Token mode: All features, then Adds to the agent\'s context: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, image note, supervisor note, skill search (auto), then Text shown only in VS Code costs no tokens. and Click to choose another mode.' },
+    await look('token-mode-hover', { pointer: true, toasts: true, expect: `A hover box over the token mode entry All at the bottom right: Token mode: All features, then Adds to the agent's context: ${[...ALL_FEATURES, ...PLUGIN_NOTES, SEARCH_AUTO].join(', ')}, then Text shown only in VS Code costs no tokens. and Click to choose another mode.` },
       page.locator('.monaco-hover, .workbench-hover').first());
     await unhover();
   });
@@ -2730,8 +2733,8 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
         return x && x.found === `${CHAT_SWITCHES.length} Settings Found` && x;
       }, 20000, 500);
       check(!!settings && settings.query === `@id:${CHAT_SWITCHES.join(',')}`,
-        'and opens the Settings editor on the ten feature settings of the chat pages', settings || await page.evaluate(() => !!document.querySelector('.settings-editor')));
-      await look('token-mode-custom', { expect: 'The Settings editor in front (it may open as a box over the window), its search box holding @id: followed by agentTower.chat setting ids (the end of the box may cut the last of them off), 10 Settings Found, and below it settings of Agent Tower\'s chat pages, each a ticked checkbox: the conversation brief, the work plan, a time-zone setting for each of Claude Code, Codex and OpenCode, the wake-ups and detached-command notices of Codex and of OpenCode, and Claude Code\'s notices about background work, in the Settings editor\'s order; in a short window the last of them are below the picture.' });
+        `and opens the Settings editor on the ${CHAT_SWITCHES.length} feature settings of the chat pages`, settings || await page.evaluate(() => !!document.querySelector('.settings-editor')));
+      await look('token-mode-custom', { expect: `The Settings editor in front (it may open as a box over the window), its search box holding @id: followed by agentTower.chat setting ids (the end of the box may cut the last of them off), ${CHAT_SWITCHES.length} Settings Found, and below it settings of Agent Tower's chat pages, each a ticked checkbox: the conversation brief, the work plan, a time-zone setting for each of Claude Code, Codex and OpenCode, the wake-ups and detached-command notices of Codex and of OpenCode, Claude Code's notices about background work, and the one that lets conversations register the files, folders and worktrees they make, in the Settings editor's order; in a short window the last of them are below the picture.` });
       /* The Settings editor opens either as an editor or as a box over the window; either way, hovering the status bar
          does nothing until it closes. Escape closes the box. An editor stays open, and is closed as the active editor
          only while it still shows. */
@@ -3306,11 +3309,11 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     await look('sessions-title-hover', { pointer: true, expect: 'The activity bar at the left, with the pointer on the entry of Agent Tower - Conversations. To the right of that entry, over the side bar, a hover says Agent Tower - Conversations, possibly followed by a number of conversations needing you.' },
       barBox ? { x: barBox.x, y: barBox.y, width: barBox.width + 360, height: barBox.height } : null);
     await page.mouse.move(5, 5);
-    await look('sessions-title-dark', { expect: 'The top line of the side bar in a dark theme: the title Agent Tower - Conversations (in capitals or not, as the theme draws it) once, with nothing such as ": Conversations" after it, then the search, filter and more buttons at the right.' },
+    await look('sessions-title-dark', { expect: 'The top line of the side bar in a dark theme: the title Agent Tower - Conversations (in capitals or not, as the theme draws it) once, with nothing such as ": Conversations" after it; a narrow side bar may cut the title short with an ellipsis, as the step reads the whole title from the page. Then five buttons at the right: search, filter, New Session (a plus), New Group (a folder with a plus) and more (three dots).' },
       page.locator('[id="workbench.parts.sidebar"] .composite.title'));
     await slTheme(THEMES.light);
     check(await titleOf() === 'Agent Tower - Conversations', 'the title is the same in a light theme', await titleOf());
-    await look('sessions-title-light', { expect: 'The same top line of the side bar in a light theme: Agent Tower - Conversations once, dark text on a light background, and the three buttons at the right.' },
+    await look('sessions-title-light', { expect: 'The same top line of the side bar in a light theme: Agent Tower - Conversations once, perhaps cut short with an ellipsis in a narrow side bar, dark text on a light background, and the same five buttons at the right.' },
       page.locator('[id="workbench.parts.sidebar"] .composite.title'));
     await slTheme(THEMES.dark);
   });
@@ -7209,7 +7212,7 @@ exports.handle = (method, p, fake) => {
         check(!!row && row.color === 'charts.red', 'a Codex conversation of this project that the earlier extension\'s own session list coloured red, in its global state in VS Code\'s state database, has the red title colour in the session list', row || await cxRow(COLOURED));
       }
       await cxRest();
-      await look('cx-title-colours', { expect: 'The Conversations side bar of Agent Tower. The row Coloured in the earlier list (white Codex logo) has its title drawn in red; the other rows are in the list\'s usual title colour.' }, sidebarBox());
+      await look('cx-title-colours', { expect: `The Conversations side bar of Agent Tower. The row Coloured in the earlier list (${CX_LETTER}) has its title drawn in red; the other rows are in the list's usual title colour.` }, sidebarBox());
     });
 
     await step('cx-sidebar-new-chat', async () => {
@@ -7258,7 +7261,7 @@ exports.handle = (method, p, fake) => {
       const leaves = (x) => !!x && (x.pin === null || x.room - x.pin - 20 >= 4.5 * x.font + 50);
       const roomy = await until(async () => { const x = await pinRoom(); return leaves(x) ? x : null; }, 3000, 300) || await pinRoom();
       check(leaves(roomy), 'a message is pinned over the sidebar\'s log only where it leaves room for its turn', roomy);
-      await look('cx-sidebar-first-message', { expect: 'The whole window. The chat sidebar at the right shows the Codex conversation scrolled to its end: the end of Codex\'s turn, a short plan and the turn\'s figures (0s · ctx 0% · codex/gpt-test medium), with the Ask Codex message box below; the message Reply from the sidebar above them, cut by the top of the log or scrolled up out of it. The log is too short to keep the message pinned over the plan, so no copy of it covers the plan; where the log is tall enough for one, a copy pinned at the top has its time on its first line and its words whole, no word cut after a letter or two. The Conversations side bar at the left has a row Reply from the sidebar with the white Codex logo, and Coloured in the earlier list in red; there is no (untitled) row.' });
+      await look('cx-sidebar-first-message', { expect: 'The whole window. The chat sidebar at the right shows the Codex conversation scrolled to its end: the end of Codex\'s turn, a short plan and the turn\'s figures (0s · ctx 0% · codex/gpt-test medium), with the Ask Codex message box below; the message Reply from the sidebar above them, cut by the top of the log or scrolled up out of it. The log is too short to keep the message pinned over the plan, so no copy of it covers the plan; where the log is tall enough for one, a copy pinned at the top has its time on its first line and its words whole, no word cut after a letter or two. The Conversations side bar at the left has a row Reply from the sidebar with ' + CX_LETTER + ', and Coloured in the earlier list in red; there is no (untitled) row.' });
       await exec('workbench.action.closeAuxiliaryBar').catch(() => {});
     });
 
@@ -7314,7 +7317,7 @@ exports.handle = (method, p, fake) => {
       await cxRest();
       const shown = { away: await slOutOfView(['Archived sessions'], ['Watch the nightly build']), hover: await slHoverUp() };
       check(!shown.away.length && !shown.hover, 'the ARCHIVED SESSIONS band and the archived row are in view for the picture, with no hover box over the list', shown);
-      await look('cx-archive-wakeup-done', { expect: 'The Conversations side bar with its ARCHIVED SESSIONS section open, holding Watch the nightly build with the white Codex logo.' }, sidebarBox());
+      await look('cx-archive-wakeup-done', { expect: `The Conversations side bar with its ARCHIVED SESSIONS section open, holding Watch the nightly build with ${CX_LETTER}.` }, sidebarBox());
     });
 
     await step('cx-quiet-reply', async () => {
@@ -7337,7 +7340,7 @@ exports.handle = (method, p, fake) => {
         check(!!row && !row.unread && !row.envelope, 'and its row in the session list has no envelope after it', row);
       }
       await cxRest();
-      await look('cx-quiet-no-envelope', { expect: 'The Conversations side bar of Agent Tower and, in the editor area, notes.txt in front of the tab Start the quiet check. The row Start the quiet check has the white Codex logo and the solid blue stripe of a conversation open in this window, and no envelope before its time, though its last two turns replied with only - and [[quiet]].' });
+      await look('cx-quiet-no-envelope', { expect: 'The Conversations side bar of Agent Tower and, in the editor area, notes.txt in front of the tab Start the quiet check. The row Start the quiet check has ' + CX_LETTER + ' and the solid blue stripe of a conversation open in this window, and no envelope before its time, though its last two turns replied with only - and [[quiet]].' });
       /* Two conversations not open here, whose last turns ended now: one replied with only "-", the other in words. The
          message below changes the open conversation, and with it Codex's list, which is then read again. */
       const now = Date.now();
@@ -7358,7 +7361,7 @@ exports.handle = (method, p, fake) => {
       const shown = { away: await slOutOfView([], QUIET), hover: await slHoverUp(),
         cut: await sl.evaluate((ts) => [...document.querySelectorAll('.sl-row .sl-title')].filter((t) => ts.includes(t.textContent) && t.scrollWidth > t.clientWidth + 1).map((t) => t.textContent), QUIET).catch((e) => [String(e)]) };
       check(!shown.away.length && !shown.hover && !shown.cut.length, 'the three rows the picture is for are in view with their titles whole, and no hover box is over the list', shown);
-      await look('cx-quiet-envelope', { expect: 'The Conversations side bar. Start the quiet check now has the small orange dot of an unread reply just before its time, and so has Answered in words; Answered with a dash, also with the white Codex logo, has none. No hover box covers the rows.' }, sidebarBox());
+      await look('cx-quiet-envelope', { expect: 'The Conversations side bar. Start the quiet check now has the small orange dot of an unread reply just before its time, and so has Answered in words; Answered with a dash, also with ' + CX_LETTER + ', has none. No hover box covers the rows.' }, sidebarBox());
       if (sideWas) await sideBarWidth(Math.round(sideWas.width));
     });
 
