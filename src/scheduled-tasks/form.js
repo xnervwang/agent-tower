@@ -257,7 +257,7 @@ function formHtml(m) {
     + `<div class="field p-new"><label for="engine">Agent</label>${agentSelect}</div>`
     + typed('model', 'Model', s.model, '')
     + typed('effort', 'Effort', s.effort, '')
-    + typed('mode', 'Mode', s.mode, 'As the agent\'s own mode menu names it. A mode in which it runs every tool without asking is confirmed when you save the task.') : '';
+    + typed('mode', 'Mode', s.mode, 'One of the modes the agent offers, as its suggestions name them. A mode in which it runs every tool without asking is confirmed when you save the task.') : '';
   const presets = PRESETS.concat(s.preset === 'every' ? [['every', 'Every N minutes']] : []);
   const when = `<select name="preset" id="preset">${presets.map(([v, l]) => opt(v, l, v === s.preset)).join('')}</select>`;
   const field = (cls, html) => `<span class="sub ${cls}">${html}</span>`;

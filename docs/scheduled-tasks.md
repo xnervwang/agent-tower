@@ -1,6 +1,6 @@
 # Scheduled tasks
 
-Use a scheduled task to send a prompt you write to one of your existing Claude Code, Codex or OpenCode conversations. You can send it once, every hour, every day, on weekdays, every week or at times you set with a cron line. The prompt arrives as a message, and the agent answers it. Your account has one task list for all your projects on the machine, and each task remembers its conversation and folder.
+Use a scheduled task to send a prompt you write to one of your existing Claude Code, Codex or OpenCode conversations. You can send it once, every hour, every day, on weekdays, every week or at times you set with a cron line. The prompt arrives as a message, and the agent answers it. Your account has one task list for all your projects on the machine, and each task remembers its conversation and folder. A task can also start a new conversation each time it runs: see [Tasks that start a new conversation](#tasks-that-start-a-new-conversation).
 
 [Turn on scheduled tasks](#turn-on-scheduled-tasks), then choose **New Task** in the **Scheduled tasks** view. Pick the conversation, write your prompt and set **When** and the time zone. Check the times under **Next runs**, then choose **Create**. For details, see [Make a task](#make-a-task).
 
@@ -26,7 +26,7 @@ Choose **New Task** at the top of the **Scheduled tasks** view, or run **Agent T
 
 Enter a **Name** of up to 100 characters. The name is required and appears in the task list and in the first line of each scheduled message.
 
-Under **Conversation**, choose where to send the prompt. The form starts with the conversation you have in front of you. It lists this machine's Claude Code, Codex and OpenCode conversations from the **Conversations** list and your other VS Code windows, grouped by folder. This window's folders come first and are marked "(this window)"; the list excludes archived and temporary conversations, subagents and background sessions.
+Under **Conversation**, choose where to send the prompt. The form starts with the conversation you have in front of you. It lists this machine's Claude Code, Codex and OpenCode conversations from the **Conversations** list and your other VS Code windows, grouped by folder. This window's folders come first and are marked "(this window)"; the list excludes archived and temporary conversations, subagents and background sessions. To have each run start a conversation of its own instead, choose **Start a new conversation** at the end of the list: see [Tasks that start a new conversation](#tasks-that-start-a-new-conversation).
 
 Enter the **Prompt** to send on each run. This field is required and accepts up to 20,000 characters. Write the prompt so it makes sense on its own: say what to do, where to do it and what to report.
 
@@ -57,6 +57,58 @@ Tasks you create have no end date, and each run can take up to two hours before 
 
 Choose **Create**. If a field is missing or invalid, the form tells you what to fix, for example `Give the task a name.` or, for a one-time task, `That time has passed.` When the task is created, the tab closes and the task appears in the **Scheduled tasks** view.
 
+## Tasks that start a new conversation
+
+You can schedule a task to start a new conversation each time it runs. Each run sends your prompt to a new conversation in the folder you choose, with your choice of agent, model, effort and mode. Use this for work like a morning project check when you don't need the history from earlier runs. A model can only ask for a task that sends a prompt to its own conversation (see [Tasks a model asks for](#tasks-a-model-asks-for)).
+
+Turn on the user setting `agentTower.chat.scheduledNewConversations` (default: `false`). It works only while `agentTower.chat.scheduledTasks` is also on. While `agentTower.chat.scheduledNewConversations` is off, these tasks stay in the **Scheduled tasks** view, marked `It starts a new conversation each time, which runs only while agentTower.chat.scheduledNewConversations is on`. They do not run, but you can still delete them.
+
+### Make one
+
+In the **New Scheduled Task** form, open the **Conversation** list. Choose **Start a new conversation** under **Each time** at the end of the list. The form replaces the conversation's fields with these fields for the new conversation:
+
+- **Folder**: Choose the folder the new conversation will work in. This window's folders come first, marked `(this window)`, followed by folders VS Code trusts in other windows on this machine. Each window records whether its folders are trusted while scheduled tasks are on.
+- **Agent**: Choose Claude Code, Codex or OpenCode.
+- **Model**, **Effort** and **Mode**: Leave any of these boxes empty to use the agent's default for that field in a new conversation. Each empty box says `The agent's default`. For **Mode**, use the value shown in the box's suggestions, such as `acceptEdits` for Claude Code or `ask` for Codex; menu labels such as **Edit automatically** aren't valid values.
+
+When you choose an agent, **Model** suggests that agent's models. If the background host has a conversation open with that agent, **Effort** and **Mode** suggest the values that conversation offers. You can type any value in these three boxes. If the new conversation doesn't offer the effort or mode you typed, the run fails with `the new conversation does not offer the effort or mode the task names`.
+
+Set the name, prompt, **When**, time zone and two run options as described in [Make a task](#make-a-task). **Run while VS Code is closed** is on by default for all three agents because the background host can start a conversation with any of them when no VS Code window is open.
+
+You can save the task only if VS Code trusts the folder you chose. Otherwise, the form shows `Not saved: its folder is not trusted` followed by the folder.
+
+### A mode that runs every tool without asking
+
+In the **Mode** box, `(runs every tool without asking)` follows each suggestion that lets the agent run every tool without asking you first. These include Claude Code's **Bypass permissions** (`bypassPermissions`), Codex's **Full access** (`full-access`), and any OpenCode mode while `agentTower.chat.opencode.askPermissions` is off.
+
+If you choose **Create** or **Save** for a task whose new conversations would run this way, Agent Tower opens a dialog titled `"<name>" runs its conversations without asking`. It says: `Its new conversations run every tool without asking: with nobody watching, the agent runs commands, edits files and reaches the network as it sees fit, as soon as the task runs. Make the task only if that is what you want.`
+
+Choose **Create Anyway** to save the task. If you close the dialog, nothing is saved and the form says `Not saved: the new conversations would run every tool without asking, which you did not confirm.`
+
+Before sending the prompt on each run, Agent Tower checks the mode the new conversation started in. If that mode runs every tool without asking and you didn't confirm this for the task, or if it allows more to run without asking than the mode Agent Tower found on earlier runs, Agent Tower withholds the prompt and pauses the task with `the conversation now runs with wider permissions than when the task was made` (see [When a task pauses itself](#when-a-task-pauses-itself)). This can happen if you leave **Mode** at the agent's default and that default changes.
+
+Choosing **Resume** opens `Resume "<name>"?` with the same warning; choose **Resume** in the dialog to let the task run with those permissions from then on.
+
+### What each run does
+
+At each run, the background host starts a new conversation in the task's folder using the task's agent, model, effort and mode. It sends the task's prompt below the first line described in [The message the conversation gets](#the-message-the-conversation-gets). The turn this starts does not count as yours.
+
+No tab opens for the new conversation. You can find it in the **Conversations** list in a window that has the task's folder open. When the turn ends, Agent Tower names the conversation after the task and the date of the run in the task's time zone, for example `Morning triage 2026-12-21`.
+
+In the **Scheduled tasks** view, the task's row shows `New conversation in <folder> — <agent>` where other tasks show a conversation name. Expand the task's arrow and select **Open Conversation** under any run that started a conversation to open it in a tab.
+
+Agent Tower skips a run if the conversation from the task's previous run is still in a turn, is waiting for you to approve or answer something, or has work running in the background. The result is **Skipped**: `the conversation its last run started was still running`.
+
+If no VS Code window is open, the background host must have loaded the agents before the task can run. See [With no window open](#with-no-window-open).
+
+### Kept and archived conversations
+
+Agent Tower keeps the conversations started by the task's latest 20 runs. When a new run would bring the count above 20, Agent Tower archives the oldest conversation. You can still find it under **Archived** in the **Conversations** list, just as if you had chosen **Archive** on its row.
+
+When you delete the task, the dialog says: `It stops running. The conversations it started are archived, each once it is no longer running; archived conversations can be found in the session list.` If you confirm, Agent Tower archives every conversation the task started. If a conversation is in a turn, waiting for you, or running work in the background, Agent Tower waits until it stops before archiving it.
+
+Agent Tower archives a conversation through a VS Code window that has the conversation's folder open and shows it in the **Conversations** list. If you have no such window open, the conversation waits to be archived. Agent Tower tries again every minute.
+
 ## Use the Scheduled tasks view
 
 Use **Agent Tower: Show Scheduled Tasks** to open the **Scheduled tasks** view. It lists tasks from every project on this machine, grouped by the folder of each task's conversation. This window's folders come first.
@@ -80,7 +132,9 @@ The next run time is in the task's time zone, for example `Mon, Dec 21, 09:03 PS
 | **Cancelled** | You rejected it |
 | **Runs on** and a machine's name | It was made on another machine that shares your home folder |
 
-Some rows are read-only. If a newer version of Agent Tower made the task, update Agent Tower to change it. If another machine that shares your home folder made the task, the row says `It runs on <machine>, which keeps its schedule`. The task runs only on that machine, and you cannot delete it from this one. If the task sends to an agent this version of Agent Tower does not know, the row says `Its agent is not one this version of Agent Tower knows; update Agent Tower to run or change it`. The task does not run, and no other agent runs it instead.
+Some rows are read-only. If a newer version of Agent Tower made the task, update Agent Tower to change it. If another machine that shares your home folder made the task, the row says `It runs on <machine>, which keeps its schedule`. The task runs only on that machine, and you cannot delete it from this one.
+
+If the task sends to an agent this version of Agent Tower does not know, the row says `Its agent is not one this version of Agent Tower knows; update Agent Tower to run or change it`. The task does not run, and no other agent runs it instead.
 
 ### Run, pause, edit and delete
 
@@ -92,7 +146,7 @@ Choose **Pause** to stop a task until you choose **Resume**. To pause every acti
 
 Choose **Edit** to open the form with the task's current values, then choose **Save** when you finish. If the task changed elsewhere while the form was open, the form tells you that nothing was saved. Choose **Open It Again** to open the task with its latest values. What you typed is not kept.
 
-Choose **Delete** to see the confirmation: `Delete the scheduled task "<name>"?` The dialog explains what happens if you confirm: `It stops running. Its conversation stays as it is.`
+Choose **Delete** to see the confirmation: `Delete the scheduled task "<name>"?` The dialog explains what happens if you confirm: `It stops running. Its conversation stays as it is.` For a task that starts a new conversation each time, the dialog says that the conversations it started are archived: see [Kept and archived conversations](#kept-and-archived-conversations).
 
 ### Read a task's runs
 
@@ -117,6 +171,8 @@ Up to three runs can be under way across all tasks, with only one per conversati
 | The conversation waits for you to approve a tool call or answer a question | The prompt is not sent | **Skipped**: the conversation was waiting for you to approve or answer something |
 | Three runs are under way, or a run for the same conversation is | The run waits its turn, and is skipped after 30 minutes | **Skipped**: it waited over 30 minutes for its turn |
 | The task's previous run is still waiting or running | This time is not run | **Skipped**: the conversation was busy |
+| The task starts a new conversation each time, and the conversation its previous run started is still running | No conversation is started | **Skipped**: the conversation its last run started was still running |
+| The task's new conversation does not offer the effort or mode the task names | The new conversation is left without a message | **Failed**: the new conversation does not offer the effort or mode the task names |
 | Another program has the conversation open, such as `claude` in a terminal or the Claude Code extension's own panel | The prompt is not sent | **Skipped**: the conversation is open in another program |
 | A VS Code window shows the Claude Code conversation, and Claude Code does not trust its folder yet ([Folder trust](claude.md#folder-trust)) | The prompt waits in the message box for you to send | **Failed**: the message waits in the conversation's message box in VS Code |
 | The turn ends in an error | | **Failed**: the turn ended in an error |
@@ -205,7 +261,9 @@ Choose **Approve** or **Reject** for the version shown on the card. See [Tasks a
 
 ## Run tasks while VS Code is closed
 
-**Run while VS Code is closed** is on by default for each task, unless the conversation's agent cannot continue a conversation while no VS Code window is open: then the option stays off, and the host does not keep running for the task. While an active, approved task has this option on, the background host keeps running after you close the last VS Code window. It would otherwise stop after 10 minutes idle. If you turn the option off for a task, it runs only while the host is already running, as it is when a VS Code window is open.
+**Run while VS Code is closed** is on by default for each task, unless the conversation's agent cannot continue a conversation while no VS Code window is open: then the option stays off, and the host does not keep running for the task.
+
+While an active, approved task has this option on, the background host keeps running after you close the last VS Code window. It would otherwise stop after 10 minutes idle. If you turn the option off for a task, it runs only while the host is already running, as it is when a VS Code window is open.
 
 ### Allow the background host to start by itself
 
@@ -276,6 +334,7 @@ Uninstalling the last copy of Agent Tower removes the entry (see [Uninstall](uni
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `agentTower.chat.scheduledTasks` | `false` | Shows the **Scheduled tasks** view and its commands, and lets tasks run: [Turn on scheduled tasks](#turn-on-scheduled-tasks) |
+| `agentTower.chat.scheduledNewConversations` | `false` | Lets a task start a new conversation each time it runs: [Tasks that start a new conversation](#tasks-that-start-a-new-conversation) |
 | `agentTower.chat.runInBackground` | `true` | Runs conversations in the background host, which alone runs the tasks: [Turn on scheduled tasks](#turn-on-scheduled-tasks) |
 | `agentTower.chat.scheduleTools` | `true` | In the **Custom** token mode, gives models the tools that ask for a task: [Tasks a model asks for](#tasks-a-model-asks-for) |
 
@@ -297,6 +356,7 @@ Some limits can keep a task from running or pause it. Others only delay what you
 - VS Code windows tell Agent Tower whether a folder is trusted when they start and when you grant trust. If you revoke trust while no window has the folder open, its tasks keep running until you open the folder in a window again.
 - The background host reads your login shell's environment once, when it loads the agents with no window open. Changes to your shell's startup files reach your tasks only after the host restarts.
 - Agent Tower checks the permission mode before it sends the prompt. If you switch to a wider mode during a run, the change applies starting with the next run.
+- A task that starts a new conversation each time archives its older conversations only through a VS Code window that has their folder open: [Kept and archived conversations](#kept-and-archived-conversations).
 - If several machines share your home folder, a task runs only on the machine where you created it. On the other machines, you can see the task but cannot change or delete it.
 
 ## See also
