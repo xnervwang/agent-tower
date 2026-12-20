@@ -49,8 +49,15 @@ const STYLES = Object.freeze([
   /* Each agent's colours, the one sheet that writes them, before every sheet that takes them from its variables. */
   ['media', 'palette.css'],
   ['media', 'chat.css'],
-  /* An OpenCode page's own rules from chat.css, right after it, where they keep their place before every other sheet. */
+  /* The panel look's own rules from chat.css (a Claude Code page, an OpenCode page, the plan's tab), right after it,
+     where they keep their place before every other sheet. */
+  ['media', 'claude-chat.css'],
+  /* An OpenCode page's own rules from chat.css, right after chat.css and the panel look's, where they keep their place
+     before every other sheet and after the panel look's. */
   ['media', 'opencode-chat.css'],
+  /* A Codex page's own rules from chat.css, after it and the sheets cut from it, where they keep their place before
+     every other sheet. */
+  ['media', 'codex-chat.css'],
   /* A Codex page's green, the tokens chat.css's rules for a Codex page point the theme's colours at, right after
      chat.css and the sheets cut from it: on a Codex page in a light or a high contrast theme they replace the accent
      chat.css gives the page. The sidebar's home page embeds it whole (chat/src/host/chat-sidebar.js HOME_STYLES). */
@@ -778,6 +785,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'plan-bar.js'],
   ['media', 'agent-own.js'],
   ['media', 'codex-turn.js'],
+  /* What chat.js does on a page in Codex's look that no other page does (window.CodexChat): its pure functions, and the
+     hooks chat.js makes from it on such a page. Before chat.js, which makes them. */
+  ['media', 'codex-chat.js'],
   ['media', 'asks.js'],
   ['media', 'plan-notes.js'],
   /* What chat.js does on a page of the panel look (a Claude Code or an OpenCode page) and on a Claude Code page alone,

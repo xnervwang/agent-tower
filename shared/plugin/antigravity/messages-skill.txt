@@ -1,0 +1,17 @@
+# Source: agent-tower shared/plugin/antigravity/messages-skill.txt; sync-shared.js copies it, so edit it there.
+# What Antigravity puts in each {{name}} line of shared/plugin/skills/messages/SKILL.md: each block runs from its "=== name"
+# line to the blank line before the next one.
+
+=== list
+In `run_command`, start `hooks/message.py list` from `~/.gemini/config/plugins/agent-work-plan` with the Python interpreter from the row command in the injected work plan block.
+
+=== send
+In `run_command`, replace `python3` with the interpreter you used for `list`. Use the full script path and put the message in a here-document in the command itself:
+
+```sh
+python3 ~/.gemini/config/plugins/agent-work-plan/hooks/message.py send --to <key> <<'EOF'
+<the message>
+EOF
+```
+
+Agent Tower refuses a message redirected from a file.

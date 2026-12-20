@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "work_plan": {
+      "command": "python3",
+      "args": [
+        "${PLUGIN_ROOT}/hooks/plan-mcp.py"
+      ]
+    }
+  }
+}

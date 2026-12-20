@@ -103,7 +103,7 @@ test('on a Claude Code page a command that failed in the background says Failed 
   assert.match(PAGE, /const failedBg = hook\('backgroundFailed'\);\n\s*const bgFailed = !!failedBg && failedBg\(item\);\n\s*if \(bgFailed\) entry\.state\.classList\.add\('ef-word'\);/,
     'a Claude Code page only, in the pill of a failed call (claude-edit-failure.css ef-word)');
   assert.match(PAGE, /function backgroundFailed\(item\) \{\n\s*return P\.isShell\(item\.name\) && item\.state === 'done' && item\.backgroundOutcome === 'failed';/);
-  assert.equal(pageHook('OpenCode')('backgroundFailed'), null, 'a Claude Code page\'s hook, not an OpenCode page\'s');
+  assert.equal(pageHook({ AGENT: 'OpenCode' })('backgroundFailed'), null, 'a Claude Code page\'s hook, not an OpenCode page\'s');
   const fill = PAGE.slice(PAGE.indexOf("else if (bgStopped) entry.state.textContent = 'Stopped';"));
   assert.match(fill, /^else if \(bgStopped\) entry\.state\.textContent = 'Stopped';\n\s*else if \(bgFailed\) entry\.state\.textContent = 'Failed';/, 'it says Failed, checked after the case that says Stopped');
 });

@@ -46,7 +46,7 @@ const body = (name) => { const from = PAGE.indexOf(`  function ${name}(`); retur
 test('metaRow puts the time in a stamp of its own only when asked to on a Claude Code page', () => {
   const src = body('metaRow');
   assert.match(src, /const stampIt = stamped \? hook\('stampedMeta'\) : null;\n\s*if \(stampIt\) return stampIt\(meta, time\);/);
-  assert.equal(pageHook('OpenCode')('stampedMeta'), null, 'a Claude Code page alone');
+  assert.equal(pageHook({ AGENT: 'OpenCode' })('stampedMeta'), null, 'a Claude Code page alone');
   assert.match(body('stampedMeta'), /const stamp = el\('span', 'stamp'\);\s*stamp\.appendChild\(time\);\s*meta\.appendChild\(stamp\);\s*return \{ meta, time, stamp \};/);
   assert.match(src, /meta\.appendChild\(time\);\s*return \{ meta, time \};/, 'else as before');
   /* A reply's row, a narration's and the calls' rows ask for it; your messages, requests, questions and errors do not. */

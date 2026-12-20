@@ -269,7 +269,7 @@ test('the question card is headed by its headers beside the fold and cancel butt
   assert.match(CSS, /\.question\.cc-ask\.cc-tabs:not\(\.settled\) \.q-field legend \{\n\s*padding: 0;\n\s*margin-bottom: 8px;\n\s*border-bottom: none;\n\s*font-size: calc\(var\(--vscode-chat-font-size, 13px\) \+ 1px\);\n\s*line-height: 1\.4;\n\s*font-weight: 600;/, 'the question in bold, not underlined');
   assert.match(CSS, /\.question\.cc-ask\.cc-tabs\.docked\.q-one \.q-field legend \{\n\s*display: block;/, 'one question is read under its header too');
   assert.match(PAGE, /const tabbed = hook\('askTabs'\);\n\s*entry\.ccTabs = !!tabbed && tabbed\(NEW_LOOK\);/, 'a Claude Code page in the new look only');
-  assert.equal(pageHook('OpenCode')('askTabs'), null);
+  assert.equal(pageHook({ AGENT: 'OpenCode' })('askTabs'), null);
 });
 
 test('Other is a choice named Other whose box opens once it is picked, and it is answered once the box has words', () => {
@@ -313,7 +313,7 @@ test("the Codex page's question card keeps its look: its headers over the questi
   assert.match(PAGE, /const manyOf = hook\('askedCount'\);\n\s*const askedMany = asking && NEW_LOOK && manyOf \? manyOf\(asked\) : 0;/,
     'several questions waiting are "N questions" on a Claude Code page only');
   assert.match(PAGE, /function askedCount\(asked\) \{\n\s*return asked && asked\.item \? \(asked\.item\.fields \|\| \[\]\)\.length : 0;/);
-  assert.equal(pageHook('OpenCode')('askedCount'), null);
+  assert.equal(pageHook({ AGENT: 'OpenCode' })('askedCount'), null);
 });
 
 /* ---------- the diff tab's bars are numbered as Claude Code's own diff numbers them ---------- */

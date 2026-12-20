@@ -112,7 +112,7 @@ test('the rules win over chat.css\'s for the box and over the page\'s ring for a
 });
 
 test('only a Claude Code page\'s open question card has the box drawn so: a Codex or OpenCode page and an answered card keep theirs', () => {
-  assert.equal(pageHook('OpenCode')('askTabs'), null);
+  assert.equal(pageHook({ AGENT: 'OpenCode' })('askTabs'), null);
   assert.match(PAGE, /const tabbed = hook\('askTabs'\);\n\s*entry\.ccTabs = !!tabbed && tabbed\(NEW_LOOK\);/, 'the new look\'s question card, cc-tabs, only on a Claude Code page');
   /* The placeholder's ellipsis is not the box: it is on an OpenCode page's question card too (claude-placeholder-ellipsis.test.js). */
   const mine = RULES.filter((r) => /\.q-other-row \.q-other(?![\w-])/.test(r.selector) && !/\.q-other:placeholder-shown$/.test(r.selector));

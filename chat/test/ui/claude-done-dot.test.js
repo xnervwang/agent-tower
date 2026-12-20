@@ -47,7 +47,7 @@ test("a Claude Code page sets Claude's green for it, and no other page sets one"
   /* Each sheet's rules inside @media blocks set none either. */
   for (const f of fs.readdirSync(path.join(ROOT, 'media')).filter((n) => n.endsWith('.css'))) {
     const n = (read(f).match(/--done-dot\s*:/g) || []).length;
-    assert.equal(n, f === 'chat.css' ? 1 : 0, f);
+    assert.equal(n, f === 'claude-chat.css' ? 1 : 0, f);
   }
 });
 

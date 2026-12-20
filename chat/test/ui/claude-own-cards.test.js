@@ -128,7 +128,7 @@ test("the end row of a request's fields box shows the last value when that value
 test('an answered request leaves no row on a Claude Code page; any other page keeps a row for a request whose call has none', () => {
   assert.match(PAGE, /const answeredGoes = hook\('answeredCardGoes'\);\n\s*if \(decided && answeredGoes\) answeredGoes\(entry\);/);
   assert.match(PAGE, /function answeredCardGoes\(entry\) \{\n\s*entry\.el\.hidden = true;/);
-  assert.equal(pageHook('OpenCode')('answeredCardGoes'), null, 'a Claude Code page\'s hook, not an OpenCode page\'s');
+  assert.equal(pageHook({ AGENT: 'OpenCode' })('answeredCardGoes'), null, 'a Claude Code page\'s hook, not an OpenCode page\'s');
   assert.match(PAGE, /entry\.el\.hidden = decided && \(item\.decision === 'allowOnce' \|\| item\.decision === 'allowSession' \|\| \(!!item\.toolItem && nodes\.has\(item\.toolItem\)\)\);/);
 });
 

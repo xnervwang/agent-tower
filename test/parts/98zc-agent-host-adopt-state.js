@@ -11,8 +11,9 @@
  * serializes each event of a conversation once, for its ring and its journal. Then two hosts in this process on one
  * set of folders, with two engines that leave their conversations running when a host hands over: the next host gives
  * a window, from any number on, what the first one gave, its conversation list and its journals are the same, also for
- * a conversation whose engine tells its waiting turn again; it serializes none of the events it reads back; and each
- * engine takes its conversations on without waiting for another engine to finish.
+ * a conversation whose engine tells its waiting turn again, but for the host each journal's meta.json names: the first
+ * host's, handed over, once it has handed over, and the next host's once it took the journal on; it serializes none of
+ * the events it reads back; and each engine takes its conversations on without waiting for another engine to finish.
  */
 const fs = require('fs');
 const path = require('path');
@@ -231,14 +232,21 @@ module.exports = async ({ eq, ok, bad, note, tmp, root }) => {
     const filesOf = () => {
       const out = {};
       for (const f of fs.readdirSync(d.conversations).sort()) for (const n of fs.readdirSync(path.join(d.conversations, f)).sort()) {
-        /* The epoch, in a file's name, meta.json and pending.json, is a new one where the turn was told again. */
+        /* The epoch, in a file's name, meta.json and pending.json, is a new one where the turn was told again; the host
+           meta.json names is checked by stampsOf(). */
         const text = fs.readFileSync(path.join(d.conversations, f, n), 'utf8');
-        out[`${f}/${n.replace(/-[^-]+\.jsonl$/, '-<epoch>.jsonl')}`] = n === 'meta.json' ? (({ epoch, at, ...m }) => m)(JSON.parse(text))
+        out[`${f}/${n.replace(/-[^-]+\.jsonl$/, '-<epoch>.jsonl')}`] = n === 'meta.json' ? (({ epoch, at, writer, handedOver, ...m }) => m)(JSON.parse(text))
           : n === 'pending.json' ? (({ epoch, ...m }) => m)(JSON.parse(text)) : text;
       }
       return out;
     };
+    /* The host each journal's meta.json names, and whether that host handed it over. */
+    const stampsOf = () => fs.readdirSync(d.conversations).sort().map((f) => {
+      const m = JSON.parse(fs.readFileSync(path.join(d.conversations, f, 'meta.json'), 'utf8'));
+      return [(m.writer && m.writer.instance) || '', m.handedOver === true];
+    });
     const filesBefore = filesOf();
+    eq(stampsOf(), made.map(() => [hostA.instanceId, true]), 'each journal the first host leaves names it, handed over');
 
     /* The next host: OpenCode's adopt() answers only once Claude Code's engine started on its conversations (or after a
        while), so that a host that takes the engines one after another shows it. */
@@ -285,6 +293,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root }) => {
       return `${k} line ${i}: ${String(a[i]).slice(0, 160)} / ${String(b[i]).slice(0, 160)} (${a.length} / ${b.length} lines)`;
     });
     eq(differ, [], 'the journals are as the first host left them, the one cut and told again too');
+    eq(stampsOf(), made.map(() => [hostB.instanceId, false]), 'each journal the next host took on names it, and is not handed over');
   } catch (e) {
     bad(`taking on what an earlier host left: ${(e && e.stack) || e}; host log: ${logs.slice(-12).join(' | ').slice(0, 2000)}`);
   } finally {

@@ -57,7 +57,12 @@ const OWN_FILE = new Map([
 ]);
 const NAME = String.raw`['"](?:(?:[^'"]*/)?media/)?chat\.(?:js|css)['"]`;
 const ARG = String.raw`(?:[^()'"]|'[^']*'|"[^"]*"|\((?:[^()]|\([^()]*\))*\))*?`;
-const DIRECT = new RegExp(String.raw`(?:readFileSync\(\s*(?:path\.(?:join|resolve)\(${ARG}${NAME}\s*\)|${NAME})\s*,|(?<![\w.])read\(${ARG}${NAME}\s*\))`);
+const PATH = String.raw`(?:path|require\(\s*['"]path['"]\s*\))\.(?:join|resolve)`;
+const DIRECT = new RegExp(String.raw`(?:readFileSync\(\s*(?:${PATH}\(${ARG}${NAME}\s*\)|${NAME})\s*,|(?<![\w.])read\(${ARG}${NAME}\s*\))`);
+/* A file's own helpers that read a file they are given: a function or an arrow on one line whose body calls readFileSync. */
+const HELPER = /(?:\bfunction\s+([A-Za-z_$][\w$]*)\s*\([^)]*\)\s*\{|\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>)[^\n]*readFileSync/g;
+const helpers = (src) => [...src.matchAll(HELPER)].map((m) => m[1] || m[2]).filter((n) => n !== 'read');
+const byHelper = (names) => names.length && new RegExp(String.raw`(?<![\w.$])(?:${names.join('|')})\(${ARG}${NAME}\s*[,)]`);
 
 test('no check reads chat.js or chat.css by its name but through page-text.js', () => {
   const found = [];
@@ -70,7 +75,8 @@ test('no check reads chat.js or chat.css by its name but through page-text.js', 
       if (OWN_FILE.has(rel)) continue;
       const src = fs.readFileSync(p, 'utf8');
       if (!/chat\.(?:js|css)/.test(src)) continue;
-      for (const [n, line] of src.split('\n').entries()) if (DIRECT.test(line) && !/\bbundle\b/.test(line)) found.push(`${rel}:${n + 1}`);
+      const own = byHelper(helpers(src));
+      for (const [n, line] of src.split('\n').entries()) if ((DIRECT.test(line) || (own && own.test(line))) && !/\bbundle\b/.test(line)) found.push(`${rel}:${n + 1}`);
     }
   };
   for (const d of ['chat/test', 'test/parts', 'test/vscode']) walk(path.join(ROOT, d));

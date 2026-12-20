@@ -48,7 +48,7 @@ test('the card takes the question and the boxes, and marks a command outside the
   assert.match(PAGE, /function cardQuestion\(req, newLook\) \{\n\s*return P\.askedQuestion\(req, newLook\);/);
   assert.match(PAGE, /function cardBoxes\(req, newLook\) \{\n\s*return P\.askedBoxes\(req, newLook\);/);
   assert.match(PAGE, /function sandboxWarns\(req\) \{\n\s*return req\.outsideSandbox === true;/);
-  for (const n of ['cardQuestion', 'cardBoxes', 'sandboxWarns']) assert.equal(pageHook('OpenCode')(n), null, `${n}: a Claude Code page alone`);
+  for (const n of ['cardQuestion', 'cardBoxes', 'sandboxWarns']) assert.equal(pageHook({ AGENT: 'OpenCode' })(n), null, `${n}: a Claude Code page alone`);
   assert.match(PAGE, /entry\.boxes = el\('div', 'perm-boxes'\);/);
   assert.match(CSS, /\.perm-label\.warns::before \{/);
   assert.match(CSS, /\.perm-box-text \{/);

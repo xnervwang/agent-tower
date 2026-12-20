@@ -31,6 +31,7 @@ const KEPT = Object.freeze({
   'chat/src/host/prompt-recall.js pending': "the typed messages of each agent's list not written yet",
   'chat/src/ui/chat-panel.js DENY_MESSAGE_ENGINES': "what an engine's denial of a request can carry: a capability of its program, not a fact of who it is",
   'chat/src/ui/view-model.js OWN_TURN_NOTES': "each agent's own words for a turn it starts by itself",
+  'src/uninstall.js (unnamed)': "what run() gives for the work plan plugin of Codex, Claude Code and Antigravity, which it removes one by one, each in code of its own (fromCodex, fromClaude, fromAntigravity): code, not facts",
 });
 
 /* The text with its comments blanked out, the strings and template literals kept, each line where it was. */
@@ -147,9 +148,11 @@ module.exports = async ({ eq, ok, bad, note, root, tmp }) => {
     fails((l) => { for (const d of l) d.isDefault = false; }, 'nor a registry without a default engine', /exactly one engine is the default; none are/);
     fails((l) => { l[0].isDefault = true; }, 'nor one with two', /exactly one engine is the default; claude and opencode are/);
     fails((l) => { l[0].oldRecords = true; }, 'nor one where two engines have the records that name none', /exactly one engine has the records that name no engine/);
-    fails((l) => { l[3].page = 'nope'; }, 'nor a page that is no engine\'s own', /drawn on the page of "nope"/);
+    fails((l) => { l[1].page = 'nope'; }, 'nor a page that is no engine\'s own', /engine codex is drawn on the page of "nope"/);
     fails((l) => { l[1].look = 'green'; }, 'nor a page look other than panel or codex', /the look of engine codex is neither "panel" nor "codex"/);
     fails((l) => { l.find((d) => d.page !== d.id).look = 'codex'; }, 'nor an engine drawn on another engine\'s page in a look of its own', /is drawn on the page of "opencode", whose look is "panel", in the look "codex"/);
+    fails((l) => { l[1].settingsDeclared = false; }, 'nor an engine the link over TODO comments offers whose settings package.json does not declare',
+      /the link over TODO comments offers engine codex, whose settings package.json does not declare/);
     eq(Object.fromEntries(ENGINES.map((d) => [d.id, d.look])), Object.fromEntries(ENGINES.map((d) => [d.id, d.page === 'codex' ? 'codex' : 'panel'])),
       'Codex\'s page is drawn in its own look, the others in the Claude Code panel\'s, and an engine drawn on another\'s page in that page\'s look');
     eq([registry.defaultEngine().id, registry.engineOfRecord({}), registry.engineOfRecord({ engine: 'codex' }), registry.labelOf('nope'), registry.engineOfSource('nope'), registry.sourceIdOf('nope')],
@@ -162,10 +165,13 @@ module.exports = async ({ eq, ok, bad, note, root, tmp }) => {
     const conf = pkg.contributes.configuration;
     const props = Object.assign({}, ...(Array.isArray(conf) ? conf : [conf]).map((c) => c.properties || {}));
     const declared = registry.ids((d) => d.settingsDeclared);
+    const lens = registry.ids((d) => d.commentLens);
     const enumOf = (key, but) => (props[key] && Array.isArray(props[key].enum) ? props[key].enum.filter((v) => v !== but) : null);
-    eq([[...(enumOf('agentTower.chat.engine', 'auto') || [])].sort(), [...(enumOf('agentTower.chat.commentCodeLens', 'off') || [])].sort()], [[...declared].sort(), [...declared].sort()],
-      `agentTower.chat.engine and agentTower.chat.commentCodeLens offer the engines the registry says package.json declares (${declared.join(', ')}); `
-        + `an engine whose settings are not declared yet (${registry.ids((d) => !d.settingsDeclared).join(', ') || 'none'}) is offered by neither`);
+    eq([...(enumOf('agentTower.chat.commentCodeLens', 'off') || [])].sort(), [...lens].sort(),
+      `agentTower.chat.commentCodeLens offers the engines the registry says the link over TODO comments offers (${lens.join(', ')})`);
+    eq([[...(enumOf('agentTower.chat.engine', 'auto') || [])].sort(), lens.filter((id) => !declared.includes(id))], [[...declared].sort(), []],
+      `agentTower.chat.engine offers the engines the registry says package.json declares (${declared.join(', ')}); `
+        + `an engine whose settings are not declared yet (${registry.ids((d) => !d.settingsDeclared).join(', ') || 'none'}) is offered by neither setting`);
   }
 
   /* ── No table written out by engine outside the registry ── */

@@ -247,10 +247,10 @@ test('Web fetch: Fetched is underlined at the right end of a line with nothing t
 /* ---------- a Codex page keeps its own ---------- */
 
 test('a Codex page draws these as before: no Claude Code card, link or line', () => {
-  assert.equal(pageHook('Codex')('findingsCard'), null, 'findings are a card on a Claude Code page only');
-  assert.equal(pageHook('OpenCode')('findingsCard'), null);
+  assert.equal(pageHook({ AGENT: 'Codex' })('findingsCard'), null, 'findings are a card on a Claude Code page only');
+  assert.equal(pageHook({ AGENT: 'OpenCode' })('findingsCard'), null);
   assert.match(PAGE, /const ownOf = hook\('ownCallRow'\);\n\s*const own = NEW_LOOK && ownOf \? ownOf\(item\) : null;/, 'the web link and Fetched line hang on ownRow, a Claude Code page\'s');
-  assert.equal(pageHook('OpenCode')('ownCallRow'), null);
+  assert.equal(pageHook({ AGENT: 'OpenCode' })('ownCallRow'), null);
   assert.match(PAGE, /const CODEX_CALL_NAMES = Object\.freeze\(\{ shell: 'Shell', apply_patch: 'Edit', todowrite: 'Update plan', websearch: 'Web search',/, 'Codex\'s web search row keeps its name');
-  assert.equal(pageHook('Codex')('wholeRowLine'), null, "the panel look's line, not a Codex page's");
+  assert.equal(pageHook({ AGENT: 'Codex' })('wholeRowLine'), null, "the panel look's line, not a Codex page's");
 });

@@ -81,7 +81,7 @@ const visible = (entry) => findAll(entry.form, /\bq-field\b/).filter((b) => !b.c
 
 test("a question Codex asks is asked on Claude Code's card, its question over its numbered answers, and Codex's own page's card stands nowhere over it", () => {
   assert.match(PAGE, /if \(AGENT === 'Claude Code' \|\| \(AGENT === 'Codex' && !cxOwn\)\) ccAskCard\(entry\);/, "Codex's card is Claude Code's");
-  assert.match(PAGE, /const askedWords = \(f\) => \(LOOK === 'codex' \? \{ question: f\.description \|\| f\.title \|\| '', header: f\.description \? f\.title \|\| '' : '' \}/,
+  assert.match(PAGE, /function fieldWords\(f\) \{\n\s*return \{ question: f\.description \|\| f\.title \|\| '', header: f\.description \? f\.title \|\| '' : '' \};/,
     "Codex's engine gives the question as a field's description and its header as the title");
   const item = asked();
   assert.deepEqual(item.fields.map((f) => [f.title, f.description]), [['Colour', 'Which colour should the chart use?'], ['Size', 'How big?'], ['Why', 'Why this chart?']]);

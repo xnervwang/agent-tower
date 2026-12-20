@@ -18,7 +18,10 @@ const fs = require('fs');
 const path = require('path');
 
 const WANT = ['claude', 'codex', 'opencode'];
-const kindOf = (name) => (/claude/i.test(name) ? 'claude' : /codex/i.test(name) ? 'codex' : 'opencode');
+/* agentTower.chat.engine's values after auto: the order auto looks for the programs in, OpenCode last as it starts when
+   none is there (chat/src/host/new-engine.js ORDER). */
+const ENGINE_VALUES = ['claude', 'codex', 'antigravity', 'opencode'];
+const kindOf = (name) => (/claude/i.test(name) ? 'claude' : /codex/i.test(name) ? 'codex' : /antigravity/i.test(name) ? 'antigravity' : 'opencode');
 const AGENT = '(Claude Code|Codex|OpenCode)';
 /* The list forms above, as regular expressions over one line of text. */
 const LISTS = [
@@ -55,19 +58,22 @@ module.exports = async ({ eq, root }) => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const props = pkg.contributes.configuration.properties;
   const engine = props['agentTower.chat.engine'];
-  eq(engine.enum, ['auto', ...WANT], 'agentTower.chat.engine offers auto first, then Claude Code, Codex and OpenCode');
-  eq(engine.enumDescriptions.slice(1).map((d) => kindOf(d.split(/[ :,]/)[0])), WANT,
+  eq(engine.enum, ['auto', ...ENGINE_VALUES], 'agentTower.chat.engine offers auto first, then Claude Code, Codex, Antigravity and OpenCode');
+  eq(engine.enumDescriptions.slice(1).map((d) => kindOf(d.split(/[ :,]/)[0])), ENGINE_VALUES,
     'and each value\'s description is beside its value');
+  eq(require(path.join(root, 'chat', 'src', 'host', 'new-engine.js')).ORDER, ENGINE_VALUES, 'auto looks for the programs in that order');
   const commands = pkg.contributes.commands.map((c) => c.command);
   const news = ['agentTower.chat.newClaudeConversation', 'agentTower.chat.newCodexConversation', 'agentTower.chat.newOpenCodeConversation'];
   eq(news.map((c) => commands.indexOf(c)).every((n, i, all) => n >= 0 && (i === 0 || n > all[i - 1])), true,
     'package.json lists the three New ... Conversation commands in that order');
   const keys = Object.keys(props);
-  const zones = ['agentTower.chat.tellClaudeYourTimeZone', 'agentTower.chat.tellCodexYourTimeZone', 'agentTower.chat.tellOpenCodeYourTimeZone'];
+  /* One time-zone setting for each agent, in the order of agentTower.chat.engine's values. */
+  const zones = ['agentTower.chat.tellClaudeYourTimeZone', 'agentTower.chat.tellCodexYourTimeZone', 'agentTower.chat.tellAntigravityYourTimeZone',
+    'agentTower.chat.tellOpenCodeYourTimeZone'];
   eq(zones.map((k) => keys.indexOf(k)).every((n, i, all) => n >= 0 && (i === 0 || n > all[i - 1])), true,
-    'its three time-zone settings come in the same order');
+    'its four time-zone settings come in the order Claude Code, Codex, Antigravity, OpenCode');
   const tokenMode = require(path.join(root, 'src', 'token-mode.js'));
-  eq(tokenMode.SWITCHES.map((s) => s.key).filter((k) => zones.includes(k)), zones,
+  eq(tokenMode.SWITCHES.map((s) => s.key).filter((k) => /^agentTower\.chat\.tell\w+YourTimeZone$/.test(k)), zones,
     'the token mode\'s hover names the agents of the time-zone switches in that order');
 
   const docs = fs.readdirSync(path.join(root, 'docs')).filter((f) => f.endsWith('.md')).map((f) => path.join('docs', f));

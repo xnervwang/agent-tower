@@ -65,7 +65,7 @@ test("a Codex request asks in the Claude Code panel's words: Allow this command?
   assert.deepEqual(CT.askWords({ heading: 'Edit files', title: 'Allow Codex to edit the following files?', path: '/w/a.py' }), { label: 'Make these edits?', tool: '' });
   assert.deepEqual(CT.askWords({ heading: 'Internet access', title: 'Allow Codex to connect to example.com?' }), { label: 'Allow Codex to connect to example.com?', tool: '' });
   assert.equal(CT.askWords({ heading: 'Ledger' }), null);
-  assert.match(PAGE, /const cxAsk = LOOK === 'codex' && !decided && window\.CodexTimeline \? window\.CodexTimeline\.askWords\(req, item\.subagent\) : null;\n\s*if \(cxAsk\) Object\.assign\(lines, cxAsk\);\n[^\n]*\n\s*if \(cxAsk && cxAsk\.actor\) from\.hidden = true;/,
+  assert.match(PAGE, /const cxWords = decided \? null : hook\('requestWords'\);\n\s*const cxAsk = cxWords \? cxWords\(req, item\.subagent\) : null;\n\s*if \(cxAsk\) Object\.assign\(lines, cxAsk\);\n[^\n]*\n\s*if \(cxAsk && cxAsk\.actor\) from\.hidden = true;/,
     'a subagent\'s request names it in its question, its tag hidden');
   /* A subagent's request in Codex's own words for one, which name it. */
   const sub = { childId: 'th-9', title: 'Test runner' };

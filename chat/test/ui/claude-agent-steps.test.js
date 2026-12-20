@@ -252,7 +252,7 @@ test('a worktree call\'s row: name, words, other fields and result, without the 
 });
 
 test('a call of Task, Agent\'s older name, is named Agent, as the panel draws it as an Agent call, on a Claude Code page only', () => {
-  assert.match(PAGE, /const callName = \(item\) => \(AGENT === 'Codex' && Object\.prototype\.hasOwnProperty\.call\(CODEX_CALL_NAMES, item\.name\) \? CODEX_CALL_NAMES\[item\.name\]\n\s*: TN \? TN\.toolName\(item\.name\) : item\.name\);/,
+  assert.match(PAGE, /const callName = \(item\) => \{\n\s*const cxWord = hook\('callWord'\);\n\s*return \(cxWord && cxWord\(item\.name\)\) \|\| \(TN \? TN\.toolName\(item\.name\) : item\.name\);/,
     'a row named by nothing else takes the tool\'s present name');
   assert.equal(TN.toolName('Task'), 'Agent');
   for (const tool of ['Agent', 'Bash', 'TaskOutput', 'TaskCreate', 'task', '']) assert.equal(TN.toolName(tool), tool, tool || 'no name');

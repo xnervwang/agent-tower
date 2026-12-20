@@ -51,10 +51,11 @@ test("an MCP server's form on a Codex page is drawn as the Claude Code panel dra
   assert.match(PAGE, /if \(!f\.required\) head\.append\(el\('span', 'q-optional', ' \(optional\)'\)\);/, '(optional) after the name of a field that need not be filled');
   assert.match(PAGE, /if \(look && f\.type === 'choice'\) \{\n\s*const pick = el\('select', 'q-select'\);[\s\S]{0,160}const none = el\('option', '', 'Choose\\u2026'\);/, 'one choice of several a list, Choose… at first');
   assert.match(PAGE, /label\.append\(i, el\('span', null, look \? f\.title : 'Yes'\)\);/, 'a yes or no a box to tick beside the field\'s name');
-  assert.match(PAGE, /f\.type === 'boolean' && f\.required && LOOK === 'codex' && !look\) \{/, 'Yes and No only where a question asks it, not on a form');
+  assert.match(PAGE, /f\.type === 'boolean' && f\.required && hook\('yesNoChoices'\) && !look\) \{/, 'Yes and No only where a question asks it, not on a form');
   assert.match(PAGE, /if \(look && desc\) box\.append\(desc\);/, 'what a field is for under it');
   assert.match(PAGE, /out\[f\.key\] = \(own\.find\(\(i\) => i\.tagName === 'SELECT' \|\| i\.checked\) \|\| \{\}\)\.value \|\| '';/, 'the list\'s pick is the answer');
-  assert.match(PAGE, /const kind = LOOK === 'codex' && \{ email: 'email', uri: 'url', date: 'date' \}\[f\.format\];/);
+  assert.match(PAGE, /const cxKind = hook\('textKind'\);\n\s*const kind = cxKind \? cxKind\(f\.format\) : false;/);
+  assert.match(PAGE, /function textKind\(format\) \{\n\s*return \{ email: 'email', uri: 'url', date: 'date' \}\[format\];/);
 });
 
 const R = require('../../media/context-ring.js');

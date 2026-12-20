@@ -16,6 +16,7 @@ const fs = require('fs');
 const path = require('path');
 const { fakeEl, fire } = require('./codex-fake-page');
 const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const PAGE = chatText.script();
 const PAGER = (PAGE.match(/ {2}function pageQuestions\(entry, boxes, labels, isAnswered\) \{[\s\S]*?\n {2}\}\n/) || [''])[0];
@@ -77,8 +78,8 @@ function card(agent = 'Claude Code') {
   entry.el.append(entry.askHead, form, entry.actions);
   const inputs = (n) => boxes[n].children.map((r) => r.children[0]);
   const answered = (n) => inputs(n).some((i) => i.checked);
-  const pageQuestions = new Function('el', 'put', 'setTimeout', 'clearTimeout', 'AGENT', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${PAGER}\nreturn pageQuestions;`)(
-    mk, (node, text) => { node.textContent = text; }, () => 0, () => {}, agent);
+  const pageQuestions = new Function('el', 'put', 'setTimeout', 'clearTimeout', 'AGENT', 'hook', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${PAGER}\nreturn pageQuestions;`)(
+    mk, (node, text) => { node.textContent = text; }, () => 0, () => {}, agent, pageHook({ AGENT: agent }));
   pageQuestions(entry, boxes, QUESTIONS.map(([h]) => h), answered);
   entry.values = () => ({});
   entry.item = { requestId: 'req-1' };
@@ -114,7 +115,7 @@ function card(agent = 'Claude Code') {
 test('the pager and the answer read from the page turn the questions with the focus', () => {
   assert.ok(PAGER.includes('    entry.showQuestion = (n) => { cancelPick(); turnTo(n); };\n'), 'Next question shows its question through turnTo');
   assert.ok(/e\.stopPropagation\(\);\n {6}turnTo\(n\);\n {4}\}\);/.test(PAGER), 'Left and Right show theirs through turnTo');
-  assert.ok(PAGER.includes('if (entry.qPage === from || !doc || LOOK === \'codex\' || !doc.hasFocus()) return;'), PAGER.slice(0, 200));
+  assert.ok(PAGER.includes('if (entry.qPage === from || !doc || (cxKeeps ? cxKeeps() : false) || !doc.hasFocus()) return;'), PAGER.slice(0, 200));
   assert.ok(ANSWER.includes('{ entry.showQuestion(entry.nextQuestion()); return; }'), ANSWER.slice(0, 200));
 });
 
@@ -219,7 +220,7 @@ test('a text box no longer shown does not keep the focus: Other\'s box of the qu
   assert.deepEqual(d.next(hidden), ['1:Red'], 'any box hidden');
 });
 
-test("on a Codex page the card handles Left and Right itself (chat.js cxCardKey), and Next question changes the question without moving the focus", () => {
+test("on a Codex page the card handles Left and Right itself (codex-chat.js cxCardKey), and Next question changes the question without moving the focus", () => {
   const c = card('Codex');
   const right = c.key('ArrowRight', c.input(0, 'Tea'));
   assert.deepEqual([right.prevented, right.focus, c.shown()], [false, [], 0], 'the pager does not take those keys');

@@ -1,0 +1,9 @@
+# Source: agent-tower shared/plugin/antigravity/skill-search-skill.txt; sync-shared.js copies it, so edit it there.
+# What Antigravity puts in each {{name}} line of shared/plugin/skills/skill-search/SKILL.md: each block runs from its "=== name"
+# line to the blank line before the next one.
+
+=== run
+Run the command with the run_command tool. In PowerShell, prefix the command with `&` and a space when the note calls for it.
+
+=== load
+Open the `SKILL.md` at the path on the result's last line with read_file. Read it and follow its instructions.

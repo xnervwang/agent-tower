@@ -45,7 +45,7 @@ const document = { createTextNode: (t) => { const n = fakeEl('#text'); n._text =
 /* chat.js's drawChange, changeLabel and countRole, on a page of `agent`. */
 function pageOf(agent) {
   const code = slice('  /* `paint`, where given, fills the text of row `i` of the change', '\n  /* A todowrite call\'s list');
-  return new Function('document', 'el', 'inFolder', 'AGENT', 'MARKS', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${code}\nreturn { changeLabel, countRole };`)(document, el, (t) => t, agent, marksOn(agent));
+  return new Function('document', 'el', 'inFolder', 'AGENT', 'MARKS', 'hook', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${code}\nreturn { changeLabel, countRole };`)(document, el, (t) => t, agent, marksOn(agent), pageHook({ AGENT: agent }));
 }
 const PAGES = { 'Claude Code': pageOf('Claude Code'), OpenCode: pageOf('OpenCode'), Codex: pageOf('Codex') };
 
@@ -115,7 +115,7 @@ test("a call's row reads its state as words again once they take the count's pla
   const show = (item, more = {}) => {
     const v = { change: null, declined: null, shut: false, waiting: false, silent: false, review: null, own: null, result: null, todos: null, label: '', problems: null, lines: '', failedWord: '', freed: false, unasked: false, ...more };
     run(entry, item, v.change, v.declined, v.shut, v.waiting, v.silent, v.review, v.own, v.result, v.todos, v.label, v.problems, v.lines, v.failedWord, v.freed, v.unasked, 'Claude Code', TOOL_STATE_WORDS, p.changeLabel, p.countRole, null, false,
-      v.declined ? v.declined.label : '', '', null, '', '', false, pageHook('Claude Code'));
+      v.declined ? v.declined.label : '', '', null, '', '', false, pageHook({ AGENT: 'Claude Code' }));
     return { text: entry.state.textContent, role: entry.state.getAttribute('role'), label: entry.state.getAttribute('aria-label') };
   };
   const change = { kind: 'edit', added: 1, removed: 1 };

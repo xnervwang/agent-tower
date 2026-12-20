@@ -66,7 +66,7 @@ test('the page draws the toggles, the question and the plan\'s download, and loa
   const chat = new ChatPanel({ vscode: createFakeVscode(), panel: createFakePanel(), extensionUri: Uri.file(ROOT), conversation: conv, listModels: async () => [], respond() {} });
   const html = chat.panel.webview.html;
   chat.dispose();
-  assert.match(html, /media\/agent-own\.js"><\/script>\n<script src="[^"]*media\/codex-turn\.js"><\/script>\n<script src="[^"]*media\/asks\.js"><\/script>/);
+  assert.match(html, /media\/agent-own\.js"><\/script>\n<script src="[^"]*media\/codex-turn\.js"><\/script>\n<script src="[^"]*media\/codex-chat\.js"><\/script>\n<script src="[^"]*media\/asks\.js"><\/script>/);
   assert.match(html, /<button id="planToggle" class="pill turn-toggle" type="button" aria-pressed="false" hidden><i class="codicon codicon-checklist" aria-hidden="true"><\/i><span>Plan<\/span><\/button>/);
   assert.match(html, /<button id="ideCtx" class="pill turn-toggle" type="button" aria-pressed="true" hidden><i class="codicon codicon-code" aria-hidden="true"><\/i><span>IDE context<\/span><\/button>/);
   assert.match(html, /<div id="implementAsk" role="group" aria-label="Implement this plan\?" hidden><span class="implement-q">Implement this plan\?<\/span><button class="implement-yes primary" type="button">Yes<\/button><button class="implement-no secondary" type="button">No<\/button><\/div>/);

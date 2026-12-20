@@ -4,16 +4,26 @@
 
 'use strict';
 /*
- * hook(name) for a check that runs a piece of media/chat.js on its own, as chat.js's own hook() asks the parts of a page
- * of `agent`: the part media/claude-chat.js makes on a Claude Code or an OpenCode page, none on a Codex page. `given`
- * holds the names of chat.js's that the part's hooks use (claude-chat.js create), `window` among them for the modules
- * it reads; a name a check leaves out is undefined there.
+ * hook(name) for a check that runs a piece of chat.js's page on its own, as the page has it: the function the page part
+ * of the page's look makes from the names the check gives the piece (`names`, read when a hook is first asked for, so
+ * they may be filled in after this is made). On a page in Codex's look the part is media/codex-chat.js's; on a page in
+ * the panel look (a Claude Code or an OpenCode page) media/claude-chat.js's, whose hooks for a Claude Code page alone
+ * it gives with names.AGENT 'Claude Code', and which reads its modules from names.window (none if it is left out).
+ * Null for a name the part has no function for.
  */
-const claudeChat = require('../../media/claude-chat.js');
+const CodexChat = require('../../media/codex-chat.js');
+const ClaudeChat = require('../../media/claude-chat.js');
 
-function pageHook(agent, given = {}) {
-  const part = agent === 'Codex' ? null : claudeChat.create({ AGENT: agent, LOOK: 'panel', window: {}, ...given });
-  return (name) => (part && typeof part[name] === 'function' ? part[name] : null);
+function pageHook(names) {
+  let part = null;
+  return (name) => {
+    const look = names.LOOK || (names.AGENT === 'Codex' ? 'codex' : 'panel');
+    if (!part) {
+      part = look === 'codex' ? CodexChat.create({ P: require('../../media/chat.js'), ...names, LOOK: look })
+        : ClaudeChat.create({ P: require('../../media/chat.js'), window: {}, ...names, LOOK: look });
+    }
+    return typeof part[name] === 'function' ? part[name] : null;
+  };
 }
 
 module.exports = { pageHook };

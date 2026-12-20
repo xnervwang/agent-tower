@@ -267,7 +267,7 @@ function shown(agent, text, state = 'done') {
   const setText = (entry, key, node, value) => { node.text = value; };
   /* MR: a Monitor's row (claude-monitor-row.js), which these calls are not; OF: the Show less of a whole output that no
      fold here draws (claude-out-less.js), left out. */
-  const run = new Function('AGENT', 'P', 'window', 'CT', 'MR', 'OF', 'put', 'setText', 'hook', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${body}\nreturn showOutput;`)(agent, P, { ClaudeOutLines: OL }, null, null, null, put, setText, pageHook(agent, { P, window: { ClaudeOutLines: OL } }));
+  const run = new Function('AGENT', 'P', 'window', 'CT', 'MR', 'OF', 'put', 'setText', 'hook', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${body}\nreturn showOutput;`)(agent, P, { ClaudeOutLines: OL }, null, null, null, put, setText, pageHook({ AGENT: agent, P, window: { ClaudeOutLines: OL } }));
   const entry = { item: { name: 'bash', state, input: JSON.stringify({ command: 'sh long.sh' }) }, outPre: {}, outMore: {}, outOpen: {} };
   run(entry, text);
   return { calls, entry };

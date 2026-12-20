@@ -331,7 +331,7 @@ test('chat.js draws the box on a Claude Code page only, for a shell call\'s card
   assert.ok(pageAt('claude-live-box.js') >= 0 && pageAt('claude-live-box.js') < pageAt('chat.js'), 'before chat.js, which reads window.ClaudeLiveBox');
   const lines = CHAT_JS.split('\n').filter((l) => l.includes('ClaudeLiveBox'));
   assert.equal(lines.length, 1, 'one line reads it, the hook of a Claude Code page alone (claude-chat.js paintLiveBox)');
-  assert.equal(pageHook('OpenCode')('paintLiveBox'), null);
+  assert.equal(pageHook({ AGENT: 'OpenCode' })('paintLiveBox'), null);
   assert.equal(lines[0].trim(), "if (window.ClaudeLiveBox) window.ClaudeLiveBox.paint(entry, item, ccShell, (m) => api.postMessage(m), scheduleEnd);",
     'the box\'s growth scrolls a log at its end to it, as a message\'s changes do (scheduleEnd)');
   assert.match(CHAT_JS, /\n  function scheduleEnd\(\) \{\n    if \(endFrame\) return;\n    endFrame = requestAnimationFrame\(\(\) => \{ endFrame = 0; if \(stick\) scrollEnd\(\); \}\);/,

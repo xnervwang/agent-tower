@@ -109,7 +109,7 @@ function page() {
     /* The page's textGrew with no turn being written (head idle): the row takes all its text and is drawn. */
     textGrew: (e) => { e.text = e.full; rendered.push(e.item.id); }, CT: null, RO: null, CM: null, C: { subagentShare: () => '' },
     markSubOut() {}, markFocusOut() {}, view: { focus: false }, scheduleSide() {}, schedulePin() {}, refillChildCalls() {},
-    pageHookOf: (given) => pageHook('Claude Code', given),
+    pageHookOf: (given) => pageHook({ AGENT: 'Claude Code', ...given }),
   };
   const names = Object.keys(env);
   /* The hooks of a Claude Code page's part (claude-chat.js), with the page's own functions they call. */

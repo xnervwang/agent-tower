@@ -1,0 +1,14 @@
+{
+  "id": "antigravity",
+  "what": "Conversations on Antigravity in the chat pages: New Antigravity Conversation and the agent's channels (agentTower.chat.antigravity.channels)",
+  "steps": [],
+  "looks": [],
+  "settings": [
+    "agentTower.chat.antigravity.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newAntigravityConversation"
+  ],
+  "views": [],
+  "notInWindow": "The window test has no Antigravity stand-in yet, so no step opens an Antigravity conversation. chat/test/antigravity/ covers the engine against test/fake-agy.js, chat/test/host/new-antigravity-command.test.js the New Antigravity Conversation command, and test/parts/96-engines.js the schema of the channels setting."
+}

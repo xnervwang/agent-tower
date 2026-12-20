@@ -35,7 +35,7 @@ When more than one row applies to a conversation, a No in any of them wins.
 | Unread, or with a question for you | No | Yes | Yes |
 | None of these | After `agentTower.sessions.archiveAfterDays` days without a message | After `agentTower.sessions.deleteAfterDays` days once archived | Yes |
 
-Agent Tower can delete its own Claude Code, Codex and OpenCode conversations. If another extension adds a conversation but can't delete it, the list never deletes it and doesn't offer **Delete...** in its menu.
+Agent Tower can delete its own Claude Code, Codex and OpenCode conversations, but not its Antigravity ones. If another extension adds a conversation but can't delete it, the list never deletes it and doesn't offer **Delete...** in its menu.
 
 In a trusted workspace, the list checks the project at most once an hour, and only one window of the project checks at a time. It also checks half a second after you change `agentTower.sessions.archiveAfterDays`, `agentTower.sessions.deleteArchived` or `agentTower.sessions.deleteAfterDays`. Both checks skip [temporary conversations](temporary-conversations.md).
 

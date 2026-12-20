@@ -22,7 +22,7 @@ const { pageHook } = require('./page-hook');
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = chatText.script();
 const PAGER = (PAGE.match(/ {2}function pageQuestions\(entry, boxes, labels, isAnswered\) \{[\s\S]*?\n {2}\}\n/) || [''])[0];
-const SHEETS = ['chat.css', 'claude-look.css'].map((f) => [f, fs.readFileSync(path.join(ROOT, 'media', f), 'utf8')]);
+const SHEETS = [['chat.css', chatText.style()], ['claude-look.css', fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8')]];
 
 /* The rules of `css` outside @ blocks, one { selector, decl, at } for each selector of each rule, `at` its place. */
 function rulesOf(css) {
@@ -139,7 +139,7 @@ function card(agent = 'Claude Code') {
   const inputs = (n) => boxes[n].children.map((r) => r.children.find((c) => c.tagName === 'INPUT'));
   const answered = (n) => inputs(n).some((i) => i.checked);
   const pageQuestions = new Function('el', 'put', 'setTimeout', 'clearTimeout', 'AGENT', 'hook', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${PAGER}\nreturn pageQuestions;`)(
-    mk, (node, text) => { node.textContent = text; }, (fn, ms) => { next++; timers.set(next, { fn, ms }); return next; }, (id) => { timers.delete(id); }, agent, pageHook(agent));
+    mk, (node, text) => { node.textContent = text; }, (fn, ms) => { next++; timers.set(next, { fn, ms }); return next; }, (id) => { timers.delete(id); }, agent, pageHook({ AGENT: agent }));
   pageQuestions(entry, boxes, QUESTIONS.map(([h]) => h), answered);
   const tabs = (entry.ccTabs ? entry.askHead : form).children[0].children;
   const fire = (type, target) => { for (const fn of (form.listeners[type] || []).slice()) fn({ type, target }); };

@@ -282,23 +282,26 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     try { eq((await alone.show()).filter((l) => l.startsWith('Codex')), [], 'without the chat pages Show Status has no Codex lines'); }
     finally { alone.close(); }
     const es = require(path.join(root, 'src', 'engine-status.js'));
-    eq(es.ENGINES.map((e) => [e.id, e.label]), [['claude', 'Claude Code'], ['codex', 'Codex']], 'Claude Code\'s engine and Codex\'s, in that order');
+    eq(es.ENGINES.map((e) => [e.id, e.label]), [['claude', 'Claude Code'], ['codex', 'Codex'], ['antigravity', 'Antigravity']], 'Claude Code\'s engine, Codex\'s and Antigravity\'s, in that order');
     const noClaude = 'Claude Code: the chat pages run no Claude Code engine in this window';
+    const noAgy = 'Antigravity: the chat pages run no Antigravity engine in this window';
     const codexOnly = (stub) => (id) => (id === 'codex' ? stub : null);
     eq(await es.engineLines({ engine: codexOnly({ statusRows() { return this === undefined ? ['no this'] : ['Codex one', 7, 'Codex two\nCodex three']; } }) }),
-      [noClaude, 'Codex one', 'Codex two', 'Codex three'], 'statusRows is called as the engine\'s method, and only its strings are kept, split at line breaks');
+      [noClaude, 'Codex one', 'Codex two', 'Codex three', noAgy], 'statusRows is called as the engine\'s method, and only its strings are kept, split at line breaks');
     const asked = [];
     eq(await es.engineLines({ engine: codexOnly({ statusRows: () => ['Codex program: /bin/codex (on PATH)'] }),
       lines(id) { asked.push([id, this !== undefined]); return Promise.resolve(id === 'codex' ? ['Codex work plan: one', 3, 'Codex plans: /p\nmore'] : []); } }),
-    [noClaude, 'Codex program: /bin/codex (on PATH)', 'Codex work plan: one', 'Codex plans: /p', 'more'], 'the chat pages\' own lines about the engine follow its lines, only strings, split');
-    eq(asked, [['claude', true], ['codex', true]], 'asked once for each engine, with its id, as the part\'s method');
+    [noClaude, 'Codex program: /bin/codex (on PATH)', 'Codex work plan: one', 'Codex plans: /p', 'more', noAgy], 'the chat pages\' own lines about the engine follow its lines, only strings, split');
+    eq(asked, [['claude', true], ['codex', true], ['antigravity', true]], 'asked once for each engine, with its id, as the part\'s method');
     eq(await es.engineLines({ engine: () => null, started: () => true, lines: (id) => (id === 'codex' ? ['Codex work plan: kept'] : []) }),
-      [noClaude, 'Codex: the chat pages run no Codex engine in this window', 'Codex work plan: kept'], 'they come with no engine loaded as well');
+      [noClaude, 'Codex: the chat pages run no Codex engine in this window', 'Codex work plan: kept', noAgy], 'they come with no engine loaded as well');
     eq(await es.engineLines({ engine: () => null, lines: () => new Promise(() => {}) }, { waitMs: 30 }),
       [noClaude, 'Claude Code: the chat pages gave no status of their own: no answer within 30 ms',
-        'Codex: the chat pages run no Codex engine in this window', 'Codex: the chat pages gave no status of their own: no answer within 30 ms'],
+        'Codex: the chat pages run no Codex engine in this window', 'Codex: the chat pages gave no status of their own: no answer within 30 ms',
+        noAgy, 'Antigravity: the chat pages gave no status of their own: no answer within 30 ms'],
       'lines that do not come in time give a line saying so');
-    eq(await es.engineLines({ engine: (id) => ({ statusRows: () => (id === 'claude' ? ['Claude Code: program /bin/claude, on PATH; version 2.1.346 (checked)'] : ['Codex program: /bin/codex (on PATH)']) }) }),
-      ['Claude Code: program /bin/claude, on PATH; version 2.1.346 (checked)', 'Codex program: /bin/codex (on PATH)'], 'Claude Code\'s lines come before Codex\'s');
+    const rows = { claude: ['Claude Code: program /bin/claude, on PATH; version 2.1.346 (checked)'], codex: ['Codex program: /bin/codex (on PATH)'], antigravity: ['Antigravity program: /bin/agy, version 1.5.32'] };
+    eq(await es.engineLines({ engine: (id) => ({ statusRows: () => rows[id] }) }),
+      [...rows.claude, ...rows.codex, ...rows.antigravity], 'Claude Code\'s lines come before Codex\'s, and Antigravity\'s after them');
   }
 };

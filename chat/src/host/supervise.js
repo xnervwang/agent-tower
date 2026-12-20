@@ -12,6 +12,7 @@
  *   Codex        the same tools, from the work plan's MCP server (named work_plan, so a call is work_plan_<tool>)
  *   Claude Code  steward-relay.py from its Bash tool, which writes the same requests through supervising.py
  *                (`via` 'command'; src/host/shell-calls.js reads the command back)
+ *   Antigravity  the same command, run from agy's run_command (shell-calls.js shellCommand())
  *
  * The window that carries a request out asks this source, through Agent Tower's confirmRequest() and madeRequest(),
  * whether the conversation made it, so that no other process on the machine can act in its name.
@@ -29,7 +30,7 @@
  *
  * No editor API here: the conversation host loads this file too.
  */
-const { relayRequests } = require('./shell-calls');
+const { relayRequests, asksByCommand, shellCommand } = require('./shell-calls');
 const approvedCalls = require('./approved-calls');
 
 /* The tool's name as the conversation reports the call; OpenCode may put a prefix before a plugin's tool. */
@@ -42,7 +43,7 @@ const KINDS = Object.freeze({
   'take-lead': Object.freeze({ tool: 'supervise_take_lead', text: false, fields: Object.freeze({ key: undefined, ask: false }) }),
   'hand-over': Object.freeze({ tool: 'supervise_hand_over', text: true, fields: Object.freeze({ key: undefined }) }),
   model: Object.freeze({ tool: 'supervise_model', text: false, fields: Object.freeze({ key: undefined, model: '', effort: '' }) }),
-  /* Only a Claude Code supervisor's steward-relay.py makes these; no tool does. */
+  /* Only steward-relay.py makes these, run by a Claude Code or an Antigravity supervisor; no tool does. */
   close: Object.freeze({ tool: 'steward-relay.py', text: false, fields: Object.freeze({ to: undefined, confirmed: false }) }),
   open: Object.freeze({ tool: 'steward-relay.py', text: true, fields: Object.freeze({ folder: undefined, temp: false }) }),
   resume: Object.freeze({ tool: 'steward-relay.py', text: true, fields: Object.freeze({ to: undefined }) }),
@@ -78,7 +79,7 @@ function given(input, name, fallback) {
 /*
  * deps (all optional):
  *   isOpen(id)          whether the conversation is open in this window
- *   engineOf(id)        'opencode', 'claude' or 'codex'; another answer counts as 'opencode'
+ *   engineOf(id)        'opencode', 'claude', 'codex' or 'antigravity'; another answer counts as 'opencode'
  *   now(), confirmMs, pollMs, log(line)
  */
 function createSuperviseChecks(deps = {}) {
@@ -111,9 +112,10 @@ function createSuperviseChecks(deps = {}) {
       const name = String(ev.name || '');
       const input = ev.input && typeof ev.input === 'object' && !Array.isArray(ev.input) ? { ...ev.input } : {};
       const toolId = String(ev.id || '');
-      if (engine === 'claude') {
-        if (name !== 'Bash' || typeof input.command !== 'string') return;
-        for (const r of relayRequests(input.command)) saw(id, { ...r, via: 'command', command: input.command, toolId });
+      if (asksByCommand(engine)) {
+        const command = shellCommand(engine, name, input);
+        if (command === null) return;
+        for (const r of relayRequests(command)) saw(id, { ...r, via: 'command', command, toolId });
         return;
       }
       const m = TOOL.exec(name);
@@ -151,9 +153,9 @@ function createSuperviseChecks(deps = {}) {
     return want === got ? '' : `the fields ${got || '(none)'}, not ${want}`;
   }
 
-  /* A Claude Code conversation asks with a command, the others with a tool. */
+  /* A Claude Code or Antigravity conversation asks with a command, the others with a tool. */
   function viaFault(id, via) {
-    const want = engineOf(id) === 'claude' ? 'command' : 'tool';
+    const want = asksByCommand(engineOf(id)) ? 'command' : 'tool';
     return via === want ? '' : `via "${via}", but this conversation asks with a ${want}`;
   }
 

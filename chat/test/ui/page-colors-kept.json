@@ -2437,9 +2437,10 @@
   "background": "rgba(217, 119, 87, 1)",
   "color": "{--vscode-foreground}"
  },
- "session list, dark / unread dot": {
-  "background": "rgba(217, 119, 87, 1)",
-  "color": "{--vscode-foreground}"
+ "session list, dark / unread envelope": {
+  "color": "{--vscode-foreground}",
+  "fill": "none",
+  "stroke": "currentColor"
  },
  "session list, dark / usage loading": {
   "--sl-usage-ring-ink": "rgba(217, 119, 87, 1)"
@@ -2453,9 +2454,10 @@
   "background": "rgba(217, 119, 87, 1)",
   "color": "{--vscode-foreground}"
  },
- "session list, light / unread dot": {
-  "background": "rgba(217, 119, 87, 1)",
-  "color": "{--vscode-foreground}"
+ "session list, light / unread envelope": {
+  "color": "{--vscode-foreground}",
+  "fill": "none",
+  "stroke": "currentColor"
  },
  "session list, light / usage loading": {
   "--sl-usage-ring-ink": "rgba(198, 97, 63, 1)"
@@ -2469,9 +2471,10 @@
   "background": "rgba(217, 119, 87, 1)",
   "color": "{--vscode-foreground}"
  },
- "session list, hc / unread dot": {
-  "background": "rgba(217, 119, 87, 1)",
-  "color": "{--vscode-foreground}"
+ "session list, hc / unread envelope": {
+  "color": "{--vscode-foreground}",
+  "fill": "none",
+  "stroke": "currentColor"
  },
  "session list, hc / usage loading": {
   "--sl-usage-ring-ink": "rgba(217, 119, 87, 1)"
@@ -2485,9 +2488,10 @@
   "background": "rgba(217, 119, 87, 1)",
   "color": "{--vscode-foreground}"
  },
- "session list, hc-light / unread dot": {
-  "background": "rgba(217, 119, 87, 1)",
-  "color": "{--vscode-foreground}"
+ "session list, hc-light / unread envelope": {
+  "color": "{--vscode-foreground}",
+  "fill": "none",
+  "stroke": "currentColor"
  },
  "session list, hc-light / usage loading": {
   "--sl-usage-ring-ink": "rgba(198, 97, 63, 1)"
@@ -2504,9 +2508,10 @@
   "--vscode-button-hoverBackground": "{--vscode-button-hoverBackground}",
   "--vscode-progressBar-background": "{--vscode-progressBar-background}"
  },
- "sidebar home page, panel look, dark / history unread dot": {
-  "background": "rgba(217, 119, 87, 1)",
-  "color": "{--vscode-foreground}"
+ "sidebar home page, panel look, dark / history unread envelope": {
+  "color": "{--vscode-foreground}",
+  "fill": "none",
+  "stroke": "currentColor"
  },
  "sidebar home page, panel look, light / body": {
   "--vscode-focusBorder": "{--vscode-focusBorder}",
@@ -2515,9 +2520,10 @@
   "--vscode-button-hoverBackground": "{--vscode-button-hoverBackground}",
   "--vscode-progressBar-background": "{--vscode-progressBar-background}"
  },
- "sidebar home page, panel look, light / history unread dot": {
-  "background": "rgba(217, 119, 87, 1)",
-  "color": "{--vscode-foreground}"
+ "sidebar home page, panel look, light / history unread envelope": {
+  "color": "{--vscode-foreground}",
+  "fill": "none",
+  "stroke": "currentColor"
  },
  "sidebar home page, panel look, hc / body": {
   "--vscode-focusBorder": "{--vscode-focusBorder}",
@@ -2526,9 +2532,10 @@
   "--vscode-button-hoverBackground": "{--vscode-button-hoverBackground}",
   "--vscode-progressBar-background": "{--vscode-progressBar-background}"
  },
- "sidebar home page, panel look, hc / history unread dot": {
-  "background": "rgba(217, 119, 87, 1)",
-  "color": "{--vscode-foreground}"
+ "sidebar home page, panel look, hc / history unread envelope": {
+  "color": "{--vscode-foreground}",
+  "fill": "none",
+  "stroke": "currentColor"
  },
  "sidebar home page, panel look, hc-light / body": {
   "--vscode-focusBorder": "{--vscode-focusBorder}",
@@ -2537,9 +2544,10 @@
   "--vscode-button-hoverBackground": "{--vscode-button-hoverBackground}",
   "--vscode-progressBar-background": "{--vscode-progressBar-background}"
  },
- "sidebar home page, panel look, hc-light / history unread dot": {
-  "background": "rgba(217, 119, 87, 1)",
-  "color": "{--vscode-foreground}"
+ "sidebar home page, panel look, hc-light / history unread envelope": {
+  "color": "{--vscode-foreground}",
+  "fill": "none",
+  "stroke": "currentColor"
  },
  "sidebar home page, codex look, dark / body": {
   "--at-page-mark": "rgba(61, 214, 140, 1)",
@@ -2558,9 +2566,10 @@
   "--vscode-button-hoverBackground": "{--vscode-button-hoverBackground}",
   "--vscode-progressBar-background": "{--vscode-progressBar-background}"
  },
- "sidebar home page, codex look, dark / history unread dot": {
-  "background": "rgba(217, 119, 87, 1)",
-  "color": "{--vscode-foreground}"
+ "sidebar home page, codex look, dark / history unread envelope": {
+  "color": "{--vscode-foreground}",
+  "fill": "none",
+  "stroke": "currentColor"
  },
  "sidebar home page, codex look, light / body": {
   "--at-page-mark": "rgba(20, 127, 78, 1)",
@@ -2579,9 +2588,10 @@
   "--vscode-button-hoverBackground": "{--vscode-button-hoverBackground}",
   "--vscode-progressBar-background": "{--vscode-progressBar-background}"
  },
- "sidebar home page, codex look, light / history unread dot": {
-  "background": "rgba(217, 119, 87, 1)",
-  "color": "{--vscode-foreground}"
+ "sidebar home page, codex look, light / history unread envelope": {
+  "color": "{--vscode-foreground}",
+  "fill": "none",
+  "stroke": "currentColor"
  },
  "sidebar home page, codex look, hc / body": {
   "--at-page-mark": "rgba(61, 214, 140, 1)",
@@ -2599,9 +2609,10 @@
   "--vscode-button-hoverBackground": "{--vscode-button-hoverBackground}",
   "--vscode-progressBar-background": "{--vscode-progressBar-background}"
  },
- "sidebar home page, codex look, hc / history unread dot": {
-  "background": "rgba(217, 119, 87, 1)",
-  "color": "{--vscode-foreground}"
+ "sidebar home page, codex look, hc / history unread envelope": {
+  "color": "{--vscode-foreground}",
+  "fill": "none",
+  "stroke": "currentColor"
  },
  "sidebar home page, codex look, hc-light / body": {
   "--at-page-mark": "rgba(20, 127, 78, 1)",
@@ -2619,9 +2630,10 @@
   "--vscode-button-hoverBackground": "{--vscode-button-hoverBackground}",
   "--vscode-progressBar-background": "{--vscode-progressBar-background}"
  },
- "sidebar home page, codex look, hc-light / history unread dot": {
-  "background": "rgba(217, 119, 87, 1)",
-  "color": "{--vscode-foreground}"
+ "sidebar home page, codex look, hc-light / history unread envelope": {
+  "color": "{--vscode-foreground}",
+  "fill": "none",
+  "stroke": "currentColor"
  },
  "plan preview, dark / body": {
   "--at-main-button-fill": "{--vscode-button-background}",

@@ -174,7 +174,7 @@ test('the view model gives a call\'s row the engine\'s forClaude and invalidInpu
 
 test('chat.js draws the line at the end of a Claude Code tool row, and the style keeps it to open rows', () => {
   assert.match(PAGE, /function toolNotes\(entry, item\) \{\n\s*if \(window\.ClaudeToolNotes\) window\.ClaudeToolNotes\.paint\(entry, item, \{ refill: \(\) => fill\(entry, entry\.item\) \}\);/);
-  assert.equal(pageHook('OpenCode')('toolNotes'), null, 'a Claude Code page alone');
+  assert.equal(pageHook({ AGENT: 'OpenCode' })('toolNotes'), null, 'a Claude Code page alone');
   const at = PAGE.indexOf("const toolNotes = hook('toolNotes');");
   assert.ok(at > 0, 'chat.js calls the part');
   const toolCase = PAGE.lastIndexOf("case 'tool': {", at);

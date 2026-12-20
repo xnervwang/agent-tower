@@ -261,8 +261,10 @@ function codexQueue() {
     function drawAttImage() {}
     function openQueueMenu() {}
     ${cut('el')}${cut('icon')}${cut('metaRow')}${cut('codexQueuedThumbs', false)}${cut('paintAgentQueue')}
+    /* codex-chat.js gives the page its pictures (codexQueuedThumbs) through hook() and its words (CXP). */
+    const hook = (name) => (name === 'codexQueuedThumbs' ? codexQueuedThumbs : null);
     return { paintAgentQueue, queuedEl };`;
-  const page = new Function('document', 'P', 'api', 'QUEUE_WORDS', 'asked', body)(doc, P, { postMessage() {} }, QUEUE_WORDS, asked);
+  const page = new Function('document', 'P', 'api', 'QUEUE_WORDS', 'asked', 'CXP', body)(doc, P, { postMessage() {} }, QUEUE_WORDS, asked, require('../../media/codex-chat.js'));
   return { ...page, asked };
 }
 

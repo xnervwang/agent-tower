@@ -25,6 +25,16 @@
       "skills": ["messages", "retitle", "skill-search", "supervisor"],
       "skillsTo": "chat/opencode-plugin/skills",
       "vendor": ["skillfind"]
+    },
+    "antigravity": {
+      "to": "chat/antigravity-plugin/agent-work-plan",
+      "hooks": ["*"],
+      "except": ["retitle.py"],
+      "own": ["antigravity/*"],
+      "extra": ["claude/agent_states.py", "claude/proc_alive.py", "claude/steward.py", "claude/steward_table.py", "claude/steward-relay.py",
+        "claude/steward-peek.py"],
+      "skills": ["maintain", "messages", "skill-search", "supervisor"],
+      "vendor": ["skillfind"]
     }
   },
   "files": [
@@ -36,6 +46,7 @@
     ["shared/host/python-runtime.js", "chat/src/shared/python-runtime.js"],
     ["shared/host/text-width.js", "chat/src/shared/text-width.js"],
     ["shared/host/window-entries.js", "chat/src/shared/window-entries.js"],
-    ["chat/src/claude-workplan/run-python.sh", "chat/codex-plugin/agent-work-plan/hooks/run-python.sh"]
+    ["chat/src/claude-workplan/run-python.sh", "chat/codex-plugin/agent-work-plan/hooks/run-python.sh"],
+    ["chat/src/claude-workplan/run-python.sh", "chat/antigravity-plugin/agent-work-plan/hooks/run-python.sh"]
   ]
 }

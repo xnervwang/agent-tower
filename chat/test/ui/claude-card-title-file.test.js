@@ -51,7 +51,7 @@ test("the title names a file by what follows its path's last separator, a backsl
 test('an open card on a Claude Code page in the new look has no View diff line', () => {
   assert.match(PAGE, /const opensItself = hook\('changeOpensItself'\);\n\s*entry\.diffBtn\.hidden = !req\.hasDiff \|\| \(!!opensItself && opensItself\(decided, NEW_LOOK\)\);/);
   assert.match(PAGE, /function changeOpensItself\(decided, newLook\) \{\n\s*return !decided && newLook;/);
-  assert.equal(pageHook('OpenCode')('changeOpensItself'), null, 'a Claude Code page alone');
+  assert.equal(pageHook({ AGENT: 'OpenCode' })('changeOpensItself'), null, 'a Claude Code page alone');
   /* The change opens by itself instead (chat-panel.js followQueue). */
   const HOST = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
   assert.match(HOST, /followQueue\(before, ev\) \{/);

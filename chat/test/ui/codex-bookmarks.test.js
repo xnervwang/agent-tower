@@ -60,10 +60,10 @@ function replyButtons(agent, kept) {
     return m[0];
   };
   const line = (re) => { const m = re.exec(PAGE); assert.ok(m, String(re)); return m[0]; };
-  const make = new Function('AGENT', 'kept', 'el', 'icon', 'addBranchButton', 'MP', 'hook',
-    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${line(/\n {2}let marked = new Set\([^\n]*\n/)}${line(/\n {2}const MARK_TIP = [^\n]*\n/)}${line(/\n {2}const REPLY_COPY = [^\n]*\n/)}${fn('actButton')}${fn('replyActions')}${fn('paintMark')}
+  const make = new Function('AGENT', 'kept', 'el', 'icon', 'addBranchButton', 'MP', 'pageHook',
+    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\nconst hook = pageHook({ AGENT, LOOK, el, icon, addBranchButton, actButton: (...a) => actButton(...a) });\n${line(/\n {2}let marked = new Set\([^\n]*\n/)}${line(/\n {2}const MARK_TIP = [^\n]*\n/)}${line(/\n {2}const REPLY_COPY = [^\n]*\n/)}${fn('actButton')}${fn('replyActions')}${fn('paintMark')}
      return { replyActions, marked: () => marked };`);
-  return make(agent, kept, el, icon, (host) => { host.branchBtn = el('button', 'reply-act reply-branch'); host.acts.append(host.branchBtn); }, null, pageHook(agent));
+  return make(agent, kept, el, icon, (host) => { host.branchBtn = el('button', 'reply-act reply-branch'); host.acts.append(host.branchBtn); }, null, pageHook);
 }
 const buttons = (host) => host.acts.children.map((b) => b.className);
 const pressed = (host) => !!host.markBtn && host.markBtn.classList.contains('on') && host.markBtn.getAttribute('aria-pressed') === 'true';

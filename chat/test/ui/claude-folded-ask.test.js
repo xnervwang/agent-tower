@@ -127,7 +127,7 @@ test('one question\'s header is in the strong ink while folded and quiet while o
 test('the rules are for a Claude Code page only, whose question cards alone carry cc-tabs', () => {
   assert.ok(RULES.length > 0 && RULES.every((r) => r.selector.startsWith(`${P} .question.cc-ask.cc-tabs`)), 'every rule is for a Claude Code page\'s new-look card');
   assert.match(PAGE, /const tabbed = hook\('askTabs'\);\n\s*entry\.ccTabs = !!tabbed && tabbed\(NEW_LOOK\);/);
-  assert.equal(pageHook('OpenCode')('askTabs'), null);
+  assert.equal(pageHook({ AGENT: 'OpenCode' })('askTabs'), null);
   /* An OpenCode page builds no such card; a Codex page's has no headers' row of its own. */
   assert.match(PAGE, /if \(AGENT === 'Claude Code' \|\| \(AGENT === 'Codex' && !cxOwn\)\) ccAskCard\(entry\);/);
   assert.ok(!/@media/.test(SHEET.replace(/\/\*[\s\S]*?\*\//g, '')), 'the sheet has no rule that depends on the page\'s width');

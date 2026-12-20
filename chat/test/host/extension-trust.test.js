@@ -28,7 +28,7 @@ const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'u
 const COMMANDS = PKG.contributes.commands.map((c) => c.command).filter((c) => c.startsWith('agentTower.chat.'));
 const KEYS = ['agentTower.chat.opencode.path', 'agentTower.chat.opencode.askPermissions', 'agentTower.chat.bedrock.profile', 'agentTower.chat.bedrock.region',
   'agentTower.chat.opencode.environment', 'agentTower.chat.claude.channels', 'agentTower.chat.claude.initialPermissionMode', 'agentTower.chat.claude.allowDangerouslySkipPermissions',
-  'agentTower.chat.claude.processWrapper', 'agentTower.chat.codex.channels'];
+  'agentTower.chat.claude.processWrapper', 'agentTower.chat.codex.channels', 'agentTower.chat.antigravity.channels'];
 const SESSION = 'ses_00000000000000restricted';
 const loaded = (part) => Object.keys(require.cache).some((k) => k.includes(part));
 const settle = (ms = 40) => new Promise((r) => setTimeout(r, ms));
@@ -130,29 +130,29 @@ test('once trust is granted it starts without a reload, and the chat tab already
   assert.deepStrictEqual(Object.keys(control.state.trees), [], 'and still no tree view');
   assert.ok(fs.existsSync(path.join(HOME, 'opencode-plugin', 'agent-work-plan', 'index.js')), 'the work plan plugin is copied now');
   await api.test.registered;
-  assert.deepStrictEqual(sources.map((s) => s.id).slice(1), ['claude-code', 'codex'],
-    'Agent Tower now has the OpenCode source, then the Claude Code and Codex ones');
+  assert.deepStrictEqual(sources.map((s) => s.id).slice(1), ['claude-code', 'codex', 'antigravity'],
+    'Agent Tower now has the OpenCode source, then the Claude Code, Codex and Antigravity ones');
   assert.strictEqual(sources[0], api.test.source);
   /* The window tests give the Claude Code and Codex ids up for their stand-ins, and take them back. */
   const engines = api.test.engineSources;
   assert.equal(engines.dispose(), true);
-  assert.deepStrictEqual(gone, ['claude-code', 'codex'], 'disposing gives up both ids');
+  assert.deepStrictEqual(gone, ['claude-code', 'codex', 'antigravity'], 'disposing gives up their ids');
   assert.equal(engines.dispose(), true, 'twice does nothing more');
-  assert.deepStrictEqual(gone, ['claude-code', 'codex']);
+  assert.deepStrictEqual(gone, ['claude-code', 'codex', 'antigravity']);
   assert.equal(engines.start(), true);
-  assert.deepStrictEqual(sources.map((s) => s.id).slice(3), ['claude-code', 'codex'], 'and starting registers them again');
+  assert.deepStrictEqual(sources.map((s) => s.id).slice(4), ['claude-code', 'codex', 'antigravity'], 'and starting registers them again');
   assert.equal(engines.start(), true, 'once');
-  assert.equal(sources.length, 5);
+  assert.equal(sources.length, 7);
   /* And the OpenCode source, for the stand-in OpenCode source of Agent Tower's own tests. */
   const own = api.test.openCodeSource;
   assert.equal(own.dispose(), true);
-  assert.deepStrictEqual(gone.slice(2), [sources[0].id], 'disposing gives up the OpenCode id');
+  assert.deepStrictEqual(gone.slice(3), [sources[0].id], 'disposing gives up the OpenCode id');
   assert.equal(own.dispose(), true);
-  assert.equal(gone.length, 3, 'twice does nothing more');
+  assert.equal(gone.length, 4, 'twice does nothing more');
   assert.equal(own.start(), true);
-  assert.deepStrictEqual([sources.length, sources[5]], [6, api.test.source], 'starting registers the same source again');
+  assert.deepStrictEqual([sources.length, sources[7]], [8, api.test.source], 'starting registers the same source again');
   assert.equal(own.start(), true);
-  assert.equal(sources.length, 6, 'once');
+  assert.equal(sources.length, 8, 'once');
 
   /* The tab that showed the Restricted Mode page now shows the chat page of its conversation. */
   /* The page is built once the conversation has opened, which takes longer while many tests run at once. */

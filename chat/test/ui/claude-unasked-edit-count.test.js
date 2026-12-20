@@ -33,7 +33,7 @@ test('such a row counts its change and folds it, as one whose card was answered 
 test('the page counts a running edit or write with no request on a Claude Code page, and frees its row for the caret', () => {
   assert.match(PAGE, /const unaskedOf = hook\('runsUnasked'\);\n\s*const unasked = !!unaskedOf && unaskedOf\(item, card, freed\);/);
   assert.match(PAGE, /function runsUnasked\(item, card, freed\) \{\n\s*return item\.state === 'running' && !item\.permissionItem && !card && !freed;/);
-  assert.equal(pageHook('OpenCode')('runsUnasked'), null, 'a Claude Code page\'s hook, not an OpenCode page\'s');
+  assert.equal(pageHook({ AGENT: 'OpenCode' })('runsUnasked'), null, 'a Claude Code page\'s hook, not an OpenCode page\'s');
   assert.match(PAGE, /else if \(\(freed \|\| unasked\) && change\) changeLabel\(entry\.state, change\);/);
   assert.match(PAGE, /EFOLD\.counts\(\{ counted: !!entry\.state\.querySelector\(':scope > :is\(\.n-add, \.n-del, \.n-lead\)'\), lines: !!lines, freed, waiting, change \}\)/,
     'the count written is a count that folds the change');

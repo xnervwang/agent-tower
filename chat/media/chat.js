@@ -2444,231 +2444,6 @@
     }
     return out.join('\n\n');
   }
-  /* The pieces Codex's own page builds its Copy as Markdown from (codexMarkdown). */
-  const mdLf = (s) => String(s == null ? '' : s).replace(/\r\n?/g, '\n');
-  const mdAttr = (s) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-  /* A <details> tag in words the page writes inside a fold is written as text, so that it does not end the fold. */
-  const mdNoFold = (s) => mdLf(s).replace(/<\/?details(?=[\s>])[^>]*>/gi, (t) => mdAttr(t));
-  const mdTicks = (s) => { let n = 0; for (const m of String(s).matchAll(/`+/g)) n = Math.max(n, m[0].length); return n; };
-  const mdCode = (s) => { const t = '`'.repeat(mdTicks(s) + 1); return `${t}${s}${t}`; };
-  const mdFence = (lang, s) => { const body = mdLf(s).trimEnd(); const f = '`'.repeat(Math.max(3, mdTicks(body) + 1)); return `${f}${lang}\n${body}\n${f}`; };
-  const mdFold = (summary, body) => `<details><summary>${summary}</summary>\n\n${mdLf(body).trim()}\n\n</details>`;
-  const mdQuote = (s) => mdLf(s).trim().split('\n').map((l) => (l.length ? `> ${l}` : '>')).join('\n');
-  const mdTitled = (head, lines) => { const kept = lines.filter((l) => l != null && mdNoFold(l).trim()).map(mdNoFold); return kept.length ? `${head}\n\n${kept.join('\n')}` : head; };
-  const mdCount = (n, one, many = `${one}s`) => (n === 0 ? null : n === 1 ? `a ${one}` : `${n} ${many}`);
-  const mdDid = (verb, n, one) => { const c = mdCount(n, one); return c ? `${verb} ${c}` : null; };
-  const mdExplored = (files, searches, lists) => {
-    const parts = [mdCount(files, 'file'), mdCount(searches, 'search', 'searches'), mdCount(lists, 'list')].filter(Boolean);
-    return parts.length ? `Explored ${parts.join(', ')}` : null;
-  };
-  /* A path as Codex's page writes one there: under the turn's folder from ".", under the home folder from "~". */
-  function mdPath(p, cwd) {
-    const s = String(p || '').replace(/\\/g, '/');
-    const root = String(cwd || '').replace(/\\/g, '/').replace(/\/+$/, '');
-    const home = (/^\/(?:Users|home)\/[^/]+(?=\/|$)/.exec(root) || /^[A-Za-z]:\/Users\/[^/]+(?=\/|$)/.exec(root) || [''])[0];
-    const under = (dir, mark) => {
-      if (!dir || dir === '/') return null;
-      const rest = s.slice(dir.length);
-      return s.startsWith(dir) && (rest === '' || rest.startsWith('/')) ? mark + rest : null;
-    };
-    return under(root, '.') ?? under(home, '~') ?? s;
-  }
-  const mdFile = (p, cwd) => { const n = mdPath(p, cwd); return /^(?:\.|~)(?:\/|$)|^\.\.\/|^\/|^[A-Za-z]:\//.test(n) ? n : `./${n}`; };
-  const mdInput = (raw) => { try { const v = JSON.parse(String(raw || '')); return v && typeof v === 'object' ? v : {}; } catch (_) { return {}; } };
-  /* A command without the shell it was handed to, `/bin/bash -lc 'ls'` being `ls`; Codex's own reading of it first. */
-  const MD_SHELL = /^\s*(?:(?:\/usr)?\/bin\/)?(?:env\s+)?(?:ba|z|da|k)?sh\s+-l?c\s+([\s\S]+)$/;
-  function mdCommand(input) {
-    const acts = Array.isArray(input.commandActions) ? input.commandActions.map((a) => (a && typeof a.command === 'string' ? a.command.trim() : '')).filter(Boolean) : [];
-    if (acts.length) return acts.join(' && ');
-    const line = String(typeof input.command === 'string' ? input.command : Array.isArray(input.command) ? input.command.join(' ') : '').trim();
-    const m = MD_SHELL.exec(line);
-    if (!m) return line;
-    const body = m[1].trim();
-    if (/^'[\s\S]*'$/.test(body)) return body.slice(1, -1).replace(/'\\''/g, "'");
-    if (/^"[\s\S]*"$/.test(body)) return body.slice(1, -1).replace(/\\(["\\$`])/g, '$1');
-    return body;
-  }
-  /* What Codex read a command as when it only read, searched or listed files: its actions, else null. */
-  const MD_LOOKS = new Set(['read', 'search', 'listFiles']);
-  function mdLooks(input) {
-    const acts = Array.isArray(input.commandActions) ? input.commandActions.filter((a) => a && typeof a === 'object') : [];
-    return acts.length && acts.every((a) => MD_LOOKS.has(a.type)) ? acts : null;
-  }
-  /* The files a patch writes, with the lines it adds and takes away: [{ path, kind: 'add' | 'update' | 'delete', added, removed }]. */
-  function mdPatchFiles(text) {
-    const out = [];
-    let f = null;
-    for (const line of mdLf(text).split('\n')) {
-      const head = /^\*\*\* (Add|Update|Delete) File: (.+)$/.exec(line);
-      if (head) { f = { path: head[2].trim(), kind: head[1].toLowerCase(), added: 0, removed: 0 }; out.push(f); continue; }
-      if (!f || /^\*\*\* /.test(line) || /^@@/.test(line)) continue;
-      if (f.kind === 'delete') f.removed++;
-      else if (line.startsWith('+')) f.added++;
-      else if (line.startsWith('-')) f.removed++;
-    }
-    return out;
-  }
-  /* The calls Copy as Markdown writes, by what they are: a command, a patch, an MCP call, a web search or another tool. */
-  const MD_LEFT_OUT = new Set(['todowrite', 'task', 'imageGeneration', 'sleep', 'read']);
-  function mdKind(it) {
-    if (!it || it.kind !== 'tool') return '';
-    if (isShell(it.name)) return 'exec';
-    if (it.name === 'apply_patch') return 'patch';
-    if (it.mcp && typeof it.mcp === 'object') return 'mcp';
-    if (it.name === 'websearch') return 'web';
-    return MD_LEFT_OUT.has(it.name) ? '' : 'tool';
-  }
-  /* One call on its own, as Codex's page writes it where it does not list it as a line. */
-  function mdCall(it, kind) {
-    const input = mdInput(it.input);
-    if (kind === 'web') return `Searched the web for ${mdCode(String(input.query || ''))}`;
-    if (kind === 'mcp') {
-      const out = [`MCP tool call\n\n${mdNoFold(`${it.mcp.server || ''}.${it.mcp.tool || ''}`)}`, mdFence('json', JSON.stringify(input, null, 2) || 'null')];
-      const result = String(it.result || '');
-      if (it.state === 'running' || it.state === 'pending') out.push('Status: running');
-      else if (it.state === 'error') out.push(mdNoFold(`Error: ${result}`));
-      else if (!result.trim()) out.push('Result: none');
-      else out.push(mdFence('text', result));
-      return out.join('\n\n');
-    }
-    const status = it.state === 'running' || it.state === 'pending' ? 'running' : it.state === 'error' ? 'failed' : 'completed';
-    return mdTitled('Tool call', [`Tool: ${it.name || 'tool'}`, `Status: ${status}`]);
-  }
-  /* Commands that only read, searched or listed files, folded under what they explored. */
-  function mdExploration(calls, cwd) {
-    const counts = { read: 0, search: 0, listFiles: 0 };
-    const lines = [];
-    for (const it of calls) {
-      const input = mdInput(it.input);
-      const at = input.cwd || cwd;
-      for (const a of mdLooks(input)) {
-        counts[a.type] += 1;
-        const where = a.path ? mdCode(mdPath(a.path, at)) : '';
-        if (a.type === 'read') lines.push(`- Read ${mdCode(mdPath(a.path || a.name || '', at))}`);
-        else if (a.type === 'search') lines.push(`- ${a.query ? `Searched for ${mdCode(a.query)}${where ? ` in ${where}` : ''}` : 'Searched for files'}`);
-        else lines.push(`- ${where ? `Listed files in ${where}` : 'Listed files'}`);
-      }
-    }
-    return lines.length ? mdFold(mdExplored(counts.read, counts.search, counts.listFiles) || 'Explored', lines.join('\n')) : null;
-  }
-  /* A run of calls, folded under what they did, as Codex's page sums them ("Edited a file, ran 2 commands"): each
-     command and each file written a line of its own, the files only explored folded under what was explored. */
-  function mdCallGroup(calls, cwd) {
-    const units = [];
-    for (const it of calls) {
-      const looks = mdKind(it) === 'exec' && mdLooks(mdInput(it.input));
-      const last = units[units.length - 1];
-      if (looks && last && last.looks) last.calls.push(it);
-      else units.push({ looks: !!looks, calls: [it] });
-    }
-    if (units.length === 1 && units[0].looks) return mdExploration(units[0].calls, cwd);
-    const made = new Set(), edited = new Set(), deleted = new Set(), read = new Set();
-    let searches = 0, lists = 0, commands = 0, mcp = 0, web = 0, tools = 0;
-    const lines = [];
-    for (const u of units) {
-      if (u.looks) {
-        for (const it of u.calls) {
-          for (const a of mdLooks(mdInput(it.input))) {
-            if (a.type === 'read') read.add(a.path || a.name || '');
-            else if (a.type === 'search') searches++;
-            else lists++;
-          }
-        }
-        const fold = mdExploration(u.calls, cwd);
-        if (fold) lines.push(fold);
-        continue;
-      }
-      const it = u.calls[0];
-      const kind = mdKind(it);
-      const input = mdInput(it.input);
-      const at = input.cwd || cwd;
-      if (kind === 'exec') { commands++; lines.push(`- Ran ${mdCode(mdCommand(input))}`); continue; }
-      if (kind === 'patch') {
-        const files = mdPatchFiles(input.patchText);
-        for (const f of files) {
-          (f.kind === 'add' ? made : f.kind === 'delete' ? deleted : edited).add(f.path);
-          lines.push(`- ${f.kind === 'delete' ? 'Deleted' : 'Wrote'} ${mdCode(mdFile(f.path, at))} (+${f.added} -${f.removed})`);
-        }
-        continue;
-      }
-      if (kind === 'mcp') mcp++;
-      else if (kind === 'web') web++;
-      else tools++;
-      lines.push(mdCall(it, kind));
-    }
-    const [first, ...rest] = [mdDid('Created', made.size, 'file'), mdDid('Edited', edited.size, 'file'), mdDid('Deleted', deleted.size, 'file'),
-      mdExplored(read.size, searches, lists), mdDid('Ran', commands, 'command'), mdDid('Called', mcp, 'tool'), web > 0 ? 'Searched the web' : null].filter(Boolean);
-    const summary = first ? [first, ...rest.map((s) => s.charAt(0).toLowerCase() + s.slice(1))].join(', ') : mdDid('Called', tools, 'tool') || 'Tool activity';
-    const body = lines.join(lines.every((l) => l.startsWith('- ')) ? '\n' : '\n\n');
-    return body ? mdFold(summary, body) : summary;
-  }
-  /* The agent's words as Codex's page copies them, without its directives (`::git-stage{…}`). */
-  const mdSaid = (text) => mdLf(text).replace(/::git-[a-z-]+\{[^}\n]*\}/g, '').trim();
-  /* Your message as Codex's page copies it: its words, then the files and images you gave with it. */
-  function mdUser(it, cwd) {
-    const out = [];
-    const words = mdSaid(it.text);
-    if (words) out.push(words);
-    const files = [], images = [];
-    for (const a of Array.isArray(it.attachments) ? it.attachments : []) {
-      if (!a || typeof a.path !== 'string' || !a.path) continue;
-      if (a.kind === 'image') images.push(`- ${mdCode(mdPath(a.path, cwd))}`);
-      else files.push(`- ${a.name || a.path}: ${mdCode(mdPath(a.path, cwd))}`);
-    }
-    const context = [...(files.length ? ['Attachments:', ...files] : []), ...(images.length ? ['Images:', ...images] : [])];
-    if (context.length) out.push(mdTitled('User context', context));
-    return out.length ? out.join('\n\n') : null;
-  }
-  /* A turn's work, or what came after its answer: its narration a block each, each run of calls folded (mdCallGroup). */
-  function mdWork(list, cwd) {
-    const out = [];
-    let calls = [];
-    const flush = () => { if (calls.length) { const g = mdCallGroup(calls, cwd); if (g && g.trim()) out.push(g); } calls = []; };
-    for (const it of list) {
-      if (it.kind === 'text') { flush(); const t = mdNoFold(mdSaid(it.text)); if (t) out.push(t); continue; }
-      calls.push(it);
-    }
-    flush();
-    return out;
-  }
-  /* A Codex conversation as Codex's own page copies it with Copy as Markdown: its title as the heading, its spaces made
-     one and its # escaped, Conversation without one; then each turn: your message quoted; the turn's work before its
-     answer folded under "N previous messages" and quoted; its answer; what came after the answer. It ends with one line
-     break. */
-  function codexMarkdown(items, title) {
-    const head = String(title || '').replace(/\s+/g, ' ').trim();
-    const out = [`# ${head ? head.replaceAll('#', '\\#') : 'Conversation'}`];
-    let turn = null;
-    let cwd = '';
-    const end = () => {
-      if (!turn) return;
-      const at = turn.cwd || cwd;
-      const answerAt = turn.agent.map((it) => it.kind === 'text' && it.phase !== 'commentary' && !!mdSaid(it.text)).lastIndexOf(true);
-      const before = answerAt < 0 ? turn.agent : turn.agent.slice(0, answerAt);
-      const after = answerAt < 0 ? [] : turn.agent.slice(answerAt + 1);
-      for (const u of turn.users) { const t = mdUser(u, at); if (t) out.push(mdQuote(t)); }
-      const work = mdWork(before, at);
-      if (work.length) out.push(`<details><summary>${work.length} previous ${work.length === 1 ? 'message' : 'messages'}</summary>\n\n${mdQuote(work.join('\n\n'))}\n</details>`);
-      if (answerAt >= 0) out.push(mdSaid(turn.agent[answerAt].text));
-      out.push(...mdWork(after, at));
-      if (turn.cwd) cwd = turn.cwd;
-      turn = null;
-    };
-    for (const it of items || []) {
-      if (!it) continue;
-      if (it.kind === 'user' && !it.sender) {
-        if (!turn || turn.agent.length || it.turn == null || it.turn !== turn.turn) { end(); turn = { turn: it.turn, users: [], agent: [], cwd: '' }; }
-        turn.users.push(it);
-        continue;
-      }
-      if (it.kind !== 'text' && !mdKind(it)) continue;
-      if (!turn) turn = { turn: it.turn, users: [], agent: [], cwd: '' };
-      if (!turn.cwd && it.kind === 'tool') { const c = mdInput(it.input).cwd; if (typeof c === 'string' && c) turn.cwd = c; }
-      turn.agent.push(it);
-    }
-    end();
-    return `${out.join('\n\n').trimEnd()}\n`;
-  }
   /* The rows of the Copy menu under a reply, as Codex's own page has Copy as Markdown and Copy working directory, with
      the reply's own text as Markdown or as it reads first; Copy working directory only for a conversation the extension
      knows the folder of. */
@@ -2841,22 +2616,6 @@
     let n = 0;
     const filled = urls ? list.map((a) => (a.kind !== 'image' ? a : a.url || a.path ? (n++, a) : { ...a, url: urls[n++] })) : list;
     return cardsBesideWords(filled, q && q.supervisor ? '' : String((q && q.text) || ''));
-  }
-  /* The words of a message in Codex's queue that has none of its own (`list` its attachments), as Codex's own page names
-     one: its long paste by its start, or Pasted text, and how many more pastes there are; else how many selections it
-     has; else how many pictures; else its files by name. */
-  function codexQueueWords(list) {
-    const all = Array.isArray(list) ? list.filter((a) => a && typeof a.kind === 'string') : [];
-    const count = (kind) => all.filter((a) => a.kind === kind).length;
-    const many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
-    const pastes = all.filter((a) => a.kind === 'paste');
-    if (pastes.length) {
-      const first = String(pastes[0].name || '').trim() || 'Pasted text';
-      return pastes.length > 1 ? `${first} (+${many(pastes.length - 1, 'more pasted text attachment')})` : first;
-    }
-    if (count('selection')) return many(count('selection'), 'selection');
-    if (count('image')) return many(count('image'), 'image');
-    return all.map((a) => String(a.name || '')).filter(Boolean).join(', ');
   }
 
   /* The heading of an image's larger view on a Claude Code or OpenCode page, as the Claude Code panel names its
@@ -3712,8 +3471,6 @@
     codePathRef,
     codeReview,
     codeSpans,
-    codexMarkdown,
-    codexQueueWords,
     commandOf,
     compactShown,
     conversationChanges,
@@ -4563,10 +4320,10 @@
   const CC = AGENT === 'Codex' && window.CodexCmds ? window.CodexCmds.create({ api, form, input, busy: () => !!head && head.status !== 'idle',
     effort: () => { const o = (lastOptions || []).find((x) => x && x.id === 'effort'); return o ? String(o.value || '') : ''; },
     entries: () => ordered, now: () => hostNow(), repaint: () => placeholder(), goal: () => goalMode || (agentMap && agentMap.goal) || null }) : null;
-  /* The conversation as Copy as Markdown copies it: on Codex's page in Codex's own page's form (P.codexMarkdown). */
+  /* The conversation as Copy as Markdown copies it: on Codex's page in Codex's own page's form (codex-chat.js codexMarkdown). */
   function convMarkdown() {
     const items = ordered.map((e) => e.item);
-    return AGENT === 'Codex' ? P.codexMarkdown(items, head ? head.title : '') : P.conversationMarkdown(items, AGENT);
+    return AGENT === 'Codex' ? CXP.codexMarkdown(items, head ? head.title : '') : P.conversationMarkdown(items, AGENT);
   }
   /* A Codex page's header, menus, meter box and toolbar words (codex-chrome.js). `answered` says whether this page has
      answered a request (answer()) that the host has not yet said is over; `busy`, whether a turn runs. */
@@ -4578,6 +4335,11 @@
   /* Codex's sign-in page, shown over a new Codex conversation's page in a tab while Codex wants a sign-in, as Codex's
      own page in a tab shows it (codex-signin.js; the host's part is src/host/codex-cmds.js page()). */
   const CSI = AGENT === 'Codex' && window.CodexSignIn ? window.CodexSignIn.create({ api }) : null;
+  /* What a page in Codex's look does that no other page does (codex-chat.js): CXP its pure functions, CXK the hooks
+     made for this page, which hook() hands to the shared code once it is in the list of the page's parts. */
+  const CXP = window.CodexChat || null;
+  const CXK = LOOK === 'codex' && CXP ? CXP.create({ AGENT, LOOK, P, el, icon, dock, nodes, actButton, addBranchButton, cxCovered, askImage, drawAttImage }) : null;
+  if (CXK) PAGE_PARTS.push(CXK);
   /* An OpenCode page's Review changes in its header (opencode-changes.js). */
   const OCC = AGENT === 'OpenCode' && window.OpenCodeChanges ? window.OpenCodeChanges.create({ api, el, tools: $('tools'), spacer: $('tools').querySelector('.spacer') }) : null;
   /* A Claude Code page's session changes, prompt cache clock, Status, Sandbox and Plugins dialogs and auto
@@ -6113,7 +5875,8 @@
     if (child.dropped) {
       if (!c.more) c.more = el('div', 'child-more');
       /* Claude Code's panel says it in these words, with no count; Codex's page keeps the count. */
-      c.more.textContent = LOOK === 'codex' ? `${child.dropped} earlier step${child.dropped === 1 ? '' : 's'} not shown` : 'Older steps are not shown';
+      const cxOlder = hook('olderSteps');
+      c.more.textContent = cxOlder ? cxOlder(child.dropped) : 'Older steps are not shown';
     }
     const all = child.dropped ? [c.more, ...rows] : rows;
     const shown = c.list.children;
@@ -6161,8 +5924,10 @@
   /* A question field's words on Claude Code's card: { question, header }. Claude Code's engine gives the question as the
      field's title and its short header as its description; Codex's the header as the title and the question as the
      description. */
-  const askedWords = (f) => (LOOK === 'codex' ? { question: f.description || f.title || '', header: f.description ? f.title || '' : '' }
-    : { question: f.title || '', header: f.description || '' });
+  const askedWords = (f) => {
+    const cxField = hook('fieldWords');
+    return cxField ? cxField(f) : { question: f.title || '', header: f.description || '' };
+  };
   /* Builds a question's form, one fieldset per field; `values()` reads the answers back. */
   function questionForm(entry, item) {
     const inputs = [];
@@ -6265,19 +6030,11 @@
           box.append(other);
           inputs.push(other);
         }
-      } else if (f.type === 'boolean' && f.required && LOOK === 'codex' && !look) {
+      } else if (f.type === 'boolean' && f.required && hook('yesNoChoices') && !look) {
         /* A yes-or-no that must be answered is two choices on Codex's form, Yes and No, neither picked at first. */
-        for (const [word, value] of [['Yes', 'true'], ['No', 'false']]) {
-          const label = el('label', 'q-option');
-          const i = el('input');
-          i.type = 'radio';
-          i.name = name(f.key);
-          i.value = value;
-          i.checked = f.default === (value === 'true');
-          i.dataset.yesNo = '1';
-          label.append(i, el('span', null, word));
+        for (const { label, input } of hook('yesNoChoices')(f, name)) {
           box.append(label);
-          inputs.push(i);
+          inputs.push(input);
         }
       } else if (f.type === 'boolean') {
         const label = el('label', 'q-option');
@@ -6292,7 +6049,8 @@
       } else {
         const i = el('input', 'q-text');
         /* Codex's form gives an email address, a URL and a date boxes of their own kind. */
-        const kind = LOOK === 'codex' && { email: 'email', uri: 'url', date: 'date' }[f.format];
+        const cxKind = hook('textKind');
+        const kind = cxKind ? cxKind(f.format) : false;
         i.type = f.type === 'number' || f.type === 'integer' ? 'number' : kind || 'text';
         if (f.type === 'integer') i.step = '1';
         if (f.type === 'number') i.step = 'any';
@@ -6435,7 +6193,8 @@
       const from = entry.qPage;
       show(n);
       const doc = entry.el.ownerDocument;
-      if (entry.qPage === from || !doc || LOOK === 'codex' || !doc.hasFocus()) return;
+      const cxKeeps = hook('turnKeepsFocus');
+      if (entry.qPage === from || !doc || (cxKeeps ? cxKeeps() : false) || !doc.hasFocus()) return;
       const at = doc.activeElement;
       const typing = !!at && ((at.tagName === 'INPUT' && at.type !== 'radio' && at.type !== 'checkbox') || at.tagName === 'TEXTAREA' || at.isContentEditable === true || (typeof at.closest === 'function' && !!at.closest('[data-find-in-chat]')));
       if (typing && (typeof at.checkVisibility !== 'function' || at.checkVisibility())) return;
@@ -6525,7 +6284,8 @@
     });
     (entry.ccTabs ? entry.el : entry.form).addEventListener('keydown', (e) => {
       /* A Codex page's card takes its arrows itself (cxCardKey). */
-      if (LOOK === 'codex' || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+      const cxArrows = hook('ownCardArrows');
+      if ((cxArrows ? cxArrows() : false) || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
       /* A Claude Code page's card turns its questions whatever key is held with Left or Right, and none while it is
          folded to its head, as the panel's does; a Codex page's only with no key held. */
       if (entry.ccTabs ? entry.askFolded : e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
@@ -6734,7 +6494,8 @@
       const has = entry.ccTabs && entry.askAnswered ? entry.askAnswered() : !!entry.form.querySelector('input:checked');
       put(entry.hint, has ? 'Enter to submit · Esc to cancel' : 'Esc to cancel');
     };
-    if ((NEW_LOOK || LOOK === 'codex') && entry.form) entry.form.addEventListener('change', sayEnter);
+    const cxHint = hook('enterHint');
+    if ((NEW_LOOK || (cxHint ? cxHint() : false)) && entry.form) entry.form.addEventListener('change', sayEnter);
     if (entry.ccTabs && entry.form) entry.form.addEventListener('input', sayEnter);
     /* The arrow keys on the new look's card, as its panel takes them: Up and Down move the focus to the answer of the
        question shown above or below the one that has it, from the last round to the first, from the headers' row to the
@@ -6751,10 +6512,10 @@
       const field = t.closest && t.closest('.q-field');
       return !!field && [...field.querySelectorAll('input')].some((i) => (i.type === 'radio' || i.type === 'checkbox') && i.checked && !(i.otherBox && !i.otherBox.value.trim()));
     };
-    /* None while something is open over the page, as Codex's card takes no key then (cxCovered). */
-    if (LOOK === 'codex') entry.el.addEventListener('keydown', (e) => { if (!cxCovered(entry.el)) cxCardKey(entry, e); });
-    /* The order the answers of several are ticked in, where Up and Down start from (cxCurrent). */
-    if (LOOK === 'codex' && entry.form) entry.form.addEventListener('change', (e) => cxNoteTick(entry, e.target));
+    /* A Codex page's card takes its arrows itself, none while something is open over the page, and notes the order the
+       answers of several are ticked in, where Up and Down start from (codex-chat.js askCardKeys). */
+    const cxCardKeys = hook('askCardKeys');
+    if (cxCardKeys) cxCardKeys(entry);
     if (entry.ccTabs) entry.el.addEventListener('keydown', (e) => {
       const t = e.target;
       const choice = !!t && t.tagName === 'INPUT' && (t.type === 'radio' || t.type === 'checkbox');
@@ -6805,7 +6566,8 @@
       if (!entry.askSlot) { entry.askSlot = el('div', 'q-slot'); entry.askSlot.hidden = true; }
       if (entry.el.parentElement) entry.el.replaceWith(entry.askSlot);
       /* Over what a Codex page puts over the message box (Work locally), as its requests stand over it. */
-      const over = LOOK === 'codex' ? [...dock.children].find((c) => c.classList && c.classList.contains('cx-where')) : null;
+      const cxOver = hook('dockOver');
+      const over = cxOver ? cxOver() : null;
       dock.insertBefore(entry.el, over || form);
       entry.el.classList.add('docked');
       return;
@@ -6828,140 +6590,6 @@
   function dockedCard() {
     for (const e of nodes.values()) if (e.ccAsk && e.el.parentElement === dock && !e.el.hidden) return e;
     return null;
-  }
-  /* The question a Codex card shows: its only one, or the one shown of a card of several that goes from one to the next
-     as each is answered (q-paged); null for any other card. */
-  function cxShownField(ask) {
-    if (LOOK === 'panel' || !ask || !ask.form) return null;
-    if (ask.el.classList.contains('q-one')) return ask.form.querySelector('.q-field');
-    return ask.el.classList.contains('q-paged') ? ask.form.querySelector('.q-field:not([hidden])') : null;
-  }
-  /* The answers that can be picked on the question a Codex card shows (cxShownField), without the row for the user's own
-     words (Other): [] for any other card. */
-  function cxFirstAnswers(ask) {
-    const field = cxShownField(ask);
-    return field ? [...field.querySelectorAll('.q-option input')].filter((i) => i.type === 'radio' && !i.dataset.other && !i.disabled) : [];
-  }
-  /* Enter on a Codex question whose question shown has nothing picked: Codex's own card starts with the first answer of
-     each single-choice question picked, so Enter answers with it, and on a card of several goes on to the next. Picks
-     the answer `at` has the focus on, else the first; false when there is none to pick. */
-  function cxPickFirst(ask, at) {
-    const answers = cxFirstAnswers(ask);
-    if (!answers.length || answers.some((i) => i.checked)) return false;
-    const pick = answers.includes(at) ? at : answers[0];
-    pick.click();
-    return pick.checked;
-  }
-  /*
-   * The arrow keys on a Codex question's card `entry`, as Codex's card takes them (keydown `e` anywhere on the card):
-   * Up and Down pick the answer before or after the one with the focus, else the one picked (of several, the one
-   * ticked last, cxCurrent), the focus going along when an answer had it. A question of one answer with nothing
-   * picked starts on its first, as Codex's card does (cxPickFirst); with none (one's own answer chosen, or none ticked of several), Down
-   * goes to the box for an answer of one's own, Up picks the last. Down from the last answer goes to that box too; at
-   * either end nothing more happens, with no going round, but the answer the card starts on is then shown picked. An
-   * answer of one question is picked without going on to the next (cxArrowPick); one of several is ticked or unticked. Left and Right show the question before or after on a card of several, the focus on the card,
-   * nothing past the first or the last. Up in the box for one's own answer picks the last answer and puts the focus
-   * on the card; the box keeps every other key, and so do the question's words (P.CARD_WORDS). None with a key held.
-   */
-  function cxCardKey(entry, e) {
-    if (!/^Arrow(Up|Down|Left|Right)$/.test(e.key) || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
-    if (entry.askFolded || entry.sent || (entry.item && entry.item.decision)) return;
-    const t = e.target;
-    if (!t || typeof t.closest !== 'function') return;
-    const words = t.closest(P.CARD_WORDS);
-    if (words && entry.el.contains(words)) return;
-    const field = () => cxShownField(entry);
-    const choicesOf = (f) => [...f.querySelectorAll('input')].filter((i) => i.type === 'radio' || i.type === 'checkbox');
-    const pick = (i) => { entry.cxArrowPick = true; try { i.click(); } finally { entry.cxArrowPick = false; } };
-    if (t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && t.type === 'text')) {
-      const f = e.key === 'ArrowUp' ? field() : null;
-      const answers = f ? choicesOf(f).filter((i) => !i.dataset.other && !i.disabled) : [];
-      if (!f || t !== f.querySelector('input.q-other') || !answers.length) return;
-      e.preventDefault();
-      pick(answers[answers.length - 1]);
-      entry.el.focus({ preventScroll: true });
-      return;
-    }
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-      const count = entry.form.querySelectorAll('.q-field').length;
-      if (!entry.el.classList.contains('q-paged') || count < 2 || typeof entry.showQuestion !== 'function') return;
-      e.preventDefault();
-      const n = entry.qPage + (e.key === 'ArrowRight' ? 1 : -1);
-      if (n < 0 || n >= count) return;
-      entry.showQuestion(n);
-      entry.el.focus({ preventScroll: true });
-      return;
-    }
-    const f = field();
-    if (!f) return;
-    e.preventDefault();
-    const choices = choicesOf(f);
-    const answers = choices.filter((i) => !i.dataset.other && !i.disabled);
-    if (!answers.length) return;
-    const own = f.querySelector('input.q-other');
-    const ownChosen = choices.some((i) => i.dataset.other && i.checked) || (!!own && !!String(own.value || '').trim());
-    const down = e.key === 'ArrowDown';
-    const single = answers[0].type === 'radio';
-    const on = answers.indexOf(t);
-    const picked = cxCurrent(entry, answers);
-    const at = on >= 0 ? on : picked >= 0 ? picked : single && !ownChosen ? 0 : -1;
-    const last = answers.length - 1;
-    if (down && own && (at === -1 || at === last)) { own.focus(); return; }
-    const to = at === -1 && !down ? last : at + (down ? 1 : -1);
-    if (to < 0 || to > last) {
-      if (single && at >= 0 && !answers[at].checked) pick(answers[at]);
-      return;
-    }
-    pick(answers[to]);
-    if (on >= 0) answers[to].focus();
-    else cxIntoView(entry.el, answers[to]);
-  }
-  /* Brings the answer `t` an arrow picked on card `card` into sight when the card scrolls in the room it has, as
-     Codex's card does on a page too short for it; the focus, where it went along, does that by itself. Only the part of
-     the card that scrolls moves, by as little as brings the row in: scrollIntoView would move the page too. */
-  function cxIntoView(card, t) {
-    const row = (t && typeof t.closest === 'function' && t.closest('.q-option, .cx-ask-opt')) || t;
-    if (!row || typeof row.getBoundingClientRect !== 'function') return;
-    const scrolls = (x) => x.scrollHeight > x.clientHeight + 1 && (typeof getComputedStyle !== 'function' || /^(auto|scroll)$/.test(getComputedStyle(x).overflowY));
-    for (let x = row.parentElement; x; x = x.parentElement) {
-      if (scrolls(x)) {
-        const box = x.getBoundingClientRect(), r = row.getBoundingClientRect();
-        if (r.top < box.top) x.scrollTop -= box.top - r.top;
-        else if (r.bottom > box.bottom) x.scrollTop += Math.min(r.bottom - box.bottom, r.top - box.top);
-        return;
-      }
-      if (x === card) return;
-    }
-  }
-
-  /* Notes answer `t` of a Codex question's card `entry` ticked or unticked, by a click, a key or an arrow alike, as
-     Codex's card keeps the answers of several in the order they were ticked. */
-  function cxNoteTick(entry, t) {
-    if (!entry || !t || t.type !== 'checkbox') return;
-    entry.cxTicks = (entry.cxTicks || []).filter((i) => i !== t);
-    if (t.checked) entry.cxTicks.push(t);
-  }
-  /* Where among `answers` the Up and Down of a Codex question's card `entry` start from: the one picked, or of several
-     the one ticked last of those still ticked, as Codex's card takes the one last picked (in the order the page saw
-     them ticked, cxNoteTick; the last on the card for those it never saw); -1 with none. */
-  function cxCurrent(entry, answers) {
-    const ticked = answers.filter((i) => i.checked);
-    if (!ticked.length) return -1;
-    const order = ((entry && entry.cxTicks) || []).filter((i) => ticked.includes(i));
-    return answers.indexOf(order.length ? order[order.length - 1] : ticked[ticked.length - 1]);
-  }
-  /* An arrow `e` pressed out of the card of Codex question `entry`, the one waiting over the message box: Codex's page
-     registers its card's arrows as keys of the whole page, so from the log, the page or any control not in a text
-     field they do what they do on the card (cxCardKey), the focus staying where it is but where the card puts it (the
-     box for one's own answer, the card for another question). Not while the card is folded, nor while `covered()`
-     says a list, a menu or a box is open over the page. True once the key is the card's. */
-  function cxPageArrow(entry, e, covered) {
-    if (!entry || !entry.el || entry.askFolded || !e || !/^Arrow(Up|Down|Left|Right)$/.test(String(e.key))) return false;
-    const t = e.target;
-    if (t && entry.el.contains(t)) return false;
-    if (!P.pageCardKey(e, t) || (typeof covered === 'function' && covered())) return false;
-    cxCardKey(entry, e);
-    return e.defaultPrevented === true;
   }
 
   /* Answers question `entry` with what its form holds (`accepting`), or cancels it. With `opts.always`, the card's
@@ -7226,11 +6854,12 @@
      right, each block of them paired row by row, an unchanged line on both sides. */
   /* The name a call's row starts with when nothing names it otherwise: the tool's name, and for a Codex call the
      name of its kind of call, as the Claude Code panel's new look names a call by its tool (Bash, Edit, Agent); a
-     Claude Code call of a tool's older name has the tool's present name (TN.toolName: Task is Agent). */
-  const CODEX_CALL_NAMES = Object.freeze({ shell: 'Shell', apply_patch: 'Edit', todowrite: 'Update plan', websearch: 'Web search', read: 'Read', task: 'Agent',
-    imageGeneration: 'Image', sleep: 'Sleep' });
-  const callName = (item) => (AGENT === 'Codex' && Object.prototype.hasOwnProperty.call(CODEX_CALL_NAMES, item.name) ? CODEX_CALL_NAMES[item.name]
-    : TN ? TN.toolName(item.name) : item.name);
+     Claude Code call of a tool's older name has the tool's present name (TN.toolName: Task is Agent). A Codex call's
+     names are codex-chat.js's (callWord). */
+  const callName = (item) => {
+    const cxWord = hook('callWord');
+    return (cxWord && cxWord(item.name)) || (TN ? TN.toolName(item.name) : item.name);
+  };
   /* What each agent gives as the result of a command that printed nothing: Codex gives nothing at all. */
   const SILENT_SHELL = Object.freeze({ 'Claude Code': /^\((?:Bash|PowerShell) completed with no output\)$/, OpenCode: /^\(no output\)$/, Codex: /^$/ });
   /* A Claude Code call named as the Claude Code panel's new look names it, or null for the call's own name: the file
@@ -7433,31 +7062,6 @@
     }
     return row;
   }
-  /* The lines each file of a multi-file change adds and removes ({ added, removed }), by the words of the row naming it
-     ({ k: 'f' }): its '+' and '-' rows up to the next file's row, a "Move to" row naming the same file's new place. As
-     Codex's page, none for a file the change deletes or for one where it adds and removes no lines. `files`, the change's
-     own counts over all its rows (view-model.js filesOf), are taken when it has them: the rows here end at the most a
-     change shows. */
-  function fileCounts(rows, files = null) {
-    const out = new Map();
-    if (files && typeof files === 'object') {
-      for (const [t, n] of Object.entries(files)) if (n && (n.added || n.removed)) out.set(t, { added: Number(n.added) || 0, removed: Number(n.removed) || 0 });
-      return out;
-    }
-    let at = null;
-    for (const r of Array.isArray(rows) ? rows : []) {
-      if (!r) continue;
-      if (r.k === 'f') {
-        const t = String(r.t || '');
-        if (/^Move to /.test(t)) continue;
-        at = /^Delete /.test(t) ? null : { added: 0, removed: 0 };
-        if (at) out.set(t, at);
-      } else if (at && r.k === '+') at.added += 1;
-      else if (at && r.k === '-') at.removed += 1;
-    }
-    for (const [t, n] of out) if (!n.added && !n.removed) out.delete(t);
-    return out;
-  }
   /* `paint` and `signOf` as diffCell's, by the index of each row in the change; `counts` as fileHead's. */
   function splitRows(change, numbered, paint = null, signOf = null, counts = null) {
     const out = [];
@@ -7492,7 +7096,8 @@
     const cuts = typeof DF !== 'undefined' && DF ? DF : cut;
     /* On a Codex page each file's row ends with its lines added and removed, counted in the whole change before any of
        its lines are left out below. */
-    const counts = typeof LOOK !== 'undefined' && LOOK === 'codex' ? fileCounts(change.rows, change.files) : null;
+    const cxCounts = typeof hook === 'function' ? hook('fileCounts') : null;
+    const counts = cxCounts ? cxCounts(change.rows, change.files) : null;
     /* A whole file's text (WF), never side by side. WF is undeclared where a check runs drawChange on its own. */
     const whole = typeof WF !== 'undefined' && WF ? WF.wholeFile(change) : null;
     if (whole) { change = whole.change; split = false; }
@@ -7541,7 +7146,8 @@
   }
   function changeLabel(target, change) {
     /* A new file's lines: on a Codex page how many; elsewhere, as in Claude Code's panel, as the lines added. */
-    if (change.kind === 'write' && LOOK === 'codex') { target.textContent = `${change.added} line${change.added === 1 ? '' : 's'}`; return; }
+    const cxWrite = change.kind === 'write' && typeof hook === 'function' ? hook('writeLabel') : null;
+    if (cxWrite) { target.textContent = cxWrite(change); return; }
     /* On a Claude Code or OpenCode page as the request card counts them, which is how the panel's new look counts a
        row's lines: "+N" and a minus sign before N, the thousands grouped, each only when it is not nought
        (MARKS.countParts), with the words it has before them (CLEAD.labelOf). CLEAD is undeclared where a check runs
@@ -7968,7 +7574,7 @@
     if (entry.line === 'blocked') {
       const b = O.blockedPrompt(item);
       /* The title, and the reason after it: on a line of its own under the title on a Claude Code or OpenCode page, as
-         the Claude Code panel puts it (chat.css .blocked-reason). */
+         the Claude Code panel puts it (claude-chat.css .blocked-reason). */
       const words = el('span', 'blocked-words');
       words.append(el('span', 'blocked-title', `A hook blocked the prompt${b.reason ? ':' : ''}`));
       if (b.reason) words.append(' ', el('span', 'blocked-reason', b.reason));
@@ -9957,7 +9563,8 @@
      figures row when the turn has no reply. */
   function paintAchieved(entry, item) {
     const GBar = window.ChatGoalBar;
-    const on = AGENT === 'Codex' && item.goalAchieved != null && !!GBar;
+    const cxMarks = hook('marksGoal');
+    const on = (cxMarks ? cxMarks() : false) && item.goalAchieved != null && !!GBar;
     if (!on) { if (entry.achieved) { entry.achieved.remove(); entry.achieved = null; } return; }
     if (!entry.achieved) {
       GBar.ensureStyle(document);
@@ -10020,13 +9627,8 @@
       const markTip = hook('markTip');
       host.markBtn = actButton('reply-mark', 'bookmark', markTip ? markTip(false) : 'Bookmark the reply');
       host.acts.append(host.markBtn);
-      if (LOOK === 'codex') {
-        host.moreBtn = actButton('reply-more', 'ellipsis', 'More actions');
-        host.moreBtn.setAttribute('aria-haspopup', 'menu');
-        host.moreBtn.setAttribute('aria-expanded', 'false');
-        host.acts.append(host.moreBtn);
-        addBranchButton(host);
-      }
+      const cxMore = hook('replyMore');
+      if (cxMore) cxMore(host);
       host.el.appendChild(host.acts);
     }
     if (host.markBtn) paintMark(host);
@@ -11057,7 +10659,8 @@
         if (own && own.says && own.says.opens && item.state !== 'running' && !entry.shownOnce && prompt == null) { entry.shownOnce = true; setOpen(entry, true); }
         /* An MCP call on a Codex page shows its result under its row once it has one, as the Claude Code panel's new look
            shows an MCP call's. */
-        if (LOOK === 'codex' && item.mcp && item.state !== 'running' && !entry.shownOnce && prompt == null && !asking) { entry.shownOnce = true; setOpen(entry, true); }
+        const cxMcp = hook('showsMcpResult');
+        if ((cxMcp ? cxMcp() : false) && item.mcp && item.state !== 'running' && !entry.shownOnce && prompt == null && !asking) { entry.shownOnce = true; setOpen(entry, true); }
         /* The findings show at once, without the call's input, with its result under them where that is not the
            program's answer for them (P.findingsInto). */
         const reviewed = !!(review && review.view);
@@ -11337,9 +10940,10 @@
         if (NEW_LOOK && AGENT === 'OpenCode' && !decided && !lines.headed && req.command && P.isShell(req.tool)) {
           Object.assign(lines, { label: `Allow this ${/^bash$/i.test(String(req.tool)) ? 'bash' : 'shell'} command?`, tool: '' });
         }
-        /* A Codex page asks in the same words (window.CodexTimeline.askWords): "Allow this command?" with the reason
+        /* A Codex page asks in the same words (window.CodexTimeline.askWords, codex-chat.js requestWords): "Allow this command?" with the reason
            Codex gave under the command, "Make this edit to <file>?", or Codex's own question for any other request. */
-        const cxAsk = LOOK === 'codex' && !decided && window.CodexTimeline ? window.CodexTimeline.askWords(req, item.subagent) : null;
+        const cxWords = decided ? null : hook('requestWords');
+        const cxAsk = cxWords ? cxWords(req, item.subagent) : null;
         if (cxAsk) Object.assign(lines, cxAsk);
         /* A subagent's request names the subagent in its question, as Codex's does, rather than in a tag after it. */
         if (cxAsk && cxAsk.actor) from.hidden = true;
@@ -11515,7 +11119,8 @@
            (claude-diff-name.js); drawn here alone, so named again each time. */
         const nameCard = hook('nameCardChange');
         if (nameCard) nameCard(entry, shown, req, file);
-        if (OCFILE) paintOcFileLine(entry, (NEW_LOOK || LOOK === 'codex') && !decided ? req : {}, change);
+        const cxFileAsks = hook('fileLineAsks');
+        if (OCFILE) paintOcFileLine(entry, (NEW_LOOK || (cxFileAsks ? cxFileAsks() : false)) && !decided ? req : {}, change);
         else paintFileCard(entry, file);
         /* Its lines laid out as a call row's are, a long removed one cut with a note over the box unless they all fit, when
            the box holds more of them, as the Claude Code panel's new look draws them (claude-box-cap.js lines). The
@@ -11536,7 +11141,8 @@
         /* On a Codex page, a request answered here whose call has its own row is hidden as soon as it is answered
            (answer()), before the host says how it went: Codex's own page puts its card away then and lets the call's
            row show what it does. */
-        if (!decided && LOOK === 'codex' && entry.sent && !!item.toolItem && nodes.has(item.toolItem)) entry.el.hidden = true;
+        const cxHide = hook('hideAnswered');
+        if (!decided && cxHide) cxHide(entry, item);
         /* Its state on it, before the view is worked out from it (CS, claude-command-cap.js viewFor). */
         const inBoxPlace = !!CS && CS.paint(entry) === 'opened';
         /* A long command scrolls in its box with a row under it, as on the Claude Code panel (claude-command-cap.js), on
@@ -11832,7 +11438,8 @@
     return svg;
   }
   function codeCopyIcon() {
-    return LOOK === 'codex' ? icon('copy') : copySquares();
+    const cxCopy = hook('copyIcon');
+    return cxCopy ? cxCopy() : copySquares();
   }
 
   /* The arrow of the Fork or rewind button: an arrow that bends up and back to the left. */
@@ -13942,27 +13549,6 @@
      the turn in progress, so that only the other key queued this one); after a stop, the line saying the queue waits,
      with Resume, over them. */
   let agentQueueNow = null;
-  /* The pictures of a message in Codex's queue, small before its words as Codex's own page draws them: from the data:
-     URL Codex gives, or read from the file Codex was given, as a sent picture's card reads it (attachmentEl). Null for
-     a message with none to draw. */
-  function codexQueuedThumbs(list) {
-    const pics = (Array.isArray(list) ? list : []).filter((a) => a && a.kind === 'image').map((a) => P.attachmentCard(a)).filter((c) => c.dataUrl || c.thumb);
-    if (!pics.length) return null;
-    const box = el('span', 'queued-thumbs');
-    for (const c of pics) {
-      const img = el('img', 'att-img');
-      img.alt = 'Image attachment';
-      img.draggable = false;
-      if (c.dataUrl) img.src = c.dataUrl;
-      else {
-        img.dataset.src = c.thumb;
-        askImage(c.thumb, true);
-        drawAttImage(img);
-      }
-      box.append(img);
-    }
-    return box;
-  }
   function paintAgentQueue(q) {
     const W = T.QUEUE_WORDS;
     const rows = [];
@@ -13987,9 +13573,10 @@
         time.textContent = it.at ? stamp(it.at) : '';
         const clip = el('div', 'fold-clip');
         const bubble = el('div', 'bubble');
-        const thumbs = codexQueuedThumbs(it.attachments);
+        const cxThumbs = hook('codexQueuedThumbs');
+        const thumbs = cxThumbs ? cxThumbs(it.attachments) : null;
         if (thumbs) bubble.append(thumbs);
-        bubble.append(it.text || P.codexQueueWords(it.attachments));
+        bubble.append(it.text || CXP.codexQueueWords(it.attachments));
         clip.append(meta, bubble);
         box.append(clip);
       }
@@ -16346,9 +15933,11 @@
   function focusComingQuestion(tries) {
     const ask = dockedAsk();
     if (!ask || askFocused.has(ask) || ask.askFolded) return;
-    const field = cxShownField(ask);
+    const cxShown = hook('cxShownField');
+    const field = cxShown ? cxShown(ask) : null;
     if (!field) return;
-    const to = (cxFirstAnswers(ask).length ? null : field.querySelector('input[type="text"], textarea')) || ask.el;
+    const cxAnswers = hook('cxFirstAnswers');
+    const to = ((cxAnswers ? cxAnswers(ask) : []).length ? null : field.querySelector('input[type="text"], textarea')) || ask.el;
     if (!canFocus(to)) {
       if (tries < ASK_FOCUS_FRAMES && typeof requestAnimationFrame === 'function') requestAnimationFrame(() => focusComingQuestion(tries + 1));
       return;
@@ -16376,13 +15965,6 @@
      agent map, the outline, or any dialog, menu or list shown (P.layerShown). */
   function cxCovered(card) {
     return !!menu || !infoBox.hidden || bgEl.open || !subMenu.hidden || !ctxBox.hidden || (outlineOpen && !outlineEl.hidden) || P.layerShown(document, card);
-  }
-  /* Enter `e` pressed with the focus on `at` out of the card of Codex question `ask`, the one waiting over the message
-     box: Codex's page registers its card's Enter as a key of the whole page, so from the log, the page or any part
-     that is no control and no text field it does what it does on the card (P.pageCardKey). Not while the card is
-     folded or something is open over the page (cxCovered). */
-  function cxPageEnter(ask, e, at) {
-    return !!ask && !ask.askFolded && !(at && ask.el.contains(at)) && P.pageCardKey(e, at) && !cxCovered(ask.el);
   }
   /* Esc closes the open box or list, and otherwise declines the request or cancels the question waiting for an answer
      or stops the turn (C.escapeAction); 1, 2 and 3 answer a permission request; , and .
@@ -16432,7 +16014,8 @@
        has them as keys of the whole page while its card waits (cxPageArrow); a waiting request's card goes first. */
     if (LOOK === 'codex' && /^Arrow/.test(e.key)) {
       const asked = openPermission() ? null : dockedAsk();
-      if (asked && cxPageArrow(asked, e, () => cxCovered(asked.el))) return;
+      const cxArrowKey = hook('cxPageArrow');
+      if (asked && cxArrowKey && cxArrowKey(asked, e, () => cxCovered(asked.el))) return;
     }
     /* Ctrl+O opens every thinking row, or closes them all once all are open, as on the Claude Code panel's new look. On
        a Claude Code or an OpenCode page the key is the page's wherever the focus is, as the panel takes it, with no row
@@ -16468,9 +16051,11 @@
       /* On a Claude Code page Enter on another of the card's buttons (a question's header, fold, cancel) is that
          button's own, as the panel leaves it to them: a header goes to its question rather than sending the answers. */
       const ownButton = LOOK === 'panel' && !!ask && !!at && at.tagName === 'BUTTON' && at !== ask.submit;
-      const reach = !!ask && !typing && !ownButton && (LOOK === 'codex' ? (ask.el.contains(at) ? !cxCovered(ask.el) : cxPageEnter(ask, e, at)) : at === document.body || at === log || ask.el.contains(at));
+      const cxEnter = hook('cxPageEnter');
+      const reach = !!ask && !typing && !ownButton && (LOOK === 'codex' ? (ask.el.contains(at) ? !cxCovered(ask.el) : !!cxEnter && cxEnter(ask, e, at)) : at === document.body || at === log || ask.el.contains(at));
       /* A Codex question with nothing picked yet answers with its first answer, as Codex's card starts on it (cxPickFirst). */
-      if (reach && (cxPickFirst(ask, at) || can)) { e.preventDefault(); answerAsk(ask, true); return; }
+      const cxPick = hook('cxPickFirst');
+      if (reach && ((cxPick ? cxPick(ask, at) : false) || can)) { e.preventDefault(); answerAsk(ask, true); return; }
     }
     /* On a Codex page a number answers the request only with the focus in its card (P.numberInCard), and a question
        none while something is open over the page (cxCovered). */
@@ -19719,7 +19304,8 @@
       /* On a Codex page, Enter in the empty box answers the question over it the same way: with what is picked, or with
          its first answer (cxPickFirst). */
       const asked = LOOK === 'codex' && !waiting && !String(input.value || '').trim() && !(menu && menu.items.length) ? dockedAsk() : null;
-      if (asked && !asked.askFolded && (cxPickFirst(asked, null) || asked.form.querySelector('input:checked'))) { e.preventDefault(); answerAsk(asked, true); return; }
+      const cxPick = hook('cxPickFirst');
+      if (asked && !asked.askFolded && ((cxPick ? cxPick(asked, null) : false) || asked.form.querySelector('input:checked'))) { e.preventDefault(); answerAsk(asked, true); return; }
     }
     if (!(menu && menu.items.length) && T.reverseKey(e, { ctrlEnter: CC ? CC.reverseShift(composerSet.ctrlEnter) : composerSet.ctrlEnter, running: !!head && head.status !== 'idle', queue: caps.queue })) {
       e.preventDefault();
@@ -20458,8 +20044,8 @@
     /* One that did not open: a close button after Retry, and the header and placeholder of Codex's page (resume-failed.js). */
     if (window.ResumeFailed) window.ResumeFailed.decorate(heldBar, failed, icon);
     /* On a Codex page a conversation open in another app, which this page sends nothing to, has the banner where the
-       message box is, as Codex's page puts its notice in place of its composer (chat.css .held-box); one that did not
-       open, a sub-agent's conversation and one whose turn takes what the page sends keep it over the log. */
+       message box is, as Codex's page puts its notice in place of its composer (codex-chat.css .held-box); one that
+       did not open, a sub-agent's conversation and one whose turn takes what the page sends keep it over the log. */
     const boxed = LOOK === 'codex' && !failed && m.live !== true && m.child !== true;
     heldBar.classList.toggle('held-box', boxed);
     document.body.classList.toggle('cx-held-box', boxed);

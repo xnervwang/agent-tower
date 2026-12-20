@@ -36,7 +36,7 @@ function page(agent, items, { status = 'idle' } = {}) {
   const userEntries = [];
   const C = { holdsWork: () => false };
   const { showRewind, msgMenuRows } = new Function('AGENT', 'NEW_LOOK', 'caps', 'head', 'userEntries', 'C', 'agentMap', 'rewindTitle', 'hook',
-    `${ROWS}\n${SHOW}\nreturn { showRewind, msgMenuRows };`)(agent, agent !== 'Codex', caps, head, userEntries, C, new Map(), () => 'Rewind to here', pageHook(agent));
+    `${ROWS}\n${SHOW}\nreturn { showRewind, msgMenuRows };`)(agent, agent !== 'Codex', caps, head, userEntries, C, new Map(), () => 'Rewind to here', pageHook({ AGENT: agent }));
   for (const item of items) {
     const entry = { el: el('div', 'msg user'), rewindBtn: el('button', 'rewind'), forkBtn: el('button', 'fork'), menuBtn: el('button', 'fork msg-actions') };
     for (const b of [entry.rewindBtn, entry.forkBtn, entry.menuBtn]) b.hidden = true;

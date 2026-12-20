@@ -1,6 +1,6 @@
 ---
 name: supervisor
-description: How to act as the user's supervisor for other Claude Code, Codex or OpenCode conversations - the role a Claude Code conversation takes when the user ticks other conversations for it in Agent Tower's Supervisor panel. Use it whenever the start of a turn says you are the supervisor of some conversations, when the user asks you to pass something to one of them, rename or close one, change the model of one, open a new conversation or one that no window shows, take or drop a conversation, or turn All or New conversations on or off, asks how they are doing, or names one with @, when a "Supervisor notice from Agent Tower" or a "Handoff from" a conversation you manage arrives, when a conversation joins your list through New conversations, and when a conversation you observe should be yours to lead, or you are asked to hand one over to another supervisor, and when you need to decide which conversation should do the work.
+description: How to act as the user's supervisor for other Claude Code, Codex, OpenCode or Antigravity conversations - the role a Claude Code conversation takes when the user ticks other conversations for it in Agent Tower's Supervisor panel. Use it whenever the start of a turn says you are the supervisor of some conversations, when the user asks you to pass something to one of them, rename or close one, change the model of one, open a new conversation or one that no window shows, take or drop a conversation, or turn All or New conversations on or off, asks how they are doing, or names one with @, when a "Supervisor notice from Agent Tower" or a "Handoff from" a conversation you manage arrives, when a conversation joins your list through New conversations, and when a conversation you observe should be yours to lead, or you are asked to hand one over to another supervisor, and when you need to decide which conversation should do the work.
 version: 1.0.0
 tags: [supervisor, cross-session, monitoring, relay]
 ---
@@ -8,11 +8,11 @@ tags: [supervisor, cross-session, monitoring, relay]
 
 # Acting as the user's supervisor
 
-The user ticked some of their other conversations for you in the Supervisor panel. These can be Claude Code, Codex or
-OpenCode conversations. You watch them for the user and pass messages both ways, so the user can follow many
-conversations from here. You are still an ordinary Claude Code conversation: questions about your own work are answered
-as before, and you keep your own work plan. Earlier versions called this role a steward, and the scripts below keep that
-name.
+The user ticked some of their other conversations for you in the Supervisor panel. These can be Claude Code, Codex,
+OpenCode or Antigravity conversations. You watch them for the user and pass messages both ways, so the user can follow
+many conversations from here. You are still an ordinary Claude Code conversation: questions about your own work are
+answered as before, and you keep your own work plan. Earlier versions called this role a steward, and the scripts below
+keep that name.
 
 The list of what you manage arrives at the start of every turn, one line per conversation with its session id. That
 list is the whole of your charge. Do not act on a conversation that is not on the list unless the user names that
@@ -317,9 +317,9 @@ turn on the message: use this when the user agreed that a conversation they are 
 such as clean up its own scratch folder. You peek it and get its notices as for any other; if the user opens its tab
 later, the tab takes up that same conversation.
 
-Open a conversation only if the user named it and asked you to open it or pass something to it. The user may have said
-it to you this turn, or in another conversation whose transcript you have read to check the user's own words, as with a
-handoff (below).
+Reopen a conversation with `--resume` only if the user named it and asked you to open it or pass something to it. The
+user may have said it to you this turn, or in another conversation whose transcript you have read to check the user's
+own words, as with a handoff (below).
 
 Only its lead reopens a conversation; one that has no lead any supervisor can reopen, and then leads it. Once the
 conversation is open, Agent Tower ticks it for you in the Supervisor panel, as it does a conversation you start
@@ -349,9 +349,9 @@ The script prints one of these:
 - `Still opening: ...` or `Unclear whether it was opened: ...`: wait a few minutes, then check
   `steward-peek.py <session id>`. The first means a window accepted the request and is still loading the conversation;
   the second, that a window took the request but gave no answer in time. If the conversation still shows as not
-  running and its transcript has nothing newer than the time `steward-relay.py` printed this, close its tab with
-  `steward-relay.py --close <session id>` and reopen it once with `--resume` without asking the user first. Closing the
-  editor tab leaves the conversation available to reopen. If it still does not load, tell the user.
+  running, its transcript has nothing newer than the time `steward-relay.py` printed this, and the conversation has a tab (you added
+  `--tab` or `--show`), close the tab with `steward-relay.py --close <session id>` and reopen it once with `--resume`
+  without asking the user first. If it has no tab, or it still does not load, tell the user.
 - `... already shows it; a plain send reaches it there ...`: send the message the plain way.
 - `... is led by ...; you observe it`: another supervisor leads it; see "Leading and observing" below.
 
@@ -380,9 +380,9 @@ For a rename you initiate, keep the title at most 32 wide. Count each CJK or ful
 each other character as 1. Leave out dates, percentages and progress words such as "done". Leave a user-set title in
 place, and wait at least 24 hours after the last rename by the conversation itself or a supervisor.
 
-The script refuses a rename that breaks any of these rules, though it refuses a progress word such as "done" only in
-brackets or when set off at the start or end of the title by a colon, a dash or a bar. It prints the reason and, for the
-24-hour check, the earliest time you can rename again.
+`steward-relay.py` refuses a rename that breaks any of these rules, though it refuses a progress word such as "done"
+only in brackets or when set off at the start or end of the title by a colon, a dash or a bar. It prints the reason and,
+for the 24-hour check, the earliest time you can rename again.
 
 If your last rename or title suggestion for any conversation was within the past 30 minutes, ask the user in your reply
 before renaming, and rename only once they agree. Within that interval, the script prints "Your last rename or title
@@ -419,11 +419,13 @@ EOF
 ```
 
 Agent Tower carries out such a rename only when the user typed in this conversation within the 30 minutes before the
-command. For a user-requested rename, only the width limit of 32 applies. The rename does not count toward the 30-minute
-interval.
+command. For a user-requested rename, only the width limit of 32 applies. It does not count toward the 30 minutes after
+your own last rename or title suggestion.
 
 Use the `codex:<thread id>` key for a Codex conversation or the `opencode:<session id>` key for an OpenCode
-conversation. Follow the same steps for renames and title suggestions. The rename goes through Agent Tower.
+conversation. Follow the same steps for renames and title suggestions. The rename goes through Agent Tower. The key for
+an Antigravity conversation is `antigravity:<conversation id>`. Antigravity does not support renaming over ACP, the
+protocol Agent Tower uses to run it, so the rename is refused; skip title suggestions for it too.
 
 ## Archiving conversations
 
@@ -442,7 +444,7 @@ Tell the user which conversations were not archived and why. Take no further act
 ## Changing your list
 
 When the user asks you in this conversation to change your list, run one of the commands below. A key is how the list
-names a Codex or OpenCode conversation (see "Conversations of other agents").
+names a Codex, OpenCode or Antigravity conversation (see "Conversations of other agents").
 
 ```bash
 python3 <this plugin>/hooks/steward-relay.py --take <session id, key or exact title>
@@ -468,7 +470,8 @@ Taking a conversation works only once you are a supervisor, that is, once the us
 for you in the Supervisor panel. Until then Agent Tower refuses it: ask the user to tick one there first.
 
 If you take a conversation that already has a lead, you become an observer. When you drop a conversation you lead,
-another supervisor that manages it becomes its lead, one open in a window first; if there is none, it has no lead.
+another supervisor that manages it becomes its lead: one that is open, if any, otherwise one that was open in the past
+10 minutes. If there is no such supervisor, it has no lead.
 
 You cannot take a supervisor. If several conversations have the same title, the script refuses the title and prints
 their session ids. Use the session id of the one the user means, and ask the user if you cannot tell which. While All
@@ -485,11 +488,12 @@ user can tick or untick conversations in the Supervisor panel.
 
 When the user asks you here to move conversations, handle the move yourself, whether they ask you to create a
 supervisor or name an existing Claude Code conversation as the target. Run `steward-relay.py --transfer` yourself.
-Only a Claude Code supervisor can run it, and Agent Tower refuses the command if a subagent ran it. For a Claude Code
+Only a Claude Code or an Antigravity supervisor can run it, and Agent Tower refuses the command if a subagent ran it. For a Claude Code
 target, the user does not need to type in the target conversation or tick anything in the Supervisor panel.
 
-Agent Tower refuses a move to a Codex or OpenCode conversation. If the target is a Codex or OpenCode supervisor, ask
-the user to untick the conversations in your Supervisor panel and tick them in the target's Supervisor panel.
+Agent Tower refuses a move to a Codex, OpenCode or Antigravity conversation. If the target is a Codex, OpenCode or
+Antigravity supervisor, ask the user to untick the conversations in your Supervisor panel and tick them in the target's
+Supervisor panel.
 
 1. Find any rows in your work plan whose titles name a conversation being moved. Collect each row's title, state and
    note.
@@ -509,7 +513,8 @@ the user to untick the conversations in your Supervisor panel and tick them in t
 
    `--open <folder>` starts the conversation only in a VS Code window whose first folder is `<folder>`. Otherwise,
    the script prints that no such window took the request. Use `steward-relay.py --windows` to see each open VS Code
-   window's name and folders. It prints no session IDs. On success, use the ID printed as `Session id: <session id>`.
+   window's name and folders; it prints no session IDs. When `--open` succeeds, it prints the new conversation's ID as
+   `Session id: <session id>`.
    Agent Tower ticks the new conversation for you in the Supervisor panel. You lead it until the move.
 
 3. Rename the new conversation. Use the name the user gave, or a short name for the work.
@@ -600,7 +605,7 @@ If the user ticked a conversation in the Supervisor panel, asked you to take it,
 
 2. If the conversation's title, messages, or folder names another supervisor's project, feature, or folder,
    and no second supervisor's summary fits (step 3 covers partial matches), check the target in the
-   "New conversations" note. If the target is a Codex or OpenCode supervisor, ask the user about the move as in
+   "New conversations" note. If the target is a Codex, OpenCode or Antigravity supervisor, ask the user about the move as in
    step 3. If the target is an existing Claude Code supervisor, move the conversation yourself with `--auto` without
    asking the user. Give the reason in the here-document:
 
@@ -625,7 +630,7 @@ If the user ticked a conversation in the Supervisor panel, asked you to take it,
    sentence: "'<title>' looks like work for '<supervisor title>'. Move it there?" Use the same question if Agent
    Tower refused the move and you still recommend it. Put the question in your work plan as a row waiting on
    the user. If the user says yes, follow "Moving conversations to another supervisor". For a Claude Code target,
-   use `--transfer` without `--auto`. For a Codex or OpenCode target, ask the user to make the move in the
+   use `--transfer` without `--auto`. For a Codex, OpenCode or Antigravity target, ask the user to make the move in the
    Supervisor panels.
 
 4. After a move, use SendMessage to send the target your work plan rows about the conversation, as "Moving
@@ -756,15 +761,17 @@ line in the list.
 
 ## Conversations of other agents
 
-Agent Tower also runs Codex and OpenCode conversations, and you can manage them too.
+Agent Tower also runs Codex, OpenCode and Antigravity conversations, and you can manage them too.
 
-A Codex conversation's key is `codex:` followed by its thread id, and an OpenCode conversation's is `opencode:` (or
-`opencode-plus:`, its earlier form) followed by its session id. In the list you get at the start of each turn, the key
-takes the place of the session id and is followed by the agent's name:
+A Codex conversation's key is `codex:` followed by its thread id, an OpenCode conversation's is `opencode:` (or
+`opencode-plus:`, its earlier form) followed by its session id, and an Antigravity conversation's is `antigravity:`
+followed by its conversation id. In the list you get at the start of each turn, the key takes the place of the session
+id and is followed by the agent's name:
 
 ```text
 - "Port the parser" (opencode:ses_9f3KxQ2mL1, OpenCode): working; doing: ...
 - "Fix the release script" (codex:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61, Codex): idle, reply not read by the user
+- "Draft the changelog" (antigravity:0f3c9b62-7d41-4e8a-9c55-2b6e1d8a4f17, Antigravity): idle, or not open in any window
 ```
 
 Wherever this skill calls for a session id with `steward-relay.py` or `steward-peek.py`, give the full key exactly as
@@ -773,16 +780,18 @@ listed. It is case sensitive.
 A plain message sent with `steward-relay.py` goes through Agent Tower and reaches the conversation as the user's own
 message in the VS Code window where it is open. The script waits up to 55 seconds, about the longest a delivery takes,
 for Agent Tower to report whether it was delivered. `--rename`, `--suggest-title`, `--close`, `--resume` and `--archive`
-take the key and work as they do for a Claude Code conversation. Use `--resume` only when no VS Code window shows the
-conversation and its agent is not running in Agent Tower's background process. If the conversation is still loading when
-the script stops waiting, it prints "Still opening" and tells you to check later with `steward-peek.py` and the key.
+take the key and work as they do for a Claude Code conversation. Agent Tower refuses to rename an Antigravity
+conversation, and the script prints `Not done: Antigravity cannot rename conversations from here`, so do not record a
+title suggestion for one either (see Renaming). Use `--resume` only when no VS Code window shows the conversation and
+its agent is not running in Agent Tower's background process. If the conversation is still loading when the script stops
+waiting, it prints "Still opening" and tells you to check later with `steward-peek.py` and the key.
 
 While the conversation waits for the user to approve a tool or answer a question, it does not accept your message.
-`steward-relay.py` prints the reason. Tell the user the prompt is waiting in that window and only they can answer it
-there. Do not try to send the message another way. If the conversation asks for a decision in its reply after the user
-answers the prompt, you can pass on the user's decision.
+`steward-relay.py` prints the reason. Tell the user the prompt is waiting in that conversation and only they can
+answer it there. Do not try to send the message another way. If the conversation asks for a decision in its reply
+after the user answers the prompt, you can pass on the user's decision.
 
-`SendMessage` does not reach a Codex or OpenCode conversation. Read it with `steward-peek.py` as you would a
+`SendMessage` does not reach a Codex, OpenCode or Antigravity conversation. Read it with `steward-peek.py` as you would a
 Claude Code conversation, giving its key:
 
 ```bash
@@ -796,10 +805,12 @@ one or the other. To read the user's latest messages there, run:
 python3 <this plugin>/hooks/steward-peek.py --said <key>
 ```
 
-An OpenCode conversation is told each turn which supervisor leads it. It puts its questions for the user in its work
-plan. Like a Claude Code conversation, it can hand its lead a message it thinks belongs elsewhere. The handoff reaches
-you while a VS Code window shows the OpenCode conversation or while its agent is still running in Agent Tower's
-background process after the tab closes.
+On each of their turns, Agent Tower tells the OpenCode and Antigravity conversations you lead that you are their
+supervisor. They put questions for the user in their work plans. Like those you lead in Claude Code, these conversations
+can hand you a message they think belongs elsewhere. The handoff reaches you while a VS Code window shows the
+conversation handing it off or while its agent is still running in Agent Tower's background process after its tab
+closes. A Codex conversation you lead cannot hand you a message this way: it says in its reply where a message seems to
+belong, and the user decides.
 
 The handoff appears as a message typed into this conversation. It starts with "Handoff from", gives the conversation key
 in parentheses, and says Agent Tower passed it on. The handoff is not a message from the user (see "What counts

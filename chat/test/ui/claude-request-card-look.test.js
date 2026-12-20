@@ -264,7 +264,7 @@ test("the place's hover says what the place means and no more, the arrow's the s
     [true, 'Codex', { text: 'Allow ls in this project', title: 'Bash(ls)' }, 'Bash(ls)'],
   ]) {
     const e = { decide: [el('button'), el('button'), el('button')] };
-    titled(e, grant, look, agent, pageHook(agent));
+    titled(e, grant, look, agent, pageHook({ AGENT: agent }));
     assert.equal(e.decide[1].title, want, `${agent}, ${look ? 'new' : 'older'} look: ${grant.text}`);
   }
 });

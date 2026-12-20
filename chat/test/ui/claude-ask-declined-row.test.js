@@ -32,7 +32,7 @@ function rule(selector) {
 test('a declined question is marked on a Claude Code page in the new look only, and says Declined', () => {
   assert.match(PAGE, /const declinedOf = hook\('askDeclined'\);\n\s*const declined = !!declinedOf && declinedOf\(NEW_LOOK, decided, item\);/);
   assert.match(PAGE, /function askDeclined\(newLook, decided, item\) \{\n\s*return newLook && decided && item\.decision !== 'answered';/);
-  assert.equal(pageHook('OpenCode')('askDeclined'), null, 'a Claude Code page\'s hook, not an OpenCode page\'s');
+  assert.equal(pageHook({ AGENT: 'OpenCode' })('askDeclined'), null, 'a Claude Code page\'s hook, not an OpenCode page\'s');
   assert.match(PAGE, /entry\.el\.classList\.toggle\('q-declined', declined\);/);
   assert.match(PAGE, /put\(entry\.askWords, declined \? 'Declined' : 'Answered'\)/);
 });

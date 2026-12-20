@@ -87,7 +87,7 @@ test('chat.js writes a file\'s untidy path whole, and escapes, on a Claude Code 
   const at = PAGE.indexOf("if (entry.summary.title !== (item.summary || '')) entry.summary.title = item.summary || '';");
   const mine = PAGE.indexOf("const fileWords = hook('fileRowWords');", at);
   assert.ok(at > 0 && mine > at && mine - at < 600, 'right after the row writes its words and folder as they are');
-  assert.equal(pageHook('OpenCode')('fileRowWords'), null, 'a Claude Code page alone');
+  assert.equal(pageHook({ AGENT: 'OpenCode' })('fileRowWords'), null, 'a Claude Code page alone');
   const from = PAGE.indexOf('  function fileRowWords(entry, item, { named, said, where, parts, search, FL }) {');
   assert.ok(from >= 0, "claude-chat.js's hook");
   const block = PAGE.slice(from, PAGE.indexOf('\n  }\n', from));

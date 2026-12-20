@@ -33,7 +33,7 @@ function hover(MP, on, agent = 'Codex', named = false, given = false) {
      const host = given ? { markBtn: btn } : { item: { id: 'i3' }, markBtn: btn };
      if (given) paintMark(host, { id: 'i3' }); else paintMark(host);
      return named ? [host.markBtn.title, attrs['aria-label']] : host.markBtn.title;`);
-  return run(MP, new Set(on ? ['i3'] : []), agent, named, given, pageHook(agent));
+  return run(MP, new Set(on ? ['i3'] : []), agent, named, given, pageHook({ AGENT: agent }));
 }
 
 /* The rows renderSide lists for `items` with the bookmarks `marked`, on a page of `agent` with the panel `MP`. */

@@ -68,7 +68,7 @@ test('its text folds 60px below the head, as in the panel, and not at the line c
   assert.match(PAGE, /const FIRED_WORDS = 60;\n\s*function firedRoom\(entry\) \{\n\s*const room = hook\('firedHeadRoom'\);\n\s*return room \? room\(entry\) : 0;/,
     'only a Claude Code page\'s scheduled prompt');
   assert.match(PAGE, /function firedHeadRoom\(entry\) \{\n\s*if \(!entry\.el\.classList\.contains\('fired'\)\) return 0;/);
-  assert.equal(pageHook('OpenCode')('firedHeadRoom'), null);
+  assert.equal(pageHook({ AGENT: 'OpenCode' })('firedHeadRoom'), null);
   assert.match(PAGE, /return entry\.meta\.getBoundingClientRect\(\)\.height \+ \(parseFloat\(cs\.marginTop\) \|\| 0\) \+ \(parseFloat\(cs\.marginBottom\) \|\| 0\);/, 'its head, with its margins');
   assert.match(PAGE, /const max = folded \? `\$\{head \? Math\.round\(head \+ FIRED_WORDS\) : foldAt \* line\}px` : '';/);
 });

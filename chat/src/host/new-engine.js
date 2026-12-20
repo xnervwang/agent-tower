@@ -10,11 +10,12 @@
  * hand to the list for that (chat/index.js offerDefault). agentTower.chat.model is the model of new conversations of
  * its own agent and picks no agent.
  *
- * At auto the settings give the first of Claude Code, Codex and OpenCode whose program is on this machine, the order the
- * New bar lists its agents in (src/session-list.js NEW_ORDER). An agent's program is there when its engine finds one
- * (program()) or one of its channels names one. The default engine's, OpenCode, when none is: Agent Tower can download it.
+ * At auto the settings give the first of Claude Code, Codex, Antigravity and OpenCode whose program is on this machine,
+ * the order the New bar lists its agents in (src/session-list.js NEW_ORDER). An agent's program is there when its engine
+ * finds one (program()) or one of its channels names one. The default engine's, OpenCode, when none is: Agent Tower can
+ * download it.
  *
- *   pick(engines)   Promise of 'claude', 'codex' or 'opencode'; `engines` as backend.engines() gives them
+ *   pick(engines)   Promise of 'claude', 'codex', 'antigravity' or 'opencode'; `engines` as backend.engines() gives them
  *   programHere(engine)
  *                   Promise of whether the program of one of those engines is there, as pick() reads it
  *   chosen({ listed, setting, auto })

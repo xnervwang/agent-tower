@@ -67,7 +67,10 @@ test('a command Codex read as reading, searching or listing files, and an MCP ca
   assert.match(PAGE, /const said = inFolder\(\(plain \? plain\.words : named \? named\.summary : item\.summary\) \|\| ''\);/,
     'the row text comes from the matching head, or from plain on a Claude Code page only (rowPlainHead needs CALLHEAD)');
   assert.match(PAGE, /function rowPlainHead\(item\) \{\n\s*if \(!CALLHEAD \|\| /);
-  assert.match(PAGE, /const callName = \(item\) => \(AGENT === 'Codex' && Object\.prototype\.hasOwnProperty\.call\(CODEX_CALL_NAMES, item\.name\) \? CODEX_CALL_NAMES\[item\.name\]\n\s*: TN \? TN\.toolName\(item\.name\) : item\.name\);/,
+  assert.match(PAGE, /function callWord\(name\) \{\n\s*return Object\.prototype\.hasOwnProperty\.call\(CODEX_CALL_NAMES, name\) \? CODEX_CALL_NAMES\[name\] : '';/,
+    'the name of a Codex call\'s kind is codex-chat.js\'s');
+  assert.match(PAGE, /\.\.\.\(AGENT === 'Codex' \? \{ callWord, marksGoal: cxYes \} : \{\}\)/, 'given where the engine is Codex');
+  assert.match(PAGE, /const callName = \(item\) => \{\n\s*const cxWord = hook\('callWord'\);\n\s*return \(cxWord && cxWord\(item\.name\)\) \|\| \(TN \? TN\.toolName\(item\.name\) : item\.name\);/,
     'a Codex call named by nothing else takes the name of its kind of call, or its tool\'s; a Claude Code page alone (TN) names a tool\'s older name by its present one');
   assert.match(PAGE, /const TN = AGENT === 'Claude Code' && window\.ClaudeToolNames \? window\.ClaudeToolNames : null;/);
   assert.match(PAGE, /if \(!shut && P\.isShell\(item\.name\) && !named && !entry\.shownOnce/, 'a read is a line, not an open command card');
