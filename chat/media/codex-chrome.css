@@ -1181,6 +1181,19 @@ body[data-look="codex"][data-off~="conversationNavigation"] {
 body[data-look="codex"] #rail {
   right: var(--sb, 0px);
 }
+/* Standing off the page's edge, beside the scrollbar's column, the buttons are closed on that side too: the widget
+   border on all four sides and the corners on both sides rounded, rather than chat.css's strip that is flat where it
+   meets the edge, which here would end in the open and read as cut off. */
+body[data-look="codex"] .rail-btn {
+  border-right: 1px solid var(--vscode-widget-border, rgba(255, 255, 255, 0.14));
+  border-radius: 3px;
+}
+body.vscode-light[data-look="codex"] .rail-btn {
+  border-color: var(--vscode-widget-border, rgba(0, 0, 0, 0.14));
+}
+body[data-look="codex"] #navBtn {
+  border-radius: 4px;
+}
 /* Over an open request, as the rail beside Codex's page stays over its message box with the approval in the box's
    place: the rail's top as chat.css #rail places it, but ending 4px over the bottom bar's top rather than 4px short of
    the foot of its fading strip, and no lower than ends 4px over the topmost open request (--rail-ask-top,

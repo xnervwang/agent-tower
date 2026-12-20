@@ -32,14 +32,15 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
 
   /* The programs the launcher runs, without node, crontab, setsid or uname; `uname` says Darwin, launchctl and dscl
      write down how they were called. */
-  const toolsOf = (name, { ps = 'real', setsid = false, dsclHome = '' } = {}) => {
+  const toolsOf = (name, { ps = 'real', setsid = false, dsclHome = '', nodename = '' } = {}) => {
     const bin = tmp(name);
     for (const t of ['sed', 'cut', 'getconf', 'cat', 'wc', 'mv', 'date', 'tail', 'mkdir', 'grep', 'head', 'rm', 'nohup', 'id', 'sleep', 'readlink', 'touch', 'pwd', ...(setsid ? ['setsid'] : [])]) {
       const at = which(t);
       if (at) fs.symlinkSync(at, path.join(bin, t));
     }
     const calls = path.join(bin, 'calls');
-    fs.writeFileSync(path.join(bin, 'uname'), `#!/bin/sh\ncase $1 in -s) echo Darwin ;; *) exec ${realUname} "$@" ;; esac\n`, { mode: 0o755 });
+    /* With `nodename`, uname -n gives that name, as a Mac's does once a network's DHCP has named it. */
+    fs.writeFileSync(path.join(bin, 'uname'), `#!/bin/sh\ncase $1 in -s) echo Darwin ;;${nodename ? ` -n) echo ${nodename} ;;` : ''} *) exec ${realUname} "$@" ;; esac\n`, { mode: 0o755 });
     fs.writeFileSync(path.join(bin, 'launchctl'), `#!/bin/sh\necho "launchctl $*" >> ${JSON.stringify(calls)}\n`, { mode: 0o755 });
     fs.writeFileSync(path.join(bin, 'crontab'), `#!/bin/sh\necho "crontab $*" >> ${JSON.stringify(calls)}\nexit 1\n`, { mode: 0o755 });
     fs.writeFileSync(path.join(bin, 'dscl'), `#!/bin/sh\necho "dscl $*" >> ${JSON.stringify(calls)}\n${dsclHome ? `echo "NFSHomeDirectory: ${dsclHome}"` : 'exit 56'}\n`, { mode: 0o755 });
@@ -90,7 +91,8 @@ mv ${JSON.stringify(`${rec}.part`)} ${JSON.stringify(rec)}
     return { top, home, base, d, main, rec, node, id, plist, launcher: L.pathOf(d), logFile: L.logOf(d) };
   };
   const run = (w, tools, { env = {}, via = 'launchd' } = {}) => cp.spawnSync('/bin/sh', [w.launcher, via, w.id], { env: { PATH: tools.bin, HOME: w.home, ...env }, encoding: 'utf8', cwd: w.top });
-  const words = (w) => { try { return fs.readFileSync(w.logFile, 'utf8').split('\n').filter(Boolean).map((l) => l.split('\t').slice(1)); } catch (_) { return []; } };
+  const wordsIn = (file) => { try { return fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => l.split('\t').slice(1)); } catch (_) { return []; } };
+  const words = (w) => wordsIn(w.logFile);
   const recorded = async (w, ms = 5000) => {
     for (let t = 0; t < ms; t += 50) {
       if (fs.existsSync(w.rec)) return fs.readFileSync(w.rec, 'utf8').split('\n').filter(Boolean);
@@ -167,15 +169,18 @@ mv ${JSON.stringify(`${rec}.part`)} ${JSON.stringify(rec)}
       const w = world(name, { extension: false });
       fs.writeFileSync(L.dirsFileOf(w.d), '/nowhere/extensions\n');
       fs.writeFileSync(L.nodeFileOf(w.d), 'command=/nowhere/node\n');
+      fs.writeFileSync(LD.loadedFileOf(w.d), `# agent-tower launchd loaded format=1\n${LD.labelOf(w.id)} platform-uuid:00\n`);
       const tools = toolsOf(`${name}-tools`, { dsclHome: dsclHome === null ? w.home : dsclHome });
       const r = run(w, tools, { env });
-      return { w, r, tools, plist: fs.existsSync(w.plist), launcher: fs.existsSync(w.launcher), dirs: fs.existsSync(L.dirsFileOf(w.d)), noted: fs.existsSync(L.nodeFileOf(w.d)), words: words(w) };
+      return { w, r, tools, plist: fs.existsSync(w.plist), launcher: fs.existsSync(w.launcher), dirs: fs.existsSync(L.dirsFileOf(w.d)), noted: fs.existsSync(L.nodeFileOf(w.d)), words: words(w),
+        seen: fs.existsSync(LD.loadedFileOf(w.d)) };
     };
     const uid = String(process.getuid());
     const g = removal('mac-uninstalled', { env: { [C.TEST_MACHINE]: '1' } });
-    eq([g.r.status, g.plist, g.launcher, g.dirs, g.noted, g.words, g.tools.calls().filter((c) => !c.startsWith('dscl'))],
-      [0, false, false, false, false, [['removed', 'no editor keeps a copy of Agent Tower']], [`launchctl bootout gui/${uid}/${LD.labelOf(g.w.id)}`]],
-      'no copy of Agent Tower left: the launcher deletes its LaunchAgent\'s file, itself, its list and the noted Node, logs it, then unloads the agent with bootout, the last thing it does; the crontab is not touched');
+    eq([g.r.status, g.plist, g.launcher, g.dirs, g.noted, g.seen, g.words, g.tools.calls().filter((c) => !c.startsWith('dscl'))],
+      [0, false, false, false, false, false, [['removed', 'no editor keeps a copy of Agent Tower']], [`launchctl bootout gui/${uid}/${LD.labelOf(g.w.id)}`]],
+      'no copy of Agent Tower left: the launcher deletes its LaunchAgent\'s file, itself, its list, the note that the agent was loaded and the noted Node, logs it, '
+        + 'then unloads the agent with bootout, the last thing it does; the crontab is not touched');
     const own = removal('mac-uninstalled-own-home');
     eq([own.plist, own.launcher, own.words.map((x) => x[0]), own.tools.calls()],
       [false, false, ['removed'], [`dscl . -read /Users/${require('os').userInfo().username} NFSHomeDirectory`, `launchctl bootout gui/${uid}/${LD.labelOf(own.w.id)}`]],
@@ -190,6 +195,91 @@ mv ${JSON.stringify(`${rec}.part`)} ${JSON.stringify(rec)}
     eq([runner.plist, runner.tools.calls()], [true, []], 'nor in a process a test runner started, flag or not');
     const table = removal('mac-uninstalled-table', { env: { [A.TABLE_FILE]: path.join(tmp('mac-table'), 'crontab.txt') } });
     eq([table.plist, table.launcher, table.tools.calls()], [true, false, []], 'with the stand-in table of autostart.js set, that is the entry it removes, and launchctl is not run');
+  }
+
+  {
+    /* The machine's name changed since the entry was made (a Mac's uname -n follows the network it is on): the launcher
+       looks under run/<the new name>/, which no window has used, and the entry noted the old one (bin/run-folder). */
+    const NEW = 'renamed-air';
+    const w = world('mac-renamed-uninstalled', { extension: false });
+    L.install(w.d, { node: { command: '/nowhere/node', env: {} } });
+    const tools = toolsOf('mac-renamed-uninstalled-tools', { nodename: `${NEW}.lan`, dsclHome: w.home });
+    run(w, tools, { env: { [C.TEST_MACHINE]: '1' } });
+    eq([fs.existsSync(w.plist), fs.existsSync(w.launcher), wordsIn(path.join(w.base, 'run', NEW, 'launcher.log')), tools.calls().filter((c) => c.startsWith('launchctl')),
+      fs.existsSync(L.nodeFileOf(w.d)), fs.existsSync(L.runFileOf(w.d)), fs.existsSync(path.join(w.d.run, 'build.json'))],
+    [false, false, [['removed', 'no editor keeps a copy of Agent Tower']], [`launchctl bootout gui/${process.getuid()}/${LD.labelOf(w.id)}`], false, false, true],
+    'with the machine renamed and no copy of Agent Tower left, the launcher still removes its LaunchAgent and itself, logs it under the new name, '
+      + 'and removes the Node noted under the old name and the note, leaving the rest of the old folder');
+
+    const s = world('mac-renamed-start');
+    const helper = path.join(s.top, 'Visual Studio Code.app', 'Contents', 'MacOS', 'Code Helper (Plugin)');
+    recorder(helper, s.rec);
+    L.install(s.d, { node: { command: helper, env: { ELECTRON_RUN_AS_NODE: '1' } } });
+    const st = toolsOf('mac-renamed-start-tools', { nodename: `${NEW}.lan` });
+    run(s, st);
+    const rec = await recorded(s);
+    const log = wordsIn(path.join(s.base, 'run', NEW, 'launcher.log'));
+    eq([fs.existsSync(s.plist), fs.existsSync(s.launcher), rec && rec.slice(0, 3), rec && rec.slice(-2), log.map((x) => x[0]), !!log[0] && log[0][1].startsWith('pid='),
+      !!log[0] && log[0][1].includes(' via=launchd '), st.calls().filter((c) => c.startsWith('launchctl'))],
+    [true, true, [`arg=${s.main}`, 'arg=--home', `arg=${s.base}`], ['electron=1', `node=${helper}`], ['started'], true, true, []],
+    'renamed, with the build and VS Code\'s program noted under the old name: the launcher keeps its LaunchAgent, starts the host with them all the same, and logs started under the new name');
+
+    const n = world('mac-nothing-left');
+    fs.unlinkSync(path.join(n.d.run, 'build.json'));
+    const nt = toolsOf('mac-nothing-left-tools', { dsclHome: n.home });
+    run(n, nt, { env: { [C.TEST_MACHINE]: '1' } });
+    run(n, nt, { env: { [C.TEST_MACHINE]: '1' } });
+    if (fs.existsSync('/usr/local/bin/node')) note('the launcher with neither a copy nor a Node is checked where /usr/local/bin has no node');
+    else {
+      eq([fs.existsSync(n.plist), fs.existsSync(n.launcher), words(n), nt.calls().filter((c) => !c.startsWith('dscl'))],
+        [true, true, [['nothing-to-start', `neither the host's copy nor a Node is left in ${n.d.run}`]], []],
+        'neither the host\'s copy nor a Node is found while an editor keeps Agent Tower: the LaunchAgent stays, nothing is unloaded, and the problem is logged once for the window to tell');
+    }
+  }
+
+  {
+    /* bin/run-folder: the name of run/<host> the entry was made from (noteRun). */
+    const d = dirsOf.dirs(path.join(tmp('note-run'), '.agent-tower'));
+    fs.mkdirSync(d.run, { recursive: true });
+    L.install(d);
+    const before = fs.existsSync(L.runFileOf(d));
+    fs.writeFileSync(path.join(d.run, 'build.json'), '{}\n');
+    const first = L.install(d);
+    const text = fs.readFileSync(L.runFileOf(d), 'utf8');
+    const mode = fs.statSync(L.runFileOf(d)).mode & 0o077;
+    const again = L.install(d);
+    const renamed = dirsOf.dirs(d.base, process.platform, 'renamed-air');
+    fs.mkdirSync(renamed.run, { recursive: true });
+    const there = L.install(renamed);
+    eq([before, first.changed, text, mode, again.changed, there.changed, L.notedRun(renamed)],
+      [false, true, `# agent-tower run folder format=1\nname=${path.basename(d.run)}\n`, 0, false, false, path.basename(d.run)],
+      'install() notes the name of run/<host> once a build.json is in it, readable by its owner only, once; from a folder of another name with no build.json, as a host the launcher started there, it keeps the name noted');
+    fs.writeFileSync(path.join(renamed.run, 'build.json'), '{}\n');
+    L.install(renamed);
+    eq(L.notedRun(d), 'renamed-air', 'once a window has claimed a build under the new name, that name is noted');
+    fs.writeFileSync(L.runFileOf(d), '# agent-tower run folder format=1\nname=../elsewhere\n');
+    eq(L.notedRun(d), '', 'a name that is not one dirs.js makes is not read');
+    const win = dirsOf.dirs(path.join(tmp('note-run-win'), '.agent-tower'), 'win32');
+    fs.mkdirSync(win.run, { recursive: true });
+    fs.writeFileSync(path.join(win.run, 'build.json'), '{}\n');
+    L.install(win, { platform: 'win32' });
+    eq(fs.existsSync(L.runFileOf(win)), false, 'on Windows nothing is noted: start-host.json names run/<host> itself');
+  }
+
+  {
+    /* reconcile() removing the entry after the machine was renamed, as the uninstall hook or the last task gone does. */
+    const d = dirsOf.dirs(path.join(tmp('reconcile-renamed'), 'home', '.agent-tower'));
+    fs.mkdirSync(d.run, { recursive: true });
+    fs.writeFileSync(path.join(d.run, 'build.json'), '{}\n');
+    const b = A.fake({ d });
+    const on = await A.reconcile({ wanted: true, backend: b, d, node: { command: '/usr/local/bin/node', env: {} } });
+    const renamed = dirsOf.dirs(d.base, process.platform, 'renamed-air');
+    fs.mkdirSync(renamed.run, { recursive: true });
+    fs.writeFileSync(L.nodeFileOf(renamed), L.nodeText({ command: '/opt/homebrew/bin/node', env: {} }));
+    const off = await A.reconcile({ wanted: false, backend: A.fake({ d: renamed, text: b.table.text }), d: renamed });
+    eq([on.state, off, fs.existsSync(L.nodeFileOf(d)), fs.existsSync(L.nodeFileOf(renamed)), fs.existsSync(L.runFileOf(d)), fs.existsSync(path.join(d.run, 'build.json')), fs.existsSync(path.dirname(L.pathOf(d)))],
+      ['installed', { state: 'absent', reason: null, changed: true }, false, false, false, true, false],
+      'not wanted, under a new name: the Node noted under the name noted goes with the one under the new name, then bin/run-folder and bin/; the rest of the old folder stays');
   }
 
   {

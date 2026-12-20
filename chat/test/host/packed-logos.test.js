@@ -205,19 +205,18 @@ test("the editor title bar's Codex buttons draw Codex's packed logo in a single 
   }
 });
 
-/* The figure of images/icon.svg, the Marketplace icon, drawn again on the 16-pixel grid: the top panel with its lower
-   corners cut, the two lower panels with their inner upper corners cut, a line from each corner of the top panel's
-   foot to the lower panel below it, and the bridge between the lower panels. Every line is one pixel wide on a pixel's
-   centre and every slant is at 45 degrees, so that drawn without smoothing each line covers whole pixels. */
-const OPEN_DRAWING = '<path d="M4.5 1.5H11.5V5.5L9.5 7.5H6.5L4.5 5.5Z M1.5 9.5H4.5L6.5 11.5V14.5H1.5Z M14.5 9.5H11.5L9.5 11.5V14.5H14.5Z M6.5 7.5L4.5 9.5 M9.5 7.5L11.5 9.5 M6.5 12.5H9.5"/>';
+/* The figure of images/icon.svg, the Marketplace icon: the outline under its mask, as the session list's icon in the
+   activity bar (images/sessions.svg) draws it, with the same path, stroke width, joins and ends, only scaled. */
+const FIGURE = /<mask\b[^>]*>[\s\S]*?<path d="([^"]+)"/.exec(read(REPO, 'images', 'icon.svg'))[1];
 
-test('Agent Tower: Open draws the figure of Agent Tower\'s Marketplace icon in a single colour for each theme, not the views\' icon', () => {
+test('Agent Tower: Open draws the figure of Agent Tower\'s Marketplace icon only scaled, in a single colour for each theme, not the views\' icon', () => {
   const pkg = JSON.parse(read(REPO, 'package.json'));
   const cmd = pkg.contributes.commands.find((c) => c.command === 'agentTower.chat.openLastConversation');
   assert.deepEqual(cmd.icon, { light: 'chat/images/open-light.svg', dark: 'chat/images/open-dark.svg' });
+  const views = read(REPO, 'images', 'sessions.svg');
+  assert.ok(views.includes(`<path d="${FIGURE}"/>`), 'images/sessions.svg draws the figure');
   for (const [theme, colour] of [['light', '#424242'], ['dark', '#c5c5c5']]) {
-    assert.equal(read(IMAGES, `open-${theme}.svg`),
-      `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="${colour}" stroke-width="1" shape-rendering="crispEdges">${OPEN_DRAWING}</svg>\n`, theme);
+    assert.equal(read(IMAGES, `open-${theme}.svg`), views.replace('width="24" height="24"', 'width="16" height="16"').replace('stroke="#C5C5C5"', `stroke="${colour}"`), theme);
   }
   assert.ok(!pkg.contributes.viewsContainers.activitybar.some((c) => c.icon === cmd.icon.light || c.icon === cmd.icon.dark), 'no view uses the button\'s files');
 });

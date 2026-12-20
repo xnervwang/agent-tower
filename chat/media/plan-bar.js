@@ -10,8 +10,10 @@
  *
  * Each state of BUBBLES (doing, waiting, discussing, todo) that has open rows gets a bubble counting them, except rows
  * waiting for the user's answer: they are counted in a solid "N to decide" part, so the numbers add up to the open rows
- * that are not parked. Narrower than COMPACT_BELOW (400 CSS pixels), the bar leaves out the word Plan at its start and
- * the arrow at its end, and "to decide" shows only its number.
+ * that are not parked. The waiting rows handed to another conversation (`waitingOn: session`, `handoff` in the summary)
+ * are counted in a bubble of their own, `handoff`, before the clock of the other waiting rows and in its grey. Narrower
+ * than COMPACT_BELOW (400 CSS pixels), the bar leaves out the word Plan at its start and the arrow at its end, and "to
+ * decide" shows only its number.
  *
  * At the right end, before the arrow, the supervisor label names the conversation's lead supervisor or says it has
  * none. In a supervisor's own conversation it says how many conversations it leads and how many it observes instead.
@@ -35,7 +37,7 @@
  */
 var agentTowerPlanBar = (function () {
   'use strict';
-  /* In CSS pixels of the bar's measured width; four bubbles and "to decide" still fit below it. */
+  /* In CSS pixels of the bar's measured width; five bubbles and "to decide" still fit below it. */
   var COMPACT_BELOW = 400;
   var HYSTERESIS = 24;
   /* The bar's padding at its left, in CSS pixels. The list icon's part covers it, so that the part starts at the
@@ -48,8 +50,9 @@ var agentTowerPlanBar = (function () {
   var MARK = 'data-agent-tower-plan-bar';
 
   /* The states that get a bubble, in their order on the bar, from work under way to work not started. Parked and done
-     rows have none. WORD names a state in the hover and the spoken label. */
-  var BUBBLES = ['doing', 'waiting', 'discussing', 'todo'];
+     rows have none. `handoff` is no state but the waiting rows handed to another conversation, whose words are in SAY.
+     WORD names a state in the hover and the spoken label. */
+  var BUBBLES = ['doing', 'handoff', 'waiting', 'discussing', 'todo'];
   var WORD = { doing: 'doing', waiting: 'waiting', discussing: 'discussing', todo: 'to do', parked: 'parked', done: 'done' };
 
   /* The colours of the work plan view's state icons (LOOK in src/workplan-view.js), as the page's theme variables:
@@ -67,6 +70,9 @@ var agentTowerPlanBar = (function () {
   var TINT = { dark: 22, light: 45 };
   /* Tinted at half the others' strength, so the grey of waiting draws the eye less than the colours beside it. */
   var QUIET = { waiting: true };
+  /* A bubble that is not a state is drawn in the colours of this state: the handed-off rows in waiting's grey. */
+  var LIKE = { handoff: 'waiting' };
+  var hue = function (state) { return LIKE[state] || state; };
   /* In a light theme, the percentage of black mixed into the icon of these states, in the bubbles and the hover list:
      without it the doing and discussing icons read at under 3:1 against their bubble's tint, and the discussing one at
      under 3:1 even on white. The question mark of a row waiting for the user's answer has the discussing colour, so it
@@ -107,6 +113,9 @@ var agentTowerPlanBar = (function () {
       + '<rect x="5.5" y="7.25" width="9.5" height="1.5" rx=".75"/><rect x="5.5" y="11.5" width="9.5" height="1.5" rx=".75"/></g>'),
     doing: svg('<path fill="currentColor" d="M4 2.5v11l9.5-5.5z"/>'),
     waiting: svg('<g fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6.25"/><path d="M8 4.5V8l2.5 1.5"/></g>'),
+    /* An arrow out of an open box: handed to another conversation. */
+    handoff: svg('<g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">'
+      + '<path d="M8.5 3H3.5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h5"/><path d="M6.5 8h7.5M11.5 5.5L14 8l-2.5 2.5"/></g>'),
     discussing: svg('<path fill="none" stroke="currentColor" stroke-width="1.4" d="M2 3h8.5a1 1 0 0 1 1 1v4.5a1 1 0 0 1-1 1H6L3.5 12V9.5H2'
       + 'a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM13.5 6H14a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-1V14l-2-2H8"/>'),
     todo: svg('<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/>'),
@@ -120,10 +129,12 @@ var agentTowerPlanBar = (function () {
   };
 
   /* `leads`, `observes` and their shorter forms make a supervisor's own label; `mine` heads its hover list and `more`
-     ends a list cut at MAX_LIST. */
+     ends a list cut at MAX_LIST. `handoff` heads the hover list of the handed-off rows and names them in the spoken
+     label. */
   var SAY = {
     en: {
       decide: function (n) { return n + ' to decide'; },
+      handoff: function (n) { return plural(n, 'row', 'rows') + ' handed to ' + (n === 1 ? 'another conversation' : 'other conversations'); },
       lead: function (t) { return 'Supervisor: ' + t; },
       none: 'No lead supervisor',
       manages: function (n) { return 'Manages ' + plural(n, 'conversation', 'conversations'); },
@@ -142,6 +153,7 @@ var agentTowerPlanBar = (function () {
     },
     zh: {
       decide: function (n) { return n + ' \u5f85\u4f60\u5b9a'; },
+      handoff: function (n) { return '\u4ea4\u7ed9\u522b\u7684\u5bf9\u8bdd ' + n + ' \u884c'; },
       lead: function (t) { return '\u4e3b\u7ba1\uff1a' + t; },
       none: '\u65e0\u4eba\u76d1\u7763',
       manages: function (n) { return '\u7ba1\u7740 ' + n + ' \u4e2a\u5bf9\u8bdd'; },
@@ -161,6 +173,7 @@ var agentTowerPlanBar = (function () {
     },
     'zh-tw': {
       decide: function (n) { return n + ' \u5f85\u4f60\u5b9a'; },
+      handoff: function (n) { return '\u4ea4\u7d66\u5225\u7684\u5c0d\u8a71 ' + n + ' \u884c'; },
       lead: function (t) { return '\u4e3b\u7ba1\uff1a' + t; },
       none: '\u7121\u4eba\u76e3\u7763',
       manages: function (n) { return '\u7ba1\u8457 ' + n + ' \u500b\u5c0d\u8a71'; },
@@ -326,16 +339,25 @@ var agentTowerPlanBar = (function () {
   /*
    * What the bar draws for `summary` at `width`, or null for no bar:
    *   { compact, bubbles: [{ state, n }], done, questions, supervisor, label, lists }
-   * `lists` holds the hover list of each part, under the bubble's state, 'ask' for "to decide", 'sup' for the
+   * `lists` holds the hover list of each part, under the bubble's state ('handoff' for the rows handed to another
+   * conversation), 'ask' for "to decide", 'sup' for the
    * supervisor label and '' for the list icon and Plan, each { now, head, rows: [{ state, text, depth, wait, link }], more };
    * `wait` and `link` are on a row that names what it waits for (waitOf).
    * `wasCompact` is the form drawn last, for the hysteresis. A summary without `asking` (from a core older than the
-   * bubbles) counts its asking rows in their states' bubbles too.
+   * bubbles) counts its asking rows in their states' bubbles too, and one without `handoff` its handed-off rows under
+   * the clock.
    */
   function model(summary, width, wasCompact, lang) {
     var s = summary;
     if (!s || typeof s !== 'object' || !(s.total > 0 || s.allDone)) return null;
-    var counts = s.counts || {}, asking = s.asking || {};
+    var counts = s.counts || {}, asking = s.asking || {}, handoff = Math.max(0, +s.handoff || 0);
+    var w = SAY[langOf(lang)];
+    /* A bubble's count: the handed-off rows come out of the waiting ones. */
+    var countOf = function (state) {
+      if (state === 'handoff') return handoff;
+      return Math.max(0, (+counts[state] || 0) - (+asking[state] || 0) - (state === 'waiting' ? handoff : 0));
+    };
+    var sayOf = function (state, n) { return state === 'handoff' ? w.handoff(n) : n + ' ' + WORD[state]; };
     var compact = width > 0 && width < (wasCompact ? COMPACT_BELOW + HYSTERESIS : COMPACT_BELOW);
     var q = +s.questions || 0;
     var open = Array.isArray(s.open) ? s.open : [];
@@ -345,14 +367,15 @@ var agentTowerPlanBar = (function () {
       if (r && r.title) {
         var aim = waitOf(r.awaits, lang);
         rows.push({ state: r.state, text: (r.number ? r.number + ' ' : '') + r.title, depth: Math.max(1, +r.depth || 1), asks: !!r.asks,
-          wait: aim ? aim.wait : '', link: aim ? aim.link : null });
+          off: !r.asks && r.state === 'waiting' && r.waitingOn === 'session', wait: aim ? aim.wait : '', link: aim ? aim.link : null });
       }
     }
-    /* A row waiting for the user's answer is listed with the question mark, as the work plan view draws it. */
+    /* A row waiting for the user's answer is listed with the question mark, as the work plan view draws it, and one
+       handed to another conversation with its bubble's icon. */
     var take = function (list) {
       var out = [];
       for (var k = 0; k < list.length && out.length < MAX_LIST; k++) {
-        var it = { state: list[k].asks ? 'question' : list[k].state, text: list[k].text, depth: list[k].depth };
+        var it = { state: list[k].asks ? 'question' : list[k].off ? 'handoff' : list[k].state, text: list[k].text, depth: list[k].depth };
         if (list[k].wait) { it.wait = list[k].wait; it.link = list[k].link; }
         out.push(it);
       }
@@ -368,16 +391,17 @@ var agentTowerPlanBar = (function () {
     var bubbles = [], said = [];
     for (var i = 0; i < BUBBLES.length; i++) {
       var state = BUBBLES[i];
-      var n = Math.max(0, (+counts[state] || 0) - (+asking[state] || 0));
+      var n = countOf(state);
       if (!n) continue;
       bubbles.push({ state: state, n: n });
-      said.push(n + ' ' + WORD[state]);
+      said.push(sayOf(state, n));
       var mine = [];
       for (var m = 0; m < rows.length; m++) {
-        if (rows[m].state === state && !rows[m].asks) mine.push({ state: state, text: rows[m].text, depth: 1, wait: rows[m].wait, link: rows[m].link });
+        var ours = state === 'handoff' ? rows[m].off : rows[m].state === state && !rows[m].asks && !rows[m].off;
+        if (ours) mine.push({ state: state, text: rows[m].text, depth: 1, wait: rows[m].wait, link: rows[m].link });
       }
       var shown = take(mine);
-      lists[state] = { now: '', head: n + ' ' + WORD[state], rows: shown, more: Math.max(0, n - shown.length) };
+      lists[state] = { now: '', head: sayOf(state, n), rows: shown, more: Math.max(0, n - shown.length) };
     }
     if (q) {
       var asks = Array.isArray(s.asks) ? s.asks : [], qs = [];
@@ -397,7 +421,7 @@ var agentTowerPlanBar = (function () {
       compact: compact,
       bubbles: bubbles,
       done: !!s.allDone,
-      questions: q ? (compact ? String(q) : SAY[langOf(lang)].decide(q)) : '',
+      questions: q ? (compact ? String(q) : w.decide(q)) : '',
       supervisor: sup ? { text: sup.text, short: sup.short, tiny: sup.tiny || '', dim: sup.dim, target: sup.target, self: sup.self } : null,
       label: label,
       lists: lists
@@ -430,7 +454,7 @@ var agentTowerPlanBar = (function () {
   };
   /* The colour of a state's icon in a bubble or the hover list ('question' for a row waiting for the user's answer). */
   var ink = function (state) {
-    var deep = state === 'question' ? 'discussing' : state, c = state === 'question' ? ASK : COLOR[state];
+    var deep = state === 'question' ? 'discussing' : hue(state), c = state === 'question' ? ASK : COLOR[hue(state)];
     return DEEP[deep] ? 'color-mix(in srgb, ' + c + ', black var(--apb-deep-' + deep + ', 0%))' : c;
   };
 
@@ -573,7 +597,8 @@ var agentTowerPlanBar = (function () {
         var b = part(doc, 'span', 'apb-b');
         b.setAttribute('data-state', m.bubbles[i].state);
         b.setAttribute('data-key', m.bubbles[i].state);
-        b.style.background = 'color-mix(in srgb, ' + COLOR[m.bubbles[i].state] + (QUIET[m.bubbles[i].state] ? ' var(--apb-quiet)' : ' var(--apb-tint)') + ', transparent)';
+        var tone = hue(m.bubbles[i].state);
+        b.style.background = 'color-mix(in srgb, ' + COLOR[tone] + (QUIET[tone] ? ' var(--apb-quiet)' : ' var(--apb-tint)') + ', transparent)';
         b.appendChild(icon(doc, m.bubbles[i].state, ink(m.bubbles[i].state)));
         b.appendChild(part(doc, 'span', '', String(m.bubbles[i].n)));
         el.appendChild(b);
@@ -741,7 +766,7 @@ var agentTowerPlanBar = (function () {
     return bar;
   }
 
-  return { COMPACT_BELOW: COMPACT_BELOW, HYSTERESIS: HYSTERESIS, MAX_LIST: MAX_LIST, BUBBLES: BUBBLES, WORD: WORD, COLOR: COLOR, TINT: TINT, QUIET: QUIET,
+  return { COMPACT_BELOW: COMPACT_BELOW, HYSTERESIS: HYSTERESIS, MAX_LIST: MAX_LIST, BUBBLES: BUBBLES, WORD: WORD, COLOR: COLOR, TINT: TINT, QUIET: QUIET, LIKE: LIKE, ICON: ICON,
     DEEP: DEEP, ASK: ASK, ASK_TEXT: ASK_TEXT, SUP_FILL: SUP_FILL, LEAD_COLOR: LEAD_COLOR, LEAD_MIX: LEAD_MIX, leadKind: leadKind, READABLE: READABLE, HOVER_MS: HOVER_MS, LINGER_MS: LINGER_MS, MARK: MARK, SAY: SAY,
     langOf: langOf, waitOf: waitOf, model: model, create: create };
 })();

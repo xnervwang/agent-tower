@@ -17,7 +17,7 @@
  * question in its plan for the user, OpenCode's stopped. In a light and a dark theme, the row then shows a green dot, a
  * red dot and none: every agent's tabs carry the same dots. In the first window Claude Code's tab also goes through each of its states in both themes: stopped and
  * read, working, only its background work running, waiting on a question in its plan, and stopped with its reply
- * marked unread, which puts an envelope after its title and keeps the stopped icon.
+ * marked unread, which puts a bell after its title and keeps the stopped icon.
  * The fake backend's conversations are all OpenCode's, so Claude Code's and Codex's tabs are drawn as theirs
  * (api.test.drawTabAs); which
  * agent a conversation is, the chat's checks cover (chat/test/host/codex-tab-dot.test.js).
@@ -51,7 +51,7 @@ const SLOWLY = `Slowly: ${Array.from({ length: 70 }, (_, i) => `word${i + 1}`).j
 /* A turn that leaves a command running in the background for long enough to take two pictures, then ends it with a turn
    of its own (chat/test/vscode/fake-backend.js). */
 const BACKGROUND = 'Use the shell tool to start the command "sleep 45" in the background for 45 seconds, and once it has ended reply on your own with only the word tabsback.';
-/* The envelope after a title with an unread reply, by theme (src/envelope.js). */
+/* The bell after a title with an unread reply, by theme (src/envelope.js). */
 const ENVELOPES = { dark: COLOUR, light: TEXT };
 /* Claude Code's tab icon in each state, with the same marks every agent's tab has. */
 const MARKS = {
@@ -69,10 +69,10 @@ const FIGURE = (agent) => `a rounded square filled ${{ claude: 'orange', codex: 
 const HUE = { claude: 'orange', codex: 'green', opencode: 'blue' };
 
 /* In the window: the icon file at `url` drawn 96px square (four pixels to each of its 24 units) and read at the points
-   that tell what it shows, each [r, g, b, a]: a point inside the square off the letter, the left of the letter, where
-   C and O have a stroke and X has none, and the letter's middle, where X's strokes cross and C and O are hollow, all
-   off the dot; the square's right side, under no dot; the middle of the dot; and a point on its black ring, which the
-   square covers when there is no dot. */
+   that tell what it shows, each [r, g, b, a]: a point inside the square left of the large letter, the middle of the
+   letter's left stroke, where C and O have one and X has none, and the letter's middle, where X's strokes cross and C
+   and O are hollow, all off the dot; the square's right side, under no dot; the middle of the dot, off the letter's
+   tips; and a point on its black ring, at the icon's right edge, which the square covers when there is no dot. */
 async function readIcon(url) {
   const load = (src) => new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = () => reject(new Error(`cannot load ${src.slice(0, 80)}`)); i.src = src; });
   const S = 4, cv = document.createElement('canvas');
@@ -85,7 +85,7 @@ async function readIcon(url) {
     data = paint(await load(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`));
   }
   const at = (u, v) => { const i = (Math.floor(v * S) * cv.width + Math.floor(u * S)) * 4; return [data[i], data[i + 1], data[i + 2], data[i + 3]]; };
-  return { inside: at(5, 12.5), side: at(8.4, 12.5), middle: at(12, 12.5), right: at(21.5, 12), dot: at(18.5, 5.5), rim: at(22.4, 5.5) };
+  return { inside: at(2.5, 12.5), side: at(6.5, 12.5), middle: at(12, 12.5), right: at(21.5, 12), dot: at(18.4, 5.6), rim: at(23.4, 5.6) };
 }
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -291,13 +291,13 @@ async function run(t) {
       check(!!ended, `${name}: Claude Code's turn ends`, await snapshot(ids.claude));
       if (states && ended) {
         /* Brings Claude Code's tab, the first of the row, to the front, so that the replies of its next turns are read
-           as they come and its title has no envelope until the reply is marked unread. */
+           as they come and its title has no bell until the reply is marked unread. */
         await call('await vscode.commands.executeCommand("workbench.action.openEditorAtIndex1"); return true;');
         const inFront = await until(async () => (((await tabs()) || []).find((x) => x.id === ids.claude && x.active) || null), 10000, 200);
         check(!!inFront, `${name}: Claude Code's tab, the first of the row, comes to the front`, await tabs());
         const labelOf = async () => (((await tabs()) || []).find((x) => x.id === ids.claude) || {}).label || '';
         /* Checks Claude Code's tab in `state` and theme `which`: its icon must be the file Agent Tower draws for that
-           state, with an envelope after its title when `unread`; then `pic` takes the row. */
+           state, with a bell after its title when `unread`; then `pic` takes the row. */
         const claudeIs = async (state, which, pic, { unread = false, why } = {}) => {
           await theme(which);
           const want = iconName('claude', state, which);
@@ -307,14 +307,14 @@ async function run(t) {
             const l = await labelOf();
             return v === want && (!unread || l.endsWith(env)) ? { icon: v, label: l } : null;
           }, 20000, 200);
-          check(!!got, `${name}, ${which} theme: ${why}, Claude Code's tab has the ${state} icon (${want})${unread ? ` and an envelope after its title (${JSON.stringify(env)})` : ''}`,
+          check(!!got, `${name}, ${which} theme: ${why}, Claude Code's tab has the ${state} icon (${want})${unread ? ` and a bell after its title (${JSON.stringify(env)})` : ''}`,
             { icon: fileOf(await iconOf(ids.claude)), label: await labelOf() });
           const px = await lookOf(await iconOf(ids.claude));
           const wrong = wrongIn(px, 'claude', state, which);
           check(!wrong.length, `${name}, ${which} theme: ${why}, Claude Code's tab icon is drawn as ${drawnAs('claude', state)}`, { wrong, px });
           await clear();
           await pic({ on: page, part: TAB_ROW, features: ['chat tab icons'], settle: 800,
-            expect: `A row of three tabs in a ${which} theme, the first one in front, titled "${TITLES.claude}"${unread ? `, followed by an envelope (${which === 'dark' ? 'a colour envelope with an arrow into it' : 'the outline of a plain envelope'})` : ''}. Its icon is ${FIGURE('claude')}, ${MARKS[state]}. ${words.codex} ${words.opencode} Not: Claude Code's starburst logo, Codex's knot or OpenCode's frame; a hollow ring or a blue dot.` });
+            expect: `A row of three tabs in a ${which} theme, the first one in front, titled "${TITLES.claude}"${unread ? `, followed by a bell (a golden bell where the machine has a colour emoji font, and otherwise a bell outline, easy to see on the ${which} background)` : ''}. Its icon is ${FIGURE('claude')}, ${MARKS[state]}. ${words.codex} ${words.opencode} Not: Claude Code's starburst logo, Codex's knot or OpenCode's frame; a hollow ring or a blue dot.` });
         };
         /* Only its background command runs once the turn has ended: a green ring. */
         await ext('api.test.send(arg.id, arg.text); return true;', { id: ids.claude, text: BACKGROUND });
@@ -331,7 +331,7 @@ async function run(t) {
         writeJson(plan, { format: 1, nodes: [{ title: 'Pick a port', state: 'waiting', waitingOn: 'user', question: 'Which port should the server listen on?', asked: new Date(Date.now() + 1000).toISOString() }] });
         for (const which of ['dark', 'light']) await claudeIs('waiting', which, states.waiting[which], { why: 'a question in its plan waiting for the user' });
         writeJson(plan, { format: 1, nodes: [{ title: 'Pick a port', state: 'done' }] });
-        /* Stopped, its reply marked unread: the stopped icon, and the envelope after the title. */
+        /* Stopped, its reply marked unread: the stopped icon, and the bell after the title. */
         await call('return vscode.commands.executeCommand("agentTower.chat.markUnread", arg);', ids.claude);
         for (const which of ['dark', 'light']) await claudeIs('stopped', which, states.unread[which], { unread: true, why: 'stopped with its reply marked unread' });
       }

@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * The shared scripts a Claude Code conversation runs from its Bash tool, and an Antigravity one from agy's run_command
- * (shellCommand()), to send a message to another conversation (message.py send) or to act as a supervisor
+ * The shared scripts a Claude Code conversation runs from its Bash or PowerShell tool, and an Antigravity one from agy's
+ * run_command (shellCommand()), to send a message to another conversation (message.py send) or to act as a supervisor
  * (steward-relay.py), read back from the command it ran. src/host/messages.js
  * and src/host/supervise.js confirm such a conversation's requests (Agent Tower's docs/protocol.md, "Messages between
  * conversations" and "Supervisor request kinds") with what this finds: the request's fields as the script would have
@@ -16,6 +16,10 @@
  * here-document on the script's own line. A word with an unquoted $ or backquote is kept as written; it then matches
  * nothing, since the script got something else. Text the script read from a pipe instead of a here-document cannot be
  * computed, and is then found by the command containing it.
+ *
+ * A command PowerShell runs (shellDialect(): agy's run_command on Windows, Claude Code's PowerShell tool) is read the way
+ * PowerShell reads it instead (psPipelines()): a backslash is a plain character, and the text the script reads is what a
+ * here-string or a string piped straight into it holds.
  *
  * No editor API here: the conversation host loads this file too.
  */
@@ -103,6 +107,164 @@ function heredocBodies(lines, from, heredocs) {
   return bodies;
 }
 
+/* The quotes PowerShell takes for ' and for ", typographic ones included. */
+const PS_SINGLE = "'\u2018\u2019\u201a\u201b";
+const PS_DOUBLE = '"\u201c\u201d\u201e';
+const isQuote = (quotes, ch) => typeof ch === 'string' && ch.length === 1 && quotes.includes(ch);
+/* What a backtick escape in a double-quoted string stands for; any other character stands for itself. */
+const PS_ESCAPES = { 0: '\0', a: '\x07', b: '\b', e: '\x1b', f: '\f', n: '\n', r: '\r', t: '\t', v: '\v' };
+/* A $ that starts a variable or a subexpression, which PowerShell expands. */
+const PS_EXPANDS = /^\$[A-Za-z0-9_?^:{($]/;
+
+/*
+ * The pipelines of a command PowerShell runs, each [{ words, start, literal }, ...]: an element for each command or
+ * expression, split at a pipe (`start` 'pipe'), at the start of a statement ('statement', after a line break, ;, && or
+ * ||) and around parentheses and braces ('group'). `literal` is the text of an element that is only a string or a
+ * here-string, undefined when PowerShell would expand it, and null for any other element. The call operator & in front
+ * of a command is not one of its words. A word keeps an expanding $
+ * as written, as lineWords() does. A redirection's target is dropped with it; a pipe that ends a line, or a line that
+ * starts with one, carries the pipeline on. Reading stops at a string or here-string left open, and the pipeline it is in
+ * is dropped.
+ */
+function psPipelines(command) {
+  const s = String(command);
+  const pipelines = [];
+  let pipeline = [], elem = { words: [], tokens: 0, start: 'statement', literal: null }, word = null, dropNext = false;
+  const endWord = () => {
+    if (word === null) return;
+    if (dropNext) dropNext = false;
+    else { elem.words.push(word.text); elem.tokens++; elem.only = elem.tokens === 1 && word.string ? word : null; }
+    word = null;
+  };
+  const endElem = (next) => {
+    endWord();
+    if (elem.words.length) {
+      elem.literal = elem.only && !elem.call ? (elem.only.known ? elem.only.text : undefined) : null;
+      pipeline.push({ words: elem.words, start: elem.start, literal: elem.literal });
+    }
+    elem = { words: [], tokens: 0, start: next, literal: null };
+  };
+  const endPipeline = () => {
+    endElem('statement');
+    if (pipeline.length) pipelines.push(pipeline);
+    pipeline = [];
+  };
+  const add = (text, { string = false, known = true } = {}) => {
+    if (word === null) word = { text: '', string, known: true };
+    else word.string = false;
+    word.text += text;
+    if (!known) word.known = false;
+  };
+  const lineEnd = (j) => { const k = s.indexOf('\n', j); return k < 0 ? s.length : k; };
+  let i = 0;
+  while (i < s.length) {
+    const c = s[i];
+    if (c === ' ' || c === '\t' || (c === '\r' && s[i + 1] !== '\n')) { endWord(); i++; continue; }
+    if (c === '\n' || c === '\r') {
+      i += c === '\r' ? 2 : 1;
+      endWord();
+      /* After a pipe that ends a line, or before a line that starts with one, the pipeline goes on. */
+      if (!elem.words.length && elem.start === 'pipe') continue;
+      let k = i;
+      while (k < s.length && /[ \t\r\n]/.test(s[k])) k++;
+      if (s[k] === '|' && s[k + 1] !== '|') continue;
+      endPipeline();
+      continue;
+    }
+    if (c === '#' && word === null) { i = lineEnd(i); continue; }
+    if (c === '<' && s[i + 1] === '#') { const k = s.indexOf('#>', i + 2); i = k < 0 ? s.length : k + 2; continue; }
+    if (c === '`') {
+      if (s[i + 1] === '\n' || (s[i + 1] === '\r' && s[i + 2] === '\n')) { endWord(); i += s[i + 1] === '\n' ? 2 : 3; continue; }
+      if (i + 1 < s.length) add(s[i + 1]);
+      i += 2;
+      continue;
+    }
+    /* A here-string: @' or @" closing its line, its text the lines up to the one that starts with the quote and @. */
+    if (c === '@' && word === null && isQuote(PS_SINGLE + PS_DOUBLE, s[i + 1]) && /^[ \t]*\r?$/.test(s.slice(i + 2, lineEnd(i)))) {
+      const quotes = isQuote(PS_SINGLE, s[i + 1]) ? PS_SINGLE : PS_DOUBLE;
+      const from = lineEnd(i) + 1;
+      let k = from - 1, to = -1;
+      while (k < s.length) {
+        if (isQuote(quotes, s[k + 1]) && s[k + 2] === '@') { to = k; break; }
+        const n = s.indexOf('\n', k + 1);
+        if (n < 0) break;
+        k = n;
+      }
+      if (to < 0 || from > s.length) return pipelines;
+      const text = to < from ? '' : s.slice(from, s[to - 1] === '\r' ? to - 1 : to);
+      const expands = quotes === PS_DOUBLE && (text.includes('`') || /\$[A-Za-z0-9_?^:{($]/.test(text));
+      add(text, { string: true, known: !expands });
+      i = to + 3;
+      continue;
+    }
+    if (isQuote(PS_SINGLE, c)) {
+      let j = i + 1, text = '';
+      for (;;) {
+        if (j >= s.length) return pipelines;
+        if (isQuote(PS_SINGLE, s[j])) {
+          if (isQuote(PS_SINGLE, s[j + 1])) { text += s[j]; j += 2; continue; }
+          break;
+        }
+        text += s[j++];
+      }
+      add(text, { string: word === null });
+      i = j + 1;
+      continue;
+    }
+    if (isQuote(PS_DOUBLE, c)) {
+      let j = i + 1, text = '', known = true;
+      for (;;) {
+        if (j >= s.length) return pipelines;
+        const d = s[j];
+        if (d === '`' && j + 1 < s.length) { const e = s[j + 1]; text += Object.prototype.hasOwnProperty.call(PS_ESCAPES, e) ? PS_ESCAPES[e] : e; j += 2; continue; }
+        if (isQuote(PS_DOUBLE, d)) {
+          if (isQuote(PS_DOUBLE, s[j + 1])) { text += '"'; j += 2; continue; }
+          break;
+        }
+        if (PS_EXPANDS.test(s.slice(j, j + 2))) {
+          known = false;
+          /* A subexpression may hold quotes of its own: it runs to its closing parenthesis. */
+          if (s[j + 1] === '(') {
+            let depth = 0, k = j + 1;
+            for (; k < s.length; k++) { if (s[k] === '(') depth++; else if (s[k] === ')' && --depth === 0) break; }
+            text += s.slice(j, k + 1);
+            j = k + 1;
+            continue;
+          }
+        }
+        text += s[j++];
+      }
+      add(text, { string: word === null, known });
+      i = j + 1;
+      continue;
+    }
+    if (c === '|') {
+      if (s[i + 1] === '|') { endPipeline(); i += 2; continue; }
+      endElem('pipe');
+      i++;
+      continue;
+    }
+    if (c === ';') { endPipeline(); i++; continue; }
+    if (c === '&') {
+      if (s[i + 1] === '&') { endPipeline(); i += 2; continue; }
+      /* The call operator in front of a command; anywhere else it puts the pipeline in the background. */
+      if (word === null && !elem.words.length && !elem.call) { elem.call = true; i++; continue; }
+      endPipeline();
+      i++;
+      continue;
+    }
+    if (word === null) {
+      const r = /^(?:[1-6*]?>>?(&[12])?|<)/.exec(s.slice(i, i + 5));
+      if (r) { endWord(); if (!r[1]) dropNext = true; i += r[0].length; continue; }
+    }
+    if ('(){}'.includes(c)) { endElem('group'); i++; continue; }
+    add(c, { known: !(c === '$' && PS_EXPANDS.test(s.slice(i, i + 2))) });
+    i++;
+  }
+  endPipeline();
+  return pipelines;
+}
+
 /* Whether a word names the script `name`, with or without a folder. */
 const runs = (w, name) => w === name || w.endsWith('/' + name) || w.endsWith('\\' + name);
 const PYTHON = /(^|[\\/])(python[0-9.]*|py)(\.exe)?$/i;
@@ -163,10 +325,13 @@ function scriptAt(seg, name) {
 /*
  * Each run of script `name` in `command`, as { args, stdin }: the words after the script on its line, and the text of
  * the first here-document on that line, or null when it has none. A body without a quoted delimiter is the shell's to
- * expand; it is kept only when it holds nothing the shell would change.
+ * expand; it is kept only when it holds nothing the shell would change. In `dialect` 'powershell', `stdin` is the text a
+ * string or here-string piped straight into the script holds, with the line break PowerShell ends it with, undefined
+ * when PowerShell would expand it, and null when nothing like that is piped in.
  */
-function scriptRuns(command, name) {
+function scriptRuns(command, name, dialect = 'posix') {
   if (typeof command !== 'string' || !command.includes(name)) return [];
+  if (dialect === 'powershell') return psRuns(command, name);
   const lines = command.replace(/\r\n/g, '\n').split('\n');
   const out = [];
   for (let n = 0; n < lines.length; n++) {
@@ -185,6 +350,19 @@ function scriptRuns(command, name) {
   return out;
 }
 
+function psRuns(command, name) {
+  const out = [];
+  for (const pipeline of psPipelines(command)) {
+    pipeline.forEach((el, n) => {
+      const at = scriptAt(el.words, name);
+      if (at < 0) return;
+      const from = n === 1 && el.start === 'pipe' && pipeline[0].start === 'statement' ? pipeline[0].literal : null;
+      out.push({ args: el.words.slice(at + 1), stdin: typeof from === 'string' ? `${from}\n` : from });
+    });
+  }
+  return out;
+}
+
 /* Python's os.path.isabs for the platforms the scripts run on, after the shell has expanded a leading ~. */
 const isAbs = (w) => /^[/\\~]/.test(w) || /^[A-Za-z]:[\\/]/.test(w);
 
@@ -192,13 +370,15 @@ const isAbs = (w) => /^[/\\~]/.test(w) || /^[A-Za-z]:[\\/]/.test(w);
  * The messages `command` sends with message.py send, as [{ to, text }]: `text` is what the script read, or null when it
  * read standard input from something other than a here-document on its line.
  */
-function messageSends(command) {
+function messageSends(command, dialect = 'posix') {
   const out = [];
-  for (const r of scriptRuns(command, 'message.py')) {
+  /* message.py drops the line breaks around the text; PowerShell's end in \r\n. */
+  const ends = dialect === 'powershell' ? /^[\r\n]+|[\r\n]+$/g : /^\n+|\n+$/g;
+  for (const r of scriptRuns(command, 'message.py', dialect)) {
     const a = r.args;
     if (a.length !== 3 || a[0] !== 'send' || a[1] !== '--to' || !a[2].trim()) continue;
     if (r.stdin === undefined) continue;
-    out.push({ to: a[2], text: r.stdin === null ? null : r.stdin.replace(/^\n+|\n+$/g, '') });
+    out.push({ to: a[2], text: r.stdin === null ? null : r.stdin.replace(ends, '') });
   }
   return out;
 }
@@ -378,8 +558,8 @@ function relayRequest(args, stdin) {
 }
 
 /* The supervisor requests `command` writes with steward-relay.py, as relayRequest() gives them. */
-function relayRequests(command) {
-  return scriptRuns(command, 'steward-relay.py').map((r) => relayRequest(r.args, r.stdin)).filter(Boolean);
+function relayRequests(command, dialect = 'posix') {
+  return scriptRuns(command, 'steward-relay.py', dialect).map((r) => relayRequest(r.args, r.stdin)).filter(Boolean);
 }
 
 /* The engines whose conversations run these scripts from a shell tool, and so make their requests with `via` 'command'. */
@@ -388,15 +568,25 @@ const asksByCommand = (engine) => COMMAND_ENGINES.includes(engine);
 
 /*
  * The shell command that call `name` with `input` of a conversation of `engine` runs, or null when the call runs none:
- * Claude Code's Bash tool with `command`, and agy's run_command with CommandLine. A call that reaches the page through
- * ACP may be named after its kind, bash, and carry the command as `command`.
+ * Claude Code's Bash and PowerShell tools with `command`, and agy's run_command with CommandLine. A call that reaches the
+ * page through ACP may be named after its kind, bash, and carry the command as `command`.
  */
 function shellCommand(engine, name, input) {
   const i = input && typeof input === 'object' ? input : {};
-  if (engine === 'claude') return name === 'Bash' && typeof i.command === 'string' ? i.command : null;
+  if (engine === 'claude') return (name === 'Bash' || name === 'PowerShell') && typeof i.command === 'string' ? i.command : null;
   if (engine !== 'antigravity' || (name !== 'run_command' && name !== 'bash')) return null;
   if (typeof i.CommandLine === 'string') return i.CommandLine;
   return typeof i.command === 'string' ? i.command : null;
 }
 
-module.exports = { lineWords, scriptRuns, messageSends, relayRequest, relayRequests, asksByCommand, shellCommand, COMMAND_ENGINES };
+/*
+ * How the shell that runs call `name` of a conversation of `engine` reads its command, on `platform` (process.platform's
+ * values): 'powershell' for Claude Code's PowerShell tool and for agy's run_command on Windows, where agy runs commands in
+ * PowerShell, and 'posix' for the others, Claude Code's Bash tool on Windows included, which runs bash there.
+ */
+function shellDialect(engine, name, platform = process.platform) {
+  if (engine === 'claude') return name === 'PowerShell' ? 'powershell' : 'posix';
+  return engine === 'antigravity' && platform === 'win32' ? 'powershell' : 'posix';
+}
+
+module.exports = { lineWords, psPipelines, scriptRuns, messageSends, relayRequest, relayRequests, asksByCommand, shellCommand, shellDialect, COMMAND_ENGINES };

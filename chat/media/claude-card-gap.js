@@ -6,13 +6,15 @@
 /*
  * What a Claude Code page's request card waiting in the log needs from the bar under the log to stand 6px over the
  * message box, as the Claude Code panel's new look holds its card (media/claude-card-gap.css); and what the button to
- * the latest message needs to stand 8px over such a card, on a Claude Code page and on an OpenCode page, whose request
- * or question waits in the log on the bar with no gap of its own. The tests require this file; the page loads it as
- * window.ClaudeCardGap, and it starts itself there on the pages HELD names.
+ * the latest message needs to stand 8px over such a card, on a Claude Code page, on an OpenCode page, whose request or
+ * question waits in the log on the bar with no gap of its own, and on a Codex page, whose approval or plan waits there
+ * the same way while the message box is hidden under it (codex-chrome.css). The tests require this file; the page loads
+ * it as window.ClaudeCardGap, and it starts itself there on the pages HELD names.
  *
  * - HELD: the rows a page holds at the log's foot while they wait, by the page's agent: a Claude Code page's request
- *   card (its questions wait in the message box's place) and an OpenCode page's request card or question. A Codex page
- *   holds its own (media/codex-timeline.js).
+ *   card (its questions wait in the message box's place), an OpenCode page's request card or question, and a Codex
+ *   page's request card (its questions and forms wait over the box, in the dock; one it holds back while another is
+ *   shown is hidden, media/codex-timeline.js holdAsk).
  * - heldCard: the row of those `kinds` (a Claude Code page's by default) in the log that waits for its answer, not
  *   settled and not hidden, null while there is none.
  * - follow: marks the bar (#bottom) with HOLDS while the log holds such a card, and gives the button to the latest
@@ -38,7 +40,7 @@
   const HEIGHT = '--cc-held-card';
   const REST = '--cc-bar-rest';
 
-  const HELD = Object.freeze({ 'Claude Code': Object.freeze(['permission']), OpenCode: Object.freeze(['permission', 'question']) });
+  const HELD = Object.freeze({ 'Claude Code': Object.freeze(['permission']), OpenCode: Object.freeze(['permission', 'question']), Codex: Object.freeze(['permission']) });
 
   const isCard = (e, kinds = HELD['Claude Code']) => !!e && e.nodeType === 1 && !!e.classList && kinds.some((k) => e.classList.contains(k));
 

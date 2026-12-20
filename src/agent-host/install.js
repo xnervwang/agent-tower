@@ -27,6 +27,8 @@ const COPIED = Object.freeze([
   'src/list-wanted.js',
   /* Which of two builds is newer (handoff.js, and the work plan plugin's copy). */
   'src/build-order.js',
+  /* The build id the Antigravity copy of the work plan plugin names its build by (src/engines/antigravity/plugin.js). */
+  'src/build-id.js',
   'src/files.js',
   'src/folders.js',
   'src/notice-time.js',
@@ -62,7 +64,7 @@ const COPIED = Object.freeze([
   'chat/media/claude-tool-names.js',
   /* The host's modules (modules.js): the supervisors and the messages between conversations. */
   'src/supervisors',
-  /* The supervisor's gold letter icon the Supervisor panel draws (src/supervisors/view.js). */
+  /* The supervisor's gold-framed letter icon the Supervisor panel draws (src/supervisors/view.js). */
   'chat/src/host/logo.js',
   'src/source-ids.js',
   'src/sources.js',
@@ -106,8 +108,9 @@ const COPIED = Object.freeze([
      engine-source.js requires for their title records. */
   'chat/src/host/codex-listed.js',
   'chat/src/host/codex-titles.js',
-  /* What engine-source.js requires for the title records of Claude Code's conversations. */
+  /* What engine-source.js requires for the title records of Claude Code's and Antigravity's conversations. */
   'chat/src/host/claude-titles.js',
+  'chat/src/host/antigravity-titles.js',
   /* What engine-source.js requires to delete a deleted Codex conversation's long pastes. */
   'chat/src/host/codex-files.js',
   /* What engine-source.js requires for a Codex account's links. */

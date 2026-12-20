@@ -26,7 +26,7 @@ Your choice stays in place when you switch tabs. Choose **The conversation in fr
 
 The heading reads `Managed by <title>`, with the title of the conversation whose list you're viewing, or `this new conversation` if it doesn't have a title yet. A long title ends with `…` just before the count when there's no room for it on the line; hovering over it shows the full title.
 
-The conversation's gold letter icon follows the title when it manages at least one other conversation. You'll also see the icon when **All, including new ones** or **New conversations** is on, even with an empty list.
+The conversation's gold-framed letter icon follows the title when it manages at least one other conversation. You'll also see the icon when **All, including new ones** or **New conversations** is on, even with an empty list.
 
 The count `: N` after the title includes all conversations on the list. If some aren't open, `, M not open` follows the count. Hover over it to see `<M> of the <N> conversations on this list are not open and not listed below. They still count toward the list's limit of 100.`
 
@@ -54,7 +54,7 @@ The group box shows a dash when only some rows are ticked. When every row is a s
 
 A dot before each title shows what the conversation is doing. Hover over the dot to see its status: a filled green dot means `working`, a green ring means `turn ended; background work still running`, and a red dot means `waiting for you`.
 
-Click a title to open the conversation. An envelope after the title means you have an unread reply or you've marked the conversation with **Mark as Unread**, the same conversations that have an envelope in the **Conversations** sidebar.
+Click a title to open the conversation. A bell after the title means you have an unread reply or you've marked the conversation with **Mark as Unread**, the same conversations that have a bell in the **Conversations** sidebar.
 
 When more than one process has a Claude Code or Codex conversation open, `N processes` appears in red after its title, and its hover lists each process's ID, when it started and where it runs.
 

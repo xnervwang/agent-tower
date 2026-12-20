@@ -39,6 +39,8 @@ function walk(nodes, prefix = '', depth = 1, out = []) {
 const row = (r, dim) => ({ number: r.number, title: String(r.n.title || '').slice(0, MAX_TITLE), state: r.n.state, dim: !!dim });
 /* Whether a row waits for the user's answer, as planQuestions in src/folders.js counts them. */
 const asks = (n) => n.waitingOn === 'user' && (n.state === 'waiting' || n.state === 'discussing');
+/* Whether a row is handed to another conversation: the bar draws these waiting rows in a bubble of their own. */
+const handedOff = (n) => n.state === 'waiting' && n.waitingOn === 'session';
 
 /*
  * An open row's target for the bar's hover list, or null: another conversation, { kind: 'session', sourceId, sessionId,
@@ -76,10 +78,11 @@ function summarize(plan, { waitedFor } = {}) {
   const counts = { discussing: 0, todo: 0, doing: 0, waiting: 0, parked: 0, done: 0 };
   const asking = { discussing: 0, waiting: 0 };
   const open = [], questions = [];
-  /* A row goes into `open` if it is among the first MAX_OPEN open rows, or among the first MAX_OPEN rows of its bubbled
-     state that are not questions for the user: a bubble's hover lists rows of its own state wherever they are. */
-  let before = 0;
-  const ofState = { doing: 0, waiting: 0, discussing: 0, todo: 0 };
+  /* A row goes into `open` if it is among the first MAX_OPEN open rows, or among the first MAX_OPEN rows of its bubble
+     that are not questions for the user: a bubble's hover lists rows of its own wherever they are. The rows handed to
+     another conversation are a bubble of their own, apart from the other waiting rows. */
+  let before = 0, handoff = 0;
+  const ofState = { doing: 0, waiting: 0, discussing: 0, todo: 0, handoff: 0 };
   let deepest = null, unknown = 0;
   for (const r of rows) {
     const state = r.n.state;
@@ -94,13 +97,15 @@ function summarize(plan, { waitedFor } = {}) {
       }
     }
     const bubbled = !ask && BUBBLED.includes(state);
-    if (before < MAX_OPEN || (bubbled && ofState[state] < MAX_OPEN)) {
+    const bubble = handedOff(r.n) ? 'handoff' : state;
+    if (bubble === 'handoff') handoff++;
+    if (before < MAX_OPEN || (bubbled && ofState[bubble] < MAX_OPEN)) {
       const aim = awaitsOf(r.n, plan, waitedFor);
       open.push({ number: r.number, title: String(r.n.title || '').slice(0, MAX_TITLE), state, depth: r.depth, ...(ask ? { asks: true } : {}),
-        ...(aim ? { awaits: aim } : {}) });
+        ...(r.n.waitingOn ? { waitingOn: r.n.waitingOn } : {}), ...(aim ? { awaits: aim } : {}) });
     }
     before++;
-    if (bubbled) ofState[state]++;
+    if (bubbled) ofState[bubble]++;
     if (state === 'doing' && (!deepest || r.depth > deepest.depth)) deepest = r;
   }
   const total = COUNTED.reduce((sum, k) => sum + counts[k], 0);
@@ -109,7 +114,7 @@ function summarize(plan, { waitedFor } = {}) {
   const current = deepest ? row(deepest, false) : null;
   return {
     total, done: counts.done, counts, current, allDone,
-    questions: planQuestions(plan.nodes).length, asking, asks: questions, open,
+    questions: planQuestions(plan.nodes).length, asking, handoff, asks: questions, open,
   };
 }
 

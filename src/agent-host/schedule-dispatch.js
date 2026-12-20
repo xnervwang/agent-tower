@@ -46,6 +46,14 @@
  *   6. Waits for the turn to end: failed when it ended in an error, done otherwise, with the turn's reply as the summary
  *      (the core takes its first paragraph and leaves out what looks like a credential). A Claude Code conversation
  *      whose mode could not be read before the message read wider after it pauses the task (permission-widened).
+ *      The error is turn-failed with what the agent said, except where macOS held the agent's program back: on macOS,
+ *      with no VS Code window open as the prompt was sent, the task's folder one macOS asks the user about before a
+ *      program may use it (src/schedules/protected-folder.js), and the turn ended with the agent's program not started
+ *      (the error kind notStarted) after START_WAIT_MS or more, or with macOS refusing it (EPERM, "Operation not
+ *      permitted"), the run is failed, protected-folder. From a host the LaunchAgent started, macOS asks in the name of
+ *      the program the host runs with as the agent's program starts there, and that program waits for the answer;
+ *      with nobody at the screen, the agent's own wait for its program runs out first, and that alone would read as
+ *      the agent not answering.
  *
  * A task that starts a new conversation each time (target kind 'new', SPEC) runs so, each run starting one:
  *   0. Is skipped, no-window, when no VS Code window is open and the host cannot start a conversation of its engine
@@ -68,19 +76,28 @@
  *      2026-12-21"), once the turn has ended, so that its agent's own title for a first message does not come after.
  *
  * opts: api (the module API), settleMs, pollMs (how often a wait looks again at what no event tells), now(), trustOf,
- * archived(engine, sessionId), closedTemporary(engine, sessionId), realpath(path), onRecorded(task, mode), log.
+ * archived(engine, sessionId), closedTemporary(engine, sessionId), realpath(path), onRecorded(task, mode), log,
+ * platform and home (the system and the user's home folder, which say whether macOS asks about a folder).
  *
  * No editor API here.
  */
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { scheduledPrefix } = require('../../chat/src/timer-line');
 const permissionModes = require('../schedules/permission');
 const registry = require('../engines/registry');
 const { SETTLE_MS } = require('../engines/codex/wakeup');
 const { wallOf } = require('../schedules/time');
+const { placeOf } = require('../schedules/protected-folder');
 
 const POLL_MS = 5000;
+/* How long a program that did not start must have been waited for to be taken for one macOS held back at its prompt:
+   the engines' own waits for their programs are 20 s (OpenCode), 30 s (Codex) and 60 s (Claude Code), and a program
+   that is missing or quits at once fails in well under this. */
+const START_WAIT_MS = 15000;
+/* What a program macOS refused a folder to says (errno EPERM). */
+const REFUSED = /\bEPERM\b|Operation not permitted/i;
 /* How many times a run waits again for a turn begun as it was about to send. */
 const TRIES = 20;
 /* send()'s answer when a turn began as it was about to send, to a conversation that would take the message into it. */
@@ -113,6 +130,8 @@ function archivedIn(sourceId, sessionId) {
 function create(opts = {}) {
   const api = opts.api;
   const now = opts.now || Date.now;
+  /* The clock under a name of its own, as send() and settle() each have a `now` of their own. */
+  const clock = () => now();
   const settleMs = Number.isFinite(opts.settleMs) ? opts.settleMs : SETTLE_MS;
   const pollMs = Number.isFinite(opts.pollMs) && opts.pollMs > 0 ? opts.pollMs : POLL_MS;
   const say = (l) => { try { if (opts.log) opts.log(`scheduled tasks: ${l}`); } catch (_) { /* not logged */ } };
@@ -120,6 +139,7 @@ function create(opts = {}) {
   const archived = opts.archived || ((engine, id) => archivedIn(api.sourceIdOf(engine), id));
   const closedTemporary = opts.closedTemporary || ((engine, id) => require('./closed-temps').closedTemporary(engine, id));
   const realpath = opts.realpath || ((p) => fs.realpathSync.native(p));
+  const where = { platform: opts.platform || process.platform, home: opts.home === undefined ? os.homedir() : opts.home };
 
   /* Resolves the first of the events of conversation `key` that `pick(ev)` takes (truthy), or null after `ms`, when
      `gone()` says what it waits for will not come, or when cancel() is called; the promise carries cancel(). */
@@ -208,6 +228,21 @@ function create(opts = {}) {
     return '';
   }
 
+  /* 6. Where macOS held back the agent's program of a run sent with no window, `took` ms after it was sent: the
+     folder and the place it is in, else ''. */
+  function fencedWhy(task, rec, e, took) {
+    if (where.platform !== 'darwin' || !e || e.kind !== 'notStarted') return '';
+    if (!(took >= START_WAIT_MS || REFUSED.test(String(e.message || '')))) return '';
+    const cwd = String((task.target && task.target.cwd) || rec.cwd || '');
+    let real = '';
+    try { real = cwd ? realpath(cwd) : ''; } catch (_) { real = ''; }
+    for (const p of [cwd, rec.cwd, real, task.trust && task.trust.realPath]) {
+      const place = typeof p === 'string' && p ? placeOf(p, where) : null;
+      if (place) return `${cwd || p} is in ${place.where}`;
+    }
+    return '';
+  }
+
   /* A task made while its conversation's mode could not be read keeps the one found now. */
   function keep(task, rec) {
     const recorded = String((task.permission && task.permission.recorded) || '');
@@ -245,6 +280,9 @@ function create(opts = {}) {
       if (ev.type === 'toolCall' || ev.type === 'toolResult' || ev.type === 'reasoning' || ev.type === 'textEnd') gap = true;
       return null;
     }, { gone: () => !api.record(key) });
+    /* Whether a window is there to answer what macOS asks as the program starts, and when it was asked to. */
+    const alone = windowsNow() === 0;
+    const sentAt = clock();
     let got;
     try { got = await api.deliver(key, text); } catch (e) { got = { outcome: 'failed', reason: said(e) }; }
     const r = got && typeof got === 'object' ? got : {};
@@ -269,7 +307,10 @@ function create(opts = {}) {
     if (after && !widened) keep(task, after);
     if (end.reason === 'error') {
       const e = end.error || {};
-      return out('failed', `turn-failed: ${String(e.message || e.kind || 'the turn ended in an error').replace(/\s+/g, ' ').slice(0, 200)}`, { ...base, summary: reply });
+      const msg = String(e.message || e.kind || 'the turn ended in an error').replace(/\s+/g, ' ').slice(0, 200);
+      const fenced = alone ? fencedWhy(task, rec, e, clock() - sentAt) : '';
+      if (fenced) return out('failed', `protected-folder: ${fenced}; ${msg}`, { ...base, summary: reply });
+      return out('failed', `turn-failed: ${msg}`, { ...base, summary: reply });
     }
     if (widened) return out('done', widened.reason, { ...base, summary: reply });
     return out('done', end.reason === 'aborted' ? 'aborted: the turn was stopped before it ended' : null, { ...base, summary: reply });

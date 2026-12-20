@@ -9,7 +9,8 @@
  * time zone are written; the token mode's Interface features turns the plugin off in its own plugin.json, and the next
  * mode turns it on again; a plugin the user turned off in Antigravity's config.json stays off. Another plugin's folder
  * of the same name is left alone. In Custom, agentTower.chat.tellAntigravityYourTimeZone decides the time-zone note,
- * and a change of it in another mode says once that it has no effect there.
+ * and a change of it in another mode says once that it has no effect there. A copy a newer build of Agent Tower put in
+ * place is left there by this window's passes, and the log says so once.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -29,8 +30,9 @@ function setUp({ trusted = true } = {}) {
   const { vscode, control } = fake.create();
   vscode.workspace.isTrusted = trusted;
   const home = plugin.homeIn({}, user);
-  const plan = createAntigravityWorkPlan({ vscode, storage, find: PY, userHome: user, platform: 'linux', machine: 'm1', zone: () => 'Europe/Paris' });
-  return { vscode, control, home, plan };
+  const lines = [];
+  const plan = createAntigravityWorkPlan({ vscode, storage, find: PY, userHome: user, platform: 'linux', machine: 'm1', zone: () => 'Europe/Paris', log: (l) => lines.push(l) });
+  return { vscode, control, home, plan, lines };
 }
 
 test('at activation the plugin is installed and its settings and the reader\'s zone are written', async () => {
@@ -118,5 +120,24 @@ test('outside Custom, a change of agentTower.chat.tellAntigravityYourTimeZone sa
     assert.deepEqual(control.state.said.filter((s) => s.message.includes('has no effect until the mode is Custom')).map((s) => [s.message, s.buttons]),
       [['The token mode is Essential features, so agentTower.chat.tellAntigravityYourTimeZone has no effect until the mode is Custom.', ['Switch to Custom']]]);
     assert.deepEqual(control.state.configWrites.filter((w) => w[0] === 'agentTower.tokenMode').map((w) => w[1]), ['custom'], 'the button switches the mode to Custom');
+  } finally { plan.dispose(); }
+});
+
+test('a copy a newer build put in place is left there by this window\'s passes, and the log says so once', async () => {
+  const { control, home, plan, lines } = setUp();
+  const source = path.join(tmp(), plugin.PLUGIN);
+  fs.cpSync(plugin.SOURCE, source, { recursive: true, filter: (f) => !f.includes(`${path.sep}__pycache__`) });
+  fs.appendFileSync(path.join(source, 'hooks', 'run-event.py'), '\n# a newer build\n');
+  const newer = { version: '99.0.0', installed: 0, id: 'bbbbbbbbbbbb.20261220T010000000Z', root: tmp() };
+  try {
+    await plugin.install({ home, source, build: newer, python: await PY(), platform: 'linux', machine: 'm1' });
+    const ino = fs.statSync(plugin.pluginDir(home)).ino;
+    await plan.start();
+    control.setConfig('agentTower.chat.tellAntigravityYourTimeZone', false);
+    await plan.sync();
+    const left = lines.filter((l) => l.includes('the copy a newer build of Agent Tower put in'));
+    assert.deepEqual([fs.statSync(plugin.pluginDir(home)).ino === ino, json(path.join(plugin.pluginDir(home), plugin.MARKER)).digest === plugin.sourceDigest(source),
+      left.length, /99\.0\.0, not installed by VS Code, build bbbbbbbbbbbb\.20261220T010000000Z\) is left in place$/.test(left[0] || ''), plan.planOn(true)],
+    [true, true, 1, true, true]);
   } finally { plan.dispose(); }
 });

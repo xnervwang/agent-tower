@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Runs the extension with a supervisors' table that makes one of its conversations a supervisor. Its tab has the
- * supervisor's gold letter icon, its title no mark, and Agent Tower lists it with `steward: true`; both follow the table
+ * supervisor's gold-framed letter icon, its title no mark, and Agent Tower lists it with `steward: true`; both follow the table
  * when Agent Tower reports a change of supervisors, and at the session list's poll when nothing reports it.
  * tab-marks.test.js checks the icon of each state and the envelope after the title.
  */

@@ -180,6 +180,10 @@ function main(argv = process.argv.slice(2)) {
     noWindowConfigure: noWindow.createNoWindowConfigure({ d }),
     currentEnv: () => contexts.lastEnv(),
     withEnv: (env, fn) => contexts.withEnv(env, fn),
+    /* Where a conversation's engine and the work plan keep its files follows from these, not from this process's own
+       environment, which has neither CLAUDE_CONFIG_DIR nor CODEX_HOME when the launcher started the host. */
+    engineEnv: (engine, id, channel) => contexts.engineEnv(engine, id, channel),
+    engineEnvs: (engine, id) => contexts.engineEnvs(engine, id),
     onRestart: (o) => contexts.setOpenCode(o),
     modules: [require('./modules').create({ engines: require('./remote').HOST_ENGINES, log }),
       /* The scheduled tasks, whose files carry this build in their writer stamps: they send their prompts to the
@@ -187,8 +191,18 @@ function main(argv = process.argv.slice(2)) {
          Agent Tower is uninstalled from a host no window reached. */
       require('./schedules').create({ base: d.base, dirs: d, info: { build: copy ? copy[1] : '', version, installed }, log,
         deliver: true, autostart: require('./autostart'), uninstalled: true })],
-    /* Whether OpenCode's conversations run tools without asking, from the options the windows gave it. */
+    /* Whether OpenCode's conversations run tools without asking, from the options the windows gave it; whether
+       Antigravity's do, from whether its first channel, the one agy starts with, passes agy
+       --dangerously-skip-permissions (chat/src/antigravity/index.js runner args). */
     runsUnasked: (engine) => {
+      if (engine === 'antigravity') {
+        const a = contexts.contexts().antigravity;
+        if (!a || typeof a.channels !== 'function') return null;
+        let first = null;
+        try { first = (a.channels() || [])[0] || null; } catch (_) { first = null; }
+        if (!first) return null;
+        return require('../schedules/permission').skipsPermissions(first.args);
+      }
       if (engine !== 'opencode') return null;
       const c = contexts.contexts().opencode;
       const o = c && typeof c.opencode === 'function' ? c.opencode() : null;

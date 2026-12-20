@@ -4661,8 +4661,9 @@
     waits: (e) => (CG ? CG.waitingFor(e && e.item && e.item.kind === 'question' ? 'question' : e && e.item && e.item.request && typeof e.item.request.plan === 'string' ? 'plan' : 'permission') : 'Waiting for permission'),
     repaint: (e) => { if (e.item) fill(e, e.item); } }) : null;
   /* What the page clears at the message box once a reset sends it its whole view again: the cards docked over the box,
-     the states of the request cards, and the rail, the strip of buttons beside the scrollbar (reset-dock.js). */
-  const resetDock = window.ResetDock ? window.ResetDock.create({ dock, entries: () => nodes.values(), states: CS, rail: RO, room: window.ClaudeAskRoom || null, perch: PERCH, doc: document }) : null;
+     the states of the request cards, and the rail, the strip of buttons beside the scrollbar (reset-dock.js): this
+     page's, or on a Codex page its timeline's (codex-timeline.js rail). */
+  const resetDock = window.ResetDock ? window.ResetDock.create({ dock, entries: () => nodes.values(), states: CS, rail: RO || (CT && CT.rail) || null, room: window.ClaudeAskRoom || null, perch: PERCH, doc: document }) : null;
   /* Whether a Read's, an Edit's or a Write's row links its file before the extension says the file is there, on a
      Claude Code or OpenCode page (claude-file-name-link.js, paintToolFile). */
   const FL = window.ClaudeFileNameLink || null;
@@ -14139,14 +14140,14 @@
   const SUBS_NOTE = LOOK === 'codex' ? 'The sub-agents this conversation started. Click one to open it in a tab.'
     : 'The subagents this conversation runs. Click one for its details.';
   const UNSEEN_NOTE = 'Has a reply you have not read.';
-  /* The envelope after a sub-agent's name while it has a reply nobody has read, drawn as the session list draws its icons
+  /* The bell after a sub-agent's name while it has a reply nobody has read, drawn as the session list draws its icons
      rather than as the emoji, which a machine without a colour emoji font shows as a box. */
   function mapEnvelope() {
     const box = el('span', 'map-env');
     const svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('viewBox', '0 0 16 16');
     svg.setAttribute('aria-hidden', 'true');
-    for (const d of ['M2.5 4h11v8h-11z', 'M2.5 4.5L8 9l5.5-4.5']) { const p = document.createElementNS(SVG_NS, 'path'); p.setAttribute('d', d); svg.append(p); }
+    for (const d of ['M4 11.5V7a4 4 0 0 1 8 0v4.5l1.5 1h-11z', 'M6.5 12.5a1.5 1.5 0 0 0 3 0', 'M8 1.5V3']) { const p = document.createElementNS(SVG_NS, 'path'); p.setAttribute('d', d); svg.append(p); }
     box.append(svg);
     return box;
   }
@@ -17289,7 +17290,7 @@
    * its change; the pill shows the icon of the mode in use. A Codex page has its own (codex-chrome.js).
    */
   const MODE_ICONS = Object.freeze({ default: 'hand', build: 'hand', acceptEdits: 'code', 'build:auto': 'code', plan: 'plan', auto: 'auto',
-    bypassPermissions: 'shield-off', 'build:bypass': 'shield-off', dontAsk: 'circle-slash' });
+    bypassPermissions: 'shield-off', 'build:bypass': 'shield-off', dontAsk: 'circle-slash', 'accept-edits': 'code' });
   /* The icons the codicons have nothing close to. Manual's raised hand, Accept edits' </> and Plan's scroll are the
      panel's own Hand, Code and Scroll (ThirdPartyNotices.txt), each in its own box (`view`) and in lines of 1.25px on a
      16px icon (`line`, in that box's units), as the panel's new look draws them. */

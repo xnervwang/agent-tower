@@ -44,7 +44,22 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(P.read('codex', conv({ policy: () => ({ approvalPolicy: { granular: {} }, sandbox: null, profile: ':read-only' }) })).mode, 'approval=granular sandbox=readOnly reviewer=user',
       'Codex: a granular policy, and the sandbox its permission profile names');
     eq([P.read('opencode', conv({}), { runsUnasked: () => false }).mode, P.read('opencode', conv({ runsUnasked: () => true })).mode], ['asks', 'unasked'], 'OpenCode: whether its prompts are on');
-    eq(P.read('antigravity', conv({})), null, 'an engine with no reader gives none');
+    eq(P.read('other', conv({})), null, 'an engine with no reader gives none');
+    const agy = (mode) => conv({ options: () => [{ id: 'effort', value: 'high' }, { id: 'mode', value: mode }] });
+    eq([P.read('antigravity', agy('accept-edits'), { runsUnasked: () => false }), P.read('antigravity', agy('auto'), { runsUnasked: () => true }), P.read('antigravity', agy('default'))],
+      [{ mode: 'mode=accept-edits skip=0', rank: [2, 0] }, { mode: 'mode=auto skip=1', rank: [3, 1] }, { mode: 'mode=default skip=0', rank: [1, 0] }],
+      'Antigravity: its mode option as agy reports it, and whether agy starts with --dangerously-skip-permissions (none known counts as not)');
+    eq([P.read('antigravity', agy('agent')), P.read('antigravity', conv({ options: () => [] })), P.read('antigravity', conv({}))], [null, null, null],
+      'Antigravity: none for a mode agy does not name here, or no mode option');
+    eq([P.wider('antigravity', 'mode=accept-edits skip=0', 'mode=default skip=0'), P.wider('antigravity', 'mode=auto skip=0', 'mode=accept-edits skip=0'),
+      P.wider('antigravity', 'mode=plan skip=0', 'mode=default skip=0'), P.wider('antigravity', 'mode=default skip=1', 'mode=auto skip=0'), P.wider('antigravity', 'mode=default skip=0', 'mode=auto skip=0')],
+    [true, true, false, true, false], 'Antigravity: accept-edits and auto are wider than default, plan is not, skipping permissions is wider in any mode, narrower is not');
+    eq([P.wider('antigravity', 'mode=auto skip=0', ''), P.wider('antigravity', 'mode=default skip=1', '')], [false, true],
+      'Antigravity: with no mode kept, only skipping permissions runs every tool without asking (auto still asks before irreversible actions)');
+    eq([P.startsUnasked('antigravity', 'auto', { runsUnasked: () => false }), P.startsUnasked('antigravity', 'default', { runsUnasked: () => true }), P.startsUnasked('antigravity', 'auto')],
+      [false, true, false], 'Antigravity: a new conversation runs every tool unasked only when agy skips permissions');
+    eq([P.skipsPermissions(['--dangerously-skip-permissions']), P.skipsPermissions(['--mode', 'auto', '--dangerously-skip-permissions=true']), P.skipsPermissions(['--dangerously-skip-permissions=false']),
+      P.skipsPermissions(['--mode', 'auto']), P.skipsPermissions(undefined)], [true, true, false, false, false], 'agy\'s arguments skip permissions with the flag, unless it is set to false');
     eq([P.wider('claude', 'bypassPermissions', 'default'), P.wider('claude', 'acceptEdits', 'default'), P.wider('claude', 'plan', 'default'), P.wider('claude', 'default', 'acceptEdits')],
       [true, true, false, false], 'Claude Code: bypass and accept-edits are wider than default; plan is not; narrower is not');
     const cx = (a, s, r = 'user') => `approval=${a} sandbox=${s} reviewer=${r}`;

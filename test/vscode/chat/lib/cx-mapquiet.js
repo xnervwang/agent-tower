@@ -105,7 +105,7 @@ async function codexCard(t, chat) {
   const hovered = await until(() => chat.evaluate(readCard, sel).then((r) => (r && r.shownTip ? r : null)), 3000) || await chat.evaluate(readCard, sel);
   check(!!hovered && /active 18m ago$/.test(hovered.shownTip), 'the hover the pointer brings up reads active 18m ago', hovered && hovered.shownTip);
   await shot('cx-mapquiet-tip', { features: ['agent-map-hover-time'], part: '#workbench\\.parts\\.editor',
-    expect: 'A Codex conversation with the agent map open: a sub-agent card named Dirac with an envelope, "active 18m ago" under its name, and a dark tip under the pointer reading "Dirac", "Has a reply you have not read." and "active 18m ago".' });
+    expect: 'A Codex conversation with the agent map open: a sub-agent card named Dirac with a bell, "active 18m ago" under its name, and a dark tip under the pointer reading "Dirac", "Has a reply you have not read." and "active 18m ago".' });
   await CTR.pointerAway(chat);
   await shutMap(chat);
 }

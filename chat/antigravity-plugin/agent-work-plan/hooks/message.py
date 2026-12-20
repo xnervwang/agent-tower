@@ -58,7 +58,8 @@ def main(argv):
         print("Not done: %s does not say which conversation runs this command (%s is not set)." % (AGENT, SELF_ENV))
         return 1
     text = sys.stdin.buffer.read().decode("utf-8", "replace") if kind == "send" else ""
-    got = request_message(kind, session, to=to, text=text.strip("\n"), via="command")
+    # Windows PowerShell ends what it pipes in with \r\n.
+    got = request_message(kind, session, to=to, text=text.strip("\r\n"), via="command")
     print(describe(got, HOW))
     return 0 if got.get("outcome") in DONE else 1
 

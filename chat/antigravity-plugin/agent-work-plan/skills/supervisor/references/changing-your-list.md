@@ -1,0 +1,33 @@
+<!-- Source: agent-tower shared/plugin/skills/supervisor/SKILL.md; sync-shared.js copies it, so edit it there. -->
+## Changing your list
+
+When the user asks you in this conversation to change your list, run one of these:
+
+```bash
+python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --take <session id, key or exact title>
+python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --drop <session id, key or exact title>
+python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --all on
+python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --new on
+```
+
+`--take` ticks a conversation for you in the Supervisor panel. `--drop` unticks one. Use `--all on` or `--all off` for
+"All, including new ones", and `--new on` or `--new off` for "New conversations". While "New conversations" is on, you
+manage every conversation that starts after it was turned on, except supervisors. A key is how the list names a
+conversation of another agent (see "Conversations of other agents"). Give a title exactly as it is.
+
+Taking a conversation works only once you are a supervisor, that is, once the user has ticked at least one conversation
+for you in the Supervisor panel. Until then Agent Tower refuses it: ask the user to tick one there first.
+
+If you take a conversation that already has a lead, you become an observer. When you drop a conversation you lead,
+another supervisor that manages it becomes its lead: one that is open, if any, otherwise one that was open in the past
+10 minutes. If there is no such supervisor, it has no lead.
+
+You cannot take a supervisor. If several conversations have the same title, the script refuses the title and prints
+their session ids. Use the session id of the one the user means, and ask the user if you cannot tell which. While All
+is on, the script refuses `--drop`. Turn All off first only if the user wants that.
+
+Agent Tower makes these changes only when the user has just written in this conversation: the user's latest
+message here must be less than 30 minutes old. Otherwise nothing changes and the script prints the reason.
+
+Say in one line what changed or why it did not. If the script refused because of the user's latest message, add that
+the user can tick or untick conversations in the Supervisor panel.

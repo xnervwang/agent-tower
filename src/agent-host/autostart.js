@@ -27,9 +27,9 @@
  * them 'disabled' for an entry the user turned off, which is left so), 'launcher' (it could not be written or removed)
  * or 'readback' (the system did not hold what was written).
  *
- * backendFor({ d, env, platform, run, home, uid, agentsDir }) is where the entry goes: the table in the file TABLE_FILE
- * names when it is set, a stand-in for the crontab that tests and isolated runs of the extension use (the launchers
- * edit the same file); else the system's own, as above, each refusing where it cannot be the user's own setup
+ * backendFor({ d, env, platform, run, home, uid, agentsDir, machine }) is where the entry goes: the table in the file
+ * TABLE_FILE names when it is set, a stand-in for the crontab that tests and isolated runs of the extension use (the
+ * launchers edit the same file); else the system's own, as above, each refusing where it cannot be the user's own setup
  * (crontab.js refusal()). fake({ d, text, fail, lost }) is the crontab entry over a table in memory (crontab.js memory()).
  *
  * hostNode() is the Node a host started now on this machine would run with where launch.js copies none under runtime/:
@@ -54,9 +54,9 @@ function entryOf(d, table) {
   return crontab.entry({ table, launcher: launcher.pathOf(d, 'linux'), id: idOf(d) });
 }
 
-function backendFor({ d = dirsOf.dirs(), env = process.env, platform = process.platform, run, home, uid, agentsDir } = {}) {
+function backendFor({ d = dirsOf.dirs(), env = process.env, platform = process.platform, run, home, uid, agentsDir, machine } = {}) {
   if (env[TABLE_FILE]) return entryOf(d, crontab.file(path.resolve(env[TABLE_FILE])));
-  const seams = Object.fromEntries(Object.entries({ run, home, uid, agentsDir }).filter(([, v]) => v !== undefined));
+  const seams = Object.fromEntries(Object.entries({ run, home, uid, agentsDir, machine }).filter(([, v]) => v !== undefined));
   if (platform === 'darwin') return launchd.entry({ d, launcher: launcher.pathOf(d, platform), id: idOf(d), env, ...seams });
   if (platform === 'win32') return schtasks.entry({ d, launcher: launcher.pathOf(d, platform), id: idOf(d), env, ...seams });
   return entryOf(d, crontab.real({ base: d.base, env, run }));

@@ -23,6 +23,10 @@
  * the folder's real path, since a process started in a folder reached through a symbolic link names its project folder
  * after the real path.
  *
+ * What a listing reads of each transcript, and the kind of its session, is kept in the engine's folder for the machine
+ * while the transcript keeps its size and modification time (setListFolder, list-store.js), so that an engine started
+ * again lists the transcripts that did not change without reading them.
+ *
  * Claude Code resumes a conversation only from the project folder of the folder its process starts in, so a
  * conversation continued from another folder has a copy of its transcript in each, and the one it left falls behind.
  * Its row, its title and the transcript read for it are those of the live copy (liveCopy), and its program starts in
@@ -77,6 +81,7 @@ const supervisorLine = require('../../supervisor-line');
 const { isNotice, splitEnd } = require('../../../chat/src/notices');
 const { isTimerMessage } = require('../../../chat/src/timer-line');
 const { lastShownReplyAt, asksForTools } = require('./quiet-reply');
+const { createListStore, TEXT_MAX } = require('./list-store');
 
 const { originOf, shownText } = history;
 
@@ -148,7 +153,9 @@ function projectName(cwd) {
 /*
  * The project folders of the projects folder `root`, as readdirSync gives them: { dirs: [name], view(platform) }, the
  * names of its folders and links in the order read, and view() those names folded for `platform`, { list: [{ name,
- * key }], byKey: Map of folded name to [name] }. Every lookup of a transcript and every open conversation of a listing
+ * key }], byKey: Map of folded name to [name], byBase: Map of a folded name to the [name] of each project folder whose
+ * folded name is it followed by WORKTREES_NAME and more, at, the position of each name in `list` }. Every lookup of a
+ * transcript and every open conversation of a listing
  * asks for them, and the folder holds thousands, so they are kept per root and read again only once the folder's
  * modification time is another, as a project folder added or removed changes it. A reading made less than MTIME_SLACK_MS
  * after that time is not kept for the next ask: a file system that keeps whole seconds would not change the time for a
@@ -156,6 +163,8 @@ function projectName(cwd) {
  */
 const MTIME_SLACK_MS = 2000;
 const ROOTS_KEPT = 16;
+/* What Claude Code puts between a folder's project name and the name of a worktree it made in that folder. */
+const WORKTREES_NAME = '--claude-worktrees-';
 const rootsSeen = new Map();
 function rootFolders(root) {
   let st;
@@ -170,9 +179,15 @@ function rootFolders(root) {
     const k = fold('A', platform);
     if (!views.has(k)) {
       const list = dirs.map((name) => ({ name, key: fold(name, platform) }));
-      const byKey = new Map();
-      for (const e of list) { if (byKey.has(e.key)) byKey.get(e.key).push(e.name); else byKey.set(e.key, [e.name]); }
-      views.set(k, { list, byKey });
+      const byKey = new Map(), byBase = new Map(), at = new Map();
+      const add = (m, key, name) => { if (m.has(key)) m.get(key).push(name); else m.set(key, [name]); };
+      list.forEach((e, i) => {
+        at.set(e.name, i);
+        add(byKey, e.key, e.name);
+        /* A worktree's own worktrees have the name of each folder above them in theirs. */
+        for (let j = e.key.indexOf(WORKTREES_NAME); j >= 0; j = e.key.indexOf(WORKTREES_NAME, j + 1)) add(byBase, e.key.slice(0, j), e.name);
+      });
+      views.set(k, { list, byKey, byBase, at });
     }
     return views.get(k);
   };
@@ -202,16 +217,20 @@ function aliasesOf(folder, realpath = fs.realpathSync.native || fs.realpathSync)
   return out;
 }
 
+/* `dir` as inside() compares it: normalized, without a separator at its end, folded on Windows and macOS. Two folders
+   are the same folder when their keys are equal. */
+function folderKey(dir, platform = process.platform) {
+  const P = platform === 'win32' ? path.win32 : path.posix;
+  let s = P.normalize(String(dir));
+  if (platform === 'win32') s = s.replace(/\//g, '\\');
+  return fold(s.length > 1 ? s.replace(/[\\/]+$/, '') : s, platform);
+}
+
 /* Whether `dir` is `folder` or below it, by name; case-insensitive on Windows and macOS. */
 function inside(dir, folder, platform = process.platform) {
   if (!dir || !folder) return false;
   const P = platform === 'win32' ? path.win32 : path.posix;
-  const norm = (p) => {
-    let s = P.normalize(String(p));
-    if (platform === 'win32') s = s.replace(/\//g, '\\');
-    return fold(s.length > 1 ? s.replace(/[\\/]+$/, '') : s, platform);
-  };
-  const d = norm(dir), f = norm(folder);
+  const d = folderKey(dir, platform), f = folderKey(folder, platform);
   return d === f || d.startsWith(f.endsWith(P.sep) ? f : f + P.sep);
 }
 
@@ -224,12 +243,12 @@ function inside(dir, folder, platform = process.platform) {
  * folder whose name starts with the cut name and a dash is taken, and the transcripts' own folder tells them apart
  * (`cut` true on those entries). [{ dir, folder, cut? }], `folder` the form of the path its name is from.
  */
-const WORKTREES_NAME = '--claude-worktrees-';
 function folderProjects(folder, { env = process.env, platform = process.platform, realpath, below = false } = {}) {
   const root = projectsDir(env);
   const r = rootFolders(root);
   if (!r) return [];
-  const entries = r.view(platform).list;
+  const v = r.view(platform);
+  const entries = v.list;
   const out = [];
   /* The folders taken so far, by name: a home's .claude folder holds thousands of projects below it. */
   const taken = new Set();
@@ -237,10 +256,13 @@ function folderProjects(folder, { env = process.env, platform = process.platform
     const name = fold(projectName(form), platform);
     if (!name || /^-+$/.test(name)) continue;
     const head = name.slice(0, NAME_MAX);
-    for (const e of entries) {
+    const cut = name.length > NAME_MAX;
+    /* The folder's own project and its worktrees' are looked up by name, in the order read; a cut name and the folders
+       below are matched against every name. */
+    const named = cut || below ? null : [...(v.byKey.get(name) || []), ...(v.byBase.get(name) || [])].sort((a, b) => v.at.get(a) - v.at.get(b));
+    for (const e of named ? named.map((n) => entries[v.at.get(n)]) : entries) {
       if (taken.has(e.name)) continue;
       const n = e.key;
-      const cut = name.length > NAME_MAX;
       const match = cut ? n.startsWith(head + '-') : n === name || n.startsWith(name + (below ? '-' : WORKTREES_NAME));
       if (match) { taken.add(e.name); out.push({ dir: path.join(root, e.name), folder: form, ...(cut ? { cut: true } : {}) }); }
     }
@@ -701,96 +723,203 @@ function sidecarTitleOf(file) {
   return r && typeof r.customTitle === 'string' ? r.customTitle.replace(/\s+/g, ' ').trim().slice(0, 500) : '';
 }
 
+/*
+ * The list's record of what it read of each transcript (list-store.js), kept in the engine's folder for the machine
+ * (setListFolder): summarize() and kindOf() take a transcript's entry from it while the transcript has the size and
+ * modification time the entry was read at, and keep there what they read otherwise, so that an engine started again
+ * reads only the transcripts that changed meanwhile. The files beside a transcript that name it (sidecarTitleOf,
+ * userTitleOf) are not kept there: they are read again each time a summary is made of an entry. Without a folder
+ * nothing is kept, as in the checks; flushList() writes what is not written yet.
+ */
+let listed = null;
+function setListFolder(dir) {
+  const d = String(dir || '');
+  if ((listed ? listed.dir : '') === d) return;
+  if (listed) listed.store.dispose();
+  listed = d ? { dir: d, store: createListStore({ dir: d }) } : null;
+}
+function flushList() { if (listed) listed.store.flush(); }
+/* The entry kept for transcript `file` at the size and modification time of `st`, or undefined. */
+const keptOf = (file, st) => (listed && st && typeof st === 'object' && Number.isFinite(st.size) ? listed.store.get(String(file), st.size, st.mtimeMs) : undefined);
+const keepKind = (file, st, kind) => { if (listed && st) listed.store.put(String(file), st.size, st.mtimeMs, { k: kind }); };
+
+/*
+ * What summarize() reads of a transcript's records (readFacts), as the list's record keeps it: FACTS are its fields,
+ * with their values for a transcript that gives none. `first` is its first prompt, `custom` and `ai` the last rename
+ * and the last title Claude Code gave it in its tail; `olderFrom` the byte the tail began at, 0 when the tail is the
+ * whole transcript; `olderRead` whether the titles before the tail were read (olderTitles), which they are only when
+ * nothing nearer renames the conversation, and `olderCustom` and `olderAi` what they gave. A change to these fields
+ * raises list-store.js FORMAT.
+ */
+const FACTS = Object.freeze({ createdAt: 0, lastActiveAt: 0, lastUserAt: 0, lastReplyAt: 0, saidAt: 0, cwd: '', startCwd: '', branch: '', first: '', custom: '',
+  ai: '', olderFrom: 0, olderRead: false, olderCustom: '', olderAi: '' });
+/* The facts `f` as the list's record keeps them, the fields with FACTS' values left out: null for a transcript with no
+   messages, undefined for facts with a text longer than TEXT_MAX, which are not kept. */
+function packFacts(f) {
+  if (!f) return null;
+  const out = {};
+  for (const k of Object.keys(FACTS)) {
+    const v = f[k];
+    if (typeof v === 'string' && v.length > TEXT_MAX) return undefined;
+    if (v !== FACTS[k]) out[k] = v;
+  }
+  return out;
+}
+/* The facts of `s` as the list's record keeps them (packFacts): null for a transcript with no messages, undefined for
+   anything else than facts. */
+function factsOf(s) {
+  if (s === null) return null;
+  if (!s || typeof s !== 'object' || Array.isArray(s)) return undefined;
+  const out = { ...FACTS };
+  for (const k of Object.keys(s)) {
+    if (!Object.prototype.hasOwnProperty.call(FACTS, k) || typeof s[k] !== typeof FACTS[k]) return undefined;
+    out[k] = s[k];
+  }
+  return out;
+}
+const keepFacts = (file, st, f) => { const s = packFacts(f); if (listed && s !== undefined) listed.store.put(String(file), st.size, st.mtimeMs, { s }); };
+
+/* Reads the head and the tail of transcript `file`, open as `fd` with fstat `st`, for its facts (FACTS), and the
+   session's kind from the head (kindOf); null when it has no messages. */
+function readFacts(fd, file, st) {
+  const size = st.size;
+  const read = (at, len) => { const b = Buffer.alloc(len); const n = fs.readSync(fd, b, 0, len, at); return b.toString('utf8', 0, n); };
+  const out = { ...FACTS };
+  let messages = false, headTyped = 0;
+  const headLen = Math.min(size, HEAD_BYTES);
+  const head = read(0, headLen).split('\n');
+  if (headLen < size) head.pop();
+  /* The session's kind (kindOf), from the head read here. */
+  if (!kinds.has(file)) {
+    const whole = headLen < size || head[head.length - 1] === '' ? head : head.slice(0, -1);
+    const kind = kindOfLines(whole);
+    if (kind !== undefined && kind !== null) { kinds.set(file, kind); keepKind(file, st, kind); }
+  }
+  for (const l of head) {
+    const r = l && l[0] === '{' ? parse(l) : null;
+    if (!r) continue;
+    if (!out.createdAt && timeOf(r)) out.createdAt = timeOf(r);
+    if (!out.cwd && typeof r.cwd === 'string') out.cwd = out.startCwd = r.cwd;
+    if (isMessage(r)) messages = true;
+    if (isTyped(r) && !out.first) out.first = promptOf(r);
+    if (isUsers(r)) headTyped = timeOf(r) || headTyped;
+  }
+  const tailOf = (len) => { const lines = read(size - len, len).split('\n'); if (len < size) lines.shift(); return lines; };
+  const scan = (lines) => {
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const l = lines[i];
+      if (!l || l[0] !== '{') continue;
+      if (!out.custom && l.includes('"type":"custom-title"')) { const r = parse(l); if (r && typeof r.customTitle === 'string') out.custom = r.customTitle.trim(); continue; }
+      if (!out.ai && l.includes('"type":"ai-title"')) { const r = parse(l); if (r && typeof r.aiTitle === 'string') out.ai = r.aiTitle.trim(); continue; }
+      const isUser = l.includes('"type":"user"'), isReply = l.includes('"type":"assistant"');
+      if ((isUser || isReply) && (!out.lastActiveAt || (isUser && !out.lastUserAt) || (isReply && !out.saidAt))) {
+        const r = parse(l);
+        if (!isMessage(r)) continue;
+        messages = true;
+        if (!out.lastActiveAt) { out.lastActiveAt = timeOf(r); if (typeof r.cwd === 'string' && r.cwd) out.cwd = r.cwd; out.branch = branchOf(r); }
+        if (r.type === 'assistant' && !out.saidAt && !asksForTools(r)) out.saidAt = timeOf(r);
+        if (!out.lastUserAt && isUsers(r)) out.lastUserAt = timeOf(r);
+      }
+    }
+  };
+  let tailLen = Math.min(size, TAIL_BYTES);
+  let tail = tailOf(tailLen);
+  scan(tail);
+  /* A tail that holds no whole message, as when the last one carries a large image, is read again at
+     LONG_TAIL_BYTES. */
+  if (!out.lastActiveAt && tailLen < Math.min(size, LONG_TAIL_BYTES)) {
+    tailLen = Math.min(size, LONG_TAIL_BYTES);
+    tail = tailOf(tailLen);
+    scan(tail);
+  }
+  if (!messages) return null;
+  /* The last reply the page shows: a turn that ended quietly is passed over, and a tail of such turns only, which has
+     replies all the same, is read again further back. */
+  out.lastReplyAt = lastShownReplyAt(tail);
+  if (!out.lastReplyAt && out.saidAt && tailLen < Math.min(size, LONG_TAIL_BYTES)) {
+    const len = Math.min(size, LONG_TAIL_BYTES);
+    const more = read(size - len, len).split('\n');
+    if (len < size) more.shift();
+    out.lastReplyAt = lastShownReplyAt(more);
+  }
+  if (tailLen < size) out.olderFrom = size - tailLen;
+  /* A transcript's records of model requests can be long enough that its tail holds no typed message; the head's
+     last one is then the latest known. */
+  if (!out.lastUserAt) out.lastUserAt = headTyped;
+  if (!out.lastActiveAt) out.lastActiveAt = out.createdAt;
+  return out;
+}
+
+/* The titles before the tail of transcript `file` (olderTitles), read through `fd`, or by opening the file when there
+   is none; null when it cannot be read. */
+function olderOf(file, from, fd) {
+  if (fd !== undefined && fd !== null) return olderTitles(fd, file, from, fs.fstatSync(fd));
+  let own;
+  try {
+    own = openRegular(file);
+    return olderTitles(own, file, from, fs.fstatSync(own));
+  } catch (_) {
+    return null;
+  } finally {
+    if (own !== undefined) try { fs.closeSync(own); } catch (_) { /* closed */ }
+  }
+}
+
+/* The summary of transcript `file` from its facts `f` (readFacts), at the size and time of `st`; `fd` reads the titles
+   before its tail when they are needed and were not read. */
+function summaryOf(file, f, st, fd) {
+  const out = { id: path.basename(file, '.jsonl'), title: '', createdAt: f.createdAt, lastActiveAt: f.lastActiveAt, lastUserAt: f.lastUserAt,
+    lastReplyAt: f.lastReplyAt, saidAt: f.saidAt, cwd: f.cwd, startCwd: f.startCwd, branch: f.branch };
+  let custom = f.custom, ai = f.ai;
+  /* No rename in the tail: the conversation is named by the rename record Claude Code keeps beside the transcript
+     (sidecarTitleOf), else by a rename before the tail. */
+  if (!custom) custom = sidecarTitleOf(file);
+  if (!custom && f.olderFrom > 0) {
+    if (!f.olderRead) {
+      const older = olderOf(file, f.olderFrom, fd);
+      if (older) Object.assign(f, { olderRead: true, olderCustom: older.custom, olderAi: older.ai });
+    }
+    custom = f.olderCustom;
+    if (!ai) ai = f.olderAi;
+  }
+  /* Nor before it, as far as that reads: a title the user gave in Agent Tower still names it (userTitleOf). */
+  if (!custom) custom = userTitleOf(file);
+  out.title = custom || ai || f.first;
+  out.titleFrom = custom ? 'custom' : ai ? 'ai' : f.first ? 'prompt' : '';
+  out.prompt = out.titleFrom === 'prompt' ? '' : f.first;
+  out.background = isBackground(file, st);
+  out.kind = listKindOf(file, st);
+  return out;
+}
+
 /* Reads a transcript's head and tail for its { id, title, titleFrom, prompt, createdAt, lastActiveAt, lastUserAt,
    lastReplyAt, saidAt, cwd, startCwd, branch, background, kind }: `titleFrom` says where the title is from, 'custom' (a
    rename), 'ai' (the title Claude Code gave it) or 'prompt' (its first prompt), and `prompt` holds it when
    the title is another, '' otherwise; `cwd` the folder its last message was written
    in and `startCwd` its first one; `branch` the Git branch its last message was written on (branchOf), '' when none;
    `background` saying that no person started the session (kindOf) and `kind` its list row's (listKindOf); null when
-   it has no messages, or is not a regular file. */
-function summarize(file) {
+   it has no messages, or is not a regular file. With `at`, the { size, mtimeMs } a listing found the transcript at,
+   what the list's record keeps for it at those (setListFolder) is taken without opening it; without, what it keeps
+   for the transcript as it is when opened. */
+function summarize(file, at) {
+  const kept = (st, fd) => {
+    const e = keptOf(file, st);
+    const f = e ? factsOf(e.s) : undefined;
+    if (!f) return f;
+    const read = f.olderRead;
+    const out = summaryOf(file, f, st, fd);
+    if (f.olderRead !== read) keepFacts(file, st, f);
+    return out;
+  };
+  if (at && typeof at === 'object') { const s = kept(at, null); if (s !== undefined) return s; }
   let fd;
   try {
     fd = openRegular(file);
-    const size = fs.fstatSync(fd).size;
-    const read = (at, len) => { const b = Buffer.alloc(len); const n = fs.readSync(fd, b, 0, len, at); return b.toString('utf8', 0, n); };
-    const out = { id: path.basename(file, '.jsonl'), title: '', createdAt: 0, lastActiveAt: 0, lastUserAt: 0, lastReplyAt: 0, saidAt: 0, cwd: '', startCwd: '', branch: '' };
-    let first = '', custom = '', ai = '', messages = false, headTyped = 0;
-    const headLen = Math.min(size, HEAD_BYTES);
-    const head = read(0, headLen).split('\n');
-    if (headLen < size) head.pop();
-    /* The session's kind (kindOf), from the head read here. */
-    if (!kinds.has(file)) {
-      const whole = headLen < size || head[head.length - 1] === '' ? head : head.slice(0, -1);
-      const kind = kindOfLines(whole);
-      if (kind !== undefined && kind !== null) kinds.set(file, kind);
-    }
-    for (const l of head) {
-      const r = l && l[0] === '{' ? parse(l) : null;
-      if (!r) continue;
-      if (!out.createdAt && timeOf(r)) out.createdAt = timeOf(r);
-      if (!out.cwd && typeof r.cwd === 'string') out.cwd = out.startCwd = r.cwd;
-      if (isMessage(r)) messages = true;
-      if (isTyped(r) && !first) first = promptOf(r);
-      if (isUsers(r)) headTyped = timeOf(r) || headTyped;
-    }
-    const tailOf = (len) => { const lines = read(size - len, len).split('\n'); if (len < size) lines.shift(); return lines; };
-    const scan = (lines) => {
-      for (let i = lines.length - 1; i >= 0; i--) {
-        const l = lines[i];
-        if (!l || l[0] !== '{') continue;
-        if (!custom && l.includes('"type":"custom-title"')) { const r = parse(l); if (r && typeof r.customTitle === 'string') custom = r.customTitle.trim(); continue; }
-        if (!ai && l.includes('"type":"ai-title"')) { const r = parse(l); if (r && typeof r.aiTitle === 'string') ai = r.aiTitle.trim(); continue; }
-        const isUser = l.includes('"type":"user"'), isReply = l.includes('"type":"assistant"');
-        if ((isUser || isReply) && (!out.lastActiveAt || (isUser && !out.lastUserAt) || (isReply && !out.saidAt))) {
-          const r = parse(l);
-          if (!isMessage(r)) continue;
-          messages = true;
-          if (!out.lastActiveAt) { out.lastActiveAt = timeOf(r); if (typeof r.cwd === 'string' && r.cwd) out.cwd = r.cwd; out.branch = branchOf(r); }
-          if (r.type === 'assistant' && !out.saidAt && !asksForTools(r)) out.saidAt = timeOf(r);
-          if (!out.lastUserAt && isUsers(r)) out.lastUserAt = timeOf(r);
-        }
-      }
-    };
-    let tailLen = Math.min(size, TAIL_BYTES);
-    let tail = tailOf(tailLen);
-    scan(tail);
-    /* A tail that holds no whole message, as when the last one carries a large image, is read again at
-       LONG_TAIL_BYTES. */
-    if (!out.lastActiveAt && tailLen < Math.min(size, LONG_TAIL_BYTES)) {
-      tailLen = Math.min(size, LONG_TAIL_BYTES);
-      tail = tailOf(tailLen);
-      scan(tail);
-    }
-    if (!messages) return null;
-    /* The last reply the page shows: a turn that ended quietly is passed over, and a tail of such turns only, which has
-       replies all the same, is read again further back. */
-    out.lastReplyAt = lastShownReplyAt(tail);
-    if (!out.lastReplyAt && out.saidAt && tailLen < Math.min(size, LONG_TAIL_BYTES)) {
-      const len = Math.min(size, LONG_TAIL_BYTES);
-      const more = read(size - len, len).split('\n');
-      if (len < size) more.shift();
-      out.lastReplyAt = lastShownReplyAt(more);
-    }
-    /* No rename in the tail: the conversation is named by the rename record Claude Code keeps beside the transcript
-       (sidecarTitleOf), else by a rename before the tail. */
-    if (!custom) custom = sidecarTitleOf(file);
-    if (!custom && tailLen < size) {
-      const older = olderTitles(fd, file, size - tailLen, fs.fstatSync(fd));
-      custom = older.custom;
-      if (!ai) ai = older.ai;
-    }
-    /* Nor before it, as far as that reads: a title the user gave in Agent Tower still names it (userTitleOf). */
-    if (!custom) custom = userTitleOf(file);
-    /* A transcript's records of model requests can be long enough that its tail holds no typed message; the head's
-       last one is then the latest known. */
-    if (!out.lastUserAt) out.lastUserAt = headTyped;
-    out.title = custom || ai || first;
-    out.titleFrom = custom ? 'custom' : ai ? 'ai' : first ? 'prompt' : '';
-    out.prompt = out.titleFrom === 'prompt' ? '' : first;
-    if (!out.lastActiveAt) out.lastActiveAt = out.createdAt;
-    out.background = isBackground(file);
-    out.kind = listKindOf(file);
+    const st = fs.fstatSync(fd);
+    if (!at || at.size !== st.size || at.mtimeMs !== st.mtimeMs) { const s = kept(st, fd); if (s !== undefined) return s; }
+    const f = readFacts(fd, file, st);
+    const out = f ? summaryOf(file, f, st, fd) : null;
+    keepFacts(file, st, f);
     return out;
   } catch (_) {
     return null;
@@ -798,6 +927,8 @@ function summarize(file) {
     if (fd !== undefined) try { fs.closeSync(fd); } catch (_) { /* closed */ }
   }
 }
+/* Whether summarize(t.file, t) takes the summary of transcript `t`, { file, size, mtimeMs }, from the list's record. */
+const summaryKept = (t) => { const e = t ? keptOf(t.file, t) : undefined; return !!e && factsOf(e.s) !== undefined; };
 
 /* Whether version `v`, such as "2.1.277", is at least `from`. */
 function atLeast(v, from) {
@@ -847,22 +978,33 @@ function readKind(file, now) {
   try {
     fd = openRegular(file);
     const st = fs.fstatSync(fd);
-    for (const most of [HEAD_BYTES, KIND_BYTES]) {
-      const size = Math.min(st.size, most);
-      const b = Buffer.alloc(size);
-      const n = fs.readSync(fd, b, 0, size, 0);
-      /* The last piece has no line end: it is the end of a part read, or a record still being written. */
-      const lines = b.toString('utf8', 0, n).split('\n').slice(0, -1);
-      const kind = kindOfLines(lines);
-      if (kind !== undefined) return kind;
-      if (n >= st.size) return lines.some((l) => l.includes('"parentUuid":')) && now - st.mtimeMs >= SETTLED_MS ? '' : null;
-    }
-    return '';
+    const { kind, lasting } = kindIn(fd, st, now);
+    if (lasting) keepKind(file, st, kind);
+    return kind;
   } catch (_) {
     return null;
   } finally {
     if (fd !== undefined) try { fs.closeSync(fd); } catch (_) { /* closed */ }
   }
+}
+/* readKind() of transcript `fd`, of fstat `st`: { kind, lasting }, `lasting` false when the kind may be another
+   without the transcript changing, as a null one of a transcript that has a linked record and has not settled yet. A
+   transcript with no linked record at all has none (null) until records are added. */
+function kindIn(fd, st, now) {
+  for (const most of [HEAD_BYTES, KIND_BYTES]) {
+    const size = Math.min(st.size, most);
+    const b = Buffer.alloc(size);
+    const n = fs.readSync(fd, b, 0, size, 0);
+    /* The last piece has no line end: it is the end of a part read, or a record still being written. */
+    const lines = b.toString('utf8', 0, n).split('\n').slice(0, -1);
+    const kind = kindOfLines(lines);
+    if (kind !== undefined) return { kind, lasting: kind !== null };
+    if (n >= st.size) {
+      if (!lines.some((l) => l.includes('"parentUuid":'))) return { kind: null, lasting: true };
+      return now - st.mtimeMs >= SETTLED_MS ? { kind: '', lasting: true } : { kind: null, lasting: false };
+    }
+  }
+  return { kind: '', lasting: true };
 }
 
 /*
@@ -874,23 +1016,29 @@ function readKind(file, now) {
  * is 'sdk' too. A `claude -p` that a conversation runs from its Bash tool inherits that conversation's entry point, so
  * only its prompt tells it apart. '' for a session a person started; null while that cannot be read yet: no linked
  * record, or no prompt in a transcript that changed in the last SETTLED_MS. A session's kind does not change, so it is
- * read once.
+ * read once, and kept in the list's record (setListFolder): with `at`, the { size, mtimeMs } a listing found the
+ * transcript at, the kind kept for it at those is taken without reading it, as is the null of a transcript that has
+ * no linked record at all, which is kept there only (kindIn).
  */
 const kinds = new Map();
-function kindOf(file, { now = Date.now() } = {}) {
+function kindOf(file, { now = Date.now(), at } = {}) {
   if (kinds.has(file)) return kinds.get(file);
+  const e = keptOf(file, at);
+  if (e && e.k === null) return null;
+  if (e && typeof e.k === 'string') { kinds.set(file, e.k); return e.k; }
   const kind = readKind(file, now);
   if (kind !== null) kinds.set(file, kind);
   return kind;
 }
 
-const isBackground = (file) => BACKGROUND.has(kindOf(file));
+const isBackground = (file, at) => BACKGROUND.has(kindOf(file, { at }));
 
 /* The kind of a session list row for transcript `file` (contract.js): 'background' for a `claude -p` run or a
-   `claude --bg` session, '' for a daemon session, which no list shows, else 'user', also while kindOf cannot tell yet. */
+   `claude --bg` session, '' for a daemon session, which no list shows, else 'user', also while kindOf cannot tell yet.
+   `at` as kindOf's. */
 const DAEMON = new Set(['daemon', 'daemon-worker']);
-function listKindOf(file) {
-  const k = kindOf(file);
+function listKindOf(file, at) {
+  const k = kindOf(file, { at });
   if (DAEMON.has(k)) return '';
   return k === 'bg' || k === 'sdk' ? 'background' : 'user';
 }
@@ -928,6 +1076,11 @@ function recentTranscripts({ env = process.env, limit = 200, keep = () => false,
     try { names = fs.readdirSync(dir); } catch (_) { continue; }
     for (const n of names) { const t = transcriptEntry(dir, n, skipped); if (t) out.push(t); }
   }
+  return recentOf(out, { limit, keep });
+}
+/* recentTranscripts() of the transcripts `out`, [{ id, file, mtimeMs, size }] of every project folder, as read
+   elsewhere (transcript-index.js). */
+function recentOf(out, { limit = 200, keep = () => false } = {}) {
   /* A conversation with copies in several project folders is listed from its live one (liveCopy). */
   const byId = new Map();
   for (const t of out) { if (byId.has(t.id)) byId.get(t.id).push(t.file); else byId.set(t.id, [t.file]); }
@@ -936,7 +1089,7 @@ function recentTranscripts({ env = process.env, limit = 200, keep = () => false,
   const shown = [];
   for (const t of listed.sort((a, b) => b.mtimeMs - a.mtimeMs)) {
     if (shown.length >= limit) break;
-    if (keep(t.id) || !isBackground(t.file)) shown.push(t);
+    if (keep(t.id) || !isBackground(t.file, t)) shown.push(t);
   }
   return shown;
 }
@@ -1067,6 +1220,7 @@ function removePlanFiles(dir, id) {
 /* Deletes a conversation's transcript and the folder beside it that holds its subagents' and tools' files. */
 function removeTranscript(file) {
   fs.rmSync(file, { force: true });
+  if (listed) listed.store.drop(String(file));
   const dir = file.replace(/\.jsonl$/, '');
   if (dir !== file && SESSION_ID.test(path.basename(dir))) fs.rmSync(dir, { recursive: true, force: true });
 }
@@ -1538,9 +1692,10 @@ function watchOpen({ env = process.env, onChange, everyMs = 3000, alive = isAliv
 /* Whether process `pid` runs (EPERM: it runs as another user). */
 const isAlive = processAlive;
 
-module.exports = { SESSION_ID, claudeDir, homeOf, projectsDir, projectName, projectFolders, folderProjects, transcriptsIn, inside, aliasesOf, transcriptOf, transcriptCopies,
+module.exports = { SESSION_ID, claudeDir, homeOf, projectsDir, projectName, projectFolders, folderProjects, transcriptsIn, inside, folderKey, aliasesOf, transcriptOf, transcriptCopies,
+  rootFolders, recentOf, WORKTREES_NAME,
   liveCopy, duplicatesOf, entryOf, folderOfCopy, fromProjectName, startFolderOf,
-  summarize, sidecarTitleOf, setOlderFile, flushOlder, branchOf, worktreeOf, wordsOf, list, recentTranscripts, kindOf, isBackground, listKindOf, byUser, notByUser, newestBefore, copiesOf, copyNotes, STALE_GAP_MS, historyOf, userMessagesOf, recordOf, costSoFar: history.costSoFar, shownText, appendTitle, removeTranscript,
+  summarize, summaryKept, setListFolder, flushList, FACTS, sidecarTitleOf, setOlderFile, flushOlder, branchOf, worktreeOf, wordsOf, list, recentTranscripts, kindOf, isBackground, listKindOf, byUser, notByUser, newestBefore, copiesOf, copyNotes, STALE_GAP_MS, historyOf, userMessagesOf, recordOf, costSoFar: history.costSoFar, shownText, appendTitle, removeTranscript,
   openProcesses, openElsewhere, turnOf, WAIT_KINDS, placeOf, TOWER_HOST_PLACE, HERE, processRow, byStart, ttyOf, isAlive, BACKGROUND, HUMAN_ORIGIN_FROM, SETTLED_MS, lasted, terminalEnvOf, tmuxSessionOf, terminalOf,
   jobNameOf, watchOpen, asksForTools, measure, sessionFilesOf, PLAN_DATA, PLAN_SUFFIXES, planDirOf, planFilesOf, removePlanFiles, userTitleOf,
   createWindowsAncestry, windowsAncestry, windowsTerminalOf, parseWindowsTable, windowsParent, WIN_TABLE_SCRIPT, WIN_TABLE_MS };

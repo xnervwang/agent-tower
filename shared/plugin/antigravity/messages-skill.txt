@@ -14,4 +14,13 @@ python3 ~/.gemini/config/plugins/agent-work-plan/hooks/message.py send --to <key
 EOF
 ```
 
+On Windows, `run_command` uses Windows PowerShell, which has no here-documents; put the message directly in a single-quoted here-string. Start the closing `'@` in column 1. Keep `$OutputEncoding` set to UTF-8: Windows PowerShell 5.1 pipes text to programs as ASCII by default, which loses non-ASCII characters. The script path uses `$HOME` because PowerShell passes `~` to the program unexpanded.
+
+```powershell
+$OutputEncoding = [Text.UTF8Encoding]::new($false)
+@'
+<the message>
+'@ | python3 "$HOME\.gemini\config\plugins\agent-work-plan\hooks\message.py" send --to <key>
+```
+
 Agent Tower refuses a message redirected from a file.

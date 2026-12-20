@@ -21,8 +21,13 @@ test("the conversation's options are agy's mode and thinking level, and its mode
   const { ag } = setup(t);
   const conv = await ag.createSession(CWD);
   assert.deepEqual(conv.options(), [
-    { id: 'mode', name: 'Mode', value: 'agent', values: [{ value: 'agent', name: 'Agent' }, { value: 'plan', name: 'Plan' }] },
-    { id: 'effort', name: 'Thinking', value: 'high', values: [{ value: 'low', name: 'Low' }, { value: 'high', name: 'High' }] },
+    { id: 'mode', name: 'Mode', value: 'default', values: [
+      { value: 'default', name: 'Default', description: 'Ask before edits and commands, per your permission settings.' },
+      { value: 'accept-edits', name: 'Accept edits', description: 'Approve file edits in the workspace without asking.' },
+      { value: 'auto', name: 'Auto', description: 'Approve edits and safe commands; ask before irreversible actions.' },
+      { value: 'plan', name: 'Plan', description: 'Plan carefully before executing a task.' }] },
+    { id: 'effort', name: 'Thinking Level', value: 'high', values: [{ value: 'low', name: 'Low' }, { value: 'medium', name: 'Medium' }, { value: 'high', name: 'High' },
+      { value: 'xhigh', name: 'Extra' }] },
   ]);
   assert.equal(conv.getModel(), 'antigravity/gemini-pro');
   const models = await ag.listModels();
@@ -50,6 +55,29 @@ test('setting the model, the thinking level and the mode sends each to agy as it
   await conv.send('hello');
   const start = await end;
   assert.deepEqual([start.modelId, start.effort], ['antigravity/gemini-pro', 'low']);
+});
+
+test('the mode picked is the one the next turn runs in, picked between turns or while one runs', async (t) => {
+  const { ag, agents } = setup(t);
+  const conv = await ag.createSession(CWD);
+  const reply = async (text) => {
+    const said = [];
+    const off = conv.on((e) => { if (e.type === 'text' && typeof e.delta === 'string') said.push(e.delta); });
+    await conv.send(text);
+    off();
+    return said.join('');
+  };
+  assert.equal(await reply('mode'), 'in mode default');
+  await conv.setOption('mode', 'accept-edits');
+  assert.equal(await reply('mode'), 'in mode accept-edits');
+  const running = conv.send('steer this');
+  await nextEvent(conv, (e) => e.type === 'text' && e.delta === 'working.');
+  await conv.setOption('mode', 'plan');
+  assert.equal(conv.options().find((o) => o.id === 'mode').value, 'plan', 'shown as picked at once');
+  conv.abort();
+  await running;
+  assert.equal(await reply('mode'), 'in mode plan');
+  assert.deepEqual(configCalls(agents[0]), [['mode', 'accept-edits'], ['mode', 'plan']]);
 });
 
 test('a choice made while a turn runs goes to agy before the next prompt, not into the running turn', async (t) => {

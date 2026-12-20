@@ -36,6 +36,7 @@ const zlib = require('zlib');
 const { pathToFileURL } = require('url');
 const { pickModel, helpers } = require('./window');
 const { readFloat, checkFloat } = require('./menu-float');
+const { pickMenuItem } = require('./menu-pick');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 /* A paste longer than the 50,000 characters past which Claude Code's panel makes a Pasted text of it. */
@@ -376,7 +377,7 @@ async function run(t) {
     check(onLink.items.includes('Reveal in Explorer View') && onLink.items.includes('Copy Link'), 'a right-click on a file link in a reply offers Reveal in Explorer View and Copy Link', onLink.items);
     await shot('pt06-link-menu', { features: ['page menu'],
       expect: 'Over the chat tab, VS Code\'s context menu next to the README.md link in the last reply, with Reveal in Explorer View and Copy Link among its items.' });
-    if (await onLink.hit.count()) await viaUi('agentTower.chat.revealLink', () => onLink.hit.click());
+    if (await onLink.hit.count()) await viaUi('agentTower.chat.revealLink', () => pickMenuItem(page, onLink.hit, { what: 'Reveal in Explorer View' }));
     else await page.keyboard.press('Escape');
     await menuGone();
     const shown = await until(() => page.evaluate(() => {
@@ -443,10 +444,10 @@ async function run(t) {
     await shot('pt06b-words-menu', { features: ['menu on selected words'],
       expect: 'Over the chat tab, VS Code\'s context menu next to the words "describes the project" in the last reply, with Quote Reply Text among its items; those words are still shown selected (a grey highlight) beside the menu, with the page\'s small Quote button over them. The message box at the bottom is empty, with no caret in it and no focus border. Not: the words no longer highlighted, or a caret or focus border in the message box.' });
     check(onWords.items.includes('Quote Reply Text'), 'a right-click on words selected in a reply offers Quote Reply Text', onWords.items);
-    /* The item is clicked as a person clicks it, once the menu has been up a moment: VS Code's menu takes a press on one
-       of its items only from 100ms after it is drawn, so that letting go of the right button that opened it picks
-       nothing. */
-    if (await onWords.hit.count()) await viaUi('agentTower.chat.quoteSelection', async () => { await sleep(300); await onWords.hit.click(); });
+    /* The item is clicked as a person clicks it: VS Code's menu takes a press on one of its items only from 100ms after
+       it is drawn, so that letting go of the right button that opened it picks nothing, and the click is made again
+       while the menu stays open (lib/menu-pick.js). */
+    if (await onWords.hit.count()) await viaUi('agentTower.chat.quoteSelection', () => pickMenuItem(page, onWords.hit, { what: 'Quote Reply Text' }));
     else await page.keyboard.press('Escape');
     await menuGone();
     const quoted = await until(() => f.evaluate(() => { const v = document.getElementById('input').value; return /^> describes the project/.test(v) ? v : null; }), 10000);

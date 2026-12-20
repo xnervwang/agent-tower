@@ -139,7 +139,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       ['the host started by its copy\'s launch.js', /Join-Path \(Split-Path -Parent \$copy\) 'launch\.js'[\s\S]*& \$node \$launch --start \$copy \$base/],
       ['the host\'s pid read through a pipe, which a GUI Node (VS Code\'s Code.exe) needs to be waited for and read', /\$said = @\(& \$node \$launch --start \$copy \$base 2>&1 \| ForEach-Object \{ \[string\]\$_ \}\)/],
     ]) eq(re.test(t), true, `the launcher has ${what}`);
-    eq(['started', 'removed', 'remove-failed', 'no-build', 'no-copy', 'no-node', 'start-failed'].filter((w) => !t.includes(`'${w}'`)), [],
+    eq([/if \(-not \$copy -and -not \$node\) \{ Tell 'nothing-to-start' /.test(t), /if \(-not \$copy -and -not \$node\) \{ Forget/.test(t)], [true, false],
+      'with neither the host\'s copy nor a Node left while a copy of Agent Tower is kept, it keeps its task and logs nothing-to-start, as the sh launcher does');
+    eq(['started', 'removed', 'remove-failed', 'no-build', 'no-copy', 'no-node', 'nothing-to-start', 'start-failed'].filter((w) => !t.includes(`'${w}'`)), [],
       'it logs with the sh launcher\'s words, which the windows read (summary.js)');
     const order = ['if (HostRuns)', 'if (-not (Kept))', "Join-Path $run 'stopped.json'", '$b = ReadJson', '$said = @(& $node'].map((x) => t.indexOf(x));
     eq([order.every((x) => x > 0), order.every((x, i) => i === 0 || x > order[i - 1])], [true, true], 'its steps go in the sh launcher\'s order: host, installed, stopped, build, start');

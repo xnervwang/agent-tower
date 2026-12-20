@@ -130,6 +130,26 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       } finally { await refused.dispose(); }
     });
 
+    await section('a mode another client sets right after Codex took the one picked here', async () => {
+      /* The stand-in writes a thread/settings/update's answer and another client's settings right after it in one
+         write: Full access, set elsewhere after Codex took Approve for me picked here. */
+      const modeLog = path.join(tmp('codex-mode-read-log'), 'requests.jsonl');
+      const then = JSON.stringify({ approvalPolicy: 'never', sandboxPolicy: { type: 'dangerFullAccess' }, approvalsReviewer: 'user' });
+      const modeOf = (conv) => conv.options().find((o) => o.id === 'mode').value;
+      const allRead = (evs) => until(() => evs.some((e) => e.type === 'title' && e.title === THEN_READ));
+      const eng = createEngine({ channels: () => [channel({ FAKE_CODEX_LOG: modeLog, FAKE_CODEX_SETTINGS_THEN: then })], env: process.env });
+      try {
+        const conv = await eng.createSession('/w');
+        const evs = watch(conv);
+        await conv.setOption('mode', 'auto-review');
+        await allRead(evs);
+        const asked = readJsonLines(modeLog).filter((r) => r.method === 'thread/settings/update' && r.params.threadId === conv.id).map((r) => r.params.approvalsReviewer);
+        eq([asked, modeOf(conv)], [['auto_review'], 'full-access'],
+          'a mode another client sets right after Codex took the one picked here becomes the conversation\'s, read in the same chunk as that answer');
+        conv.dispose();
+      } finally { await eng.dispose(); }
+    });
+
     await section('a file change\'s answers', async () => {
       const conv = await engine.createSession('/w');
       const evs = watch(conv);

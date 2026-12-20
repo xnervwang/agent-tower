@@ -12,18 +12,23 @@
  * approval, a plan to accept, a question). On pages about 700 and 300 pixels wide:
  *   FC1 with the log at its end, and 30px short of it, the Jump to bottom button is hidden, whatever the last row is;
  *       100px short of it, the button shows;
- *   FC2 with a request waiting and the log scrolled to its middle, the request is held right above the message box and
- *       the button stands clear of it, over the request, as the Claude Code panel stands its button 8px over its stack;
+ *   FC2 with a request waiting and the log scrolled to its middle, the request is held right above the message box (on a
+ *       Codex page, which hides the box while a request waits, right above Work locally, the row left of the box's
+ *       panel) and the button stands clear of it, over the request, as the Claude Code panel stands its button 8px over
+ *       its stack;
  *   FC3 with the plan bar over the message box, and with Find in session open at the log's top, scrolled to the
  *       middle: the button and the rail meet neither.
- * In a window SHORT pixels high, where the log's part of the page is about a hundred pixels:
+ * First, on the page as it opens, in a window SHORT pixels high, where the log's part of the page is about a hundred
+ * pixels:
  *   FC4 the button shows only where what it stands on starts 100px or more under the log's top, as the panel's button
  *       does, and never over the page's header: with a reply last, and with a request held over the box, which lifts
  *       the button by the request's height;
  *   FC5 with no request, the rail stands over neither the message box nor its buttons: it is hidden for want of room, or
- *       ends 4px short of the box.
- * On the Codex page the request and the rail are its timeline's (media/codex-timeline.js): FC2 and FC5 are noted there,
- * not checked. A Claude Code page's question waits in the message box's place, so FC2 reads its approval and plan only.
+ *       ends 4px short of the box. The page has shown no request yet then, so the rail is kept off the box from the first
+ *       view the page draws, not only once a request has come and gone.
+ * On the Codex page the request and the rail are its timeline's (media/codex-timeline.js). A Claude Code page's question
+ * waits in the message box's place, so FC2 reads its approval and plan only. Where the button stands over a request
+ * (FC2) is noted with the numbers it was read at.
  * The OpenCode page is pictured with its approval held and the log scrolled up. The layout, the window's size and the
  * rail's setting are put back as they were.
  */
@@ -105,6 +110,7 @@ async function readFloat(where) {
   const jump = document.getElementById('toBottom');
   const rail = document.getElementById('rail');
   const box = document.getElementById('composer');
+  const local = document.querySelector('#dock > .cx-where');
   const card = [...document.querySelectorAll('#log > .permission:not(.settled), #log > .question:not(.settled), #dock > .permission:not(.settled), #dock > .question:not(.settled)')]
     .filter(laid).pop() || null;
   const plan = document.querySelector('[data-agent-tower-plan-bar]');
@@ -120,6 +126,7 @@ async function readFloat(where) {
     rail: drawn(rail) && getComputedStyle(rail).pointerEvents !== 'none' ? R(rail) : null,
     railBy: !!rail && rail.classList.contains('rail-by'),
     box: laid(box) ? R(box) : null,
+    where: laid(local) ? R(local) : null,
     card: card ? { ...R(card), in: card.parentElement.id } : null,
     plan: plan && plan.style.display !== 'none' && laid(plan) ? R(plan) : null,
     find: laid(find) ? R(find) : null,
@@ -141,7 +148,6 @@ async function run(t) {
     const b = page.locator('.monaco-dialog-box button', { hasText: 'Trust folder' });
     if (await b.count().catch(() => 0)) await b.first().click().catch(() => {});
   };
-  const notes = [];
   const size = await SP.sizer(page);
   await size.back();
   let short = false;
@@ -151,13 +157,6 @@ async function run(t) {
       await layout(0);
       const opened = await p.open();
       if (!check(!!opened && !!opened.id, `float cover: a new ${p.agent} conversation opens in a tab`, opened)) { if (opened) await opened.done(); continue; }
-      const own = p.agent !== 'Codex';
-      /* A check on a Claude Code or an OpenCode page; on a Codex page, whose requests and rail are its timeline's, a note. */
-      const ours = (ok, what, detail) => {
-        if (own) return check(ok, what, detail);
-        notes.push({ what, ok, detail });
-        return ok;
-      };
       try {
         let f = await frameWith(page, `body[data-agent="${p.agent}"] #input`, 30000, opened.id);
         if (!check(!!f, `float cover: the ${p.agent} page loads`)) continue;
@@ -198,6 +197,29 @@ async function run(t) {
           }, 10000, 250);
         };
         const read = (where) => f.evaluate(readFloat, where).catch(() => null);
+        // FC4, FC5, on the page as it opened: it has shown no request yet.
+        await widthOf(0);
+        await size.to(null, SHORT);
+        short = true;
+        await sleep(800);
+        for (const last of ['reply', 'approval']) {
+          if (!check(!!(await post(last)), `${p.agent}, a window ${SHORT}px high, ${last} last: the page draws the conversation`)) continue;
+          for (const where of ['middle', 100]) {
+            const r = await read(where);
+            if (!check(!!r && r.stand !== null && r.away >= 40, `${p.agent}, a window ${SHORT}px high, ${last} last: the page reads, the log away from its end`, r)) continue;
+            const tag = `${p.agent}, the page ${r.h}px high, ${last} last, the log ${where === 'middle' ? 'in its middle' : '100px short of its end'}`;
+            const room = r.stand - r.log.t;
+            if (r.jump) check(room >= ROOM - 0.5 && r.jump.t >= r.log.t && (!r.page || r.jump.t >= r.page.b),
+              `${tag}, FC4: the button shows only with ${ROOM}px under the log's top (here ${Math.round(room)}px), and not over the page's header`, { jump: r.jump, log: r.log, page: r.page, room });
+            else check(room < ROOM, `${tag}, FC4: the button is hidden only where the room under the log's top is less than ${ROOM}px (here ${Math.round(room)}px)`, { room, away: r.away });
+            if (last === 'reply') {
+              check(!!r.box && (!r.rail || r.rail.b <= r.box.t - 4 + 0.5), `${tag}, FC5: the rail stands over neither the message box nor its buttons`, { rail: r.rail, railBy: r.railBy, box: r.box });
+            }
+          }
+        }
+        await size.back();
+        short = false;
+        await sleep(600);
         for (const want of WIDTHS) {
           const vw = await widthOf(want);
           if (!check(Math.abs(vw - want) <= FIT, `float cover, ${p.agent}: the page is brought to about ${want} pixels wide`, { want, got: vw })) continue;
@@ -215,10 +237,15 @@ async function run(t) {
             // FC2.
             if (ASKS.includes(last) && !(p.engine === 'claude' && last === 'question')) {
               const r = await read('middle');
-              const held = !!r && !!r.card && !!r.box && r.card.b <= r.box.t + 0.5 && r.card.b >= r.box.t - 40;
-              ours(held, `${at}, ${last} waiting, the log scrolled to its middle: the request is held right above the message box`, r && { card: r.card, box: r.box });
-              ours(!!r && !!r.jump && !meets(r.jump, r.card) && r.jump.b <= r.card.t - 4,
+              /* A Codex page hides the message box while a request waits: the request is held over Work locally, which is
+                 left of the box's panel. */
+              const under = p.agent === 'Codex' ? r && !r.box && r.where : r && r.box;
+              const held = !!r && !!r.card && !!under && r.card.b <= under.t + 0.5 && r.card.b >= under.t - 40;
+              check(held, `${at}, ${last} waiting, the log scrolled to its middle: the request is held right above ${p.agent === 'Codex' ? 'Work locally, the message box hidden in its place' : 'the message box'}`,
+                r && { card: r.card, box: r.box, where: r.where });
+              check(!!r && !!r.jump && !meets(r.jump, r.card) && r.jump.b <= r.card.t - 4,
                 `${at}, ${last} waiting, FC2: the button shows clear of the request held above the box, standing over it`, r && { jump: r.jump, card: r.card });
+              if (r && r.jump && r.card) console.log(`  note  float cover, ${at}, ${last} waiting: the button ${r.jump.t}-${r.jump.b}, the request ${r.card.t}-${r.card.b} (in #${r.card.in}), the page ${r.h}px high`);
               if (p.engine === 'opencode' && last === 'approval' && want === 700) {
                 await shot('float-cover-opencode-held-approval', { features: ['float-cover'], part: EDITOR, settle: 300,
                   expect: 'An OpenCode chat tab about 700 pixels wide, scrolled up from the end of a long run of "Look at part N of the parser" messages and their replies. Right above the message box the card asking "Allow this bash command?" for "npm test", with its four answers, held there as the log scrolls; the round Jump to bottom button with a down arrow stands over the middle of the card, a little above its top edge, over the rows of the log. Not: the round button on the card\'s frame or over its answers, or the card scrolled away.' });
@@ -230,9 +257,9 @@ async function run(t) {
           await again();
           await f.evaluate((s) => window.postMessage({ type: 'planBar', summary: s }, '*'), PLAN_BAR);
           const withPlan = await until(async () => { const x = await read('middle'); return x && x.plan ? x : null; }, 8000, 250) || await read('middle');
-          if (ours(!!withPlan && !!withPlan.plan, `${at}: the plan bar shows over the message box`, withPlan && { plan: withPlan.plan, box: withPlan.box })) {
+          if (check(!!withPlan && !!withPlan.plan, `${at}: the plan bar shows over the message box`, withPlan && { plan: withPlan.plan, box: withPlan.box })) {
             check(!!withPlan.jump && !meets(withPlan.jump, withPlan.plan), `${at}, FC3: the button stands clear of the plan bar`, { jump: withPlan.jump, plan: withPlan.plan });
-            ours(!meets(withPlan.rail, withPlan.plan), `${at}, FC3: the rail stands clear of the plan bar`, { rail: withPlan.rail, plan: withPlan.plan });
+            check(!meets(withPlan.rail, withPlan.plan), `${at}, FC3: the rail stands clear of the plan bar`, { rail: withPlan.rail, plan: withPlan.plan });
           }
           await f.evaluate(() => window.postMessage({ type: 'planBar', summary: null }, '*'));
           await f.focus('#input').catch(() => {});
@@ -240,33 +267,10 @@ async function run(t) {
           const withFind = await until(async () => { const x = await read('middle'); return x && x.find ? x : null; }, 5000, 250);
           if (withFind) {
             check(!meets(withFind.jump, withFind.find), `${at}, FC3: the button stands clear of Find in session`, { jump: withFind.jump, find: withFind.find });
-            ours(!meets(withFind.rail, withFind.find), `${at}, FC3: the rail stands clear of Find in session`, { rail: withFind.rail, find: withFind.find });
+            check(!meets(withFind.rail, withFind.find), `${at}, FC3: the rail stands clear of Find in session`, { rail: withFind.rail, find: withFind.find });
             await f.press('#claudeFind input', 'Escape').catch(() => {});
-          } else notes.push({ what: `${at}: Find in session did not open on Ctrl+F` });
+          } else console.log(`  note  ${at}: Find in session did not open on Ctrl+F`);
         }
-        // FC4, FC5.
-        await widthOf(0);
-        await size.to(null, SHORT);
-        short = true;
-        await sleep(800);
-        for (const last of ['reply', 'approval']) {
-          if (!check(!!(await post(last)), `${p.agent}, a window ${SHORT}px high, ${last} last: the page draws the conversation`)) continue;
-          for (const where of ['middle', 100]) {
-            const r = await read(where);
-            if (!check(!!r && r.stand !== null && r.away >= 40, `${p.agent}, a window ${SHORT}px high, ${last} last: the page reads, the log away from its end`, r)) continue;
-            const tag = `${p.agent}, the page ${r.h}px high, ${last} last, the log ${where === 'middle' ? 'in its middle' : '100px short of its end'}`;
-            const room = r.stand - r.log.t;
-            if (r.jump) check(room >= ROOM - 0.5 && r.jump.t >= r.log.t && (!r.page || r.jump.t >= r.page.b),
-              `${tag}, FC4: the button shows only with ${ROOM}px under the log's top (here ${Math.round(room)}px), and not over the page's header`, { jump: r.jump, log: r.log, page: r.page, room });
-            else check(room < ROOM, `${tag}, FC4: the button is hidden only where the room under the log's top is less than ${ROOM}px (here ${Math.round(room)}px)`, { room, away: r.away });
-            if (last === 'reply') {
-              ours(!!r.box && (!r.rail || r.rail.b <= r.box.t - 4 + 0.5), `${tag}, FC5: the rail stands over neither the message box nor its buttons`, { rail: r.rail, railBy: r.railBy, box: r.box });
-            }
-          }
-        }
-        await size.back();
-        short = false;
-        await sleep(600);
       } finally {
         if (short) { await size.back().catch(() => {}); short = false; }
         await layout(0).catch(() => {});
@@ -278,9 +282,6 @@ async function run(t) {
     await layout(0).catch(() => {});
     await setting('agentTower.chat.conversationNavigation', navWas).catch(() => {});
   }
-  const failed = notes.filter((n) => n.ok === false);
-  console.log(`  note  float cover, Codex page (its timeline's requests and rail): ${failed.length} of ${notes.length} readings stand over what they should not${failed.length ? `: ${JSON.stringify(failed.slice(0, 6))}` : ''}`);
-  for (const n of notes.filter((x) => x.ok === undefined)) console.log(`  note  ${n.what}`);
 }
 
 module.exports = { run, viewOf, readFloat, LAST, ROOM, SHORT };

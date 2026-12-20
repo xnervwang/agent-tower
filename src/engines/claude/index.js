@@ -13,9 +13,16 @@
  * after its real path are read, and a transcript whose cwd is in neither does not count. A row found under the real
  * path is given the cwd in the form of the folder asked for, so that the folder's list keeps it. Without folders the
  * list holds the LIST_MAX transcripts written most recently in any project folder. A transcript is read again only when
- * its size or modification time changed. A conversation the engine runs reports its own status and times. In a folder's
- * list, `claude -p` runs and `claude --bg` sessions are rows of `kind` 'background' (sessions.js listKindOf), counted
- * apart from the user's, so that the session list shows them only when it is set to; the list without folders, which
+ * its size or modification time changed, and what was read of each is kept in the engine's folder for the machine
+ * (sessions.js setListFolder, list-store.js), so that the engine started again, as the conversation host is at each of
+ * its starts, reads only the transcripts that changed meanwhile. What each projects folder holds is kept by watching
+ * it (transcript-index.js, transcript-watch.js; the watch a window gives, ctx.watchFolder, else Node's), so that the
+ * list without folders and the copies a conversation has in other project folders are not read from every project
+ * folder at each listing; where the folder cannot be watched they are, as before. A folder's list reads that folder's
+ * own project folders each time, which are few. A conversation the engine runs reports its own status and times. In
+ * a folder's list, `claude -p` runs and `claude --bg` sessions are rows of `kind` 'background' (sessions.js
+ * listKindOf), counted apart from the user's, so that the session list shows them only when it is set to; the list
+ * without folders, which
  * the conversation host's modules read, leaves them out, and no list has Claude Code's daemon sessions. A `claude --bg`
  * session one of this engine's conversations started has that conversation as its `parentId` (startersBySession). The
  * program writes the conversations of a chat page the way it writes a `claude -p` run, so a conversation a message was
@@ -177,6 +184,8 @@ const { createExtras } = require('./extras');
 const replyFigures = require('./reply-figures');
 const earlierLists = require('./earlier-lists');
 const { createTrees } = require('./worktrees');
+const transcriptIndex = require('./transcript-index');
+const { nodeWatch } = require('./transcript-watch');
 
 /* The most rows the list without folders has (listSessions). */
 const LIST_MAX = 200;
@@ -193,7 +202,6 @@ const LEFT_ROW_MS = 60000;
 const JOB_RECHECK_MS = 10 * 60000;
 const HOVER_MAX = 6;
 const HOVER_LINE_MAX = 200;
-const SHELLS_FRESH_MS = 2000;
 /* How long a process that has a conversation open has to be idle before its row says so (idleProcess, ownIdle). The
    chat window test shortens it with AGENT_TOWER_CHAT_TEST_PROC_IDLE_MS, which is read only beside
    AGENT_TOWER_CHAT_TEST_CONTROL. */
@@ -201,8 +209,16 @@ const PROC_IDLE_MS = (() => {
   const n = process.env.AGENT_TOWER_CHAT_TEST_CONTROL ? Number(process.env.AGENT_TOWER_CHAT_TEST_PROC_IDLE_MS) : 0;
   return Number.isInteger(n) && n >= 1000 ? n : 2 * 60000;
 })();
+/* How old the reading of the machine's processes may be that tells whether an idle process has a Bash shell under it
+   (shellsOf, idleProcess): half of PROC_IDLE_MS. Where thousands of processes run, one reading takes a tenth of a
+   second, and each window's listing would take one. A process is asked about only once its transcript has not changed
+   for PROC_IDLE_MS, and a Bash command starts with a tool call written there, so every shell that counts started
+   before any reading taken since; one that has ended since keeps the process from being idle that much longer. */
+const SHELLS_FRESH_MS = PROC_IDLE_MS / 2;
 const MODELS_FILE = 'claude-models.json';
 const OLDER_FILE = 'claude-titles-back.json';
+/* The folder of the list's record of what it read of each transcript (sessions.js setListFolder). */
+const LIST_DIR = 'claude-list';
 const WINDOWS_FILE = 'claude-windows.json';
 /* The window of a model named with the [1m] mark. */
 const WINDOW_LONG = 1000000;
@@ -297,6 +313,7 @@ function createEngine(ctx = {}) {
     mergeOnce({ to: ctx.dataDir, from: profiles, log });
   }
   sessions.setOlderFile(dataDir ? path.join(dataDir, OLDER_FILE) : '');
+  sessions.setListFolder(dataDir ? path.join(dataDir, LIST_DIR) : '');
   const unsent = createUnsentIds({ dir: dataDir, log });
   const sent = createSentIds({ dir: dataDir, log });
   /* Whether a pick in a chat page stays in its conversation (setRemember). */
@@ -313,6 +330,24 @@ function createEngine(ctx = {}) {
   /* The `claude --bg` sessions the conversations handed out here started, by job id (processes.js createLaunches). */
   const launches = createLaunches({ dir: dataDir, log });
   const trees = createTrees();
+  /* What the projects folder of each Claude Code folder holds, by Claude Code folder (transcript-index.js), made at the
+     first listing. ctx.transcriptIndex holds its timers and the type of its file system for the checks. */
+  const indexOpts = ctx.transcriptIndex && typeof ctx.transcriptIndex === 'object' ? ctx.transcriptIndex : {};
+  const watchFolder = typeof ctx.watchFolder === 'function' ? ctx.watchFolder : nodeWatch;
+  const indexes = new Map();
+  /* Once the engine is disposed or suspended, a listing still asked for reads the folders as before and watches nothing. */
+  const NO_INDEX = Object.freeze({ ready: () => Promise.resolve(), live: () => false, all: () => [], copies: () => new Map(), touched() {}, dispose() {} });
+  const indexOf = (h) => {
+    if (listingOver) return NO_INDEX;
+    let x = indexes.get(h.dir);
+    if (!x) {
+      x = transcriptIndex.createIndex({ root: sessions.projectsDir(h.env), watch: watchFolder, onChange: () => changed({}), log, skipped, ...indexOpts });
+      indexes.set(h.dir, x);
+    }
+    return x;
+  };
+  /* A transcript the engine wrote or removed itself, for what the indexes keep. */
+  const touchedFile = (file) => { for (const x of indexes.values()) x.touched(file); };
   let found = null;
   /* What each conversation left running outside its program: its end notices and its Detached sessions row (follow.js). */
   const followers = new Map();
@@ -1068,6 +1103,7 @@ function createEngine(ctx = {}) {
     let c;
     if (written) {
       sent.add(written.id);
+      touchedFile(written.file);
       figures.copy(id, written.id, written.rows, written.times, { figures: takesPlace });
       const cs = sessions.summarize(written.file);
       c = make(cwd, { sessionId: written.id, since: cs ? cs.lastActiveAt : 0, ...base });
@@ -1117,8 +1153,9 @@ function createEngine(ctx = {}) {
      not found, the folder its last record was written in. */
   const rowFolder = (t, s) => sessions.startFolderOf(t.file, { hints: [s.cwd, s.startCwd] }) || s.cwd;
   const sameFolder = (a, b) => sessions.inside(a, b) && sessions.inside(b, a);
-  /* Whether summary() has read transcript `t` since it last changed. */
-  const readNow = (t) => { const k = summaries.get(t.file); return !!k && k.key === `${t.size}:${t.mtimeMs}`; };
+  /* Whether summary() has transcript `t` as it is now without reading it: read since it last changed, or kept so in the
+     list's record (sessions.js summaryKept). */
+  const readNow = (t) => { const k = summaries.get(t.file); return (!!k && k.key === `${t.size}:${t.mtimeMs}`) || sessions.summaryKept(t); };
   const pace = () => ({ start: Date.now(), slice: Date.now(), later: [] });
   /* LIST_READ_MS, or ctx.listReadMs for the checks. */
   const listReadMs = Number.isFinite(ctx.listReadMs) && ctx.listReadMs >= 0 ? ctx.listReadMs : LIST_READ_MS;
@@ -1137,14 +1174,15 @@ function createEngine(ctx = {}) {
     const forms = [...new Set(projects.map((x) => x.folder))];
     const cut = new Set(projects.filter((x) => x.cut).map((x) => x.dir));
     const out = [];
-    const copies = sessions.duplicatesOf({ env: h.env });
+    const idx = indexOf(h);
+    const copies = idx.live() ? idx.copies() : sessions.duplicatesOf({ env: h.env });
     for (const found of sessions.transcriptsIn(projects.map((x) => x.dir), { skipped })) {
       const t = copies.has(found.id) ? sessions.entryOf(sessions.liveCopy(copies.get(found.id)), skipped) || found : found;
       if (!readNow(t) && Date.now() - p.start >= listReadMs) { p.later.push(t); continue; }
       if (Date.now() - p.slice >= SLICE_MS) { await new Promise((resolve) => setImmediate(resolve)); p.slice = Date.now(); }
       const s = summary(t);
       if (!s) continue;
-      const kind = keep(t.id) ? 'user' : sessions.listKindOf(t.file);
+      const kind = keep(t.id) ? 'user' : sessions.listKindOf(t.file, t);
       if (!kind) continue;
       const at = rowFolder(t, s);
       const real = sessions.inside(at, folder) ? folder : forms.find((f) => f !== folder && sessions.inside(at, f));
@@ -1184,7 +1222,7 @@ function createEngine(ctx = {}) {
     const key = `${t.size}:${t.mtimeMs}`;
     const kept = summaries.get(t.file);
     if (kept && kept.key === key) return kept.s;
-    const s = sessions.summarize(t.file);
+    const s = sessions.summarize(t.file, t);
     summaries.set(t.file, { key, s });
     return s;
   };
@@ -1360,6 +1398,11 @@ function createEngine(ctx = {}) {
     listSessions: async (opts = {}) => {
       watchHomes();
       catchUp();
+      /* The first listing reads each projects folder in full; after that what their watches told of reaches the
+         indexes before they are read, with a turn of the event loop. */
+      const idxs = homes().map((h) => indexOf(h));
+      await Promise.all(idxs.map((x) => x.ready()));
+      if (idxs.some((x) => x.live())) await new Promise((resolve) => setImmediate(resolve));
       const out = [];
       const seen = new Set();
       let found = [];
@@ -1375,7 +1418,11 @@ function createEngine(ctx = {}) {
         found.sort((a, b) => b.t.mtimeMs - a.t.mtimeMs);
         readLater(p.later);
       } else {
-        for (const h of homes()) for (const t of sessions.recentTranscripts({ env: h.env, limit: LIST_MAX, keep, skipped })) found.push({ t, h });
+        for (const h of homes()) {
+          const idx = indexOf(h);
+          const recent = idx.live() ? sessions.recentOf(idx.all(), { limit: LIST_MAX, keep }) : sessions.recentTranscripts({ env: h.env, limit: LIST_MAX, keep, skipped });
+          for (const t of recent) found.push({ t, h });
+        }
         found.sort((a, b) => b.t.mtimeMs - a.t.mtimeMs);
         found = found.slice(0, LIST_MAX);
       }
@@ -1485,6 +1532,8 @@ function createEngine(ctx = {}) {
       if (where) throw new EngineError('elsewhere', `This conversation is open in ${where}; rename it there.`);
       const c = open.get(id) || (await conversationOf(id));
       await c.rename(title);
+      const renamed = fileOf(id, c.cwd);
+      if (renamed) touchedFile(renamed);
       changed({ sessionId: id });
     },
     /* With `keepScratch`, its scratch folders stay: Agent Tower lists them and removes the ones the user leaves ticked
@@ -1510,6 +1559,7 @@ function createEngine(ctx = {}) {
       for (const file of files) {
         try { sessions.removeTranscript(file); } catch (e) { log(`${file} could not be deleted: ${e.message}`); failed = failed || e; }
         summaries.delete(file);
+        touchedFile(file);
       }
       for (const f of also) { try { fs.rmSync(f.path, { recursive: true, force: true }); } catch (e) { log(`${f.path} could not be deleted: ${e.message}`); } }
       for (const h of homes()) { try { sessions.removePlanFiles(sessions.planDirOf(h.dir), id); } catch (e) { log(`the work plan files of ${id} could not be deleted: ${e.message}`); } }
@@ -1730,6 +1780,7 @@ function createEngine(ctx = {}) {
     dispose: async () => {
       listingOver = true;
       sessions.flushOlder();
+      sessions.flushList();
       if (settingsSub) { try { settingsSub.dispose(); } catch (_) { /* gone */ } settingsSub = null; }
       if (tableSub) tableSub.dispose();
       for (const c of open.values()) { try { c.dispose(); } catch (_) { /* gone */ } }
@@ -1743,6 +1794,8 @@ function createEngine(ctx = {}) {
       listeners.clear();
       for (const w of watchers.values()) { try { w.dispose(); } catch (_) { /* gone */ } }
       watchers.clear();
+      for (const x of indexes.values()) x.dispose();
+      indexes.clear();
       account.dispose();
       editor.dispose();
       await Promise.all(ending.filter(Boolean).map((p) => p.catch(() => {})));
@@ -1752,6 +1805,7 @@ function createEngine(ctx = {}) {
     suspend: async () => {
       listingOver = true;
       sessions.flushOlder();
+      sessions.flushList();
       let kept = 0;
       for (const c of open.values()) {
         try { if (typeof c.leaveRunning === 'function' && await c.leaveRunning()) kept += 1; } catch (e) { log(`leaving ${c.id} to the next host: ${(e && e.message) || e}`); }
@@ -1765,6 +1819,8 @@ function createEngine(ctx = {}) {
       listeners.clear();
       for (const w of watchers.values()) { try { w.dispose(); } catch (_) { /* gone */ } }
       watchers.clear();
+      for (const x of indexes.values()) x.dispose();
+      indexes.clear();
       account.dispose();
       editor.dispose();
     },

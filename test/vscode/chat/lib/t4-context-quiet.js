@@ -11,13 +11,13 @@
  * put an untitled editor in front of the conversation's tab, so that nobody looks at the reply as it lands.
  *
  * First a reply with words: once its turn ends behind the editor, the conversation's row in the session list has the
- * unread-reply envelope, and the engine's row its time as the last reply; with the tab in front again the envelope
+ * unread-reply bell, and the engine's row its time as the last reply; with the tab in front again the bell
  * goes. Then a reply that is only a dash, and one that runs ls and then answers only [[quiet]]: behind the editor too,
- * the row gets no envelope, the tab's title gets none, and the engine's row keeps the time of the reply with words,
+ * the row gets no bell, the tab's title gets none, and the engine's row keeps the time of the reply with words,
  * while its time of last activity moves on. The page shows neither quiet reply.
  *
  * Each turn is let past its gate only once the list shows the row with a running turn's dot, and each check of the row
- * is made once the list has drawn the turn's end, the dot gone, and the row's envelope agrees with the conversation's
+ * is made once the list has drawn the turn's end, the dot gone, and the row's bell agrees with the conversation's
  * unread-reply record, so the row read is the one the list drew for the turn's end, not one it has yet to redraw. A
  * failed check gives each change of the row, that record, the tab and the window's focus since the turn ended.
  */
@@ -44,7 +44,7 @@ async function run(t) {
   const engineRow = async () => ((await ext('return api.test.sessions();').catch(() => null)) || []).find((r) => r.id === id) || null;
   const tabOf = () => call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg);
     return t ? { label: t.label, active: t.isActive } : null;`, id);
-  /* The conversation's row in the session list, outside Recently closed: whether it is there, has the envelope, and
+  /* The conversation's row in the session list, outside Recently closed: whether it is there, has the bell, and
      its dot ('green' while a turn runs, 'none' once none does). The list's page is looked for again once VS Code has
      made it anew. */
   const listRow = async () => {
@@ -114,24 +114,24 @@ async function run(t) {
   try {
     if (!check(!!await sl.show(), "t4-context-quiet: Agent Tower's session list shows in the side bar")) return;
 
-    // CQ1. A reply with words while the tab is behind: the row has the envelope, the engine's row the reply's time.
+    // CQ1. A reply with words while the tab is behind: the row has the bell, the engine's row the reply's time.
     const loud = await behind('q1', `[turn:t4-context-reply] q1 ${WORDS}`, false);
-    /* The row's envelope follows the conversation's own record of the reply nobody has read: the two agree once the list
+    /* The row's bell follows the conversation's own record of the reply nobody has read: the two agree once the list
        has drawn the turn's end, and both say unread while the tab stays behind. */
     const follow = await watch(loud.ended, (x) => !!x.row && x.unseen !== null && x.row.unread === x.unseen, 15000);
     const marked = follow.got && follow.got.unseen && follow.got.row.unread ? follow.got.row : null;
     const r1 = await engineRow();
     check(loud.behind && !!loud.snap && !!loud.running && !!loud.stopped && !!marked && !!r1 && r1.lastReplyAt >= loud.at,
-      "a reply with words that lands while the conversation's tab is behind another marks its session list row with the envelope, and the engine's row has it as the last reply",
+      "a reply with words that lands while the conversation's tab is behind another marks its session list row with the bell, and the engine's row has it as the last reply",
       { loud, follow: follow.got, row: marked || await listRow(), engine: r1, trail: ['ms', 'unread', 'dot', 'unseen', 'tabActive', 'focused', ...follow.trail] });
     await shot('t4ctx-quiet-unread', { features: ['claude-quiet-reply-list'], part: SIDEBAR,
-      expect: "Agent Tower's session list in the side bar. The row of the Claude Code conversation open in this window, whose title starts with \"[turn:t4-context-reply] q1\", has an envelope after its title, before its time: a reply in it has not been read. No error notice." });
+      expect: "Agent Tower's session list in the side bar. The row of the Claude Code conversation open in this window, whose title starts with \"[turn:t4-context-reply] q1\", has a bell after its title, before its time: a reply in it has not been read. No error notice." });
     await front();
     const read = await until(async () => { const r = await listRow(); return r && !r.unread ? r : null; }, 30000);
-    check(!!read, 'once the tab is in front again, the row has no envelope', read || await listRow());
+    check(!!read, 'once the tab is in front again, the row has no bell', read || await listRow());
     const lastWords = r1 ? r1.lastReplyAt : 0;
 
-    // CQ2 and CQ3. Quiet replies while the tab is behind: no envelope, and the last reply stays the one with words.
+    // CQ2 and CQ3. Quiet replies while the tab is behind: no bell, and the last reply stays the one with words.
     for (const [gate, text, what] of [['q2', '-', 'only a dash'], ['q3', '--ls [[quiet]]', 'only [[quiet]] after it runs ls']]) {
       const was = await engineRow();
       const quiet = await behind(gate, `[turn:t4-context-reply] ${gate} ${text}`, true);
@@ -141,14 +141,14 @@ async function run(t) {
       const engine = await until(async () => { const e = await engineRow(); return e && was && e.lastActiveAt > was.lastActiveAt ? e : null; }, 15000) || await engineRow();
       const row = follow.got ? follow.got.row : await listRow(), tab = await tabOf(), unseen = follow.got ? follow.got.unseen : null;
       check(quiet.behind && !!quiet.snap && !!quiet.running && !!quiet.stopped && !quiet.stopped.unread && !!row && !row.unread && !!tab && !tab.label.includes(ENVELOPE) && unseen === false,
-        `a turn that answers ${what} while the tab is behind another leaves its session list row and its tab without the envelope`,
+        `a turn that answers ${what} while the tab is behind another leaves its session list row and its tab without the bell`,
         { quiet, row, tab, unseen, trail: ['ms', 'unread', 'dot', 'unseen', 'tabActive', 'focused', ...follow.trail] });
       check(!!engine && engine.lastReplyAt === lastWords && !!was && engine.lastActiveAt > was.lastActiveAt,
         `after the turn that answers ${what}, the engine's row still has the reply with words as its last reply, and its last activity has moved on`,
         { lastWords, engine: engine && { lastReplyAt: engine.lastReplyAt, lastActiveAt: engine.lastActiveAt }, was: was && { lastReplyAt: was.lastReplyAt, lastActiveAt: was.lastActiveAt } });
       if (gate === 'q3') {
         await shot('t4ctx-quiet-read', { features: ['claude-quiet-reply-list'], part: SIDEBAR,
-          expect: "Agent Tower's session list in the side bar. The row of the Claude Code conversation open in this window, whose title starts with \"[turn:t4-context-reply] q1\", has no envelope after its title: only its time follows it. No error notice." });
+          expect: "Agent Tower's session list in the side bar. The row of the Claude Code conversation open in this window, whose title starts with \"[turn:t4-context-reply] q1\", has no bell after its title: only its time follows it. No error notice." });
       }
       await front();
     }

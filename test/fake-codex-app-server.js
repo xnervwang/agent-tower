@@ -33,6 +33,11 @@
  * each part of the engine that needs them, under test/fake-codex/): each exports handle(method, params, fake) and
  * returns true when it answered. `fake` is { reply, fail, send, threads, thread, uuid, ask, asking }, asking(cwd) the
  * settings thread/start reports for a thread in folder `cwd`.
+ * FAKE_CODEX_KEEP names a file where it keeps what Codex keeps in a conversation's rollout: each thread that has had a
+ * turn, with its turns, each with the message that started it, the items it completed and how it ended, and the count
+ * its ids go on from. An app-server started later with the same file, as after a window's reload, reads them back:
+ * thread/resume and thread/read give a thread it knows as it is, turns and all, and the ids it makes are none of the
+ * kept ones. Without it, each app-server starts knowing no thread, and resumes one with the one earlier turn below.
  */
 const fs = require('fs');
 const path = require('path');
@@ -56,11 +61,56 @@ const running = new Map();
 const threads = new Map();
 let seq = 0;
 
-const send = (m) => process.stdout.write(`${JSON.stringify(m)}\n`);
+const send = (m) => { process.stdout.write(`${JSON.stringify(m)}\n`); keep(m); };
 const note = (method, params) => { if (logFile) fs.appendFileSync(logFile, `${JSON.stringify({ method, params })}\n`); };
 const uuid = () => `01a20000-0000-7000-8000-${String(++seq).padStart(12, '0')}`;
 const thread = (id, cwd, turns = []) => ({ id, sessionId: id, preview: process.env.FAKE_CODEX_PREVIEW || 'Fix the parser', name: null, cwd, createdAt: 1797000000, updatedAt: 1797000100,
   status: { type: 'idle' }, model: 'gpt-test', modelProvider: 'test', source: 'appServer', path: null, turns });
+
+/* The record FAKE_CODEX_KEEP names: { seq, threads: { <id>: thread } }. `said` holds the text of each thread's turn/start
+   until its turn starts; `touched` the threads this app-server has added turns to, which it writes over the file's. */
+const keepFile = process.env.FAKE_CODEX_KEEP || '';
+const said = new Map();
+const touched = new Set();
+function readKept() { try { return JSON.parse(fs.readFileSync(keepFile, 'utf8')); } catch (_) { return null; } }
+function writeKept() {
+  const was = readKept() || {};
+  const all = { ...(was.threads || {}) };
+  for (const id of touched) if (threads.has(id)) all[id] = threads.get(id);
+  const tmp = `${keepFile}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify({ seq: Math.max(seq, Number(was.seq) || 0), threads: all }));
+  fs.renameSync(tmp, keepFile);
+}
+if (keepFile) {
+  const kept = readKept();
+  if (kept) {
+    seq = Math.max(seq, Number(kept.seq) || 0);
+    for (const [id, t] of Object.entries(kept.threads || {})) threads.set(id, t);
+  }
+}
+/* What message `m`, as it goes out, adds to the turns of a thread it knows: a turn that starts, with the message that
+   started it; an item it completed; how it ended. Each is written to the record at once. */
+function keep(m) {
+  const p = m && m.method && m.params;
+  const t = keepFile && p && p.threadId ? threads.get(p.threadId) : null;
+  if (!t) return;
+  const turnOf = (id) => t.turns.find((x) => x.id === id);
+  const now = Math.floor(Date.now() / 1000);
+  if (m.method === 'turn/started' && p.turn && !turnOf(p.turn.id)) {
+    const text = said.get(p.threadId);
+    said.delete(p.threadId);
+    t.turns.push({ id: p.turn.id, status: 'inProgress', startedAt: now, completedAt: null, error: null,
+      items: text === undefined ? [] : [{ type: 'userMessage', id: `user-${p.turn.id}`, content: [{ type: 'text', text, text_elements: [] }] }] });
+  } else if (m.method === 'item/completed' && p.item && turnOf(p.turnId)) {
+    const items = turnOf(p.turnId).items;
+    const at = items.findIndex((i) => i.id === p.item.id && i.type === p.item.type);
+    if (at >= 0) items[at] = p.item; else items.push(p.item);
+  } else if (m.method === 'turn/completed' && p.turn && turnOf(p.turn.id)) {
+    Object.assign(turnOf(p.turn.id), { status: p.turn.status, error: p.turn.error || null, completedAt: now });
+  } else return;
+  touched.add(p.threadId);
+  writeKept();
+}
 
 function ask(method, params) {
   const id = nextServerId++;
@@ -125,6 +175,7 @@ function handle(msg) {
   const reply = (result) => send({ id, result });
   const fail = (message) => send({ id, error: { code: -32600, message } });
   note(method, params);
+  if (keepFile && method === 'turn/start') said.set(params.threadId, (params.input || []).filter((c) => c && c.type === 'text').map((c) => c.text).join('\n'));
   for (const x of extras) if (x.handle(method, params, { reply, fail, send, threads, thread, uuid, ask, asking })) return undefined;
   switch (method) {
     case 'initialize': return reply({ userAgent: 'fake/0.0.1', codexHome: process.env.CODEX_HOME || '/nowhere', platformFamily: 'unix', platformOs: 'linux' });
@@ -143,7 +194,7 @@ function handle(msg) {
         return fail(`failed to acquire thread writer lock: thread ${releasing} already has an active writer`);
       }
       if (unkept.has(params.threadId)) return fail(`no rollout found for thread id ${params.threadId}`);
-      const t = thread(params.threadId, '/w', [{ id: 't0', status: 'completed', startedAt: 1797000000, completedAt: 1797000050, error: null,
+      const t = (keepFile && threads.get(params.threadId)) || thread(params.threadId, '/w', [{ id: 't0', status: 'completed', startedAt: 1797000000, completedAt: 1797000050, error: null,
         items: [{ type: 'userMessage', id: 'u0', content: [{ type: 'text', text: 'Earlier question', text_elements: [] }] }, { type: 'agentMessage', id: 'a0', text: 'Earlier answer' }] }]);
       threads.set(t.id, t);
       reply({ thread: params.excludeTurns ? { ...t, turns: [] } : t, model: process.env.FAKE_CODEX_THREAD_MODEL || 'gpt-test', modelProvider: 'test', reasoningEffort: 'high',

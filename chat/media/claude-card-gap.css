@@ -49,3 +49,10 @@ body[data-agent="Claude Code"] #bottom.cc-holds-card #toBottom {
 body[data-agent="OpenCode"] #bottom.cc-holds-card #toBottom {
   bottom: calc(var(--float-h, var(--fade)) + var(--cc-held-card, 0px) + 8px);
 }
+
+/* A Codex page holds its approval or plan waiting in the log the same way (chat.css), over the bar, which then shows
+   Work locally with the message box hidden under the card (codex-chrome.css): the card's foot is --float-h over the
+   page's foot there too, the bar's height without the box. The button stands 8px over the card. */
+body[data-look="codex"] #bottom.cc-holds-card #toBottom {
+  bottom: calc(var(--float-h, var(--fade)) + var(--cc-held-card, 0px) + 8px);
+}
