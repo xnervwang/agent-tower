@@ -4,17 +4,17 @@
 
 'use strict';
 /*
- * Taking back a message sent to a Claude Code conversation that waits to be written at all (conversation.js
- * waitToWrite(), takeBack()), and the prompts of its session that a program takes up again (background.js
+ * Taking back a message sent to a Claude Code conversation while it still waits to be written (conversation.js
+ * waitToWrite(), takeBack()), and which of its session's prompts a program takes up again (background.js
  * sessionJobsIn(), resumed()):
- *   - two messages sent while a stale program runs a turn of its own are each given held as `waiting` at once, and the
- *     queue names both; takeBack() takes each back, the queue and the line over them follow, neither is written to any
+ *   - two messages sent while a stale program runs a turn of its own are each held at once (`waiting`), and the queue
+ *     names both; takeBack() takes each back, the queue and the line over them follow, neither is written to any
  *     program, and their send() resolves with nothing;
  *   - a message that waits while Claude Code's panel has the conversation open is named by the queue, which the whole
  *     history ends with too; taken back, it is not written once the panel lets the conversation go;
  *   - a program that starts on a transcript whose session scheduled prompts with CronCreate has those still due on its
- *     pending list, to be delivered: a one-shot one due later and a recurring one, not one CronDelete cancelled nor a
- *     one-shot one whose time has passed;
+ *     pending list, to be delivered: a one-shot prompt due later and a recurring prompt, not one CronDelete cancelled
+ *     nor a one-shot one whose time has passed;
  *   - a stale program stopped for the next one keeps its CronCreate prompts pending, not its wake-up, which the program
  *     that resumes the session does not deliver.
  * The programs are stand-ins in this process; ids and words are made up.
@@ -148,7 +148,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const settled = (p) => Promise.race([p, wait(1000).then(() => 'pending')]);
   const timers = (t) => lastPending(t).items.filter((x) => ['timer', 'loop', 'wakeUp'].includes(x.kind)).map((x) => [x.kind, x.id || '', x.armed === true]).sort();
 
-  // 1. Two messages wait for a stale program's own turn: each is held at once, and each can be taken back.
+  // 1. Two messages behind a stale program's own turn.
   {
     const t = setup('turn');
     const k = await schedule(t);
@@ -164,23 +164,23 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const second = t.conv.send('Second that waits.');
     await until(() => heldOf(t, 'First that waits.') && heldOf(t, 'Second that waits.'), 1000);
     const a = heldOf(t, 'First that waits.'), b = heldOf(t, 'Second that waits.');
-    eq([!!a && a.waiting === true, !!b && b.waiting === true], [true, true], 'turn: both messages are given held at once, as waiting to be written');
+    eq([!!a && a.waiting === true, !!b && b.waiting === true], [true, true], 'turn: both messages are held at once, waiting to be written');
     eq(lastQueue(t), [a && a.messageId, b && b.messageId], 'turn: the queue names both, in the order sent');
     eq(await t.conv.takeBack(b ? b.messageId : ''), true, 'turn: takeBack() takes the second one back');
     eq([withdrawn(t, b && b.messageId), lastQueue(t), await settled(second)], ['takenBack', [a && a.messageId], null],
-      'turn: it is withdrawn as taken back, the queue names the first alone, and its send() resolves with nothing');
+      'turn: it is marked taken back, the queue names only the first, and its send() resolves with nothing');
     eq(await t.conv.takeBack(a ? a.messageId : ''), true, 'turn: takeBack() takes the first one back too');
     eq([withdrawn(t, a && a.messageId), lastQueue(t), (t.waits().pop() || [])[0], await settled(first)], ['takenBack', [], '', null],
-      'turn: then nothing waits: the queue is empty and the line over the messages goes');
+      'turn: then nothing waits; the queue is empty and the line over the messages is gone');
     const history = await t.conv.history();
-    eq(history.some((e) => e.type === 'userMessage' && e.held && /that waits/.test(String(e.text))), false, 'turn: the whole history has neither as held');
+    eq(history.some((e) => e.type === 'userMessage' && e.held && /that waits/.test(String(e.text))), false, 'turn: neither is held anywhere in the history');
     k.say({ type: 'result', subtype: 'success', is_error: false, stop_reason: 'end_turn', num_turns: 1, total_cost_usd: 0, usage: {}, session_id: SID });
     eq(!!await until(() => k.gone, 3000), true, 'turn: once its turn has ended the stale program goes');
     await wait(200);
     eq(t.prog.kids.some((c) => t.wrote(c, 'that waits')), false, 'turn: neither message is written to any program');
   }
 
-  // 2. A message that waits while Claude Code's panel has the conversation open, taken back.
+  // 2. A message held while Claude Code's panel has the conversation open.
   {
     let open = { pid: 4252, kind: 'interactive', entrypoint: 'claude-vscode' };
     const t = setup('elsewhere', { elsewhere: () => open });
@@ -191,14 +191,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(lastQueue(t), [id], 'elsewhere: the queue names the message that waits for the panel');
     const history = await t.conv.history();
     eq((history.filter((e) => e.type === 'queue').pop() || {}).messageIds, [id], 'elsewhere: the whole history ends with the queue naming it, for a page that opens later');
-    eq([await t.conv.takeBack(id), withdrawn(t, id), await settled(sent)], [true, 'takenBack', null], 'elsewhere: takeBack() takes it back');
+    eq([await t.conv.takeBack(id), withdrawn(t, id), await settled(sent)], [true, 'takenBack', null], 'elsewhere: takeBack() succeeds');
     open = null;
     await t.conv.catchUp();
     await wait(300);
     eq(t.prog.kids.length, 0, 'elsewhere: once the panel lets the conversation go, no program starts for it');
   }
 
-  // 3. A program that starts on a transcript whose session scheduled prompts takes those still due up again.
+  // 3. A program started on a transcript whose session scheduled prompts.
   {
     const t = setup('resumed');
     const at = Date.now();
@@ -230,7 +230,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     if (k) { t.answer(k, 'Answered.'); await settled(sent); }
   }
 
-  // 4. A stale program stopped for the next one: its CronCreate prompt stays pending, its wake-up does not.
+  // 4. A stale program stopped for the next one.
   {
     const t = setup('wake');
     const k = await schedule(t);

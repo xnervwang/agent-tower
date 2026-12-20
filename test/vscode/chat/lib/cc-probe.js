@@ -9,10 +9,11 @@
  * (with the window's whole picture and the page's text beside each), the page's controls and its focused element as
  * JSON, and for the probes that look for a layout that jumps, a recording of the window (every frame the screen drew,
  * from Chrome's screencast) with a trace of where the message box, the log's scroll and a piece of text were on each
- * animation frame of the page, and lib/flicker-watch.js's record of the page's layout shifts, the rows it took out and
- * put in, and its log's scroll and height (<side>-<label>-flicker.json, with what it found). The two pictures of each moment are joined side by side, as in cc-compare. They show
- * what a picture of a state alone cannot: what a click, a key or a turn does on each page. The probes judge nothing;
- * their pictures are read by whoever judges the checklist they serve (each probe's `items` names its entries).
+ * animation frame of the page, and lib/flicker-watch.js's record of the page's layout shifts, the rows the page took
+ * out and put in, and its log's scroll and height (<side>-<label>-flicker.json, with what it found). The two pages'
+ * pictures of each moment are joined side by side, as in cc-compare, and show what a click, a key or a turn does on
+ * each page. The probes judge nothing; their pictures are read by whoever judges the checklist they serve (each probe's
+ * `items` names its entries).
  *
  * Step `cc-probe` of run.js, taken only when AGENT_TOWER_CHAT_UI_STEPS names it, since run.js then installs Claude
  * Code's extension from the marketplace beside Agent Tower, as for the cc-compare steps, and prepares the window as
@@ -35,7 +36,7 @@
  *   folds         a Bash row and a subagent row opened and closed, recorded                         C2.02
  *   stream        a turn's start, its streamed reply and its calls, recorded from the message sent  C1.18 C2.01
  *   flicker       the long conversation at its end taking a streamed reply, its tab shown again    —
- *                 after a new file's, and the window reloaded, recorded
+ *                 after a new file's tab, then the window reloaded; each recorded
  *   slashes       slash commands that open a dialog or a menu, typed and run                        C1.19 C3.05 C7.05 C7.06 C7.07 C7.08 C7.18
  *   stop          a running turn stopped with the stop button, then another with Escape, with words  C1.26 C3.07 C6.02
  *                 in the box and without: the stand-in's stoppable turn ends on the interrupt, so
@@ -96,12 +97,12 @@
  *                 enters a worktree
  *   replywidth    in the side bar 300px, then 520px wide, four replies (words alone; words and a     —
  *                 call in one message; a thought and words in one message; a subagent's words, its
- *                 call's row opened; stand-in-turns/cc-reply-width.js): each paragraph's line ends and
- *                 the room its words have (replyRoom()), and what is drawn beside the first
+ *                 call's row opened; stand-in-turns/cc-reply-width.js): each paragraph's line ends
+ *                 (replyRoom()), and what is drawn beside the first
  *                 paragraph's lines at rest and with the pointer on it (roomBeside())
  *   clear         /clear on a conversation with history                                              C7.24
  *   btw           /btw while a turn runs                                                             C7.26
- *   subcalls      each subagent in the conversation of the subagent state opened from each page's   C1.28
+ *   subcalls      in the subagent state's conversation, each subagent opened from each page's       C1.28
  *                 agent map, its tool calls shown with the word each ended with; on Claude Code's panel
  *                 its transcript opened from its card too
  *   heads         each row's head in the subagent state's conversation, read in order with its        C1.28
@@ -116,21 +117,21 @@
  *                 run, each answered with the profile's reply that the call was not moved (stand-in-
  *                 profiles/cc-probe.js); each page's Run in background controls measured (bgButtons())
  *   subrows       a command and seven subagents, one in the background (the turn subrows ends of the      C1.28
- *                 probes' stand-in): the page, then Focus view with the run folded and opened, as all run;
- *                 again once three have ended, one has failed and one was stopped, folded and not; then
- *                 once the turn has ended with the background one still running, and once that one has
- *                 ended and the program has answered the notice of its end, folded and not, and its row in
- *                 view. At each, Focus view's rows of the subagents (subRows()) and its folded rows
- *                 (foldRows()), each Agent call's row (agentCards()) and the working line (workingLine())
- *                 measured; with three ended, what each Agent call's row shows below its head (agentOpen()),
- *                 then again with one that finished and the one stopped opened by their titles; then three
- *                 commands run in the background (the turn bgcmds), as they run and once one has completed, one
- *                 failed and one was stopped, each command's row (bgRows()) and the lines of the tasks' ends
- *                 (taskLines()) noted
+ *                 probes' stand-in): the page, then Focus view with the run folded and opened, as all run; again,
+ *                 folded and not, once three subagents have ended (one finished, one failed, one stopped); then
+ *                 once the turn has ended with the background one still running; and once that one has ended too
+ *                 and the program has taken up its notice, folded and not, with that subagent's row in view. At
+ *                 each, Focus view's rows of the subagents (subRows()) and its folded rows (foldRows()), each
+ *                 Agent call's row (agentCards()) and the working line under the log (workingLine()) measured;
+ *                 with three ended, what each Agent call's row shows below its head (agentOpen()), then again
+ *                 after the finished one and the stopped one are opened by their titles; then three commands run
+ *                 in the background (the turn bgcmds), as they run and once one has completed, one failed and one
+ *                 was stopped, each command's row (bgRows()) and the lines that say a task ended (taskLines())
+ *                 noted
  *   bgreopen      a conversation opened again whose commands and subagent ran in the background and ended    C1.28
- *                 (writeBgReopen()): each command's row, the subagent's row, the lines of the tasks' ends and the
- *                 log's words; with AGENT_TOWER_CHAT_CC_PROBE_TRANSCRIPT naming a transcript the real program wrote,
- *                 that one too
+ *                 (writeBgReopen()): each command's row, the subagent's row, the lines that say a task ended,
+ *                 and the log's words; with AGENT_TOWER_CHAT_CC_PROBE_TRANSCRIPT naming a transcript the real
+ *                 program wrote, that one too
  *   fired         a conversation whose scheduled prompts fired (records as Claude Code writes them:  —
  *                 a long prompt, a ScheduleWakeup's, one its code worked out), drawn from its
  *                 transcript; then /rewind's list
@@ -252,9 +253,9 @@ function markMapRow(desc) {
   return null;
 }
 
-/* One line per call row the page shows, in order: on Agent Tower's page a row's name, words, lines and folder, and a
-   subagent's step under its Agent call's row (with "step: " before it); on Claude Code's panel the text of the element
-   that holds each row's tool name. */
+/* One line per call row the page shows, in order: on Agent Tower's page a row's tool name, summary, line range and
+   folder, and a subagent's step under its Agent call's row (with "step: " before it); on Claude Code's panel the text
+   of the element that holds each row's tool name. */
 function rowHeads() {
   const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
   const parts = (e) => [...e.children].filter((c) => !c.hidden && c.getClientRects().length).map((c) => tidy(c.textContent)).filter(Boolean).join(' ');
@@ -337,8 +338,8 @@ function bgButtons() {
   return out;
 }
 
-/* Focus view's rows of the subagents that run under a run's row, as each page draws them, in the page's order: the row
-   before and after each, its words and its numbers, where they sit, how they are drawn, and its dot and line. */
+/* Focus view's rows of the subagents that run under a run's row, as each page draws them, in the page's order: for
+   each, the rows before and after it, its words and numbers with their positions and styles, and its dot and line. */
 function subRows() {
   const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
   const box = (r) => [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)];
@@ -363,7 +364,7 @@ function subRows() {
   });
 }
 
-/* Focus view's folded rows of the runs of calls, as each page draws them, in the page's order: their words. */
+/* Focus view's folded rows of the runs of calls, in the page's order: their words. */
 function foldRows() {
   const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
   return [...document.querySelectorAll('[data-testid="focus-fold-row"], #log .focus-line')].filter((e) => e.getClientRects().length)
@@ -371,8 +372,8 @@ function foldRows() {
 }
 
 /* The call row of each subagent named in `descs` as each page draws it now: what the right end of its head says,
-   whether it shows the icon that opens its transcript, the line under it that says what a background subagent does,
-   and its dot. { desc, found: false } for one not shown. */
+   whether it shows the transcript icon, the line under the row about what a background subagent is doing, and the
+   row's dot. { desc, found: false } for one not shown. */
 function agentCards(descs) {
   const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
   const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
@@ -402,7 +403,7 @@ function agentCards(descs) {
   });
 }
 
-/* What each page shows of the Agent call titled `desc` below its head: the lines of its row's text after the head's,
+/* What each page shows of the Agent call titled `desc` below its head: the lines of text in its row after the head,
    on Agent Tower's page also the lines of the subagent's box (.child) where it shows; null where the row is not drawn. */
 function agentOpen(desc) {
   const tidy = (t) => String(t || '').replace(/[ \t]+/g, ' ').trim();
@@ -428,8 +429,8 @@ function agentOpen(desc) {
   return { open: all.length > at + 2, lines: all.slice(at + 1), child: null };
 }
 
-/* The page's working line under the log, as each page writes it, and on Agent Tower's page the parts at its right that
-   say which calls run (its tool-clock spans) that show. */
+/* The page's working line under the log, as each page writes it, and on Agent Tower's page the tool-clock spans shown
+   at its right, which name the calls that run. */
 function workingLine() {
   const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
   const t = document.querySelector('#status');
@@ -438,7 +439,7 @@ function workingLine() {
   return row ? { text: tidy(row.innerText), clock: [] } : null;
 }
 
-/* The call row of each command named in `descs` (its description) as each page draws it now: its head's words, what
+/* The call row of each command named in `descs` (its description), on each page: its head's words, what
    the row says after them, its dot, and on Claude Code's panel the background states it marks the row with
    (data-in-background) and on Agent Tower's page the row's classes. { desc, found: false } for one not shown. */
 function bgRows(descs) {
@@ -499,11 +500,11 @@ function openCalls() {
 
 /* Your message whose words include `start`, on either page, and its Fork or rewind button: the message's box and the
    box its words are drawn on (Agent Tower's .user-box; on Claude Code's panel the part of the message that holds the
-   words, and whether the panel draws it as a bubble), the button's box and whether it shows, and the box of each word
-   of the message (its time too on Agent Tower's page) cut to its letters as the font draws them, with the words the
-   button lies over; the page's width, and on Agent Tower's page whether its list of your messages is open and its
-   box. With `mark`, the message's words box gets data-ccp-hit and `point` is a spot in it, at its left end, that the
-   list does not cover, for the pointer. */
+   words, and whether the panel draws it as a bubble); the button's box and whether it shows; for each word of the
+   message (its time too on Agent Tower's page), its box cut to its letters as the font draws them, and whether the
+   button lies over it; the page's width, and on Agent Tower's page whether its list of your messages is open and its
+   box. With `mark`, the box that holds the message's words gets data-ccp-hit and `point` is a spot in it, at its left
+   end, that the list does not cover, for the pointer. */
 function ownMark({ start, mark = false }) {
   const R = (b) => ({ top: +b.top.toFixed(1), bottom: +b.bottom.toFixed(1), left: +b.left.toFixed(1), right: +b.right.toFixed(1), width: +b.width.toFixed(1), height: +b.height.toFixed(1) });
   const named = (b) => b.getAttribute('title') === 'Fork or rewind' || b.getAttribute('aria-label') === 'Fork or rewind';
@@ -512,7 +513,7 @@ function ownMark({ start, mark = false }) {
   const b = buttons.find((x) => { const m = msgOf(x); return m && (m.textContent || '').includes(start) && !m.closest('#pinned, #outline'); });
   if (!b) return { found: false, buttons: buttons.length };
   const m = msgOf(b);
-  /* A screen reader's own words: in a box of a pixel or less that clips them, or clipped away. */
+  /* Text meant for screen readers only: inside a box a pixel or less across that clips it, or clipped away. */
   const unseen = (p) => {
     for (let e = p; e && e !== m.parentElement; e = e.parentElement) {
       const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
@@ -785,8 +786,8 @@ function sideOf(t, prep, side, placeKey, dir, log) {
     /* Lists the frames' file names, for a reader that can open a file but cannot list a folder. */
     fs.writeFileSync(path.join(fdir, 'INDEX.txt'), `${names.join('\n')}\n`);
     fs.writeFileSync(path.join(dir, `${side}-${label}-trace.json`), JSON.stringify({ t0, error: err, frames: frames.map((f) => f.at - t0), region: P.region ? P.region.box : null, trace }, null, 0));
-    /* What lib/flicker-watch.js read of the page through the recording, judged from the first frame it shows rows in
-       where the page was built again (a frame of its own after a reload or a tab shown again). */
+    /* What lib/flicker-watch.js read of the page through the recording, from the first frame it shows rows in after the
+       page is built again in a new frame (after a reload, or when its tab is shown again). */
     const fwGot = P.frame ? await P.frame.evaluate(FW.take, t0 - 1000).catch(() => null) : null;
     const seenAt = fwGot ? (fwGot.seen.find((x) => x.t >= t0 && x.vis > 0 && !x.hid) || {}).t : 0;
     const fwJudge = FW.judge(fwGot, frameAfter && seenAt ? seenAt : t0, Date.now());
@@ -890,13 +891,14 @@ const menuState = (P) => P.frame.evaluate(() => {
   };
 }).catch((e) => ({ error: e.message }));
 /* Gives each page the second list for probe ownrow. It first creates the file (OWN_ROW.SECOND_MARK) that makes the
-   stand-ins started from then on list the second list. On Claude Code's panel it sets CLAUDE_CONFIG_DIR in
+   stand-ins started after it report the second list. On Claude Code's panel it sets CLAUDE_CONFIG_DIR in
    claudeCode.environmentVariables to the folder already in use, so that nothing else changes but the panel's host reads
-   its config again and starts a stand-in to do it; the probe puts the setting back once that page is done, before
-   Agent Tower's page, whose channels start with it too. When no second list comes from the host in 30 s, the page is
-   given one in an update_state of its own: the last host message seen (run() keeps them), with the second list in the
-   last config seen, or the second list alone when none was seen. On Agent Tower's page it opens another conversation,
-   whose program lists the second list, which every page of the agent then lists, and closes it again. */
+   its config again and starts a stand-in to do it; the probe puts the setting back once that page is done, before Agent
+   Tower's page, whose channels start with it too. When no second list comes from the host in 30 s, the page is given
+   one in an update_state of its own: the last host message seen (the probe's run() keeps them), with the second list in
+   the last config seen, or the second list alone when none was seen. On Agent Tower's page it opens another
+   conversation, whose program reports the second list; every Claude Code page of Agent Tower then shows that list, and the probe
+   closes the conversation. */
 const OWN_ROW = require('../helper/stand-in-profiles/cc-probe-own-row');
 let ownRowEnvWas;
 async function secondList(P) {
@@ -949,9 +951,10 @@ const SLASH_WORDS = Object.freeze(['fe', 'feedback', 'bu', 'bug', 'report', 'th'
   're', 'rem', 'co', 'clear', 'he', 'help', 'pl', 'plug', 'sk', 'ta', 'mcp', 'hook', 'mem', 'perm', 'out', 'term', 'set',
   'focus', 'acc', 'sign', 'new', 'btw', 'fork', 'look', 'work', 'flag', 'zzq']);
 
-/* The conversation of probe fired: two typed messages with three fired scheduled prompts between them, each answered.
+/* The conversation of probe fired: two messages the user typed, with three scheduled prompts that fired between them,
+   each answered.
    Their records are as Claude Code writes them (isMeta, wakeupSource, wakeupText 'as_scheduled', turnOrigin
-   'scheduled', no origin): a long prompt of a scheduled task, a ScheduleWakeup's prompt, and a prompt the program's code
+   'scheduled', no origin): a scheduled task's long prompt, a ScheduleWakeup prompt, and one the program's code
    worked out, with the lines the program puts before such a prompt. It is written for both pages before the probe
    runs, as prepare() writes the others. */
 const FIRED_ID = '6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b2d1';
@@ -995,8 +998,8 @@ function writeFired(prep) {
 }
 
 /* In the page: for each of `marks`, the paragraph or list item of a reply whose words start with it (the last one on
-   the page), with the right end of each of its lines (the right edge of its last word's box on that line), its own box,
-   its max-width, whether it is the first child of the reply's words, and the right end of the room those words have:
+   the page), with the right edge of each of its lines (of its last word's box on that line), its own box, its
+   max-width, whether it is the first child of the reply's words, and the right end of the space those words can fill:
    the content box of the element under the reply's own (Claude Code's assistant message, Agent Tower's .msg.reply or,
    for a subagent's words, its .agent-step.step-text) that holds them; then the reply's own content box, the inner
    right end of the log that scrolls it, the page's width and the reply's marks (its data- attributes, among them
@@ -1056,8 +1059,8 @@ function replyRoom(marks) {
 
 /* In the page: what is drawn in the room between the right end of the lines of the reply item that starts with `mark`
    and the right end of its room (replyRoom()), on each of its lines: the elements document.elementsFromPoint() gives
-   at five points across that room, the item and the elements holding it left out, each named by its tag, its class
-   (without the panel's generated suffix), its label and its words. Empty lists: nothing but the reply there. */
+   at five points across that room, leaving out the item and the elements that hold it; each is named by its tag, its
+   class (without the panel's generated suffix), its label and its words. Empty lists: nothing but the reply there. */
 function roomBeside(mark) {
   const msgSel = '[data-testid="assistant-message"], .msg.reply, .agent-step.step-text';
   const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
@@ -1092,13 +1095,13 @@ function roomBeside(mark) {
 
 /*
  * The probe bgreopen's conversation, its records as Claude Code 2.1.351 writes them: one message typed; an answer that
- * runs three commands in the background and starts a subagent in the background; then, each in a turn the program
- * began on its own and answered, the notice of the first command's end (completed), of the second's (failed with exit
- * code 1) and of the subagent's (its report and what it used). The third command, which the app stopped, leaves only
- * a queued notice, no record of it. The subagent's transcript and metadata are written beside it. The times are set so
- * that each way of telling how long the subagent ran gives another number: its notice's <duration_ms> 3 s, its own
- * transcript 8 s, its call to its notice 25 s. Written for both pages before the probe runs, as writeFired() writes
- * its conversation.
+ * runs three commands and starts a subagent, all in the background; then, each in a turn the program began on its own
+ * and answered, the notice of the first command's end (completed), of the second's (failed with exit code 1) and of the
+ * subagent's (its report and what it used). The third command, which the app stopped, leaves only a queued notice and
+ * no record of its end. The subagent's transcript and metadata are written beside the conversation's. The times are set
+ * so that the three ways of timing the subagent give three different numbers: its notice's <duration_ms> 3 s, from its
+ * prompt to its report in its own transcript 8 s, its call to its notice 25 s. Written for both pages before the probe
+ * runs.
  */
 const REOPEN_ID = '7d2f1b3c-4e5a-4b6c-9d7e-8f90a1b2c3e4';
 const REOPEN = Object.freeze({
@@ -1148,7 +1151,7 @@ function writeBgReopen(prep) {
       { stdout: '', stderr: '', interrupted: false, isImage: false, noOutputExpected: false, backgroundTaskId: tasks[i], backgroundOutputPath: files[i] }));
   });
   records.push(said(3, 'msg_probe_reopen_calls', [{ type: 'tool_use', id: agentCall, name: 'Agent', input: REOPEN.agent }], 'tool_use'));
-  /* The words the program answers the call with, by which Claude Code's panel knows the subagent it launched. */
+  /* The program's answer to the call; Claude Code's panel finds the launched subagent from it. */
   const launched = ['Async agent launched successfully. (This tool result is internal metadata \u2014 never quote or paste any part of it, including the agentId below, into a user-facing reply.)',
     `agentId: ${REOPEN.agentId} (internal ID - do not mention to user. Use SendMessage with to: '${REOPEN.agentId}', summary: '<5-10 word recap>' to continue this agent.)`,
     'The agent is working in the background. You will be notified automatically when it completes.', `output_file: ${files[3]}`].join('\n');
@@ -1165,7 +1168,6 @@ function writeBgReopen(prep) {
     `<result>${REOPEN.report}</result>`, `<usage><subagent_tokens>${REOPEN.usage.tokens}</subagent_tokens><tool_uses>${REOPEN.usage.uses}</tool_uses><duration_ms>${REOPEN.usage.ms}</duration_ms></usage>`,
     '</task-notification>'].join('\n')));
   records.push(answer(29, 'msg_probe_reopen_a3', REOPEN.answers[2]));
-  /* The command the app stopped: its notice queued, never written as a record. */
   records.push({ type: 'queue-operation', operation: 'enqueue', timestamp: at(29.5), sessionId: REOPEN_ID, stoppedTaskId: tasks[2],
     content: ['<task-notification>', `<task-id>${tasks[2]}</task-id>`, `<tool-use-id>${calls[2]}</tool-use-id>`, `<output-file>${files[2]}</output-file>`, '<status>killed</status>',
       `<summary>Task "${B.commands[2].description}" was stopped by the user or by the app connected to this session</summary>`,
@@ -1193,8 +1195,8 @@ function writeBgReopen(prep) {
   prep.sources.bgreopen = REOPEN_ID;
   prep.shapes[REOPEN_ID] = ccData.shapeOf(file);
   /* A transcript the real program wrote, named by AGENT_TOWER_CHAT_CC_PROBE_TRANSCRIPT (from the work tree's root, or
-     absolute), with the folder of its subagents beside it: copied in as a conversation of the folder, its records'
-     folder made this one's. */
+     absolute), with the folder of its subagents beside it: copied in as a conversation of the probe's folder, with the
+     working folder its records name (cwd) changed to that one. */
   const real = process.env.AGENT_TOWER_CHAT_CC_PROBE_TRANSCRIPT ? path.resolve(process.env.AGENT_TOWER_CHAT_CC_PROBE_TRANSCRIPT) : '';
   if (real && fs.existsSync(real)) {
     const rid = path.basename(real, '.jsonl');
@@ -1215,9 +1217,9 @@ function writeBgReopen(prep) {
   }
 }
 
-/* What probe bgreopen notes of a conversation opened again, under `label`: the rows of its commands and its subagent's
-   row (bgRows(), agentCards()), the lines of the tasks' ends (taskLines()) and the log's words; then a picture with
-   the commands in view and one with the ends of the tasks in view. */
+/* What probe bgreopen records of a reopened conversation, under `label`: the rows of its commands and its subagent's
+   row (bgRows(), agentCards()), taskLines() and the log's words; then one picture with the commands in view and one
+   with the task lines in view. */
 async function reopened(P, label, { commands, agent, last }) {
   await sleep(1500);
   await P.settle(3000);
@@ -1633,8 +1635,8 @@ const PROBES = {
       await look('folded-two');
       await focusKey(false);
       await look('two');
-      /* The rows of a subagent in the foreground opened: the one that failed opens of itself; one that finished and
-         the one the user stopped are opened by their titles, then shut again. */
+      /* What each foreground subagent's row shows: the one that failed opens by itself; one that finished and the one
+         the user stopped are opened by their titles, then shut again. */
       const opened = async (label) => {
         const rows = {};
         for (const d of descs) rows[d] = await P.frame.evaluate(agentOpen, d).catch((e) => e.message);
@@ -1657,12 +1659,12 @@ const PROBES = {
       await look('all-ended-folded');
       await focusKey(false);
       await look('all-ended');
-      /* The background one's row once it has ended, in view. */
+      /* The background subagent's row, scrolled into view once it has ended. */
       await P.scrollTo(R.agents[1].description);
       await look('all-ended-card');
       /* Three commands run in the background (the turn bgcmds), ended one at a time: one completes and one fails, each
-         notice taken up in a turn of the program's own, and one the app stops. Each command's row (bgRows()) and the
-         lines of the tasks' ends (taskLines()) are noted as they run and once all have ended. */
+         notice taken up in a turn of the program's own, and one the app stops. Each command's row (bgRows()) and
+         taskLines() are noted as they run and once all have ended. */
       const B = TURNS.BGCMDS;
       const commands = B.commands.map((c) => c.description);
       const lookBg = async (label) => {
@@ -2350,7 +2352,7 @@ const PROBES = {
   ownmark: { place: 'side', items: [], run: async (P) => {
     if (!(await P.open('empty'))) return;
     await P.send(OWN_MARK);
-    /* The answer: the word a second time on the page, the message itself having the first. */
+    /* The answer has come once "Checked" is on the page twice: the message holds it once. */
     const answered = await until(() => P.frame.evaluate(() => (document.body.innerText.match(/\bChecked\b/g) || []).length >= 2).catch(() => false), 20000, 200);
     P.note('answered', { answered: !!answered });
     await P.settle();
@@ -2370,7 +2372,7 @@ const PROBES = {
       for (const list of P.side === 'tower' ? [false, true] : [false]) {
         const open = P.side === 'tower' ? await listTo(list) : null;
         await P.scrollTo(OWN_MARK_START);
-        /* The pointer on the left end of the message's words box, where the list does not cover it. */
+        /* The pointer on the left end of the box that holds the message's words, where the list does not cover it. */
         const at = await P.frame.evaluate(ownMark, { start: OWN_MARK_START, mark: true }).catch((e) => ({ error: e.message }));
         if (at && at.point) await P.frame.hover('[data-ccp-hit]', { position: at.point, force: true, timeout: 5000 }).catch((e) => P.note('hover failed', { error: e.message }));
         else await P.t.page.mouse.move(2, 2);

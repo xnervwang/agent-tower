@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Tests, outside a window, of the process wrapper the cc-compare steps give Claude Code (lib/cc-compare.js
+ * Tests, run outside a window, of the process wrapper that the cc-compare steps give Claude Code (lib/cc-compare.js
  * writeWrapper). Claude Code's extension starts it with no shell, so on Windows it is an .exe
  * (helper/claude-wrapper.cs, compiled there) that reads claude-wrapper.conf, never a .cmd, which Node cannot start that
  * way (EINVAL); elsewhere a shell script. For a session (arguments holding --input-format) both start the session

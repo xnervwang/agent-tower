@@ -29,8 +29,8 @@
  * claude-settings.js), and in auto mode the line squares the box's top corners. That docked line is read on its own
  * (readDocked). It must sit as claude-permission-mode.js docks it, a .cl-mode-line just before the box in the dock.
  * Its edge matches the box's edge at rest and with the focus in the box (in high contrast the line keeps the contrast
- * border); its top corners are 12px and it has no edge at its bottom. The box under it has square top corners and its
- * own 12px corners at its foot (claude-mode-line-dock.css).
+ * border); its top corners are 12px and its bottom has no border. The box under it has square top corners and its
+ * own 12px bottom corners (claude-mode-line-dock.css).
  *
  * And the context ring with 6% of the window in use: on a Claude Code or OpenCode page as the panel's new look draws its
  * ring, strokes of 1.75px on a circle 6px across, the track the text colour at 16% (the contrast border 0.75px in high

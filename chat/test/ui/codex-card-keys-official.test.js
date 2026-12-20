@@ -193,7 +193,7 @@ const CODEX_ICONS = [
   "",
   "The drawings listed here, which Codex conversations' pages and the chat sidebar's home page show, are icons of the Codex",
   "extension for VS Code (openai.chatgpt) version 26.1215.40051, their paths copied unchanged from its webview/assets/async",
-  "folder. Each is named by the name the extension's icon set gives it or, where one of the extension's own components",
+  "folder. Each is identified by its name in the extension's icon set or, where one of the extension's own components",
   "draws it, by that component's module and the file that holds it. Copyright OpenAI.",
   "",
   "- chat/media/codex-chrome.js MODE_MARKS: ask, module ma38 of 464700.d2fd7c3d8f.js; auto-review, module ve0k of",

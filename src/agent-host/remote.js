@@ -26,14 +26,14 @@
  * When the host runs an older build than this window's (handoff.js), the window claims its build and asks the host to
  * hand over. A host whose hello names 'handsOverEach' hands its conversations over one by one: it lets go of its entry
  * at once and tells its windows to go, which then reach the host of the newer build, and that host relays each
- * conversation the older one still runs until its turn is over (relay.js). An older host hands over once that cuts off
- * nothing a conversation does. The status bar says which while it waits, and again once the window reaches the host of
- * its build. A host whose hello does not name 'queuedHandover' (one of an earlier release)
- * would hand over as soon as a turn ends in a conversation whose engine cannot leave its programs (Codex's), while its
- * program is starting the turn for a message queued behind it, and that message would be lost. Such a host lists that
- * conversation as stopped in that moment too, and once asked it keeps the request and leaves at the next such moment on
- * its own: it is asked only once every such conversation it lists has stayed stopped for a while, and none of them has
- * a message this window sent that no turn has answered yet (yieldWhenStopped). A request the host turns away because it
+ * conversation the older one still runs until its turn is over (relay.js). An older host hands over as soon as that
+ * interrupts no conversation's work. The status bar says which while it waits, and again once the window reaches the
+ * host of its build. A host whose hello does not name 'queuedHandover' (one of an earlier release) would hand over as
+ * soon as a turn ends in a conversation whose engine cannot leave its programs (Codex's), while its program is starting
+ * the turn for a message queued behind it, and that message would be lost. Such a host lists that conversation as
+ * stopped in that moment too, and once asked it keeps the request and leaves at the next such moment on its own: it is
+ * asked only after every such conversation it lists has stayed stopped for a while, and while none of them has a
+ * message this window sent that no turn has answered yet (yieldWhenStopped). A request the host turns away because it
  * is stopping is sent again to the next host.
  *
  * Extra calls: usesHost (true), onDidReset(fn), conversations() and stop() of the host this window uses.
@@ -79,7 +79,7 @@ function windowInstalled() {
 
 /* The kinds of PendingItem that are prompts the conversation scheduled (src/engines/contract.js). */
 const SCHEDULED_KINDS = new Set(['timer', 'loop', 'wakeUp']);
-/* What the end of a Claude Code program makes of the pending event `ev` it last gave (src/engines/claude/mapper.js
+/* How the end of a Claude Code program settles the pending event `ev` it last gave (src/engines/claude/mapper.js
    processEnded(), background.js ended()): a prompt its session scheduled with CronCreate stays, not to be delivered
    while no program runs the conversation, as the next program that resumes it takes it up again from the transcript
    (background.js sessionJobsIn()); its wake-up, which that program does not deliver, is gone; and a durable prompt is
@@ -223,10 +223,10 @@ function connectHost(options = {}) {
   let askedOver = false;
   let oldTimer = null;
   let yieldTimer = null;
-  /* Since when every conversation an older host lists whose engine cannot leave its programs has looked stopped, 0 while
-     one does not (yieldWhenStopped). */
+  /* Since when an older host's conversations whose engine cannot leave its programs have all looked stopped; 0 while one
+     of them does not (yieldWhenStopped). */
   let stoppedSince = 0;
-  /* The pages with messages this window sent that are not answered yet, each with how many. */
+  /* The pages with messages this window sent and no answer yet, with how many each has. */
   const sendingPages = new Map();
   /* Set once the connected host said it is stopping. */
   let leaving = false;
@@ -315,12 +315,12 @@ function connectHost(options = {}) {
 
   /* A host that can `yield` but does not wait for the turn a queued message starts: asked once every conversation it
      lists whose engine cannot leave its programs (`keeps` false) has looked stopped for oldYieldSettleMs, and for
-     oldYieldDueMs while one of them has a message this window sent that no turn has answered yet; looked at again every
-     oldYieldCheckMs until then. Such a host lists the conversation as stopped between the end of a turn and the start of
-     the one its program begins for a message queued behind it, and leaves in that moment once asked, whether the
-     request comes then or came earlier while a turn ran. The message is this window's own as often as not, and then
-     its send() is still waiting for its turn; a queue the user's stop paused starts nothing, and after oldYieldDueMs
-     (as long as a host of this release waits for such a turn, host.js TURN_DUE_MS) the host is asked all the same. */
+     oldYieldDueMs while one of them still has an unanswered message from this window; looked at again every
+     oldYieldCheckMs until then. Such a host lists the conversation as stopped between the end of a turn and the start
+     of the one its program begins for a message queued behind it, and leaves in that moment once asked, whether the
+     request comes then or came earlier while a turn ran. The message is this window's own as often as not, and then its
+     send() is still waiting for its turn; a queue the user's stop paused starts nothing, and after oldYieldDueMs (as
+     long as a host of this release waits for such a turn, host.js TURN_DUE_MS) the host is asked all the same. */
   function yieldWhenStopped() {
     if (yieldTimer || disposed) return;
     const again = () => {
@@ -335,7 +335,7 @@ function connectHost(options = {}) {
       const wait = () => { notice('Agent Tower: background conversations move to this version once that stops nothing they are doing.'); again(); };
       if (!Array.isArray(list) || list.some((c) => c && c.keeps !== true && c.state !== 'stopped')) { stoppedSince = 0; wait(); return; }
       const cut = new Set(list.filter((c) => c && c.keeps !== true).map((c) => String(c.key || '')));
-      /* Read again as the request goes, so that a message sent since the list came is counted. */
+      /* Read again when the request is sent, so that a message sent after the list arrived is counted. */
       const sending = () => [...sendingPages.keys()].some((p) => cut.has(p.key));
       if (!stoppedSince) stoppedSince = Date.now();
       const settle = options.oldYieldSettleMs >= 0 ? options.oldYieldSettleMs : 2000;
@@ -506,7 +506,7 @@ function connectHost(options = {}) {
         if (attached && !p.attaching) answerAgain();
       }
     }
-    /* Gives the host answer `method` with `params` to request `requestId`. The request stays open here until a host has
+    /* Answers request `requestId` with `method` and `params`. The request stays open here until a host has
        taken the answer: one that no host took (AWAY) waits in `answers` for the next attach. */
     function giveAnswer(requestId, method, params) {
       answers.set(requestId, { method, params, sending: true });
@@ -596,7 +596,7 @@ function connectHost(options = {}) {
       },
       closedByHost() { p.gone = true; p.attached = false; },
       /* The host closed the conversation as it stopped, which ended its program, but it had stopped listening to the
-         conversation by then: the pending list that end gives (endedPending()), which the host no longer passes on, is
+         conversation by then: the host no longer passes on the pending list that end gives (endedPending()), so it is
          given here in its place, from the last one heard, so that its page shows which prompts are not delivered now
          and drops the wake-up that went with the process. A Claude Code conversation's: the others' engines keep their
          scheduled prompts outside the program. */
@@ -675,10 +675,11 @@ function connectHost(options = {}) {
         return events || [];
       },
       /* A message the connection lost on its way is sent again once, with the same operation id. One the host said it
-         took (`taken`) goes again marked `again`: the next host answers it with the end of its turn when it took the
-         conversation on (its journal keeps the id), and as over when it opened the conversation anew, which stopped
+         took (`taken`) is sent again with `again` set: the next host answers it with the end of its turn when it took
+         the conversation on (its journal keeps the id), and as over when it opened the conversation anew, which stopped
          the turn; it never sends it again. When no host answers that, it settles as sent with no end, as its turn goes
-         on in its program. One a host answered notOpen goes again once the conversation is open there (reopen()). */
+         on in its program. A message the host answered with notOpen is sent again once the conversation is open there
+         (reopen()). */
       async send(text, extra, how) {
         /* The operation id the page gave the message, else a new one. `kept`: a closing tab or window kept the
            message and now sends it again. */
@@ -728,8 +729,7 @@ function connectHost(options = {}) {
             return done(r && r.taken === true ? undefined : null);
           } catch (e) {
             const code = e && e.code;
-            /* A step that timed out is tried once more on a new connection; after a second timeout the message goes
-               back to its page. */
+            /* A step that timed out is retried (REACH_MS); after a second timeout the message goes back to its page. */
             if (code === 'timeout' && !late) {
               late = true;
               log(`sending ${op} to ${p.id}: ${e.message}; connecting again and sending it once more`);

@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * Through extension.js with an Agent Tower that keeps temporary conversations: after VS Code opens the folder again, a
- * temporary conversation's chat tab that VS Code restored behind another tab is named, for any agent, with the
- * hourglass before its title, as its page would draw it; one that becomes temporary later gets the hourglass, and one
- * that is kept loses it; a temporary conversation's tab VS Code dropped is opened again by the record of the window's
- * chat tabs behind the others (src/host/tab-record.js), for Claude Code, Codex and OpenCode alike, and named the same
- * way. A resource's name read back has no hourglass in it.
+ * These tests run extension.js with Agent Tower keeping temporary conversations. After VS Code opens the folder again,
+ * a temporary conversation's chat tab that VS Code restored behind another tab has the hourglass before its title, as
+ * its page draws it; one that becomes temporary later gets the hourglass, and one that is kept loses it. A temporary
+ * conversation's tab that VS Code dropped is opened again behind the others from the record of the window's chat tabs
+ * (src/host/tab-record.js) and named the same way. This holds for Claude Code, Codex and OpenCode. A title read back
+ * from a tab's resource (nameOfUri) has no hourglass.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -77,7 +77,7 @@ const until = async (fn, ms = 5000) => {
 };
 const chatUri = (id, name) => vscode.Uri.from({ scheme: 'agenttowerchat-session', path: `/${id}/${name}` });
 
-test('restored tabs of temporary conversations are named with the hourglass, including the ones of each agent the record opens again', async () => {
+test('restored tabs of temporary conversations are named with the hourglass, and so are the tabs of each agent that the record opens again', async () => {
   fs.mkdirSync(STORE, { recursive: true });
   fs.writeFileSync(path.join(STORE, 'chat-tabs.json'), JSON.stringify({ format: 1, at: Date.now(), tabs: [
     { sessionId: OC, title: 'Docs for the parser', viewColumn: 1, engine: 'opencode' },
@@ -110,7 +110,7 @@ test('restored tabs of temporary conversations are named with the hourglass, inc
   assert.ok(opened.includes(`/${GONE}/A dropped one`), `a dropped ordinary tab is opened again under its title: ${opened}`);
   assert.ok(opened.includes(`/${GONE_TEMP}/${HOURGLASS} A dropped temporary one`), `and a dropped temporary Claude Code tab, with the hourglass: ${opened}`);
   assert.ok(opened.includes(`/${GONE_CX_TEMP}/${HOURGLASS} Dropped Codex one`), `and a dropped temporary Codex tab: ${opened}`);
-  assert.ok(opened.includes(`/${GONE_OC_TEMP}/${HOURGLASS} Dropped OpenCode one`), `and a dropped temporary OpenCode tab, as the other two agents' are: ${opened}`);
+  assert.ok(opened.includes(`/${GONE_OC_TEMP}/${HOURGLASS} Dropped OpenCode one`), `and a dropped temporary OpenCode tab: ${opened}`);
   assert.deepStrictEqual([GONE_TEMP, GONE_CX_TEMP, GONE_OC_TEMP].map((id) => opened.filter((p) => p.startsWith(`/${id}/`)).length), [1, 1, 1],
     `each dropped temporary tab is opened once: ${opened}`);
   assert.strictEqual(control.groups[0].activeTab.label, 'notes.txt', 'the tab in front stays in front');

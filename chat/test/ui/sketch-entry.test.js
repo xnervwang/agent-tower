@@ -30,7 +30,7 @@ test('Sketch is offered where the page takes images, nothing waits for its answe
   assert.equal(S.ON, true);
 });
 
-test('the page works the offer out from what it takes, its requests and its goal mode, and every row asks it', () => {
+test('whether the page offers a sketch depends on whether it takes images, whether a request is waiting and its goal mode, and every entry row checks it', () => {
   assert.match(PAGE, /const sketchOffered = \(\) => !!window\.ChatSketch && window\.ChatSketch\.offered\(\{ images: caps\.images === true, waiting: !!waitingAsk\(\), goal: goalMode === true \}\);/);
   assert.match(PAGE, /const items = C\.addMenu\(\{ \.\.\.takes\(\), browser: !!CR && CR\.offered\(\), sketch: !!SK && sketchOffered\(\) && window\.ChatSketch\.addRow\(\) \}\);/);
   assert.match(PAGE, /sketch: !!SK && sketchOffered\(\) && window\.ChatSketch\.plusRow\(\) \}\),/);
@@ -144,7 +144,7 @@ test('a sketch the page has no room for is refused with the page\'s words, and t
   const room = S.create({ offered: () => true, addImage: (f) => { got.push(f); return true; } });
   assert.deepEqual(room.attach({ blob: new Blob(['x'], { type: 'image/png' }) }, null), { attached: true });
   assert.deepEqual(got.map((f) => [f.name, f.type]), [['Sketch.png', 'image/png'], ['Sketch.png', 'image/png']]);
-  /* The page answers from addImageFile: what it left out, said as for a file left out, or true once it took the file. */
+  /* sketchImage() answers with what addImageFile() refused, in the words used for a refused file, or true once it took the file. */
   assert.match(PAGE, /function sketchImage\(file, opts\) \{\n\s*const refused = \[\];\n\s*addImageFile\(file, refused, opts\);\n\s*if \(!refused\.length\) return true;\n\s*showLeftOut\(refused\.join\(' '\)\);\n\s*return \{ refused: refused\.join\(' '\) \};/);
   assert.match(PAGE, /addImage: \(f, o\) => sketchImage\(f, o\)/);
   assert.match(PAGE, /if \(!swap && images\.length \+ imagesReading >= MAX_IMAGES\) \{ say\(`A message can have at most \$\{MAX_IMAGES\} images\.`\); return; \}/);

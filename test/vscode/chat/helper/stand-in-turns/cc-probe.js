@@ -33,11 +33,12 @@
  *              second in the background (listed as a background task, its call answered at once), the others in the
  *              foreground; the first reads SUBROWS.read, and progress messages give the first, second and fourth
  *              their tokens (SUBROWS.usage) and the second its summary. Once gate `subrows-0` opens the last three
- *              end; once `subrows-1` opens the command and the first end and the turn ends with SUBROWS.closing while
- *              the second runs on; it ends once `subrows-2` opens, the notice of its end giving its usage
- *              (SUBROWS.awayUsage). `[turn:cc-probe] subrows ends` starts the two of SUBROWS.endings in the foreground
- *              after the five: the first runs a command (SUBROWS.lint) that fails once `subrows-0` opens, and then
- *              its call fails of itself (SUBROWS.failed); the second runs a command (SUBROWS.rebuild) and the user
+ *              end; once `subrows-1` opens, the command and the first subagent end, and the turn ends with
+ *              SUBROWS.closing while the second runs on; it ends once `subrows-2` opens, the notice of its end
+ *              giving its usage (SUBROWS.awayUsage). `[turn:cc-probe] subrows ends` starts the two subagents of
+ *              SUBROWS.endings in the foreground after the five: the first runs a command (SUBROWS.lint) that
+ *              fails once `subrows-0` opens, and then its call fails on its own (SUBROWS.failed); the second runs
+ *              a command (SUBROWS.rebuild) and the user
  *              stops it then, as Claude Code 2.1.351 ends a subagent stopped alone: its task killed, its command
  *              declined, its call ended with the program's line for a stop (SUBROWS.stopped) marked interrupted.
  *              Once the background one has ended, the program takes up the notice of its end in a turn of its own,
@@ -111,9 +112,9 @@ const BGBUTTON = Object.freeze({
   closing: 'The integration tests pass and the docs are up to date.',
   gates: Object.freeze(['bgbutton-0', 'bgbutton-1']),
 });
-/* The words, calls and gates of the subrows turn. The subagents in the order of their calls: the first in the
-   foreground, reading a file, with its tokens counted; the second in the background, with a summary and its tokens;
-   the last three in the foreground, the fourth with its tokens counted and nothing said of what it does. */
+/* The words, calls and gates of the subrows turn. Its subagents, in the order of their calls: the first runs in the
+   foreground, reads a file and has its tokens counted; the second runs in the background, with a summary and its
+   tokens; the last three run in the foreground, and the fourth has its tokens counted but no summary. */
 const SUBROWS = Object.freeze({
   opening: 'I will run the unit tests and ask five helpers to look the project over meanwhile.',
   command: Object.freeze({ command: 'npm test -- --runInBand', description: 'Run the unit tests' }),
@@ -147,16 +148,17 @@ const SUBROWS = Object.freeze({
   lint: Object.freeze({ command: 'npm run lint:docs', description: 'Lint the docs' }),
   lintOutput: 'Exit code 1\ndocs/guide.md: 3 warnings',
   failed: 'Agent stopped: the subagent ran out of turns',
-  /* The command the subagent the user stops runs until then. */
+  /* The command that the subagent the user stops is running when it is stopped. */
   rebuild: Object.freeze({ command: 'npm run build:index', description: 'Rebuild the index' }),
   stopped: '[Request interrupted by user for tool use]',
   /* What the program says the background subagent used, on the notice of its end. */
   awayUsage: Object.freeze({ total_tokens: 22400, tool_uses: 3, duration_ms: 3400 }),
   takenUp: 'The changelog check is done: every tag is named.',
 });
-/* The words, calls and gates of the bgcmds turn: three commands the model runs in the background in one answer, each
-   ending at a gate of its own, as Claude Code 2.1.351 ends them: the first completes, the second fails with exit code 1
-   and the third is stopped by the app (a stop_task request). `ran` is how long each ran, as the program says it. */
+/* The words, calls and gates of the bgcmds turn: the model runs three commands in the background in one answer. Each
+   ends when its own gate opens, the way Claude Code 2.1.351 ends them: the first completes, the second fails with exit
+   code 1 and the third is stopped by the app (a stop_task request). `ran` is each command's run time as the program
+   reports it. */
 const BGCMDS = Object.freeze({
   opening: 'I will build the docs, check the links and watch the logs in the background.',
   commands: Object.freeze([
@@ -175,7 +177,7 @@ const BGCMDS = Object.freeze({
 const commandNotice = (taskId, toolId, file, status, summary) => ['<task-notification>', `<task-id>${taskId}</task-id>`, `<tool-use-id>${toolId}</tool-use-id>`,
   `<output-file>${file}</output-file>`, `<status>${status}</status>`, `<summary>${summary}</summary>`, '</task-notification>'].join('\n');
 /* The notice the program gives the model once subagent `title` that ran in the background (task `taskId`, call
-   `toolId`) has finished with `report`, having used `usage`, as its transcript writes it. */
+   `toolId`) has finished with `report` and usage `usage`, as its transcript writes it. */
 const agentNotice = (taskId, toolId, title, report, usage) => ['<task-notification>', `<task-id>${taskId}</task-id>`, `<tool-use-id>${toolId}</tool-use-id>`,
   '<status>completed</status>', `<summary>Agent "${title}" finished</summary>`, `<result>${report}</result>`,
   `<usage><subagent_tokens>${usage.total_tokens}</subagent_tokens><tool_uses>${usage.tool_uses}</tool_uses><duration_ms>${usage.duration_ms}</duration_ms></usage>`,
@@ -315,7 +317,7 @@ async function play(ctx, words) {
         totalDurationMs: 4000, totalTokens: 3000, totalToolUseCount: 1 });
     };
     /* Call `i` of the turn's own ends with error `text`, as the program sends it and keeps it; `meta` its
-       tool_result_meta entry, `kept` what the transcript keeps of that. */
+       tool_result_meta entry, `kept` the part of it the transcript keeps. */
     const failedCall = (i, text, meta = null, kept = {}) => {
       const message = { role: 'user', content: [{ type: 'tool_result', tool_use_id: calls[i], content: text, is_error: true }] };
       ctx.out({ type: 'user', message, parent_tool_use_id: null, ...ctx.base(), tool_use_result: `Error: ${text}`, ...(meta ? { tool_result_meta: [{ id: calls[i], ...meta }] } : {}) });
@@ -351,9 +353,9 @@ async function play(ctx, words) {
         parent_tool_use_id: calls[5], ...ctx.base(), tool_use_result: `Error: ${R.lintOutput}` });
       kit.sys(ctx, 'task_updated', { task_id: tasks[5], patch: { status: 'failed', end_time: Date.now() } });
       failedCall(5, R.failed);
-      /* The user stops the second subagent alone (stop_task), as Claude Code 2.1.351 ends it: its task killed, the
-         command it ran declined, and its call ended with the program's line for a stop and the mark that it was
-         interrupted; the turn goes on. */
+      /* The user stops the second subagent alone (stop_task), and the program ends it as Claude Code 2.1.351 does: its
+         task is killed, the command it ran is declined, and its call ends with the program's stop line
+         (SUBROWS.stopped), marked interrupted. The turn goes on. */
       kit.sys(ctx, 'task_updated', { task_id: tasks[6], patch: { status: 'killed', end_time: Date.now() } });
       kit.sys(ctx, 'task_notification', { task_id: tasks[6], tool_use_id: calls[6], status: 'stopped', summary: agents[6].description });
       ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: rebuild, content: DECLINED, is_error: true }] },
@@ -376,9 +378,9 @@ async function play(ctx, words) {
         usage: R.awayUsage });
       kit.sys(ctx, 'background_tasks_changed', { tasks: [] });
       if (!ends) return;
-      /* The program takes up the notice in a turn of its own, as Claude Code 2.1.351 does: it starts again (its init)
-         and answers, with no message for the notice on its output; its transcript keeps the notice as a record nobody
-         typed, made by the task. */
+      /* The program takes up the notice in a turn of its own, as Claude Code 2.1.351 does: it starts again, sending its
+         init, and answers. Its output has no message for the notice, while its transcript keeps the notice as a record
+         nobody typed, made by the task. */
       const notice = agentNotice(tasks[away], calls[away], agents[away].description, R.awayReport, R.awayUsage);
       const recordedAt = new Date().toISOString();
       ctx.keep({ type: 'user', uuid: crypto.randomUUID(), timestamp: recordedAt, origin: { kind: 'task-notification', producer: 'session-task' }, promptSource: 'system',
@@ -406,10 +408,10 @@ async function play(ctx, words) {
     });
     ctx.answer([{ type: 'text', text: B.started }], 'end_turn');
     ctx.end(B.started);
-    /* Command `i` ends with `status` (the task's: 'completed', 'failed' or 'killed') and `summary`, the notice's status
-       `told`; with `answer`, the program then takes up the notice in a turn of its own, with no message for it on its
-       output and the notice kept in its transcript. A command the app stopped is told to the model with no record of
-       its notice and no turn, as Claude Code 2.1.351 does. */
+    /* Ends command `i`: its task gets `status` ('completed', 'failed' or 'killed'), and its notice gets status `told`
+       and `summary`. With `answer`, the program then takes up the notice in a turn of its own, with no message for it
+       on its output and the notice kept in its transcript. For a command the app stopped, the model is told, but no
+       record of the notice is kept and no turn runs, as in Claude Code 2.1.351. */
     const ended = (i, status, told, summary, answer) => {
       kit.sys(ctx, 'task_updated', { task_id: tasks[i], run_id: runs[i], patch: { status, end_time: Date.now() } });
       kit.sys(ctx, 'task_notification', { task_id: tasks[i], run_id: runs[i], tool_use_id: calls[i], status: told, output_file: files[i], summary, duration_ms: B.ran[i] });

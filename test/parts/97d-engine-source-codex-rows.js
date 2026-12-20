@@ -139,19 +139,19 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     codex.sessionsInView([ACTIVE, CC, PAUSED, ACTIVE, 5]);
     await new Promise((r) => setImmediate(r));
     eq([asked.slice(from), typeof claude.sessionsInView], [[['goalsOnScreen', [ACTIVE, PAUSED], String(process.pid)]], 'undefined'],
-      'the rows the session list has on the screen go to the Codex engine to read their goals: this source\'s own, each once, named by this window\'s extension host; the Claude Code source is told none');
+      'the Codex engine is asked to read the goals of the session list\'s rows on screen: this source\'s own, each once, named by this window\'s extension host; the Claude Code source is told none');
     const again = asked.length;
     await codex.listSessions({ folders: ['/w'] });
     await new Promise((r) => setImmediate(r));
     eq(asked.slice(again).filter((a) => a[0] === 'goalsOnScreen'), [['goalsOnScreen', [ACTIVE, PAUSED], String(process.pid)]],
-      'and they are told again after each listing, for an engine that started again since');
+      'and are sent again after each listing, in case the engine has restarted since');
     codex.sessionsInView([]);
     await new Promise((r) => setImmediate(r));
     const none = asked.length;
     await codex.listSessions({ folders: ['/w'] });
     await new Promise((r) => setImmediate(r));
     eq(asked.slice(none - 1).filter((a) => a[0] === 'goalsOnScreen'), [['goalsOnScreen', [], String(process.pid)]],
-      'once none are on the screen the engine is told so, and a listing tells it nothing more');
+      'once none are on the screen the engine is told so, and later listings send it nothing more');
   }
 
   /* ── what a row says still runs ── */

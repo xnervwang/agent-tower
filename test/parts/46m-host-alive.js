@@ -325,7 +325,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     h.close();
   }
 
-  /* ── A supervisor's message to one whose agent goes on in the host with no window reaches it with no tab opened ── */
+  /* ── A supervisor's message reaches a conversation whose agent goes on in the host with no window, opening no tab ── */
   {
     const crypto = require('crypto');
     const until = async (fn) => { for (let i = 0; i < 150 && !fn(); i++) await wait(20); };
@@ -359,7 +359,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await until(() => fs.existsSync(path.join(svc.dir, 'relay', `${id}.result.json`)));
     const answer = JSON.parse(fs.readFileSync(path.join(svc.dir, 'relay', `${id}.result.json`), 'utf8'));
     eq([answer.outcome, order.map((o) => o.slice(0, 2))], ['submitted', [['deliver', OC]]],
-      "a supervisor's message, carried out in a window, to a conversation whose agent goes on in the host with no window goes to it, and no tab of it opens");
+      "a supervisor's message, carried out in a window, reaches a conversation whose agent goes on in the host with no window, and no tab of the conversation opens");
     listen.dispose();
     h.close();
   }

@@ -6,10 +6,10 @@
 /*
  * A Claude Code conversation's history drawn again in the conversation host (src/agent-host/host.js, the engine's
  * historyReplaced event of src/engines/contract.js): the host starts the conversation's events again from the history
- * the event gives, as after a reload, and every window attached reads the conversation again whole (remote.js
- * onDidReset), the event itself handed to none of them; a window that attaches later reads that history, the events
- * after it following. An OpenCode conversation's event of that name is an event like any other. The engine is the fake
- * one of test/fake-host-engine.js; ids and words are made up.
+ * the event gives, as after a reload, and every attached window reads the whole conversation again (remote.js
+ * onDidReset), the event itself handed to none of them; a window that attaches later reads that history and then the
+ * events after it. For an OpenCode conversation, an event with that name is handled like any other. The engine is the
+ * fake one of test/fake-host-engine.js; ids and words are made up.
  */
 const path = require('path');
 
@@ -26,7 +26,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const d = dirs(base);
   const fake = createFakeEngine();
   const other = createFakeEngine();
-  /* The fake engine as the Claude Code one: its conversations are Claude Code's. */
+  /* Makes the fake engine's conversations Claude Code ones. */
   const as = (c) => { if (c) c.engine = 'claude'; return c; };
   const claude = { ...fake.engine, id: 'claude', label: 'Claude Code',
     createSession: async (cwd, o) => as(await fake.engine.createSession(cwd, o)), session: async (id, o) => as(await fake.engine.session(id, o)) };
@@ -60,7 +60,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const texts = (evs) => evs.filter((e) => e.type === 'userMessage').map((e) => e.text);
     eq([(both || []).filter((r) => r.id === c1.id).map((r) => r.w).sort(), (both || []).filter((r) => r.id === c1.id).map((r) => texts(r.events))],
       [[1, 2], [['first', 'from the panel', 'waits'], ['first', 'from the panel', 'waits']]],
-      'claude: every window attached reads the conversation again whole, as the history the event gives');
+      'claude: every attached window reads the whole conversation again, as the history the event gives');
     eq([seen1.some((e) => e.type === 'historyReplaced'), seen2.some((e) => e.type === 'historyReplaced')], [false, false],
       'claude: the event itself reaches no window');
     fake.emitTo(c1.id, { type: 'turnStart', turnId: 'turn-c', at: 7 });
@@ -71,7 +71,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     try {
       const c3 = await w3.session(c1.id);
       const read = await c3.history();
-      eq(texts(read), ['first', 'from the panel', 'waits', 'waits'], 'claude: a window that attaches later reads that history, the events after it following');
+      eq(texts(read), ['first', 'from the panel', 'waits', 'waits'], 'claude: a window that attaches later reads that history and then the events after it');
       await c3.dispose();
     } finally { await w3.dispose(); }
 

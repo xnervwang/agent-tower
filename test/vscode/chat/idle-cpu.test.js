@@ -4,7 +4,8 @@
 
 'use strict';
 /* The arithmetic behind the idle-cpu window step (lib/idle-cpu.js): how a process's CPU time is read on Linux and
-   macOS, the average and busiest share of a core over a run of reads, and when a process goes over its ceiling. */
+   macOS, the average share of a core over a run of reads and the share in the busiest interval, and when a process
+   goes over its ceiling. */
 const test = require('node:test');
 const assert = require('node:assert');
 const I = require('./lib/idle-cpu');
@@ -17,7 +18,7 @@ test('a /proc stat line gives its utime and stime in milliseconds, whatever its 
   assert.strictEqual(I.fromStat('garbage', 100), null);
 });
 
-test('a CPU time as ps prints it on macOS gives milliseconds', () => {
+test('a CPU time as ps prints it on macOS is read as milliseconds', () => {
   assert.strictEqual(I.fromClock('0:01.25'), 1250);
   assert.strictEqual(I.fromClock('12:00.50'), 720500);
   assert.strictEqual(I.fromClock('1:02:03.00'), 3723000);
@@ -25,7 +26,7 @@ test('a CPU time as ps prints it on macOS gives milliseconds', () => {
   assert.strictEqual(I.fromClock('n/a'), null);
 });
 
-test('the reads of a group give its average share of one core and its busiest interval\'s, a process missing from a read left out of that interval', () => {
+test('the reads of a group give its average share of one core and its share in the busiest interval; a process missing from a read is left out of that interval', () => {
   const samples = [
     { at: 0, cpu: { 1: 1000, 2: 500 } },
     { at: 10000, cpu: { 1: 1100, 2: 500 } },
@@ -68,7 +69,7 @@ test('a window that keeps asking Codex for its list while idle goes over, whatev
   assert.deepStrictEqual(I.overLimits(fine, { count: 0, lines: 0, methods: {} }), ['the Codex stand-in wrote no requests'], 'a stand-in that logged nothing means the count did not work');
 });
 
-test('the Codex stand-in\'s log gives the requests after a line, by method, a broken line skipped', () => {
+test('the Codex stand-in\'s log gives the requests after a line, by method, skipping a broken line', () => {
   const text = ['{"method":"initialize"}', '{"method":"thread/list"}', 'not json', '{"method":"thread/list"}', '{"method":"thread/goal/get"}', ''].join('\n');
   assert.deepStrictEqual(I.requestsOf(text), { count: 4, lines: 5, methods: { initialize: 1, 'thread/list': 2, 'thread/goal/get': 1 } });
   assert.deepStrictEqual(I.requestsOf(text, 2), { count: 2, lines: 5, methods: { 'thread/list': 1, 'thread/goal/get': 1 } });

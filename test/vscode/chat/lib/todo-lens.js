@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * The link over TODO comments (chat/src/host/codex-cmds.js), for test/vscode/chat/run.js on the fake backend, in a file
- * of the window's folder: with agentTower.chat.commentCodeLens set to `claude` and Claude Code's program the stand-in
- * (helper/claude-stand-in.js), the editor shows Implement with Claude Code over the comment, and selecting it starts a
- * Claude Code conversation in the chat sidebar whose first message, Codex's request, names the file, the line and the
- * comment, and reaches the program; with `opencode` the same with Implement with OpenCode and the fake backend's
- * OpenCode; with `off` the file shows no link. The settings are put back and the file removed at the end.
+ * The link over TODO comments (chat/src/host/codex-cmds.js), tested by test/vscode/chat/run.js on the fake backend in a
+ * file of the window's folder: with agentTower.chat.commentCodeLens set to `claude` and Claude Code's program the
+ * stand-in (helper/claude-stand-in.js), the editor shows Implement with Claude Code over the comment, and selecting it
+ * starts a Claude Code conversation in the chat sidebar whose first message, Codex's request, names the file, the line
+ * and the comment, and reaches the program; with `opencode`, Implement with OpenCode does the same with the fake
+ * backend's OpenCode; with `off` the file shows no link. The settings are put back and the file removed at the end.
  */
 const fs = require('fs');
 const path = require('path');
@@ -42,7 +42,7 @@ async function run(t) {
   /* The titles of the links the editor shows now. */
   const titles = () => page.locator(LENS).allTextContents().then((l) => l.map((s) => s.trim()).filter(Boolean), () => []);
   const sidebarNow = () => ext('return api.test.sidebar();').catch(() => null);
-  /* The page of conversation `id`, as soon as it shows the message that names `words`. */
+  /* The page of conversation `id`, once it shows a message that contains `words`. */
   const pageOf = (id, words) => until(async () => {
     for (const fr of page.frames()) {
       try {

@@ -6,7 +6,7 @@
 /*
  * The host's side of an OpenCode page's Review changes (src/host/opencode-changes.js): what the page is told, the
  * multi-file diff a click opens, the figures marked as maybe out of date once a turn ends, that nothing is read but on a
- * click, the notices for no changes and for no snapshots; and how the extension and the panel take it.
+ * click, the notices for no changes and for no snapshots; and how the extension and the panel wire it in.
  */
 const nodeTest = require('node:test');
 const test = (name, fn) => nodeTest(name, { timeout: 15000 }, fn);
@@ -54,11 +54,11 @@ test('the page is told to show the button once the conversation has a turn, with
   s.part.onMessage({ type: 'ocChangesReady' });
   assert.deepEqual(s.last(), { type: 'ocChanges', shown: false, totals: null, at: 0, stale: false, reading: false, note: '' });
   s.conv.emit({ type: 'turnEnd' });
-  assert.equal(s.last().shown, true, 'a turn that ends brings the button');
+  assert.equal(s.last().shown, true, 'the button shows once a turn ends');
   assert.equal(s.conv.reads, 0, 'nothing was read');
 });
 
-test('a conversation whose OpenCode cannot give its changes has no button; one with no sessionChanges() has no part', (t) => {
+test('a conversation whose OpenCode cannot give its changes has no button; for one with no sessionChanges() the part is not made at all', (t) => {
   const s = setup(t, THREE, { shows: false });
   s.part.onMessage({ type: 'ocChangesReady' });
   assert.equal(s.last().shown, false);
@@ -89,10 +89,10 @@ test('a click reads the changes once and opens them in a multi-file diff, each f
   const told = s.last();
   assert.deepEqual([told.shown, told.totals, told.stale, told.reading, told.at], [true, { count: 3, added: 3, removed: 2 }, false, false, 1765000000000]);
   const busy = s.posted.filter((m) => m.type === 'ocChanges' && m.reading === true);
-  assert.equal(busy.length, 1, 'the page was told while it read');
+  assert.equal(busy.length, 1, 'the page was told a reading was running');
 });
 
-test('a click while a reading runs reads nothing more', async (t) => {
+test('a click during a reading starts no other reading', async (t) => {
   let release;
   const s = setup(t, () => new Promise((r) => { release = () => r(THREE); }));
   s.part.onMessage({ type: 'ocReview' });
@@ -154,7 +154,7 @@ test('a reading that fails is shown as a warning with OpenCode\'s words', async 
   assert.equal(s.last().reading, false);
 });
 
-test('a file whose patch gives no text is named as not compared; the others open', async (t) => {
+test('a file whose patch has no text is listed as not compared; the others open', async (t) => {
   const s = setup(t, { ...THREE, files: [THREE.files[1], { file: 'app/logo.png', status: 'modified', additions: 0, deletions: 0, patch: 'Binary files differ\n' }] });
   assert.equal(await s.part.review(), 'partial');
   assert.deepEqual(s.vscode.rec.infos, ['Couldn’t compare logo.png because OpenCode gave no text of it.']);
