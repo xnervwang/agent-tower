@@ -77,7 +77,7 @@ function page(agent, { parts = [], narrow = false } = {}) {
      entries of the round it is told in. */
   const sized = (withPage = false) => resizes[0].cb(withPage ? [{ target: root }, { target: composer }] : [{ target: composer }]);
   return { tools, composer, root, frames, run, resize: () => resized.forEach((fn) => fn()), sized, changed: () => mutations[0].cb([]),
-    looked: () => mutations[1].cb([]), fits: () => window.ComposerFit.fits || 0, watched: () => resizes[0].targets, resized, resizes, mutations, made, F: window.ComposerFit };
+    looked: () => mutations[1].cb([]), fits: () => window.ComposerFit.fits || 0, watched: () => resizes[0].targets, resized, resizes, mutations, made, document, F: window.ComposerFit };
 }
 
 test('a change to the row\'s parts is fitted at once, with no animation frame asked for', () => {
@@ -249,5 +249,28 @@ test('a width of the box that differs by less than a pixel, its clientWidth the 
     p.composer.clientWidth = 300;
     fine.cb([{ target: p.composer }]);
     assert.equal(p.frames.length, 0, `${agent}: a new clientWidth is left to the box's width observer`);
+  }
+});
+
+test('the box that measures the mode\'s words is kept off the body, whose other children a sign-in page makes inert, and is out of reach itself', () => {
+  /* Claude Code's sign-in page (claude-signin.js cover()) makes the body's children inert as it comes up, and leaves the
+     page's dialogs, which come over it later, in reach; a measuring box added to the body after it would be left in
+     reach under it. */
+  for (const agent of ['Claude Code', 'OpenCode']) {
+    const p = page(agent, { narrow: true });
+    const onBody = [], onRoot = [];
+    p.document.body.append = (...n) => onBody.push(...n);
+    p.root.append = (...n) => onRoot.push(...n);
+    p.document.createElement = (tag) => {
+      const attrs = {};
+      return { tagName: String(tag).toUpperCase(), style: {}, inert: false, isConnected: true, textContent: '', setAttribute: (k, v) => { attrs[k] = String(v); }, attrs,
+        attachShadow: () => ({ append: () => {} }), getBoundingClientRect: () => ({ width: 48 }) };
+    };
+    const select = { hidden: false, selectedIndex: 0, options: [{ text: 'Ask before edits' }], getClientRects: () => [{}], getBoundingClientRect: () => ({ width: 100 }) };
+    p.tools.querySelector = (sel) => (sel === '.send-group .mode-pick select' ? select : null);
+    p.changed();
+    assert.deepEqual(onBody, [], `${agent}: nothing is added to the body`);
+    assert.deepEqual(onRoot.map((n) => [n.tagName, n.attrs['aria-hidden'], n.inert]), [['DIV', 'true', true]],
+      `${agent}: the measuring box goes on the page's root element once, hidden from screen readers and inert`);
   }
 });

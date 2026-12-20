@@ -388,8 +388,10 @@
   };
   const px = (v) => parseFloat(v) || 0;
   /* The width of the words `text` in the font of `e`, as the page lays them out: a span with `e`'s font, out of sight
-     in a shadow root of its own at the end of the body, so that setting its words and font reaches none of the page's
-     mutation observers. Not a canvas's measure: a canvas measures words at their CSS size, while the page lays them
+     in a shadow root of its own, so that setting its words and font reaches none of the page's mutation observers. Its
+     box is inert and goes on the page's root element, after the body, not in the body: Claude Code's sign-in page makes
+     the body's other children inert as it comes up (claude-signin.js cover()), and a box first added after that would be
+     the one child left in reach under it. Not a canvas's measure: a canvas measures words at their CSS size, while the page lays them
      out at their size on the screen, and in a window zoomed out to 0.69 screen pixels a CSS pixel (zoom level -2, as
      on a macOS runner) the mode's words read 0.02px to 0.14px wider on a canvas than the select laid out to fit them,
      so that they counted as cut where nothing was, and the row took step after step for them. */
@@ -401,11 +403,12 @@
       if (!gauge || !gauge.isConnected) {
         const host = document.createElement('div');
         host.setAttribute('aria-hidden', 'true');
+        host.inert = true;
         host.style.cssText = 'position: fixed; left: 0; top: 0; width: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none;';
         gauge = document.createElement('span');
         gauge.style.cssText = 'position: absolute; left: 0; top: 0; white-space: pre; padding: 0; border: 0; margin: 0;';
         host.attachShadow({ mode: 'open' }).append(gauge);
-        document.body.append(host);
+        (document.documentElement || document.body).append(host);
       }
       const s = getComputedStyle(e);
       for (const k of FONT) if (gauge.style[k] !== s[k]) gauge.style[k] = s[k];
