@@ -97,7 +97,7 @@
    *   el, icon, button, setText   the page's building blocks (kit())
    *   themeColor(id)              the CSS colour of a theme colour id, '' for none
    *   setLogo(img, sourceId)      puts the agent's logo in the row's image
-   *   rowLogo(img, sourceId, dot) optional: puts the row's icon for its dot in the row's image, the dot drawn in it, and
+   *   rowLogo(img, sourceId, dot) optional: puts the row's icon for its dot in the row's image, which shows the state, and
    *                               returns true; false when the source has none, and the row draws its logo and dot
    *   term()                      the search typed, whose match in the title is marked
    *   restricted()                true in Restricted Mode, where the row's buttons do not show

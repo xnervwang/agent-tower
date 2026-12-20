@@ -9,7 +9,7 @@
  * theme's icon for the tab's resource, which goes by the language VS Code guesses from the resource's path. package.json
  * gives each agent's chat tab resources (agenttowerchat-session:/<session id>/<name>) a language of their own, named
  * nowhere, whose icon is the icon src/host/logo.js draws for that agent's stopped tab (tabDrawings), so that a tab looks
- * the same before its page is made as after: the agent's letter icon in its colour, with no dot.
+ * the same before its page is made as after: the agent's letter in a frame of its colour.
  * Its file name pattern matches only paths that hold a session id of that agent, never an ordinary file's path.
  */
 const test = require('node:test');
@@ -47,8 +47,7 @@ test('each agent\'s chat tabs have a language named nowhere, with the icon of th
         `${lang.icon[theme]} is what logo.js draws for a stopped ${engine} tab in a ${theme} theme; write it again from that drawing when the drawing changes`);
     }
   }
-  /* They are the agent's letter on a square in its block's colour, with no dot, and none of them is an agent's official
-     logo. */
+  /* They are the agent's letter in a frame, both in its block's colour, and none of them is an agent's official logo. */
   const blocks = towerBlocks(ROOT);
   const colour = { claude: blocks.top.fill, codex: blocks.left.fill, opencode: blocks.right.fill };
   const logos = fs.readdirSync(path.join(ROOT, 'images', 'logos')).map((f) => read(`chat/images/logos/${f}`));
@@ -56,8 +55,8 @@ test('each agent\'s chat tabs have a language named nowhere, with the icon of th
     for (const theme of ['light', 'dark']) {
       const icon = read(langOf(engine).icon[theme]);
       const letter = { claude: 'C', codex: 'X', opencode: 'O' }[engine];
-      assert.deepStrictEqual([[...icon.matchAll(/<rect x="1" [^>]*fill="([^"]+)"/g)].map((m) => m[1]), [...icon.matchAll(/<path d="([^"]+)"/g)].map((m) => m[1])],
-        [[colour[engine]], [LETTERS[letter]]], `${engine}, ${theme}: its letter ${letter} on a square in its colour`);
+      assert.deepStrictEqual([[...icon.matchAll(/<rect [^>]*fill="none" stroke="([^"]+)"/g)].map((m) => m[1]), [...icon.matchAll(/<path d="([^"]+)" fill="none" stroke="([^"]+)"/g)].map((m) => [m[1], m[2]])],
+        [[colour[engine]], [[LETTERS[letter], colour[engine]]]], `${engine}, ${theme}: its letter ${letter} in a frame, both in its colour`);
       assert.doesNotMatch(icon, /<circle|<mask/, `${engine}, ${theme}: with no dot`);
       assert.ok(!logos.includes(icon), `${engine}, ${theme}: not an official logo`);
     }

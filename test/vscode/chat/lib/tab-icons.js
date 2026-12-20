@@ -7,15 +7,14 @@
  * The icons of Claude Code's, Codex's and OpenCode's chat tabs, for test/vscode/chat/run.js on the fake backend, in two
  * windows of their own on one home of their own: the first with Agent Tower alone, the next with stand-ins of Claude
  * Code's and Codex's official extensions beside it, whose folders hold logos of their own, drawn here and unlike the
- * official ones. In both, each tab carries its agent's letter icon: C, X or O in white on a rounded square of the colour
- * of that agent's block in Agent Tower's icon (chat/src/host/logo.js): the very same icon files in the one window as in
- * the other. Each icon a tab is given is drawn in the window and read pixel by pixel: its square is its agent's colour,
- * its letter is white where that letter has a stroke and the square's colour where it has none; once stopped the square
- * fills the icon, and otherwise it is drawn smaller with the dot of the conversation's state in a black ring on its top
- * right corner. In each window, one conversation of each
- * agent is open in a tab of one row: Claude Code's working, Codex's with a question in its plan for the user, OpenCode's
- * stopped. In a light and a dark theme, the row then shows a green dot, a red dot and no mark: every agent's tabs carry
- * the same dots. In the first window Claude Code's tab also goes through each of its states in both themes: stopped and
+ * official ones. In both, each tab carries its agent's letter icon, C, X or O in the colour of that agent's block in
+ * Agent Tower's icon (chat/src/host/logo.js): the very same icon files in the one window as in the other. Each icon a
+ * tab is given is drawn in the window and read pixel by pixel, with no dot anywhere on it: once stopped, a frame and the
+ * letter in the agent's colour, clear inside; while a turn or only background work runs, the square filled with that
+ * colour and the letter white; while it waits for the user, the square filled with the theme's charts.red and the
+ * letter white. In each window, one conversation of each agent is open in a tab of one row: Claude Code's working,
+ * Codex's with a question in its plan for the user, OpenCode's stopped. In a light and a dark theme, the row then shows
+ * a filled orange square, a filled red one and a blue frame: every agent's tabs show the states alike. In the first window Claude Code's tab also goes through each of its states in both themes: stopped and
  * read, working, only its background work running, waiting on a question in its plan, and stopped with its reply
  * marked unread, which puts an envelope after its title and keeps the stopped icon.
  * The fake backend's conversations are all OpenCode's, so Claude Code's and Codex's tabs are drawn as theirs
@@ -28,7 +27,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
-const { tabDrawings, towerBlocks, TAB_BLOCKS, DOTS } = require(path.join(ROOT, 'chat', 'src', 'host', 'logo.js'));
+const { tabDrawings, towerBlocks, TAB_BLOCKS, TAB_LOOK, TAB_WAIT } = require(path.join(ROOT, 'chat', 'src', 'host', 'logo.js'));
 const { COLOUR, TEXT } = require(path.join(ROOT, 'chat', 'src', 'shared', 'envelope.js'));
 const SCHEME = 'agenttowerchat-session';
 const VIEW = 'agentTower.chat.chat';
@@ -55,24 +54,23 @@ const BACKGROUND = 'Use the shell tool to start the command "sleep 45" in the ba
 const ENVELOPES = { dark: COLOUR, light: TEXT };
 /* Claude Code's tab icon in each state, with the same marks every agent's tab has. */
 const MARKS = {
-  stopped: 'with no dot and no ring',
-  working: 'the square a little smaller, with a filled green dot in a black ring on its top right corner, clear of the letter',
-  background: 'the square a little smaller, with a hollow green ring in a black ring on its top right corner, clear of the letter',
-  waiting: 'the square a little smaller, with a filled red dot in a black ring on its top right corner, clear of the letter',
+  stopped: 'drawn as an orange frame with the C in orange, clear inside',
+  working: 'drawn as an orange square filled solid with the C in white',
+  background: 'drawn as an orange square filled solid with the C in white, as while a turn runs',
+  waiting: 'drawn as a red square filled solid with the C in white',
 };
 /* Each agent's colour on its tabs: that of its block in Agent Tower's icon (images/icon.svg). */
 const BLOCKS = towerBlocks(path.join(ROOT, 'chat'));
 const COLOURS = Object.fromEntries(Object.entries(TAB_BLOCKS).map(([agent, k]) => [agent, BLOCKS ? BLOCKS[k.block].fill : '']));
 /* The figure the words of the pictures describe: the agent's letter icon. */
 const LETTER = { claude: 'C', codex: 'X', opencode: 'O' };
-const FIGURE = (agent) => `a rounded square in ${{ claude: 'orange', codex: 'green', opencode: 'blue' }[agent]} with a bold white capital ${LETTER[agent]} on it`;
+const FIGURE = (agent) => `a rounded square in ${{ claude: 'orange', codex: 'green', opencode: 'blue' }[agent]} with a bold capital ${LETTER[agent]}`;
 const HUE = { claude: 'orange', codex: 'green', opencode: 'blue' };
 
 /* In the window: the icon file at `url` drawn 96px square (four pixels to each of its 24 units) and read at the points
-   that tell what it shows, each [r, g, b, a]: the square's lower left, away from the letter; on the full square and on
-   the small one an icon with a dot draws, the left of the letter, where C and O have a stroke and X has none, and the
-   letter's middle, where X's strokes cross and C and O are hollow; the middle of the dot, a point on a ring state's green
-   line, a point on the dot's black ring, and a point the full square covers and the small one leaves clear. */
+   that tell what it shows, each [r, g, b, a]: the square's left edge, where a frame is drawn too; inside the square, off
+   the letter, clear in a frame; the left of the letter, where C and O have a stroke and X has none; the letter's middle,
+   where X's strokes cross and C and O are hollow; and the square's top right corner, where a dot would go. */
 async function readIcon(url) {
   const load = (src) => new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = () => reject(new Error(`cannot load ${src.slice(0, 80)}`)); i.src = src; });
   const S = 4, cv = document.createElement('canvas');
@@ -85,8 +83,7 @@ async function readIcon(url) {
     data = paint(await load(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`));
   }
   const at = (u, v) => { const i = (Math.floor(v * S) * cv.width + Math.floor(u * S)) * 4; return [data[i], data[i + 1], data[i + 2], data[i + 3]]; };
-  return { square: at(4, 20), side: at(8.4, 12.5), middle: at(12, 12.5), sideSmall: at(6.8, 14), middleSmall: at(10, 14),
-    dot: at(19.2, 4.8), ring: at(21.3, 4.8), rim: at(23.4, 4.8), gap: at(21.5, 12) };
+  return { edge: at(2, 12.5), inside: at(5, 12.5), side: at(8.4, 12.5), middle: at(12, 12.5), corner: at(21.5, 3) };
 }
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -96,27 +93,25 @@ const isClear = (px) => !!px && px[3] <= 5;
 function wrongIn(px, agent, state, theme) {
   const out = [];
   if (!px || px.error) return [`not read: ${px ? px.error : 'nothing'}`];
-  const colour = COLOURS[agent];
+  const look = TAB_LOOK[state];
+  const colour = look.wait ? TAB_WAIT[theme] : COLOURS[agent];
   const WHITE = '#FFFFFF';
-  if (!isColour(px.square, colour)) out.push(`square not ${colour}`);
+  /* The colour of what is drawn, and of where nothing is: a filled square's letter is white on the colour, a frame's
+     letter is the colour on nothing. */
+  const ink = look.solid ? WHITE : colour;
+  const ground = (p) => (look.solid ? isColour(p, colour) : isClear(p));
+  if (!isColour(px.edge, colour)) out.push(`edge not ${colour}`);
+  if (!ground(px.inside)) out.push(look.solid ? `square not filled with ${colour}` : 'a frame not clear inside');
+  if (!isColour(px.corner, colour)) out.push('a mark at the top right corner');
   const crossed = LETTER[agent] === 'X';
-  const dot = DOTS[state];
-  const [side, middle] = dot ? [px.sideSmall, px.middleSmall] : [px.side, px.middle];
-  if (!isColour(side, crossed ? colour : WHITE)) out.push(crossed ? 'a stroke left of the X' : `no stroke on the left of the ${LETTER[agent]}`);
-  if (!isColour(middle, crossed ? WHITE : colour)) out.push(crossed ? 'the X\'s strokes do not cross in its middle' : `the ${LETTER[agent]} is not hollow`);
-  if (!dot) {
-    if (!isColour(px.dot, colour) || !isColour(px.gap, colour)) out.push('the square does not fill the icon with no dot');
-    if (!isClear(px.rim)) out.push('a mark where the dot goes');
-  } else {
-    if (!isClear(px.gap)) out.push('the square not drawn smaller with a dot');
-    if (!isColour(px.rim, '#000000')) out.push('no black ring round the dot');
-    if (typeof dot === 'string' && !isColour(px.dot, dot)) out.push(`dot not ${dot}`);
-    if (typeof dot !== 'string' && !(isClear(px.dot) && isColour(px.ring, dot.ring))) out.push(`not a ${dot.ring} ring`);
-  }
+  if (crossed ? !ground(px.side) : !isColour(px.side, ink)) out.push(crossed ? 'a stroke left of the X' : `no ${ink} stroke on the left of the ${LETTER[agent]}`);
+  if (crossed ? !isColour(px.middle, ink) : !ground(px.middle)) out.push(crossed ? `the X's ${ink} strokes do not cross in its middle` : `the ${LETTER[agent]} is not hollow`);
   return out;
 }
 /* The words of a check on that icon. */
-const drawnAs = (agent, state) => `a white ${LETTER[agent]} on a square in ${HUE[agent]} (${COLOURS[agent]}), ${state === 'stopped' ? 'no dot' : state === 'background' ? `a ${DOTS.background.ring} ring` : `a ${DOTS[state]} dot`}`;
+const drawnAs = (agent, state) => (state === 'stopped' ? `a ${LETTER[agent]} in a frame, both ${HUE[agent]} (${COLOURS[agent]})`
+  : state === 'waiting' ? `a white ${LETTER[agent]} on a square filled with the theme's charts.red`
+    : `a white ${LETTER[agent]} on a square filled ${HUE[agent]} (${COLOURS[agent]})`) + ', with no dot';
 
 /* The stand-ins' version, above any the Marketplace has, so that VS Code finds no update to put in their place. */
 const STAND_IN_VERSION = '999.0.0';
@@ -284,7 +279,7 @@ async function run(t) {
         await icons(which, 'working');
         await clear();
         await pics[n]({ on: page, part: TAB_ROW, features: ['chat tab icons'], settle: 800,
-          expect: `A row of three tabs in a ${which} theme, titled "${TITLES.claude}", "${TITLES.codex}" and "${TITLES.opencode}". ${words.claude('working')} ${words.codex} ${words.opencode} Each icon and dot is clear on the ${which} tab background.${also} The icons at the right end of the row are the editor's own buttons, not tabs.` });
+          expect: `A row of three tabs in a ${which} theme, titled "${TITLES.claude}", "${TITLES.codex}" and "${TITLES.opencode}". ${words.claude('working')} ${words.codex} ${words.opencode} Each icon is clear on the ${which} tab background.${also} The icons at the right end of the row are the editor's own buttons, not tabs.` });
       }
       const ended = await until(async () => { const s = await snapshot(ids.claude); return s && s.activity === 'stopped' ? s : null; }, 60000);
       check(!!ended, `${name}: Claude Code's turn ends`, await snapshot(ids.claude));
@@ -313,7 +308,7 @@ async function run(t) {
           check(!wrong.length, `${name}, ${which} theme: ${why}, Claude Code's tab icon is drawn as ${drawnAs('claude', state)}`, { wrong, px });
           await clear();
           await pic({ on: page, part: TAB_ROW, features: ['chat tab icons'], settle: 800,
-            expect: `A row of three tabs in a ${which} theme, the first one in front, titled "${TITLES.claude}"${unread ? `, followed by an envelope (${which === 'dark' ? 'a colour envelope with an arrow into it' : 'the outline of a plain envelope'})` : ''}. Its icon is ${FIGURE('claude')}, ${MARKS[state]}. ${words.codex} ${words.opencode} Not: Claude Code's starburst logo, Codex's knot or OpenCode's frame; an orange or blue dot or ring.` });
+            expect: `A row of three tabs in a ${which} theme, the first one in front, titled "${TITLES.claude}"${unread ? `, followed by an envelope (${which === 'dark' ? 'a colour envelope with an arrow into it' : 'the outline of a plain envelope'})` : ''}. Its icon is ${FIGURE('claude')}, ${MARKS[state]}, with no dot. ${words.codex} ${words.opencode} Not: Claude Code's starburst logo, Codex's knot or OpenCode's frame; any dot or ring.` });
         };
         /* Only its background command runs once the turn has ended: a green ring. */
         await ext('api.test.send(arg.id, arg.text); return true;', { id: ids.claude, text: BACKGROUND });
@@ -343,11 +338,11 @@ async function run(t) {
     return seen;
   };
 
-  const dot = (state) => (state === 'working' ? 'a filled green dot at its top right' : 'no dot');
+  const claudeLook = (state) => (state === 'working' ? 'filled solid with the C in white' : 'drawn as a frame with the C in orange, clear inside');
   const words = {
-    claude: (state) => `The first tab's icon is ${FIGURE('claude')}, with ${dot(state)}${state === 'working' ? ', the square cut away round it and the dot clear of the letter' : ''}.`,
-    codex: `The second's is ${FIGURE('codex')}, with a red dot at its top right, the square cut away round it and the dot clear of the letter.`,
-    opencode: `The third's is ${FIGURE('opencode')}, with no dot. Each letter can be read at the tab's size. No tab shows an agent's own logo: no starburst, no knot of loops, no rectangular frame.`,
+    claude: (state) => `The first tab's icon is ${FIGURE('claude')}, ${claudeLook(state)}.`,
+    codex: `The second's is a rounded square filled solid in red with a white X, as Codex's conversation waits for the user.`,
+    opencode: `The third's is ${FIGURE('opencode')}, drawn as a blue frame with the O in blue, clear inside. No icon has a dot. Each letter can be read at the tab's size. No tab shows an agent's own logo: no starburst, no knot of loops, no rectangular frame.`,
   };
   const alone = await look('none', [], true, words, '',
     [(o) => shot('tab-icons-none-01-light', o), (o) => shot('tab-icons-none-02-dark-working', o), (o) => shot('tab-icons-none-03-light-working', o)],

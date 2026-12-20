@@ -13,7 +13,7 @@
  * and the editor title bar's buttons while the Agent Tower button opens a tab and while it opens the sidebar. Every one
  * of them draws the agents' official logos packed with Agent Tower (chat/src/host/logo.js logoFiles), except the session
  * list's rows, its New bar's agent button and that button's menu, which draw the icon of the agent's stopped chat tab
- * (logo.js tabDrawings): the agent's letter, C, X or O, in white on a rounded square of the agent's colour. A Claude Code
+ * (logo.js tabDrawings): the agent's letter, C, X or O, in a rounded frame, both in the agent's colour. A Claude Code
  * page shows Claude Code's official wordmark, packed with them; the title bar's Codex button draws Codex's logo in one
  * colour, and the Agent Tower button draws Agent Tower's own icon. The agents go Claude Code, Codex, OpenCode wherever
  * they are named side by side: the New bar's agent menu, the title bar filter's menu, Account & usage, Choose Model for
@@ -471,10 +471,10 @@ async function run(t) {
       await clear();
       if (which === 'light') {
         await shot('agent-logos-01-list-light', { on: page, part: SIDEBAR, features: ['agent logos'],
-          expect: `Agent Tower's session list in the side bar, in a light theme, with the conversations "${titles.join('", "')}" among its rows, each a Claude Code, Codex and OpenCode conversation in that order of the titles. The Claude Code row starts with a small orange rounded square holding a bold white C, the Codex row with a green one holding an X and the OpenCode row with a blue one holding an O; each letter can be read. No row of the three starts with an orange starburst, a knot of interlaced loops, a rectangular frame, a rounded box holding ">_" or a letter in a circle. The New bar at the top starts with the letter square of the agent a new conversation starts with.` });
+          expect: `Agent Tower's session list in the side bar, in a light theme, with the conversations "${titles.join('", "')}" among its rows, each a Claude Code, Codex and OpenCode conversation in that order of the titles. The Claude Code row starts with a small orange rounded frame holding a bold orange C, clear inside, the Codex row with a green one holding a green X and the OpenCode row with a blue one holding a blue O; each letter can be read, and no icon is filled solid or has a dot. No row of the three starts with an orange starburst, a knot of interlaced loops, OpenCode's tall frame with its lower part filled, a rounded box holding ">_" or a letter in a circle. The New bar at the top starts with the letter frame of the agent a new conversation starts with.` });
       } else {
         await shot('agent-logos-02-list-dark', { on: page, part: SIDEBAR, features: ['agent logos'],
-          expect: `The same session list in a dark theme: the Claude Code row "${titles[0]}" starts with the orange square holding a white C, the Codex row "${titles[1]}" with the green one holding an X and the OpenCode row "${titles[2]}" with the blue one holding an O, the same squares as in the light theme and clear on the dark background. No row starts with an official logo.` });
+          expect: `The same session list in a dark theme: the Claude Code row "${titles[0]}" starts with the orange frame holding an orange C, the Codex row "${titles[1]}" with the green one holding a green X and the OpenCode row "${titles[2]}" with the blue one holding a blue O, clear inside and clear on the dark background. No row starts with an official logo.` });
       }
       await sl.locator('.sl-new-agent').click();
       const menu = await until(() => sl.evaluate(() => {
@@ -487,10 +487,10 @@ async function run(t) {
         (menu || []).map((x) => ({ label: x.label, logo: AGENTS.find((a) => WANT_TAB[a][which] === x.src) || (x.src ? 'another image' : 'none') })));
       if (which === 'light') {
         await shot('agent-logos-03-new-menu-light', { on: page, part: SIDEBAR, features: ['agent logos'],
-          expect: 'The session list in a light theme with the New bar\'s agent menu open under its agent button: one item for each agent, each name after its letter square: an orange C for Claude Code, a green X for Codex and a blue O for OpenCode (it may be named after Agent Tower), all three the same size. The agent button itself starts with the letter square of the agent it names.' });
+          expect: 'The session list in a light theme with the New bar\'s agent menu open under its agent button: one item for each agent, each name after its letter frame: an orange C in an orange frame for Claude Code, a green X in a green one for Codex and a blue O in a blue one for OpenCode (it may be named after Agent Tower), all three the same size, none filled solid. The agent button itself starts with the letter frame of the agent it names.' });
       } else {
         await shot('agent-logos-04-new-menu-dark', { on: page, part: SIDEBAR, features: ['agent logos'],
-          expect: 'The same menu in a dark theme: the orange C, green X and blue O squares, the same as in the light theme, each clear on the dark menu.' });
+          expect: 'The same menu in a dark theme: the orange C, green X and blue O, each in a frame of its colour and clear inside, each clear on the dark menu.' });
       }
       for (let i = 0; i < 3 && await sl.evaluate(() => !!document.querySelector('.sl-ctx')); i++) await page.keyboard.press('Escape');
       await away();
@@ -514,7 +514,7 @@ async function run(t) {
       check(!!newMenu && newMenu.map(kindOf).join() === ORDER, "order: the New bar's agent menu lists Claude Code, Codex, OpenCode, top to bottom", newMenu);
       await away();
       await shot('agent-order-01-new-menu', { on: page, part: SIDEBAR, features: ['agent order'],
-        expect: "The session list with the New bar's agent menu open under its agent button, with three rows from top to bottom: Claude Code, Codex and OpenCode, each after its letter square: an orange C, a green X, a blue O." });
+        expect: "The session list with the New bar's agent menu open under its agent button, with three rows from top to bottom: Claude Code, Codex and OpenCode, each after its letter frame: an orange C, a green X, a blue O." });
       await closeMenu();
       await call('await vscode.commands.executeCommand("agentTower.filterSessions"); return true;');
       const filterMenu = await menuLabels();

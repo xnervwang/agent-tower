@@ -5,7 +5,7 @@
 'use strict';
 /*
  * A session list row whose source gives an icon for each state (rowIcons, docs/protocol.md) draws the icon of its
- * state, the dot drawn in it, in place of its logo and the dot the list puts over the logo (src/page/session-row.js
+ * state, which shows the state itself, in place of its logo and the dot the list puts over the logo (src/page/session-row.js
  * rowLogo); a row of a source that gives none draws its logo and its dot, as before. A source's rowIcons are taken only
  * when all four states have a file (src/sources.js rowIconsOf).
  */

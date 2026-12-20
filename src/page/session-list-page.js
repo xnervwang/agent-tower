@@ -198,8 +198,8 @@ function dimShare(fg, bg, least) {
   const logoOf = (sourceId) => { const l = model && model.logos && model.logos[sourceId]; return l ? (light() ? l.light : l.dark) || '' : ''; };
   const labelOf = (sourceId) => { const s = model && (model.sources || []).find((x) => x.id === sourceId); return s ? s.label : sourceId; };
   /* A row's icon for its dot (session-row.js), when its source gives one for each state (rowIcons): the icon its
-     conversation's tab has in that state, the dot drawn in it. False when there is none, and the row draws the logo and
-     its own dot. The New bar's agent button and its menu draw the stopped one, with no dot. */
+     conversation's tab has in that state, which shows the state itself. False when there is none, and the row draws the
+     logo and its own dot. The New bar's agent button and its menu draw the stopped one. */
   const ROW_STATE = { '': 'stopped', none: 'stopped', green: 'working', red: 'waiting', greenRing: 'background' };
   const rowLogo = (img, sourceId, dot) => {
     const set = model && model.rowIcons && model.rowIcons[sourceId];
