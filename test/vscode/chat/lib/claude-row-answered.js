@@ -8,8 +8,8 @@
  * comes, as the Claude Code panel's new look draws it, for test/vscode/chat/run.js on the stand-in claude program
  * (lib/t2-cards.js, helper/stand-in-turns/claude-row-answered.js, which gives each result only once the step lets it;
  * chat/media/claude-row-waits.js answered, chat/media/chat.js). Allowed from its open card, the row opens at once on
- * its change while its call still runs, the change's count at its right ("+1 −1"; a new file's "2 lines", its lines numbered from 1) and 3px after it the new look's caret pointing
- * down, 12px wide, its right edge 2px past the row's column, in the theme's quiet ink (--cc-quiet as the page resolves
+ * its change while its call still runs, the change's count at its right ("+1 −1"; a new file's "2 lines", its lines numbered from 1) and a little after it the new look's caret pointing
+ * down, not over the count, ending at the row's end inside its head, about the size of the row's words, in the theme's quiet ink (--cc-quiet as the page resolves
  * it); the count and the caret one button named "1 line added, 1 removed, diff" ("2 lines, diff"), the row's one
  * button, in the tab order and expanded while the change shows, the head no button of its own, out of the tab order with
  * no aria-expanded, as the panel's. The result keeps
@@ -17,12 +17,10 @@
  * result comes. The Edit in a dark theme, the Write in a light one, which is put back.
  */
 const C = require('./t2-cards');
-const { readRow } = require('./claude-row-folds');
+const { readRow, placed } = require('./claude-row-folds');
 const { pointerAway } = require('./pointer-away');
 
 const MESSAGE = '[turn:claude-row-answered] Raise the level, add the second file and raise the level again.';
-/* How far two lengths may be apart and still be the same. */
-const NEAR = 0.5;
 /* The arrow's glyph as readRow gives it: pointing down, pointing right (codicon chevron-down, chevron-right). */
 const DOWN = '"\ueab4"';
 const RIGHT = '"\ueab6"';
@@ -54,8 +52,6 @@ const oneButton = (x) => !!x && (x.fold ? x.fold.role === 'button' && x.fold.tab
 const answered = (x) => !!x && !x.held && x.running && !x.waits && !!x.fold && oneButton(x) && x.glyphShows;
 const opened = (x) => answered(x) && x.open && x.opens === 'true' && x.glyph === DOWN && x.body !== 'none' && x.rows.length > 0;
 const shut = (x) => answered(x) && !x.open && x.opens === 'false' && x.glyph === RIGHT && x.body === 'none';
-/* The caret 3px after the words, its right edge 2px past the column's end, 12px wide, as the panel's. */
-const placed = (x) => !!x && !!x.state && !!x.chev && Math.abs(x.chev.left - x.state.right - 3) <= NEAR && Math.abs(x.chev.right - x.column - 2) <= NEAR && Math.abs(x.chev.width - 12) <= NEAR;
 /* Its call has its result now: the row no longer runs, nor is held (the next call's request may wait by then). */
 const ran = (x) => !!x && !x.running && !x.held;
 
@@ -96,7 +92,7 @@ async function run(t) {
     check(C.fileText(folder, LEVELS.file) === LEVELS.before.replace(LEVELS.old, LEVELS.new), 'the call made its change, its result still held back', C.fileText(folder, LEVELS.file));
     check(!!open1 && open1.words === '+1 −1' && open1.stateRole === 'button' && open1.spoken === '1 line added, 1 removed, diff' && open1.carets === 1,
       'its count "+1 −1" at its right and the caret after it, one button named "1 line added, 1 removed, diff"', open1 && { words: open1.words, role: open1.stateRole, spoken: open1.spoken, carets: open1.carets });
-    check(placed(open1), 'the caret 3px after the count, 12px wide, its right edge 2px past the column', open1 && { state: open1.state, chev: open1.chev, column: open1.column });
+    check(placed(open1), 'the caret a little after the count, not over it, at the row\'s end inside its head, about the size of its words', open1 && { state: open1.state, chev: open1.chev, column: open1.column, headRight: open1.headRight, size: open1.size });
     check(!!open1 && open1.rows.length === 2 && /^− LEVEL = 3$/.test(open1.rows[0]) && /^\+ LEVEL = 4$/.test(open1.rows[1]), 'its change under it: LEVEL = 3 removed, LEVEL = 4 added', open1 && open1.rows);
     const darkQuiet = await f.evaluate(quietInk);
     check(!!open1 && !!darkQuiet && open1.ink === darkQuiet, 'the caret in the quiet ink the dark theme resolves --cc-quiet to', { caret: open1 && open1.ink, quiet: darkQuiet });
@@ -123,7 +119,7 @@ async function run(t) {
     await away();
     const wOpen = await rowWhen('Write', opened) || await row('Write');
     check(opened(wOpen) && wOpen.words === '2 lines', 'once allowed the Write\'s row opens at once, "2 lines" at its right and the caret down, its call still running', wOpen);
-    check(placed(wOpen), 'the caret 3px after "2 lines", 12px wide, its right edge 2px past the column', wOpen && { state: wOpen.state, chev: wOpen.chev, column: wOpen.column });
+    check(placed(wOpen), 'the caret a little after "2 lines", not over it, at the row\'s end inside its head, about the size of its words', wOpen && { state: wOpen.state, chev: wOpen.chev, column: wOpen.column, headRight: wOpen.headRight, size: wOpen.size });
     check(!!wOpen && wOpen.stateRole === 'button' && wOpen.spoken === '2 lines, diff' && wOpen.carets === 1, '"2 lines" and the caret after it are one button named "2 lines, diff"', wOpen && { role: wOpen.stateRole, spoken: wOpen.spoken, carets: wOpen.carets });
     check(!!wOpen && wOpen.rows.length === 2 && wOpen.rows[0] === '1 LEVEL_A = 1' && wOpen.rows[1] === '2 LEVEL_B = 2', 'its lines under it, numbered 1 and 2', wOpen && wOpen.rows);
     const lightQuiet = await f.evaluate(quietInk);

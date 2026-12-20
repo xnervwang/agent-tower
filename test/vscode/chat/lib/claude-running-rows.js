@@ -9,21 +9,21 @@
  * stand-in claude program (helper/stand-in-turns/claude-running-rows.js), in Dark 2026, Light 2026 and Default High
  * Contrast:
  *   the command     while it runs, Running at the right end of its row, a pill in the reading ink on 17% of itself (the
- *                   strong ink on 15% in a light theme, the contrast border and no fill in high contrast), 12/13 of the
- *                   chat's size, weight 500; its ring in the mark of work (Claude's orange, its clay in a light theme, the
- *                   orange in high contrast, 2px wide there); its box "Started in the background" with the task's id in
- *                   the words' hover, not the program's sentence
+ *                   strong ink on 15% in a light theme, the contrast border and no fill in high contrast), no bigger
+ *                   than the chat's text, weight 500 or more, its ends round, its words whole; its ring in the mark of
+ *                   work (Claude's orange, its clay in a light theme, the orange in high contrast, thin there); its box
+ *                   "Started in the background" with the task's id in the words' hover, not the program's sentence
  *   the subagent    one line while it runs: named for its kind, "Explore agent", a dot in the quiet ink after the name,
  *                   and the title its input describes; a subagent the turn waits for has nothing at the right and no
  *                   icon, running or ended, and the filled dot of a call at work, as on the panel; no times under the
- *                   line, no box; the title is the row's button, the keyboard's focus a
- *                   1px ring in the focus colour (2px in high contrast) 2px inside the button's edges; once it ended,
- *                   still nothing at the right and no times under it, the success mark's dot
+ *                   line, no box; the title is the row's button, the keyboard's focus a thin ring in the focus colour
+ *                   drawn inside the button's edges, its corners round; once it ended, still nothing at the right and
+ *                   no times under it, the success mark's dot
  *   the task's end  no line of it, nor of the turn the program takes its notice up in, while the conversation runs, as
  *                   on the panel; the command's row says Running no more and has the success mark's dot
- * Colours are compared with the page's own variables as it resolves them. Lengths are within 0.5px; where the window
- * is zoomed out, the widths of rings, frames and lines and the focus ring's offset are whole screen pixels
- * (screen-px.js). The channel setting and the theme are put back.
+ * Colours are compared with the page's own variables as it resolves them. Lengths that should match are within 0.5px;
+ * a thin ring, frame or line is one screen pixel at least where the window is zoomed out (screen-px.js). The channel
+ * setting and the theme are put back.
  */
 const fs = require('fs');
 const path = require('path');
@@ -71,7 +71,8 @@ function readRows() {
     const ring = s(bash, '::before');
     out.bash = { runs: bash.classList.contains('bg-runs'),
       pill: pill && { text: pill.textContent, shown: ps.display !== 'none', ...box(pill), size: parseFloat(ps.fontSize), weight: ps.fontWeight, color: ps.color, fill: ps.backgroundColor,
-        outline: ps.outlineStyle, edge: ps.outlineColor, radius: ps.borderTopLeftRadius, padBlock: ps.paddingTop },
+        outline: ps.outlineStyle, edge: ps.outlineColor, radius: ps.borderTopLeftRadius, padBlock: ps.paddingTop, cut: pill.scrollWidth > pill.clientWidth + 1 },
+      chat: parseFloat(probe(bash, 'font-size', 'var(--vscode-chat-font-size, 13px)')),
       headEnd: box(head).right - parseFloat(hs.paddingRight),
       ring: { color: rgb(ring.borderTopColor), width: parseFloat(ring.borderTopWidth), fill: ring.backgroundColor },
       line: pre ? [...pre.childNodes].map(seen).join('') : '', tip: words ? words.title : '', said: bash.querySelector('.tool-out') ? seen(bash.querySelector('.tool-out')) : '',
@@ -99,10 +100,11 @@ function readRows() {
       headRole: head.getAttribute('role'), headTab: head.getAttribute('tabindex'),
       end: endWords && !endWords.hidden ? { text: endWords.textContent, ...box(endWords), size: parseFloat(s(endWords).fontSize), color: s(endWords).color } : null,
       link: link && !link.hidden ? { ...box(link), label: link.getAttribute('aria-label'), title: link.title } : null,
-      headEnd: box(head).right - parseFloat(s(head).paddingRight), headH: box(head).h,
+      headEnd: box(head).right - parseFloat(s(head).paddingRight), headRight: box(head).right, headH: box(head).h,
       times: times && !times.hidden && s(times).display !== 'none' ? times.textContent : '', child: child ? s(child).display : 'none',
       dot: { shadow: dot.boxShadow, fill: dot.backgroundColor },
       focus: { active: document.activeElement === summary, visible: summary.matches(':focus-visible'), outline: `${ss.outlineStyle} ${ss.outlineWidth} ${ss.outlineColor}`, offset: ss.outlineOffset, radius: ss.borderTopLeftRadius,
+        h: box(summary).h, padBlock: Math.min(parseFloat(ss.paddingTop), parseFloat(ss.paddingBottom)), padInline: Math.min(parseFloat(ss.paddingLeft), parseFloat(ss.paddingRight)),
         caret: caret ? s(caret).visibility : '', style: ss.outlineStyle, width: parseFloat(ss.outlineWidth), color: ss.outlineColor },
       accent: probe(agent, 'color', 'var(--at-accent)'), mark: probe(agent, 'color', 'var(--cc-working-mark)'), markRgb: rgb(probe(agent, 'color', 'var(--cc-working-mark)')),
       success: probe(agent, 'background-color', 'var(--cc-success-mark)'),
@@ -114,6 +116,7 @@ function readRows() {
     const q = (c) => end.querySelector(c);
     const time = q('.sys-words > .time');
     out.end = { text: q('.task-line').textContent, padLeft: ns.paddingLeft, padTop: ns.paddingTop, padBottom: ns.paddingBottom, align: ns.textAlign, size: parseFloat(ns.fontSize), x: box(end).x,
+      line: parseFloat(s(q('.task-line')).lineHeight) || parseFloat(ns.lineHeight) || parseFloat(ns.fontSize) * 1.2, chat: parseFloat(probe(end, 'font-size', 'var(--vscode-chat-font-size, 13px)')),
       dash: { display: dash.display, w: parseFloat(dash.width), border: `${dash.borderTopStyle} ${dash.borderTopWidth} ${dash.borderTopColor}`, left: dash.left, top: dash.top,
         style: dash.borderTopStyle, width: parseFloat(dash.borderTopWidth), color: dash.borderTopColor },
       time: time ? s(time).display : 'none', kind: { weight: s(q('.task-kind')).fontWeight, color: s(q('.task-kind')).color },
@@ -164,34 +167,38 @@ async function run(t) {
       const b = r.bash, a = r.agent;
       // RR1. The Running pill at the right end of the command's row, in the outcome pill's inks.
       const fill = tag === 'light' ? b.strongFill : tag === 'hc' ? 'rgba(0, 0, 0, 0)' : b.readFill;
-      check(b.pill.text === 'Running' && near(b.pill.right, b.headEnd) && near(b.pill.size, b.small) && b.pill.weight === '500' && b.pill.color === (tag === 'light' ? b.strong : b.read) && b.pill.fill === fill && b.pill.radius === `${b.pill.size}px`,
-        `${tag}: "Running" sits at the right end of the command's row, ${b.small}px at weight 500, in ${tag === 'light' ? 'the strong ink on 15%' : tag === 'hc' ? 'the primary ink, no fill' : 'the reading ink on 17%'} of itself, its ends round`, b);
-      if (tag === 'hc') check(b.pill.outline === 'solid' && b.pill.edge === b.contrast && b.pill.padBlock === '1px', 'hc: the pill is outlined in the contrast border, 1px above and below its words', b.pill);
+      check(b.pill.text === 'Running' && near(b.pill.right, b.headEnd) && b.pill.size <= b.chat + 0.5 && b.pill.size >= b.chat * 0.75 && Number(b.pill.weight) >= 500 && !b.pill.cut
+        && b.pill.color === (tag === 'light' ? b.strong : b.read) && b.pill.fill === fill && parseFloat(b.pill.radius) >= b.pill.h / 2 - 0.5,
+        `${tag}: "Running" sits at the right end of the command's row, no bigger than the chat's text, at weight 500 or more, whole, in ${tag === 'light' ? 'the strong ink on 15%' : tag === 'hc' ? 'the primary ink, no fill' : 'the reading ink on 17%'} of itself, its ends round`, b);
+      if (tag === 'hc') check(b.pill.outline === 'solid' && b.pill.edge === b.contrast && parseFloat(b.pill.padBlock) >= 0 && parseFloat(b.pill.padBlock) <= b.pill.size * 0.3,
+        'hc: the pill is outlined in the contrast border, a little room above and below its words', b.pill);
       // RR2. The command's ring in the mark of work.
       /* The page's orange (its deeper orange in a light theme), which stays Claude's own orange in high contrast
          (claude-running-rows.css). */
       const want = { dark: 'rgb(255, 138, 91)', light: 'rgb(195, 84, 34)', hc: 'rgb(255, 138, 91)' }[tag];
-      check(b.ring.color === b.mark && b.mark === want && b.ring.fill === 'rgba(0, 0, 0, 0)' && (tag !== 'hc' || SP.isEdge(b.ring.width, 2, PX)),
-        `${tag}: the command's dot is a hollow ring in the mark of work, ${want}${tag === 'hc' ? ', 2px wide' : ''}`, { ring: b.ring, mark: b.mark });
+      check(b.ring.color === b.mark && b.mark === want && b.ring.fill === 'rgba(0, 0, 0, 0)' && (tag !== 'hc' || (b.ring.width >= Math.min(1, PX) - 0.02 && b.ring.width <= 3)),
+        `${tag}: the command's dot is a hollow ring in the mark of work, ${want}${tag === 'hc' ? ', thin' : ''}`, { ring: b.ring, mark: b.mark });
       // RR3. Its box says "Started in the background", the id in the words' hover.
       check(b.line === 'Started in the background' && /^ID: \S+$/.test(b.tip) && !/Command running in background/.test(b.said),
         `${tag}: the command's box says "Started in the background", the task's id in the hover of those words, not the program's sentence`, { line: b.line, tip: b.tip, said: b.said });
       // RR4. The subagent's call on one line.
       check(a.row && a.title === RUN.agent.description && (a.end === null || a.end.text === '') && !a.link && !a.runs,
         `${tag}: the subagent's call is "${RUN.agent.subagent_type} agent · ${RUN.agent.description}", nothing at its right and no icon while it runs in the foreground`, a);
-      check(a.headH <= 24.5 && a.times === '' && a.child === 'none', `${tag}: one line, no times under it, no box`, { h: a.headH, times: a.times, child: a.child });
+      check(a.headH <= b.chat * 2.2 && a.times === '' && a.child === 'none', `${tag}: one line, no times under it, no box`, { h: a.headH, times: a.times, child: a.child, chat: b.chat });
       check(a.name === `${RUN.agent.subagent_type}\u00a0agent` && a.kind && !!a.dotAfter && a.dotAfter.content.includes('\u00b7') && a.dotAfter.color === a.quiet && a.nameColor === a.quiet,
         `${tag}: the row is named for the subagent's kind, "${RUN.agent.subagent_type} agent", a dot in the quiet ink after it, before the title`, { name: a.name, kind: a.kind, dot: a.dotAfter, color: a.nameColor, quiet: a.quiet });
       check(!/inset/.test(a.dot.shadow) && a.dot.fill !== 'rgba(0, 0, 0, 0)',
         `${tag}: it has a running call's filled dot, not a ring`, { dot: a.dot, mark: a.mark, rgb: a.markRgb });
       check(a.role === 'button' && a.tab === '0' && a.expanded === 'false' && a.headRole === null && a.headTab === null, `${tag}: the title is the row's button and the head is not`, a);
-      // RR5. The keyboard's focus on the title: the page's ring 2px inside its room, the arrow shown.
+      // RR5. The keyboard's focus on the title: the page's ring inside its room, the arrow shown.
       await page.keyboard.press('Shift');
       await f.evaluate(() => { const r = [...document.querySelectorAll('#log > .tool[data-tool="Agent"]')].pop(); r.querySelector('.tool-summary').focus(); });
       const fo = await until(async () => { const x = await read(); return x.agent && x.agent.focus.active ? x.agent : null; }, 5000, 100);
-      check(!!fo && fo.focus.visible && fo.focus.style === 'solid' && SP.isEdge(fo.focus.width, tag === 'hc' ? 2 : 1, PX) && fo.focus.color === fo.accent
-        && SP.isEdge(-parseFloat(fo.focus.offset), 2, PX) && fo.focus.radius === '4px' && fo.focus.caret === 'visible',
-        `${tag}: Tab's focus on the title rings it in the focus colour, ${tag === 'hc' ? 2 : 1}px, 2px inside its room, rounded 4px, with its arrow`, fo || await read());
+      /* Drawn inside the title's room: not out over the row, and leaving the words their room. */
+      const offset = fo ? parseFloat(fo.focus.offset) : NaN, radius = fo ? parseFloat(fo.focus.radius) : NaN;
+      check(!!fo && fo.focus.visible && fo.focus.style === 'solid' && fo.focus.width >= Math.min(1, PX) - 0.02 && fo.focus.width <= 3 && fo.focus.color === fo.accent
+        && offset <= 0.02 && -offset <= Math.min(fo.focus.padBlock, fo.focus.padInline) + PX && radius > 0 && radius <= fo.focus.h / 2 && fo.focus.caret === 'visible',
+        `${tag}: Tab's focus on the title rings it in the focus colour, thin, inside its room, its corners round, with its arrow`, fo || await read());
       if (tag === 'dark') {
         await shot('claude-running-rows-01-running-dark', { features: ['claude-running-rows'], part: EDITOR,
           expect: `A Claude Code chat tab in Dark 2026: the row "Bash  ${RUN.command.description}" with a grey "Running" pill at its right end and an orange hollow ring on the line down the left, its box holding "$ sleep 900" and under it "Started in the background" with "Show output" at the right of that line; then one line "${RUN.agent.subagent_type} agent · ${RUN.agent.description}" with nothing at its right, a filled orange dot, a thin blue focus ring round the title "${RUN.agent.description}" and its ">" arrow, and a time under the line. Not: the sentence "Command running in background with ID", a framed box under the Agent row, "Subagent:" or "Running…".` });

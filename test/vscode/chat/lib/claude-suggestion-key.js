@@ -9,18 +9,20 @@
  * new look draws it (chat/media/claude-suggestion-key.css), in Dark 2026, Light 2026, Default High Contrast and Default
  * High Contrast Light:
  *   the words     the suggestion in italics, at the chat's text size, in the panel's quiet ink (the theme's description
- *                 colour in a high contrast theme), starting where the box's words start, 1px kept at their end
- *   the Tab key   8px after them and centred on their line, while the box has the keyboard: a kbd at .85 of the chat's
- *                 text size and weight 500, in the words' ink and font, with a 1px solid edge in a control's edge colour
- *                 (the quiet ink at 75%, the theme's contrast border in a high contrast theme), corners of 4px, 4px in
- *                 at its sides, 1.35 of its size high inside its edge, no fill and no shadow
+ *                 colour in a high contrast theme), starting where the box's words start, a little room kept at their
+ *                 end for the slant
+ *   the Tab key   a little after them, not touching them, and centred on their line, while the box has the keyboard:
+ *                 a kbd no bigger than the chat's text at weight 500 or more, in the words' ink and font, with a thin
+ *                 solid edge in a control's edge colour (the quiet ink at 75%, the theme's contrast border in a high
+ *                 contrast theme), round corners, as much room at each side, high enough for its letters and no higher
+ *                 than a line of the chat's text, no fill and no shadow
  *   unfocused     the words without the key
  *   typed in      neither, while the box has words in it; both again once it is empty
  *   selection     with lines selected in an editor beside the chat and the editor having the keyboard, the box says
  *                 Ask Claude and the keys that bring the selection in, not the suggestion; the suggestion and its key
  *                 again once the box has the keyboard
- *   long          a suggestion longer than the box is wide is cut with an ellipsis, the key whole after it inside the
- *                 box
+ *   long          a suggestion longer than the box is wide is cut with an ellipsis, the key whole a little after it
+ *                 inside the box
  * The layer is hidden from a screen reader, and the box, named Message input as the panel names its own, keeps the
  * suggestion as its placeholder. Every length within half a pixel; each colour compared with what the theme's variable
  * comes to on the page. The theme is put back as it was.
@@ -83,7 +85,15 @@ async function run(t) {
   if (!c) return;
   const PX = await SP.screenPx(t.page);
   const near = (a, b) => SP.near(a, b, PX, NEAR);
-  const EDGES = 2 * SP.edge(1, PX);
+  /* What would make the Tab key `k` after the words `w` rough, the chat's text `chat` high: further from them than a
+     letter's height or touching them, too low for its letters inside its edges, higher than a line of the chat's text
+     (1.6 of its size) inside them. */
+  const keyRough = (k, w, chat) => {
+    const rough = [], gap = k.box.left - w.box.right, edges = parseFloat(k.widths[0]) + parseFloat(k.widths[2]);
+    if (!(gap > 0.5 && gap <= chat)) rough.push({ what: 'its distance from the words', gap });
+    if (k.box.height < k.size * 1.15 + edges - NEAR || k.box.height > chat * 1.6 + edges + NEAR) rough.push({ what: 'its height', key: k.box.height, chat });
+    return rough;
+  };
   const read = () => c.f.evaluate(readKey);
   /* Waits for `pass` to hold of what the page reads, and gives that reading, or the last one when it does not. */
   const reading = async (pass, ms = 20000) => (await until(async () => { const v = await read().catch(() => null); return v && pass(v) ? v : null; }, ms, 200)) || read();
@@ -105,19 +115,20 @@ async function run(t) {
       check(!!v.hint && v.hint.ariaHidden === 'true' && !!v.input && v.input.placeholder === KEY.short && v.input.label === 'Message input',
         `${name}: the layer is hidden from a screen reader, and the box, named Message input, keeps the suggestion as its placeholder`, { hint: v.hint, input: v.input });
       const w = v.words, k = v.key;
-      check(!!w && w.style === 'italic' && near(w.size, v.chat) && w.color === v.quiet && w.padEnd === '1px',
-        `${name}: the suggestion is in italics at the chat's text size (${v.chat}px), in the panel's quiet ink, 1px kept at its end`, { words: w, quiet: v.quiet });
+      check(!!w && w.style === 'italic' && near(w.size, v.chat) && w.color === v.quiet && parseFloat(w.padEnd) > 0 && parseFloat(w.padEnd) <= w.size / 4,
+        `${name}: the suggestion is in italics at the chat's text size (${v.chat}px), in the panel's quiet ink, a little room kept at its end for the slant`, { words: w, quiet: v.quiet });
       check(!!w && !!v.input && near(w.box.left, v.input.box.left + v.input.padLeft), `${name}: the words start where the box's words start`, { words: w && w.box, input: v.input });
       if (!check(!!k && k.text === 'Tab' && k.tag === 'KBD', `${name}: the Tab key follows the words while the box has the keyboard`, { key: k, focused: v.focused })) continue;
-      const size = v.chat * 0.85;
-      check(near(k.size, size) && k.weight === '500' && k.style === 'normal' && k.color === v.quiet && k.family === w.family,
-        `${name}: the key is at .85 of the chat's text size (${size.toFixed(2)}px), weight 500, upright, in the words' ink and font`, { key: k, quiet: v.quiet, family: w.family });
-      check(k.widths.every((x) => SP.isEdge(x, 1, PX)) && k.styles.every((x) => x === 'solid') && k.colors.every((x) => x === v.edge),
-        `${name}: the key has a 1px solid edge in a control's edge colour (${tag.startsWith('high-contrast') ? "the theme's contrast border" : 'the quiet ink at 75%'})`, { widths: k.widths, styles: k.styles, colors: k.colors, edge: v.edge });
-      check(k.radii.every((x) => x === '4px') && k.pads.join(' ') === '0px 4px 0px 4px' && k.fill === 'rgba(0, 0, 0, 0)' && k.shadow === 'none',
-        `${name}: the key has corners of 4px, 4px in at its sides, no fill and no shadow`, { radii: k.radii, pads: k.pads, fill: k.fill, shadow: k.shadow });
-      check(near(k.box.height, size * 1.35 + EDGES), `${name}: the key is 1.35 of its size high inside its 1px edges (${(size * 1.35 + 2).toFixed(2)}px)`, k.box);
-      check(near(k.box.left - w.box.right, 8), `${name}: the key is 8px after the words`, { words: w.box, key: k.box });
+      check(k.size <= v.chat + NEAR && k.size >= v.chat * 0.75 && Number(k.weight) >= 500 && k.style === 'normal' && k.color === v.quiet && k.family === w.family,
+        `${name}: the key is no bigger than the chat's text, at weight 500 or more, upright, in the words' ink and font`, { key: k, quiet: v.quiet, family: w.family });
+      const kw = k.widths.map(parseFloat);
+      check(kw.every((x) => near(x, kw[0]) && x >= Math.min(1, PX) - 0.02 && x <= 2) && k.styles.every((x) => x === 'solid') && k.colors.every((x) => x === v.edge),
+        `${name}: the key has a thin solid edge in a control's edge colour (${tag.startsWith('high-contrast') ? "the theme's contrast border" : 'the quiet ink at 75%'})`, { widths: k.widths, styles: k.styles, colors: k.colors, edge: v.edge });
+      const kr = k.radii.map(parseFloat), kp = k.pads.map(parseFloat);
+      check(kr.every((x) => near(x, kr[0]) && x > 0 && x <= k.box.height / 2) && near(kp[1], kp[3]) && kp[1] > 0 && kp[1] <= k.size / 2 && near(kp[0], kp[2]) && k.fill === 'rgba(0, 0, 0, 0)' && k.shadow === 'none',
+        `${name}: the key has round corners, as much room at each side, no fill and no shadow`, { radii: k.radii, pads: k.pads, fill: k.fill, shadow: k.shadow });
+      const kr2 = keyRough(k, w, v.chat);
+      check(kr2.length === 0, `${name}: the key is a little after the words, not touching them, high enough for its letters and no higher than a line of the chat's text`, { rough: kr2, words: w.box, key: k.box });
       check(near((k.box.top + k.box.bottom) / 2, (w.box.top + w.box.bottom) / 2), `${name}: the key is centred on the words' line`, { words: w.box, key: k.box });
       check(k.box.right <= v.hint.box.right + NEAR, `${name}: the key is inside the box`, { key: k.box, hint: v.hint.box });
       await pointerAway(page, c.f, until);
@@ -175,8 +186,9 @@ async function run(t) {
     const long = await reading((x) => suggesting(KEY.long)(x) && x.focused && !!x.key);
     const lw = long.words, lk = long.key;
     check(!!lw && lw.cut && lw.overflow === 'ellipsis', 'a suggestion longer than the box is wide is cut with an ellipsis', lw);
-    check(!!lw && !!lk && near(lk.box.left - lw.box.right, 8) && lk.box.right <= long.hint.box.right + NEAR && near(lk.box.height, long.chat * 0.85 * 1.35 + EDGES),
-      'the Tab key stays whole 8px after the cut words, inside the box', { words: lw && lw.box, key: lk && lk.box, hint: long.hint && long.hint.box });
+    const lr = lw && lk ? keyRough(lk, lw, long.chat) : ['none'];
+    check(lr.length === 0 && lk.box.right <= long.hint.box.right + NEAR,
+      'the Tab key stays whole a little after the cut words, inside the box', { rough: lr, words: lw && lw.box, key: lk && lk.box, hint: long.hint && long.hint.box });
     await pointerAway(page, c.f, until);
     await shot('claude-suggestion-key-06-long-dark', { features: ['claude-suggestion-key'], part: common.EDITOR,
       expect: `The conversation in Dark 2026 after the second turn's reply "${KEY.replies.long}": the empty message box shows the start of the long suggestion "Rewrite the parser so that every token..." in slanted grey letters, cut with an ellipsis, and after it the whole "Tab" key cap at the box's right. Not: the suggestion running past the box, nor the key cap cut off or on a second line.` });

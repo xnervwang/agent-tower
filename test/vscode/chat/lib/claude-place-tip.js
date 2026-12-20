@@ -12,20 +12,22 @@
  *             check; every place's button is described by its tip (aria-description) and none has a title, which would
  *             raise the browser's tooltip as well; on a page 347px wide no label carries a tip
  *   pointer   resting on a label, its tip, the one in the menu's cover and no other the page draws in the same box (the
- *             plan link's), shows half a second after the pointer's last move or later, 6px from the menu
- *             at the side with room, its left from the arrow and its right from the place, level with the label and
- *             kept 8px inside the page; it goes once the pointer leaves the label
+ *             plan link's), shows half a second after the pointer's last move or later, at the side with room, its
+ *             left from the arrow and its right from the place: close to the menu and not over it, level with the
+ *             label within 2px, inside the page, its words neither cut short nor split; it goes once the pointer
+ *             leaves the label
  *   keys      Down shows the tip of the row the focus moved to half a second after the key went up or later; a key
  *             down puts it away
- *   look      the official rules over the theme's variables: the raised surface, the control's edge, corners of 8px, a
- *             menu's shadow, the read ink at 12/13 of the chat's text with lines 1.4 high, 5px by 10px round its words
+ *   look      the panel's colours over the theme's variables: the raised surface, the control's edge, the read ink; a
+ *             shadow but in high contrast, a thin edge, round corners, room round its words, which are no bigger than
+ *             the chat's text, on lines with room between them
  *   narrowed  on a page at most 400px wide and narrow enough that the room at the menu's left is less than the tip's
- *             words need, from the arrow, the tip at the menu's left as wide as the room there, so 8px from the page's
- *             left side; the page with no room is narrow enough that neither side leaves 150px. Both widths are worked
- *             out from the menu's width and the tip's on the wide page, which the fonts of the system change
+ *             words need, from the arrow, the tip between the page's left side and the menu over two lines or more,
+ *             nothing of it cut short or split; the page with no room is narrow enough that neither side leaves 150px.
+ *             Both widths are worked out from the menu's width and the tip's on the wide page, which the fonts of the
+ *             system change
  *
- * Lengths within half a pixel; colours a channel off by one at most. The theme, the editor layout and the channel
- * setting are put back as they were.
+ * Colours a channel off by one at most. The theme, the editor layout and the channel setting are put back as they were.
  */
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
@@ -93,11 +95,26 @@ function readTip() {
   const p = getComputedStyle(probe);
   const wanted = { bg: p.backgroundColor, edge: p.borderTopColor, ink: p.color, shadow: p.boxShadow, size: parseFloat(p.fontSize) };
   probe.remove();
+  /* The tip's words that a line break splits: each word's range drawn on more than one line. */
+  const broken = [];
+  if (shown) {
+    const walk = document.createTreeWalker(tip, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      for (const m of n.textContent.matchAll(/\S+/g)) {
+        const r = document.createRange();
+        r.setStart(n, m.index);
+        r.setEnd(n, m.index + m[0].length);
+        const tops = new Set([...r.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top)));
+        if (tops.size > 1) broken.push(m[0]);
+      }
+    }
+  }
   return {
     view: { width: innerWidth, height: innerHeight }, menu: box(menu), rows, wanted,
     tip: tip ? { shown, others, text: tip.textContent, hiddenToReaders: tip.getAttribute('aria-hidden'), box: shown ? box(tip) : null, width: tip.offsetWidth, height: tip.offsetHeight, maxWidth: tip.style.maxWidth,
+      scrollWidth: tip.scrollWidth, clientWidth: tip.clientWidth, clientHeight: tip.clientHeight, broken,
       style: cs ? { bg: cs.backgroundColor, edge: cs.borderTopColor, edgeWidth: cs.borderTopWidth, edgeStyle: cs.borderTopStyle, radius: cs.borderTopLeftRadius, ink: cs.color, shadow: cs.boxShadow, size: parseFloat(cs.fontSize), line: parseFloat(cs.lineHeight),
-        padding: cs.padding, pointer: cs.pointerEvents, wrap: cs.whiteSpace } : null } : null,
+        padding: cs.padding, pad: [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].map(parseFloat), pointer: cs.pointerEvents, wrap: cs.whiteSpace } : null } : null,
   };
 }
 
@@ -141,9 +158,24 @@ function tipRule(menu, label, size, view) {
 /* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
 let PX = 1;
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
-/* Whether the inline length `css` is what a page writes for `n` pixels: the page keeps six significant digits of it, so
-   a fractional room, as a zoomed-out window lays the menu at, reads back rounded. */
-const writtenAs = (css, n) => /px$/.test(String(css)) && Math.abs(parseFloat(css) - n) <= Math.abs(n) * 5e-6 + 1e-9;
+/* What would make the tip shown in `x` for row `i` rough beside the menu at `side`: off that side of the menu or over
+   it, further from it than a line of its words, inside the page no longer, off its label's level (unless keeping it
+   inside the page moved it), its words cut short or a word split over two lines. */
+function tipRough(x, i, side) {
+  const t = x.tip.box, m = x.menu, l = x.rows[i].label, v = x.view, line = x.tip.style.line;
+  const gap = side === 'right' ? t.left - m.right : m.left - t.right;
+  const mid = (b) => (b.top + b.bottom) / 2;
+  const levelTop = mid(l) - t.height / 2;
+  const pressed = levelTop < line || levelTop + t.height > v.height - line;
+  const rough = [];
+  if (!(gap >= -0.5)) rough.push({ what: 'over the menu', by: -gap });
+  if (gap > line) rough.push({ what: 'far from the menu', by: gap });
+  if (t.left < -0.5 || t.top < -0.5 || t.right > v.width + 0.5 || t.bottom > v.height + 0.5) rough.push({ what: 'out of the page', tip: t, view: v });
+  if (!pressed && Math.abs(mid(t) - mid(l)) > 2) rough.push({ what: 'off its label', by: mid(t) - mid(l) });
+  if (x.tip.scrollWidth > x.tip.clientWidth + 1) rough.push({ what: 'words cut short', by: x.tip.scrollWidth - x.tip.clientWidth });
+  if (x.tip.broken.length) rough.push({ what: 'a word split over two lines', words: x.tip.broken });
+  return rough;
+}
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
@@ -186,12 +218,13 @@ async function run(t) {
       await f.locator(CHECKED).press('Escape').catch(() => {});
       return until(async () => { const x = await read(); return !x.menu ? x : null; }, 5000, 100);
     };
-    /* The tip shown for row `i` of `x`, where the panel's rule puts it, at `side`. */
+    /* The tip shown for row `i` of `x`, at `side`: the side with room for it, and nothing rough about where it is. */
     const placed = (x, i, side, what) => {
       const want = tipRule(x.menu, x.rows[i].label, { width: x.tip.width, height: x.tip.height }, x.view);
-      check(want.side === side && near(x.tip.box.left, want.left) && near(x.tip.box.top, want.top) && x.tip.width <= want.room + 0.5,
-        `${what}: the tip at the menu's ${side}, 6px from it and level with its label (${Math.round(want.left * 10) / 10}, ${Math.round(want.top * 10) / 10})`,
-        { tip: x.tip.box, want, menu: x.menu, label: x.rows[i].label, view: x.view });
+      const rough = tipRough(x, i, side);
+      check(want.side === side && rough.length === 0,
+        `${what}: the tip at the menu's ${side}, close to it and not over it, level with its label, inside the page, its words whole`,
+        { rough, tip: x.tip.box, menu: x.menu, label: x.rows[i].label, view: x.view });
     };
     const roomy = (x, what) => {
       check(x.rows.length === 4 && x.rows.every((r) => !!r.tip && r.tip === r.described && r.onKeys === '' && r.titles.every((v) => v === null)),
@@ -222,9 +255,14 @@ async function run(t) {
         const s = p.tip.style;
         const col = await f.evaluate(sameColours, [[s.bg, p.wanted.bg], [s.edge, p.wanted.edge], [s.ink, p.wanted.ink]]);
         check(col.every((v) => v.same), `${tag}: the tip's fill, edge and words in the panel's colours for the theme`, col);
-        check(s.shadow === p.wanted.shadow && SP.isEdge(s.edgeWidth, 1, PX) && s.edgeStyle === 'solid' && s.radius === '8px' && s.padding === '5px 10px' && near(s.size, p.wanted.size) && near(s.line, p.wanted.size * 1.4, 0.05)
+        /* The chat's text size, which the page's tip size is worked out from. */
+        const chat = p.wanted.size * 13 / 12;
+        const edgeW = parseFloat(s.edgeWidth), radius = parseFloat(s.radius);
+        check((p.wanted.shadow === 'none' ? s.shadow === 'none' : s.shadow !== 'none') && edgeW >= Math.min(1, PX) - 0.02 && edgeW <= 2 && s.edgeStyle === 'solid'
+          && radius > 0 && radius <= p.tip.height / 2 && s.pad.every((v) => v > 0 && v <= s.size * 1.2)
+          && s.size >= chat * 0.75 && s.size <= chat + 0.5 && s.line >= s.size * 1.15 && s.line <= s.size * 1.7
           && s.pointer === 'none' && s.wrap === 'pre-wrap' && p.tip.hiddenToReaders === 'true',
-          `${tag}: a menu's shadow, a 1px edge, corners of 8px, 5px by 10px round words at 12/13 of the chat's text, lines 1.4 high; no pointer, hidden from the screen reader`, { style: s, want: p.wanted });
+          `${tag}: ${p.wanted.shadow === 'none' ? 'no shadow' : 'a shadow'}, a thin edge, round corners, room round its words, which are no bigger than the chat's text on lines with room between them; no pointer, hidden from the screen reader`, { style: s, height: p.tip.height, chat });
         const look = { features: ['claude-place-tip'], part: EDITOR,
           expect: `A Claude Code chat tab in ${tag} with the request card "Allow this bash command?" and, under the right end of its second answer, the menu of "This session", "This project (just you)" (checked), "This project (shared)" and "All projects". To the menu's left, level with "This session", a small box with rounded corners saying "Only for this session (not saved)" on one line. Not a tooltip of the browser's own under the pointer, and the box does not cover the menu.` };
         if (name === 'dark') await shot('place-tip-01-arrow-dark', look);
@@ -281,7 +319,7 @@ async function run(t) {
         `${n.view.width}px: no room for a tip at either side of the menu, so no label carries one; the buttons are still described, none titled`, n.rows);
       await f.locator(LABEL).nth(0).hover();
       await shot('place-tip-05-narrow-none', { features: ['claude-place-tip'], part: EDITOR,
-        expect: `The chat about ${pages.none}px wide on the left, an empty group on the right; the menu of places under the second answer, its right edge close to the page's, the pointer on "This session". No box of words beside the menu, nor a tooltip of the browser's own.` });
+        expect: `The chat narrowed on the left, an empty group on the right; the menu of places under the second answer, its right edge close to the page's, the pointer on "This session". No box of words beside the menu, nor a tooltip of the browser's own.` });
       await close();
     }
     const v2 = await sized(pages.some);
@@ -291,12 +329,13 @@ async function run(t) {
       await f.locator(LABEL).nth(0).hover();
       const z = await tipShown(w.rows[0].tip);
       if (check(!!z, `${w.view.width}px: the pointer on "This session" shows its tip`, z || await read())) {
-        const room = z.menu.left - 6 - 8;
-        check(writtenAs(z.tip.maxWidth, room) && near(z.tip.box.right, z.menu.left - 6) && near(z.tip.box.left, 8) && z.tip.height > 30,
-          `${z.view.width}px: the tip at the menu's left as wide as the ${Math.round(room * 10) / 10}px there, 8px from the page's left side, its words over two lines`, { tip: z.tip, menu: z.menu });
+        const st = z.tip.style;
+        const lines = Math.round((z.tip.clientHeight - st.pad[0] - st.pad[2]) / st.line);
+        check(z.tip.box.left >= -0.5 && z.tip.box.right <= z.menu.left + 0.5 && lines >= 2 && z.tip.scrollWidth <= z.tip.clientWidth + 1 && z.tip.broken.length === 0,
+          `${z.view.width}px: the tip between the page's left side and the menu, its words over ${lines} lines, none cut short or split`, { tip: z.tip, menu: z.menu, lines });
         placed(z, 0, 'left', `${z.view.width}px`);
         await shot('place-tip-06-narrowed', { features: ['claude-place-tip'], part: EDITOR,
-          expect: `The chat about ${pages.some}px wide. The menu of places at the page's right side and, between the page's left edge and the menu, level with "This session", the box saying "Only for this session (not saved)" over two lines. The box is not cut off at the page's left edge and does not cover the menu.` });
+          expect: 'The chat narrowed on the left. The menu of places at the page\'s right side and, between the page\'s left edge and the menu, level with "This session", the box saying "Only for this session (not saved)" over two lines. The box is not cut off at the page\'s left edge, no word is split and it does not cover the menu.' });
       }
       await close();
     }

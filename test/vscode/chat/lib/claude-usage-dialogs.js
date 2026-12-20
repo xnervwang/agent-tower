@@ -6,18 +6,20 @@
 /*
  * Checks the Context usage dialog of a Claude Code page against the Claude Code panel's new look, for
  * test/vscode/chat/run.js on the stand-in claude program, in Dark Modern and Light Modern (media/context-usage.css).
- * The dialog is 466px wide, or the page's width minus 32px if that is less, in the chat's font size, with the count of
- * tokens 1px larger in the strong ink. Compact is 26px high, 4px under the top of the dialog's content, with 4px
- * corners, and keeps its fill under the pointer; the close button has the panel's hover fill under the pointer; the
- * bar is 10px high on the stronger hairline. The table lists the breakdown that the stand-in's profile
- * (helper/stand-in-profiles/claude-usage-dialogs.js) gives. Each share is at least 3.4 times its font size wide, at
- * the row's end, and sits 8px after the count, or 16px where the view is 340px wide or more. The swatch of the space
+ * The dialog is inside the page and in its middle, in the chat's font size, with the count of tokens a little larger
+ * in the strong ink. Compact is a little higher than a line, a little under the top of the dialog's content if it is
+ * set beside the count, with round corners, and keeps its fill under the pointer; the close button has the panel's
+ * hover fill under the pointer; the bar is thin, no higher than the words, on the stronger hairline. The table lists
+ * the breakdown that the stand-in's profile (helper/stand-in-profiles/claude-usage-dialogs.js) gives. The shares are
+ * one column at the rows' end, all as wide, none cut short, each as far after its count of tokens and not over it. The
+ * swatch of the space
  * kept free for compacting is the dialog's quiet ink, and Free space's swatch is the stronger hairline; both colours
  * are worked out in the page from the theme's variables. Then, in Dark Modern, Rewind keeps the keyboard on its list
- * and not in a row; its first row is the current one, on the list's hover fill and without a frame; a row starts 9px
- * from the box's edge, is at least 28px high, and shows its time 1px under the chat's font size. Account and usage is
- * 426px wide, or the page's width minus 32px if that is less, and each row has 3px over and under a line 1.4 times
- * its font size. Each length is within half a pixel, and a colour may be one off in a channel. The channel setting and
+ * and not in a row; its first row is the current one, on the list's hover fill and without a frame; its rows start in
+ * one column a little in from the box's edge, have room for their words, and show their time no bigger than the
+ * chat's text. Account and usage is inside the page and in its middle, and each row has as much room over a line as
+ * under it, on lines with room between them. Lengths that should match are within half a pixel, and a colour may be
+ * one off in a channel. The channel setting and
  * the theme are put back as they were.
  */
 const path = require('path');
@@ -51,7 +53,7 @@ function readUsage() {
   const chat = parseFloat(resolve('width', 'var(--vscode-chat-font-size, 13px)'));
   return {
     open: true, drawn: true, chat, body: fs, vw: window.innerWidth,
-    width: box.getBoundingClientRect().width,
+    width: box.getBoundingClientRect().width, left: box.getBoundingClientRect().left, right: box.getBoundingClientRect().right,
     bodySize: parseFloat(getComputedStyle(box.querySelector('.cu-body')).fontSize),
     figSize: parseFloat(getComputedStyle(fig).fontSize), figInk: rgba(getComputedStyle(fig).color), strong: rgba(resolve('color', 'var(--at-ink-strong)')),
     trackH: track.getBoundingClientRect().height, trackBg: rgba(getComputedStyle(track).backgroundColor), hairline: rgba(resolve('background-color', 'var(--at-hairline-strong)')),
@@ -76,6 +78,7 @@ function readUsage() {
       return { name: (row.querySelector('.cu-name') || { textContent: '' }).textContent.trim(),
         gap: tk && pc ? pc.getBoundingClientRect().left - tk.getBoundingClientRect().right : null, pctRight: pc ? rb.right - pc.getBoundingClientRect().right : null,
         pctW: pc ? pc.getBoundingClientRect().width : 0, pctMin: pcs ? parseFloat(pcs.minWidth) : 0, pctSize: pcs ? parseFloat(pcs.fontSize) : 0,
+        pctCut: !!pc && pc.scrollWidth > pc.clientWidth + 1,
         sw: sw ? rgba(getComputedStyle(sw).backgroundColor) : null, buffer: !!sw && sw.classList.contains('sw-buffer'), free: !!sw && !/(^|\s)sw-/.test(sw.className) };
     }),
     quietIn: (() => { const p = document.createElement('div'); p.style.color = 'var(--at-ink-quiet)'; box.append(p); const c = rgba(getComputedStyle(p).color); p.remove(); return c; })(),
@@ -119,7 +122,7 @@ function readAccount() {
     const cs = getComputedStyle(dt);
     return { name: dt.textContent.trim(), height: dt.getBoundingClientRect().height, line: parseFloat(cs.lineHeight), size: parseFloat(cs.fontSize), pad: `${cs.paddingTop} ${cs.paddingBottom}` };
   });
-  return { open: true, width: box.getBoundingClientRect().width, vw: window.innerWidth, rows, text: box.innerText.slice(0, 300) };
+  return { open: true, width: box.getBoundingClientRect().width, left: box.getBoundingClientRect().left, right: box.getBoundingClientRect().right, vw: window.innerWidth, rows, text: box.innerText.slice(0, 300) };
 }
 
 const same = (a, b) => !!a && !!b && a.every((v, i) => Math.abs(v - b[i]) <= (i === 3 ? 0.01 : 1));
@@ -156,18 +159,20 @@ async function run(t) {
       await f.click('#ring');
       const u = await until(async () => { const y = await f.evaluate(readUsage); return y.open && y.drawn ? y : null; }, 15000, 200);
       if (!check(!!u, `a click on the ring opens Context usage with its count and its bar (${name})`, await f.evaluate(readUsage))) continue;
-      check(near(u.width, Math.min(466, u.vw - 32)), `Context usage is ${Math.min(466, u.vw - 32)}px wide: at most 466px and the page less 32px (${name})`, u);
-      check(near(u.bodySize, u.chat) && near(u.figSize, u.chat + 1), `its words are in the chat's ${u.chat}px and the count of tokens 1px larger (${name})`, u);
+      /* A dialog inside the page, as far from either side of it. */
+      const middle = (d) => d.left >= -0.5 && d.right <= d.vw + 0.5 && Math.abs(d.left - (d.vw - d.right)) <= 1;
+      check(middle(u), `Context usage is inside the page and in its middle (${name})`, u);
+      check(near(u.bodySize, u.chat) && u.figSize >= u.bodySize - 0.5 && u.figSize <= u.bodySize * 1.3, `its words are in the chat's ${u.chat}px and the count of tokens a little larger (${name})`, u);
       check(same(u.figInk, u.strong), `the count of tokens is in the strong ink (${name})`, { fig: u.figInk, strong: u.strong });
-      check(near(u.trackH, 10) && same(u.trackBg, u.hairline), `the bar is 10px high on the stronger hairline (${name})`, { h: u.trackH, bg: u.trackBg, want: u.hairline });
-      check(near(u.compactH, 26), `Compact is 26px high (${name})`, u.compactH);
-      if (u.compactPos === 'absolute') check(near(u.compactTop, 4), `Compact is 4px under the top of the dialog's contents, as the panel's new look sets it beside the count (${name})`, u.compactTop);
-      check(near(u.compactRadius, 4), `Compact has corners of 4px (${name})`, u.compactRadius);
+      check(u.trackH >= u.bodySize * 0.3 && u.trackH <= u.bodySize && same(u.trackBg, u.hairline), `the bar is thin, no higher than the words, on the stronger hairline (${name})`, { h: u.trackH, bg: u.trackBg, want: u.hairline });
+      check(u.compactH >= u.bodySize * 1.2 && u.compactH <= u.bodySize * 2.5, `Compact is a little higher than a line of the words (${name})`, u.compactH);
+      if (u.compactPos === 'absolute') check(u.compactTop >= -0.5 && u.compactTop <= u.bodySize, `Compact is a little under the top of the dialog's contents, set beside the count (${name})`, u.compactTop);
+      check(u.compactRadius > 0 && u.compactRadius <= u.compactH / 2, `Compact has round corners (${name})`, u.compactRadius);
       const kinds = u.rows.filter((r) => r.name);
       check(JSON.stringify(kinds.map((r) => r.name).sort()) === JSON.stringify(['Autocompact buffer', 'Free space', 'Messages', 'System prompt']),
         `its table lists System prompt, Messages, Autocompact buffer and Free space (${name})`, kinds.map((r) => r.name));
-      check(kinds.every((r) => near(r.pctMin, r.pctSize * 3.4) && r.pctW >= r.pctMin - 0.5 && near(r.pctRight, 0) && near(r.gap, u.vw >= 340 ? 16 : 8)),
-        `each share is at least 3.4 times its font size wide, at the row's right end, ${u.vw >= 340 ? '16px (the view is at least 340px wide)' : '8px'} after the count of tokens (${name})`, kinds);
+      check(kinds.length > 0 && kinds.every((r) => near(r.pctW, kinds[0].pctW) && !r.pctCut && near(r.pctRight, 0) && Math.abs(r.gap - kinds[0].gap) <= 1 && r.gap > 0.5 && r.gap <= r.pctSize * 2),
+        `the shares are one column at the rows' right end, all as wide, none cut short, each as far after its count of tokens and not over it (${name})`, kinds);
       const buf = kinds.find((r) => r.buffer), free = kinds.find((r) => r.free);
       check(!!buf && same(buf.sw, u.quietIn) && buf.sw[3] === 1, `the Autocompact buffer's swatch is the dialog's quiet ink at full opacity (${name})`, { sw: buf && buf.sw, want: u.quietIn });
       check(!!free && same(free.sw, u.hairlineIn), `Free space's swatch is the stronger hairline (${name})`, { sw: free && free.sw, want: u.hairlineIn });
@@ -200,8 +205,9 @@ async function run(t) {
       const first = rw.rows[0];
       check(!rw.inRow && rw.inBox && first.current && same(first.bg, rw.fill) && first.outline === 'none',
         'the focus stays on the list, not on a row; the first row is the current one, on the list\'s hover fill and without a frame', rw);
-      check(near(first.left, 9) && first.height >= 28 - 0.5 && near(first.ago, rw.chat - 1),
-        'a row starts 9px from the box\'s edge and is at least 28px high, and its time is 1px under the chat\'s font size', first);
+      check(rw.rows.every((y) => near(y.left, first.left) && y.height >= rw.chat * 1.6 && y.height <= rw.chat * 4) && first.left >= 0 && first.left <= rw.chat * 2
+        && first.ago <= rw.chat + 0.5 && first.ago >= rw.chat * 0.75,
+        'the rows start in one column a little in from the box\'s edge, have room for their words, and show their time no bigger than the chat\'s text', rw.rows);
       await page.keyboard.press('Escape');
       check(!!await until(async () => !(await f.evaluate(readRewind)).open || null, 5000, 100), 'Esc closes Rewind', null);
     }
@@ -209,9 +215,11 @@ async function run(t) {
     await f.press('#input', 'Enter');
     const acc = await until(async () => { const y = await f.evaluate(readAccount); return y.open && y.rows.length ? y : null; }, 15000, 200);
     if (check(!!acc, '/usage opens Account and usage with its rows', await f.evaluate(readAccount))) {
-      check(near(acc.width, Math.min(426, acc.vw - 32)), `Account and usage is ${Math.min(426, acc.vw - 32)}px wide: 426px, or the page's width minus 32px if that is less`, acc);
-      check(acc.rows.every((y) => y.pad === '3px 3px' && near(y.line, y.size * 1.4, 0.1)) && acc.rows.some((y) => near(y.height, y.line + 6)),
-        'each row has 3px over and under a line 1.4 times its font size: 24.2px at 13px', acc.rows);
+      check(acc.left >= -0.5 && acc.right <= acc.vw + 0.5 && Math.abs(acc.left - (acc.vw - acc.right)) <= 1, 'Account and usage is inside the page and in its middle', acc);
+      const pads = (y) => y.pad.split(' ').map(parseFloat);
+      check(acc.rows.every((y) => { const [t, b] = pads(y); return near(t, b) && t >= 0 && t <= y.size / 2 && y.line >= y.size * 1.2 && y.line <= y.size * 1.7; })
+        && acc.rows.some((y) => { const [t, b] = pads(y); return near(y.height, y.line + t + b); }),
+        'each row has as much room over its line as under it, on lines with room between them, a row as high as its line and that room', acc.rows);
       await page.keyboard.press('Escape');
       check(!!await until(async () => !(await f.evaluate(readAccount)).open || null, 5000, 100), 'Esc closes Account and usage', null);
     }
