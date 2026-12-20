@@ -14,6 +14,7 @@
 const fs = require('fs');
 const path = require('path');
 const { helpers } = require('./window');
+const { namesFileAt } = require('./file-path-match');
 
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -78,7 +79,9 @@ async function run(t) {
       if (!side) continue;
       const id = side.current;
       const s = await pageOf(id, COMMENT);
-      check(!!s && s.agent === agent && s.users.some((u) => u.includes(`${file}:2`) && u.includes(`The comment is: ${COMMENT}`) && u.includes('Once you are done, remove the comment.')),
+      /* The request names the file by VS Code's path for it, as Codex's own link does: on Windows its drive is in
+         lower case, where the test's path has it in upper case. */
+      check(!!s && s.agent === agent && s.users.some((u) => namesFileAt(u, file, 2) && u.includes(`The comment is: ${COMMENT}`) && u.includes('Once you are done, remove the comment.')),
         `TODO link: the sidebar's new conversation is ${agent}'s, and its first message is Codex's request naming the file, the comment's line and the comment`, s);
       if (value === 'claude') {
         const reached = await until(() => (received().slice(heard).some((r) => r.includes(`The comment is:\n${COMMENT}`)) ? true : null), 30000, 200);
