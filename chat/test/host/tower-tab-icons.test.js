@@ -9,8 +9,8 @@
  * the bottom left for Codex and the bottom right for OpenCode, with the agent's letter, C, X or O. A started
  * conversation's icon, which every tab has, is the square filled with that colour and the letter white; one not started
  * is a rounded frame with the letter in the colour. A green dot while a turn or only background work runs, or a red one
- * while it waits for the user, sits in a black ring on the top right corner of the square, which keeps its size, inside
- * the icon, the letter moved down and left out of its way; no dot otherwise. No agent's official logo is drawn on a tab, and the icons are the
+ * while it waits for the user, sits in a black ring on the top right corner of the square, inside the icon, the square
+ * and the letter as they are with no dot; no dot otherwise. No agent's official logo is drawn on a tab, and the icons are the
  * same whether or not Claude Code's and Codex's official extensions are installed (src/host/logo.js tabIcons and tabIconSets, index.js iconFor). An unread
  * reply is shown by the envelope after the tab's title, not by a mark on the icon.
  */
@@ -45,15 +45,15 @@ const xs = (d) => [...d.matchAll(/(?:[ML]|H)\s*([\d.]+)/g)].map((m) => Number(m[
 const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
 
 /* What a tab icon must be: with `solid`, the rounded square filled with `fill` and `letter` on it in white; otherwise a
-   frame `frame` wide inside the same square, and the letter, in `fill`; with a `dot` colour, the square the same, the
-   letter moved down and left, and the dot in a black ring at the top right. */
+   frame `frame` wide inside the same square, and the letter, in `fill`; with a `dot` colour, the same square and letter
+   with the dot in a black ring at the top right over them. */
 function expected(letter, fill, solid, frame = 2.2, dot = '') {
   const square = solid ? `<rect x="1" y="1" width="22" height="22" rx="5" fill="${fill}"/>`
     : `<rect x="${1 + frame / 2}" y="${1 + frame / 2}" width="${22 - frame}" height="${22 - frame}" rx="${5 - frame / 2}" fill="none" stroke="${fill}" stroke-width="${frame}"/>`;
-  const figure = `${square}<path d="${LETTERS[letter]}" fill="none" stroke="${solid ? '#FFFFFF' : fill}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"${dot ? ' transform="translate(-1.25 1.2)"' : ''}/>`;
+  const figure = `${square}<path d="${LETTERS[letter]}" fill="none" stroke="${solid ? '#FFFFFF' : fill}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>`;
   const open = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">';
   if (!dot) return `${open}${figure}</svg>`;
-  return `${open}${figure}<circle cx="19.3" cy="4.7" r="4" fill="${dot}" stroke="#000000" stroke-width="1.2"/></svg>`;
+  return `${open}${figure}<circle cx="18.5" cy="5.5" r="3.9" fill="${dot}" stroke="#000000" stroke-width="1"/></svg>`;
 }
 const GREEN = '#22c55e', RED = '#ef4444';
 /* Points along a letter's path data (M, L, H, Z and unrotated A), close together: the middle of its strokes. */
@@ -127,16 +127,14 @@ test('every icon is exactly its agent\'s letter, filled once started and in a fr
       else assert.strictEqual(drawn[state].light, drawn[state].dark, `${engine}, ${state}: the same in both themes`);
     }
   }
-  /* Each letter, where it is and where a dot moves it, stays inside the widest frame's inner edge; moved, its strokes
-     keep off the dot and its ring, which reach 4.6 from (19.3, 4.7), and the ring stays inside the icon. */
+  /* Each letter stays inside the widest frame's inner edge; the dot and its ring, reaching 4.4 from (18.5, 5.5), lie in
+     the square's rounded corner, 5 round (18, 6), but for a tenth of a unit, so its edges go on past the dot. */
   for (const [l, d] of Object.entries(LETTERS)) {
     const pts = letterPoints(d);
-    const inside = (dx, dy) => pts.every(([x, y]) => x + dx - 1.7 >= 3.8 && x + dx + 1.7 <= 20.2 && y + dy - 1.7 >= 3.8 && y + dy + 1.7 <= 20.2);
-    assert.ok(pts.length > 40 && inside(0, 0) && inside(-1.25, 1.2), `${l}: its strokes stay inside the frame`);
-    const near = Math.min(...pts.map(([x, y]) => Math.hypot(x - 1.25 - 19.3, y + 1.2 - 4.7))) - 1.7;
-    assert.ok(near > 4.6, `${l}: moved, its strokes stay out of the dot and its ring (${near.toFixed(2)} from the dot's centre)`);
+    assert.ok(pts.length > 40 && pts.every(([x, y]) => x - 1.7 >= 3.8 && x + 1.7 <= 20.2 && y - 1.7 >= 3.8 && y + 1.7 <= 20.2), `${l}: its strokes stay inside the frame`);
   }
-  assert.ok(19.3 + 4.6 < 24 && 4.7 - 4.6 > 0, 'the dot and its ring inside the icon');
+  assert.ok(Math.hypot(18.5 - 18, 5.5 - 6) + 4.4 <= 5.15, 'the dot and its ring on the square\'s corner, not past it');
+  assert.ok(18.5 - 4.4 > 6 && 5.5 + 4.4 < 18, 'and the square\'s top and right edges go on past the dot');
   assert.deepStrictEqual(Object.keys(LETTERS), ['C', 'X', 'O'], 'a letter for each agent');
   assert.deepStrictEqual(TAB_STATES, ['stopped', 'working', 'waiting', 'background'], 'a tab\'s four states, none of them a single agent\'s');
   assert.deepStrictEqual(ICON_STATES, [...TAB_STATES, 'closed', 'closedWorking', 'closedWaiting'], 'and three of a conversation not started');

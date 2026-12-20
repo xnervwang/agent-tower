@@ -59,7 +59,7 @@ A chat tab's icon is a white letter on a rounded square: **C** for Claude Code, 
 
 The square is filled while the conversation is started: open in a tab or another window, or still run in the background. A conversation that is not started shows only an outline with the letter in the agent's colour, in the **Conversations** sidebar and on a tab VS Code restored and has not shown yet. In a light theme, Codex's green outline is a little thicker so that it stays visible. The **New** bar shows the outlined icon.
 
-For all three agents, a dot on the top right corner of the square shows the conversation's status. The dot sits in a black ring and the letter moves a little to make room for it, so the dot never covers the letter.
+For all three agents, a dot on the top right corner of the square shows the conversation's status. The dot sits in a black ring over the square's corner, and the square and the letter stay where they are.
 
 - Green dot: A turn is running, or only background work started by the conversation is running. The tooltip of the conversation's row in the **Conversations** sidebar says which.
 - Red dot: The conversation is waiting for you, for example to grant permission or answer a question. When no turn is running, the dot is also red if the conversation's work plan contains a question asked after your last message.
