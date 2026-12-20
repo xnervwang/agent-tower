@@ -32,14 +32,15 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
 
   /* The programs the launcher runs, without node, crontab, setsid or uname; `uname` says Darwin, launchctl and dscl
      write down how they were called. */
-  const toolsOf = (name, { ps = 'real', setsid = false, dsclHome = '' } = {}) => {
+  const toolsOf = (name, { ps = 'real', setsid = false, dsclHome = '', nodename = '' } = {}) => {
     const bin = tmp(name);
     for (const t of ['sed', 'cut', 'getconf', 'cat', 'wc', 'mv', 'date', 'tail', 'mkdir', 'grep', 'head', 'rm', 'nohup', 'id', 'sleep', 'readlink', 'touch', 'pwd', ...(setsid ? ['setsid'] : [])]) {
       const at = which(t);
       if (at) fs.symlinkSync(at, path.join(bin, t));
     }
     const calls = path.join(bin, 'calls');
-    fs.writeFileSync(path.join(bin, 'uname'), `#!/bin/sh\ncase $1 in -s) echo Darwin ;; *) exec ${realUname} "$@" ;; esac\n`, { mode: 0o755 });
+    /* With `nodename`, uname -n gives that name, as a Mac's does once a network's DHCP has named it. */
+    fs.writeFileSync(path.join(bin, 'uname'), `#!/bin/sh\ncase $1 in -s) echo Darwin ;;${nodename ? ` -n) echo ${nodename} ;;` : ''} *) exec ${realUname} "$@" ;; esac\n`, { mode: 0o755 });
     fs.writeFileSync(path.join(bin, 'launchctl'), `#!/bin/sh\necho "launchctl $*" >> ${JSON.stringify(calls)}\n`, { mode: 0o755 });
     fs.writeFileSync(path.join(bin, 'crontab'), `#!/bin/sh\necho "crontab $*" >> ${JSON.stringify(calls)}\nexit 1\n`, { mode: 0o755 });
     fs.writeFileSync(path.join(bin, 'dscl'), `#!/bin/sh\necho "dscl $*" >> ${JSON.stringify(calls)}\n${dsclHome ? `echo "NFSHomeDirectory: ${dsclHome}"` : 'exit 56'}\n`, { mode: 0o755 });
@@ -90,7 +91,8 @@ mv ${JSON.stringify(`${rec}.part`)} ${JSON.stringify(rec)}
     return { top, home, base, d, main, rec, node, id, plist, launcher: L.pathOf(d), logFile: L.logOf(d) };
   };
   const run = (w, tools, { env = {}, via = 'launchd' } = {}) => cp.spawnSync('/bin/sh', [w.launcher, via, w.id], { env: { PATH: tools.bin, HOME: w.home, ...env }, encoding: 'utf8', cwd: w.top });
-  const words = (w) => { try { return fs.readFileSync(w.logFile, 'utf8').split('\n').filter(Boolean).map((l) => l.split('\t').slice(1)); } catch (_) { return []; } };
+  const wordsIn = (file) => { try { return fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => l.split('\t').slice(1)); } catch (_) { return []; } };
+  const words = (w) => wordsIn(w.logFile);
   const recorded = async (w, ms = 5000) => {
     for (let t = 0; t < ms; t += 50) {
       if (fs.existsSync(w.rec)) return fs.readFileSync(w.rec, 'utf8').split('\n').filter(Boolean);
@@ -190,6 +192,18 @@ mv ${JSON.stringify(`${rec}.part`)} ${JSON.stringify(rec)}
     eq([runner.plist, runner.tools.calls()], [true, []], 'nor in a process a test runner started, flag or not');
     const table = removal('mac-uninstalled-table', { env: { [A.TABLE_FILE]: path.join(tmp('mac-table'), 'crontab.txt') } });
     eq([table.plist, table.launcher, table.tools.calls()], [true, false, []], 'with the stand-in table of autostart.js set, that is the entry it removes, and launchctl is not run');
+  }
+
+  {
+    /* The machine's name changed since the entry was made: the launcher logs under run/<the new name>/. */
+    const NEW = 'renamed-air';
+    const w = world('mac-renamed-uninstalled', { extension: false });
+    fs.writeFileSync(L.nodeFileOf(w.d), L.nodeText({ command: '/nowhere/node', env: {} }));
+    const tools = toolsOf('mac-renamed-uninstalled-tools', { nodename: `${NEW}.lan`, dsclHome: w.home });
+    run(w, tools, { env: { [C.TEST_MACHINE]: '1' } });
+    eq([fs.existsSync(w.plist), fs.existsSync(w.launcher), wordsIn(path.join(w.base, 'run', NEW, 'launcher.log')), tools.calls().filter((c) => c.startsWith('launchctl'))],
+      [false, false, [['removed', 'no editor keeps a copy of Agent Tower']], [`launchctl bootout gui/${process.getuid()}/${LD.labelOf(w.id)}`]],
+      'with the machine renamed and no copy of Agent Tower left, the launcher still removes its LaunchAgent and itself, and logs it under the new name');
   }
 
   {

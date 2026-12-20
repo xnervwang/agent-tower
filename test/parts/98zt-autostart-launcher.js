@@ -30,6 +30,13 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
     if (at) fs.symlinkSync(at, path.join(tools, t));
   }
   const noLocalNode = !fs.existsSync('/usr/local/bin/node');
+  /* The programs above, with a uname that gives `nodename` as the machine's name, as one does once DHCP renamed it. */
+  const toolsNamed = (nodename) => {
+    const bin = tmp(`launcher-tools-${nodename}`);
+    for (const t of fs.readdirSync(tools)) if (t !== 'uname') fs.symlinkSync(fs.readlinkSync(path.join(tools, t)), path.join(bin, t));
+    fs.writeFileSync(path.join(bin, 'uname'), `#!/bin/sh\ncase $1 in -n) echo ${nodename} ;; *) exec ${fs.readlinkSync(path.join(tools, 'uname'))} "$@" ;; esac\n`, { mode: 0o755 });
+    return bin;
+  };
 
   /* A stand-in for Node that writes down how it was started, then says a line on its output and exits. */
   const recorder = (file, rec, version = 'v22.3.0') => {
@@ -269,6 +276,10 @@ echo "the host says hello"
       'neither the host\'s copy nor a Node left: the launcher removes its lines and itself too');
     const stopped = await removal('launcher-uninstalled-stopped', (w) => fs.writeFileSync(w.d.stopped, '{"at":1}\n'), { extension: false });
     eq([stopped.there, stopped.words], [false, ['removed']], 'a stopped host does not keep the lines of an uninstalled Agent Tower');
+    const renamed = await removal('launcher-renamed-uninstalled', () => {}, { extension: false, launch: { path: toolsNamed('renamed-box') } });
+    const renamedLog = path.join(renamed.w.base, 'run', 'renamed-box', 'launcher.log');
+    eq([renamed.table, renamed.there, fs.readFileSync(renamedLog, 'utf8').split('\t').slice(1)], [user, false, ['removed', 'no editor keeps a copy of Agent Tower\n']],
+      'with the machine renamed and no copy of Agent Tower left, the launcher still removes its lines and itself, and logs it under the new name');
   }
 
   {
