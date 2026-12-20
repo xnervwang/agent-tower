@@ -48,6 +48,20 @@ function readCards() {
   });
 }
 
+/* In the page: how many times `words` is in the log. The page skips drawing the log's rows out of sight (chat.css
+   content-visibility: auto), and a skipped row has no innerText, so each row is drawn while the log is read and then gets
+   its own content-visibility back: a reply that has scrolled out of sight is counted as one in sight is. -1 with no
+   log. */
+function logShows(words) {
+  const log = document.getElementById('log');
+  if (!log) return -1;
+  const kept = [...log.children].map((r) => [r, r.style.contentVisibility]);
+  for (const [r] of kept) r.style.contentVisibility = 'visible';
+  const text = log.innerText || '';
+  for (const [r, v] of kept) r.style.contentVisibility = v;
+  return text.split(words).length - 1;
+}
+
 /* t: { page, call, ext, check, shot, until, sleep, frameWith, reload, home, folder, root } */
 async function run(t) {
   const { page, call, ext, check, shot, until, sleep, frameWith, reload, home, folder, root } = t;
@@ -214,7 +228,7 @@ async function run(t) {
     //       that the map below is read with no claude running the copy.
     const ownOfCopy = async () => (await scheduled(copyId) || []).filter((x) => sessionOnly.includes(x[0])).sort();
     /* How many times the copy's page shows `words`. */
-    const copyShows = (words) => h.evaluate((w) => ((document.querySelector('#log') || {}).innerText || '').split(w).length - 1, words).catch(() => -1);
+    const copyShows = (words) => h.evaluate(logShows, words).catch(() => -1);
     /* Sends the exit turn in the copy; true once its claude has exited and the session-only prompt is no longer to be
        delivered. */
     const copyExit = async (why) => {
@@ -252,7 +266,7 @@ async function run(t) {
     const ofAll = (s) => (s || []).filter((x) => [...sessionOnly, TIMERS.listed.id].includes(x[0])).sort();
     /* How many times the copy's page shows the exit turn's reply: the claude that played it has exited once one more
        shows and the session-only prompt is no longer to be delivered. */
-    const leavings = () => h.evaluate((w) => ((document.querySelector('#log') || {}).innerText || '').split(w).length - 1, TIMERS.leaving).catch(() => -1);
+    const leavings = () => copyShows(TIMERS.leaving);
     const leftBefore = await leavings();
     await h.fill('#input', '[turn:claude-stopped-timers] exit');
     await h.press('#input', 'Enter');
