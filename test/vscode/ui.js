@@ -7460,7 +7460,10 @@ exports.handle = (method, p, fake) => {
       if (process.platform !== 'linux') { note(`cx-notice-batch: detached commands are found through /proc, which ${process.platform} does not have; not run here`); return; }
       const id = await cxStart('Start the build watch');
       if (!check(!!id, 'a Codex conversation is started in a tab and its turn ends', await cxConvs())) return;
+      /* Its tab alone in the editor area for the picture: the tabs steps before it left open (cx-quiet-reply's, and in
+         the whole run cx-wakeup-suggestion's) close, those in its own group as the tab strip's Close Others closes them. */
       await exec('workbench.action.closeEditorsInOtherGroups').catch(() => {});
+      await exec('workbench.action.closeOtherEditors').catch(() => {});
       const sent = cxTurnTexts(id).length;
       /* The reading of /proc the engine shares with the windows of this machine (src/engines/codex/background.js):
          when it was made, and the detached commands it found of this conversation. */
@@ -7496,6 +7499,8 @@ exports.handle = (method, p, fake) => {
         check(!!foot && foot.ok, 'the reply\'s row Edited a.txt, scrolled to the foot of the log\'s view, shows whole above Work locally and the message box', foot);
         const placed = f ? await cxScrollToAside(f, 'Agent Tower notice') : null;
         check(!!placed && placed.ok, 'and the notice line scrolled to the top of the log\'s view, right under the pinned message, shows whole', placed);
+        const open = await tabs();
+        check(open.length === 1 && open[0].label.startsWith('Start the build watch'), 'its tab is the only editor open', open);
         await look('cx-notice-batch', { expect: `A Codex conversation in a tab, the only editor open, its log scrolled so that right under the pinned message Start the build watch is Agent Tower's notice, folded: Agent Tower's mark (a dark rounded square with three coloured parts) at its left, Agent Tower notice in the link colour and its time, and under them a grey bubble of one line, 2 commands this conversation left running detached …, cut with an ellipsis before the chevron at the bubble's right end (a click on it opens the notice). Under it Codex's reply to the notice begins (Thought, ${REPLIED}), as far as the log shows above Work locally and the message box; the rest of the reply, including its Edited a.txt, is scrolled under the bottom bar and its fading top, which stand over the foot of the log. Only one such notice.` },
           page.locator('[id="workbench.parts.editor"]'));
       } finally {
