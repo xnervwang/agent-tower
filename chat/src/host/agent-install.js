@@ -38,7 +38,7 @@
  *                     engines not loaded at the last look are looked for
  *     onDidChange(fn) fn() once missing() has changed for any agent
  *   STEPS             each agent's install command for macOS and Linux (`posix`) and for Windows (`win32`), and its
- *                     install page, as its makers' install pages give them
+ *                     install page, as its makers' install pages give them: the registry's install of each engine
  *   stepOf(engine, platform)  { command, shell, page }, or null for an agent STEPS has not
  *   wordsOf(lang)     the dialog's words in `lang`, 'en' or 'zh-cn'
  */
@@ -47,18 +47,8 @@ const newEnginePick = require('./new-engine');
 const engineRegistry = require('../../../src/engines/registry');
 const { language } = require('../../../src/conversations-text');
 
-/* From the pages each `page` names: Claude Code's Native Install, Codex's README (its standalone installers), the CLI
-   tab of Antigravity's Get started, and OpenCode's Intro (its install script; on Windows, where that script does not
-   run, its npm package). */
-const STEPS = Object.freeze({
-  claude: Object.freeze({ posix: 'curl -fsSL https://claude.ai/install.sh | bash', win32: 'irm https://claude.ai/install.ps1 | iex',
-    page: 'https://code.claude.com/docs/en/setup' }),
-  codex: Object.freeze({ posix: 'curl -fsSL https://chatgpt.com/codex/install.sh | sh',
-    win32: 'powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"', page: 'https://github.com/openai/codex' }),
-  antigravity: Object.freeze({ posix: 'curl -fsSL https://antigravity.google/cli/install.sh | bash', win32: 'irm https://antigravity.google/cli/install.ps1 | iex',
-    page: 'https://antigravity.google/docs/getting-started?tab=cli' }),
-  opencode: Object.freeze({ posix: 'curl -fsSL https://opencode.ai/v2/install | bash', win32: 'npm install -g @opencode/cli', page: 'https://opencode.ai/docs/' }),
-});
+/* Each engine's install steps, from its description in the registry (src/engines/registry.js install). */
+const STEPS = Object.freeze(Object.fromEntries(engineRegistry.ENGINES.map((d) => [d.id, d.install])));
 
 function stepOf(engine, platform = process.platform) {
   const s = Object.prototype.hasOwnProperty.call(STEPS, engine) ? STEPS[engine] : null;
