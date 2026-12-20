@@ -68,7 +68,9 @@ async function run(t) {
     }, 20000, 300);
   };
   const closeDialog = async () => {
-    await c.f.locator('.cl-cover .cl-dialog-head .cl-icon-btn[title="Close"]').click({ timeout: 5000 });
+    /* By its label: the page's own tooltip takes the title off a button the pointer is over, as it is here when the
+       dialog opens again under the pointer that closed it. */
+    await c.f.locator('.cl-cover .cl-dialog-head .cl-icon-btn[aria-label="Close"]').click({ timeout: 5000 });
     return until(async () => { const p = await plugins(); return p && !p.cover ? p : null; }, 5000, 100);
   };
   /* The plugin turned off from its row: the session cannot load its plugins again, so the Reload plugins box opens
