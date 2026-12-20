@@ -78,7 +78,7 @@ test("every agent's page carries them in a style element of its own, after its s
     assert.ok(at > head.lastIndexOf('<link rel="stylesheet"'), `${engine}: the style element after the page's style sheets`);
     const text = head.slice(at, head.indexOf('</style>', at));
     assert.match(text, /:root \{\n {2}--vscode-chat-font-size: 15px;\n {2}--vscode-chat-font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;\n\}/, `${engine}: the chat font and size on the root`);
-    assert.match(text, /:root:has\(> body:not\(\[data-agent="Codex"\]\)\) \{\n {2}--vscode-editor-font-size: 14px !important;\n {2}--vscode-editor-font-family: Fira Code !important;\n\}/,
+    assert.match(text, /:root:has\(> body\[data-look="panel"\]\) \{\n {2}--vscode-editor-font-size: 14px !important;\n {2}--vscode-editor-font-family: Fira Code !important;\n\}/,
       `${engine}: the code's font and size, for a page that is not Codex's`);
   }
   const plain = fonts.css(fonts.read(vscodeWith()));
