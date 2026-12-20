@@ -233,8 +233,7 @@ function create(deps) {
   /* The endedAt each conversation had as a pass first counted it running background work after its turn. */
   const bgFrom = new Map();
   let first = true;
-  /* When each supervisor's batch began: its first change that waits for one, until a notice takes it (notice-batch.js). */
-  const heldSince = new Map();
+  const reachedAt = new Map();
 
   /* { s, at }: the supervisor whose message reached the conversation last and when; deps.started may give the key alone. */
   const startedOf = (k) => {
@@ -380,7 +379,7 @@ function create(deps) {
     let limits = [];
     try { limits = deps.limits ? (deps.limits() || []).filter((l) => l && typeof l.id === 'string' && at - Number(l.at) < LIMIT_FRESH_MS) : []; } catch (_) { limits = []; }
     for (const s of Object.keys(t)) {
-      if (!deps.actsFor(s)) { pending.delete(s); heldSince.delete(s); continue; }
+      if (!deps.actsFor(s)) { pending.delete(s); continue; }
       const mine = toldOf(s);
       const out = [];
       /* The lead of either conversation of a pair at its message limit is told of each refusal record once; the record
@@ -487,17 +486,15 @@ function create(deps) {
           saveTold(s);
         }
       }
-      if (out.length) {
-        pending.set(s, gather(pending.get(s), out));
-        if (noticeBatch.waits(out) && !heldSince.has(s)) heldSince.set(s, at);
-      }
+      if (out.length) pending.set(s, gather(pending.get(s), out));
     }
     states.clear();
     for (const [k, v] of after) states.set(k, v);
     first = false;
+    /* Read each pass, as a window writes it again once the setting changes (notice-batch.js). */
     const sent = [], batchMs = noticeBatch.batchOf(deps, deps.dir);
     for (const [s, items] of [...pending]) {
-      if (!t[s] || !deps.actsFor(s)) { pending.delete(s); heldSince.delete(s); continue; }
+      if (!t[s] || !deps.actsFor(s)) { pending.delete(s); continue; }
       const me = byKey.get(s);
       if (!me || !me.open || at - (sentAt.get(s) || 0) < GAP_MS) continue;
       /* A background end (`unwoken`, `ended`) waits UNWOKEN_GRACE_MS for a turn of the conversation's own, and is dropped
@@ -545,10 +542,8 @@ function create(deps) {
       const shown = due.filter((c) => c.what !== 'question' || (details[c.id] && details[c.id].asks.length));
       pending.delete(s);
       if (inTurn.length) pending.set(s, inTurn);
-      /* With nothing left that waits for a batch, the next change that does starts its own. */
-      if (noticeBatch.waits(shown)) { if (!heldSince.has(s)) heldSince.set(s, at); } else if (!inTurn.length) heldSince.delete(s);
       if (!shown.length) continue;
-      if (!noticeBatch.due(shown, { at, since: heldSince.has(s) ? heldSince.get(s) : at, batchMs })) { pending.set(s, gather(shown, pending.get(s))); continue; }
+      if (!noticeBatch.due(shown, { at, reachedAt: reachedAt.get(s) || 0, batchMs })) { pending.set(s, gather(shown, pending.get(s))); continue; }
       sentAt.set(s, at);
       const text = table.noticeText(shown, names, details, { tools: keys.isOther(s) });
       let ok = false;
@@ -557,8 +552,7 @@ function create(deps) {
       /* Not taken: its changes go in the next notice, after GAP_MS, with any newer one of the same in its place. */
       if (!ok) { pending.set(s, gather(shown, pending.get(s))); continue; }
       sent.push(s);
-      /* The background ends still in their grace begin the next batch. */
-      if (inTurn.length) heldSince.set(s, at); else heldSince.delete(s);
+      reachedAt.set(s, at);
       for (const c of shown) if (c.what === 'closed' && c.upTo) mine.closed[c.id] = c.upTo;
       for (const c of shown) if (c.what === 'stalled') mine.stalled[c.id] = c.since;
       for (const c of shown) if (c.what === 'limit') mine.limits[c.pair] = c.at;
@@ -579,7 +573,7 @@ function create(deps) {
   }
 
   /* The next pass counts as a first one: what changed while another place sent the notices is not told again. */
-  const rebase = () => { first = true; pending.clear(); heldSince.clear(); };
+  const rebase = () => { first = true; pending.clear(); };
 
   return { pass, rebase, pending: () => pending };
 }

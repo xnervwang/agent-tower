@@ -9,31 +9,30 @@
  *
  *   - A change the user has to act on, a conversation that starts to wait for the user (`waiting`: a permission, a
  *     question form, its plan's approval, a held message) or a new question for the user in its plan (`question`), goes
- *     out at the next pass that notices.js lets send, GAP_MS after the last try at the soonest, with every change
- *     gathered so far.
+ *     out at the next pass that notices.js lets send, GAP_MS after the last try at the soonest, as it did before.
  *   - Any other change that may ask something of the supervisor (a turn that its message started ended, background
- *     work ended with no turn since, a stall, a row waiting outside with nothing watching, a message limit) waits for a
- *     batch. The first such change starts the batch, and the batch goes out once it is the batch's length old, with
- *     everything gathered meanwhile, unless a change the user has to act on takes it along sooner. A notice that did not
- *     reach the supervisor woke no one, so it is tried again GAP_MS later.
+ *     work ended with no turn since, a stall, a row waiting outside with nothing watching, a message limit) goes out
+ *     once a batch's length has passed since the last notice that reached the supervisor, with everything gathered
+ *     meanwhile. The first one after a quiet batch's length goes out at once. A notice that did not reach the supervisor
+ *     woke no one, so it is tried again GAP_MS later.
  *   - Changes that ask nothing of the supervisor or the user, rows the conversation closed (`closed`) and questions no
- *     longer asked (`answered`), start no batch and wake no one: they wait for the next notice that goes out for
- *     another reason.
+ *     longer asked (`answered`), wake no one: they wait for the next notice that goes out for another reason.
  *
- * The batch's length is agentTower.supervisors.noticeBatchMinutes. Each window writes it in FILE beside the
- * supervisors' table when it starts keeping them and whenever the setting changes, so that the conversation host, which
- * reads no setting, sends on the same schedule; BATCH_MS while no window has written it. 0 sends each change at the
- * next pass, as the notices went before they were batched.
+ * A batch's length is agentTower.supervisors.noticeBatchMinutes. Each window writes it in FILE beside the supervisors'
+ * table when it starts keeping them and whenever the setting changes, so that the conversation host, which reads no
+ * setting, sends on the same schedule; BATCH_MS while no window has written it. 0 sends each change at the next pass,
+ * as the notices went before they were batched.
  *
- *   due(items, { at, since, batchMs })   whether a notice of `items` ({ what } each) goes out at `at`, the batch having
- *                                        begun at `since`
- *   waits(items)                         whether `items` hold a change that waits for a batch
- *   batchOf(deps, dir)                   deps.batchMs; else, for a window test, AGENT_TOWER_CHAT_TEST_NOTICE_BATCH_MS beside
- *                                        AGENT_TOWER_CHAT_TEST_CONTROL; else the minutes in FILE in `dir`; else BATCH_MS
- *   minutesOf(v)                         the setting's value as whole minutes, DEFAULT_MINUTES for one that is not 0 to
- *                                        MAX_MINUTES
- *   write(dir, minutes)                  writes FILE in `dir` unless it already holds those minutes; returns whether it
- *                                        wrote
+ *   due(items, { at, reachedAt, batchMs })     whether a notice of `items` ({ what } each) goes out at `at`, the last
+ *                                              notice that reached the supervisor having gone out at `reachedAt`
+ *                                              (0 for none)
+ *   batchOf(deps, dir)                         deps.batchMs; else, for a window test, AGENT_TOWER_CHAT_TEST_NOTICE_BATCH_MS
+ *                                              beside AGENT_TOWER_CHAT_TEST_CONTROL; else the minutes in FILE in `dir`;
+ *                                              else BATCH_MS
+ *   minutesOf(v)                               the setting's value as whole minutes, DEFAULT_MINUTES for one that is
+ *                                              not 0 to MAX_MINUTES
+ *   write(dir, minutes)                        writes FILE in `dir` unless it already holds those minutes; returns
+ *                                              whether it wrote
  *
  * No editor API here.
  */
@@ -48,14 +47,11 @@ const FILE = 'notice-batch.json';
 const URGENT = Object.freeze(['waiting', 'question']);
 const QUIET = Object.freeze(['closed', 'answered']);
 
-const listOf = (items) => (Array.isArray(items) ? items : []).filter((c) => c && typeof c === 'object');
-const waits = (items) => listOf(items).some((c) => !URGENT.includes(c.what) && !QUIET.includes(c.what));
-
-function due(items, { at, since = at, batchMs = BATCH_MS } = {}) {
-  const list = listOf(items);
+function due(items, { at, reachedAt = 0, batchMs = BATCH_MS } = {}) {
+  const list = (Array.isArray(items) ? items : []).filter((c) => c && typeof c === 'object');
   if (list.some((c) => URGENT.includes(c.what))) return true;
-  if (!waits(list)) return false;
-  return Number(at) - Number(since) >= batchMs;
+  if (!list.some((c) => !QUIET.includes(c.what))) return false;
+  return Number(at) - (Number(reachedAt) || 0) >= batchMs;
 }
 
 const minutesOf = (v) => (Number.isInteger(v) && v >= 0 && v <= MAX_MINUTES ? v : DEFAULT_MINUTES);
@@ -94,4 +90,4 @@ function write(dir, minutes) {
   return true;
 }
 
-module.exports = { due, waits, batchOf, minutesOf, write, BATCH_MS, DEFAULT_MINUTES, MAX_MINUTES, FILE, URGENT, QUIET };
+module.exports = { due, batchOf, minutesOf, write, BATCH_MS, DEFAULT_MINUTES, MAX_MINUTES, FILE, URGENT, QUIET };

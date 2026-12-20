@@ -31,7 +31,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const dir = tmp(`short-turn-${name}`);
     const w = { dir, delivered: [], sessions: [] };
     w.add = (key, over = {}) => { w.sessions = w.sessions.filter((c) => c.key !== key).concat([Object.assign({ key, title: key, activity: 'stopped', open: true, running: true }, over)]); };
-    w.svc = service.create({ dir, pid: process.pid, noticeBatchMs: 0, now: () => clock, sessions: () => w.sessions, actsFor: (k) => k === SUP,
+    w.svc = service.create({ dir, pid: process.pid, now: () => clock, sessions: () => w.sessions, actsFor: (k) => k === SUP,
       deliver: async (k, text) => { w.delivered.push([k, text]); return { outcome: 'submitted', reason: '' }; },
       rename: async () => ({ outcome: 'done', reason: '' }), close: async () => ({ outcome: 'closed', reason: '' }),
       resume: async () => ({ outcome: 'opened', reason: '', opened: true }), open: async () => ({ outcome: 'submitted', reason: '' }),
@@ -183,9 +183,6 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       hostKeyOf: (sourceId, sessionId) => `codex:${sessionId}`, engineOfSource: (s) => (s === 'codex' ? 'codex' : ''), record: () => null,
       deliver: async () => ({ outcome: 'submitted' }), handle: () => ({ dispose() {} }), windowAction: async () => ({ outcome: 'noWindow' }),
     };
-    /* Each change told at the next pass, as a window that wrote a batch of 0 minutes leaves it (notice-batch.js):
-       batching is 64zb's subject. */
-    require(path.join(root, 'src', 'supervisors', 'notice-batch.js')).write(path.join(shared, 'supervisors'), 0);
     const hs = createHostSupervisors(api, { checks: { confirm: async () => true, forget() {} }, engines: ['codex'], shared, now: () => 7000, passMs: 1e9 });
     await hs.start();
     for (const fn of [...hostListeners]) fn({ key: `codex:${sid}`, id: sid, engine: 'codex', seq: 3, ev: { type: 'turnEnd', turnId: 'turn-9', reason: 'endTurn', at: 1 } });
@@ -200,7 +197,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   /* ── A window: the end times come from the conversations its sources list ── */
   {
     let views = null;
-    const b = boot(root, tmp, { config: { 'agentTower.notifications.enabled': false, 'agentTower.supervisors.noticeBatchMinutes': 0 },
+    const b = boot(root, tmp, { config: { 'agentTower.notifications.enabled': false },
       views: (host, o) => { views = require(path.join(root, 'src', 'views.js')).create(host, o); return views; },
       viewOptions: { listWaitMs: 40, refreshMs: 1e9, attentionWarmupMs: 0, attentionBatchMs: 10 } });
     const X1 = 'Sup0005', X2 = 'Conv0006';

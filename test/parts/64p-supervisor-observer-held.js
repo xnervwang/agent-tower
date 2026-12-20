@@ -27,7 +27,7 @@ module.exports = async ({ eq, tmp, root }) => {
     { key: M, title: 'Lexer', activity: 'working', running: true, open: true, plan, lastActiveAt: clock }];
   const sent = [];
   let arrived = null;
-  const svc = service.create({ dir, pid: process.pid, noticeBatchMs: 0, now: () => clock, sessions: () => rows, actsFor: () => true,
+  const svc = service.create({ dir, pid: process.pid, now: () => clock, sessions: () => rows, actsFor: () => true,
     arrivedFrom: (k) => (k === M ? arrived : null),
     deliver: async (k, text) => { sent.push([k, text]); return { outcome: 'submitted', reason: '' }; }, confirm: async () => true });
   const step = async (ms) => { clock += ms; await svc.pass(); };

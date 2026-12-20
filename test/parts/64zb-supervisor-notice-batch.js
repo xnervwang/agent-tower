@@ -4,12 +4,13 @@
 
 'use strict';
 /*
- * How often a lead supervisor is woken by its notices (src/supervisors/notices.js, notice-batch.js). The first change
- * that waits for a batch starts one, and the batch goes out in one notice with every change gathered meanwhile once it is
- * ten minutes old, after a quiet spell as well. A notice of changes that ask nothing of anyone, such as rows a
- * conversation closed, is not sent on its own: those changes come with the next notice. A conversation that starts to
- * wait for the user is told at once, and the batch goes with it. The batch's length is the one a window wrote beside the
- * table (agentTower.supervisors.noticeBatchMinutes), read again once it changes; 0 sends each change at the next pass.
+ * How often a lead supervisor is woken by its notices (src/supervisors/notices.js, notice-batch.js). Changes that come
+ * within a batch's length of a notice go out together in one notice once that length is over; the first change after a
+ * quiet batch's length goes out at once. A notice of changes that ask nothing of anyone, such as rows a conversation
+ * closed, is not sent on its own: those changes come with the next notice. A conversation that starts to wait for the
+ * user is told at once, with what was gathered. A batch's length is the one a window wrote beside the table
+ * (agentTower.supervisors.noticeBatchMinutes), ten minutes while none is written, read again once it changes; 0 sends
+ * each change at the next pass.
  */
 const fs = require('fs');
 const path = require('path');
@@ -24,13 +25,14 @@ module.exports = async ({ eq, tmp, root }) => {
   /* ── When a notice goes out ── */
   {
     const { due } = noticeBatch, M = 60000;
-    eq([due([{ what: 'done' }], { at: 5 * M, since: 0, batchMs: 10 * M }), due([{ what: 'done' }], { at: 10 * M, since: 0, batchMs: 10 * M })], [false, true],
-      'a change that waits for a batch goes out once the batch is as old as its length');
-    eq([due([{ what: 'waiting' }], { at: 0, since: 0 }), due([{ what: 'question' }, { what: 'done' }], { at: 0, since: 0 })], [true, true],
-      'a conversation that starts to wait for the user, or a new question for the user, goes out at once and takes the batch along');
-    eq([due([{ what: 'closed' }, { what: 'answered' }], { at: 99 * M, since: 0 }), due([{ what: 'closed' }, { what: 'waiting' }], { at: 0, since: 0 })], [false, true],
+    eq([due([{ what: 'done' }], { at: 15 * M, reachedAt: 10 * M, batchMs: 10 * M }), due([{ what: 'done' }], { at: 20 * M, reachedAt: 10 * M, batchMs: 10 * M })],
+      [false, true], 'a change that waits for a batch goes out once a batch\'s length has passed since the last notice that reached the supervisor');
+    eq(due([{ what: 'done' }], { at: 1.81e12, reachedAt: 0 }), true, 'and at once when no notice reached it before');
+    eq([due([{ what: 'waiting' }], { at: 11 * M, reachedAt: 10 * M }), due([{ what: 'question' }, { what: 'done' }], { at: 11 * M, reachedAt: 10 * M })], [true, true],
+      'a conversation that starts to wait for the user, or a new question for the user, goes out at once and takes the gathered changes along');
+    eq([due([{ what: 'closed' }, { what: 'answered' }], { at: 99 * M, reachedAt: 0 }), due([{ what: 'closed' }, { what: 'waiting' }], { at: 11 * M, reachedAt: 10 * M })], [false, true],
       'closed rows and withdrawn questions never go out on their own, only with another notice');
-    eq(due([{ what: 'unwoken' }], { at: 0, since: 0, batchMs: 0 }), true, 'with a length of 0 a change goes out at once');
+    eq(due([{ what: 'unwoken' }], { at: 11 * M, reachedAt: 10 * M, batchMs: 0 }), true, 'with a length of 0 a change goes out at once');
     eq([-1, 61, 2.5, '5', null, 0, 60, 7].map(noticeBatch.minutesOf), [10, 10, 10, 10, 10, 0, 60, 7], 'the setting counts as whole minutes from 0 to 60, and as 10 otherwise');
     const d = tmp('sup-batch-file');
     eq(noticeBatch.batchOf({}, d), noticeBatch.BATCH_MS, 'with no length written beside the table a batch is ten minutes long');
@@ -81,7 +83,7 @@ module.exports = async ({ eq, tmp, root }) => {
     await step(3000); await step(3000);
     eq([notices().length, /Build/.test(notices()[0] || '')], [1, true], 'a conversation that starts to wait for the user is told at once');
 
-    /* A's background work ends with no turn to look at it, and six minutes later B closes a row. */
+    /* Within the next ten minutes A's background work ends with no turn to look at it, and B closes a row. */
     a.activity = 'stopped'; delete a.waitingFor;
     a.work = [{ key: 'job:1', running: false, why: 'claude -p worker "Lint" stopped before it finished' }];
     await minutes(6);
@@ -93,7 +95,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const within = notices().length;
     await minutes(2);
     const after = notices().slice(1);
-    eq([before, within, after.length], [1, 1, 1], 'the changes of the ten minutes after the first one go out together, in one notice, once the ten minutes are over');
+    eq([before, within, after.length], [1, 1, 1], 'what changes within ten minutes of a notice goes out together, in one notice, once the ten minutes are over');
     eq([/no turn has run since/.test(after[0] || ''), /Lint/.test(after[0] || ''), /closed a top-level row/.test(after[0] || '')], [true, true, true],
       'and that notice has every change gathered meanwhile, the closed row with them');
 
@@ -104,39 +106,51 @@ module.exports = async ({ eq, tmp, root }) => {
     await minutes(15);
     eq(notices().length, 2, 'a notice of nothing but a closed row is not sent: it asks nothing of the supervisor or the user');
 
-    /* After that quiet spell, A and B reach their message limit: that waits for its batch too. */
+    /* After more than ten quiet minutes, A and B reach their message limit: told at once, the closed row with it. */
     refuse(); await step(3000);
-    await minutes(9);
-    const quietWait = notices().length;
-    await minutes(1);
-    const late = notices()[2] || '';
-    eq([quietWait, notices().length, LIMIT.test(late), /Ship it/.test(late)], [2, 3, true, true],
-      'after a quiet spell a change that waits for a batch is not sent at once: it goes out when its batch is ten minutes old, with the closed row kept back');
+    const quiet = notices()[2] || '';
+    eq([notices().length, LIMIT.test(quiet), /Ship it/.test(quiet)], [3, true, true],
+      'the first change after ten quiet minutes goes out at once, with the closed row kept back');
 
-    /* A new refusal starts a batch; a minute later B waits for an answer, which takes the batch along at once. */
+    /* Two minutes later a new refusal waits for the rest of the ten minutes. */
     await minutes(2);
+    refuse(); await step(3000);
+    await minutes(6);
+    const held = notices().length;
+    await minutes(3);
+    eq([held, notices().length, LIMIT.test(notices()[3] || '')], [3, 4, true], 'a change within ten minutes of that notice waits until the ten minutes are over');
+
+    /* A new refusal is held; a minute later B waits for an answer, which takes it along at once. */
+    await minutes(1);
     refuse(); await step(3000);
     await minutes(1);
     b.activity = 'waiting'; b.waitingFor = { kind: 'question', text: 'Which branch?' };
     await step(3000); await step(3000);
-    const fourth = notices()[3] || '';
-    eq([notices().length, /Docs/.test(fourth), /Which branch/.test(fourth), LIMIT.test(fourth)], [4, true, true, true],
-      'a conversation that starts to wait is told at once, and the batch begun before it goes in the same notice');
+    const fifth = notices()[4] || '';
+    eq([notices().length, /Docs/.test(fifth), /Which branch/.test(fifth), LIMIT.test(fifth)], [5, true, true, true],
+      'a conversation that starts to wait is told at once, and the change held before it goes in the same notice');
     await minutes(12);
-    eq(notices().length, 4, 'and that batch does not come again when its ten minutes are over');
+    eq(notices().length, 5, 'and that change does not come again when the ten minutes are over');
 
     /* A window writes a length of 2 minutes beside the table, then 0. */
     b.activity = 'stopped'; delete b.waitingFor;
     await minutes(1);
     noticeBatch.write(dir, 2);
     refuse(); await step(3000);
+    const sixth = notices().length;
+    await minutes(0.5);
+    refuse(); await step(3000);
     await minutes(1);
     const short = notices().length;
     await minutes(1);
-    eq([short, notices().length, LIMIT.test(notices()[4] || '')], [4, 5, true], 'a batch is as long as the minutes a window wrote beside the table, read again once they change');
+    eq([sixth, short, notices().length, LIMIT.test(notices()[6] || '')], [6, 6, 7, true],
+      'a batch is as long as the minutes a window wrote beside the table, read again once they change');
     noticeBatch.write(dir, 0);
     await minutes(2);
     refuse(); await step(3000);
-    eq([notices().length, LIMIT.test(notices()[5] || '')], [6, true], 'with 0 written there, a change goes out at the next pass');
+    const eighth = notices().length;
+    await minutes(1);
+    refuse(); await step(3000);
+    eq([eighth, notices().length], [8, 9], 'with 0 written there, each change goes out at the next pass, a minute apart at the most often');
   } finally { svc.dispose(); }
 };

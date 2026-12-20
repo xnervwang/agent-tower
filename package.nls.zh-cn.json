@@ -8,5 +8,5 @@
   "agentTower.chat.replyStreaming.paragraphs": "按段，和 Claude Code 面板一样：第一段边写边显示，之后每段等它后面的空行出现才显示，列表几项几项地出。回复一停下就把剩下的全部显示出来。",
   "agentTower.chat.replyStreaming.lines": "按行：一行写完才显示，一行写了 1 秒还没写完就先显示已写的部分。回复一停下就把剩下的全部显示出来。",
   "agentTower.chat.replyStreaming.asItArrives": "逐字：回复每来一段就显示一段。",
-  "agentTower.supervisors.noticeBatchMinutes.description": "主管收到的常规变化通知（例如主管的消息引起的那一轮结束、后台作业结束）攒多少分钟再合成一条发出，0 到 60。从第一条这类变化开始计时。对话开始等你、或计划里有了给你的新问题时，主管立刻收到通知，攒着的变化随这条一起发出。`0` 表示不攒，有变化就发。"
+  "agentTower.supervisors.noticeBatchMinutes.description": "主管的常规变化通知（例如对话回完一轮、后台作业结束）按多少分钟合成一条，0 到 60：主管在这么多分钟内收到过通知，就等这段时间满了再把攒下的一起发，否则立刻发。`0` 表示不攒，有变化就发。"
 }

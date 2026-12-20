@@ -27,7 +27,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const rows = [{ key: SUP, title: 'Lead', activity: 'stopped', running: true, open: true },
       { key: M, title: 'Build', activity: 'stopped', running: true, open: true, plan, lastActiveAt: box.clock - stoppedFor }];
     const sent = [], tried = [];
-    const svc = service.create({ dir, pid: process.pid, noticeBatchMs: 0, now: () => box.clock, sessions: () => rows, actsFor: (k) => k === SUP,
+    const svc = service.create({ dir, pid: process.pid, now: () => box.clock, sessions: () => rows, actsFor: (k) => k === SUP,
       deliver: async (k, text) => {
         tried.push([k, text]);
         if (!takes()) return { outcome: 'notReceived', reason: 'it is waiting for the user' };

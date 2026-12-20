@@ -243,7 +243,7 @@ If a window already shows the conversation, the reply to a resume request names 
 
 ## See when a conversation needs attention
 
-An open supervisor gets notices from a window that shows it or from the background process, whichever is handling its requests. Each notice begins `Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:`. When a conversation starts waiting for your permission, answer, plan approval or action on a held message, its lead gets a notice at once. A new question for you in the plan also triggers an immediate notice. The lead gets at most one such notice per minute. Agent Tower groups other changes that call for a notice. The first such change starts a wait of `agentTower.supervisors.noticeBatchMinutes` minutes, 10 by default, and every change that comes during the wait arrives in one notice at its end. An immediate notice brings the waiting changes with it. On its page, you see each notice as a single line under Agent Tower's icon and name. Click it to open the whole notice in its place, and click the arrow in the notice's top right corner to fold it again.
+An open supervisor gets notices from a window that shows it or from the background process, whichever is handling its requests. Each notice begins `Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:`. When a conversation starts waiting for your permission, answer, plan approval or action on a held message, its lead gets a notice at once. A new question for you in the plan also triggers an immediate notice. The lead gets at most one such notice per minute. Agent Tower groups other changes that call for a notice. If the supervisor received a notice in the past `agentTower.supervisors.noticeBatchMinutes` minutes, 10 by default, Agent Tower waits for the rest of that interval before sending the grouped changes. Otherwise, it sends them at once. On its page, you see each notice as a single line under Agent Tower's icon and name. Click it to open the whole notice in its place, and click the arrow in the notice's top right corner to fold it again.
 
 When a supervisor answers Agent Tower's notices with only a dash or `[[quiet]]`, turn after turn, its page folds those turns into one line: Agent Tower's mark and "N updates", where N is the number of turns. The line sits where the first of those notices was, so the conversation stays readable when many notices needed nothing from you. Click the line to open it in place: each notice is shown as it would be on its own, and the quiet replies stay hidden. Click it again to fold the notices back. You see a single quiet turn on its own. A notice the supervisor answered in words also appears as usual, as does any message in between. Grouping starts over in each case.
 
@@ -299,7 +299,7 @@ A supervisor can still rename it then. Once a window shows the conversation, it 
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `agentTower.supervisors.noticeBatchMinutes` | `10` | Minutes, 0 to 60, that notices about routine changes wait so that they arrive in one notice; `0` sends each change without waiting |
+| `agentTower.supervisors.noticeBatchMinutes` | `10` | Minutes, 0 to 60, after a notice during which Agent Tower groups other changes for the supervisor; `0` sends each change without waiting |
 
 ## See also
 
