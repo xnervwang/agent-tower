@@ -15,13 +15,19 @@
  * the host reads, each time either changes and each time this window reaches a host. A trusted window writes it; in
  * Restricted Mode the window only reads.
  *
+ * A task that waits for the user's approval (one a model asked for, or changed) is approved or rejected from its buttons
+ * in the view, after a modal dialog that shows the whole of what the task does: the conversation it sends to, its
+ * times and zone, when it ends, who asked for it, and its prompt in full. The answer goes with the revision the dialog
+ * showed, so a task that changed meanwhile is not approved: the window says so and reads the list again.
+ *
  * The list is read again when the host says a task changed (schedules.changed), when this window reaches a host, after
  * each change made here, and every POLL_MS while the view is shown. The runs of a task whose arrow is open are marked
  * seen once the view has shown them.
  *
  * The system's entry that starts the host while VS Code is closed (src/agent-host/autostart.js reconcile): the first
  * time the list has a task that runs with VS Code closed and the user has not answered, the window asks once whether
- * Agent Tower may write it (ASK_TEXT); the answer is kept in the editor's global state (CONSENT_KEY) and in
+ * Agent Tower may write it (ASK_TEXTS: crontab lines on Linux, a LaunchAgent on macOS, a scheduled task on Windows, the
+ * last two saying that tasks then run only once the user has logged in); the answer is kept in the editor's global state (CONSENT_KEY) and in
  * enabled.json, which the host keeps the entry by. A task is made either way; refused or unanswered, the view says
  * tasks run only while VS Code is open and offers to allow it later. Each time this window reaches a host or writes
  * enabled.json, and after an answer, it makes the entry be as the list and the answer want it, naming the extensions
@@ -68,6 +74,19 @@ const ONLY_OPEN = 'Only While VS Code Is Open';
 const ASK_TEXT = 'Scheduled tasks can run while VS Code is closed. For that, Agent Tower adds two lines to your crontab that start its '
   + 'background host when the machine starts and every minute; they go once no task needs them or Agent Tower is uninstalled. '
   + 'Without them, tasks run only while VS Code is open.';
+/* What the question says on each system (src/agent-host/autostart.js): on macOS and Windows the host starts only once
+   the user has logged in, which it says, as starting it before that takes a system service Agent Tower does not
+   install. */
+const ASK_TEXTS = Object.freeze({
+  linux: ASK_TEXT,
+  darwin: 'Scheduled tasks can run while VS Code is closed. For that, Agent Tower adds a LaunchAgent that starts its background host '
+    + 'when you log in and every minute; it goes once no task needs it or Agent Tower is uninstalled. On macOS tasks run only once '
+    + 'you have logged in, with or without VS Code open. Without it, tasks run only while VS Code is open.',
+  win32: 'Scheduled tasks can run while VS Code is closed. For that, Agent Tower adds a scheduled task to Windows that starts its '
+    + 'background host when you sign in and every 5 minutes; it goes once no task needs it or Agent Tower is uninstalled. On Windows '
+    + 'tasks run only once you have signed in, with or without VS Code open. Without it, tasks run only while VS Code is open.',
+});
+const askTextOf = (platform) => ASK_TEXTS[platform] || ASK_TEXT;
 
 function create(deps) {
   const { vscode } = deps;
@@ -123,7 +142,7 @@ function create(deps) {
     const e = entry || (list && list.autostart) || null;
     return e ? Object.assign({}, e, { needed: needed(), consent: consentOf() }) : (needed() ? { state: 'absent', reason: null, needed: true, consent: consentOf() } : null);
   };
-  const model = () => viewPart.model(list, { now: now(), folders: folders(), machine, trusted: trusted(), background: background(), host, titleOf, open, entry: entryShown() });
+  const model = () => viewPart.model(list, { now: now(), folders: folders(), machine, trusted: trusted(), background: background(), host, titleOf, open, entry: entryShown(), platform });
   const view = viewPart.create({ vscode, model, say, onMessage: (msg) => act(msg) });
   view.onDidShow(() => { refresh(); });
 
@@ -207,8 +226,6 @@ function create(deps) {
     return any;
   }
   /* ── The entry that starts the host while VS Code is closed ── */
-  /* The system can have one here: Linux and the other Unix systems, or the stand-in table of autostart.js TABLE_FILE. */
-  const entryPossible = () => (platform !== 'darwin' && platform !== 'win32') || !!process.env[require('../agent-host/autostart').TABLE_FILE];
   async function answer(v) {
     if (memo && typeof memo.update === 'function') await Promise.resolve(memo.update(CONSENT_KEY, v)).catch(() => {});
     writeEnabled(true);
@@ -218,7 +235,7 @@ function create(deps) {
   async function askConsent() {
     asked = true;
     let pick;
-    try { pick = await noticeTime.info(vscode, ASK_TEXT, ALLOW, ONLY_OPEN); } catch (_) { pick = undefined; }
+    try { pick = await noticeTime.info(vscode, askTextOf(platform), ALLOW, ONLY_OPEN); } catch (_) { pick = undefined; }
     if (pick === ALLOW) { await answer(true); return true; }
     if (pick === ONLY_OPEN) { await answer(false); return false; }
     return null;
@@ -232,7 +249,7 @@ function create(deps) {
       if (!trusted() || !list || closed || !autostart) return;
       const need = needed();
       let consent = consentOf();
-      const answered = need && consent === null && !asked && entryPossible();
+      const answered = need && consent === null && !asked;
       if (answered) consent = await askConsent();
       const wanted = need && consent === true;
       let r;
@@ -260,7 +277,7 @@ function create(deps) {
     const problems = news && news.problems.length ? news : null;
     if (!s && !problems) return;
     if (s) await summary.remember(memo, s.keys);
-    const text = [s ? summary.textOf(s) : '', problems ? summary.launcherText(problems) : ''].filter(Boolean).join(' ');
+    const text = [s ? summary.textOf(s) : '', problems ? summary.launcherText(problems, platform) : ''].filter(Boolean).join(' ');
     Promise.resolve(noticeTime.info(vscode, text, SHOW)).then((pick) => {
       if (pick !== SHOW || closed) return undefined;
       for (const id of s ? s.ids : []) open.add(id);
@@ -297,6 +314,7 @@ function create(deps) {
     const name = String(item.task.name || 'Untitled task');
     let r = null;
     if (a === 'edit') { forms.open(item); return; }
+    if (a === 'approve' || a === 'reject') { await decide(item, a === 'approve'); return; }
     if (a === 'remove') {
       const yes = 'Delete';
       const pick = await vscode.window.showWarningMessage(`Delete the scheduled task "${name}"?`, { modal: true, detail: 'It stops running. Its conversation stays as it is.' }, yes);
@@ -309,6 +327,31 @@ function create(deps) {
     const failed = !r ? 'no answer' : r.refused ? require('./words').reasonText(r.refused) : r.gone ? 'the background host is not running'
       : r.unsupported ? 'the background host runs an earlier build of Agent Tower' : r.failed || '';
     if (failed) noticeTime.warning(vscode, `"${name}" was not ${{ remove: 'deleted', run: 'run', pause: 'paused', resume: 'resumed' }[a]}: ${failed}.`);
+    await refresh();
+  }
+
+  /* What the approval dialog says a task does. */
+  function approvalText(item) {
+    const t = item.task || {}, s = t.schedule || {};
+    const when = s.type === 'every' ? `every ${s.minutes} minutes` : s.type === 'cron' ? `cron "${s.cron}"` : s.type === 'at' ? `once, at ${s.at}` : String(s.type || '');
+    const named = titleOf(t.target) || {};
+    const by = t.createdBy && t.createdBy.kind === 'model' ? 'the model of the conversation it sends to' : 'you';
+    const ends = t.expiresAt ? new Date(Number(t.expiresAt)).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'never';
+    return [`Sends to: ${String(named.title || (t.target && t.target.title) || (t.target && t.target.sessionId) || 'a conversation')}`, `When: ${when}, in ${t.tz || 'UTC'}`,
+      `Ends: ${ends}`, `Asked for by: ${by}`, `Revision: ${t.revision}`, '', 'Prompt:', String(t.prompt || '')].join('\n');
+  }
+  async function decide(item, approve) {
+    const name = String(item.task.name || 'Untitled task');
+    const yes = approve ? 'Approve' : 'Reject';
+    const pick = approve
+      ? await vscode.window.showInformationMessage(`Approve the scheduled task "${name}"?`, { modal: true, detail: approvalText(item) }, yes)
+      : await vscode.window.showWarningMessage(`Reject the scheduled task "${name}"?`, { modal: true, detail: 'It will not run. The conversation that asked for it is not told.' }, yes);
+    if (pick !== yes) return;
+    const r = await (approve ? ask().approve(item.task.id, item.task.revision) : ask().reject(item.task.id, item.task.revision));
+    const failed = !r ? 'no answer' : r.conflict !== undefined ? 'it changed after the list was read; look at it again'
+      : r.refused ? require('./words').reasonText(r.refused) : r.gone ? 'the background host is not running'
+        : r.unsupported ? 'the background host runs an earlier build of Agent Tower' : r.failed || '';
+    if (failed) noticeTime.warning(vscode, `"${name}" was not ${approve ? 'approved' : 'rejected'}: ${failed}.`);
     await refresh();
   }
 
@@ -412,4 +455,4 @@ function readerZoneOf({ file = path.join(require('../../chat/src/paths').plansDi
   try { const z = memo && memo.get(key, ''); return typeof z === 'string' ? z : ''; } catch (_) { return ''; }
 }
 
-module.exports = { create, readerZoneOf, SETTING, POLL_MS, CONSENT_KEY, LAUNCHER_SEEN_KEY, ALLOW, ONLY_OPEN, ASK_TEXT };
+module.exports = { create, readerZoneOf, askTextOf, SETTING, POLL_MS, CONSENT_KEY, LAUNCHER_SEEN_KEY, ALLOW, ONLY_OPEN, ASK_TEXT, ASK_TEXTS };

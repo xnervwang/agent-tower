@@ -4,23 +4,31 @@
 
 'use strict';
 /*
- * The launcher: <base>/bin/start-host (dirs.js base), a POSIX sh script that the two crontab lines (crontab.js) run at
- * boot and every minute, so that the conversation host runs while no VS Code window is open. Each run:
+ * The launcher: <base>/bin/start-host (dirs.js base), a POSIX sh script that the entry of autostart.js runs, so that
+ * the conversation host runs while no VS Code window is open: on Linux the two crontab lines (crontab.js), at boot and
+ * every minute; on macOS the LaunchAgent (launchd.js), at login and every minute, which names itself with the first
+ * argument "launchd". Windows has a launcher of its own (launcher-win.js). Each run:
  *
  *   1. Leaves when a host runs, judged from what the host writes and with no Node started: the process named in
  *      run/<host>/host.lock/instance.json (a host taking the lock) or in an instance's state.json (state.js) is alive,
- *      runs a main.js of src/agent-host, and by its start time in /proc began no later than a minute after the time
- *      written beside it, so that a process that got the same id later does not count.
- *   2. Removes its own crontab lines (those ending in its id), then itself, when no editor keeps a copy of Agent Tower
- *      in its extensions folder (read as chat/src/shared/installed-copies.js reads them: the editors' folders under
- *      HOME, VSCODE_EXTENSIONS, and the folders the windows ran from, which reconcile() lists in bin/extension-dirs),
- *      or when neither the host's copy nor a Node is left: Agent Tower was uninstalled and its uninstall hook did not
- *      run. It goes before the stop check below, so that a host the user stopped does not keep the lines forever.
+ *      runs a main.js of src/agent-host, and began no later than a minute after the time written beside it, so that
+ *      a process that got the same id later does not count. On Linux the command line and start come from /proc;
+ *      elsewhere (macOS) from ps, whose etime column (POSIX) gives the time since the process began.
+ *   2. Removes its own entry, then itself, when no editor keeps a copy of Agent Tower in its extensions folder (read as
+ *      chat/src/shared/installed-copies.js reads them: the editors' folders under HOME, VSCODE_EXTENSIONS, and the
+ *      folders the windows ran from, which reconcile() lists in bin/extension-dirs), or when neither the host's copy
+ *      nor a Node is left: Agent Tower was uninstalled and its uninstall hook did not run. The entry is its crontab
+ *      lines (those ending in its id), or with "launchd" its LaunchAgent's file, after which it unloads the agent, the
+ *      last thing it does, as that ends the job it runs in. It goes before the stop check below, so that a host the
+ *      user stopped does not keep the entry forever.
  *   3. Leaves when run/<host>/stopped.json is there: the user stopped the host (stopped.js).
  *   4. Starts the host as launch.js does: the main.js of run/<host>/build.json (handoff.js) with the Node copied under
  *      a runtime folder (node.js, its index.json; run/<host>/runtime, else <base>/runtime, where builds that kept one
- *      copy for every machine on the home folder put it), else a Node of 20 or later on PATH, with --home <base>, its
- *      output appended to run/<host>/host.log, in a session of its own (setsid, else nohup), from <base>.
+ *      copy for every machine on the home folder put it), else the Node a window noted in run/<host>/host-node
+ *      (noteNode(): the one on the window's PATH, which cron's and launchd's PATH may not hold, or VS Code's program run
+ *      with ELECTRON_RUN_AS_NODE=1), else a Node of 20 or later on PATH, with --home <base>, its output appended to
+ *      run/<host>/host.log, in a session of its own (setsid, else nohup: macOS has no setsid, and the LaunchAgent
+ *      leaves the host running when the launcher exits), from <base>.
  *
  * What it does is written to run/<host>/launcher.log, which the windows read; one line per start, and one per problem
  * when it is not the problem of the line before, so that a problem that lasts takes one line:
@@ -32,8 +40,8 @@
  * installed), remove-failed (the crontab said no, with what it said) and start-failed. Past 64 KiB the log is moved to
  * launcher.log.1.
  *
- * It is written by autostart.js reconcile() whenever an entry is wanted, before the lines that run it, and removed once
- * they are gone. reconcile() runs when the host and each window start, so a new build replaces the launcher the first
+ * It is written by autostart.js reconcile() whenever an entry is wanted, before the entry that runs it, and removed once
+ * that is gone. reconcile() runs when the host and each window start, so a new build replaces the launcher the first
  * time it runs, and the uninstall hook removes it. It is replaced through a temporary file renamed into place: sh reads
  * a script as it runs it, and a launcher running at that moment goes on with the file it opened. Its second line says
  * its format (FORMAT); a build leaves a launcher of a later format alone, which a newer build wrote. Its text is the same
@@ -50,14 +58,20 @@ const os = require('os');
 const path = require('path');
 const { privateDir, writeAtomic } = require('./files');
 const { EDITORS, liveCopies } = require('../../chat/src/shared/installed-copies');
+const win = require('./launcher-win');
 
 const FORMAT = 1;
 const NAME = 'start-host';
 const DIRS_FILE = 'extension-dirs';
 const LOG = 'launcher.log';
 
-const pathOf = (d) => path.join(d.base, 'bin', NAME);
+const NODE_FILE = 'host-node';
+
+/* The launcher of the system `platform`: the sh script, or on Windows launcher-win.js's, with start-host.json beside it. */
+const pathOf = (d, platform = process.platform) => path.join(d.base, 'bin', platform === 'win32' ? win.NAME : NAME);
+const configFileOf = (d) => path.join(d.base, 'bin', win.CONFIG);
 const dirsFileOf = (d) => path.join(d.base, 'bin', DIRS_FILE);
+const nodeFileOf = (d) => path.join(d.run, NODE_FILE);
 const logOf = (d) => path.join(d.run, LOG);
 
 /* The extension's id, lower case, from the package.json of the extension or of the host's copy (install.js). */
@@ -76,10 +90,11 @@ function script({ id = extensionId(), editors = EDITORS } = {}) {
 # agent-tower launcher format=${FORMAT}
 #
 # Starts Agent Tower's conversation host while none runs, so that its scheduled tasks run with no VS Code window open.
-# Agent Tower wrote this file and the two crontab lines that run it (they end in "# agent-tower autostart <id>"), and
-# removes both when no scheduled task needs them. This launcher removes them itself once Agent Tower is not installed.
+# Agent Tower wrote this file and the entry that runs it: on Linux two crontab lines (they end in
+# "# agent-tower autostart <id>"), on macOS the LaunchAgent io.github.xnervwang.agent-tower.autostart.<id>; it removes
+# both when no scheduled task needs them. This launcher removes them itself once Agent Tower is not installed.
 #
-#   /bin/sh <base>/bin/start-host boot|minute <id>
+#   /bin/sh <base>/bin/start-host boot|minute|launchd <id>
 #
 # It writes what it did to <base>/run/<host>/launcher.log.
 
@@ -88,16 +103,16 @@ umask 077
 
 case $0 in
   /*/bin/start-host) ;;
-  *) echo "start-host: run it by its full path, as its crontab lines do" >&2; exit 64 ;;
+  *) echo "start-host: run it by its full path, as its entry does" >&2; exit 64 ;;
 esac
 via=$1
 id=$2
 case $id in
   ????????????????) ;;
-  *) echo "start-host: the second argument is the id its crontab lines end in" >&2; exit 64 ;;
+  *) echo "start-host: the second argument is the id its entry names" >&2; exit 64 ;;
 esac
 case $id in
-  *[!0-9a-f]*) echo "start-host: the second argument is the id its crontab lines end in" >&2; exit 64 ;;
+  *[!0-9a-f]*) echo "start-host: the second argument is the id its entry names" >&2; exit 64 ;;
 esac
 
 bin=\${0%/*}
@@ -141,8 +156,9 @@ num() {
   printf '%s' "$n"
 }
 
+sys=$(uname -s 2>/dev/null)
 btime=
-if [ -r /proc/stat ]; then
+if [ "$sys" = Linux ] && [ -r /proc/stat ]; then
   while read -r k v rest; do
     if [ "$k" = btime ]; then btime=$v; break; fi
   done < /proc/stat
@@ -150,8 +166,30 @@ fi
 tck=$(getconf CLK_TCK 2>/dev/null)
 case $tck in ''|0|*[!0-9]*) tck=100 ;; esac
 
+# $1 without the zeros it begins with, so that $((...)) does not read it as octal; 0 for nothing but zeros.
+dec() {
+  d_n=$1
+  while :; do case $d_n in 0?*) d_n=\${d_n#0} ;; *) break ;; esac; done
+  printf '%s' "\${d_n:-0}"
+}
+
+# The seconds in an elapsed time as ps prints it (etime, POSIX): [[dd-]hh:]mm:ss.
+seconds() {
+  s_t=$1
+  s_d=0
+  s_h=0
+  case $s_t in *-*) s_d=\${s_t%%-*}; s_t=\${s_t#*-} ;; esac
+  case $s_t in *:*:*) s_h=\${s_t%%:*}; s_t=\${s_t#*:} ;; esac
+  case $s_t in *:*) ;; *) return 1 ;; esac
+  s_m=\${s_t%%:*}
+  s_s=\${s_t#*:}
+  for s_v in "$s_d" "$s_h" "$s_m" "$s_s"; do case $s_v in ''|*[!0-9]*) return 1 ;; esac; done
+  echo $(( (($(dec "$s_d") * 24 + $(dec "$s_h")) * 60 + $(dec "$s_m")) * 60 + $(dec "$s_s") ))
+}
+
 # Whether process $1 is a host that runs: it runs a main.js of src/agent-host and began no later than a minute after
 # $2 (milliseconds since 1970), when it wrote that down. The minute is room for a clock set since the machine started.
+# On Linux both come from /proc; elsewhere (macOS has no /proc) from ps, the start as the time since it began.
 alive() {
   a_pid=$1
   a_at=$2
@@ -170,6 +208,19 @@ alive() {
     case $1 in ''|*[!0-9]*) return 1 ;; esac
     case $a_at in ''|*[!0-9]*) return 0 ;; esac
     [ $((btime + $1 / tck)) -le $((a_at / 1000 + 60)) ]
+    return
+  fi
+  if command -v ps > /dev/null 2>&1; then
+    a_ps=$(ps -ww -o etime= -o command= -p "$a_pid" 2>/dev/null) || return 1
+    case $a_ps in *src/agent-host/main.js*) ;; *) return 1 ;; esac
+    set -f
+    set -- $a_ps
+    set +f
+    a_up=$(seconds "$1") || return 0
+    case $a_at in ''|*[!0-9]*) return 0 ;; esac
+    a_now=$(date +%s 2>/dev/null)
+    case $a_now in ''|*[!0-9]*) return 0 ;; esac
+    [ $((a_now - a_up)) -le $((a_at / 1000 + 60)) ]
     return
   fi
   kill -0 "$a_pid" 2>/dev/null
@@ -254,16 +305,21 @@ real_dir() {
   (cd "$1" 2>/dev/null && pwd -P)
 }
 
-# Why the crontab may not be run here, or nothing: as src/agent-host/crontab.js refusal(), a test runner's process, or
-# a HOME or folder that is not the account's, which tests set, unless AGENT_TOWER_TEST_MACHINE=1 on a test machine.
-crontab_refusal() {
+# Why the crontab or the LaunchAgents may not be changed here, or nothing: as src/agent-host/crontab.js refusal(), a
+# test runner's process, or a HOME or folder that is not the account's, which tests set, unless
+# AGENT_TOWER_TEST_MACHINE=1 on a test machine. macOS keeps its accounts in Directory Services, not in /etc/passwd.
+refusal() {
   if [ -n "$NODE_TEST_CONTEXT" ]; then echo "a test runner started this launcher (NODE_TEST_CONTEXT)"; return; fi
   [ "$AGENT_TOWER_TEST_MACHINE" = 1 ] && return
   u=$(id -un 2>/dev/null)
   h=
   if [ -n "$u" ]; then
-    h=$(getent passwd "$u" 2>/dev/null | cut -d: -f6)
-    [ -n "$h" ] || h=$(grep "^$u:" /etc/passwd 2>/dev/null | head -n 1 | cut -d: -f6)
+    if [ "$sys" = Darwin ]; then
+      h=$(dscl . -read "/Users/$u" NFSHomeDirectory 2>/dev/null | sed -n 's/^NFSHomeDirectory: *//p' | head -n 1)
+    else
+      h=$(getent passwd "$u" 2>/dev/null | cut -d: -f6)
+      [ -n "$h" ] || h=$(grep "^$u:" /etc/passwd 2>/dev/null | head -n 1 | cut -d: -f6)
+    fi
   fi
   if [ -z "$h" ]; then echo "the account's home folder is not known"; return; fi
   hr=$(real_dir "$h")
@@ -272,19 +328,39 @@ crontab_refusal() {
   if [ -z "$hb" ] || [ "$(real_dir "$base")" != "$hb" ]; then echo "$base is not ~/.agent-tower"; return; fi
 }
 
+# The LaunchAgent that ran this launcher on macOS (src/agent-host/launchd.js), named after its id.
+label=io.github.xnervwang.agent-tower.autostart.$id
+
+# Removes this folder's LaunchAgent file, so that no login loads it again.
+forget_launchd() {
+  why=$(refusal)
+  if [ -n "$why" ]; then tell remove-failed "$why: the LaunchAgent is left alone"; return 1; fi
+  plist=$HOME/Library/LaunchAgents/$label.plist
+  if [ -e "$plist" ] && ! rm -f "$plist" 2>/dev/null; then tell remove-failed "$plist could not be removed"; return 1; fi
+  return 0
+}
+
 forget() {
   if [ -n "$AGENT_TOWER_AUTOSTART_TABLE" ]; then
     forget_file "$AGENT_TOWER_AUTOSTART_TABLE" || return 1
+  elif [ "$via" = launchd ]; then
+    forget_launchd || return 1
   else
-    why=$(crontab_refusal)
+    why=$(refusal)
     if [ -n "$why" ]; then tell remove-failed "$why: the crontab is left alone"; return 1; fi
     forget_crontab || return 1
   fi
-  rm -f "$bin/extension-dirs" "$0"
+  rm -f "$bin/extension-dirs" "$run/host-node" "$0"
   say removed "$1"
+  # Unloading the agent ends the job this launcher runs in, so it comes last; a login no longer loads it either way.
+  if [ -z "$AGENT_TOWER_AUTOSTART_TABLE" ] && [ "$via" = launchd ]; then
+    launchctl bootout "gui/$(id -u)/$label" > /dev/null 2>&1
+  fi
+  return 0
 }
 
 node=
+electron=
 # The Node copied under the runtime folder $1 (src/agent-host/node.js): a folder its index.json names, the newest if
 # several.
 runtime_in() {
@@ -308,6 +384,21 @@ runtime_in() {
 # This machine's runtime folder, else the one beside run/ that builds before it kept.
 runtime_node() {
   runtime_in "$run/runtime" || runtime_in "$base/runtime"
+}
+
+# The Node a window or host of Agent Tower noted for this machine in run/<host>/host-node (launcher.js noteNode), as
+# launch.js would start the host where there is no copy under runtime/: one on the window's PATH, which the launcher's
+# may not have (launchd's has no Homebrew folder), or VS Code's own program run as Node.
+noted_node() {
+  [ -r "$run/host-node" ] || return 1
+  n_cmd=
+  n_el=
+  while IFS= read -r l || [ -n "$l" ]; do
+    case $l in command=/*) n_cmd=\${l#command=} ;; electron=1) n_el=1 ;; esac
+  done < "$run/host-node"
+  [ -n "$n_cmd" ] && [ -f "$n_cmd" ] && [ -x "$n_cmd" ] || return 1
+  node=$n_cmd
+  electron=$n_el
 }
 
 # A Node of 20 or later on PATH or in /usr/local/bin.
@@ -343,7 +434,7 @@ fi
 case $main in *\\*) main= ;; esac
 copy=
 case $main in /*/src/agent-host/main.js) if [ -f "$main" ]; then copy=$main; fi ;; esac
-runtime_node || path_node || node=
+runtime_node || noted_node || path_node || node=
 
 if [ -z "$copy" ] && [ -z "$node" ]; then
   forget "neither the host's copy nor a Node is left"
@@ -351,10 +442,15 @@ if [ -z "$copy" ] && [ -z "$node" ]; then
 fi
 if [ -z "$main" ]; then tell no-build "$run/build.json names no host to start"; exit 0; fi
 if [ -z "$copy" ]; then tell no-copy "$main is not there"; exit 0; fi
-if [ -z "$node" ]; then tell no-node "no Node under $run/runtime or $base/runtime, nor a Node 20 or later on PATH"; exit 0; fi
+if [ -z "$node" ]; then tell no-node "no Node under $run/runtime or $base/runtime, none noted in $run/host-node, nor a Node 20 or later on PATH"; exit 0; fi
 
 mkdir -p "$run" 2>/dev/null
 cd "$base" 2>/dev/null || cd /
+if [ -n "$electron" ]; then
+  ELECTRON_RUN_AS_NODE=1
+  export ELECTRON_RUN_AS_NODE
+fi
+# macOS has no setsid: launchd leaves the host running all the same (AbandonProcessGroup in the LaunchAgent).
 if command -v setsid > /dev/null 2>&1; then
   setsid "$node" "$copy" --home "$base" < /dev/null >> "$run/host.log" 2>&1 &
 else
@@ -389,27 +485,62 @@ function noteDirs(d, dirs) {
   return true;
 }
 
+/* The text of run/<host>/host-node for `node` ({ command, env } as node.js pickNode() gives it), '' for none the
+   launcher could start. */
+function nodeText(node) {
+  const command = node && typeof node.command === 'string' ? node.command : '';
+  if (!command || !path.isAbsolute(command) || /[\n\r\0]/.test(command)) return '';
+  const electron = !!(node.env && node.env.ELECTRON_RUN_AS_NODE === '1');
+  return `# agent-tower host node format=1\ncommand=${command}\n${electron ? 'electron=1\n' : ''}`;
+}
+
+/* Notes in run/<host>/host-node the Node `node` that the host of this machine is started with where no copy of Node is
+   under runtime/, for the launcher, whose PATH may not find it; returns whether the file changed. */
+function noteNode(d, node) {
+  const want = nodeText(node);
+  if (!want) return false;
+  const file = nodeFileOf(d);
+  let had = null;
+  try { had = fs.readFileSync(file, 'utf8'); } catch (_) { had = null; }
+  if (had === want) return false;
+  privateDir(d.run);
+  writeAtomic(file, want);
+  return true;
+}
+
+/* Writes `text` to `file` unless it holds it; whether it changed. */
+const writeIfOther = (file, text, mode) => {
+  let had = null;
+  try { had = fs.readFileSync(file, 'utf8'); } catch (_) { had = null; }
+  if (had === text) return false;
+  writeAtomic(file, text, mode);
+  return true;
+};
+
 /*
- * Writes the launcher for the folders `d` (dirs.js) unless it is there already, or one of a later format is.
- * `extensionDirs` are extensions folders a window ran from, added to bin/extension-dirs. Returns { file, changed,
- * newer }; throws when it cannot be written.
+ * Writes the launcher of the system `platform` for the folders `d` (dirs.js) unless it is there already, or one of a
+ * later format is; on Windows with start-host.json beside it (launcher-win.js configOf(), for the user's profile folder
+ * `home`). `extensionDirs` are extensions folders a window ran from, added to bin/extension-dirs; `node` is the Node to
+ * note in run/<host>/host-node (noteNode). Returns { file, changed, newer }; throws when it cannot be written.
  */
-function install(d, { extensionDirs = [], text } = {}) {
-  const file = pathOf(d);
-  const want = text === undefined ? script() : text;
+function install(d, { extensionDirs = [], text, node = null, platform = process.platform, home = os.homedir() } = {}) {
+  const file = pathOf(d, platform);
+  const want = text === undefined ? (platform === 'win32' ? win.script() : script()) : text;
   let had = null;
   try { had = fs.readFileSync(file, 'utf8'); } catch (_) { had = null; }
   if (had !== null && formatOf(had) > formatOf(want)) return { file, changed: false, newer: true };
   privateDir(path.dirname(file));
   let changed = false;
+  if (platform === 'win32' && writeIfOther(configFileOf(d), `${JSON.stringify(win.configOf(d, { id: extensionId(), home }), null, 2)}\n`)) changed = true;
   if (had !== want) { writeAtomic(file, want, 0o700); changed = true; }
   if (noteDirs(d, extensionDirs)) changed = true;
+  if (noteNode(d, node)) changed = true;
   return { file, changed, newer: false };
 }
 
 /* Whether a launcher of a later format than this build's is there. */
-function newerThere(d) {
-  try { return formatOf(fs.readFileSync(pathOf(d), 'utf8')) > FORMAT; } catch (_) { return false; }
+function newerThere(d, platform = process.platform) {
+  try { return formatOf(fs.readFileSync(pathOf(d, platform), 'utf8')) > FORMAT; } catch (_) { return false; }
 }
 
 /*
@@ -432,14 +563,15 @@ function kept(d, { id = extensionId(), home = os.homedir(), env = process.env, e
   return false;
 }
 
-/* Removes the launcher and bin/extension-dirs, and bin/ when nothing else is in it; returns whether anything went. */
-function remove(d) {
+/* Removes the launcher of the system `platform` (with start-host.json on Windows), bin/extension-dirs and
+   run/<host>/host-node, and bin/ when nothing else is in it; returns whether anything went. */
+function remove(d, platform = process.platform) {
   let changed = false;
-  for (const f of [pathOf(d), dirsFileOf(d)]) {
+  for (const f of [pathOf(d, platform), ...(platform === 'win32' ? [configFileOf(d)] : []), dirsFileOf(d), nodeFileOf(d)]) {
     try { fs.unlinkSync(f); changed = true; } catch (e) { if (!e || e.code !== 'ENOENT') throw e; }
   }
   try { fs.rmdirSync(path.dirname(pathOf(d))); } catch (_) { /* not empty, or not there */ }
   return changed;
 }
 
-module.exports = { script, install, remove, kept, newerThere, formatOf, pathOf, dirsFileOf, logOf, extensionId, FORMAT, NAME };
+module.exports = { script, install, remove, kept, newerThere, formatOf, noteNode, nodeText, pathOf, configFileOf, dirsFileOf, nodeFileOf, logOf, extensionId, FORMAT, NAME };

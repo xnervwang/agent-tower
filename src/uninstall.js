@@ -19,9 +19,10 @@
  * is available to remove the plugin, leave it registered. Claude Code loads the plugin from ~/.agent-tower/marketplace/
  * claude/, which is deleted whenever the plugin is left registered there, so that no Claude Code loads it any more.
  *
- * Then the entry that starts the conversation host with no window open goes: the crontab lines and the launcher they
- * run (src/agent-host/autostart.js reconcile, forced past a launcher a later build wrote). When it cannot go, the
- * reason is logged; the launcher then removes its lines itself at its next run, as no editor keeps a copy.
+ * Then the entry that starts the conversation host with no window open goes, with the launcher it runs: the crontab
+ * lines on Linux, the LaunchAgent on macOS, the scheduled task on Windows (src/agent-host/autostart.js reconcile, forced
+ * past a launcher a later build wrote). When it cannot go, the reason is logged; the launcher then removes its entry
+ * itself at its next run, as no editor keeps a copy.
  * Each step is safe to run again.
  *
  * The hook cannot read VS Code settings. It uses the program a channel with no program specified would start:

@@ -14,6 +14,7 @@ const path = require('path');
 
 module.exports = async ({ eq, tmp, root }) => {
   const { run } = require(path.join(root, 'src', 'uninstall.js'));
+  const run_ = run;
   const A = require(path.join(root, 'src', 'agent-host', 'autostart.js'));
   const L = require(path.join(root, 'src', 'agent-host', 'launcher.js'));
   const dirsOf = require(path.join(root, 'src', 'agent-host', 'dirs.js'));
@@ -91,5 +92,40 @@ module.exports = async ({ eq, tmp, root }) => {
     let plain = '';
     await run({ extensionPath: moved.ext, env: moved.env, home: moved.home, ...moved.opts, autostart: async (o) => { plain = o.d.base; return { state: 'absent', reason: null, changed: false }; } });
     eq([base, plain], [elsewhere, path.join(moved.home, '.agent-tower')], 'the folder is AGENT_TOWER_HOST_HOME when that is set, else ~/.agent-tower of the home the hook runs with');
+  }
+
+  {
+    /* On macOS and Windows the same step removes the LaunchAgent or the scheduled task; launchctl, schtasks, whoami and
+       Windows PowerShell are stand-ins that keep what is loaded or made. */
+    const C = require(path.join(root, 'src', 'agent-host', 'crontab.js'));
+    for (const [platform, what] of [['darwin', 'LaunchAgent'], ['win32', 'scheduled task']]) {
+      const u = setUp(`uninstall-autostart-${platform}`);
+      const env = { PATH: '', CODEX_HOME: u.env.CODEX_HOME, HOME: u.home, USERPROFILE: u.home, SystemRoot: 'C:\\Windows', [C.TEST_MACHINE]: '1' };
+      const held = new Set();
+      const run = async (command, args) => {
+        const exe = path.win32.basename(command);
+        if (exe === 'whoami.exe') return { code: 0, stdout: '"d\\someone","S-1-5-21-9-1001"\r\n', stderr: '' };
+        if (exe === 'powershell.exe') return { code: 0, stdout: 'ok\r\n', stderr: '' };
+        if (exe === 'schtasks.exe') {
+          if (args[0] === '/query') return held.has(args[2]) ? { code: 0, stdout: `agent-tower autostart ${A.idOf(u.d)} spec=${require(path.join(root, 'src', 'agent-host', 'schtasks.js')).specIn(fs.readFileSync(u.xml).subarray(2).toString('utf16le'), A.idOf(u.d))}`, stderr: '' } : { code: 1, stdout: '', stderr: 'ERROR\r\n' };
+          if (args[0] === '/create') { held.add(args[2]); fs.copyFileSync(args[4], u.xml); return { code: 0, stdout: '', stderr: '' }; }
+          if (args[0] === '/delete') { held.delete(args[2]); return { code: 0, stdout: '', stderr: '' }; }
+        }
+        if (args[0] === 'print') return { code: args[1].split('/').length === 2 || held.has(args[1].split('/').pop()) ? 0 : 113, stdout: '', stderr: '' };
+        if (args[0] === 'print-disabled') return { code: 0, stdout: '', stderr: '' };
+        if (args[0] === 'bootstrap') { held.add(/<string>(io\.github[^<]+)<\/string>/.exec(fs.readFileSync(args[2], 'utf8'))[1]); return { code: 0, stdout: '', stderr: '' }; }
+        if (args[0] === 'bootout') { held.delete(args[1].split('/').pop()); return { code: 0, stdout: '', stderr: '' }; }
+        return { code: 1, stdout: '', stderr: '' };
+      };
+      u.xml = path.join(path.dirname(u.home), 'task.xml');
+      const backend = (o) => A.backendFor({ d: o.d, env: o.env, platform, run, home: u.home, uid: 501 });
+      const on = await A.reconcile({ wanted: true, d: u.d, env, platform, node: null, backend: backend({ d: u.d, env }) });
+      const had = [on.state, held.size, fs.existsSync(L.pathOf(u.d, platform))];
+      const said = await run_({ extensionPath: u.ext, env, home: u.home, agentTowerHome: u.agentTowerHome, ...u.opts,
+        autostart: (o) => A.reconcile({ ...o, platform, backend: backend(o) }) });
+      eq([had, said.autostart, held.size, fs.existsSync(L.pathOf(u.d, platform)), u.lines.slice(-1)],
+        [['installed', 1, true], 'removed', 0, false, [`removed the entry that starts the conversation host with no window, and its launcher, from ${u.agentTowerHome}`]],
+        `on ${platform === 'darwin' ? 'macOS' : 'Windows'} the last copy removes the ${what} and the launcher, forced, as on Linux`);
+    }
   }
 };

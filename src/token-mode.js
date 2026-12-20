@@ -42,6 +42,8 @@ const FEATURES = Object.freeze([
   { id: 'wakeUps', name: 'wake-ups', modes: ['all'] },
   { id: 'detachedEndNotices', name: 'notices when a detached command stops', modes: ['all'] },
   { id: 'resources', name: 'resource registration', modes: ['all'] },
+  /* The tools that ask for a scheduled task, offered only while scheduled tasks are on too. */
+  { id: 'scheduleTools', name: 'scheduled-task tools', modes: ['all'] },
 ].map((f) => Object.freeze(f)));
 
 /* Each extension's own setting for each of those features. Agent Tower reads this list to carry an earlier install's
@@ -59,6 +61,7 @@ const SWITCHES = Object.freeze([
   { key: 'agentTower.chat.opencode.wakeUps', feature: 'wakeUps', extension: 'xnervwang.agent-tower', default: true },
   { key: 'agentTower.chat.opencode.detachedEndNotices', feature: 'detachedEndNotices', extension: 'xnervwang.agent-tower', default: true },
   { key: 'agentTower.chat.resources', feature: 'resources', extension: 'xnervwang.agent-tower', default: true },
+  { key: 'agentTower.chat.scheduleTools', feature: 'scheduleTools', extension: 'xnervwang.agent-tower', default: true },
 ].map((s) => Object.freeze(s)));
 
 /* The sentence each of those settings ends its description with. */

@@ -255,7 +255,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const all = S.launcherNews(file, 0);
     eq([all.started, all.problems.map((p) => p.word), all.latest], [2, ['no-node', 'remove-failed'], Date.parse('2026-12-19T12:00:00Z')], 'the launcher\'s log: its starts and its problems');
     eq(S.launcherNews(file, Date.parse('2026-12-19T10:30:00Z')).problems.map((p) => p.word), ['remove-failed'], 'only what came after the last look');
-    eq(S.launcherText(all), 'While VS Code was closed, the launcher that starts the background host found no Node to start it with, and could not remove its crontab lines (denied: no), so scheduled tasks may not have run.',
+    eq(S.launcherText(all, 'linux'), 'While VS Code was closed, the launcher that starts the background host found no Node to start it with, and could not remove its crontab lines (denied: no), so scheduled tasks may not have run.',
       'in one sentence');
     const x = start();
     try {

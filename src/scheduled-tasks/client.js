@@ -19,9 +19,10 @@
  *   pause(id), resume(id)         the task's new state
  *   runNow(id)                    { runId }, refused for a task that waits for approval
  *   approve(id, revision), reject(id, revision)
- *                                 the task's new state, or { conflict: revision now } when the task is no longer at
- *                                 `revision`, the one the user was shown: a chat page's card for a task a model made or
- *                                 changed (chat/src/host/scheduled-page.js)
+ *                                 the task's new state, or { conflict: the revision now } when it changed since
+ *                                 `revision`, the one the user was shown, was read: the view's Approve… and Reject, and a
+ *                                 chat page's card for a task a model made or changed (chat/src/host/scheduled-page.js);
+ *                                 `revision` a whole number from 1, else { failed }
  *   pauseAll()                    { paused: n }
  *   markSeen(id, runIds)          {}
  *   entry()                       the host's entry that starts it while VS Code is closed, made again now
