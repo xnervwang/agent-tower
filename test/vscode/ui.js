@@ -5347,6 +5347,28 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     const empty = await until(() => sl.evaluate(() => { const e = [...document.querySelectorAll('.sl-empty')].find((x) => !x.classList.contains('sl-hidden')); const n = document.querySelector('.sl-notice'); return e && n && { empty: e.textContent, note: n.innerText }; }), 10000, 300);
     check(!!empty && empty.empty === 'No conversations yet' && /Codex was not found on this machine\./.test(empty.note) && /Install Codex/.test(empty.note),
       'with no conversation the list says so, and an agent\'s note is shown above it with its button', empty);
+    /* The agent's logo stays beside the first line of its note's words, at the list's width and in lists narrower than
+       its words and the logo fit beside each other with the words' usual room (session-list-page.css .sl-notice). */
+    const logoBeside = await sl.evaluate(() => {
+      const n = document.querySelector('.sl-notice');
+      const img = n && n.querySelector('.sl-logo-img'), text = n && n.querySelector('.sl-note-text');
+      if (!img || !text) return null;
+      const at = (w) => {
+        n.style.width = w ? `${w}px` : '';
+        const i = img.getBoundingClientRect(), t = text.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        const first = range.getClientRects()[0] || t;
+        return { width: Math.round(n.getBoundingClientRect().width), logo: [Math.round(i.left), Math.round(i.top), Math.round(i.right), Math.round(i.bottom)],
+          firstLine: [Math.round(first.left), Math.round(first.top), Math.round(first.bottom)],
+          beside: i.right <= first.left + 0.5 && i.top < first.bottom && i.bottom > first.top };
+      };
+      const r = [at(0), at(200), at(150)];
+      n.style.width = '';
+      return r;
+    }).catch((e) => String(e));
+    check(Array.isArray(logoBeside) && logoBeside.every((r) => r.beside),
+      'the note\'s logo is beside the first line of its words, in this list and in ones 200 and 150 pixels wide, not on a line of its own above them', logoBeside);
     await look('sessions-empty', { expect: 'The list with no conversations: the New bar and no filter button under it, a note with the Codex logo saying "Codex was not found on this machine." with an Install Codex button, and No conversations yet below.' }, sidebarBox());
     await src('return src.configure(arg);', { sessionsNotice: null, ran: [] });
     await sl.locator('.sl-note-btn').filter({ hasText: 'Install Codex' }).click().catch(() => {});
@@ -7493,7 +7515,20 @@ exports.handle = (method, p, fake) => {
          the file opens in a group of its own beside it, and the session list takes the conversation for one not in front. */
       const active = await call('const e = vscode.window.activeTextEditor; return e ? e.document.uri.fsPath : null;').catch((e) => String(e));
       check(typeof active === 'string' && path.basename(active) === 'notes.txt', 'notes.txt is the active editor when the picture is taken', active);
-      await look('cx-quiet-no-envelope', { expect: 'The Conversations side bar of Agent Tower and, in the editor area, notes.txt as the active editor. Agent Tower keeps the tab Start the quiet check in an editor group of chat tabs that it locks, so notes.txt is open in a second group beside that one, and the conversation can stay in full view in its own group: what matters is that notes.txt, not the conversation, is the editor in use. The row Start the quiet check has ' + CX_LETTER + ' and the solid blue stripe of a conversation open in this window, and no bell before its time, though its last two turns replied with only - and [[quiet]].' });
+      /* The two quiet turns draw nothing between their messages: what parts them is the first message's own row of
+         buttons, which keeps its height while the pointer is away (codex-messages.css), and the log's gap between rows. */
+      const between = await cxPage('editor', id).then((p) => p && p.evaluate(() => {
+        const users = [...document.querySelectorAll('#log .msg.user')].filter((u) => /reply-dash|reply-quiet-mark/.test(u.textContent));
+        if (users.length !== 2) return { users: users.length };
+        const [a, b] = users;
+        const drawn = [];
+        for (let e = a.nextElementSibling; e && e !== b; e = e.nextElementSibling) if (e.getClientRects().length) drawn.push(String(e.className));
+        const acts = a.querySelector(':scope > .user-actions');
+        return { drawn, buttons: acts ? Math.round(acts.getBoundingClientRect().height) : 0 };
+      })).catch((e) => ({ error: String(e) }));
+      check(!!between && Array.isArray(between.drawn) && !between.drawn.length && between.buttons > 0,
+        'nothing of the two quiet turns takes room in the log between their messages, the first of which keeps the room of its row of buttons', between);
+      await look('cx-quiet-no-envelope', { expect: 'The Conversations side bar of Agent Tower and, in the editor area, notes.txt as the active editor. Agent Tower keeps the tab Start the quiet check in an editor group of chat tabs that it locks, so notes.txt is open in a second group beside that one, and the conversation can stay in full view in its own group: what matters is that notes.txt, not the conversation, is the editor in use. The row Start the quiet check has ' + CX_LETTER + ' and the solid blue stripe of a conversation open in this window, and no bell before its time, though its last two turns replied with only - and [[quiet]]. Where the list has the row Reply from the sidebar, from the step before, that row has the solid blue stripe too: that step only hid the chat sidebar, which still holds the conversation in this window, as a tab behind another tab does. In the log, nothing of the two quiet turns (no reply, figures or other row) is drawn between reply-dash and reply-quiet-mark: the empty band between them, about twice as tall as the row of buttons under reply-quiet-mark, is reply-dash\'s own row of buttons, which shows only while the pointer is over that message, and the gap above a message. Where the side bar has the note that OpenCode was not found, OpenCode\'s logo, a light upright rectangle with a dark block in its lower half, is beside the note\'s first line, not on a line of its own above it.' });
       /* Two conversations not open here, whose last turns ended now: one replied with only "-", the other in words. The
          message below changes the open conversation, and with it Codex's list, which is then read again. */
       const now = Date.now();
