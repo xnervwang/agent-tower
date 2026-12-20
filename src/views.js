@@ -1965,6 +1965,22 @@ function create(host, opts = {}) {
         opened: (o) => afterOpen(o), endedWorkOf }));
     } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
   }
+  /* The scheduled tasks (src/scheduled-tasks/window.js): their view, their form and commands, while
+     agentTower.chat.scheduledTasks is on; `scheduledTasks: false`, for tests, leaves them out of this window. */
+  let scheduledHere = null;
+  if (opts.scheduledTasks !== false) {
+    try {
+      const scheduled = require('./scheduled-tasks/window');
+      scheduledHere = keep(scheduled.create({ vscode, context, say, trusted, folders: ownFolders,
+        rows: () => sessionList.list.rows(), others: () => (host.api && typeof host.api.allConversations === 'function' ? host.api.allConversations() : []),
+        isTemporary: (sourceId, sessionId) => sessionList.list.isTemporary(sourceId, sessionId),
+        front: () => ({ sourceId: focus.sourceId, sessionId: focus.sessionId }),
+        readerZone: () => scheduled.readerZoneOf() || readerZone() }));
+    } catch (e) { say(`scheduled tasks: ${(e && e.message) || e}`); }
+  }
+  commands.newScheduledTask = () => (scheduledHere ? scheduledHere.newTask() : undefined);
+  commands.showScheduledTasks = () => (scheduledHere ? scheduledHere.show() : undefined);
+  commands.pauseAllScheduledTasks = () => (scheduledHere ? scheduledHere.pauseAll() : undefined);
   claimTab(true);
   refreshPlans();
   paintBadge();
@@ -1989,7 +2005,7 @@ function create(host, opts = {}) {
     sessionList: sessionList.list,
     /* For tests. */
     _parts: { workplan, view, conversationsTree, conversationsView, statusEntry, needs, opener, answerView, focus, courier: () => courier,
-      mailbox: () => mailbox, messageIndex, supervisors: () => supervisorsHere,
+      mailbox: () => mailbox, messageIndex, supervisors: () => supervisorsHere, scheduledTasks: () => scheduledHere,
       deliveries: () => deliveries.size,
       plans: () => [...plans.keys()], summaries: () => [...summaries.values()].map((s) => [s.sourceId, s.sessionId]) },
     dispose() {

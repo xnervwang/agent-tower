@@ -51,10 +51,13 @@ module.exports = async ({ ok, bad, eq, root }) => {
   eq(pkg.contributes.viewsContainers.activitybar.map((c) => c.id), ['agentTowerSessions', 'agentTower', 'agentTowerChat'],
     'the session list\'s container comes first in the activity bar, above the Work plan\'s, and the sidebar chat\'s comes last');
   /* When a container holds one view, the side bar's title is "<container>: <view>", unless the two names are the same
-     and it shows the name once. */
+     and it shows the name once. The Scheduled tasks view beside the session list shows only while its setting is on,
+     so with the setting off the container holds the session list alone. */
   eq([pkg.contributes.viewsContainers.activitybar[0].title, pkg.contributes.views.agentTowerSessions.map((v) => v.name), pkg.contributes.viewsContainers.panel[0].title],
-    ['Agent Tower - Conversations', ['Agent Tower - Conversations'], 'Conversations'],
-    'the session list\'s container and its one view are both titled Agent Tower - Conversations, and the panel\'s container Conversations');
+    ['Agent Tower - Conversations', ['Agent Tower - Conversations', 'Scheduled tasks'], 'Conversations'],
+    'the session list\'s container and its first view are both titled Agent Tower - Conversations, and the panel\'s container Conversations');
+  eq(pkg.contributes.views.agentTowerSessions.slice(1).map((v) => [v.id, v.when]), [['agentTower.scheduledTasks', '!agentTower.alone && config.agentTower.chat.scheduledTasks']],
+    'the view after it is Scheduled tasks, shown only while agentTower.chat.scheduledTasks is on');
   /* The package carries extension.js, src/, chat/ and images/, and .vscodeignore leaves shared/ and chat/test/ out: a
      module of the extension that required a file elsewhere would load in the tests and fail once installed. */
   const walkJs = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walkJs(path.join(d, e.name)) : /\.js$/.test(e.name) ? [path.join(d, e.name)] : []));
