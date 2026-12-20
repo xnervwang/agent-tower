@@ -712,6 +712,13 @@
     }
     return off;
   }
+  /* Whether IDE context keeps its words in the narrow box (fitWords footerFits): the widths of the parts Codex's
+     composer footer holds on its one line, IDE context's with its words, the row's gap between each two and `keep`
+     between the footer's two groups, inside `room`, give or take `grain`. */
+  function footerWordsFit(widths, room, gap, keep, grain = 0) {
+    const shown = widths.filter((w) => w > 0);
+    return shown.reduce((t, w) => t + w, 0) + gap * Math.max(0, shown.length - 1) + keep <= room + grain;
+  }
   /*
    * Lays out the row under a message box wider than 400px, as Codex's composer footer keeps its controls on one line
    * by dropping their labels as it narrows. A row that does not fit first drops the labels of Codex's own buttons
@@ -2710,8 +2717,9 @@
     /* Lays out a row wider than the narrow box as rowLayout decides: on one line or with a second line under it
        (data-cx-line), and with each of Codex's own buttons showing its label in full or not at all (data-cx-icons). The
        layout is worked out from scratch whenever the row's width or its parts change, and codex-chrome.css draws it. In
-       the narrow box the row follows the layout every page shares (composer-fit.js) and these buttons hide their labels
-       by width (codex-chrome.css), so nothing is marked there. While Retry loading models is shown in full, the row
+       the narrow box the row follows the layout every page shares (composer-fit.js), the approval mode and Plan show
+       their icons alone by width (codex-chrome.css), and only IDE context's words are marked, by the room Codex's
+       footer would leave them (footerFits). While Retry loading models is shown in full, the row
        wraps as Codex's footer does and only the labels are worked out. A pill the agent map shows only for the running
        turn's commands (#background data-turn-only, chat.js) comes and goes with each of them, and the buttons are not
        to move up a line as each starts and back as it ends. So the row is laid out without it, and it is put back only
@@ -2844,6 +2852,23 @@
           if (row.dataset.cxGuess !== undefined) delete row.dataset.cxGuess;
         }
       };
+      /* In the narrow box IDE context shows its words where Codex's composer footer would: its footer keeps on one line
+         the parts it has (attach, the approval mode, Plan or Goal, the model, IDE context and send) and shows IDE
+         context's words by the room left after them (FooterLabel fit), so the words show where those parts, IDE context
+         with its words, fit on one line of the row's width with the row's gaps and ROW_KEEP between its two groups
+         (footerWordsFit). The narrow box has them on two lines (composer-fit.js), but each part is taken at its own
+         width, with what of it is cut short added back, so the answer does not depend on how composer-fit.js has laid
+         the lines out, and the words it gives do not change it. It is read with no mark on the row (fitWords unmarks it
+         first, in the same task, so nothing is laid out or drawn in between), IDE context's words shown. This
+         extension's own buttons (/, the context ring, information, Focus view, sound, …) are not Codex's, and take no
+         room here. */
+      const footerFits = () => {
+        if (!shownEl(ideBtn) || !shownEl(wordsOf.ide())) return true;
+        const parts = ['#attach', '.cx-mode', '#planToggle', ':scope > .goal-chip', '.model-pill', '#ideCtx', '.send-group']
+          .map((q) => row.querySelector(q)).filter((e) => shownEl(e)).map((e) => e.getBoundingClientRect().width + cutBy(e));
+        const s = getComputedStyle(row);
+        return footerWordsFit(parts, row.clientWidth - px(s.paddingLeft) - px(s.paddingRight), px(s.columnGap), ROW_KEEP, GRAIN);
+      };
       let queued = false;
       /* While an approval takes the message box's place (APPROVAL_COVERS) the row is out of the page, of no width. It
          is not laid out meanwhile: that would mark it as having no room at all, and the extra line those marks give
@@ -2855,9 +2880,19 @@
         queued = false;
         if (outOfPage()) { missed = true; return; }
         missed = false;
+        const was = row.dataset.cxIcons || '';
         mark([]);
         markLine(false);
-        if (getComputedStyle(row, '::before').content !== 'none') return;
+        /* In the narrow box only IDE context's words are marked (footerFits). Where that changes them, composer-fit.js
+           lays the lines out again at once (ComposerFit.fitNow), after them and before this frame is drawn: it hears of
+           IDE context's new width only by its size, a frame later. data-cx-icons is not among what either script's
+           observers watch, so neither marking sets off another fitting. */
+        if (getComputedStyle(row, '::before').content !== 'none') {
+          mark(footerFits() ? [] : ['ide']);
+          const fit = window.ComposerFit;
+          if ((row.dataset.cxIcons || '') !== was && fit && typeof fit.fitNow === 'function') fit.fitNow();
+          return;
+        }
         const guess = guessWidth();
         if (guess) guessAt(guess);
         try {
@@ -3666,7 +3701,7 @@
   return { ...HEADER_PARTS, PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, EXPERIMENT_PREFIX, pickerPlace, pickerStep, TYPE_MS, pickerMatch, pickerHead, pickerHeadPlain, USAGE_WORDS, USAGE_MS, usageNote, pickerShell, CHEVRON_MARK, CHECK_MARK, CHECK_IMAGE,
     POWER_WORDS, SAID_NAMES, saidName, powerSaid, LIST_SAID, MODEL_STATE_WORDS, RETRY_MARK, MODEL_RETRY_MS, modelRetries, modelPillState, SPEED_WORDS, BOLT_MARK, BOLT_FILLED, ULTRA_MARK, FAST_PILL_MARK, tierMark, speedKind, speedShape, speedControl, speedMenuLeft, PULL, DRAG_SLOP, WHEEL_NOTCH, WHEEL_GAP_MS, KEEP_WORDS, stopAt, wheelTurn, pickerDrag,
     EFFORT_NAMES, effortName, shortName, modelShort, modelWords, pillName, pillWords, pillKnown, hiddenOf, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, hiddenOption, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
-    placeholderOf, askTakesFocus, approvalTakesFocus, APPROVAL_COVERS, approvalCovers, questionCovers, TYPED_FIELD, trackFootRule, trackFootRules, trackPx, TRACK_MAX, agentsShown, approvalRows, approvalWord, modeButtonMark, TICK_MARK, REASONING_TICK, LOCAL_MARK, BRAIN_MARK, FULL_ACCESS_LEARN, FULL_ACCESS_MARKS, fullAccessWords, WORDS_GIVE_WAY, wordsOff, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
+    placeholderOf, askTakesFocus, approvalTakesFocus, APPROVAL_COVERS, approvalCovers, questionCovers, TYPED_FIELD, trackFootRule, trackFootRules, trackPx, TRACK_MAX, agentsShown, approvalRows, approvalWord, modeButtonMark, TICK_MARK, REASONING_TICK, LOCAL_MARK, BRAIN_MARK, FULL_ACCESS_LEARN, FULL_ACCESS_MARKS, fullAccessWords, WORDS_GIVE_WAY, wordsOff, footerWordsFit, ROW_KEEP, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
     IDE_MARK, PLAN_MARK, GOAL_MARK, swapMark, SLASH_HOVER,
     MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, GOAL_TIP_GAP, goalTipGap, STOP_ARM_MS, ESC_QUIET_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle, SLASH_ICONS, slashIcon, slashIdOf,
     recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, whereBoot, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,

@@ -13,6 +13,9 @@
  *                                            after it, and the row cuts off the separator a wrapped line starts with
  *   a call's row with nothing in its state   the state takes no place in the row, so the words before it get its room,
  *                                            and the arrow keeps the row's right end
+ *   IDE context in the narrow message box    shows its words by the room Codex's composer footer would leave them
+ *                                            (codex-chrome.js footerWordsFit), not by the row's width: no rule hides
+ *                                            them by width, only the row's mark data-cx-icons~="ide"
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -25,22 +28,26 @@ const { rulesOf, el, cascade } = require('./css-cascade');
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const SHEETS = pageFiles.STYLES.filter((s) => s[0] === 'media').map(([, file]) => [file, fs.readFileSync(path.join(MEDIA, file), 'utf8')]);
 
-/* Sheet `css` with the body of each unnamed @container (max-width: Npx) block that a container `width` px wide meets
-   put in the block's place, and every other at-rule block left as it is (rulesOf reads none of them). */
-function meeting(css, width) {
+/* Sheet `css` with the body of each @container (max-width: Npx) block that its container meets put in the block's
+   place, and every other at-rule block left as it is (rulesOf reads none of them). `widths` gives each container's
+   width by its name, '' for an unnamed block's (here the log, chat-log.css #log); a block naming a container not in
+   `widths` is left out. */
+function meeting(css, widths) {
   let out = '', i = 0;
   const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
-  const re = /@container\s*\(max-width:\s*([\d.]+)px\)\s*\{/g;
+  const re = /@container\s*([\w-]*)\s*\(max-width:\s*([\d.]+)px\)\s*\{/g;
   for (let m; (m = re.exec(text));) {
     let depth = 1, j = m.index + m[0].length;
     while (j < text.length && depth) { if (text[j] === '{') depth++; else if (text[j] === '}') depth--; j++; }
-    out += text.slice(i, m.index) + (width <= Number(m[1]) ? text.slice(m.index + m[0].length, j - 1) : '');
+    const w = widths[m[1]];
+    out += text.slice(i, m.index) + (w !== undefined && w <= Number(m[2]) ? text.slice(m.index + m[0].length, j - 1) : '');
     i = j;
     re.lastIndex = j;
   }
   return out + text.slice(i);
 }
-const computedAt = (width) => cascade(SHEETS.flatMap(([file, css]) => rulesOf(meeting(css, width), file)));
+const computedIn = (widths) => cascade(SHEETS.flatMap(([file, css]) => rulesOf(meeting(css, widths), file)));
+const computedAt = (width) => computedIn({ '': width });
 
 /* A page of `look` ('codex' or 'panel') with `rows` in its log. */
 const page = (look, rows) => el('body', { classes: look === 'codex' ? ['cx-tl', 'vscode-dark'] : ['vscode-dark'], attrs: { 'data-look': look, 'data-agent': look === 'codex' ? 'Codex' : 'Claude Code' } },
@@ -120,4 +127,43 @@ test('a Codex call\'s row whose state is empty gives the state\'s place and its 
   assert.notEqual(computed(edit.chev, 'margin-left'), 'auto', 'after the state the arrow takes no room of its own');
   assert.equal(computed(command.state, 'display'), 'none');
   assert.notEqual(computed(command.chev, 'margin-left'), 'auto', 'with Copy command shown, the button keeps the arrow at the end');
+});
+
+/* The message box's row with IDE context, its words in a span after its icon, as chat-panel.js writes them; `icons` the
+   row's data-cx-icons. */
+function ideRow(icons) {
+  const words = el('span', { text: 'IDE context' });
+  const ide = el('button', { id: 'ideCtx', classes: ['pill', 'turn-toggle', 'on'] }, [el('i', { classes: ['codicon', 'codicon-code'] }), words]);
+  const tools = el('div', { id: 'tools', classes: ['toolbar'], attrs: icons ? { 'data-cx-icons': icons } : {} }, [ide]);
+  const body = el('body', { classes: ['cx-chrome', 'vscode-dark'], attrs: { 'data-look': 'codex', 'data-agent': 'Codex' } },
+    [el('form', { id: 'composer' }, [tools])]);
+  return { body, ide, words };
+}
+
+test('in the narrow message box IDE context\'s words are given up by the row\'s mark alone, at any width of the row', () => {
+  for (const tools of [256, 296, 320]) {
+    const { computed } = computedIn({ tools, composer: tools + 12 });
+    const kept = ideRow('');
+    assert.notEqual(computed(kept.words, 'display'), 'none', `a ${tools}px row with no mark keeps IDE context's words`);
+    assert.notEqual(computed(kept.ide, 'width'), '28px', `nor draws it as an icon alone (${tools}px)`);
+    const off = ideRow('ide');
+    assert.equal(computed(off.words, 'display'), 'none', `the mark gives the words up (${tools}px)`);
+    assert.equal(computed(off.ide, 'width'), '28px', `and draws it as an icon alone (${tools}px)`);
+  }
+});
+
+test('IDE context keeps its words where the parts of Codex\'s footer fit on one line of the row: on a 339px page, not a 299px one', () => {
+  const C = require('../../media/codex-chrome.js');
+  assert.equal(typeof C.footerWordsFit, 'function');
+  /* The parts as a Codex page in a sidebar draws them: attach, the approval mode as its icon, "5.5 Medium", IDE context
+     with its words, send; the row 2px between its parts. Pages 299, 339 and 399px wide give the row 256, 296 and 356px. */
+  const parts = [26, 28, 72, 107, 28];
+  const fit = (room) => C.footerWordsFit(parts, room, 2, C.ROW_KEEP);
+  assert.equal(fit(256), false, '299px page: Codex shows IDE context as an icon alone there');
+  assert.equal(fit(296), true, '339px page: Codex shows its words there');
+  assert.equal(fit(356), true, '399px page');
+  assert.equal(C.footerWordsFit([26, 0, 72, 107, 28], 256, 2, C.ROW_KEEP), true, 'a part not shown takes no room, nor a gap');
+  assert.equal(C.footerWordsFit(parts, 277, 2, 8, 0), true, 'exactly the room fits');
+  assert.equal(C.footerWordsFit(parts, 276, 2, 8, 0), false, 'one pixel short does not fit');
+  assert.equal(C.footerWordsFit(parts, 276, 2, 8, 1), true, 'unless within the grain given');
 });
