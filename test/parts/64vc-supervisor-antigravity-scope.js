@@ -136,7 +136,7 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
       const p = keys.parse(asker), source = registry.get(p.sourceId);
       const r = await source.runSessionAction('create', [], { where: 'tab', unshown: true });
       const sid = r.results[0].sessionId;
-      did.push(['open', asker, dir, text]);
+      did.push(['open', asker, dir, text, o.open]);
       const out = { outcome: 'submitted', reason: '', sessionId: sid, sessionKey: keys.keyOf(p.sourceId, sid) };
       if (o.temp) {
         const t = list.addTemporary(p.sourceId, sid, { by: 'supervisor' });
@@ -239,6 +239,10 @@ module.exports = async ({ eq, note, tmp, root, claudeData }) => {
       eq([opened.code, said1(opened).startsWith('Opened: a new conversation was started and its first message sent.'), opened.out.split('\n').pop(), created.pop()],
         [0, true, `Session id: ${NEWID}`, ['antigravity', 'tab', { unshown: true }]],
         'it opens a new conversation of its own agent, an Antigravity one, started through the Antigravity source');
+      const shownOpen = await relay(['--open', '--show', folder], 'Read the release checklist.');
+      const shownResume = await relay(['--resume', '--tab', M3], 'Pick the release notes up again.');
+      eq([shownOpen.code, (did.filter((d) => d[0] === 'open').pop() || [])[4], shownResume.code, (did.filter((d) => d[0] === 'resume').pop() || [])[3]],
+        [0, 'show', 0, 'tab'], 'an --open with --show opens the new conversation in front, and a --resume with --tab opens it in a tab behind');
       const temp = await relay(['--open', folder, '--temp'], 'A one-off check.');
       eq([temp.code, / It could not be made temporary \(.+\)\.$/.test(said1(temp))], [0, true],
         'a new Antigravity conversation cannot be made temporary, and the script says so with the session list\'s reason');
