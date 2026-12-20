@@ -64,6 +64,21 @@ const CHAT_SWITCHES = ['agentTower.chat.workPlan', 'agentTower.chat.tellClaudeYo
   'agentTower.chat.tellAntigravityYourTimeZone', 'agentTower.chat.tellOpenCodeYourTimeZone', 'agentTower.chat.conversationBrief', 'agentTower.chat.codex.wakeUps', 'agentTower.chat.codex.detachedEndNotices',
   'agentTower.chat.claude.detachedEndNotices', 'agentTower.chat.opencode.wakeUps', 'agentTower.chat.opencode.detachedEndNotices', 'agentTower.chat.resources'];
 
+/* The buttons the session list's title bar shows, in order: the view/title entries of package.json for its view in the
+   navigation group, each { label, icon } as VS Code draws it; the rest of its entries go under the bar's more menu. */
+const SESSION_TITLE_BUTTONS = (() => {
+  const manifest = require(path.join(__dirname, '..', '..', 'package.json'));
+  const titles = new Map(manifest.contributes.commands.map((c) => [c.command, c]));
+  const order = (g) => Number(String(g).split('@')[1]) || 0;
+  return manifest.contributes.menus['view/title']
+    .filter((m) => /\bview == agentTower\.sessions\b/.test(m.when || '') && /^navigation(@|$)/.test(m.group || ''))
+    .sort((a, b) => order(a.group) - order(b.group))
+    .map((m) => ({ label: titles.get(m.command).title, icon: String(titles.get(m.command).icon || '').replace(/^\$\((.+)\)$/, '$1') }));
+})();
+/* How a look expectation names those buttons and the more menu after them. */
+const ICON_WORDS = { search: 'a magnifying glass', filter: 'a funnel', add: 'a plus', 'new-folder': 'a folder with a plus' };
+const SESSION_TITLE_WORDS = `${SESSION_TITLE_BUTTONS.length + 1} buttons at the right: ${SESSION_TITLE_BUTTONS.map((b) => `${b.label.replace(/^Agent Tower: /, '')} (${ICON_WORDS[b.icon] || `the ${b.icon} icon`})`).join(', ')} and more (three dots)`;
+
 /* How the aria-labels of the session list's and the Work plan's activity bar entries start; the session list's
    container is titled Agent Tower - Conversations. */
 const SESSIONS_ENTRY = '^Agent Tower - Conversations', PLAN_ENTRY = '^Agent Tower(?! - Conversations)';
@@ -3334,11 +3349,16 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     await look('sessions-title-hover', { pointer: true, expect: 'The activity bar at the left, with the pointer on the entry of Agent Tower - Conversations. To the right of that entry, over the side bar, a hover says Agent Tower - Conversations, possibly followed by a number of conversations needing you.' },
       barBox ? { x: barBox.x, y: barBox.y, width: barBox.width + 360, height: barBox.height } : null);
     await page.mouse.move(5, 5);
-    await look('sessions-title-dark', { expect: 'The top line of the side bar in a dark theme: the title Agent Tower - Conversations (in capitals or not, as the theme draws it) once, with nothing such as ": Conversations" after it; a narrow side bar may cut the title short with an ellipsis, as the step reads the whole title from the page. Then five buttons at the right: search, filter, New Session (a plus), New Group (a folder with a plus) and more (three dots).' },
+    /* The buttons the looks below name, read from the bar: the navigation entries in order, then the more menu. */
+    const buttons = await page.evaluate(() => [...document.querySelectorAll('[id="workbench.parts.sidebar"] .composite.title .title-actions .action-item')]
+      .filter((e) => e.offsetParent).map((e) => { const a = e.querySelector('.action-label'); return a ? a.getAttribute('aria-label') || a.title || '' : ''; }));
+    check(buttons.length === SESSION_TITLE_BUTTONS.length + 1 && SESSION_TITLE_BUTTONS.every((b, i) => buttons[i] === b.label || String(buttons[i]).startsWith(`${b.label} (`)) && /\bmore\b/i.test(buttons[buttons.length - 1] || ''),
+      `the title bar shows the ${SESSION_TITLE_BUTTONS.length} buttons package.json puts there (${SESSION_TITLE_BUTTONS.map((b) => b.label).join(', ')}), in that order, and then the more menu`, buttons);
+    await look('sessions-title-dark', { expect: `The top line of the side bar in a dark theme: the title Agent Tower - Conversations (in capitals or not, as the theme draws it) once, with nothing such as ": Conversations" after it; a narrow side bar may cut the title short with an ellipsis, as the step reads the whole title from the page. Then ${SESSION_TITLE_WORDS}.` },
       page.locator('[id="workbench.parts.sidebar"] .composite.title'));
     await slTheme(THEMES.light);
     check(await titleOf() === 'Agent Tower - Conversations', 'the title is the same in a light theme', await titleOf());
-    await look('sessions-title-light', { expect: 'The same top line of the side bar in a light theme: Agent Tower - Conversations once, perhaps cut short with an ellipsis in a narrow side bar, dark text on a light background, and the same five buttons at the right.' },
+    await look('sessions-title-light', { expect: `The same top line of the side bar in a light theme: Agent Tower - Conversations once, perhaps cut short with an ellipsis in a narrow side bar, dark text on a light background, and the same ${SESSION_TITLE_BUTTONS.length + 1} buttons at the right.` },
       page.locator('[id="workbench.parts.sidebar"] .composite.title'));
     await slTheme(THEMES.dark);
   });
