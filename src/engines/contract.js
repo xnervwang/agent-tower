@@ -559,6 +559,9 @@
  *     dataDir                    as in a window, ~/.agent-tower/engines/<engine>; storageDir is the storage folder
  *                                of the window that configured the host first
  *     log(line)                  the host's log; nothing a conversation says goes into it
+ *     journalMark(id)            where the host's journal of conversation `id` stands now: { epoch, seq }, seq the
+ *                                number of the last event the host has from it; null when the host has no journal of
+ *                                it. Read as a checkpoint is written (below) and kept in it as it is
  *   There is no vscode module, no window, and no other extension.
  *
  *   reportsPending: true says that each of its conversations sends a `pending` event listing what it still waits for
@@ -587,14 +590,28 @@
  *
  *   A host that restarts, crashes or hands over to a newer build takes over the programs of the one before it. An
  *   engine that can (OpenCode and Codex do) keeps a checkpoint with its program's runner (the spawned child's
- *   checkpoint(state)) and offers:
- *     adopt(children)            Promise of { conversations: [{ conv, replaysTurn }], start() }: of the runners an
- *                                earlier host left, `children` (each with `kept`, the engine's last checkpoint, and
- *                                follow(from) to read the program's output from byte `from`), it takes the one it
- *                                checkpointed and stops the others. Each conversation comes back as an object;
- *                                `replaysTurn` names the turn that was running, which start() tells again from its
- *                                first event before the output is read on, and the host drops what it had logged of it
+ *   checkpoint(state), true once written; `state` names the engine as `engine`) and offers:
+ *     adopt(children)            Promise of { conversations: [{ conv, replaysTurn } or { conv, resumesAt }], start() }:
+ *                                of the runners an earlier host left, `children` (each with `kept`, the engine's last
+ *                                checkpoint, `handedOver`, whether that host let go of it rather than ending without
+ *                                doing so, and follow(from) to read the program's output from byte `from`), it takes
+ *                                the one it checkpointed and stops the others. Each conversation comes back as an
+ *                                object, its turnRunning as at that checkpoint. `replaysTurn` names the turn that was
+ *                                running, which start() tells again from its first event before the output is read on,
+ *                                and the host drops what it had logged of it. `resumesAt` is the journalMark() kept with
+ *                                that checkpoint: the host drops what it logged after it, and start() tells again
+ *                                everything after the checkpoint; a journal that ends there goes on as it is. One of the
+ *                                two at most
  *     suspend()                  a last checkpoint, then the runners are let go of without stopping the programs
+ *   A host may end without suspend(), so an engine whose programs are to go on after a crash keeps the checkpoint up to
+ *   date while they run: written at once before a message goes to the program or a turn starts, as a turn ends, as the
+ *   program asks something and once its answer is written, as work in the background starts or ends, and after any event
+ *   the engine gives that the program's output will not give again (a userMessage, a turnEnd of its own, a
+ *   historyReplaced); otherwise within half a second of a change. A checkpoint read for resumesAt holds the byte of the
+ *   output read so far and the journalMark() taken in the same moment, when every event of the output before that byte
+ *   has been given and none after. A host that asks a program to stop (child.stop(), kill() with SIGTERM or SIGKILL)
+ *   removes its checkpoint, and checkpoint() is false from then on; a checkpoint whose format an engine does not know is
+ *   one it leaves the program to finish rather than stops, where it can.
  *   An engine without them has its programs stopped when the host goes, and its conversations open again from its
  *   records. Claude Code's engine has both. A program that has answered initialize and has something going is left as it
  *   runs, its input open: a turn, a permission prompt or a question waiting, messages queued, work in the background, a
