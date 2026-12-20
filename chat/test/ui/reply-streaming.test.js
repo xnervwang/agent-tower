@@ -714,3 +714,60 @@ test('a reset that comes while the page shows a running turn shows the reply its
     }
   }
 });
+
+/* The page's own streaming() and 'update' branch, around the part pagePart() runs: an update's rows are put with
+   upsert(), here a row of text taking its item's words as fill() does, and its head with applyHead(). */
+function updatePart(agent, mode) {
+  const cut = (from, to) => {
+    const a = PAGE.indexOf(from), b = PAGE.indexOf(to, a);
+    assert.ok(a >= 0 && b > a, `chat.js has the part from ${JSON.stringify(from)}`);
+    return PAGE.slice(a, b);
+  };
+  const decl = cut('  /* The head the update being taken brings', '  /* A thinking row\'s words on a Claude Code');
+  const part = cut('  /* A streaming reply is drawn at the pace P.pacer sets', '  /* ---------- earlier messages ---------- */');
+  const branch = cut("} else if (m.type === 'update') {", "} else if (m.type === 'adopt') {");
+  const c = clock();
+  const ctx = {
+    P, AGENT: agent, head: { status: 'idle' }, ordered: [], nodes: new Map(), composerSet: { replyStreaming: mode }, stick: false,
+    resetting: false, makingRows: false, performance: { now: c.now }, setTimeout: c.setTimeout, clearTimeout: c.clearTimeout,
+    drawn: [], plainOpen: new Set(), unlinked: new Set(), toRender: new Set(), staged: { contains: () => false },
+  };
+  ctx.scrollEnd = () => {};
+  ctx.markLines = () => {};
+  ctx.scheduleRender = (e) => { ctx.drawEntry(e); };
+  ctx.drawEntry = (e) => { ctx.drawn.push(`${c.now()}:${e.text}`); e.rendered = e.text; };
+  ctx.upsert = (item) => {
+    let e = ctx.nodes.get(item.id);
+    if (!e) { e = { el: { hidden: false } }; ctx.nodes.set(item.id, e); ctx.ordered.push(e); }
+    e.item = item;
+    if (item.kind === 'text' && item.text !== e.full) { e.full = item.text; ctx.textGrew(e); }
+  };
+  ctx.applyHead = (h) => { ctx.head = h; if (h.status === 'idle') ctx.turnEnded(); };
+  for (const k of ['takeMap', 'scheduleEnd', 'noteBelow', 'noteAsks', 'paintHookWarning']) ctx[k] = () => {};
+  vmod.runInNewContext(`${decl}\n${part}\nfunction take(m) { if (m.type === 'none') { ${branch}} }\nthis.heldReply = heldReply; this.textGrew = textGrew; this.turnEnded = turnEnded; this.take = take;`, ctx);
+  return { ctx, c };
+}
+
+test('a reply whose first words come in the same update as its turn\'s start is held as one being written, by lines and by paragraphs, on every page', () => {
+  for (const [mode, first, held] of [['lines', 'The plan has two ', []], ['paragraphs', 'The plan.\n\nFirst, re', ['0:The plan.']]]) {
+    for (const [agent, engine] of AGENTS) {
+      const { ctx, c } = updatePart(agent, mode);
+      let s = vm.reduceAll([{ type: 'ui.agent', engine }, { type: 'userMessage', text: 'Plan it.', at: 900 }], vm.initialState(), 900);
+      const update = (...evs) => {
+        let next = s;
+        for (const ev of evs) next = vm.reduce(next, ev, 1000);
+        ctx.take({ type: 'update', items: vm.changedItems(s, next), head: vm.head(next) });
+        s = next;
+      };
+      update({ type: 'turnStart', turnId: 'turn-1', at: 1000 }, { type: 'text', delta: first });
+      c.run(0);
+      assert.equal(ctx.head.status !== 'idle', true, `${agent}, ${mode}: the update starts the turn`);
+      assert.deepEqual(ctx.drawn, held, `${agent}, ${mode}: what its first words hold waits, as in a later update`);
+      c.run(10);
+      update({ type: 'text', delta: 'ad it.' }, { type: 'usage', input: 10, output: 5 }, { type: 'turnEnd', turnId: 'turn-1', reason: 'endTurn', at: 2000 });
+      assert.equal(ctx.drawn[ctx.drawn.length - 1], `10:${first}ad it.`, `${agent}, ${mode}: the update that ends the turn draws all of it`);
+      c.run(5000);
+      assert.equal(ctx.heldReply.waiting, 0, `${agent}, ${mode}: and nothing waits after`);
+    }
+  }
+});

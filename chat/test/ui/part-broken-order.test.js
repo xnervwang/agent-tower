@@ -75,7 +75,7 @@ function node(tag = 'div', cls = '', text) {
    while they are drawn, as Markdown a page cannot draw does. */
 function page(agent) {
   const code = [
-    /\n {2}const streaming = [^\n]*\n/.exec(PAGE)[0],
+    /\n {2}let headComing = null;\n[^]*?\n {2}const streaming = [^\n]*\n/.exec(PAGE)[0],
     slice('\n  function drawEntry(e) {', '\n  function drawFrame() {'),
     slice('\n  const NEW_LOOK = !CH;', '\n  /* A streaming reply is drawn at the pace P.pacer sets'),
     slice('\n  function upsert(item) {', '\n  /* ---------- links to other conversations ---------- */'),

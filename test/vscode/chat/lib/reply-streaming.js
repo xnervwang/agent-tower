@@ -10,7 +10,8 @@
  * and an OpenCode page (the fake backend, lib/opencode-turns.js). Each plays the same reply (SCRIPT): a first paragraph
  * of one line that ends after 400ms, a blank line, then a paragraph whose first line waits 1.8s before its end comes
  * and whose last line is still being written when the turn ends. The text the reply's row shows is read on every
- * animation frame from the message until the turn has ended:
+ * animation frame from the message until the turn has ended, from the first reply row after those the page had when
+ * the message went, as the turns played before it have the same words:
  *   paragraphs (the default)   a frame shows the first paragraph before its end, as it comes; no frame shows any of
  *                              the second paragraph before the turn ends, though its first line waits 1.8s, and then
  *                              it shows whole
@@ -72,15 +73,15 @@ function handle(method, params, fake) {
 
 /* ---- read in the page ---- */
 
-/* From now on, on every animation frame, the text the last reply's row shows, kept when it changes, until
-   stopReading(). */
+/* From now on, on every animation frame, the text the first reply row after the ones the page has now shows, kept
+   when it changes, until stopReading(): how many reply rows the page has now. */
 function startReading() {
-  const st = { on: true, t0: performance.now(), seen: [] };
+  const n0 = document.querySelectorAll('#log > .msg.reply').length;
+  const st = { on: true, t0: performance.now(), seen: [], n0 };
   window.__replyStreaming = st;
   const tick = () => {
     if (!st.on) return;
-    const rows = [...document.querySelectorAll('#log > .msg.reply')];
-    const r = rows[rows.length - 1];
+    const r = document.querySelectorAll('#log > .msg.reply')[st.n0];
     const md = r && r.querySelector('.md');
     const shown = !!r && !r.hidden && r.getClientRects().length > 0;
     const text = shown && md ? md.textContent.replace(/\s+/g, ' ').trim() : '';
@@ -89,7 +90,13 @@ function startReading() {
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
-  return true;
+  return n0;
+}
+/* The page idle, its first reply row after the `n0` it had showing all of SCRIPT's words (`whole`, white space left out). */
+function endedAfter({ n0, whole }) {
+  const r = document.querySelectorAll('#log > .msg.reply')[n0];
+  const md = r && r.querySelector('.md');
+  return document.body.dataset.status === 'idle' && !!md && md.textContent.replace(/\s+/g, '').includes(whole);
 }
 function stopReading() {
   const st = window.__replyStreaming;
@@ -160,9 +167,9 @@ async function run(t) {
   const once = async (p, c, how) => {
     await setting('agentTower.chat.replyStreaming', how);
     await sleep(300);
-    await c.f.evaluate(startReading);
+    const n0 = await c.f.evaluate(startReading);
     await p.turn(c);
-    const ended = await p.ended(c);
+    const ended = await until(async () => (await c.f.evaluate(endedAfter, { n0, whole: WHOLE }).catch(() => false)) || null, 30000, 100);
     await sleep(500);
     const seen = await c.f.evaluate(stopReading).catch(() => []);
     fs.writeFileSync(path.join(t.root, `reply-streaming-${p.name}-${how || 'default'}.json`), JSON.stringify(seen, null, 1));
@@ -189,18 +196,15 @@ async function run(t) {
       return c;
     },
     turn: (c) => c.send(`${WORD}, the plan`),
-    ended: (c) => until(async () => (await c.f.evaluate((w) => document.body.dataset.status === 'idle' && document.getElementById('log').textContent.replace(/\s+/g, '').includes(w), WHOLE).catch(() => false)) || null, 30000, 100),
   };
   const pages = [
     { name: 'claude', agent: 'Claude Code', take: (o) => shot('reply-streaming-01-claude', o),
       open: () => t3.open(t, 'reply-lines'),
-      turn: (c) => c.send('[turn:claude-reply-lines] lines'),
-      ended: (c) => c.ended('Then fix the totals.', 30000) },
+      turn: (c) => c.send('[turn:claude-reply-lines] lines') },
     codex,
     { name: 'opencode', agent: 'OpenCode', take: (o) => shot('reply-streaming-03-opencode', o),
       open: () => oc.open(t),
-      turn: (c) => c.play(SCRIPT.map((s) => (s.text ? { type: 'text', delta: s.text, replyId: 'msg_rs' } : { wait: s.wait })), null, 'Write the plan line by line.'),
-      ended: (c) => c.ended('Then fix the totals.') },
+      turn: (c) => c.play(SCRIPT.map((s) => (s.text ? { type: 'text', delta: s.text, replyId: 'msg_rs' } : { wait: s.wait })), null, 'Write the plan line by line.') },
   ];
   try {
     for (const p of pages) {
@@ -247,4 +251,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run: ownTabsClosed(run), handle, judge, judgeSlowCall, SCRIPT, startReading, stopReading };
+module.exports = { run: ownTabsClosed(run), handle, judge, judgeSlowCall, SCRIPT, startReading, stopReading, endedAfter };

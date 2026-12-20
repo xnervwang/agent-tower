@@ -27,7 +27,9 @@
  *   narrow    with the chat 262 and 393 pixels wide beside an editor, and as wide as the editor area, in a dark and a
  *             light theme: the time line and the buttons do not overlap, the time line ends in an ellipsis or wraps
  *             where it does not fit, and neither runs past the log's column, which does not scroll sideways
- *   streaming the reply comes in a word at a time and the figures last; the page is read on every frame as it draws it
+ *   streaming the reply comes in a word at a time, then the end of its text block, as each engine gives one there
+ *             (textEnd), so that the page shows it whole however it holds back a reply still being written, and the
+ *             figures last; the page is read on every frame as it draws it
  *             (a probe's ResizeObserver, as lib/claude-page-steady.js reads a page): from the frame before the
  *             figures come to the end, the top and left of the reply's first line of words, the top of its time line
  *             and the place of Copy and Bookmark, once they show, move by no more than a page pixel (a screen pixel in
@@ -58,8 +60,8 @@ const REPLY = [
   'Nothing else in the module reads that path, so the change stays inside the writer and its test file.',
 ].join('\n\n');
 
-/* The events of the turn each page is drawn: up to the command's result (`head`), the reply a word at a time
-   (`words`), and its figures (`tail`). */
+/* The events of the turn each page is drawn: up to the command's result (`head`), the reply a word at a time and the
+   end of its text block (`words`), and its figures (`tail`). */
 function turnOf(engine, t0) {
   const head = [
     { type: 'ui.agent', engine },
@@ -73,7 +75,7 @@ function turnOf(engine, t0) {
     { type: 'toolResult', id: 'rm1-call', content: '41 passing', at: t0 + 4000 },
   ];
   const parts = REPLY.split(/(?<= )/);
-  const words = parts.map((w, i) => ({ type: 'text', delta: w, at: t0 + 5000 + i * 20 }));
+  const words = [...parts.map((w, i) => ({ type: 'text', delta: w, at: t0 + 5000 + i * 20 })), { type: 'textEnd' }];
   const tail = [
     { type: 'usage', input: 61000, output: 900, contextUsed: 61900, contextWindow: 1000000, costUsd: 0.042 },
     { type: 'turnEnd', turnId: 'rm1', reason: 'endTurn', at: t0 + 9000 },
