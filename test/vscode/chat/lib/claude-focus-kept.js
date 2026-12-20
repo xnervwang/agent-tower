@@ -9,15 +9,18 @@
  * keeps whole a row that holds words of the model, with each call in it, and folds the rows that hold no words
  * (src/engines/contract.js toolCall besideWords, media/chat.js focusHidden). The conversation of every entry the
  * comparison with the panel opens (lib/cc-compare-data.js entries) is written into the window's Claude Code folder
- * twice: once as that comparison writes it, each call in the same record as the words that introduce it, and once with
- * one block in each record, as Claude Code writes a model call to its transcript.
+ * twice: once as that comparison writes it, each call and the thought in the same record as the words that introduce
+ * it, and once with one block in each record, as Claude Code writes a model call to its transcript. A line's words are
+ * read without the time line above them (media/focus-folds.js stampOf).
  *
  * K1. With Focus view on, the first shows the calls written beside words as their cards: the edit with its lines, the
  *     write, the Glob, the web fetch and web search, the MCP call, the notebook edit and the approved plan, and the todo
  *     list; the calls in records of their own (the read, the failed edit, the commands, the Grep, the subagent) fold
- *     into Focus view's lines.
+ *     into Focus view's lines. The thought written beside words keeps its Thought row, as the panel draws the thinking
+ *     block in that message's row; no line says "Thought".
  * K2. With Focus view off, every call of the first shows.
- * K3. With Focus view on, the second folds every call into the lines but the todo list, as the panel does.
+ * K3. With Focus view on, the second folds every call into the lines but the todo list, as the panel does, and the
+ *     thought, in a record of its own, into a line "Thought".
  * The settings go back as they were, and the tabs the step opened are closed.
  */
 const path = require('path');
@@ -51,13 +54,16 @@ function oneBlockEach(records) {
 }
 
 /* In the page: whether Focus view is on, and the log's rows that show, each with its kind ('tool', 'line' for Focus
-   view's line, or 'other'), the tool a call's row names and its words. */
+   view's line, 'thought' for a thinking row, or 'other'), the tool a call's row names and its words (a line's own,
+   without its time line). */
 function readKept() {
   const log = document.getElementById('log');
   const shown = (n) => n.getClientRects().length > 0 && getComputedStyle(n).display !== 'none';
+  const kind = (n) => (n.classList.contains('focus-line') ? 'line' : n.classList.contains('tool') ? 'tool' : n.classList.contains('reasoning') ? 'thought' : 'other');
+  const words = (n) => (kind(n) === 'line' ? [...n.querySelectorAll(':scope > .focus-words, :scope > .focus-rest')].filter(shown).map((x) => x.innerText).join(' ')
+    : n.innerText || n.textContent || '');
   const rows = log ? [...log.children].filter((n) => n.id !== 'status' && n.id !== 'queued' && shown(n)).map((n) => ({
-    k: n.classList.contains('focus-line') ? 'line' : n.classList.contains('tool') ? 'tool' : 'other', tool: n.dataset.tool || '',
-    text: (n.innerText || n.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 300) })) : [];
+    k: kind(n), tool: n.dataset.tool || '', text: String(words(n)).replace(/\s+/g, ' ').trim().slice(0, 300) })) : [];
   return { focus: document.body.classList.contains('focus-view'), text: log ? log.textContent : '', rows };
 }
 
@@ -108,6 +114,8 @@ async function run(t) {
     const lines = on ? on.rows.filter((x) => x.k === 'line').map((x) => x.text) : [];
     check(lines.some((x) => /^Read a file/.test(x)) && lines.some((x) => /tried to edit a file/i.test(x)) && lines.some((x) => /^Searched code/.test(x)) && lines.some((x) => /ran an agent/.test(x)),
       'focus kept: Focus view\'s lines say what the folded calls did: the read, the failed edit, the Grep, the commands and the subagent', lines);
+    check(!!on && on.rows.some((x) => x.k === 'thought') && !lines.some((x) => /^Thought/.test(x)),
+      'focus kept: the thought written beside the model\'s words keeps its Thought row, as the panel draws it in that message\'s row, and no line says "Thought"', on && on.rows.map((x) => `${x.k}: ${x.text.slice(0, 60)}`));
     await f.evaluate(() => { const r = [...document.querySelectorAll('#log .tool')].find((x) => x.dataset.tool === 'mcp__tracker__get_issue'); if (r) r.scrollIntoView({ block: 'center' }); });
     await sleep(500);
     await shot('claude-focus-kept-01-beside-words', { features: ['claude-focus-kept'], part: EDITOR,
@@ -132,6 +140,8 @@ async function run(t) {
     const splitLines = split ? split.rows.filter((x) => x.k === 'line').map((x) => x.text) : [];
     check(['Used a tool', 'Proposed a plan', 'Fetched a page', 'Searched the web'].every((w) => splitLines.some((x) => x.startsWith(w))),
       'focus kept: Focus view\'s lines say what the folded calls did: "Used a tool", "Proposed a plan", "Fetched a page", "Searched the web"', splitLines);
+    check(!!split && !split.rows.some((x) => x.k === 'thought') && splitLines.some((x) => /^Thought/.test(x)),
+      'focus kept: and the thought, in a record of its own, folds into a line "Thought", as the panel folds that message', split && split.rows.map((x) => `${x.k}: ${x.text.slice(0, 60)}`));
   } catch (e) {
     check(false, `focus kept: the step runs through: ${e && e.message}`);
   } finally {
