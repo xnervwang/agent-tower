@@ -1,0 +1,3477 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The rules of chat.css for the conversation: the log and its rows, tool calls, requests, notices and compaction,
+   subagents, and the extras of your messages (attachments, Rewind). A page loads the sheets cut from chat.css at its
+   section heads right after it and in its order (src/ui/page-files.js), so that each rule keeps its place. */
+
+/* ---------- the conversation ---------- */
+
+/* The log's part of the page is no size container: while rules measure a size container around the log, Chrome lays
+   every row of the log out again each time the room under the last row changes (chat.js floatH()), as the message box
+   growing by a line does, over 100 ms a line on a long conversation; otherwise only the rows in sight are. It keeps the
+   style containment a size container has, and no layout containment, which a size container does not have: with it
+   #middle would be a stacking context, and the rail inside it (z-index 21) would go under what opens in the bottom bar
+   (#bottom, z-index 20), where Claude Code's panel keeps its navigation over its lists. What measures the page's width
+   measures the viewport, the same width (#middle spans the body, which has no padding), or, for the box in an open
+   request's card, the box itself (claude-look.css .perm-deny-row). */
+#middle {
+  flex: 1 1 auto;
+  position: relative;
+  display: flex;
+  min-height: 0;
+  contain: style;
+}
+/* A column, so that an open request can be pushed down to the message box when the conversation is short. The
+   scrollbar's room is kept whether or not it shows, and chat.js puts its width in --sb for what lines up with it.
+   The log runs down behind the bottom bar, as in Claude Code. chat.js floatH() makes the bar's height both the padding
+   below the last row and the scroll padding, written on the log itself, so a row scrolled into view is not left under
+   the bar; the parts placed by the bar get it as --float-h. */
+#log {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 35px var(--float-h, var(--fade)) var(--page-side);
+  scroll-padding-bottom: var(--float-h, var(--fade));
+  line-height: 1.5;
+}
+#log > * {
+  flex: none;
+  min-width: 0;
+}
+/* A row of the log out of sight is neither laid out nor painted (content-visibility: auto), so that a key typed in the
+   message box, and the bottom bar growing by a line, lay out and paint the rows in sight alone, however long the
+   conversation is. A row is skipped only once it has been drawn (chat.js marks it data-drawn a frame after it comes),
+   and keeps the height it was last drawn at (contain-intrinsic-block-size: auto, which records that height on every
+   row): a row put at the log's end, out of sight until the log follows its end, is drawn at its own height and never
+   at the 40px of a row not yet drawn. A skipped row clips what it holds to its own box, so left out are your messages,
+   whose buttons stand over the message's top edge (.user-actions), and what sticks to an edge of the log or stands
+   over its end (an open request or question and the figure on its card, the status row, the queued messages, the
+   notice of the next message); with a screen reader on, as in Claude Code's panel, no row is skipped. Nor is the row
+   under the pointer or with the focus in it, so that what a row shows past its box only then, a tip over the row or a
+   button's hover fill or focus ring at its edge, is not clipped: that row is in sight, or laid out for the focus,
+   anyway. */
+#log > * {
+  contain-intrinsic-block-size: auto 40px;
+}
+body:not(.vscode-using-screen-reader) #log > [data-drawn]:not(.msg.user, #status, #queued, .cc-perch, .next-notice, .permission:not(.settled), .question:not(.settled)):not(:hover, :focus-within) {
+  content-visibility: auto;
+}
+/* A long conversation's rows go in blocks of about fifty (chat.js P.logBlocks), so that the log has a few hundred
+   children however long the conversation is: a block lays its rows out as the log does, a column of boxes whose margins
+   do not collapse, and is skipped as a whole out of sight once it has been drawn (the rule above), keeping the height
+   it was last drawn at. Its rows are not skipped one by one. A block starts and ends only where no rule joins a row to
+   the row before it, never next to your message, whose buttons stand over its top inside the block; what sticks to an
+   edge of the log or stands over its end stays out of blocks. */
+#log > .log-block {
+  display: flex;
+  flex-direction: column;
+  contain-intrinsic-block-size: auto 2000px;
+}
+#log > .log-block > * {
+  flex: none;
+  min-width: 0;
+}
+/* VS Code sets the standard scrollbar-color on the page, which would turn the thin, arrowless bar below off. The log
+   is a container for the narrow layout further down. */
+#log {
+  scrollbar-color: auto;
+  container-type: inline-size;
+}
+/* The log takes the focus of a click on its empty room and of Tab (chat.js), with no ring, as the panels' list of
+   messages does. */
+#log:focus {
+  outline: none;
+}
+#log::-webkit-scrollbar {
+  width: 10px;
+}
+#log::-webkit-scrollbar-button {
+  display: none;
+}
+#log::-webkit-scrollbar-thumb {
+  background: var(--vscode-scrollbarSlider-background);
+}
+#log::-webkit-scrollbar-thumb:hover {
+  background: var(--vscode-scrollbarSlider-hoverBackground);
+}
+/* Over the log above the message box (chat.js puts the height from the box's top to the page's bottom in --box-h), at
+   the height the Claude Code panel's new look puts its own empty page at, which the box's height does not change: 8px
+   under the log's top, after room of 45% of the page's height less 7.5 times the chat's text size, at least 1.5 times
+   it. What sits between the page's header and the log (--above-start, chat.js floatH) and a review offer that came in
+   after the page showed (--late-offer, claude-review-offer.js) come off that room, and it is the first to give way when
+   the log is too short for it and the words under it; the words give way next (.welcome-words), and the room kept at
+   the log's foot (#welcome::after) last. */
+#welcome {
+  position: absolute;
+  inset: 0 0 var(--box-h, calc(var(--float-h, var(--fade)) - var(--fade)));
+  padding: 8px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  color: var(--muted);
+  pointer-events: none;
+  text-align: center;
+}
+#welcome::before {
+  content: "";
+  flex: 0 1000000000000 max(calc(var(--vscode-chat-font-size, 13px) * 1.5),
+    calc(45vh - var(--vscode-chat-font-size, 13px) * 7.5 - var(--above-start, 0px) - var(--late-offer, 0px)));
+  margin-bottom: -12px;
+}
+/* Learn Claude Code under the wordmark starts higher, as the panel's checklist does: 18 times the text size off. */
+#welcome:has(> #learn:not([hidden]))::before {
+  flex-basis: max(calc(var(--vscode-chat-font-size, 13px) * 1.5),
+    calc(45vh - var(--vscode-chat-font-size, 13px) * 18 - var(--above-start, 0px) - var(--late-offer, 0px)));
+}
+/* The room the panel keeps at the foot of its empty page's column, under the words and over the message box, for the
+   pixel figure it draws standing on the box's top edge: 8 of the figure's cells less 4px (a cell is 3px rounded to the
+   screen's pixels, chat.js floatH --cell); 12px of the gap before it are taken back. It gives way last. A page at least
+   52 times the chat's text size wide keeps none, where the panel has its figure beside its column, nor does one with
+   Learn Claude Code, as the panel keeps none over its checklist. The page draws no figure; the words stay where the
+   panel's are. */
+#welcome::after {
+  content: "";
+  flex: 0 10000 clamp(0px, (var(--vscode-chat-font-size, 13px) * 52 - 100vw) * 999, calc(var(--cell, 3px) * 8 - 4px));
+  margin-top: -12px;
+}
+#welcome:has(> #learn:not([hidden]))::after {
+  flex-basis: 0px;
+}
+/* The wordmark and the line or Recent sessions under it, one block as the panel's: it gives way after the room over it
+   and before the room at the foot, laid out top down in columns as wide as the page, so that what no longer fits under
+   the wordmark goes to a next column, past the page's side, and is cut away whole rather than reaching under the
+   message box; the wordmark then stands in the middle of what is left. The block's 1px end goes first, so that a block
+   a pixel short keeps its list. It takes its place whole while one of its rows has the focus. */
+#welcome > .welcome-words {
+  flex: 0 100000000 auto;
+  min-height: 0;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: flex-start;
+  align-items: center;
+  gap: 0;
+  overflow: clip;
+}
+#welcome > .welcome-words:focus-within {
+  flex-shrink: 0;
+}
+#welcome > .welcome-words::before {
+  content: "";
+  width: 100%;
+}
+#welcome > .welcome-words::after {
+  content: "";
+  height: 1px;
+}
+/* The wordmark's row takes the room of the panel's wordmark, 1.6 times the text size high (at most 11% of the page's
+   width) with 14px under it, the line right under that and the list 10px further down, so that the block matches the
+   panel's in its height, in where it shrinks and in where its wordmark sits. Over Learn Claude Code the wordmark has
+   the panel's 20px under it and the block takes back the gap after it, so that the card starts 21px under the wordmark,
+   with the block's 1px end, as the panel's checklist does. */
+#welcome .welcome-words > .wordmark {
+  margin-bottom: calc(min(var(--vscode-chat-font-size, 13px) * 1.6, 11vw) + 14px - var(--wordmark));
+}
+#welcome:has(> #learn:not([hidden])) .welcome-words > .wordmark {
+  margin-bottom: 20px;
+}
+#welcome:has(> #learn:not([hidden])) > .welcome-words {
+  margin-bottom: -12px;
+}
+#welcome .welcome-words > #recent {
+  margin-top: 10px;
+}
+/* One line in an editor tab; it wraps only in a log too narrow for it. */
+#welcome p {
+  margin: 0;
+  max-width: min(520px, calc(100% - 40px));
+  line-height: 1.6;
+}
+/* The inks of an empty page, on every agent's page, worked out from the theme's colours as the Claude Code panel's new
+   look works out its own: the primary ink is the foreground at a lightness of at least .79 in a dark theme and at most
+   .5 in a light one, and the strong ink of its wordmark is that ink .13 lighter, up to .95 (.08 darker in a light
+   theme, down to .17); the reading ink of the titles of Recent sessions is it .07 lighter, up to .9 (.04 darker,
+   down to .24). The quiet ink of the list's heading and times is the primary ink a fifth of the way into the page,
+   held to at most .72, then a third of the way into the faint light that lifts a middling dark page; a light theme
+   holds it near .5. A high contrast theme keeps its foreground and its description colour. The page is the colour
+   shown under the empty page, --page-bg as the empty page has it: a Codex page sets its own on its body, which the
+   root's --at-bg, worked out from the root's, does not follow. */
+#welcome {
+  --welcome-ink: oklab(from var(--vscode-foreground) max(l, clamp(0, (l - .45) * 1000, .79)) a b);
+  --welcome-ink-strong: oklab(from var(--welcome-ink) max(l, min(l + .13, .95)) a b / 1);
+  --welcome-ink-read: oklab(from var(--welcome-ink) max(l, min(l + .07, .9)) a b / 1);
+  --welcome-faded: color-mix(in oklab, var(--welcome-ink) 80%, var(--page-bg));
+  --welcome-lift: oklch(from var(--page-bg) 1 0 0 / calc(clamp(0, (l - .245) * 8, .3) * clamp(0, (.6 - l) * 20, 1)));
+  --welcome-quiet: rgb(from color-mix(in srgb, oklab(from var(--welcome-faded) min(l, .72) a b / 1) 67%, var(--welcome-lift)) r g b / 1);
+}
+body.vscode-light #welcome {
+  --welcome-ink: oklab(from var(--vscode-foreground) min(l, max(.5, (l - .73) * 1000)) a b);
+  --welcome-ink-strong: oklab(from var(--welcome-ink) min(l, max(l - .08, .17)) a b / 1);
+  --welcome-ink-read: oklab(from var(--welcome-ink) min(l, max(l - .04, .24)) a b / 1);
+  --welcome-quiet: oklab(from var(--welcome-faded) clamp(.49, l, .51) a b / 1);
+}
+body.vscode-high-contrast #welcome, body.vscode-high-contrast-light #welcome {
+  --welcome-ink: var(--vscode-foreground);
+  --welcome-ink-strong: var(--welcome-ink);
+  --welcome-ink-read: var(--welcome-ink);
+  --welcome-quiet: var(--vscode-descriptionForeground);
+}
+/* The wordmark at the top of an empty page, --wordmark high, as in the Claude Code panel's new look. A Claude Code page
+   has the official one (chat-panel.js wordmarkOf) at that height, its width following from its drawing
+   (claude-empty-page.css), the name in the strong ink. Another agent's page has the agent's logo (chat-panel.js
+   AGENT_MARKS) and its name, placed in the 24 units of the official one's height where it places its starburst and its
+   name (the rules below give the units), the name in serif letters in the strong ink. */
+#welcome .wordmark {
+  --wordmark: 24px;
+  display: flex;
+  align-items: flex-start;
+  height: var(--wordmark);
+  margin-bottom: 6px;
+  color: var(--welcome-ink-strong);
+}
+#welcome .wordmark-mark {
+  flex: none;
+  width: calc(var(--wordmark) * 23.06 / 24);
+  height: calc(var(--wordmark) * 23.06 / 24);
+  margin: calc(var(--wordmark) * 0.93 / 24) 0 0 calc(var(--wordmark) * 0.13 / 24);
+}
+/* A logo with a file for each theme (OpenCode's; Codex's, black or white): the mark holds both and shows the one of
+   the theme (chat-panel.js AGENT_MARKS). */
+body.vscode-dark .mark-light, body.vscode-high-contrast:not(.vscode-high-contrast-light) .mark-light,
+body:not(.vscode-dark):not(.vscode-high-contrast) .mark-dark, body.vscode-high-contrast-light .mark-dark {
+  display: none;
+}
+#welcome .wordmark-name {
+  margin: calc(var(--wordmark) * 3.69 / 24) 0 0 calc(var(--wordmark) * 3.94 / 24);
+  font-family: Georgia, "Times New Roman", Times, serif;
+  font-size: var(--wordmark);
+  font-size-adjust: cap-height 0.75;
+  line-height: 1;
+  text-box: trim-both cap alphabetic;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+/* The latest conversations take the line's place (chat.js paintRecent), on every agent's page, as in the Claude Code
+   panel's new look; the wordmark over them stays each agent's own. */
+#welcome .welcome-words.has-recent > p {
+  display: none;
+}
+/* While Learn Claude Code shows, it takes the place of the line and the latest conversations under the wordmark, which
+   keeps its empty-page height, as in the Claude Code panel's new look. */
+#welcome:has(> #learn:not([hidden])) .welcome-words > :is(p, #recent) {
+  display: none;
+}
+/* Gone once the log has a row: the working line and the queue a Claude Code or OpenCode page keeps at the log's end do
+   not count while the queue is empty. chat.js paintWelcome() sets the class as the log's rows change; a :has() rule on
+   the log would have the browser check every row of a long conversation again after each change in it. */
+#welcome.log-has-rows {
+  display: none;
+}
+
+/* The top of a long conversation's log: Show older messages, a quiet button as Claude Code's panel draws it in its new
+   look (the theme's secondary button, or a faint edge alone), centred, and the line that says what became of the older
+   messages. */
+.earlier[hidden] {
+  display: none;
+}
+.earlier {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  overflow-anchor: none;
+  flex-shrink: 0;
+  padding: 2px 0 12px;
+}
+.earlier-btn {
+  display: block;
+  width: auto;
+  box-sizing: border-box;
+  min-height: 26px;
+  padding: 3px 10px;
+  border: 1px solid var(--at-quiet-button-border);
+  border-radius: 4px;
+  background-color: var(--at-quiet-button-fill);
+  color: var(--at-quiet-button-text);
+  font-family: inherit;
+  font-size: var(--vscode-chat-font-size, 13px);
+  font-weight: 400;
+  line-height: normal;
+  cursor: pointer;
+}
+.earlier-btn:not(:disabled):hover {
+  background-image: linear-gradient(color-mix(in srgb, var(--at-fill-control) 50%, transparent), color-mix(in srgb, var(--at-fill-control) 50%, transparent));
+}
+body.vscode-high-contrast .earlier-btn:not(:disabled):hover {
+  border-color: var(--vscode-focusBorder);
+}
+.earlier-note {
+  padding: 3px 14px 0;
+  color: var(--vscode-foreground);
+  text-wrap: balance;
+}
+/* While rows go in above the one being read, chat.js keeps that row in place itself (holdRow). */
+#log.holding {
+  overflow-anchor: none;
+}
+
+/* Your first message of each day starts with the date between two wavy lines, in Claude Code's colour and spacing.
+   The waves are a mask over the text colour, so they follow the theme. */
+.day-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 14px;
+  color: var(--vscode-disabledForeground, var(--muted));
+}
+.day-label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.9em;
+}
+.day-wave {
+  flex: 1;
+  min-width: 32px;
+  height: 7px;
+  background-color: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg width='14' height='7' viewBox='0 0 14 7' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 3.5 Q 3.5 0, 7 3.5 T 14 3.5' fill='none' stroke='black' stroke-width='1'/%3E%3C/svg%3E") left center / 14px 7px repeat-x;
+}
+
+/* The user's messages: boxed, with a bar down the left edge and the time before the text, on a light fill; the bar is
+   the page's mark and the fill is tinted with the icon's colour (--at-page-mark, --at-page-logo), so a Claude Code
+   page's messages are orange, a Codex page's green and an OpenCode page's blue. */
+.msg.user {
+  position: relative;
+  margin: 18px 0 14px;
+}
+/* As in Claude Code, the first row's dot sits 50px below your message's box when the row is a reply's text, and 34px
+   when it is a call or a thinking row (chat.js markLines() puts what follows in data-next). */
+.msg.user[data-next="reply"] {
+  margin-bottom: 19.5px;
+}
+.msg.user[data-next="row"] {
+  margin-bottom: 11.5px;
+}
+.msg.user, #pinned {
+  --own: var(--at-page-logo, var(--vscode-charts-blue, #3794ff));
+  --own-bar: var(--at-page-mark, var(--vscode-focusBorder, var(--vscode-textLink-foreground, var(--own))));
+  --own-bg: color-mix(in srgb, var(--own) 18%, var(--vscode-input-background, var(--page-bg)));
+}
+body.vscode-light .msg.user, body.vscode-light #pinned {
+  --own: var(--at-page-logo, var(--vscode-charts-blue, #1a85ff));
+  --own-bg: color-mix(in srgb, var(--own) 12%, var(--vscode-input-background, var(--page-bg)));
+}
+body.vscode-high-contrast .msg.user, body.vscode-high-contrast #pinned {
+  --own-bg: var(--page-bg);
+}
+/* On any agent's page your messages lie on the fill the Claude Code panel's new look gives them, the panel's text
+   colour a tenth of the way into the page (7% in a light theme, none in a high contrast one), with the own message
+   colour 18% over it (12% in a light theme, none in a high contrast one). */
+body .msg.user, body #pinned {
+  --own-fill: color-mix(in srgb, oklab(from var(--vscode-foreground) max(l, clamp(0, (l - 0.45) * 1000, 0.79)) a b) 10%, var(--page-bg));
+  --own-bg: color-mix(in srgb, var(--own) 18%, var(--own-fill));
+}
+body.vscode-light .msg.user, body.vscode-light #pinned {
+  --own-fill: color-mix(in srgb, oklab(from var(--vscode-foreground) min(l, max(0.5, (l - 0.73) * 1000)) a b) 7%, var(--page-bg));
+  --own-bg: color-mix(in srgb, var(--own) 12%, var(--own-fill));
+}
+body.vscode-high-contrast .msg.user, body.vscode-high-contrast #pinned,
+body.vscode-high-contrast-light .msg.user, body.vscode-high-contrast-light #pinned {
+  --own-fill: var(--page-bg);
+  --own-bg: var(--page-bg);
+}
+.msg.user .user-box {
+  display: flow-root;
+  padding: 4px 6px 4px 8px;
+  background: var(--own-bg);
+  color: var(--vscode-foreground);
+  border: 1px solid color-mix(in srgb, var(--own) 28%, transparent);
+  border-left: 3px solid var(--own-bar);
+  border-radius: 6px;
+}
+body.vscode-high-contrast .msg.user .user-box, body.vscode-high-contrast #pinned {
+  border-color: var(--vscode-contrastBorder, var(--own));
+  border-left-color: var(--own-bar);
+}
+/* Your own messages' words take the colour agentTower.chat.userMessageColor gives (chat.js sets --own-text), here
+   and in the pinned copy; without it, the text colour they have. So do those a
+   supervisor passed on for you; another conversation's messages keep their own. */
+.msg.user:not(.peer) .bubble, #pinned:not(.peer) .pinned-text {
+  color: var(--own-text, var(--vscode-foreground));
+}
+/* Without that setting, your messages and their times are in the strong ink of the panel's new look, on any agent's
+   page. */
+body .msg.user:not(.peer) .bubble, body #pinned:not(.peer) .pinned-text {
+  color: var(--own-text, var(--at-ink-strong));
+}
+.msg.user .bubble {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* A folded message's last lines fade out through a mask, which works whatever the fill behind them (chat.js
+   paintFold). Show more and Show less take the colours of Claude Code's own buttons for this. */
+.msg.user .fold {
+  position: relative;
+}
+.msg.user .fold-clip {
+  display: flow-root;
+}
+.msg.user .fold-clip.folded {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 3em), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 3em), transparent);
+}
+.msg.user .fold-more, .msg.user .fold-less {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  margin: 4px;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 0.85em;
+  color: var(--vscode-menu-background, var(--vscode-editor-background));
+  background: var(--vscode-menu-foreground, var(--vscode-foreground));
+  cursor: pointer;
+}
+/* Show more stays in sight on a folded message, not only while the pointer is over it. */
+.msg.user .fold-more {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+}
+.msg.user .fold-less {
+  margin-left: auto;
+}
+.msg.user .fold-more[hidden], .msg.user .fold-less[hidden] {
+  display: none;
+}
+/* Show more and Show less have no arrow, as on the Claude Code panel. */
+.msg.user .fold-more .codicon, .msg.user .fold-less .codicon {
+  display: none;
+}
+.msg.user .meta {
+  float: left;
+  margin-right: 6px;
+  line-height: 19.5px;
+}
+/* On a line of its own height, the time's smaller font makes its line a pixel and a half taller than the words' lines,
+   and the second line of a message then sits beside the time instead of under it. */
+.msg.user .meta .time {
+  line-height: 1;
+}
+/* On any agent's page your message's first line is as tall as the panel's look makes it, where the time is
+   a box of the time's type on the words' baseline, a little taller than the other lines: a box of no width in that
+   type, at the start of the time and of the words, makes both of their lines so and keeps them on one baseline.
+   Without the times there is none. */
+body:not([data-off~="timestamps"]) #log .msg.user :is(.meta, .bubble)::before {
+  content: "\200b";
+  display: inline-block;
+  width: 0;
+  font-family: var(--mono);
+  font-size: var(--at-stamp-size);
+  line-height: 1.5;
+  vertical-align: baseline;
+}
+/* A folded message on any agent's page fades out over its last 1.2em, as the Claude Code panel's new look draws its
+   fold; Show more lies over the right end of that last line, taking no row of its own (claude-own-message.css). */
+body .msg.user .fold-clip.folded {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.2em), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 1.2em), transparent);
+}
+/* Folded, a message hides its runs of blank lines (chat.js userWords), but for a copy of a selection over them
+   (`data-copied`), and does not fade out when its words all show without them (`all-shown`, chat.js applyFold), as the
+   Claude Code panel's new look folds one. */
+.msg.user .fold-clip.folded [data-empty-lines]:not([data-copied]) {
+  display: none;
+}
+body .msg.user .fold-clip.folded.all-shown {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+/* A message a supervisor passed on for you is yours, drawn as your own are, with small grey words under it naming the
+   supervisor, whose name opens its conversation (chat.js paintSupervisor). The sentences the supervisor added of its
+   own keep the purple fill. */
+.relay-by {
+  margin: 3px 2px 0;
+  font-size: var(--small);
+  line-height: 16px;
+  color: var(--vscode-descriptionForeground);
+  overflow-wrap: anywhere;
+}
+a.relay-name {
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+  cursor: pointer;
+}
+a.relay-name:hover {
+  text-decoration: underline;
+}
+a.relay-name:focus-visible {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: 1px;
+}
+/* The colours of the sentences the supervisor added of its own: a highlight's words, and the fill of a highlight
+   (24% purple) over a message's purple fill (10%, 6% in a light theme) over
+   the page, so here one fill of the page with 31.6% of that purple (18.2% in a light theme) on top of your message's
+   own fill. */
+.msg.user.supervisor, .chip.chip-sup, #pinned.supervisor {
+  --sup-own-bg: color-mix(in srgb, #c084fc 31.6%, var(--page-bg));
+  --sup-own-fg: #e9d5ff;
+}
+body.vscode-light .msg.user.supervisor, body.vscode-light .chip.chip-sup, body.vscode-light #pinned.supervisor {
+  --sup-own-bg: color-mix(in srgb, #7c3aed 18.2%, var(--page-bg));
+  --sup-own-fg: #4c1d95;
+}
+/* In a high contrast theme the supervisor's sentences keep a purple fill; a
+   high contrast light theme takes the fill and words of a light one. */
+body.vscode-high-contrast .msg.user.supervisor, body.vscode-high-contrast .chip.chip-sup, body.vscode-high-contrast #pinned.supervisor {
+  --sup-own-bg: rgba(192, 132, 252, .24);
+  --sup-own-fg: #e9d5ff;
+}
+body.vscode-high-contrast-light .msg.user.supervisor, body.vscode-high-contrast-light .chip.chip-sup, body.vscode-high-contrast-light #pinned.supervisor {
+  --sup-own-bg: rgba(124, 58, 237, .13);
+  --sup-own-fg: #4c1d95;
+}
+/* The compass the list of your messages puts before one a supervisor passed on (chat.js compass()). */
+.sup-compass {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.15em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+}
+.sup-compass path {
+  fill: currentColor;
+  stroke: none;
+}
+.msg.user.supervisor .sup-own {
+  padding: 1px 4px;
+  color: var(--sup-own-fg);
+  background: var(--sup-own-bg);
+  border-radius: 3px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* A message from another conversation. chat.js sets data-peer-color to the sender's title colour, and peer-sup when
+   the sender supervises this conversation. */
+.msg.user.peer, .chip.chip-peer, #pinned.peer {
+  --peer-bg: rgba(128, 128, 128, .12);
+}
+body.vscode-light .msg.user.peer, body.vscode-light .chip.chip-peer, body.vscode-light #pinned.peer {
+  --peer-bg: rgba(0, 0, 0, .05);
+}
+body.vscode-high-contrast .msg.user.peer, body.vscode-high-contrast .chip.chip-peer, body.vscode-high-contrast #pinned.peer,
+body.vscode-high-contrast-light .msg.user.peer, body.vscode-high-contrast-light .chip.chip-peer, body.vscode-high-contrast-light #pinned.peer {
+  --peer-bg: transparent;
+}
+[data-peer-color="red"] { --peer-bar: var(--vscode-charts-red, var(--vscode-descriptionForeground)); }
+[data-peer-color="blue"] { --peer-bar: var(--vscode-charts-blue, var(--vscode-descriptionForeground)); }
+[data-peer-color="green"] { --peer-bar: var(--vscode-charts-green, var(--vscode-descriptionForeground)); }
+[data-peer-color="yellow"] { --peer-bar: var(--vscode-charts-yellow, var(--vscode-descriptionForeground)); }
+[data-peer-color="purple"] { --peer-bar: var(--vscode-charts-purple, var(--vscode-descriptionForeground)); }
+[data-peer-color="orange"] { --peer-bar: var(--vscode-charts-orange, var(--vscode-descriptionForeground)); }
+/* The theme has no chart colours for these two. */
+[data-peer-color="pink"] { --peer-bar: var(--vscode-terminal-ansiBrightMagenta, var(--vscode-descriptionForeground)); }
+[data-peer-color="cyan"] { --peer-bar: var(--vscode-terminal-ansiCyan, var(--vscode-descriptionForeground)); }
+/* The colours another conversation's senders take in turn in a conversation (chat.js slotOf), after the title colours
+   so that they are the ones drawn: each dark enough that the white letter in a sender's round mark is at least 4.5 times
+   as bright as it, in every theme. A supervisor's purple (peer-sup) is none of them. */
+[data-peer-slot="0"] { --peer-bar: #1f5fbf; }
+[data-peer-slot="1"] { --peer-bar: #1d7a3e; }
+[data-peer-slot="2"] { --peer-bar: #b54708; }
+[data-peer-slot="3"] { --peer-bar: #0e7490; }
+[data-peer-slot="4"] { --peer-bar: #b3176b; }
+[data-peer-slot="5"] { --peer-bar: #b42318; }
+[data-peer-slot="6"] { --peer-bar: #8a5a00; }
+[data-peer-slot="7"] { --peer-bar: #475467; }
+#log .msg.user.peer[data-peer-slot] > .peer-mark {
+  color: #fff;
+}
+.msg.user.peer.peer-sup, .chip.chip-peer.peer-sup, #pinned.peer.peer-sup, .tn-row.peer-sup {
+  --peer-bar: #c084fc;
+}
+body.vscode-light .msg.user.peer.peer-sup, body.vscode-light .chip.chip-peer.peer-sup, body.vscode-light #pinned.peer.peer-sup,
+body.vscode-high-contrast-light .msg.user.peer.peer-sup, body.vscode-high-contrast-light .chip.chip-peer.peer-sup, body.vscode-high-contrast-light #pinned.peer.peer-sup,
+body.vscode-light .tn-row.peer-sup, body.vscode-high-contrast-light .tn-row.peer-sup {
+  --peer-bar: #7c3aed;
+}
+.msg.user.peer .user-box, #pinned.peer {
+  background: var(--peer-bg);
+  border-color: transparent;
+  border-left-color: var(--peer-bar, var(--vscode-descriptionForeground));
+}
+/* The pinned copy floats over the log, so its see-through fill goes over the page's background and the rows
+   scrolling under it do not show through. */
+#pinned.peer {
+  background: linear-gradient(var(--peer-bg), var(--peer-bg)), var(--page-bg);
+}
+body.vscode-high-contrast .msg.user.peer .user-box, body.vscode-high-contrast #pinned.peer,
+body.vscode-high-contrast-light .msg.user.peer .user-box, body.vscode-high-contrast-light #pinned.peer {
+  border-color: var(--vscode-contrastBorder, var(--vscode-descriptionForeground));
+  border-left-color: var(--peer-bar, var(--vscode-descriptionForeground));
+}
+.peer-from {
+  min-width: 0;
+  font-size: var(--small);
+  color: var(--vscode-descriptionForeground);
+  overflow-wrap: anywhere;
+}
+a.peer-name {
+  font-weight: 600;
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+  cursor: pointer;
+}
+.peer-tag {
+  margin-left: 6px;
+}
+.peer-tag[hidden] {
+  display: none;
+}
+a.peer-name:hover {
+  text-decoration: underline;
+}
+/* A sender with no session to open is named in the label's own colour. */
+a.peer-name:not([href]) {
+  color: var(--vscode-foreground);
+  cursor: default;
+}
+a.peer-name:not([href]):hover {
+  text-decoration: none;
+}
+a.peer-name:focus-visible {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: 1px;
+}
+.outline-from {
+  color: var(--muted);
+}
+/* A row's time and the figures after it: in the editor's
+   font at .8 of the chat's font size, in the ink of the row's words at .6 of its strength, which a high contrast theme
+   keeps at full strength. */
+:root {
+  --at-stamp-size: calc(var(--vscode-chat-font-size, 13px) * 0.8);
+  --at-stamp-opacity: 0.6;
+}
+body.vscode-high-contrast {
+  --at-stamp-opacity: 1;
+}
+.time, .figures {
+  font-family: var(--mono);
+  font-size: var(--at-stamp-size);
+  opacity: var(--at-stamp-opacity);
+  white-space: nowrap;
+}
+.figures::before {
+  content: ' ';
+}
+/* After a row's time, how long after the message the row came; on the reply's last row, the turn's figures. */
+.elapsed {
+  margin-left: 0.5em;
+  font-family: var(--mono);
+  font-size: var(--at-stamp-size);
+  opacity: var(--at-stamp-opacity);
+  white-space: nowrap;
+}
+/* The panel's new look draws a reply's words in its reading ink and a message's in its strong ink, so their times are
+   in those; your own messages' in the colour agentTower.chat.userMessageColor gives their words (--own-text). */
+.msg.reply > .meta > :is(.time, .elapsed, .call-figures, .figures) {
+  color: var(--at-ink-read);
+}
+.msg.user .meta > :is(.time, .elapsed, .call-figures, .figures) {
+  color: var(--at-ink-strong);
+}
+.msg.user:not(.peer) .meta > :is(.time, .elapsed, .call-figures, .figures) {
+  color: var(--own-text, var(--at-ink-strong));
+}
+.with-figures .elapsed {
+  display: none;
+}
+.figures:empty::before {
+  content: none;
+}
+/* A call's figures at the end of its time line (chat.js callFiguresInto), after its delay:
+   "3s · ctx 2% · cost $0.031 · opus-5-5 medium". */
+.call-figures {
+  font-family: var(--mono);
+  font-size: var(--at-stamp-size);
+  opacity: var(--at-stamp-opacity);
+  white-space: nowrap;
+}
+.call-figures::before {
+  content: ' ';
+}
+body:not([data-off~="timestamps"]) .elapsed + .call-figures::before {
+  content: ' \00b7  ';
+}
+.call-figures:empty {
+  display: none;
+}
+/* A row of text has the model there (chat.js callFiguresInto), except the reply whose turn's figures name it. */
+.with-figures > .call-figures {
+  display: none;
+}
+
+
+/* The rows of a reply, spaced as Claude Code's: a dot on a line down the left side, the time first. */
+.tl {
+  position: relative;
+  display: flow-root;
+  padding: 13px 0 13px 30px;
+}
+.tl::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  left: 9px;
+  top: 19px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.tl::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--line);
+}
+.tl > .meta {
+  float: left;
+  margin-right: 6px;
+  line-height: 19.5px;
+}
+.tl.state-done::before, .tl.decision-allowOnce::before, .tl.decision-allowSession::before, .tl.decision-answered::before {
+  background: var(--done-dot, var(--ok));
+}
+.tl.state-error::before, .tl.decision-deny::before, .tl.decision-dismissed::before {
+  background: var(--fail-dot, var(--fail));
+}
+.tl.state-running::before {
+  background: var(--vscode-progressBar-background);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+/* A call waiting on a permission request has a plain grey dot on a page that gives it no dot of its own; the Codex and
+   Claude Code pages draw theirs below. */
+.tl.state-running.waiting::before {
+  background: var(--muted);
+  animation: none;
+}
+@keyframes pulse {
+  50% { opacity: 0.35; }
+}
+/* A call whose command runs on in the background (chat.js bgRows) starts with a hollow ring in the colour of a running
+   call's dot, as the Claude Code panel's new look draws a background command's row; the other running calls keep
+   their dot. */
+body #log .tool.tl.bg-runs::before {
+  box-sizing: border-box;
+  border: 1.5px solid var(--bg-ring, var(--vscode-progressBar-background));
+  background: transparent;
+  box-shadow: none;
+  animation: none;
+}
+body.vscode-high-contrast #log .tool.tl.bg-runs::before {
+  border-width: 2px;
+}
+/* Once that command ended (chat.js backgroundEnd), the row of a call that ended well shows how the command did, as the
+   Claude Code panel's new look does: a failed one has the red dot of a failed call, a stopped one a grey hollow ring,
+   as the row of a turn you stopped; one that completed keeps the row's own dot. */
+body #log .tool.tl.state-done.bg-failed:not(.bg-runs)::before {
+  background: var(--fail-dot, var(--fail));
+}
+body #log .tool.tl.state-done.bg-stopped:not(.bg-runs)::before {
+  box-sizing: border-box;
+  border: 1.5px solid var(--muted);
+  background: transparent;
+  box-shadow: none;
+  animation: none;
+}
+.tool.cc-shell .tool-row-label {
+  display: none;
+}
+.tool.cc-shell .tool-in pre::before {
+  content: '$ ';
+  color: var(--muted);
+}
+.tool.cc-shell .tool-row + .tool-row {
+  border-top: none;
+}
+.msg.reply.tl {
+  padding-top: 21px;
+}
+.msg.reply.tl::before {
+  top: 27px;
+}
+/* As in Claude Code, the line runs from the dot of a reply's first row to the dot of its last, and a reply of one row
+   has none; chat.js markLines() marks a reply's first and last shown rows. */
+.tl[data-line~="first"]::after {
+  top: 22px;
+}
+.msg.reply.tl[data-line~="first"]::after {
+  top: 30px;
+}
+.tl[data-line~="last"]::after {
+  bottom: auto;
+  height: 23px;
+}
+.msg.reply.tl[data-line~="last"]::after {
+  height: 31px;
+}
+.tl[data-line="first last"]::after {
+  display: none;
+}
+
+.md > :first-child {
+  margin-top: 0;
+}
+.md > :last-child {
+  margin-bottom: 0;
+}
+.md.plain {
+  white-space: pre-wrap;
+}
+.md p {
+  margin: 0 0 8px;
+}
+.md h1, .md h2, .md h3 {
+  margin: 4px 0 8px;
+  line-height: 1.4;
+}
+.md h1 { font-size: 1.6em; }
+.md h2 { font-size: 1.5em; }
+.md h3 { font-size: 1.2em; }
+.md ul, .md ol {
+  margin: 0 0 8px;
+  padding-left: 26px;
+}
+.md a {
+  color: var(--vscode-textLink-foreground);
+}
+.md a:hover {
+  color: var(--vscode-textLink-activeForeground);
+}
+.md code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  color: var(--vscode-textPreformat-foreground);
+  background: var(--vscode-textPreformat-background, var(--vscode-textCodeBlock-background));
+  border-radius: 3px;
+  padding: 2px 4px;
+}
+/* Where an inline code of a reply does not break (chat.js keepOptions), as the Claude Code panel keeps it, on every
+   agent's page: an option is kept whole, going to the next line as one, and a narrow table grows and scrolls in its box
+   instead; the hyphens that start an option in a longer code stay with the word after them, joined to it by a word
+   joiner that a copy and a screen reader leave out, but not in a table, as the panel's table leaves them. Above the
+   spaces a Claude Code or OpenCode page keeps in inline code (claude-reply-body.css). */
+:root .md code[data-whole],
+.md code [data-hyphens] {
+  white-space: nowrap;
+}
+.md code [data-hyphens]::after {
+  content: "\2060" / "";
+}
+.md .md-table code [data-hyphens]::after {
+  content: none;
+}
+.md pre {
+  margin: 0;
+  padding: 8px;
+  background: var(--vscode-textCodeBlock-background);
+  border: 0.5px solid transparent;
+  border-radius: 8px;
+  overflow-x: auto;
+}
+/* As in Claude Code a code block has a fill and no frame. Light themes give that fill the page's own grey, so there
+   a block takes the editor's background and the frame of a call's box; high contrast themes frame it in their border
+   colour. */
+body.vscode-light .md pre {
+  background: var(--vscode-editor-background);
+  border-color: var(--box-edge);
+}
+body.vscode-high-contrast .md pre {
+  border-color: var(--rule);
+}
+.md pre code {
+  color: inherit;
+  background: none;
+  padding: 0;
+}
+/* A code block's lines on every agent's page (chat.js P.codeLines): a long one breaks at the block's edge and its
+   broken parts hang under its indent and three columns more, each with a faint hooked arrow in the room before it, as
+   in the Claude Code panel's new look. */
+.md pre code .code-line {
+  display: block;
+  position: relative;
+  padding-left: var(--hang);
+  text-indent: calc(-1 * var(--hang));
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* On a Codex page whose block has its Wrap button let go, the lines scroll sideways instead (chat.js setCodeWrap); in
+   Codex's everyday detail mode there is no such button and they always break (codex-timeline.css). */
+body:not(.cx-prose) .md .code:has(> .wrap-code):not(.wrapped) pre code .code-line {
+  white-space: pre;
+  overflow-wrap: normal;
+}
+.md pre code .code-line::after {
+  content: "";
+  position: absolute;
+  top: 1lh;
+  bottom: 0;
+  left: calc(var(--hang) - 2.25ch);
+  width: 1.5ch;
+  background: var(--at-hairline-strong);
+  -webkit-mask: var(--wrap-mark) 0 0 / 100% 1lh repeat-y;
+  mask: var(--wrap-mark) 0 0 / 100% 1lh repeat-y;
+  pointer-events: none;
+}
+body.vscode-high-contrast .md pre code .code-line::after {
+  background: var(--vscode-foreground);
+}
+/* A code line's indent does not break, so that the code after it never leaves it alone on a row: the code breaks
+   further on instead, as in the Claude Code panel's new look (chat.js P.codeLines). */
+.md pre code .code-indent {
+  white-space: pre;
+}
+/* Where a code line breaks, as the Claude Code panel's new look lets it (chat.js P.codeGlue): a held space or word does
+   not break, the first characters of a word with a "-" stay whole, and a last-resort break waits; a line longer than 24
+   characters is a container, and once it is at most 26ch wide its glue lets go and its last-resort breaks are taken. A
+   Codex block with Wrap turned off scrolls, and its lines are not containers. */
+.md pre code .code-glue,
+.md pre code .code-arrow {
+  white-space: pre;
+}
+.md pre code .code-unbroken {
+  white-space: nowrap;
+}
+.md pre code .code-last-resort,
+.md pre code .code-glue .code-before-arrow {
+  display: none;
+}
+.md pre code .code-long {
+  container-type: inline-size;
+}
+@container (width <= 26ch) {
+  .md pre code .code-long .code-glue {
+    white-space: inherit;
+  }
+  .md pre code .code-long .code-last-resort,
+  .md pre code .code-long .code-before-arrow {
+    display: inline;
+  }
+}
+body:not(.cx-prose) .md .code:has(> .wrap-code):not(.wrapped) pre code .code-long {
+  container-type: normal;
+}
+:root {
+  --wrap-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -4 16 26' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath transform='matrix(-1 0 0 1 16 0)' d='M13.375 3.625L13.375 6.575C13.375 7.555 13.375 8.045 13.184 8.419C13.016 8.749 12.749 9.016 12.419 9.184C12.045 9.375 11.555 9.375 10.575 9.375L2.625 9.375M5.625 12.375L2.625 9.375L5.625 6.375'/%3E%3C/svg%3E");
+}
+.md blockquote {
+  margin: 6px 0;
+  padding: 2px 10px;
+  border-left: 3px solid var(--vscode-textBlockQuote-border);
+  background: var(--vscode-textBlockQuote-background);
+}
+/* A table wider than the reply scrolls by itself, as on Claude Code's panel, rather than widening the whole log. */
+.md table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin: 0 0 8px;
+}
+/* On every agent's page a table is drawn as the Claude Code panel's new look draws one: a rounded box with a code
+   block's fill and an edge that shows only on a very dark page, no lines between its columns, a line over each row and
+   a stronger one under the head, the head in small strong type. On Codex's page it sits in a box of its own (below). */
+body .md table {
+  margin: 0.85em 0 4px;
+  border: 1px solid oklab(from var(--at-bg) 0.32 a b / clamp(0, (0.2 - l) * 99, 1));
+  border-radius: 8px;
+  background: var(--at-well);
+}
+:root[data-place="tab"] body:not(.vscode-high-contrast) .md table {
+  background: var(--tab-well);
+}
+body.vscode-light .md table {
+  border-color: var(--at-hairline);
+}
+body.vscode-high-contrast .md table {
+  border-color: var(--vscode-contrastBorder);
+}
+.md :is(th, td) {
+  padding: 4px 7px;
+  border: none;
+  text-align: start;
+  vertical-align: top;
+  font-variant-numeric: tabular-nums;
+}
+.md :is(th, td):first-child {
+  padding-left: 10px;
+}
+.md :is(th, td):last-child {
+  padding-right: 10px;
+}
+.md th {
+  color: var(--at-ink-strong);
+  font-size: calc(12em / 13);
+  font-weight: 600;
+  vertical-align: bottom;
+}
+.md td {
+  min-width: 2em;
+  border-top: 1px solid var(--at-box-border);
+}
+.md tbody:not(:first-child) > tr:first-child > td {
+  border-top-color: var(--at-hairline-strong);
+}
+.md tbody:first-child > tr:first-child > td {
+  border-top: none;
+}
+/* A link to a web page ends in a small arrow out of a box, as in the Claude Code panel's new look, kept on the line of
+   the link's last word, on every agent's page. */
+.md a:is([href^="http://" i], [href^="https://" i]):not(.image-link, .conv-link)::after {
+  content: "\2060\eb14";
+  margin: 0 1px 0 2px;
+  font-family: codicon;
+  font-size: 12px;
+  line-height: 1;
+  vertical-align: -1px;
+}
+/* A reply's table (chat.js wrapTables): the table scrolling sideways in its box, faded at a side that has more. */
+.md-table {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 8px;
+}
+.md-table > .table-scroll {
+  overflow-x: auto;
+  outline: none;
+}
+.md-table > .table-scroll:focus-visible {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+}
+.md-table > .table-scroll table {
+  margin: 0;
+}
+.md-table > .table-scroll.more-right {
+  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+}
+.md-table > .table-scroll.more-left {
+  mask-image: linear-gradient(to left, #000 calc(100% - 24px), transparent);
+}
+.md-table > .table-scroll.more-left.more-right {
+  mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+}
+/* On a Claude Code or OpenCode page the box is what has the table's edge, rounded corners and fill, as the Claude Code
+   panel's new look's data-table-box does: no wider than its table, it stays in place while the table scrolls inside it,
+   which has none of them. */
+body .md .md-table.boxed {
+  display: block;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0.85em 0 4px;
+  border: 1px solid oklab(from var(--at-bg) 0.32 a b / clamp(0, (0.2 - l) * 99, 1));
+  border-radius: 8px;
+  background: var(--at-well);
+}
+/* It starts 0.6em under a paragraph and 0.45em under a heading, as the panel spaces its table box, the line above
+   keeping no room of its own under it. */
+body .md :is(p, h1, h2, h3, h4, h5, h6):has(+ .md-table.boxed) {
+  margin-bottom: 0;
+}
+body .md p + .md-table.boxed {
+  margin-top: 0.6em;
+}
+body .md :is(h1, h2, h3, h4, h5, h6) + .md-table.boxed {
+  margin-top: 0.45em;
+}
+:root[data-place="tab"] body:not(.vscode-high-contrast) .md .md-table.boxed {
+  background: var(--tab-well);
+}
+body.vscode-light .md .md-table.boxed {
+  border-color: var(--at-hairline);
+}
+body.vscode-high-contrast .md .md-table.boxed {
+  border-color: var(--vscode-contrastBorder);
+}
+.md .md-table.boxed > .table-scroll {
+  border-radius: 7px;
+}
+.md .md-table.boxed > .table-scroll:focus-visible {
+  outline-offset: -1px;
+}
+:root .md .md-table.boxed > .table-scroll > table {
+  display: table;
+  width: 100%;
+  max-width: none;
+  overflow: visible;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+}
+.md hr {
+  border: none;
+  border-top: 1px solid var(--rule);
+}
+.md a.conv-link {
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+
+.code {
+  position: relative;
+  margin: 8px 0;
+}
+/* A reply that starts with a code block puts it under its time, not beside it. */
+.msg.reply .md > .code:first-child {
+  clear: left;
+}
+.code .copy {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--vscode-editor-background);
+  border: 1px solid var(--rule);
+  opacity: 0;
+}
+.code .copy .codicon {
+  font-size: 14px;
+}
+.code:hover .copy, .code .copy:focus-visible {
+  opacity: 1;
+}
+.code .copy.copied {
+  color: var(--ok);
+}
+/* A code block's Wrap button sits left of its copy button, drawn as that one is; the language name moves left of both. */
+.code .wrap-code {
+  position: absolute;
+  top: 4px;
+  right: 32px;
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--vscode-editor-background);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  opacity: .55;
+}
+.code .wrap-code .codicon {
+  font-size: 14px;
+}
+.code:hover .wrap-code, .code .wrap-code:focus-visible, .code .wrap-code[aria-pressed="true"] {
+  opacity: 1;
+}
+.code .wrap-code[aria-pressed="true"] {
+  color: var(--vscode-inputOption-activeForeground, var(--vscode-foreground));
+  background: var(--vscode-inputOption-activeBackground, var(--vscode-editor-background));
+  border-color: var(--vscode-inputOption-activeBorder, var(--rule));
+}
+.code:has(> .wrap-code) > .code-lang {
+  right: 62px;
+}
+.code.wrapped pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-x: hidden;
+}
+
+/* Copy and Bookmark under a turn's reply, small and grey as the Claude Code panel draws them; a Codex reply has its …
+   and Branch in new chat after them. */
+.reply-acts {
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
+}
+/* As in the Claude Code panel's new look and on Codex's page, they show under the last reply of the conversation's last
+   turn (.last-reply, chat.js markLines), under another while the pointer or the focus is on it or it is bookmarked, and
+   are hidden otherwise, keeping their place. On a Claude Code or OpenCode page, where each block of a reply has them,
+   the last reply shows them at rest once it ends its turn (.turn-tail, chat.js replyActions), not while it is still
+   coming in. Each rule is on body[data-agent], which every chat page's body has: it weighs as much as the
+   body[data-look="panel"] that the rules for these buttons in the claude-*.css sheets after this one start with,
+   so that those still win. */
+body[data-agent] .msg.reply > .reply-acts > .reply-act {
+  opacity: 0;
+}
+body[data-look="codex"] .msg.reply.last-reply > .reply-acts > .reply-act,
+body[data-agent][data-look="panel"] .msg.reply.last-reply.turn-tail > .reply-acts > .reply-act,
+body[data-agent] .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,
+body[data-agent] .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act {
+  opacity: 1;
+}
+.reply-act {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: var(--faint);
+  border-radius: 6px;
+}
+.reply-act .codicon {
+  font-size: 14px;
+}
+/* The Copy menu of a reply's … button (chat.js openCopyMenu), styled as the page's other menus. */
+.copy-menu {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  padding: 4px 0;
+  border: 1px solid var(--at-float-border);
+  border-radius: 6px;
+  background: var(--at-raised);
+  color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
+  box-shadow: var(--at-float-shadow);
+}
+.copy-menu[hidden] {
+  display: none;
+}
+.copy-menu .menu-item {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  line-height: 18px;
+}
+.copy-menu .menu-item:hover, .copy-menu .menu-item:focus-visible {
+  background: var(--vscode-list-hoverBackground);
+  outline: none;
+}
+.reply-act:hover, .reply-act:focus-visible {
+  color: var(--vscode-foreground);
+  background: var(--pill);
+}
+.reply-act.on, .reply-act.copied {
+  color: var(--vscode-textLink-foreground, var(--vscode-foreground));
+}
+.reply-act.on {
+  background: color-mix(in srgb, var(--vscode-textLink-foreground, var(--vscode-foreground)) 14%, transparent);
+}
+
+/* Thinking: one row in the quiet ink, its words and what it thought, as the Claude Code panel's new look draws it, that
+   opens to the reasoning. */
+details.reasoning {
+  color: var(--at-ink-quiet);
+}
+/* Claude Code puts a reply's dot 52px below a thinking row's dot, and a call's dot 46px below a reply's. A reply row
+   already has 8px more room at its top than other rows, so a thinking row keeps 2px less below it. */
+details.reasoning.tl {
+  padding-bottom: 11px;
+}
+details.reasoning > summary {
+  display: block;
+  cursor: pointer;
+  list-style: none;
+}
+details.reasoning > summary::-webkit-details-marker {
+  display: none;
+}
+details.reasoning > summary .label::after, .tool-head .chev::before, .q-title .chev::before {
+  font-family: codicon;
+  font-size: 12px;
+  vertical-align: -1px;
+}
+/* The arrow is always there, on every agent's page, as after the Claude Code panel's new look's "Thought for"; it turns
+   down once the row is open. */
+details.reasoning > summary .label::after {
+  content: ' \eab6';
+}
+details.reasoning[open] > summary .label::after {
+  content: ' \eab4';
+}
+/* On a Claude Code or OpenCode page the arrow is the new look's caret (chat.js thoughtCaret): a small icon 4px after
+   the words, turned down while the row is open; under the pointer the words and the caret take the text's colour. */
+details.reasoning > summary:has(> .thought-caret) .label::after {
+  content: none;
+}
+details.reasoning > summary > .thought-caret {
+  width: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
+  height: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
+  margin-left: 5px;
+  vertical-align: -1px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.67;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.vscode-reduce-motion) details.reasoning > summary > .thought-caret {
+    transition: transform 0.12s cubic-bezier(0.165, 0.84, 0.44, 1);
+  }
+}
+details.reasoning[open] > summary > .thought-caret {
+  transform: rotate(90deg);
+}
+details.reasoning > summary:has(> .thought-caret):hover > :is(.label, .thought-caret) {
+  color: var(--vscode-foreground);
+}
+details.reasoning .time, details.reasoning .elapsed {
+  margin-right: 6px;
+}
+details.reasoning .time:has(+ .elapsed) {
+  margin-right: 0;
+}
+details.reasoning .md {
+  margin-top: 4px;
+  font-size: 0.95em;
+  opacity: 0.9;
+}
+
+/* ---------- tool calls: one row each, opened to show what went in and came out ---------- */
+
+.tool-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  cursor: pointer;
+  clear: both;
+}
+.tool > .meta {
+  float: none;
+  display: block;
+  line-height: 16px;
+}
+.tool-name {
+  flex: none;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.tool-summary {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* A subagent's call names its task in a monospaced font, as Claude Code's Agent row does. */
+.tool.has-prompt > .tool-head .tool-summary {
+  font-family: var(--mono);
+  font-size: 0.92em;
+}
+/* A file's folder after its name, as the Claude Code panel writes "report.py expenses". */
+.tool-dir {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tool-state {
+  flex: none;
+  font-size: var(--small);
+  white-space: nowrap;
+  color: var(--muted);
+}
+/* A failed command's exit code, at the right end of its row in the error colour, as the Claude Code panel labels it. */
+.exit-code {
+  flex: none;
+  align-self: center;
+  margin-left: auto;
+  padding: 0 6px;
+  font-size: var(--small);
+  line-height: 18px;
+  white-space: nowrap;
+  border-radius: 6px;
+  color: var(--vscode-errorForeground);
+  background: color-mix(in srgb, var(--vscode-errorForeground) 16%, transparent);
+}
+body.vscode-high-contrast .exit-code {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--vscode-errorForeground);
+}
+.tool-head .chev::before {
+  content: '\eab6';
+  color: var(--muted);
+  opacity: 0;
+}
+.tool-head:hover .chev::before {
+  opacity: 1;
+}
+.tool.open > .tool-head .chev::before {
+  content: '\eab4';
+  opacity: 1;
+}
+.tool-body {
+  display: none;
+  margin-top: 8px;
+  border: 0.5px solid var(--box-edge);
+  border-radius: 8px;
+  background: var(--vscode-editor-background);
+  overflow: hidden;
+}
+.tool.open > .tool-body {
+  display: block;
+}
+/* Below an open call's box or an answered question's form, the next row's dot is where Claude Code puts it: 50.5px down
+   for a reply's text, 34.5px for a call or a thinking row. A subagent's call ends in its status line instead, unless it
+   has none or the subagent filter hides it. */
+:is(.tool.open:not(.has-prompt), .tool.has-prompt:not(:has(> .child:not([hidden]))),
+  body.hide-subagents .tool.has-prompt.sub-fold, .question.settled)[data-next="reply"] {
+  padding-bottom: 20px;
+}
+:is(.tool.open:not(.has-prompt), .tool.has-prompt:not(:has(> .child:not([hidden]))),
+  body.hide-subagents .tool.has-prompt.sub-fold, .question.settled)[data-next="row"] {
+  padding-bottom: 12px;
+}
+.tool-row {
+  display: flex;
+  padding: 4px;
+  min-width: 0;
+}
+.tool-row + .tool-row {
+  border-top: 0.5px solid var(--box-edge);
+}
+/* As wide as the longer label, OUT, as Claude Code sizes the column to its labels. */
+.tool-row-label {
+  flex: none;
+  width: 3ch;
+  padding: 4px 8px 4px 4px;
+  font-family: var(--mono);
+  font-size: var(--small);
+  color: var(--muted);
+  opacity: 0.6;
+}
+.tool-row pre, .perm-detail {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 4px;
+  max-height: 300px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--mono);
+  font-size: var(--small);
+  line-height: 1.5;
+}
+.tool-row.opens pre {
+  cursor: pointer;
+}
+.tool-out pre {
+  background: var(--vscode-textCodeBlock-background);
+}
+/* The editor's problems a getDiagnostics call got, a row each, as Claude Code's panel lists them: a file's path in the
+   text's own colour, the position and the source in the quiet ink, the severity in its colour, and the lines a long
+   problem wraps onto set in by two characters. */
+.tool-out .problem, .tool-out .problem-file, .tool-out .problem-more {
+  white-space: pre-wrap;
+}
+.tool-out .problem {
+  padding-left: 2ch;
+  text-indent: -2ch;
+}
+.tool-out .problem > span:not(:first-child) {
+  margin-left: 0.6em;
+}
+.tool-out .problem-at, .tool-out .problem-src, .tool-out .problem-more {
+  color: var(--at-ink-quiet);
+}
+.tool-out .sev-error { color: var(--vscode-errorForeground); }
+.tool-out .sev-warning { color: var(--vscode-editorWarning-foreground); }
+.tool-out .sev-information { color: var(--vscode-editorInfo-foreground); }
+.tool-out .sev-hint { color: var(--muted); }
+/* What keep planning sent, on the plan call's row (chat.js showPlanFeedback): its words, then its comments, in the
+   page's own font. */
+.tool-out .plan-reason, .tool-out .plan-feedback {
+  font-family: var(--at-page-font);
+}
+.tool-out .plan-feedback {
+  margin-top: 4px;
+  white-space: normal;
+}
+.tool-out .plan-reason + .plan-feedback {
+  margin-top: 8px;
+}
+/* A long output's middle folds behind a button, with its last lines under it. */
+.out-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.out-more {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0 4px;
+  font-size: var(--small);
+  line-height: 20px;
+  color: var(--at-ink-quiet);
+  border-radius: 6px;
+}
+.out-more::after {
+  content: '\eab4';
+  font-family: codicon;
+  font-size: 12px;
+}
+.out-more:hover {
+  color: var(--vscode-foreground);
+  background: var(--pill);
+}
+/* A failed call's output is not set on a fill, as in Claude Code. */
+.tool.state-error .tool-out pre {
+  background: transparent;
+}
+/* A Codex command whose turn was stopped before it printed anything says No output in its box, and under it that its
+   end is not known (codex-timeline.js paintTool), as Codex's own command card does. */
+.tool-out.no-output pre {
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+}
+.tool-end {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-top: 0.5px solid var(--box-edge);
+  font-size: var(--small);
+  color: var(--muted);
+}
+.tool.state-running .tool-state {
+  color: var(--vscode-foreground);
+}
+.tool.state-aborted .tool-name, .tool.state-aborted .tool-summary {
+  opacity: 0.7;
+}
+/* The call of a waiting question: a grey dot, its time and "Question", as Claude Code leaves it in the log. */
+.tool.asking::before {
+  background: var(--muted);
+  animation: none;
+}
+.tool.asking .tool-summary, .tool.asking .tool-state, .tool.asking .chev, .tool.asking > .tool-body {
+  display: none;
+}
+.tool.asking > .tool-head {
+  cursor: default;
+}
+/* The subagent's status line goes under the call's box, unframed, as Claude Code puts it under its Agent row. */
+.tool.has-prompt > .tool-body {
+  display: block;
+}
+.tool.has-prompt:not(.open) > .tool-body > .tool-in {
+  cursor: pointer;
+}
+.tool.has-prompt:not(.open) > .tool-body > .tool-in pre {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tool.has-prompt > .child {
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+/* ---------- requests: the open one sits right above the message box ---------- */
+
+/* A request's card takes the focus from the keyboard (claude-card-states.js), not from a click (chat.js keepFocusOnPress),
+   and draws no ring for it. */
+.permission:focus {
+  outline: none;
+}
+/* Centred on the panel like the message box: the log's right padding is 35px, wider than its left. The sticky position
+   counts the log's bottom padding, which is the bottom bar's height, so with the log scrolled away from its end the
+   request still sits just above the bar's fading strip, as it does at the end. */
+.permission:not(.settled), .question:not(.settled) {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  box-sizing: border-box;
+  align-self: center;
+  width: 100%;
+  max-width: var(--dock);
+  margin: auto calc(var(--page-side) - 35px - var(--sb, 0px)) 0 0;
+  padding: 8px;
+  border: 1px solid var(--vscode-focusBorder);
+  border-radius: 8px;
+  background: var(--vscode-input-background);
+}
+/* The frame mixes the focus colour with the box's background, so it is paler than the focus colour, as in Claude Code. */
+.permission:not(.settled), .question:not(.settled) {
+  border-color: color-mix(in srgb, var(--vscode-focusBorder) 55%, var(--vscode-input-background));
+}
+.permission:not(.settled) > .meta, .question:not(.settled) > .meta {
+  display: block;
+  float: none;
+}
+.perm-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: baseline;
+  font-weight: 700;
+}
+.perm-title .tool-name {
+  font-weight: 700;
+}
+/* The file Claude Code's request names, in the editor's font at the title's size (chat.js, the permission's heading). */
+.perm-title .perm-file {
+  font-family: var(--mono);
+  font-size: inherit;
+}
+.perm-title .perm-summary {
+  font-weight: 400;
+}
+/* "Allow MCP tool <tool> from <server>?", as Claude Code's panel asks about an MCP tool: one bold run in the title's
+   colour, the tool and the server in the editor's font. */
+.perm-title .perm-mono {
+  font-family: var(--mono);
+  font-size: inherit;
+}
+.settled .perm-title {
+  font-weight: 400;
+}
+.settled .perm-title .perm-summary, .settled .perm-label {
+  color: var(--muted);
+}
+.perm-label {
+  font-weight: 700;
+}
+.perm-title .perm-summary:empty {
+  display: none;
+}
+/* The arrow at the right end of an open request's title, as on Claude Code's request: down while it is open, up once
+   it is folded to that row. */
+.perm-fold {
+  align-self: center;
+  margin-left: auto;
+  padding: 2px;
+  font-weight: 400;
+  line-height: 1;
+  color: var(--muted);
+}
+.perm-fold::before {
+  content: '\eab4';
+  font-family: codicon;
+  font-size: 16px;
+  display: block;
+}
+.permission.folded .perm-fold::before {
+  content: '\eab7';
+}
+.perm-fold:hover {
+  color: var(--vscode-foreground);
+  background: var(--pill-hover);
+}
+.permission.folded:not(.settled) > :not(.perm-title) {
+  display: none;
+}
+.perm-what {
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+.perm-what.mono {
+  font-family: var(--mono);
+  white-space: pre-wrap;
+}
+.perm-desc {
+  margin-top: 2px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+/* What a Claude Code request is about besides a command or a file (an address, a query, a host), each in a box with its
+   name over it in the new look, and the sites a search keeps to under them, as on the Claude Code panel's request. */
+.perm-boxes {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.perm-box-text {
+  padding: 7px 10px;
+  font-family: var(--mono);
+  border-radius: 6px;
+  background: var(--at-well, var(--vscode-textCodeBlock-background));
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.perm-limits {
+  font-size: var(--small);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+/* Words for a screen reader alone (sayToReader). */
+.live-say {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* The warning beside the question of a command to run outside the sandbox. */
+.perm-label.warns::before {
+  content: '\ea6c';
+  font-family: codicon;
+  font-weight: 400;
+  margin-right: 5px;
+  vertical-align: -2px;
+  color: var(--vscode-editorWarning-foreground);
+}
+/* Why the agent asks, under the command's description, when it says more than that the command needs approval. */
+.perm-reason {
+  margin-top: 4px;
+  font-size: var(--small);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.perm-detail {
+  margin-top: 4px;
+  padding: 0;
+  max-height: 160px;
+}
+.perm-path {
+  margin-top: 4px;
+  font-family: var(--mono);
+  font-size: 0.9em;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+/* The change in an open edit request: the call's diff, kept short so the answers stay in sight. */
+.perm-diff {
+  margin-top: 8px;
+  border: 0.5px solid var(--box-edge);
+  border-radius: 8px;
+  background: var(--vscode-editor-background);
+  overflow: hidden;
+}
+.perm-diff .diff-rows {
+  max-height: 180px;
+}
+.perm-dir {
+  margin-left: 8px;
+  color: var(--faint);
+}
+.perm-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+/* An open permission request's title is a size larger and its answers stand 8px apart, as in Claude Code. */
+.permission:not(.settled) .perm-title {
+  font-size: 1.15em;
+}
+.permission:not(.settled) .perm-actions {
+  gap: 8px;
+}
+.perm-actions button, .q-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 3px 8px;
+  text-align: left;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--vscode-input-background);
+}
+.perm-actions button:hover {
+  border-color: var(--vscode-focusBorder);
+}
+.perm-actions button.primary {
+  background: var(--at-main-button-fill);
+  color: var(--at-main-button-text);
+  border-color: var(--at-main-button-fill);
+  font-weight: 700;
+}
+.perm-actions button[data-key]::before {
+  content: attr(data-key);
+  min-width: 1em;
+  opacity: 0.7;
+  font-weight: 400;
+}
+/* The words to deny with, a text box under Deny as on Claude Code's request. */
+.perm-deny {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 4px 8px;
+  font: inherit;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--rule));
+  border-radius: 6px;
+}
+.perm-deny::placeholder {
+  color: var(--vscode-input-placeholderForeground);
+}
+.perm-deny:focus {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: -1px;
+}
+/* Not one of the numbered answers: no frame until hovered, so only the highlighted answer looks picked. */
+.perm-actions button.diff {
+  justify-content: flex-start;
+  border-color: transparent;
+  color: var(--vscode-textLink-foreground);
+}
+.prompt-hint {
+  margin-top: 6px;
+  font-size: var(--small);
+  color: var(--muted);
+}
+.settled .prompt-hint, .settled .perm-actions .diff ~ *, .permission.settled .perm-actions button[data-decision] {
+  display: none;
+}
+/* An answered request is one row: what was asked, the answer, and View diff. The answer's dot sits in the gap before
+   it, and a strip as wide as the gap just left of the row's text (--perm-in, the row's own left padding, right of its
+   dot and line) is cut away, so a line that starts with the answer shows no dot, and no line ends with one. */
+.permission.settled {
+  --perm-gap: 12px;
+  --perm-in: 30px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--perm-gap);
+  clip-path: polygon(-50px -50px, calc(var(--perm-in) - var(--perm-gap)) -50px, calc(var(--perm-in) - var(--perm-gap)) calc(100% + 50px),
+    var(--perm-in) calc(100% + 50px), var(--perm-in) -50px, calc(100% + 50px) -50px, calc(100% + 50px) calc(100% + 50px), -50px calc(100% + 50px));
+}
+/* The rows start 20px in on every agent's page, and the strip moves with them: else it cuts off the first letter of
+   "Permission". */
+body .permission.settled {
+  --perm-in: 20px;
+}
+.permission.settled > .meta {
+  float: none;
+  flex-basis: 100%;
+  line-height: 16px;
+}
+.permission.settled .perm-result {
+  position: relative;
+  order: 3;
+  margin: 0;
+}
+.permission.settled .perm-result::before {
+  content: '·';
+  position: absolute;
+  right: 100%;
+  width: var(--perm-gap);
+  text-align: center;
+}
+.permission.settled .perm-actions {
+  order: 4;
+  flex-direction: row;
+  margin: 0;
+}
+.permission.settled .perm-actions:not(:has(> :not([hidden]))) {
+  display: none;
+}
+.permission.settled .perm-actions button.diff {
+  width: auto;
+  padding: 0 8px;
+  font-size: var(--small);
+  line-height: 18px;
+}
+.perm-result:empty {
+  display: none;
+}
+.perm-result {
+  margin-top: 2px;
+  font-size: 0.9em;
+  color: var(--muted);
+}
+.perm-result.decision-deny, .perm-result.decision-dismissed {
+  color: var(--vscode-errorForeground);
+}
+
+/* Claude Code's question card (chat.js ccAskCard): right above the message box while it waits, framed, headed by the
+   question with a fold and a cancel button, its answers numbered, and Submit answer across the card. */
+.question.cc-ask.docked {
+  margin: 0 0 6px;
+  padding: 8px 12px 6px;
+  max-height: 55vh;
+  overflow: auto;
+  border: 1px solid var(--box-edge, var(--rule));
+  border-radius: 8px;
+  background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+}
+.question.cc-ask.docked > .meta, .question.cc-ask.docked > .perm-title:not(:has(.from-sub:not(:empty))) {
+  display: none;
+}
+.q-card-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 700;
+}
+.question.cc-ask:not(.docked) .q-card-head {
+  display: none;
+}
+.q-card-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.q-card-fold, .q-card-close {
+  padding: 2px;
+  line-height: 1;
+  color: var(--muted);
+  background: none;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.q-card-fold:hover, .q-card-close:hover {
+  color: var(--vscode-foreground);
+  background: var(--pill-hover);
+}
+.question.cc-ask.q-folded > :not(.q-card-head) {
+  display: none;
+}
+.question.cc-ask.docked.q-one .q-field legend {
+  display: none;
+}
+/* Several questions, one at a time under a row of their headers (chat.js pageQuestions); answered, all of them. */
+.question.cc-ask:not(.q-paged) .q-tabs {
+  display: none;
+}
+.question.cc-ask .q-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.question.cc-ask .q-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: var(--at-ink-quiet);
+  font: inherit;
+  font-size: var(--small);
+  cursor: pointer;
+}
+.question.cc-ask .q-tab.active {
+  border-color: var(--vscode-focusBorder);
+  color: var(--vscode-foreground);
+}
+.question.cc-ask .q-tab.answered::before {
+  content: '\eab2';
+  font-family: codicon;
+  font-size: 12px;
+}
+.question.cc-ask .q-count {
+  margin-right: auto;
+  align-self: center;
+  color: var(--at-ink-quiet);
+  font-size: var(--small);
+}
+.question.cc-ask .q-count:empty {
+  display: none;
+}
+.question.cc-ask .q-option {
+  grid-template-columns: 1.4em auto minmax(0, 1fr);
+}
+.question.cc-ask .q-option > span {
+  grid-column: 3;
+}
+.question.cc-ask .q-option > .q-num {
+  grid-column: 1;
+  grid-row: span 2;
+  align-self: center;
+  text-align: right;
+  color: var(--muted);
+}
+.question.cc-ask .q-other-row .q-other {
+  grid-column: 3;
+  margin-top: 0;
+}
+.question.cc-ask .perm-actions button.q-submit {
+  width: 100%;
+  justify-content: center;
+}
+.question.cc-ask .prompt-hint {
+  margin-top: 4px;
+}
+/* The Claude Code panel's new look (chat.js ccAskCard, cc-tabs): no title row; the questions' headers head the card
+   beside its fold and cancel buttons, the one shown underlined, each not yet answered after a small ring; one
+   question's header alone in bold and grey. The question is read in bold over its answers, which have no frames: the
+   one under the pointer is filled, the one picked only until the card goes on. Other is a choice named Other, its box
+   shown once it is picked. */
+.question.cc-ask.cc-tabs .q-card-title {
+  display: none;
+}
+/* The head row is the container the headers' spacing is measured against: 2px between them and 3% of the row's width
+   less 3px more after the first, from .3 to .9 of their text, as the panel's new look spaces its headers. */
+.question.cc-ask.cc-tabs .q-card-head {
+  container-type: inline-size;
+  gap: 6px;
+  margin: -4px 0 10px;
+  font-weight: 400;
+}
+.question.cc-ask.cc-tabs .q-card-head .q-tabs {
+  display: flex;
+  flex: 1;
+  flex-wrap: nowrap;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+}
+.question.cc-ask.cc-tabs .q-card-head .q-tab + .q-tab {
+  margin-left: clamp(.3em, 3cqw - 3px, .9em);
+}
+/* A header is at 12/13 of the chat's text in a medium weight, 28px high with its line; the one shown is in the strong
+   ink, under the line of the theme's active panel title, one answered quiet, and one under the pointer strong over a
+   faint line. */
+.question.cc-ask.cc-tabs .q-tab {
+  min-width: 0;
+  padding: 7px 2px 5px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--vscode-foreground);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  line-height: 1.2;
+  font-weight: 500;
+}
+.question.cc-ask.cc-tabs .q-tab.active {
+  border-bottom-color: var(--vscode-panelTitle-activeBorder, var(--at-ink-strong));
+}
+.question.cc-ask.cc-tabs .q-tab.answered {
+  color: var(--at-ink-quiet, var(--muted));
+}
+.question.cc-ask.cc-tabs .q-tab.active,
+.question.cc-ask.cc-tabs .q-tab:not(.q-tab-one):hover {
+  color: var(--at-ink-strong);
+}
+.question.cc-ask.cc-tabs .q-tab:not(.active):not(.q-tab-one):hover {
+  border-bottom-color: color-mix(in srgb, var(--at-ink-quiet) 75%, transparent);
+}
+.question.cc-ask.cc-tabs .q-tab:not(.answered)::before {
+  content: '';
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 0.55em;
+  height: 0.55em;
+  margin: 0 0.2em;
+  border: 1px solid var(--at-ink-quiet, var(--muted));
+  border-radius: 50%;
+}
+/* Its name is cut with an ellipsis; .3em more above and below it, given back by its margins, keeps the low strokes of
+   its letters from being cut on that short line. */
+.question.cc-ask.cc-tabs .q-tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 16em;
+  margin-block: -.3em;
+  padding-block: .3em;
+}
+.question.cc-ask.cc-tabs .q-tab.q-tab-one {
+  color: var(--at-ink-quiet, var(--muted));
+  font-weight: 600;
+  cursor: default;
+}
+.question.cc-ask.cc-tabs .q-tab.q-tab-one::before {
+  content: none;
+}
+/* Folded, the card opens from its one header (chat.js oneQuestionTab). */
+.question.cc-ask.cc-tabs.q-folded .q-tab.q-tab-one {
+  cursor: pointer;
+}
+.question.cc-ask.cc-tabs:not(.settled) .q-field legend {
+  padding: 0;
+  margin-bottom: 8px;
+  border-bottom: none;
+  font-size: calc(var(--vscode-chat-font-size, 13px) + 1px);
+  line-height: 1.4;
+  font-weight: 600;
+  color: var(--at-ink-strong, var(--vscode-foreground));
+}
+.question.cc-ask.cc-tabs.docked.q-one .q-field legend {
+  display: block;
+}
+/* An answer is a row with no frame, its words at the chat's size on lines 1.5 high: its number centred in the first 16px,
+   its round button (--q-mark, 16px at the usual size, 1.1 of the text above it) and its name each 6px on, the number
+   and the button on its name's line; the name in a medium weight in the read ink (the strong ink once picked), the
+   description under it at .93 of it in the quiet ink, a step brighter on the row under the pointer or picked. */
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option {
+  --q-mark: max(16px, round(calc(var(--vscode-chat-font-size, 13px) * 1.1), 2px));
+  grid-template-columns: max(16px, .7em) var(--q-mark) minmax(0, 1fr);
+  column-gap: 6px;
+  margin: 0;
+  padding: 6px 8px;
+  border-width: 0;
+  border-color: transparent;
+  border-radius: 6px;
+  font-size: var(--vscode-chat-font-size, 13px);
+  line-height: 1.5;
+}
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option > .q-num {
+  grid-row: 1;
+  align-self: start;
+  text-align: center;
+  color: var(--at-ink-quiet, var(--muted));
+}
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option > input:not(.q-other) {
+  grid-row: 1;
+  align-self: start;
+  box-sizing: border-box;
+  width: var(--q-mark);
+  height: var(--q-mark);
+  margin: calc(var(--vscode-chat-font-size, 13px) * .75 - var(--q-mark) / 2) 0 0;
+  border-color: var(--at-ink-quiet, var(--muted));
+}
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option > input[type="radio"]:checked {
+  border-color: var(--vscode-button-border, var(--at-main-button-fill));
+  background: radial-gradient(circle closest-side, var(--at-main-button-text) 0 40%, var(--at-main-button-fill) calc(40% + 0.5px));
+}
+/* Before a + or ~, a part with nothing but a tag and pseudo-classes (`input:checked + span`) puts the rule among
+   those Chromium checks against every element under the log each time a row goes in, which styles a long
+   conversation's log anew for every slice of rows drawn; the part gets an attribute or a class (here
+   :where([type]), which adds no weight), or the rule does without the combinator. */
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option > input:where([type]):not(.q-other) + span {
+  color: var(--at-ink-read, var(--vscode-foreground));
+  font-weight: 500;
+}
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option > input:where([type]):checked + span {
+  color: var(--at-ink-strong, var(--vscode-foreground));
+}
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option .q-hint {
+  font-size: .93em;
+  line-height: 1.4;
+  color: var(--at-ink-quiet, var(--muted));
+}
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:hover .q-hint,
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:has(input:checked) .q-hint {
+  color: color-mix(in oklab, var(--at-ink-quiet, var(--muted)), var(--at-fg, var(--vscode-foreground)));
+}
+/* The picked answer has no fill of its own: only the one under the pointer is filled, and the one just picked for the
+   300 ms before the card goes on to the next question (pageQuestions marks it q-confirming). */
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option:hover,
+.question.cc-ask.cc-tabs:not(.settled) .q-field .q-option.q-confirming {
+  background: var(--at-fill-hover, var(--pill-hover));
+}
+/* Nor is the first answer framed before one is picked: that frame marks what Enter would pick, and Enter picks nothing
+   on this card. */
+.question.cc-ask.cc-tabs:not(.settled) .q-field:not(:has(input:checked)) .q-option:first-of-type {
+  border-color: transparent;
+}
+.question.cc-ask.cc-tabs .q-other-row .q-other-name {
+  grid-column: 3;
+}
+.question.cc-ask.cc-tabs:not(.settled) .q-other-row:not(:has(input:checked)) .q-other {
+  display: none;
+}
+.question.cc-ask.cc-tabs .q-other-row .q-other {
+  margin-top: 4px;
+}
+/* Answered, the row has two columns: Other's name sits where the other answers' words do, and the words written for it
+   under the name as plain text, as the panel's new look shows a typed answer. */
+body .question.cc-ask.cc-tabs.settled .q-other-row .q-other-name,
+body .question.cc-ask.cc-tabs.settled .q-other-row .q-other {
+  grid-column: 2;
+}
+body .question.cc-ask.cc-tabs.settled .q-other-row .q-other {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--at-ink-strong, var(--vscode-foreground));
+  font-weight: 400;
+}
+/* Over the message box the card is exactly as wide as the box: the width a request takes over the log's right padding
+   (--ask-w) has no padding to take there, and would run the card past the page's edge. */
+body .question.cc-ask.cc-tabs.docked {
+  width: 100%;
+}
+/* The card keeps 8px at its sides, 12px once the page is 400px wide, and 10px above and below while it is not folded,
+   as the panel's new look sizes its cards. */
+.question.cc-ask.cc-tabs.docked {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+.question.cc-ask.cc-tabs.docked:not(.q-folded) {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+@media (min-width: 400px) {
+  .question.cc-ask.cc-tabs.docked {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
+/* The main button is 28px high, its words in a medium weight: 5px above and below a line 5px taller than its words,
+   with no border, as the panel's new look draws it; its 1px edge is a ring inside it (claude-look.css). */
+.question.cc-ask.cc-tabs .perm-actions button.q-submit {
+  padding-top: 5px;
+  padding-bottom: 5px;
+  border-width: 0;
+  border-radius: 6px;
+  line-height: calc(1em + 5px);
+  font-weight: 500;
+}
+/* While it cannot be pressed: a faint fill with no edge and quiet words, as the panel's new look draws it; in a high
+   contrast theme no fill and a dashed edge. */
+.question.cc-ask.cc-tabs .perm-actions button.q-submit:disabled {
+  background: color-mix(in srgb, var(--at-fill-control) 55%, transparent);
+  border-color: transparent;
+  outline: none;
+  color: color-mix(in srgb, var(--at-ink-quiet) 80%, transparent);
+  opacity: 1;
+  cursor: default;
+}
+body.vscode-high-contrast .question.cc-ask.cc-tabs .perm-actions button.q-submit:disabled {
+  background: none;
+  outline: 1px dashed var(--at-box-border);
+  outline-offset: -1px;
+  color: var(--at-ink-quiet);
+}
+/* How many are answered, at the right end of Next question, in the button's own colour. */
+.question.cc-ask.cc-tabs .perm-actions button.q-submit .q-count {
+  margin: 0 0 0 auto;
+  color: inherit;
+  opacity: 0.85;
+  font-weight: 400;
+}
+
+/* Questions: one row for each choice, as in the permission box. */
+.q-form {
+  margin: 6px 0 0;
+}
+.q-field {
+  margin: 0 0 8px;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+.q-field legend {
+  padding: 0 0 4px;
+}
+.question:not(.settled) .q-field legend {
+  padding: 0 2px 3px;
+  margin-bottom: 6px;
+  border-bottom: 2px solid var(--vscode-focusBorder);
+  font-size: 0.92em;
+}
+.q-desc, .q-hint {
+  font-size: 0.9em;
+  color: var(--muted);
+}
+.q-desc {
+  margin-bottom: 4px;
+}
+/* A choice is a row of its own; the picked one is framed, or the first one until a choice is picked. */
+.q-option {
+  margin: 0 0 1px;
+  padding: 2px 8px;
+  cursor: pointer;
+  flex-wrap: wrap;
+  border-color: transparent;
+  background: transparent;
+}
+.q-option:hover, .q-option:has(input:checked),
+.question:not(.settled) .q-field:not(:has(input:checked)) .q-option:first-of-type {
+  border-color: var(--vscode-focusBorder);
+}
+/* The round button sits beside both the label and its description, centred on the two. */
+.q-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 8px;
+  row-gap: 0;
+}
+/* The own-answer box of Claude Code's Other row (.q-other) is a text box, not one of these. */
+.q-option input:not(.q-other) {
+  grid-row: span 2;
+  align-self: center;
+}
+.q-option > span {
+  grid-column: 2;
+}
+.q-option .q-hint {
+  margin: 0;
+  line-height: 1.3;
+}
+.q-option .q-hint::before {
+  content: none;
+}
+/* Claude Code's size: 16px inside a 1.5px border. */
+.q-option input:not(.q-other) {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  box-sizing: content-box;
+  width: 16px;
+  height: 16px;
+  margin: 0 4px 0 0;
+  border: 1.5px solid var(--muted);
+  border-radius: 50%;
+  background: transparent;
+}
+.q-option input[type="checkbox"] {
+  border-radius: 4px;
+}
+.q-option input:checked {
+  border-color: var(--at-page-mark, var(--vscode-focusBorder));
+  background: radial-gradient(circle, var(--at-page-mark, var(--vscode-focusBorder)) 0 4px, transparent 4.5px);
+}
+.q-option input[type="checkbox"]:checked {
+  background: var(--at-page-mark, var(--vscode-focusBorder));
+  box-shadow: inset 0 0 0 3px var(--vscode-editorWidget-background, var(--vscode-input-background));
+}
+.q-other, .q-text {
+  margin-top: 2px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 5px 8px;
+  font: inherit;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+.q-errors:empty {
+  display: none;
+}
+.q-errors {
+  font-size: 0.9em;
+  color: var(--vscode-errorForeground);
+}
+/* Submit is a button beside Cancel, so that it does not read as a second text box under the own-answer box: the
+   theme's secondary button, faded, until something is answered, then its primary button. */
+.question .perm-actions {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.question .perm-actions button.q-submit {
+  width: auto;
+  padding: 3px 14px;
+  font-weight: 400;
+}
+.question .perm-actions button.q-submit:hover {
+  background: var(--at-main-button-hover);
+}
+.question .perm-actions button.q-submit.idle {
+  background: var(--vscode-button-secondaryBackground, var(--pill));
+  color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+  border-color: var(--vscode-button-border, transparent);
+  opacity: 0.6;
+}
+/* The question is read under its tab, as Claude Code shows it; the title row carries only a subagent's tag until it is
+   answered. */
+.question:not(.settled) .perm-title .perm-label, .question:not(.settled) .perm-title .perm-summary, .question.settled .q-ask {
+  display: none;
+}
+.q-ask {
+  margin: 2px 0 8px;
+}
+/* On a question the agent answers by itself when nobody does: that it will, and how soon. */
+.q-self {
+  margin: 0 0 8px;
+  font-size: var(--small);
+  color: var(--muted);
+}
+.q-self:empty {
+  display: none;
+}
+/* Send, on a card for questions an agent left in its reply, is drawn as an ordinary question's Submit. */
+.question .perm-actions button.q-send {
+  width: auto;
+  padding: 3px 14px;
+  font-weight: 400;
+}
+.question .perm-actions button.q-send:hover {
+  background: var(--at-main-button-hover);
+}
+.question .perm-actions button.q-send.idle {
+  background: var(--vscode-button-secondaryBackground, var(--pill));
+  color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+  border-color: var(--vscode-button-border, transparent);
+  opacity: 0.6;
+}
+/* An open question's text size and the space between its choices match Claude Code's question box. */
+.question:not(.settled) .q-ask {
+  font-size: 1.05em;
+}
+.question:not(.settled) .q-option {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+.question .perm-actions button.q-cancel {
+  width: auto;
+  align-self: center;
+  padding: 0 8px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--small);
+}
+.question .perm-actions button.q-cancel:hover {
+  color: var(--vscode-foreground);
+}
+/* An answered question reads like a tool row: its time on a line of its own, then "Question" in bold and the questions
+   in grey. */
+.question.settled > .meta {
+  float: none;
+  display: block;
+  line-height: 16px;
+}
+.question.settled .perm-title .perm-label {
+  color: var(--vscode-foreground);
+}
+.question.settled .q-form {
+  padding: 6px 8px 2px;
+  border: 0.5px solid var(--box-edge);
+  border-radius: 8px;
+  background: var(--vscode-editor-background);
+}
+.question.settled .q-option {
+  border-color: transparent;
+  background: transparent;
+}
+.question.settled .q-other:placeholder-shown, .question.settled .q-text:placeholder-shown {
+  display: none;
+}
+.question.settled .q-option input:where([type]):checked + span {
+  font-weight: 600;
+}
+.question.settled .q-option input:not(:checked), .question.settled .q-option input:where([type]):not(:where([type]):checked) + span,
+.question.settled .q-option input:where([type]):not(:where([type]):checked) ~ .q-hint, .question.settled .q-other, .question.settled .q-text {
+  opacity: 0.55;
+}
+
+/* An answered question shows only the choices picked, like Claude Code's panel; Show all options brings back the
+   others. */
+.question.settled:not(.q-all) .q-option:has(input:not(:checked):not([data-bool]):not(.q-other)) {
+  display: none;
+}
+/* Claude Code's Other row, when it is the answer, shows the words given as a picked choice shows its name. */
+.question.settled .q-other-row:has(input:checked) .q-other {
+  opacity: 1;
+  font-weight: 600;
+}
+.q-show-all {
+  margin: 4px 0 0 8px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--small);
+  cursor: pointer;
+}
+.q-show-all:hover {
+  color: var(--vscode-foreground);
+}
+.q-show-all::after {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin: 0 0 2px 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+.question.q-all .q-show-all::after {
+  margin-bottom: -1px;
+  transform: rotate(-135deg);
+}
+
+/* ---------- notices, compaction ---------- */
+
+.notice {
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.notice.level-info {
+  color: var(--muted);
+  font-style: italic;
+}
+/* The time in front of a notice that says what began a turn or what ended in the background (chat.js fillNotice). */
+.notice > .time, .notice > .elapsed {
+  margin-right: 8px;
+  font-style: normal;
+}
+.notice > .time:has(+ .elapsed) {
+  margin-right: 0;
+}
+/* A subagent's or a background command's end as the Claude Code panel draws it (chat.js noticeInto): upright, what it
+   was in the quiet colour, its name in the text's, and how it ended at the right. */
+.notice.level-info:has(> .task-line) {
+  display: flow-root;
+  font-style: normal;
+}
+.notice .task-kind {
+  margin-right: 4px;
+  font-weight: 500;
+}
+.notice .task-name {
+  color: var(--vscode-foreground);
+  overflow-wrap: anywhere;
+}
+.notice .task-end {
+  float: right;
+  margin-left: 3px;
+  font-size: var(--small);
+  white-space: nowrap;
+}
+.notice .task-end.failed {
+  color: var(--vscode-errorForeground);
+}
+/* What a command the program ran itself said, grey as in Claude Code's panel. */
+.notice.level-local {
+  color: var(--muted);
+  white-space: pre-wrap;
+}
+.notice.level-local.failed {
+  color: var(--vscode-errorForeground);
+}
+/* A warning the program gave (chat.js fillOther): a warning sign after its time, its first words standing out, as the
+   Claude Code panel's new look draws it. */
+.notice.level-local.line-warning > .codicon {
+  margin-right: 6px;
+  font-size: 13px;
+  vertical-align: -2px;
+  color: var(--vscode-editorWarning-foreground, #cca700);
+}
+.notice.level-local.line-warning .warning-head {
+  font-weight: 500;
+  color: var(--at-ink-strong, var(--vscode-foreground));
+}
+/* The line that says a conversation's messages could not be read (chat.js applyHistoryFailed), at the top of the log:
+   its Retry a link after the words. */
+.notice.load-line[hidden] {
+  display: none;
+}
+.notice.load-line .load-retry {
+  margin-left: 6px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--vscode-textLink-foreground);
+  font: inherit;
+  cursor: pointer;
+}
+.notice.load-line .load-retry:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.notice.load-line .load-retry:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+/* Its inline code (chat.js codeSpans), as a reply's. */
+.notice.level-local code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  color: var(--vscode-textPreformat-foreground);
+  background: var(--vscode-textPreformat-background, var(--vscode-textCodeBlock-background));
+  border-radius: 3px;
+  padding: 1px 4px;
+}
+/* So is the inline code of another notice (chat.js noticeInto), such as the one that says the program is too old. */
+.notice:not(.level-local) > code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  color: var(--vscode-textPreformat-foreground);
+  background: var(--vscode-textPreformat-background, var(--vscode-textCodeBlock-background));
+  border-radius: 3px;
+  padding: 1px 4px;
+}
+/* A message a hook blocked: a warning line, and under it the hook's event and script. */
+.notice.level-warning .blocked-head {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  white-space: pre-wrap;
+}
+.notice.level-warning .blocked-head .codicon {
+  color: var(--vscode-editorWarning-foreground);
+  flex-shrink: 0;
+  align-self: center;
+}
+.notice.level-warning .blocked-source {
+  margin-left: 22px;
+  color: var(--muted);
+  font-size: var(--small);
+  overflow-wrap: anywhere;
+}
+.notice.level-error {
+  padding: 4px 10px;
+  color: var(--vscode-errorForeground);
+  background: var(--vscode-inputValidation-errorBackground);
+  border-left: 3px solid var(--vscode-inputValidation-errorBorder);
+  border-radius: 6px;
+}
+.figures-row {
+  margin: -4px 0 8px 30px;
+}
+.figures-row .figures::before {
+  content: none;
+}
+
+.compaction {
+  margin: 14px 0;
+}
+.compaction-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.9em;
+}
+.compaction-line::before, .compaction-line::after {
+  content: '';
+  flex: 1 1 auto;
+  border-top: 1px solid var(--rule);
+}
+.compaction.status-running .compaction-label {
+  color: var(--at-page-mark, var(--vscode-progressBar-background));
+}
+.compaction.status-failed .compaction-label {
+  color: var(--vscode-errorForeground);
+}
+.compaction-summary {
+  margin-top: 4px;
+  font-size: 0.95em;
+}
+.compaction-summary summary {
+  cursor: pointer;
+  text-align: center;
+  color: var(--muted);
+}
+.compaction-summary .md {
+  margin-top: 4px;
+  padding: 6px 10px;
+  border-left: 2px solid var(--rule);
+}
+
+/* A plan Codex proposes: a card of its Markdown under the row's time, cut at about twenty lines until Expand plan. */
+.plan-box {
+  clear: left;
+  margin-top: 4px;
+  border: 0.5px solid var(--box-edge);
+  border-radius: 8px;
+  background: var(--vscode-editor-background);
+  overflow: hidden;
+}
+.plan-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 4px 4px 12px;
+}
+.plan-title {
+  font-weight: 600;
+}
+.plan-state {
+  flex: 1 1 auto;
+  font-size: var(--small);
+  color: var(--muted);
+}
+.plan-act {
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  color: var(--muted);
+  background: transparent;
+}
+.plan-act:hover {
+  color: var(--vscode-foreground);
+  background: var(--pill);
+}
+.plan-act.copied {
+  color: var(--ok);
+}
+.plan-md {
+  padding: 0 16px 12px;
+  max-height: 360px;
+  overflow: hidden;
+}
+.plan-card.plan-whole .plan-md {
+  max-height: none;
+}
+.plan-more {
+  display: block;
+  margin: 0 auto 8px;
+  padding: 0 8px;
+  line-height: 24px;
+  font-size: var(--small);
+  border-radius: 6px;
+}
+/* Comments on a plan whose request is open (chat.js paintPlanNotes), as Claude Code's plan card draws them: a Comment
+   button by the selected text, a box for the comment under the plan, and on the request the comments, each a quote and
+   the comment beside a line, with a button that removes it. */
+.plan-box, .ask-plan-box {
+  position: relative;
+}
+/* The plan shown in its request when it has no card of its own. */
+.ask-plan-box {
+  margin-top: 6px;
+  border: 0.5px solid var(--box-edge);
+  border-radius: 8px;
+  background: var(--vscode-editor-background);
+}
+.ask-plan-box .ask-plan {
+  padding: 4px 12px 8px;
+  max-height: 300px;
+  overflow: auto;
+}
+/* The new look's line for the plan of an open request whose call has no row of its own (chat.js paintAskLine):
+   "Claude's plan" in the quiet ink of a row's name, then the plan's title as a link to its tab. */
+.ask-plan-line {
+  display: flex;
+  gap: 0.35em;
+  align-items: baseline;
+  min-width: 0;
+  margin-top: 6px;
+}
+.ask-plan-line .ask-plan-name {
+  flex: none;
+  color: var(--at-ink-quiet);
+}
+.ask-plan-line > [role="link"] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plan-note-btn {
+  position: absolute;
+  z-index: 2;
+  padding: 1px 8px;
+  font-size: var(--small);
+  border-radius: 6px;
+  color: var(--at-main-button-text);
+  background: var(--at-main-button-fill);
+}
+.plan-note-form {
+  padding: 0 16px 12px;
+}
+.plan-note-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+.plan-note-row .plan-note-input {
+  flex: 1;
+}
+.plan-note-row button {
+  padding: 0 8px;
+  border-radius: 6px;
+}
+.plan-note-quote {
+  opacity: 0.7;
+  font-size: 0.9em;
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+.plan-notes {
+  margin-top: 8px;
+}
+.plan-notes-title {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.plan-note {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 6px;
+  padding-left: 8px;
+  border-left: 2px solid var(--muted);
+}
+.plan-note-body {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* A comment's number, in the list and after its words in the plan, where its words are lit (chat.js paintNoteMarks). */
+.plan-note-n {
+  flex: none;
+  margin-right: 6px;
+  color: var(--vscode-textLink-foreground);
+}
+/* After its words, a comment's number in a pill of the link colour, as the Claude Code panel's new look draws it
+   (media/plan-notes.js paintMarks): inline, so that it stays on the line of the last word; in a high contrast theme in
+   the main button's colours with its edge. */
+.plan-note-mark {
+  display: inline;
+  margin: 0 2px 0 4px;
+  padding: 0.1em 0.42em;
+  border-radius: 0.75em;
+  background: var(--vscode-textLink-foreground);
+  color: var(--vscode-editor-background);
+  font: 600 calc(var(--vscode-chat-font-size, 13px) * 0.85) / 1 var(--at-page-font);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  vertical-align: 0.08em;
+  white-space: nowrap;
+  cursor: default;
+  user-select: none;
+}
+body.vscode-high-contrast .plan-note-mark {
+  background: var(--at-main-button-fill);
+  box-shadow: inset 0 0 0 1px var(--vscode-contrastBorder);
+  color: var(--at-main-button-text);
+}
+::highlight(plan-notes) {
+  background-color: var(--vscode-editor-findMatchHighlightBackground, rgb(234 92 0 / 0.33));
+}
+.plan-note-remove {
+  flex-shrink: 0;
+  padding: 0 4px;
+  line-height: 1;
+  color: var(--muted);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+/* The comments on a plan request's card in the new look (media/plan-notes.js cardList), as the Claude Code panel
+   lists them: no title shown, each comment its number in a pill of the link colour before its words, the quote in the
+   quiet ink at .95em, what it says in the reading ink, and an X that removes it, filled under the pointer and with
+   the focus. */
+.plan-notes.numbered {
+  margin: 4px 0 8px;
+}
+.plan-notes.numbered .plan-note {
+  gap: 4px;
+  margin-bottom: 10px;
+  padding-left: 0;
+  border-left: none;
+}
+.plan-notes.numbered .plan-note:last-child {
+  margin-bottom: 0;
+}
+.plan-notes.numbered .plan-note-body {
+  position: relative;
+  padding-left: 2em;
+  color: var(--at-ink-read);
+  font-size: var(--vscode-chat-font-size, 13px);
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+.plan-notes.numbered .plan-note-n {
+  position: absolute;
+  left: 0;
+  box-sizing: border-box;
+  min-width: 1.5em;
+  margin: 0;
+  padding-inline: 0.3em;
+  border-radius: 0.75em;
+  background: var(--vscode-textLink-foreground);
+  color: var(--page-bg);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 0.85);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+}
+body.vscode-high-contrast .plan-notes.numbered .plan-note-n {
+  outline: 1px solid var(--vscode-contrastBorder);
+  outline-offset: -1px;
+  background: var(--at-main-button-fill);
+  color: var(--at-main-button-text);
+}
+.plan-notes.numbered .plan-note-quote {
+  color: var(--at-ink-quiet);
+  white-space: normal;
+  opacity: 1;
+  font-size: 0.95em;
+  font-style: normal;
+}
+.plan-notes.numbered .plan-note-remove {
+  display: flex;
+  margin-block: calc(0.69 * var(--vscode-chat-font-size, 13px) - 12px) -3px;
+  padding: 4px;
+  border-radius: 6px;
+  color: var(--at-ink-quiet);
+}
+.plan-notes.numbered .plan-note-remove:hover,
+.plan-notes.numbered .plan-note-remove:focus-visible {
+  background-color: var(--at-fill-hover);
+  color: var(--vscode-foreground);
+}
+.plan-notes.numbered .plan-note-remove:focus-visible {
+  outline-offset: -2px;
+}
+body.vscode-high-contrast .plan-notes.numbered .plan-note-remove:hover:not(:focus-visible) {
+  outline: 1px dashed var(--at-accent);
+  outline-offset: -1px;
+}
+/* A turn's changes (chat.js createChanges), as Codex's own page closes a turn: a card with an icon, what was edited and
+   the lines added and removed, a row per file, and View changes. */
+.changes-box {
+  clear: left;
+  margin-top: 4px;
+  border: 0.5px solid var(--box-edge);
+  border-radius: 8px;
+  background: var(--vscode-editor-background);
+  overflow: hidden;
+}
+.changes-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 12px;
+}
+.changes-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  background: var(--vscode-textCodeBlock-background);
+}
+.changes-icon .codicon {
+  font-size: 16px;
+}
+.changes-words {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.changes-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.changes-counts {
+  font-size: var(--small);
+}
+.changes-view {
+  flex: 0 0 auto;
+  padding: 0 8px;
+  line-height: 24px;
+  font-size: var(--small);
+  border-radius: 6px;
+}
+.changes-files {
+  border-top: 0.5px solid var(--box-edge);
+  padding: 4px 0;
+}
+.changes-file {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 0 12px;
+  line-height: 36px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--vscode-foreground);
+  text-align: left;
+  cursor: pointer;
+}
+.changes-file:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+.changes-name {
+  flex: 0 1 auto;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.changes-dir {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--vscode-descriptionForeground, var(--muted));
+}
+/* The folder runs into the name, with no room between them. */
+.changes-dir + .changes-name {
+  margin-left: -8px;
+}
+.changes-n {
+  margin-left: auto;
+  flex: 0 0 auto;
+  font-size: var(--small);
+}
+.changes-more {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  margin: 0 auto 8px;
+  padding: 0 8px;
+  line-height: 24px;
+  font-size: var(--small);
+  border-radius: 6px;
+}
+.changes-more:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+.changes-more[hidden], .changes-view[hidden], .changes-files[hidden] {
+  display: none;
+}
+.changes-diff {
+  border-top: 0.5px solid var(--box-edge);
+}
+/* A code review's start, drawn as a compaction's line is; its prompt folds under it. */
+.review-start .compaction-label {
+  max-width: 80%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.review-prompt .md {
+  white-space: pre-wrap;
+}
+
+/* ---------- subagents ---------- */
+
+.from-sub {
+  font-size: var(--small);
+  white-space: nowrap;
+  color: var(--muted);
+  font-weight: 400;
+}
+.from-sub::before {
+  content: '#';
+}
+body.hide-subagents .sub-hide {
+  display: none;
+}
+body.hide-subagents .sub-fold .child {
+  display: none;
+}
+/* A subagent's entry in the filter shows only that subagent's rows. */
+body.one-subagent .sub-out {
+  display: none;
+}
+/* The line over the log while that subagent has nothing of its own there (subagent-unread.js), placed and drawn
+   near the top, centred, small and quiet, and letting the pointer through. */
+.sub-unread {
+  position: fixed;
+  top: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 28;
+  max-width: 62%;
+  padding: 5px 10px;
+  border: 1px solid var(--vscode-widget-border, rgba(255, 255, 255, 0.14));
+  border-radius: 4px;
+  background: var(--vscode-editorWidget-background, rgba(40, 40, 40, 0.96));
+  color: var(--vscode-descriptionForeground);
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: center;
+  pointer-events: none;
+}
+.sub-unread[hidden] {
+  display: none;
+}
+.child {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border: 0.5px solid var(--box-edge);
+  border-radius: 8px;
+  background: var(--vscode-editor-background);
+  clear: both;
+}
+.child-head {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+.child-head::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+.child.state-running .child-head::before {
+  background: var(--ok);
+}
+.child.state-failed .child-head::before, .child.state-stopped .child-head::before {
+  background: var(--fail);
+}
+.child-label {
+  flex: none;
+  font-weight: 700;
+}
+.child-label::after {
+  content: ':';
+}
+.child-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: 0.92em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.child-state {
+  flex: none;
+  font-size: var(--small);
+  color: var(--faint);
+}
+.child-state::before {
+  content: '· ';
+}
+.child-state:empty::before {
+  content: none;
+}
+.child.state-running .child-state {
+  color: var(--ok);
+}
+/* A subagent that ended under the call that started it: a line with its start and end times, then a small, lighter
+   line with a dot, how it ended and Its steps, as Claude Code writes them under its Agent row. */
+.child.ended {
+  margin-top: 10px;
+}
+.child-time {
+  font-family: var(--mono);
+  font-size: var(--small);
+  line-height: 16px;
+  color: var(--faint);
+}
+.child-end {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  margin-top: 3px;
+  font-size: var(--small);
+  color: var(--faint);
+}
+.child-end::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+.child.state-failed .child-end::before, .child.state-stopped .child-end::before {
+  background: var(--fail);
+}
+.child-end-state:has(+ .child-steps:not([hidden]))::after {
+  content: ' ·';
+}
+.child-end .child-steps {
+  margin: 0;
+  padding: 0;
+}
+.child-end .child-steps > summary {
+  font-size: inherit;
+  color: inherit;
+}
+.child-end .child-steps > summary:hover {
+  color: var(--vscode-foreground);
+}
+/* Once the steps are open, their list ends with the last step, so that step's own line is hidden. */
+.child.ended:has(.child-steps[open]) .child-last {
+  display: none;
+}
+.child-last {
+  margin-top: 2px;
+  padding-left: 13px;
+  font-family: var(--mono);
+  font-size: var(--small);
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.child-steps {
+  margin-top: 2px;
+  padding-left: 13px;
+}
+.child-steps > summary {
+  cursor: pointer;
+  font-size: var(--small);
+  color: var(--muted);
+}
+.child-list {
+  margin-top: 4px;
+  padding-left: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.child-text, .child-reasoning {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.95em;
+}
+.child-reasoning, .child-more {
+  font-style: italic;
+  color: var(--muted);
+}
+.child-tool summary {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  min-width: 0;
+  cursor: pointer;
+}
+.child-tool pre {
+  margin: 2px 0 0;
+  padding: 4px 6px;
+  max-height: 200px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-family: var(--mono);
+  font-size: var(--small);
+  background: var(--vscode-textCodeBlock-background);
+  border-radius: 3px;
+}
+.tool.subagent > .child {
+  margin-top: 0;
+}
+
+/* ---------- user message extras: attachments, Rewind ---------- */
+
+.user-att:empty {
+  display: none;
+}
+.user-att {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+/* What went with a message, a card each (chat.js attachmentEl), as Codex's own page draws them: an icon or the picture
+   small, the name, then its type and lines in grey. */
+.att-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 4px 8px;
+  font-size: var(--small);
+  line-height: 18px;
+  border: 0.5px solid var(--box-edge);
+  border-radius: 6px;
+  background: var(--vscode-editor-background);
+}
+.att-card.opens, .att-card.zoomable {
+  cursor: pointer;
+}
+/* A picture sent as a web address: a card in the link colour, which opens it in the browser. */
+a.att-card.image-link {
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+}
+.att-card.opens:hover, .att-card.zoomable:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+.att-card .codicon {
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+.att-img {
+  display: block;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.att-img[hidden] {
+  display: none;
+}
+.att-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.att-type {
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+/* What went with your message is a row above its words, as in the Claude Code panel's new look, on every agent's page:
+   a chip each, a picture's thumbnail (or an image's icon as wide) and Image, a file's icon and name. */
+.msg.user .user-att {
+  display: block;
+  margin: 0;
+  padding-bottom: 2px;
+  line-height: 0;
+}
+.msg.user .att-card {
+  --chip-ink: 9%;
+  vertical-align: top;
+  box-sizing: border-box;
+  height: calc(var(--vscode-chat-font-size, 13px) + 11px);
+  max-width: min(100%, 14em);
+  margin: 0 4px 4px 0;
+  padding: 0 7px 0 5px;
+  gap: 3px;
+  font-size: var(--small);
+  line-height: 1.5;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--vscode-foreground) var(--chip-ink), var(--vscode-input-background, var(--page-bg)));
+}
+.msg.user .att-card.opens:hover,
+.msg.user .att-card.zoomable:hover {
+  --chip-ink: 17%;
+  background: color-mix(in srgb, var(--vscode-foreground) var(--chip-ink), var(--vscode-input-background, var(--page-bg)));
+}
+body.vscode-light .msg.user .att-card {
+  --chip-ink: 0%;
+  border-color: var(--at-box-border);
+}
+body.vscode-light .msg.user .att-card.opens:hover,
+body.vscode-light .msg.user .att-card.zoomable:hover {
+  --chip-ink: 3%;
+}
+body.vscode-high-contrast .msg.user .att-card {
+  border-color: var(--vscode-contrastBorder, var(--at-box-border));
+  background: var(--page-bg);
+}
+.msg.user .att-card .att-img,
+.msg.user .att-card .att-slot {
+  flex: 0 0 auto;
+  width: calc(2 * var(--vscode-chat-font-size, 13px) - 2px);
+  height: calc(100% - 4px);
+  margin-inline-start: -3px;
+  border-radius: 3px;
+}
+.msg.user .att-card .att-img {
+  object-fit: cover;
+  object-position: top;
+  outline: 1px solid var(--at-hairline-strong);
+  outline-offset: -1px;
+}
+.msg.user .att-card .att-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.msg.user .att-card .codicon {
+  color: color-mix(in oklab, var(--at-ink-quiet) 40%, var(--vscode-foreground));
+}
+.msg.user .att-card .att-name {
+  font-size: inherit;
+}
+/* The Show the text that was sent button of a sent selection (chat.js attachmentEl): the panel's eye at the card's end,
+   a small button in the card's icon colour that takes the text colour while pointed at or focused. */
+.att-card .att-sent {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: calc(100% - 4px);
+  min-width: 18px;
+  margin-inline: 1px -4px;
+  padding: 0 2px;
+  border-radius: 4px;
+  line-height: 1;
+}
+.att-card .att-sent:is(:hover, :focus-visible) {
+  background: var(--at-fill-hover, var(--vscode-toolbar-hoverBackground));
+}
+.att-card .att-sent:is(:hover, :focus-visible) .codicon {
+  color: var(--vscode-foreground);
+}
+.att-card .att-sent .codicon {
+  font-size: 14px;
+}
+/* A file your words name with an @ is a chip in them, in the link's colour, which opens the file, as the Claude Code
+   panel draws a mention in your message. */
+.msg.user .mention-chip {
+  padding: 1px 4px;
+  border-radius: 4px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  color: oklab(from var(--vscode-textLink-foreground, var(--vscode-focusBorder)) max(l, 0.8) a b);
+  background: color-mix(in srgb, var(--vscode-textLink-foreground, var(--vscode-focusBorder)) 13%, transparent);
+  cursor: pointer;
+}
+body.vscode-light .msg.user .mention-chip {
+  color: oklab(from var(--vscode-textLink-foreground, var(--vscode-focusBorder)) min(l, 0.44) a b);
+}
+.msg.user .mention-chip:hover {
+  background-image: linear-gradient(var(--at-fill-hover) 0 0);
+}
+.msg.user .mention-chip:focus-visible {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: 1px;
+}
+body.vscode-high-contrast .msg.user .mention-chip {
+  color: var(--vscode-textLink-foreground);
+  background: none;
+}
+body.vscode-high-contrast .msg.user .mention-chip:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+button.rewind {
+  position: absolute;
+  top: -10px;
+  right: 8px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  font-size: var(--small);
+  border: 0.5px solid var(--muted);
+  border-radius: 14px;
+  background: var(--vscode-editor-background);
+  visibility: hidden;
+}
+button.rewind .codicon {
+  font-size: 12px;
+}
+.msg.user:hover button.rewind, button.rewind:focus-visible {
+  visibility: visible;
+}
+

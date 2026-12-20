@@ -1,0 +1,2074 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The rules of chat.css for the page's looks: the parts of the page a setting turns off, the Claude Code panel's new
+   look on every agent's page, a Claude Code page's side question box with the bar beside selected reply text, and the
+   log as a group chat. A page loads the sheets cut from chat.css at its section heads right after it and in its order
+   (src/ui/page-files.js), so that each rule keeps its place. */
+
+/* ---------- parts of the page a setting turns off (chat.js puts their names in body[data-off]) ---------- */
+
+/* agentTower.chat.timestamps: the times, those of the rows that fold (thinking, a notice) among them, and each row's
+   delay after the message. */
+body[data-off~="timestamps"] .meta .time,
+body[data-off~="timestamps"] .notice > .time,
+body[data-off~="timestamps"] .sys-line .time,
+body[data-off~="timestamps"] .reasoning > summary > .time,
+body[data-off~="timestamps"] #pinned > .time,
+body[data-off~="timestamps"] .elapsed,
+body[data-off~="timestamps"] .day-line {
+  display: none;
+}
+/* A quiet reply, the figures of a turn that ended with one, and that turn's calls before it (chat.js). */
+.msg.reply.quiet,
+.figures-row.quiet,
+.tool.tl.quiet {
+  display: none;
+}
+/* The notices and thinking of a run of Agent Tower's notices answered quietly, while the run is folded to its line
+   (chat.js paintRun). */
+#log .run-folded {
+  display: none !important;
+}
+/* That line (chat.js paintRunHead): Agent Tower's mark at its left as on a notice, and "N updates" with a chevron in the
+   notice's grey bubble, a button that opens the run in place and folds it again. */
+#log .notice-run {
+  position: relative;
+  margin: 18px 0 14px;
+  padding: 0 0 0 30px;
+  min-height: 22px;
+  --peer-bg: rgba(128, 128, 128, .12);
+}
+body.vscode-light #log .notice-run {
+  --peer-bg: rgba(0, 0, 0, .05);
+}
+body.vscode-high-contrast #log .notice-run, body.vscode-high-contrast-light #log .notice-run {
+  --peer-bg: transparent;
+}
+#log .notice-run .tn-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  overflow: hidden;
+  user-select: none;
+}
+#log .notice-run .tn-mark svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+#log .notice-run-line {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 22px;
+  margin: 0;
+  padding: 2px 10px;
+  font: inherit;
+  color: var(--vscode-descriptionForeground);
+  text-align: left;
+  background: var(--peer-bg);
+  border: 1px solid transparent;
+  border-radius: 3px 10px 10px 10px;
+  cursor: pointer;
+}
+#log .notice-run-line:hover {
+  color: var(--vscode-foreground);
+}
+#log .notice-run-line:focus-visible {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: 1px;
+}
+body.vscode-high-contrast #log .notice-run-line, body.vscode-high-contrast-light #log .notice-run-line {
+  border-color: var(--vscode-contrastBorder, var(--vscode-descriptionForeground));
+}
+#log .notice-run-chev {
+  display: inline-flex;
+}
+#log .notice-run-chev .codicon {
+  font-size: 12px;
+}
+#log .notice-run.open {
+  margin-bottom: 4px;
+}
+
+/* agentTower.chat.turnFigures, and agentTower.chat.replyDuration for the duration at their front (chat.js figuresInto). */
+body[data-off~="turnFigures"] .figures,
+body[data-off~="turnFigures"] .figures-row,
+body[data-off~="turnFigures"] .call-figures,
+body[data-off~="replyDuration"] .figures .dur,
+body[data-off~="replyDuration"] .figures .dur-sep,
+body[data-off~="replyDuration"] .figures.only-dur {
+  display: none;
+}
+/* agentTower.chat.conversationNavigation, agentTower.chat.infoButton, agentTower.chat.chimeButton and
+   agentTower.chat.contextMeter: chat.js shows and hides these with `hidden`, which this outranks. */
+body[data-off~="contextShare"] .figures .fig.contextShare,
+body[data-off~="cost"] .figures .fig.cost,
+body[data-off~="modelName"] .figures .fig.modelName,
+body[data-off~="subAgentTags"] .from-sub,
+body[data-off~="focusViewButton"] #focusBtn,
+body[data-off~="viewFilter"] #subBtn,
+body[data-off~="conversationNavigation"] #rail,
+body[data-off~="conversationNavigation"] #outline,
+body[data-off~="infoButton"] #infoBtn,
+body[data-off~="chimeButton"] #sound,
+body[data-off~="contextMeter"] #ring {
+  display: none !important;
+}
+/* agentTower.chat.lowContextOutline. */
+body[data-off~="lowContextOutline"] .ring.low {
+  outline: none;
+}
+/* agentTower.chat.userMessageEdge: a plain outlined box, its left side as wide as the others. */
+body[data-off~="userMessageEdge"] .msg.user,
+body[data-off~="userMessageEdge"] #pinned {
+  --own-bar: color-mix(in srgb, var(--own) 28%, transparent);
+  --own-bg: var(--vscode-input-background, var(--page-bg));
+}
+/* A message a supervisor passed on for you keeps your message's box with purple in place of the blue
+   bar, in its pinned copy and in the queue too, whether or not this setting draws a bar on your own: the light purple
+   in a light theme and the other in any other, high contrast ones among them. */
+body .msg.user.supervisor,
+body #pinned.supervisor {
+  --own-bar: #c084fc;
+}
+body.vscode-light .msg.user.supervisor,
+body.vscode-light #pinned.supervisor {
+  --own-bar: #7c3aed;
+}
+/* A supervisor's message keeps its purple bar. */
+body[data-off~="userMessageEdge"] .msg.user:not(.supervisor) .user-box {
+  border-left-width: 1px;
+  padding-left: 10px;
+}
+/* Your messages are filled and unframed on every agent's page, with large corners, as in the Claude Code panel's new
+   look: the bar down the edge where agentTower.chat.userMessageEdge is on, the fill alone where it is off. */
+body .msg.user .user-box {
+  border-top-width: 0;
+  border-right-width: 0;
+  border-bottom-width: 0;
+}
+.msg.user .user-box {
+  border-radius: var(--at-radius);
+  padding: 6px 12px 6px 10px;
+}
+/* On any agent's page, the room the panel's new look leaves around your message's words and after its bar. */
+body .msg.user .user-box:where(*) {
+  padding: 7px 11px 7px 8px;
+}
+body[data-off~="userMessageEdge"] .msg.user,
+body[data-off~="userMessageEdge"] #pinned {
+  --own-bg: var(--at-fill);
+}
+body[data-off~="userMessageEdge"] .msg.user:not(.supervisor) .user-box {
+  border-left-width: 0;
+  padding-left: 12px;
+}
+/* A high contrast theme keeps the frame, in the colours its own rules give it. */
+body.vscode-high-contrast .msg.user .user-box {
+  border-width: 1px 1px 1px 3px;
+}
+body.vscode-high-contrast[data-off~="userMessageEdge"] .msg.user:not(.supervisor) .user-box {
+  border-left-width: 1px;
+}
+
+/* Copy command and Run in background on a call's row (chat.js): the copy button shows on pointing at the row. */
+.tool-head .tool-act {
+  flex: none;
+  margin-left: 4px;
+  padding: 0 6px;
+  font-size: var(--small);
+  line-height: 18px;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+}
+/* Open artifact ↗ at the end of an Artifact call's row, a link in the row's small type. */
+.tool-head .tool-artifact {
+  flex: none;
+  margin-left: 6px;
+  font-size: var(--small);
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+}
+.tool-head .tool-artifact[hidden] {
+  display: none;
+}
+.tool-head .tool-act[hidden] {
+  display: none;
+}
+.tool-head .tool-act:hover, .tool-head .tool-act:focus-visible {
+  color: var(--vscode-foreground);
+  border-color: var(--vscode-widget-border, transparent);
+}
+.tool-head .tool-copy {
+  visibility: hidden;
+}
+.tool:hover .tool-head .tool-copy, .tool-head .tool-copy:focus-visible {
+  visibility: visible;
+}
+.tool-head .tool-bg {
+  border-color: var(--vscode-widget-border, var(--muted));
+}
+/* Run in background is words in the link colour at the row's right end, as the Claude Code panel's new look writes it,
+   on every agent's page that offers it, and a running call's dot on a Claude Code page is Claude's orange with a faint
+   ring. */
+body .tool-head .tool-act.tool-bg {
+  order: 9;
+  padding: 0 4px;
+  font-size: 12px;
+  color: var(--vscode-textLink-foreground);
+  border: none;
+}
+body .tool-head .tool-act.tool-bg:hover {
+  text-decoration: underline;
+}
+
+/* agentTower.chat.contextUsageThreshold (chat.js applyHead). */
+#ring.below-threshold {
+  display: none;
+}
+
+/* ---------- the Claude Code panel's new look, on every agent's page ---------- */
+
+/* The conversation as wide as the panel, as the Claude Code panel lays it out with its transcript width at wide (1280px)
+   and this page's rail beside it: the message box grows up to 1280px, centred; your messages, the rows and the
+   replies start at the message box's left edge and run on to the log's right padding, which the rail and the scrollbar
+   keep, so a narrower page fills the panel. An open request is exactly as wide as the message box and over it: its left
+   edge is the log's, and its right margin gives back what it takes of the log's right padding, so it scrolls no wider
+   than the log. A Codex page is laid out the same: these widths are the three agents' pages', not Codex's own. */
+body {
+  --dock: 1280px;
+  --ask-w: min(var(--dock), calc(100% + 35px - var(--page-side) + var(--sb, 0px)));
+}
+body #log {
+  padding-left: max(var(--page-side), calc((100% - var(--dock)) / 2));
+}
+body .permission:not(.settled),
+body .question:not(.settled) {
+  align-self: flex-start;
+  width: var(--ask-w);
+  max-width: none;
+  margin-right: calc(100% - var(--ask-w));
+}
+body #pinned {
+  left: max(var(--page-side), calc((100% - var(--dock)) / 2));
+}
+/* The working line at the log's end (chat.js keepQueuedLast), after the rows and over the queue, as the Claude Code
+   panel's new look has its spinner row: at the column's left edge, a row's height. */
+body #log > #status {
+  min-height: 24px;
+  margin: 4px 0 0;
+}
+/* Its words while the turn works (chat.js paintWorking), as the new look writes them: three dots that swell in turn in
+   Claude's orange where the spinner was, the word in the text's colour, then how long the turn has worked in small grey
+   figures. */
+body #status.working {
+  gap: 0;
+  color: var(--vscode-foreground);
+  --st-dots: var(--palette-claude-code-icon);
+}
+body.vscode-light #status.working,
+body.vscode-high-contrast-light #status.working {
+  --st-dots: var(--palette-claude-code-deep);
+}
+body #status.working::before {
+  content: none;
+}
+#status .st-dots {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: center;
+  justify-items: center;
+  width: 13px;
+  height: 13px;
+  margin-right: 7px;
+  color: var(--st-dots);
+}
+#status .st-dots i {
+  width: 3.8px;
+  height: 3.8px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: st-dot 1.44s ease-in-out infinite;
+}
+/* Each dot a quarter of the cycle behind the one before it. */
+#status .st-dots i:nth-child(2) {
+  animation-delay: -1.08s;
+}
+#status .st-dots i:nth-child(3) {
+  animation-delay: -0.72s;
+}
+@keyframes st-dot {
+  50% { transform: scale(0.5); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #status .st-dots i {
+    animation: none;
+    transform: scale(0.65);
+  }
+  #status .st-dots i:nth-child(2) {
+    transform: scale(1.3);
+  }
+}
+#status .st-word {
+  font-weight: 500;
+}
+#status .st-time {
+  margin-left: 6px;
+  font-size: var(--small);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+body #status.working .tool-clock {
+  margin-left: 4px;
+  color: var(--muted);
+}
+body #pinned {
+  border-top-width: 0;
+  border-right-width: 0;
+  border-bottom-width: 0;
+  border-radius: var(--at-radius);
+}
+/* Nor do the rows scrolling under it show past its round corners, on every agent's page: under its shadow, a ring of
+   the page's background as wide as the corners leave room (a 12px corner leaves at most 5px), and a pixel more for a
+   zoomed window, whose edges land on screen pixels. */
+body #pinned {
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3)), 0 0 0 6px var(--page-bg);
+}
+/* Your pinned message's time at the start of its first line, the words wrapping under it; chat.js puts it in the
+   words' data-time. The time is a box of its own, as your message's time is in the log (.msg.user .meta), so that
+   where it and the first word do not fit on one line the first word moves whole to the next line. Without the box that
+   word would be cut after a letter or two. With no time there is no box: an empty one would leave the first line
+   empty above a word too long for it. */
+body #pinned:not(.peer) > .time {
+  display: none;
+}
+body:not([data-off~="timestamps"]) #pinned:not(.peer) .pinned-text::before {
+  content: attr(data-time);
+  display: inline-block;
+  margin-right: 6px;
+  font-family: var(--mono);
+  font-size: var(--at-stamp-size);
+  color: var(--own-text, var(--at-ink-strong));
+  opacity: var(--at-stamp-opacity);
+  /* On the words' line height its smaller font would make the first line taller than the others where the two fonts
+     sit differently on the baseline, as Consolas beside Segoe UI does. */
+  line-height: 1;
+}
+body:not([data-off~="timestamps"]) #pinned:not(.peer) .pinned-text[data-time=""]::before {
+  display: inline;
+}
+/* The date only where the day changes (chat.js markDays), between two straight thin lines; your messages and the
+   thinking rows have their times, the other rows none. */
+body .day-wave {
+  height: 1px;
+  mask: none;
+  background-color: var(--at-hairline);
+}
+body .tl:not(.msg.reply) > .meta {
+  display: none;
+}
+/* A thinking row's time, its delay and its model, then the words: "09:53:35 14s · sonnet-5-5  Thought for 12s". */
+body details.reasoning .elapsed:has(+ .call-figures) {
+  margin-right: 0;
+}
+body details.reasoning > summary > .call-figures {
+  margin-right: 8px;
+}
+/* Where the log is too narrow for it, the row wraps: after the time, after the
+   delay's "·" (which ends its line) and after the model, each part whole, the words with their arrow on the next line,
+   as the new look keeps them in one box. A break that shows nothing stands after each part; the row breaks nowhere
+   else. */
+details.reasoning:not(.aside) > summary {
+  white-space: nowrap;
+}
+details.reasoning:not(.aside) > summary > :is(.time, .elapsed, .call-figures)::after {
+  content: '\200b';
+  white-space: normal;
+}
+body:not([data-off~="timestamps"]) details.reasoning:not(.aside) > summary > .elapsed + .call-figures::before {
+  content: '\00a0\00b7\00a0\200b';
+  white-space: normal;
+}
+/* A thinking row leaves no space for a time it does not show, as when it was opened from history without its time or
+   the times are turned off: its model then starts at the row's left edge, in line with its words when the row wraps. */
+details.reasoning:not(.aside) > summary > .time:empty {
+  display: none;
+}
+details.reasoning:not(.aside) > summary > .time:empty + .call-figures::before,
+body[data-off~="timestamps"] details.reasoning:not(.aside) > summary > .call-figures::before {
+  content: none;
+}
+/* Figures written part by part there, as a Claude Code page writes the context share and the cost before the model
+   (chat.js thoughtModelInto), break after the "·" that follows each part too. */
+details.reasoning:not(.aside) > summary > .call-figures > .fig-sep::after {
+  content: '\200b';
+  white-space: normal;
+}
+/* Nor over a call, as the Claude Code panel's new look draws a call's row: its name first, no line of times over it.
+   The box stays, no higher than nothing, since a page draws the line down a turn's steps from it; the turn's figures
+   are under its last reply. Nor, under a subagent's Agent row, the line with its start and end times: the row's end
+   has how long it took, once. */
+body .tool.tl:not(.msg.reply) > .meta {
+  display: block;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+body .tool.tl .child.ended > .child-time {
+  display: none;
+}
+body .msg.user,
+body .msg.user[data-next="reply"],
+body .msg.user[data-next="row"] {
+  margin: 16px 0 8px;
+}
+/* The steps of a reply (calls, requests, questions) each a row with a dot at its left; a line joins the dots of the
+   steps that follow one another (chat.js markLines puts each one's place in data-steps), so a step alone has none.
+   As the new look's rail, the line leaves the 7px on either side of each dot's middle (--dot-mid, from the row's top):
+   it runs between the dots without going through them, and nothing of it shows inside a hollow ring. */
+body .tl {
+  padding: 5px 0 5px 20px;
+}
+body .tl::before {
+  left: 3px;
+  top: 11px;
+}
+/* The row that ends a turn you stopped (chat.js paintInterrupted), as the new look draws it: a hollow dot, then
+   Interrupted in the text's colour. */
+body .interrupted-row::before {
+  box-sizing: border-box;
+  background: none;
+  border: 1.5px solid var(--muted);
+}
+body .tl::after {
+  --dot-mid: 14.5px;
+  display: none;
+  left: 6px;
+}
+body .tl[data-steps="first"]::after {
+  display: block;
+  top: calc(var(--dot-mid) + 7px);
+  bottom: 0;
+  height: auto;
+}
+body .tl[data-steps="mid"]::after {
+  display: block;
+  top: 0;
+  bottom: 0;
+  height: auto;
+  background: linear-gradient(var(--line) calc(var(--dot-mid) - 7px), transparent 0 calc(var(--dot-mid) + 7px), var(--line) 0);
+}
+body .tl[data-steps="last"]::after {
+  display: block;
+  top: 0;
+  bottom: auto;
+  height: calc(var(--dot-mid) - 7px);
+}
+/* A reply's words start at the column's edge, with no dot. Its time, and on the turn's last reply the turn's figures,
+   are a line under its words (chat.js puts them after the words), Copy and Bookmark under the turn's last reply. A
+   remark's time comes first on its first line of words, as over each row of a turn's work. */
+body .msg.reply.tl {
+  padding: 10px 0 8px;
+}
+body .msg.reply.tl::before,
+body .msg.reply.tl::after {
+  display: none;
+}
+/* Except a remark on the call after it (chat.js remarkRows marks it .remark), as the new look draws one: a grey dot at
+   its time and its words where a call's are, on the line down to that call, with the room the panel gives it. */
+body .msg.reply.tl.remark {
+  padding: 15px 0 16px 20px;
+}
+body .msg.reply.tl.remark::before {
+  display: block;
+  top: 21px;
+}
+body .msg.reply.tl.remark[data-steps]::after {
+  --dot-mid: 24.5px;
+  display: block;
+}
+body .msg.reply.tl.remark[data-steps="first"]::after {
+  top: calc(var(--dot-mid) + 7px);
+}
+body .msg.reply .md > :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote) {
+  max-width: none;
+}
+/* The time line is one line 20px high, 3px under the words, at any width: where the column is too narrow for it, it
+   ends in an ellipsis rather than wrap, so that its height never changes as its figures come in. The stamp's type,
+   ink and fading are on the line itself, so that the ellipsis has them too; its parts keep their own ink and size. */
+body .msg.reply.tl:not(.remark) > .meta {
+  float: none;
+  display: block;
+  box-sizing: border-box;
+  height: 20px;
+  margin: 3px 0 0;
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: var(--at-stamp-size);
+  line-height: 20px;
+  color: var(--at-ink-read);
+  opacity: var(--at-stamp-opacity);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+body .msg.reply.tl:not(.remark) > .meta :is(.stamp, .time, .elapsed, .figures, .call-figures, .fig, .dur, .fig-sep, .dur-sep) {
+  opacity: 1;
+  white-space: nowrap;
+}
+body .msg.reply.tl:not(.remark) > .meta .call-figures::before,
+body .msg.reply.tl:not(.remark) > .meta .call-figures > :is(.fig-sep, .dur-sep)::after {
+  white-space: nowrap;
+}
+/* The time line lies over the room where the reply's Copy and Bookmark are drawn back up onto it (claude-reply-room.css,
+   codex-timeline.css), and its fading makes it a layer of its own over them: on every agent's page it lets the pointer
+   through to them while its own parts still take it, so that a click lands on the button under it at any width and the
+   figures keep their hover. */
+body .msg.reply.tl > .meta {
+  pointer-events: none;
+}
+body .msg.reply.tl > .meta * {
+  pointer-events: auto;
+}
+/* In a narrow log, on every agent's page, the time line keeps the time, the turn's duration and the share of the
+   context, each whole: the cost and the model are left out, with the "·" before each, rather than cut short with an
+   ellipsis, and the figures' hover names them all (chat.js, the figures' title). A reply's figures over its call row
+   with none of those kept are left out, their "·" with them. */
+@container (max-width: 600px) {
+  body .msg.reply.tl:not(.remark) > .meta :is(.figures, .call-figures) > :is(.fig.cost, .fig.modelName),
+  body .msg.reply.tl:not(.remark) > .meta :is(.figures, .call-figures) > :is(.fig-sep, .dur-sep):has(+ :is(.fig.cost, .fig.modelName)),
+  body .msg.reply.tl:not(.remark) > .meta .call-figures:not(:has(> .fig.contextShare)) {
+    display: none;
+  }
+}
+/* A remark's time line, one line high so that the second line of its words starts at the edge again; anything but a
+   paragraph or a heading of words starts under it. In a narrow log it takes a line of its own, as the times of the
+   other rows do, its lines as far apart as a call's on a Claude Code or OpenCode page. */
+body .msg.reply.tl.remark > .meta {
+  float: left;
+  display: block;
+  height: 19.5px;
+  margin: 0 6px 0 0;
+  line-height: 19.5px;
+}
+body .msg.reply.tl.remark > .md > :first-child:not(p, h1, h2, h3, h4, h5, h6),
+body .msg.reply.tl.remark > .md > p:first-child:has(> img, > .image-missing) {
+  clear: left;
+}
+@container (max-width: 600px) {
+  body .msg.reply.tl.remark > .meta {
+    float: none;
+    height: auto;
+    margin: 0;
+  }
+  /* On a Claude Code or OpenCode page a remark's line has the context share and the cost before the model
+     (view-model rowFigures) and may wrap there: its lines are as far apart as a call's. */
+  body:is([data-agent="Claude Code"], [data-agent="OpenCode"]) .msg.reply.tl.remark > .meta {
+    line-height: 16px;
+  }
+}
+body .msg.reply.tl > .reply-acts {
+  margin-top: 4px;
+}
+/* The error a turn ended with (chat.js fillTurnError), as the Claude Code panel's new look draws a failed reply: a red
+   dot, the time and the delay as over a call, the error's first words in red and the rest in the text's colour, and
+   Copy with the way on (Switch model, Try again) on the line under it. */
+body .notice.level-error.turn-error.tl {
+  margin: 0;
+  padding: 5px 0 5px 20px;
+  color: var(--vscode-foreground);
+  background: none;
+  border: none;
+  border-radius: 0;
+}
+/* One line high, so that the error's second line goes back under the time, as on the panel. */
+body .notice.level-error.turn-error.tl > .meta {
+  display: block;
+  height: 19.5px;
+}
+.turn-error .error-head {
+  color: var(--vscode-errorForeground);
+}
+.turn-error .error-words {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+/* A web address in the error is a link, in the link colour and underlined on hover, as on Codex's own page
+   (chat.js linksIn). */
+.turn-error .error-link {
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+}
+.turn-error .error-link:hover {
+  color: var(--vscode-textLink-activeForeground, var(--vscode-textLink-foreground));
+  text-decoration: underline;
+}
+.turn-error .error-ways {
+  clear: both;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+.turn-error .error-way {
+  padding: 1px 8px;
+  border: 1px solid var(--at-hairline-strong);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--at-ink-read, var(--vscode-foreground));
+  font: inherit;
+  line-height: 20px;
+  cursor: pointer;
+}
+.turn-error .error-way:hover {
+  color: var(--at-ink-strong, var(--vscode-foreground));
+  background: var(--at-fill-hover);
+}
+
+/* ---------- the rest of the new look, on every page ---------- */
+
+/* A call's row: its name in a quieter ink than what it works on, the count or the state at the right end before the
+   arrow that opens it; a Claude Code page shows no Thinking rows. */
+body .tool-head .tool-name {
+  font-weight: 400;
+  color: var(--at-ink-quiet);
+}
+body .tool-head .tool-summary:not(.file-link):not(.plan-link) {
+  color: var(--at-ink-read);
+}
+/* A Claude Code call of an MCP tool has the tool's words after a dot, "Importer MCP · import details", as the Claude
+   Code panel's new look writes it: the dot ends the name's run, after a space that does not break and before one that
+   does, so that it stays with the name where the words go to the next line; a screen reader reads it as a colon. */
+body .tool.mcp-row > .tool-head:has(> .tool-lead > .tool-summary:not(:empty)) .tool-name::after {
+  content: '\00a0\00b7\0020' / ': ';
+  color: var(--at-ink-quiet, var(--muted));
+  font-weight: 400;
+}
+/* Request after the row's state, in small quiet type with the new look's caret, underlined under the pointer; it shows
+   with the row's box, and the caret turns down while the call's input shows (chat.js paintRequest). */
+body .tool-head > .tool-request {
+  flex: none;
+  order: 5;
+  font-size: var(--small);
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--at-ink-quiet, var(--muted));
+  cursor: pointer;
+  user-select: none;
+  border-radius: 4px;
+}
+body .tool:not(.open) > .tool-head > .tool-request {
+  display: none;
+}
+body .tool-head > .tool-request:hover > .tool-request-words {
+  text-decoration: underline;
+}
+body .tool-head > .tool-request:focus-visible {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: 1px;
+}
+body .tool-head > .tool-request .thought-caret {
+  width: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
+  height: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
+  margin: 0 -2px 0 3px;
+  vertical-align: -1px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.67;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+body .tool-head > .tool-request[aria-expanded="true"] .thought-caret {
+  transform: rotate(90deg);
+}
+/* Before its result such a call's row has nothing under it and no arrow, and does not open; after it, a box with
+   nothing in sight is not drawn. */
+body .tool.mcp-bare > .tool-head {
+  cursor: default;
+}
+body .tool.mcp-bare > .tool-head .chev,
+body .tool.mcp-bare > .tool-body,
+body .tool.mcp-row > .tool-body:not(:has(> :not([hidden]))) {
+  display: none;
+}
+body .tool-head .tool-state {
+  order: 5;
+  margin-left: auto;
+}
+/* A failed command's exit code is last on its row, after the arrow and the buttons that show on pointing at it, so that
+   it ends the row as on the Claude Code panel's new look. */
+body .tool-head .exit-code {
+  order: 8;
+  margin-left: 0;
+}
+body .tool-head .chev {
+  order: 6;
+}
+/* An open command's row has no arrow until it is pointed at, as the Claude Code panel's new look draws a Bash row. */
+body .tool.cc-shell.open > .tool-head:not(:hover):not(:focus-visible) .chev::before {
+  opacity: 0;
+}
+/* Its box is one well, "$ " and the command, then what it printed on the same fill (chat.js ccShell), here without a
+   frame; every agent's page then gives it the border, background and padding of the Claude Code panel's box
+   (claude-row-look.css). */
+body:not(.vscode-high-contrast) .tool.cc-shell > .tool-body {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--at-fg) 5%, transparent);
+}
+body .tool.cc-shell > .tool-body {
+  margin-top: 4px;
+}
+body .tool.cc-shell .tool-in {
+  padding: 3px 6px 2px;
+}
+body .tool.cc-shell .tool-out {
+  padding: 0 6px 4px;
+}
+body .tool.cc-shell .tool-row pre {
+  padding: 3px 4px;
+}
+body .tool.cc-shell .tool-out pre {
+  background: transparent;
+}
+/* What the command printed starts 4px under it. A line parts the two in a high contrast theme, as the Claude Code
+   panel's new look parts the rows of a call's box there; elsewhere they are one well with no line between, as the
+   panel draws a Bash box. Your message after an open call's box starts 37px under it, as there, past the hidden rows
+   between them (a call's answered permission request). */
+body .tool.cc-shell .tool-row + .tool-row {
+  padding-top: 4px;
+  border-top: 1px solid var(--at-box-border);
+}
+body:not(.vscode-high-contrast) .tool.cc-shell .tool-row + .tool-row {
+  border-top: none;
+}
+body .tool.tl.open + .msg.user,
+body .tool.tl.open + [hidden] + .msg.user,
+body .tool.tl.open + [hidden] + [hidden] + .msg.user {
+  margin-top: 32px;
+}
+/* Under a long output, its count and then Open in editor at the right, underlined (chat.js showOutput), both in the
+   quiet ink, as the Claude Code panel's new look draws them; a high contrast theme draws Open in editor in its text
+   colour. */
+body .out-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.out-open {
+  margin: 0 4px 0 auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--at-ink-quiet);
+  font: inherit;
+  font-size: var(--small);
+  line-height: 20px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.out-open:hover, .out-open:focus-visible {
+  color: var(--vscode-foreground);
+}
+body.vscode-high-contrast .out-open {
+  color: var(--at-fg);
+}
+/* The words at the end of a row that open something, underlined as the Claude Code panel's new look has them: a web
+   fetch's Fetched the page it got (chat.js openFetched), "No problems reported" the call's result and No findings its
+   input (chat.js dataset.opens). */
+.tool-head .tool-state.fetched-open,
+.tool-head .tool-state[data-opens] {
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.tool-head .tool-state.fetched-open:hover,
+.tool-head .tool-state[data-opens]:hover,
+.tool-head .tool-state[data-opens]:focus-visible {
+  color: var(--at-ink-strong);
+}
+/* A web fetch's address is a link, in the colour of links (chat.js P.webAddress). */
+body .tool-head .tool-summary > a.web-link {
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+}
+body .tool-head .tool-summary > a.web-link:hover,
+body .tool-head .tool-summary > a.web-link:focus-visible {
+  text-decoration: underline;
+}
+/* A row that is a line with nothing to open, its words at the right end (chat.js tool-line). */
+body .tool.tool-line > .tool-head {
+  cursor: default;
+}
+body .tool.tool-line > .tool-head .chev,
+body .tool.tool-line > .tool-body {
+  display: none;
+}
+/* The editor's problems and a card of findings are open from the start, their arrow only while the row is pointed at
+   (chat.js tool-card). */
+body .tool.tool-card.open > .tool-head:not(:hover):not(:focus-visible) .chev::before {
+  opacity: 0;
+}
+/* The editor's problems: the tool's words after a dot at the end of the name's run, as on an MCP call's row, and a box
+   without OUT, which a screen reader still reads (chat.js diag-row). */
+body .tool.diag-row > .tool-head .tool-name::after {
+  content: '\00a0\00b7\0020';
+  color: var(--at-ink-quiet, var(--muted));
+  font-weight: 400;
+}
+body .tool.diag-row .tool-out > .tool-row-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* Its problems on the call's box itself, as the panel lists them, without a code block's fill under them. */
+body .tool.diag-row .tool-out pre {
+  background: transparent;
+}
+/* The box of a Claude Code call of an MCP tool, the editor's problems' too, in 12px at the usual font size, where any
+   other call's box is in .85em, as the Claude Code panel's new look sizes an MCP call's box (chat.js mcp-call). */
+body .tool.mcp-call .tool-row-label,
+body .tool.mcp-call .tool-row pre,
+body .tool.mcp-call .tool-row code {
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+}
+/* A closed command's row says "Command ›", and a plan's file "+N ›", without a hover (chat.js shut, ownRow). */
+body .tool.shut-row:not(.open) > .tool-head .chev::before {
+  opacity: 1;
+}
+/* A compaction's line opens its summary, an arrow after its words (chat.js), in place of the Summary under it. */
+body .compaction.has-summary > .compaction-line {
+  cursor: pointer;
+}
+/* Focused from the keyboard (chat.js), the line with its wavy lines gets the page's focus ring just outside it, as the
+   panel rings its summary. */
+body .compaction.has-summary > .compaction-line[role="button"]:focus-visible {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+body .compaction.has-summary .compaction-label::after {
+  content: '\eab6';
+  margin-left: 4px;
+  font-family: codicon;
+  font-size: 12px;
+  vertical-align: -1px;
+}
+body .compaction.has-summary.open .compaction-label::after {
+  content: '\eab4';
+}
+body .compaction-summary > summary {
+  display: none;
+}
+/* The line once a rewind put the code back (chat.js fillOther): a dash before it, or a warning sign where it left
+   files alone, its first words standing out. */
+body .notice.code-rewind {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+body .notice.code-rewind .cr-dash {
+  flex: none;
+  color: var(--at-ink-quiet);
+}
+body .notice.code-rewind > .codicon {
+  flex: none;
+  font-size: 13px;
+  color: var(--vscode-editorWarning-foreground, #cca700);
+}
+body .notice.code-rewind-skipped .cr-words {
+  color: var(--at-ink-read);
+}
+body .notice.code-rewind-skipped b {
+  font-weight: 600;
+  color: var(--at-ink-strong);
+}
+/* Going into plan mode is a line with nothing to open (chat.js ownRow). */
+body .tool.bare-row > .tool-head {
+  cursor: default;
+}
+body .tool.bare-row > .tool-head .chev {
+  display: none;
+}
+body .tool-head .tool-act {
+  order: 7;
+}
+/* An edit side by side (chat.js splitRows): what went on the left, what came on the right, a thin line between. */
+body .diff-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+body .diff-split > .diff-cell {
+  padding: 2px 10px;
+  font-size: var(--vscode-editor-font-size, 13px);
+}
+body .tool-diff:not(.cc-row) .diff-split > .diff-cell + .diff-cell {
+  border-left: 1px solid var(--at-hairline);
+}
+body .diff-split > .d-none {
+  background: transparent;
+}
+/* Side by side in an edit's row on a Claude Code or OpenCode page (chat.js gives the box cc-row there), as the Claude
+   Code panel's new look draws it: the two columns 1px apart, the left cell of each pair casting the hairline into that
+   gap, and a cell with no line across from a change striped at -45 degrees in the panel's text colour, a stripe every
+   half line. Forced colours take shadows and gradients away, so there an unchanged line's right cell draws the line as
+   its own left edge. */
+.tool-diff.cc-row .diff-split {
+  column-gap: 1px;
+}
+.tool-diff.cc-row .diff-split > .diff-cell:first-child {
+  box-shadow: 1px 0 var(--at-hairline);
+}
+.tool-diff.cc-row .diff-split > .d-none {
+  --cc-hatch: color-mix(in srgb, var(--cc-primary, var(--at-fg)) 14%, transparent);
+  background: linear-gradient(-45deg, var(--cc-hatch) 12.5%, transparent 0 50%, var(--cc-hatch) 0 62.5%, transparent 0) 0 0 / .5lh .5lh;
+}
+@media (forced-colors: active) {
+  .tool-diff.cc-row .diff-split > .d-ctx + .d-ctx {
+    border-left: 1px solid;
+  }
+}
+
+/* An open request or question over the message box: a raised card with a thin edge, no time, the command in a dark box
+   after "$ ", the answers as rows without frames (the highlighted one filled), the box for other words numbered 4, and
+   the key that stops the turn at the right of No. An edit's request names its file once, by its folder and name. */
+body .permission:not(.settled),
+body .question:not(.settled) {
+  padding: 12px;
+  border-color: var(--at-float-border);
+  border-radius: 8px;
+  background: var(--at-raised);
+}
+body .permission:not(.settled) > .meta,
+body .question:not(.settled) > .meta,
+body .permission:not(.settled) .prompt-hint {
+  display: none;
+}
+body .permission:not(.settled) .perm-detail,
+body .permission:not(.settled) .perm-what.mono {
+  margin-top: 8px;
+  padding: 7px 10px;
+  font-family: var(--mono);
+  border-radius: 6px;
+  background: var(--at-well);
+  white-space: pre-wrap;
+}
+body .perm-detail.cmd::before,
+body .permission:not(.settled) .perm-what.mono::before {
+  content: '$ ';
+  color: var(--at-ink-quiet);
+}
+/* A plan's question heads its card in bold, as the card's question does on any other request. */
+body .permission:not(.settled) .perm-heading {
+  font-weight: 600;
+  color: var(--at-ink-strong);
+}
+body .permission:not(.settled):has(.perm-diff:not([hidden])) .perm-what,
+body .permission:not(.settled):has(.perm-heading) .perm-path {
+  display: none;
+}
+/* View diff, which opens the change beside the chat with the answers in its title bar, is a quiet line under them. */
+body .permission:not(.settled) .perm-actions button.diff {
+  justify-content: flex-start;
+  margin-top: 2px;
+  padding: 2px 10px;
+  border-color: transparent;
+  background: transparent;
+  font-weight: 400;
+  font-size: var(--small);
+  color: var(--at-ink-quiet);
+}
+body .permission:not(.settled) .perm-actions button.diff:hover {
+  background: transparent;
+  color: var(--at-ink-strong);
+  text-decoration: underline;
+}
+body .permission:not(.settled) .perm-actions {
+  gap: 2px;
+  margin-top: 12px;
+}
+body .permission:not(.settled) .perm-actions button[data-decision] {
+  padding: 4px 10px;
+  border-color: transparent;
+  background: transparent;
+  font-weight: 400;
+}
+body .permission:not(.settled) .perm-actions button[data-decision]:hover {
+  border-color: transparent;
+  background: var(--at-fill-hover);
+}
+/* Claude Code's and OpenCode's cards light the answer marked primary, which follows the focus (chat.js paintLit and
+   OpenCode's card's focusin), the pointer over it too; any other card its first. */
+body .permission:not(.settled) .perm-actions button.primary,
+body .permission:not(.settled) .perm-actions:not([data-lit]) > button[data-decision]:first-child,
+body .permission:not(.settled) .perm-actions[data-lit] > button.primary[data-decision] {
+  border-color: var(--at-main-button-fill);
+  background: var(--at-main-button-fill);
+  color: var(--at-main-button-text);
+}
+body .perm-actions button[data-esc="Esc"]::after {
+  content: attr(data-esc);
+  margin-left: auto;
+  font-size: var(--small);
+  color: var(--at-ink-quiet);
+}
+/* The second answer: what it allows in bold, where it is kept underlined, and an arrow at its end that opens the menu
+   of places when there is more than one (chat.js putGrant). */
+body .perm-actions button .perm-words {
+  min-width: 0;
+  text-align: left;
+}
+body .perm-actions button .perm-place {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+/* A place the user may change: a click goes to the next one. */
+body .perm-actions button .perm-place.turns {
+  cursor: pointer;
+}
+body .perm-actions button .perm-more {
+  margin-left: auto;
+  padding-left: 8px;
+  color: var(--at-ink-quiet);
+}
+body .perm-actions button .perm-more::before {
+  content: '\eab4';
+  font-family: codicon;
+  font-size: 12px;
+  vertical-align: -1px;
+}
+body .perm-actions button .perm-more:hover {
+  color: var(--at-ink-strong);
+}
+/* A place the user may change is underlined solid under the pointer, as on the Claude Code panel. */
+body .perm-actions button .perm-place.turns:hover, body .perm-actions button .perm-place[data-open] {
+  text-decoration-style: solid;
+}
+/* Claude Code's edit or write request in the new look (chat.js paintFileCard): its folder in grey and, at the right of
+   it, what a write does to the file followed by the lines added and removed, or an edit's counts alone; then what a
+   review in the diff tab rejected, with Show Claude's version. The line is at 12/13 of the chat's text on lines 1.5
+   high, as the panel's new look sets it. The folder takes the room the counts leave it and wraps after a slash
+   (claude-request-card.js paintFolder puts a break after each), balanced over its lines, so that an edit's counts stay
+   at the right end of the folder's first line. */
+.cc-file-line {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
+  margin-top: 4px;
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  line-height: 1.5;
+}
+.cc-file-line[hidden], .cc-file-note[hidden], .cc-file-version[hidden] {
+  display: none;
+}
+/* A folder taller than four lines shows its last four and three quarters of a line above them, fading out at its top
+   (--whole); once it has the focus (data-open, a cut one only) it shows the whole folder in that height and scrolls. */
+.cc-file-dir {
+  --whole: 6em;
+  display: flex;
+  align-items: flex-end;
+  flex: 1 1 9em;
+  min-width: 0;
+  max-height: calc(var(--whole) + .75em);
+  overflow: hidden;
+  mask-image: linear-gradient(to top, black var(--whole), transparent calc(var(--whole) + 1em));
+  color: var(--at-ink-quiet, var(--muted));
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.cc-file-words {
+  min-width: 0;
+  text-wrap: balance;
+}
+.cc-file-dir[data-open] {
+  overflow-y: auto;
+  mask-image: none;
+  align-items: flex-start;
+}
+.cc-file-dir:focus-visible {
+  margin-left: -4px;
+  padding-left: 4px;
+  border-radius: 4px;
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: -2px;
+}
+.cc-file-dir::-webkit-scrollbar {
+  width: 8px;
+}
+.cc-file-dir::-webkit-scrollbar-thumb {
+  background-clip: padding-box;
+  border: 2px solid transparent;
+  border-radius: 4px;
+}
+.cc-file-effect {
+  max-width: 100%;
+  margin-left: auto;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+/* A write's words stay on the folder's line, at its right end, while the folder at its own width, up to 22em, leaves
+   them room; otherwise they go under it, starting at the line's left. Without calc-size() the folder asks for its whole
+   width, as the panel's new look falls back to. */
+.cc-file-line.has-words .cc-file-effect {
+  margin-left: 0;
+}
+@supports (flex-basis: calc-size(max-content, size)) {
+  .cc-file-line.has-words .cc-file-dir {
+    flex-basis: calc-size(max-content, min(size, 22em));
+  }
+}
+@supports not (flex-basis: calc-size(max-content, size)) {
+  .cc-file-line.has-words .cc-file-dir {
+    flex-basis: auto;
+  }
+}
+/* What a review in the diff tab rejected, under the folder line, as the Claude Code panel's new look writes a note on
+   its card (the same look as the note over a box while a line is cut, claude-box-cap.css .cc-cut-note), with Show or
+   Hide Claude's version as a button in the control fill inside a hairline, which the pointer finds a little above and
+   below it too. */
+.cc-file-note {
+  flex: none;
+  margin: 2px 0;
+  color: var(--cc-ink-read, var(--vscode-foreground));
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.cc-file-version {
+  position: relative;
+  margin-left: 4px;
+  padding: 0 6px;
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--cc-ink-read, inherit);
+  border: none;
+  border-radius: 4px;
+  background: var(--at-fill-control, transparent);
+  box-shadow: inset 0 0 0 1px var(--at-hairline-strong, var(--rule));
+  cursor: pointer;
+}
+.cc-file-version::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
+.cc-file-version:hover {
+  background: var(--at-fill-hover, var(--pill-hover));
+}
+.cc-file-version:focus-visible {
+  outline-offset: -1px;
+}
+body.vscode-high-contrast .cc-file-version:hover {
+  box-shadow: inset 0 0 0 1px var(--at-accent);
+}
+/* A change that is not what Yes makes is drawn without its colours. */
+.perm-diff.not-applied .diff-row.d-add, .perm-diff.not-applied .diff-row.d-del {
+  background: transparent;
+}
+.perm-diff.not-applied .diff-sign {
+  color: var(--muted);
+}
+/* The lines of the change on Claude Code's card for a file in the size the user chose for the chat's code, when there
+   is one, as the panel draws them; the box's own size otherwise. */
+.perm-diff.cc-card > .diff-rows {
+  font-size: var(--cc-chosen-code-size, 1em);
+}
+/* An unchanged line of that card's change stays on one row, cut with an ellipsis, while a line added or removed
+   wraps; a run of unchanged lines left out is said in quiet words (chat.js, the permission's cardDiff). */
+.perm-diff.cc-card .diff-row.d-ctx {
+  white-space: pre;
+  overflow-wrap: normal;
+}
+.perm-diff.cc-card .diff-row.d-ctx .diff-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.perm-diff.cc-card .diff-row.d-gap {
+  font-family: var(--at-page-font);
+  font-style: normal;
+}
+.perm-diff.cc-card .diff-row.d-gap::before {
+  content: none;
+}
+/* The menu of the places the second answer keeps its grant in, over the page under the underlined place, the place
+   chosen checked at its right (claude-request-card.js openPlaceMenu). */
+.cc-place-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+}
+.cc-place-menu {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  min-width: 160px;
+  padding: 4px;
+  color: var(--vscode-menu-foreground, var(--vscode-foreground));
+  border: 1px solid var(--vscode-menu-border, var(--at-float-border, var(--rule)));
+  border-radius: 6px;
+  background: var(--vscode-menu-background, var(--at-raised, var(--vscode-editorWidget-background)));
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.36));
+}
+.cc-place-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 8px;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+.cc-place-item:hover {
+  background: var(--vscode-menu-selectionBackground, var(--at-fill-hover));
+  color: var(--vscode-menu-selectionForeground, inherit);
+}
+.cc-place-item:focus {
+  outline: none;
+  border-color: var(--vscode-focusBorder);
+}
+.cc-place-check {
+  order: 2;
+  min-width: 16px;
+  margin-left: auto;
+}
+.perm-deny-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 2px 10px;
+  border-radius: 6px;
+  background: var(--at-fill);
+}
+.perm-deny-row[hidden] {
+  display: none;
+}
+.perm-deny-row .perm-key {
+  min-width: 1em;
+  opacity: 0.7;
+}
+.perm-deny-row .perm-deny {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 0;
+  border: 0;
+  background: transparent;
+}
+.perm-deny-row .perm-deny:focus {
+  outline: none;
+}
+.perm-deny-row:focus-within {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: -1px;
+}
+/* The row of buttons under the message box keeps its buttons on one row however narrow the box, on every agent's page:
+   the model's name goes over them first (below), then is cut short, and only in a narrow box do the changes button
+   (under 290px) and the history button (under 250px, so that a 289px side bar keeps the Claude Code panel's two lines)
+   give way; the send button stays at the end. */
+body[data-agent] #tools {
+  flex-wrap: nowrap;
+  container: tools / inline-size;
+}
+body[data-agent] #tools .model-pill {
+  flex: 0 1 auto;
+  min-width: 40px;
+  overflow: hidden;
+}
+body[data-agent] #tools .model-pill #model {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+body[data-agent] #tools .send-group {
+  flex: none;
+  min-width: 0;
+}
+/* Where the box has no room for the whole row, the model's name takes a line of its own over the buttons, as the Claude
+   Code panel's new look lays out a narrow message box, and the mode keeps its words; the information, Focus view and
+   sound buttons stay. The editor's selection or file goes on that line after the model's name, as the panel puts its
+   chip there: whole if the line has room for it, else on a line of its own on a Claude Code or OpenCode page (below)
+   and cut short down to 52px elsewhere. The mode and the send button stay at the end of the buttons' line, as the panel
+   keeps its mode there: the mode's words whole where the line has room, cut short where it has not, down to its icon
+   and the send button (54px). A box wider than 400px whose row has no room on one line even squeezed (composer-fit.js),
+   as with a long mode and the selection's pill, takes these lines too on a Claude Code or OpenCode page, as the panel
+   goes to them at its footer's fit stage 2 at whatever width: composer-fit.js marks it (#composer data-fit), which sets
+   --fit-lines. */
+body[data-agent] #composer {
+  container: composer / inline-size;
+}
+@container composer (max-width: 400px) or style(--fit-lines: 1) {
+  body[data-agent] #tools {
+    flex-wrap: wrap;
+  }
+  body[data-agent] #tools::before {
+    content: "";
+    order: -1;
+    flex: 0 0 100%;
+    height: 0;
+  }
+  body[data-agent] #tools .model-pill {
+    order: -2;
+  }
+  body[data-agent] #tools .ctx-pill {
+    order: -2;
+    flex: 1 1 52px;
+    min-width: 52px;
+  }
+  body[data-agent] #tools .send-group {
+    flex: 999999 1 54px;
+    min-width: 54px;
+  }
+}
+/* Where the buttons do not fit on their line even so, as in a side bar, composer-fit.js takes parts of it up to the
+   model's line one at a time (#tools data-lowered), each where that line has room for it, as the Claude Code panel's
+   new look fits its footer: the prompt cache's minutes are left out while it is warm; the context ring and the cache's
+   watch go after the model's name, before the selection's pill; the pill says "3 lines" for "3 lines selected"; and
+   the / button goes up after the model's name as well, with the sub-agent filter. On a Claude Code or OpenCode page,
+   before the / button, this extension's own buttons go up one at a time, the leftmost first ([data-up]), wherever the
+   mode's words are cut at all, so that the mode keeps them whole and the buttons their order; those with no room there
+   go into the … button's menu ([data-folded], above). The lines are then drawn from the bottom, the buttons' line
+   lowest, so that what has no room on the model's line goes on a line over it, as in the panel; the model's name keeps
+   its words before the pill grows, and the pill, 52px with its padding, is cut short down to that before it leaves the
+   line, except on a Claude Code or OpenCode page, where it keeps its words whole on a line of its own (below). */
+@container composer (max-width: 400px) or style(--fit-lines: 1) {
+  body[data-agent] #tools[data-lowered] {
+    flex-wrap: wrap-reverse;
+  }
+  body[data-agent] #tools[data-lowered]::before {
+    order: 1;
+  }
+  body[data-agent] #tools[data-lowered] .model-pill {
+    order: 2;
+  }
+  body[data-agent] #tools[data-lowered~="readings"] :is(#ring, .cl-cache),
+  body[data-agent] #tools[data-lowered~="menu"] :is(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound) {
+    order: 3;
+  }
+  body[data-look="panel"] #tools[data-lowered] > [data-up] {
+    order: 3;
+  }
+  /* The … button gone up (composer-fit.js), after what went up before it, on every agent's page. */
+  body[data-agent] #tools[data-lowered] > #toolsMore[data-up] {
+    order: 3;
+  }
+  body[data-agent] #tools[data-lowered] .ctx-pill {
+    order: 4;
+    box-sizing: border-box;
+  }
+  /* The subagent filter's pill goes up last, after the selection's pill: its words change with what it shows, and
+     there they move nothing else. */
+  body[data-agent] #tools[data-lowered~="menu"] #subBtn {
+    order: 4;
+  }
+  /* On a Claude Code or OpenCode page it is the last part of the model's line whatever steps are taken, as the panel
+     puts its Agents pill after the model's name: coming and going with the subagents, it moves none of the buttons
+     under it (composer-fit.js leaves it out of that line's room). */
+  body[data-look="panel"] #tools #subBtn {
+    order: -2;
+  }
+  body[data-look="panel"] #tools[data-lowered] #subBtn {
+    order: 5;
+  }
+  /* The pickers keep no room for a wider choice on these lines (above, pick-room.js). */
+  body[data-look="panel"] #tools .mode-pick {
+    margin-left: 0;
+  }
+  body[data-agent] #tools[data-lowered~="countdown"] .cl-cache[data-cache-window="warm"] {
+    display: none;
+  }
+  body[data-agent] #tools[data-lowered~="word"] #addSelection .sel-word {
+    display: none;
+  }
+  /* On a Claude Code or OpenCode page the lines have no room between them at the chat's usual type size, the room
+     growing by two thirds of what the pills' height grows over 20px, and the break before the buttons' line is 4px
+     tall, as the Claude Code panel's new look draws its footer at fit stage 2. */
+  body[data-agent][data-look="panel"] #tools {
+    --tools-row-gap: calc((clamp(20px, var(--vscode-chat-font-size, 13px) * 1.5, 26px) - 20px) * 2 / 3);
+    row-gap: var(--tools-row-gap);
+  }
+  body[data-agent][data-look="panel"] #tools::before {
+    height: 4px;
+    margin-bottom: calc(-1 * var(--tools-row-gap));
+  }
+  /* On a Claude Code or OpenCode page the pill shows a file's name or a selection's lines in full: where the line it
+     would share cannot hold them all, it moves to a line of its own, and is cut short only if that one is too narrow as
+     well. The panel's chip is cut short down to 52px instead, but its line holds only the model's name and its
+     readings, where this one holds this extension's own buttons too, and the chip would be cut there to "3 …" while the
+     panel's chip shows its words in full. A selection's pill on a line of its own drops its last word when that lets it
+     fit after the model's name again (composer-fit.js). */
+  body[data-look="panel"] #tools .ctx-pill:is(.ctx-file, .ctx-selection) {
+    flex: 0 1 auto;
+  }
+}
+/* The two give way where the row is narrow, and the … button's menu lists them then (composer-fit.js, which reads
+   --given-way). */
+@container tools (max-width: 290px) {
+  body[data-agent] #tools .cl-review {
+    display: none;
+    --given-way: 1;
+  }
+}
+@container tools (max-width: 250px) {
+  body[data-agent] #tools #historyBtn {
+    display: none;
+    --given-way: 1;
+  }
+}
+/* The … button (composer-fit.js), on every agent's page: shown while its menu lists any of this extension's own buttons,
+   or the / button, those the row has no room for (data-folded) being left out of the row; in their place on the
+   buttons' line, or once it goes up, after what went up before it (data-up). */
+#tools > #toolsMore {
+  display: none;
+}
+#tools[data-more] > #toolsMore {
+  display: inline-flex;
+}
+#tools > [data-folded] {
+  display: none;
+}
+
+/* An answered question's row (chat.js answeredRow): its time and figures on a line of their own, "Question" in the
+   text's own weight, "Answered" and an arrow at the right that folds away the box under it, the box a well like a
+   command's holding the question, the answer picked without its number or bold, and Show all options. */
+body .question.settled.decision-answered > .perm-result {
+  display: none;
+}
+body .question.settled.tl > .meta {
+  display: block;
+}
+body .question.settled .perm-title .perm-label {
+  font-weight: 400;
+}
+body .question.settled .perm-title .perm-summary {
+  display: none;
+}
+.q-state {
+  display: none;
+}
+body .question.settled.decision-answered .q-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--at-ink-quiet);
+  font: inherit;
+  font-size: var(--small);
+  font-weight: 400;
+  cursor: pointer;
+}
+body .question.settled.decision-answered > .perm-title {
+  cursor: pointer;
+}
+.q-state:hover, .q-state:focus-visible {
+  color: var(--at-ink-strong);
+}
+.q-state .chev::before {
+  content: '\eab4';
+  font-family: codicon;
+  font-size: 12px;
+  vertical-align: -1px;
+}
+.question.q-shut .q-state .chev::before {
+  content: '\eab6';
+}
+body .question.settled.q-shut > .q-box {
+  display: none;
+}
+body .question.settled .q-box {
+  margin-top: 8px;
+  padding: 8px 11px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--at-fg) 5%, transparent);
+}
+body.vscode-high-contrast .question.settled .q-box {
+  border: 1px solid var(--at-box-border);
+  background: transparent;
+}
+body .question.settled .q-box > .q-form {
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+body .question.settled .q-num {
+  display: none;
+}
+/* An Other row nobody wrote in has nothing to show among all the choices. */
+body .question.settled .q-other-row:not(:has(input:checked)) {
+  display: none;
+}
+body .question.settled .q-option input:where([type]):checked + span {
+  font-weight: 400;
+}
+/* The answer's round button: 13px, at the box's edge beside the answer's name, filled in the focus colour with a light
+   dot when picked. */
+body .question.settled .q-option {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 7px;
+  padding-right: 0;
+  padding-left: 0;
+}
+body .question.settled .q-option > span {
+  grid-column: 2;
+}
+body .question.settled .q-option input:not(.q-other) {
+  grid-row: 1;
+  box-sizing: border-box;
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  border: none;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--muted);
+}
+body .question.settled .q-option input[type="radio"]:checked {
+  background: radial-gradient(circle, var(--vscode-button-foreground, #fff) 0 2px, var(--vscode-focusBorder) 2.5px);
+  box-shadow: none;
+}
+body .question.settled .q-option input[type="checkbox"]:checked {
+  background: var(--at-page-mark, var(--vscode-focusBorder));
+  box-shadow: none;
+}
+body .question.settled .q-box > .q-show-all {
+  display: block;
+  margin: 4px 0 2px;
+}
+/* Its button's words start where the answers' words do. */
+body .question.cc-ask .perm-actions button.q-submit {
+  justify-content: flex-start;
+  padding-left: 30px;
+}
+
+/* A question the host asks on the page (chat.js showAsk), as the Claude Code panel's new look asks before a rewind: a
+   raised box at the top of the page, over the log, the message it is about quoted with a bar at its side, the lines
+   removed in red and added in green, the files in an outlined box, the warning in a block of its own, and the answers
+   as numbered rows. */
+.page-ask {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  z-index: 30;
+  box-sizing: border-box;
+  width: min(960px, calc(100% - 40px));
+  max-height: calc(100% - 16px);
+  overflow: auto;
+  transform: translateX(-50%);
+  padding: 12px;
+  border: 1px solid var(--at-float-border);
+  border-radius: 8px;
+  background: var(--at-raised);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.3);
+}
+.page-ask .ask-title {
+  margin-bottom: 8px;
+  font-weight: 600;
+  color: var(--at-ink-strong);
+}
+.page-ask .ask-quote {
+  margin-bottom: 8px;
+  padding: 0 0 0 10px;
+  border-left: 2px solid var(--at-ink-quiet);
+  color: var(--at-ink-read);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-wrap;
+}
+.page-ask .ask-line {
+  margin: 0 0 6px;
+}
+.page-ask .n-del {
+  color: var(--vscode-gitDecoration-deletedResourceForeground, #f14c4c);
+}
+.page-ask .n-add {
+  color: var(--vscode-gitDecoration-addedResourceForeground, #73c991);
+}
+.page-ask .ask-files {
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--at-float-border);
+  border-radius: 6px;
+  font-family: var(--vscode-editor-font-family);
+  font-size: var(--small);
+}
+.page-ask .ask-warn {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border: 1px solid color-mix(in srgb, var(--vscode-editorWarning-foreground, #cca700) 45%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--vscode-editorWarning-foreground, #cca700) 12%, transparent);
+  color: var(--at-ink-read);
+}
+.page-ask .ask-warn::before {
+  content: '\ea6c';
+  flex: none;
+  font-family: codicon;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--vscode-editorWarning-foreground, #cca700);
+}
+/* What a rewind never undoes, when it has no file to put back: the warning's block in grey, with an info sign. */
+.page-ask .ask-info {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--at-fill);
+  color: var(--at-ink-read);
+}
+.page-ask .ask-info::before {
+  content: '\ea74';
+  flex: none;
+  font-family: codicon;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--at-ink-quiet);
+}
+body.vscode-high-contrast .page-ask .ask-info {
+  border: 1px solid var(--vscode-contrastBorder, var(--at-float-border));
+}
+/* The choices of what goes back, the picked one filled with a check at its end (chat.js pickAskChoice); the program's
+   words in a grey or a red box. */
+.page-ask .ask-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 8px;
+}
+.page-ask .ask-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.page-ask .ask-choice:hover {
+  background: var(--at-fill-hover);
+}
+.page-ask .ask-choice:focus-visible {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: -1px;
+}
+.page-ask .ask-choice.picked {
+  background: var(--at-fill);
+}
+body.vscode-high-contrast .page-ask .ask-choice.picked {
+  border-color: var(--vscode-contrastActiveBorder, var(--vscode-focusBorder));
+}
+.page-ask .ask-choice .ask-words {
+  flex: 1;
+  min-width: 0;
+}
+.page-ask .ask-check {
+  flex: none;
+  visibility: hidden;
+  font-family: codicon;
+  font-size: 14px;
+  color: var(--at-ink-strong);
+}
+.page-ask .ask-check::before {
+  content: '\eab2';
+}
+.page-ask .ask-choice.picked .ask-check {
+  visibility: visible;
+}
+.page-ask .ask-note {
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  white-space: pre-wrap;
+}
+.page-ask .ask-said {
+  background: var(--at-fill);
+  color: var(--at-ink-read);
+}
+.page-ask .ask-error {
+  border: 1px solid color-mix(in srgb, var(--vscode-errorForeground) 45%, transparent);
+  background: color-mix(in srgb, var(--vscode-errorForeground) 12%, transparent);
+  color: var(--vscode-errorForeground);
+}
+.page-ask .ask-answer:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.page-ask .ask-answers {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 10px;
+}
+.page-ask .ask-answer {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--at-ink-read);
+  text-align: left;
+}
+.page-ask .ask-answer::before {
+  content: attr(data-key);
+  min-width: 1em;
+  opacity: 0.7;
+}
+.page-ask .ask-answer:hover {
+  background: var(--at-fill-hover);
+}
+.page-ask .ask-answer.primary {
+  background: var(--at-main-button-fill);
+  color: var(--at-main-button-text);
+}
+.page-ask .ask-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.page-ask .ask-desc {
+  font-size: var(--small);
+  opacity: 0.8;
+}
+body.vscode-high-contrast .page-ask {
+  box-shadow: none;
+}
+
+/* ---------- a Claude Code page's side question box (side-question.js) and the bar beside selected reply text ---------- */
+
+.side-q {
+  margin: 0 0 6px;
+  border: 1px solid var(--vscode-input-border, var(--rule));
+  border-radius: 6px;
+  background: var(--vscode-input-background);
+  display: flex;
+  flex-direction: column;
+  max-height: 45vh;
+}
+.side-q-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 10px;
+  border-bottom: 1px solid var(--rule);
+  font-size: var(--small);
+}
+.side-q-title {
+  flex: 1 1 auto;
+  font-weight: 600;
+}
+.side-q-thread {
+  flex: 1 1 auto;
+  overflow: auto;
+  padding: 6px 10px;
+  min-height: 2.5em;
+}
+.side-q-msg {
+  margin: 2px 0;
+  color: var(--muted);
+}
+.side-q-msg.error {
+  color: var(--vscode-errorForeground);
+}
+.side-q-exchange + .side-q-exchange {
+  margin-top: 8px;
+}
+.side-q-question {
+  font-weight: 600;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 4.5em;
+  overflow: hidden;
+}
+.side-q-field {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 4px 6px;
+  border-top: 1px solid var(--rule);
+}
+.side-q-input {
+  flex: 1 1 auto;
+  resize: none;
+  min-height: 2.6em;
+  font: inherit;
+  color: var(--vscode-input-foreground);
+  background: transparent;
+  border: none;
+  outline: none;
+}
+.sel-bar {
+  position: fixed;
+  z-index: 40;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--vscode-widget-border, var(--rule));
+  border-radius: 6px;
+  background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3));
+}
+.sel-act {
+  padding: 2px 8px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--vscode-foreground);
+  font: inherit;
+  font-size: var(--small);
+  cursor: pointer;
+}
+.sel-act:hover {
+  background: var(--vscode-toolbar-hoverBackground, var(--vscode-list-hoverBackground));
+}
+
+/* Copy error, Try again and Show Logs under a turn that failed (chat.js errorActions). */
+.error-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+.error-act {
+  padding: 1px 8px;
+  border: 1px solid var(--vscode-button-secondaryBackground, var(--rule));
+  border-radius: 4px;
+  background: transparent;
+  color: var(--vscode-foreground);
+  font: inherit;
+  font-size: var(--small);
+  font-style: normal;
+  cursor: pointer;
+}
+.error-act:hover {
+  background: var(--vscode-toolbar-hoverBackground, var(--vscode-list-hoverBackground));
+}
+
+/* ---------- the log as a group chat: other members' messages and the program's lines ---------- */
+
+/* A message someone other than you sent, as a group chat draws another member's (chat.js paintSender), on every
+   agent's page: a round mark at its left with the first letter of the sender's name, in the sender's title colour
+   (data-peer-color, chat.js markSender), purple for a supervisor and grey otherwise; over its words the sender's name,
+   what the sender is to this conversation and the time it came; the words in a grey bubble as wide as they need. */
+#log .msg.user.peer {
+  padding-left: 30px;
+}
+#log .msg.user.peer > .peer-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--page-bg);
+  background: var(--peer-bar, var(--vscode-descriptionForeground));
+  border-radius: 50%;
+  user-select: none;
+}
+#log .msg.user.peer > .meta {
+  float: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin: 2px 0 3px;
+  line-height: 18px;
+}
+#log .msg.user.peer .user-box {
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  padding: 5px 10px;
+  background: var(--peer-bg);
+  border: 1px solid transparent;
+  border-radius: 3px 10px 10px 10px;
+}
+body.vscode-high-contrast #log .msg.user.peer .user-box, body.vscode-high-contrast-light #log .msg.user.peer .user-box {
+  border-color: var(--vscode-contrastBorder, var(--vscode-descriptionForeground));
+}
+
+/* A line of the program's, a notice or a task's end (chat.js fillAside, fillNotice): small grey words in the middle of
+   the log, as a group chat writes its own lines, without the dot and the line down the left; a click opens the
+   message as it came. Centred by its margins in the log's column, it takes the width of its words, so it is held to the
+   column: words that do not wrap, as a Codex page's folded line, are cut there instead of running under the rail. */
+#log .sys-line {
+  margin: 8px auto;
+  padding: 0 12px;
+  box-sizing: border-box;
+  max-width: 100%;
+  font-size: var(--small);
+  font-style: normal;
+  color: var(--vscode-descriptionForeground);
+  text-align: center;
+}
+#log .sys-line::before, #log .sys-line::after {
+  display: none;
+}
+#log .sys-line > summary, #log .sys-line .sys-words {
+  display: block;
+  list-style: none;
+  cursor: pointer;
+}
+#log .sys-line .sys-words::-webkit-details-marker {
+  display: none;
+}
+#log .sys-line .sys-plain > .sys-words {
+  cursor: default;
+  pointer-events: none;
+}
+#log .sys-line .time, #log .sys-line .elapsed {
+  margin-right: 6px;
+}
+#log .sys-line .time:has(+ .elapsed) {
+  margin-right: 0;
+}
+#log .sys-line .task-kind, #log .sys-line .task-name {
+  color: inherit;
+  font-weight: normal;
+}
+#log .sys-line .task-end {
+  float: none;
+  margin-left: 6px;
+}
+#log .sys-line .sys-raw, #log details.sys-line > .aside-text {
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: 4px auto 0;
+  padding: 6px 10px;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: color-mix(in srgb, var(--vscode-foreground) 5%, transparent);
+  border-radius: 6px;
+}
+#log .sys-line .sys-raw:empty {
+  display: none;
+}
+#log details.sys-line[open] > summary {
+  display: none;
+}
+#log details.sys-line[open] > .aside-text {
+  margin-top: 0;
+}
+
+/* A part of a conversation that could not be drawn, hidden, and in its place a card as the Claude Code panel's new look
+   draws one in a message's row (chat.js hideTurn): a box in the well's fill with a thin edge, its error mark hidden,
+   Something went wrong in the error's text colour, Couldn't show this part., Show logs underlined, and the error in
+   quiet code. In place of a step of its turn's line the card is that step, indented as the steps are, with a red dot
+   on the box's first line. */
+.turn-hidden {
+  display: none !important;
+}
+.turn-broken {
+  margin: 13px 0;
+}
+body .turn-broken.part-broken-step {
+  margin: 0;
+}
+body .turn-broken.part-broken-step::before {
+  top: 19px;
+  background: var(--fail);
+}
+body .turn-broken.part-broken-step[data-steps]::after {
+  --dot-mid: 22.5px;
+}
+body .turn-broken.part-broken-step[data-steps="first"]::after {
+  top: calc(var(--dot-mid) + 7px);
+}
+body .turn-broken.part-broken-step[data-steps="last"]::after {
+  height: calc(var(--dot-mid) - 7px);
+}
+.part-broken {
+  display: grid;
+  grid-template-columns: 0 minmax(0, 1fr);
+  gap: 2px 0;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--at-box-border);
+  border-radius: 8px;
+  background: var(--at-well);
+  color: var(--at-ink-read, var(--vscode-foreground));
+  font-size: calc(1em * 12 / 13);
+  line-height: 1.4;
+}
+.part-broken > .codicon {
+  display: none;
+}
+.part-broken > :not(.codicon) {
+  grid-column: 2;
+  justify-self: start;
+  margin: 0;
+  font-weight: 400;
+}
+.part-broken > .part-broken-head {
+  color: oklch(from var(--vscode-errorForeground) clamp(0.76, l, 0.82) max(c, 0.12) h);
+  font-size: calc(1em * 13 / 12);
+  font-weight: 500;
+}
+body.vscode-dark .part-broken > .part-broken-head {
+  color: oklch(from var(--vscode-errorForeground) clamp(0.74, l, 0.78) min(c, 0.16) h);
+}
+body.vscode-light .part-broken > .part-broken-head {
+  color: oklab(from var(--vscode-errorForeground) min(l, 0.47) a b);
+}
+body.vscode-high-contrast .part-broken > .part-broken-head {
+  color: var(--vscode-errorForeground);
+}
+.part-broken-logs {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 75%, transparent);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+body.vscode-high-contrast .part-broken-logs {
+  text-decoration-color: currentColor;
+}
+.part-broken-why {
+  font-family: var(--mono);
+  font-size: calc(1em * 13 * 0.85 / 12);
+  color: color-mix(in oklab, var(--at-ink-quiet, var(--muted)) 60%, var(--at-ink-strong, var(--vscode-foreground)));
+  background: none;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The hover of a row of the rail's list on Codex's page (chat.js): its message on as many lines as it takes. */
+.rail-tip .cx-tip-main { white-space: pre-wrap; overflow-wrap: anywhere; }
+

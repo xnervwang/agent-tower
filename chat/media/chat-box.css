@@ -1,0 +1,1277 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The rules of chat.css for the message box and the editor (Fork from here, the context pill, detached commands), and
+   what is the agent's own (media/agent-own.js): folded asides and wake-ups. A page loads the sheets cut from chat.css
+   at its section heads right after it and in its order (src/ui/page-files.js), so that each rule keeps its place. */
+
+/* ---------- the message box and the editor (Fork from here, the context pill, detached commands) ---------- */
+
+/* Fork from here and Rewind sit side by side at the top right of a user message, shown on hover. */
+.user-actions {
+  position: absolute;
+  top: -10px;
+  right: 8px;
+  z-index: 2;
+  display: flex;
+  gap: 6px;
+}
+.user-actions button.rewind {
+  position: static;
+}
+/* While the list of your messages is open over the right side of the log, the buttons sit at the message's left end. */
+body.outline-open .user-actions {
+  right: auto;
+  left: 8px;
+}
+/* Edit message's box in place of the message (chat.js openEdit): its words, then Cancel and Send. */
+.edit-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--at-page-mark, var(--vscode-focusBorder));
+  border-radius: 12px;
+  background: var(--vscode-input-background);
+}
+.edit-text {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  font: inherit;
+  color: var(--vscode-input-foreground);
+  background: transparent;
+  border: 0;
+  outline: none;
+}
+.edit-note {
+  font-size: var(--small);
+  color: var(--vscode-errorForeground);
+}
+.edit-note[hidden] {
+  display: none;
+}
+.edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+/* The line a forked conversation starts with links the conversation it came from. */
+/* A Codex conversation's working folder that is gone (chat.js createCwd). */
+.cwd-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 8px 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--vscode-textBlockQuote-background, var(--pill));
+}
+.cwd-notice > .codicon {
+  align-self: center;
+}
+.cwd-notice.cwd-warning {
+  color: var(--vscode-editorWarning-foreground);
+}
+.cwd-title {
+  font-weight: 600;
+}
+.cwd-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* Claude Code's Editor problems line: its count opens the list. */
+.ide-problems .tool-head {
+  gap: 6px;
+}
+button.problems-found {
+  padding: 0 4px;
+  color: var(--vscode-textLink-foreground);
+  border-radius: 6px;
+}
+button.problems-found:hover {
+  background: var(--pill);
+}
+button.cwd-path {
+  padding: 0 4px;
+  font-family: var(--mono);
+  font-size: var(--small);
+  color: var(--vscode-textLink-foreground);
+  border-radius: 6px;
+}
+button.cwd-path:hover, button.cwd-path.copied {
+  background: var(--pill);
+}
+.forked-link {
+  margin-left: 8px;
+  color: var(--vscode-textLink-foreground);
+}
+.forked-link[hidden] {
+  display: none;
+}
+button.fork {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  font-size: var(--small);
+  border: 0.5px solid var(--muted);
+  border-radius: 14px;
+  background: var(--vscode-editor-background);
+  visibility: hidden;
+}
+button.fork .codicon {
+  font-size: 12px;
+}
+.msg.user:hover button.fork, button.fork:focus-visible {
+  visibility: visible;
+}
+/* Claude Code's panel's Fork or rewind (chat.js openMsgMenu): its arrow alone on a filled square, as in the panel's
+   new look, and shown while its menu is open. */
+button.fork.msg-actions {
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--at-fill-hover);
+  color: var(--at-ink-read);
+}
+button.fork.msg-actions:hover, button.fork.msg-actions.open {
+  background: color-mix(in srgb, var(--at-fg) 22%, transparent);
+  color: var(--at-ink-strong);
+}
+button.fork.msg-actions.open {
+  visibility: visible;
+}
+.msg-actions-icon {
+  width: 14px;
+  height: 14px;
+}
+/* The line under Fork session from here. */
+.msg-menu .menu-line {
+  height: 1px;
+  margin: 4px 10px;
+  background: var(--at-hairline);
+}
+
+/* The context pill under the box: lit while its item goes with the message, struck through once left out. A Claude Code or
+   OpenCode page draws it as the Claude Code panel's selection chip (claude-composer-footer.css). */
+.ctx-pill {
+  gap: 2px;
+  padding: 0 4px 0 8px;
+}
+.ctx-pill button {
+  height: 18px;
+  padding: 0;
+  line-height: 18px;
+  border-radius: 0;
+  background: transparent;
+}
+.ctx-pill #addSelection {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ctx-pill #addSelection::before {
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+.ctx-pill.ctx-file #addSelection::before {
+  content: '\ea7b';
+}
+/* A file's name in two parts (chat.js renderCtx): where the pill is too narrow for it, the first part is cut short and
+   the extension stays, as in the Claude Code panel's new look. */
+.ctx-pill #addSelection:has(> .ctx-name-start) {
+  display: flex;
+  align-items: center;
+}
+.ctx-pill #addSelection:has(> .ctx-name-start)::before {
+  flex: none;
+}
+.ctx-pill #addSelection > .ctx-name-start {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+.ctx-pill #addSelection > .ctx-name-end {
+  flex: none;
+  white-space: pre;
+}
+.ctx-pill.on {
+  background: var(--vscode-inputOption-activeBackground, var(--pill-hover));
+  color: var(--vscode-inputOption-activeForeground, var(--vscode-foreground));
+}
+.ctx-pill.dropped #addSelection {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.ctx-drop {
+  flex: none;
+  width: 14px;
+  color: var(--muted);
+}
+.ctx-drop:hover {
+  color: var(--vscode-foreground);
+}
+
+/* Edit automatically: the mode pill is outlined so it is not mistaken for the asking mode. */
+.mode-pick.auto-edit {
+  box-shadow: inset 0 0 0 1px var(--vscode-focusBorder);
+}
+
+
+/* In a narrow box the context pill and the mode pill give way before the row of buttons wraps:
+   their flex basis is 0, and they take nearly all the room that is left, up to their own width. The mode pill gives
+   way inside the group it shares with the send and stop buttons; the group keeps them together at the right end, on
+   the second row too when the row wraps. Its 94px are the mode pill's 64px and the send button. */
+#tools .ctx-pill {
+  flex: 100 1 0;
+  min-width: 64px;
+  max-width: max-content;
+}
+#tools .send-group {
+  flex: 100 1 0;
+  min-width: 94px;
+  max-width: max-content;
+  display: inline-flex;
+  align-items: center;
+  /* With a short mode name such as Plan the content is narrower than the 94px, so it keeps the send button at the end. */
+  justify-content: flex-end;
+  gap: 2px;
+  margin-left: auto;
+}
+#tools .send-group:has(#mode[hidden]) {
+  flex: none;
+  min-width: 0;
+}
+#tools .mode-pick {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+#tools .mode-pick select {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+/* On a Claude Code or OpenCode page the mode and channel pickers keep, to their left, the room their widest choice
+   takes over the one they show (pick-room.js), so that another choice moves only the picker's own left edge and none
+   of the buttons before it. Not on the narrow box's lines, where composer-fit.js fits the row part by part (below). */
+body[data-look="panel"] #tools .mode-pick {
+  margin-left: var(--pick-room, 0px);
+}
+
+.msg.user .user-box {
+  padding: 6px 10px 6px 12px;
+  border-radius: 10px;
+}
+/* A word longer than the log is wide breaks rather than pushing the log sideways. */
+.md {
+  overflow-wrap: break-word;
+}
+/* In a narrow log, as in a side bar, a turn's figures on their own row after a turn that ended with something else
+   wrap rather than run past the log's edge, a long model name breaking where it must; under a reply they end in an
+   ellipsis instead (the reply's time line). */
+@container (max-width: 480px) {
+  .figures-row .figures {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  /* Each part ("ctx 15%", "opus-5-5") stays whole, the line wrapping between the parts;
+     only one longer than the line breaks. Below the settings that hide a part, which outrank this. */
+  :where(.figures-row) .figures :is(.fig, .dur) {
+    display: inline-block;
+    max-width: 100%;
+  }
+}
+/* A row's time line, its time, its delay and its figures (chat.js callFiguresInto), wraps
+   where the log is too narrow for it: between the parts, each part whole, only one longer than the line breaking.
+   On one line it would run past the log's column and put a scrollbar under the log, which takes 10px of its height. */
+.meta > .call-figures {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.meta > .call-figures > :is(.fig, .dur) {
+  display: inline-block;
+  max-width: 100%;
+}
+/* Under a reply the time takes a line of its own, so neither the reply's last words nor its headings, tables and
+   lists wrap around it. */
+.tl > .meta.with-figures {
+  float: none;
+  display: block;
+  margin-right: 0;
+}
+.msg.reply.tl > .meta {
+  float: none;
+  display: block;
+  margin-right: 0;
+}
+/* A readable line length for prose in a wide editor. */
+.msg.reply .md > :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote) {
+  max-width: 760px;
+}
+/* Learn Claude Code on a Claude Code conversation's empty page (learn.js): its rows, each ticked once done, with Show me. */
+#learn {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: min(440px, calc(100% - 40px));
+  margin-top: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
+  border-radius: 6px;
+  text-align: left;
+  color: var(--vscode-foreground);
+}
+#learn .learn-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+#learn .learn-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+}
+#learn .learn-text {
+  flex: 1;
+  min-width: 0;
+}
+#learn .learn-row.next:not(.done) .learn-text {
+  font-weight: 600;
+}
+#learn .learn-row.done .learn-text {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+#learn .learn-show, #learn .learn-link, #learn .learn-try {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--vscode-textLink-foreground);
+  font: inherit;
+  font-size: var(--small);
+  cursor: pointer;
+}
+#learn .learn-more {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 2px 0 6px 24px;
+  font-size: var(--small);
+}
+#learn .learn-desc, #learn .learn-foot {
+  margin: 0;
+  color: var(--muted);
+}
+#learn .learn-finish {
+  align-self: flex-start;
+  margin-top: 6px;
+}
+#learn .learn-links {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+  color: var(--muted);
+}
+
+/* The bar of a conversation in another working tree of the window folder's repository (chat.js 'worktree'). */
+#worktreeBar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
+  font-size: var(--small);
+  color: var(--muted);
+}
+#worktreeBar[hidden] {
+  display: none;
+}
+#worktreeBar .worktree-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--vscode-foreground);
+  font-weight: 600;
+}
+#worktreeBar .worktree-open {
+  margin-left: auto;
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--vscode-textLink-foreground);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* The header of a Claude Code or OpenCode page in a tab, as the Claude Code panel's new look has one over the
+   conversation: 34px high over a hairline, the title in bold from the column's left edge, and its buttons ending at the
+   message box's right edge, 30px apart. */
+#pageHead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 35px;
+  padding: 0 max(var(--page-side), calc((100% - var(--dock)) / 2));
+  border-bottom: 1px solid var(--at-hairline);
+  background: var(--page-bg);
+}
+#pageHead .page-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: inherit;
+  font-weight: 600;
+  color: var(--at-ink-strong);
+}
+/* Before the conversation has a title the header has no heading: an empty one is not drawn, so a screen reader finds
+   none there, and the buttons keep to the right without it. */
+#pageHead .page-title:empty {
+  display: none;
+}
+#pageHead .page-acts {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  margin-right: -6px;
+  margin-left: auto;
+}
+#pageHead .head-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--vscode-icon-foreground, var(--vscode-foreground));
+  cursor: pointer;
+}
+#pageHead .head-btn:hover:not(:disabled),
+#pageHead .head-btn[aria-pressed="true"] {
+  background: var(--vscode-toolbar-hoverBackground, var(--at-fill-hover));
+}
+#pageHead .head-btn:focus-visible {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: -1px;
+}
+#pageHead .head-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+/* A page with the header has no history button in the row under the message box, as the Claude Code panel's has
+   none: the conversation list opens the folder's other conversations. The header and the bottom bar are both children
+   of the body; a :has() rule on the body would have the browser check the whole page again after any change in it.
+   Hidden so whatever the row's width, it has not given way, and the … button's menu does not list it (composer-fit.js). */
+#pageHead ~ #bottom #tools #historyBtn {
+  display: none;
+  --given-way: 0;
+}
+/* The pinned message has no top or bottom border (the new look's section), on every agent's page, so the strip over it
+   and the band under it start at its edges: the strip covers the 8px between it and the header's hairline, not the
+   hairline. */
+#pinned::before {
+  top: -8px;
+}
+#pinned::after {
+  top: 100%;
+}
+#recent .recent-needs {
+  color: var(--vscode-foreground);
+}
+
+/* The empty page's latest conversations, in the sizes, inks and box of the Claude Code panel's list of recent
+   sessions: at most 26em wide and centred, inside the room its column leaves at each side (8px and its scroll bar's
+   8px), its rows one under another at a line height of 1.6, 24px under the wordmark. Its heading and each row's time
+   are at 12/13 of the chat's text in the quiet ink, each row's title in the reading ink. #welcome lets the pointer
+   through; this list takes clicks. */
+#recent {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  width: min(26em, calc(100% - 32px));
+  margin-top: 6px;
+  line-height: 1.6;
+  text-align: left;
+}
+#recent .recent-head {
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  color: var(--welcome-quiet);
+  padding: 0 8px 4px;
+}
+#recent .recent-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--welcome-ink-read);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#recent .recent-row:hover {
+  background: var(--vscode-list-hoverBackground);
+  outline: none;
+}
+/* A row with keyboard focus is ringed in the focus colour, its corners rounded, and not filled, as the Claude Code
+   panel's new look rings its recent sessions. */
+#recent .recent-row:focus-visible {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: -1px;
+}
+/* A row's agent mark, once another agent's conversation is in the list (chat.js paintRecent); its title's baseline
+   stays where it is. */
+#recent .recent-mark {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  align-self: center;
+  margin-right: -4px;
+}
+#recent .recent-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#recent .recent-meta {
+  flex: none;
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  color: var(--welcome-quiet);
+}
+/* In the log's right margin, under the rail and above the bottom bar, where no text runs, so that it covers none at
+   any width of the page. */
+#toBottom {
+  position: fixed;
+  right: calc(var(--sb, 0px) + 2px);
+  bottom: calc(var(--float-h, 0px) + 8px);
+  z-index: 5;
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--vscode-input-border, var(--rule));
+  border-radius: 50%;
+  background: var(--vscode-input-background);
+  color: var(--vscode-foreground);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .25);
+  cursor: pointer;
+}
+#toBottom[hidden] {
+  display: none;
+}
+#toBottom:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+/* On every agent's page it is the Claude Code panel's new look's: a 28px round button over the middle of the message
+   box, 8px above it, raised over the log with a grey ring, and with an orange dot at its top right, ringed in the
+   page's background, while rows came in below (chat.js paintToBottom). */
+body #toBottom {
+  right: auto;
+  left: 50%;
+  bottom: calc(var(--float-h, var(--fade)) - var(--fade) + 8px);
+  width: 28px;
+  height: 28px;
+  transform: translateX(-50%);
+  border-color: color-mix(in srgb, var(--vscode-foreground) 55%, transparent);
+  background: var(--at-raised);
+  color: var(--at-ink-strong);
+  box-shadow: none;
+}
+body #toBottom:hover {
+  background: linear-gradient(var(--at-fill-hover), var(--at-fill-hover)), var(--at-raised);
+}
+body #toBottom.has-new::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--palette-claude-code-icon);
+  box-shadow: 0 0 0 2px var(--page-bg);
+}
+/* The channel picker, hidden when the agent has only one channel. */
+.mode-pick.channel-pick:has(#channel[hidden]) {
+  display: none;
+}
+/* Code blocks show their copy button all the time, faded. */
+.code .copy {
+  opacity: .55;
+}
+.code .code-lang {
+  position: absolute;
+  top: 8px;
+  right: 34px;
+  font-family: var(--mono);
+  font-size: var(--small);
+  color: var(--faint);
+  pointer-events: none;
+  user-select: none;
+}
+/* As the Claude Code panel's new look heads a code block, on every agent's page: the language's name at the top left,
+   over the code, which starts a line lower; none in a thinking row. */
+.code > .code-lang {
+  top: 6px;
+  left: 10px;
+  right: auto;
+  font-family: var(--at-page-font);
+  font-weight: 500;
+  line-height: 1.4;
+}
+.code:has(> .code-lang) > pre {
+  padding-top: calc(11px + var(--small) * 1.4);
+}
+details .code > .code-lang {
+  display: none;
+}
+details .code:has(> .code-lang) > pre {
+  padding-top: 8px;
+}
+.msg.user .bubble code {
+  font-family: var(--mono);
+  font-size: .92em;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--vscode-foreground) 10%, transparent);
+}
+
+/* ---------- what is the agent's own (media/agent-own.js), folded asides, wake-ups ---------- */
+
+/* A row of the agent's own is a tool row; one with nothing to open has no chevron and no hand. */
+.tool.other.other-bare > .tool-head {
+  cursor: default;
+}
+.tool.other.other-warn::before {
+  background: var(--vscode-editorWarning-foreground);
+}
+.tool.other.other-warn .tool-name {
+  color: var(--vscode-editorWarning-foreground);
+}
+/* Its rows are labelled TEXT and DETAIL, wider than IN and OUT. */
+.tool.other .tool-row-label {
+  width: 6ch;
+}
+.tool.other .other-md {
+  padding: 8px 12px;
+}
+.tool.other .other-md + .tool-row {
+  border-top: 1px solid var(--rule);
+}
+/* A hook's feedback or an Agent Tower notice: a grey line, as Thinking is, that opens to the text as it was sent. */
+details.reasoning.aside .aside-text {
+  margin-top: 4px;
+  font-size: 0.95em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+details.reasoning.aside > summary .label {
+  overflow-wrap: anywhere;
+}
+/* A Claude Code scheduled prompt (chat.js paintFired): its time on a line of its own above the prompt, a clock in front
+   and what fired it after, with no badge (chat.js paintWakeup). */
+.msg.user.fired .meta {
+  float: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 1px 0 4px;
+  line-height: 19.5px;
+}
+.msg.user.fired .meta .wake-clock {
+  margin-right: -4px;
+  font-size: 12px;
+  color: var(--faint);
+}
+.wake-fired {
+  font-size: var(--small);
+  color: var(--vscode-descriptionForeground);
+}
+/* The badge on a message a scheduled wake-up sent. */
+.wake-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 8px;
+  font-size: var(--small);
+  line-height: 18px;
+  color: var(--muted);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  white-space: nowrap;
+}
+/* Agent Tower's notice (chat.js paintTowerNotice), drawn as another conversation's message is (.msg.user.peer): its
+   mark, the extension's icon, at its left, over its line the name Agent Tower and the time in the small grey words of a
+   sender's line, and its one line, which conversations and what happened to them, in the same grey bubble, cut at the
+   log's column, with a chevron. Opened, the bubble holds the whole notice in place of its line (.aside-fold). */
+#log details.aside.tower-notice {
+  position: relative;
+  margin: 18px 0 14px;
+  padding: 0 0 0 30px;
+  font-style: normal;
+  color: var(--vscode-foreground);
+  --peer-bg: rgba(128, 128, 128, .12);
+}
+body.vscode-light #log details.aside.tower-notice {
+  --peer-bg: rgba(0, 0, 0, .05);
+}
+body.vscode-high-contrast #log details.aside.tower-notice, body.vscode-high-contrast-light #log details.aside.tower-notice {
+  --peer-bg: transparent;
+}
+#log details.aside.tower-notice::before, #log details.aside.tower-notice::after {
+  display: none;
+}
+#log details.aside.tower-notice > summary {
+  display: block;
+  list-style: none;
+  cursor: pointer;
+}
+#log details.aside.tower-notice > summary::-webkit-details-marker {
+  display: none;
+}
+#log details.aside.tower-notice .tn-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  overflow: hidden;
+  user-select: none;
+}
+#log details.aside.tower-notice .tn-mark svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+#log details.aside.tower-notice .tn-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 2px 0 3px;
+  font-size: var(--small);
+  line-height: 18px;
+  color: var(--vscode-descriptionForeground);
+}
+#log details.aside.tower-notice .tn-name {
+  font-weight: 600;
+  color: var(--vscode-textLink-foreground);
+}
+#log details.aside.tower-notice .tn-line {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 5px 10px;
+  background: var(--peer-bg);
+  border: 1px solid transparent;
+  border-radius: 3px 10px 10px 10px;
+}
+body.vscode-high-contrast #log details.aside.tower-notice .tn-line, body.vscode-high-contrast-light #log details.aside.tower-notice .tn-line,
+body.vscode-high-contrast #log details.aside.tower-notice > .aside-text, body.vscode-high-contrast-light #log details.aside.tower-notice > .aside-text {
+  border-color: var(--vscode-contrastBorder, var(--vscode-descriptionForeground));
+}
+#log details.aside.tower-notice .tn-words {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#log details.aside.tower-notice .tn-line .codicon {
+  flex: none;
+  font-size: 12px;
+  color: var(--vscode-descriptionForeground);
+}
+#log details.aside.tower-notice[open] .tn-line {
+  display: none;
+}
+#log details.aside.tower-notice > .aside-text {
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 5px 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--peer-bg);
+  border: 1px solid transparent;
+  border-radius: 3px 10px 10px 10px;
+}
+/* Agent Tower's notice opened (chat.js noticeBody): a line for each conversation it tells of, its letter in a round mark
+   in the colour its messages have (.msg.user.peer > .peer-mark), its title as a sender's name, what happened to it,
+   and under it the lines about it, indented, in the grey of a sender's line; the notice's own words between; and,
+   under a long one, Show all as a link. */
+#log details.aside.tower-notice > .aside-text > .tn-body {
+  display: block;
+}
+#log details.aside.tower-notice .tn-row + .tn-row, #log details.aside.tower-notice .tn-text + .tn-row,
+#log details.aside.tower-notice .tn-row + .tn-text, #log details.aside.tower-notice .tn-text + .tn-text {
+  margin-top: 4px;
+}
+#log details.aside.tower-notice .tn-who {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 6px;
+}
+#log details.aside.tower-notice .tn-row .peer-mark {
+  flex: none;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--page-bg);
+  background: var(--peer-bar, var(--vscode-descriptionForeground));
+  border-radius: 50%;
+  user-select: none;
+}
+#log details.aside.tower-notice .tn-row[data-peer-slot] .peer-mark {
+  color: #fff;
+}
+#log details.aside.tower-notice .tn-nameless {
+  font-weight: 600;
+}
+.tn-sub {
+  padding-left: 22px;
+  font-size: var(--small);
+  color: var(--vscode-descriptionForeground);
+}
+#log details.aside.tower-notice .tn-all {
+  display: block;
+  margin: 6px 0 0;
+  padding: 0;
+  font: inherit;
+  font-size: var(--small);
+  color: var(--vscode-textLink-foreground);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+#log details.aside.tower-notice .tn-all:hover {
+  text-decoration: underline;
+}
+/* A notice queued (chat.js queuedNotice): the card as it will be in the log, spaced as a queued message is, its line
+   edged with the queue's dashes, and Queued at its top right, clear of its name and time. */
+#log > #queued .queued-msg.queued-notice {
+  position: relative;
+  margin: 16px 0 8px;
+}
+#log > #queued .queued-notice details.aside.tower-notice {
+  margin: 0;
+}
+#log > #queued .queued-notice details.aside.tower-notice .tn-head {
+  padding-right: 64px;
+}
+#log > #queued .queued-notice details.aside.tower-notice .tn-line, #log > #queued .queued-notice details.aside.tower-notice > .aside-text {
+  border: 1px dashed var(--muted);
+}
+/* The chevron that folds an opened notice back to its line (chat.js asideWords) sits at the top right corner of the
+   notice's block, floated to the end of its text's first line and as tall as that line, so that it takes no line of
+   its own. It points down, as an opened line's chevron does. */
+#log details.aside > .aside-text > .aside-fold {
+  float: right;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.5em;
+  margin: 0 -6px 0 8px;
+  padding: 0 2px;
+  line-height: 1;
+  color: var(--vscode-descriptionForeground);
+  border-radius: 4px;
+}
+#log details.aside > .aside-text > .aside-fold:hover {
+  color: var(--vscode-foreground);
+}
+#log details.aside > .aside-text > .aside-fold .codicon {
+  font-size: 12px;
+}
+body.cx-tl #log details.aside.cx-hook > .aside-text > .aside-fold {
+  display: none;
+}
+/* A message that is not your own words folded to one line (media/line-msg.js), as the Claude Code panel's new look
+   draws a message another conversation or a subagent sent: small words in the description colour in the middle of the
+   log, as the program's lines (.sys-line) are, no box, the icon, the time, who sent it and its first words cut at the
+   column's edge, then a chevron; a click shows the whole message under the line in a light well, as a notice's line
+   opens, with no time or sender line of its own and no Show more. */
+#log .msg.user.line-msg, #log .msg.user.peer.line-msg {
+  margin: 8px 0;
+  padding: 0 12px;
+}
+#log .msg.user.line-msg > .line-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--small);
+  line-height: 18px;
+  color: var(--vscode-descriptionForeground);
+  white-space: nowrap;
+  cursor: pointer;
+  border-radius: 4px;
+}
+/* A scheduled prompt that the program fired without sending its text (line-msg.js `mark`) is a line saying what fired
+   it; it opens nothing. */
+#log .msg.user.line-msg.line-mark > .line-head {
+  cursor: default;
+}
+#log .msg.user.line-msg > .line-head:focus-visible {
+  outline: 1px solid var(--at-focus-outline, var(--vscode-focusBorder));
+  outline-offset: 1px;
+}
+#log .msg.user.line-msg .line-icon, #log .msg.user.line-msg .line-chev {
+  flex: none;
+  font-size: 12px;
+}
+#log .msg.user.line-msg .line-time {
+  flex: none;
+}
+#log .msg.user.line-msg .line-words {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#log .msg.user.line-msg.line-open .line-chev {
+  transform: rotate(90deg);
+}
+#log .msg.user.line-msg:not(.line-open) > :not(.line-head) {
+  display: none !important;
+}
+#log .msg.user.line-msg > .peer-mark, #log .msg.user.line-msg > .meta, #log .msg.user.line-msg .user-box .meta,
+#log .msg.user.line-msg .wake-badge, #log .msg.user.line-msg .fold-more, #log .msg.user.line-msg .fold-less {
+  display: none !important;
+}
+#log .msg.user.line-msg .user-box {
+  margin: 4px 0 0;
+  text-align: left;
+  padding: 6px 10px;
+  background: color-mix(in srgb, var(--vscode-foreground) 5%, transparent);
+  border: none;
+  border-radius: 6px;
+  color: var(--vscode-foreground);
+}
+body.vscode-high-contrast #log .msg.user.line-msg .user-box, body.vscode-high-contrast-light #log .msg.user.line-msg .user-box {
+  border: 1px solid var(--vscode-contrastBorder, var(--vscode-descriptionForeground));
+}
+#log .msg.user.line-msg .fold-clip {
+  max-height: none !important;
+}
+/* Review mode under a message at its right, as Codex's page writes it there: small words in the description colour,
+   no box, where a goal's Sent as goal is (.sent-goal). */
+.review-mark {
+  margin-top: 4px;
+  text-align: right;
+  font-size: var(--small);
+  color: var(--vscode-descriptionForeground, var(--muted));
+}
+/* The explanation Codex gives with a plan update, under its list. */
+.todo-note {
+  margin-top: 4px;
+  color: var(--muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A history shown while another program has the conversation (chat.js applyReadOnly): a banner above the log in the
+   theme's warning colours, with Retry at its end, and the message box dimmed, as it takes no input meanwhile. The
+   empty page's invitation to ask is left out. */
+/* A sub-agent's tab: a line above the log with a back arrow to the conversation that started it (chat.js applyParent). */
+/* A request's own heading (Codex's Terminal, Edit files) is the card's quiet first word; its question follows. */
+.perm-heading {
+  font-weight: normal;
+  color: var(--muted);
+}
+.parent-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  margin: 8px 16px 0;
+}
+.parent-bar[hidden] {
+  display: none;
+}
+.parent-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 2px 8px;
+  border-radius: 6px;
+  color: var(--vscode-foreground);
+}
+.parent-back:hover:not(:disabled) {
+  background: var(--pill);
+}
+.parent-label {
+  flex: none;
+  color: var(--muted);
+}
+.parent-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.held-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 16px 0;
+  padding: 4px 8px;
+  color: var(--vscode-inputValidation-warningForeground, var(--vscode-foreground));
+  background: var(--vscode-inputValidation-warningBackground, var(--pill));
+  border-left: 3px solid var(--vscode-inputValidation-warningBorder, var(--vscode-editorWarning-foreground));
+  border-radius: 6px;
+}
+.held-bar > .codicon {
+  flex: none;
+  color: var(--vscode-editorWarning-foreground);
+}
+.held-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.held-retry {
+  flex: none;
+}
+/* A Codex conversation that did not open: Codex's own page's red row, its title over Codex's words. */
+.held-bar.held-error {
+  color: var(--vscode-inputValidation-errorForeground, var(--vscode-foreground));
+  background: var(--vscode-inputValidation-errorBackground, var(--pill));
+  border: 1px solid var(--vscode-inputValidation-errorBorder, var(--vscode-errorForeground));
+  border-left-width: 1px;
+  padding: 8px 12px;
+}
+.held-bar.held-error > .codicon {
+  color: inherit;
+  align-self: flex-start;
+}
+.held-bar.held-error .held-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.held-bar.held-error .held-text::first-line {
+  font-weight: 600;
+}
+.held-bar.held-error .held-retry {
+  padding: 4px 12px;
+  color: var(--at-main-button-text);
+  background: var(--at-main-button-fill);
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 4px;
+}
+.held-bar.held-error .held-retry:hover:not(:disabled) {
+  background: var(--at-main-button-hover);
+}
+body.read-only #composer {
+  opacity: 0.5;
+}
+body.read-only #welcome {
+  display: none;
+}
+/* The box over the log once the agent's program quit while a turn ran (chat.js applyExit), as the Claude Code panel's
+   new look draws it: a red edge on a red-tinted ground, the error mark, two lines in the text's colour, Details and Show
+   logs quieter under them, and × at the top right; it lines up with the log's column. */
+.exit-box {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 8px max(var(--page-side), calc((100% - var(--dock)) / 2)) 0;
+  padding: 8px 4px 8px 12px;
+  color: var(--at-ink-strong, var(--vscode-foreground));
+  background: color-mix(in srgb, var(--vscode-errorForeground) 12%, var(--page-bg));
+  border: 1px solid color-mix(in srgb, var(--vscode-errorForeground) 75%, var(--page-bg));
+  border-radius: 8px;
+  line-height: 1.4;
+}
+.exit-box > .codicon-error {
+  flex: none;
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--vscode-errorForeground);
+}
+.exit-words {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.exit-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 24px;
+  margin: 2px 0 0 -4px;
+  padding: 0 4px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--at-ink-read, var(--vscode-foreground));
+  font: inherit;
+  cursor: pointer;
+}
+.exit-fold:hover {
+  color: var(--at-ink-strong, var(--vscode-foreground));
+}
+.exit-fold > .codicon {
+  font-size: 12px;
+}
+.exit-fold[aria-expanded="true"] > .codicon {
+  rotate: 90deg;
+}
+.exit-detail {
+  margin: 0 0 4px;
+  padding: 6px 8px;
+  max-height: 10.5lh;
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--at-well);
+  box-shadow: inset 0 0 0 1px var(--at-box-border);
+  color: var(--vscode-foreground);
+  font-family: var(--mono);
+  font-size: var(--small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* An ordinary error's output (chat.js applyExit, `failed`), open 6px under its words as the panel's is, each line a row
+   that goes on under its own start once it is too long for the box. */
+.exit-failed .exit-detail {
+  margin-top: 6px;
+}
+/* On a page at least 400px high an open output reaches 20px further right, under the column of ×, as the panel's does. */
+@media (min-height: 400px) {
+  .exit-detail {
+    margin-right: -20px;
+  }
+}
+/* In a dark theme the output's well is the panel's for an error's output, a little fainter than other wells. */
+body.vscode-dark .exit-detail {
+  --at-well: rgb(0 0 0 / 0.24);
+}
+.exit-line {
+  display: block;
+  padding-left: 2ch;
+  text-indent: -2ch;
+}
+.exit-acts {
+  margin-top: 4px;
+}
+.exit-logs,
+.exit-help {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--at-ink-quiet, var(--muted));
+  font: inherit;
+  font-size: var(--small);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.exit-help {
+  margin-inline-start: 10px;
+}
+.exit-logs:hover,
+.exit-help:hover {
+  color: var(--at-ink-strong, var(--vscode-foreground));
+}
+.exit-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--at-ink-quiet, var(--muted));
+  cursor: pointer;
+}
+.exit-close:hover {
+  color: var(--at-ink-strong, var(--vscode-foreground));
+  background: var(--pill);
+}
+
+/* Codex's Plan and IDE context toggles beside the model: pills with an icon, lit while on (media/codex-turn.js). */
+#tools .turn-toggle {
+  gap: 4px;
+  cursor: pointer;
+}
+#tools .turn-toggle .codicon {
+  font-size: 12px;
+}
+#tools .turn-toggle.on {
+  background: var(--vscode-inputOption-activeBackground, var(--pill-hover));
+  color: var(--vscode-inputOption-activeForeground, var(--vscode-foreground));
+  box-shadow: inset 0 0 0 1px var(--vscode-inputOption-activeBorder, transparent);
+}
+body[data-agent]:not(.vscode-high-contrast) #tools .turn-toggle.on {
+  background: color-mix(in srgb, var(--at-page-mark) 25%, transparent);
+  color: var(--vscode-foreground);
+  box-shadow: inset 0 0 0 1px var(--at-page-mark);
+}
+#tools .turn-toggle:focus-visible {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: 1px;
+}
+
+/* Implement this plan? over the box once a turn in plan mode proposed one, as Codex's panel asks it. */
+#implementAsk {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--vscode-input-border, var(--rule));
+  border-radius: 8px;
+  background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+}
+#implementAsk[hidden] {
+  display: none;
+}
+#implementAsk .implement-q {
+  flex: 1 1 auto;
+  font-weight: 600;
+}
+

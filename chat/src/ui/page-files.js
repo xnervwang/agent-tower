@@ -49,6 +49,15 @@ const STYLES = Object.freeze([
   /* Each agent's colours, the one sheet that writes them, before every sheet that takes them from its variables. */
   ['media', 'palette.css'],
   ['media', 'chat.css'],
+  /* The rest of chat.css, cut at its section heads into sheets that follow it in its order, so that each rule keeps
+     its place: the conversation, what the log shows beside its rows, the bottom of the page, the blocks a row or a
+     reply holds, the message box, and the page's looks. */
+  ['media', 'chat-log.css'],
+  ['media', 'chat-media.css'],
+  ['media', 'chat-composer.css'],
+  ['media', 'chat-blocks.css'],
+  ['media', 'chat-box.css'],
+  ['media', 'chat-look.css'],
   /* The panel look's own rules from chat.css (a Claude Code page, an OpenCode page, the plan's tab), right after it,
      where they keep their place before every other sheet. */
   ['media', 'claude-chat.css'],
