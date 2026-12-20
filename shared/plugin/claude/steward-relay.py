@@ -178,10 +178,10 @@ model and the effort against the choices in the conversation's model record when
 through Agent Tower for another agent's conversation.
 
 A key "<source id>:<session id>" (steward_table.py) names another agent's conversation. An OpenCode session id, which
-starts with ses_, also names one alone, and so does a Codex thread id that this steward's list holds only as a Codex
-conversation (steward_table.key_for); any other bare id is read as a Claude Code session id. As with a Claude Code
-conversation, only the conversation's lead steward can send a plain message or run --rename, --close, --resume or
---archive. The VS Code window that shows the steward carries these requests out through Agent Tower; Agent Tower's
+starts with ses_, also names one alone, and so does a Codex thread id or an Antigravity session id that this steward's
+list holds only as that agent's conversation (steward_table.key_for); any other bare id is read as a Claude Code session
+id. As with a Claude Code conversation, only the conversation's lead steward can send a plain message or run --rename,
+--close, --resume or --archive. The VS Code window that shows the steward carries these requests out through Agent Tower; Agent Tower's
 docs/protocol.md names the method for each. --take-lead, --hand-over and --suggest-title also accept the key. Agent Tower
 sends a message as the user's in the window where the conversation is open, and refuses it while the conversation waits
 for the user to approve a tool or answer a question. For --close, it closes the conversation's editor tab in the window
@@ -259,7 +259,8 @@ SHARED = {"": "relay", "--rename": "relay", "--take": "manage", "--drop": "manag
 # Added to the window's refusal of a conversation named by a bare id read as a Claude Code session id, when the
 # refusal says this steward does not manage it.
 NOT_MANAGED = "not one this supervisor manages"
-BARE_HINT = " %s was read as a Claude Code session id; name a Codex conversation codex:<thread id> and an OpenCode one opencode:<session id>."
+BARE_HINT = (" %s was read as a Claude Code session id; name a Codex conversation codex:<thread id>, an Antigravity one "
+             "antigravity:<session id> and an OpenCode one opencode:<session id>.")
 TEMPORARY = " It is a temporary conversation: the session list does not show it, and it is deleted from disk a while after it is closed."
 NOT_TEMPORARY = " It could not be made temporary (%s)."
 # How the tab of a conversation --open or --resume opened came up (the answer's "shown").

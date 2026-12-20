@@ -43,7 +43,7 @@ const CONTEXT = 'agentTower.supervisorsKept';
 /* The id of this extension, which the sources of its own chat pages give as theirs. */
 const SELF = `${brand.publisher}.${brand.packageName}`;
 /* The agents' names, for a conversation only the conversation host's state file names. */
-const HOST_LABELS = Object.freeze({ claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' });
+const HOST_LABELS = Object.freeze({ claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', antigravity: 'Antigravity' });
 const STEP_MS = 30000;
 const PASS_MS = 3000;
 const READY_MS = 60000;

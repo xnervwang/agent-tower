@@ -35,10 +35,12 @@
  *             is not that
  *   left      from such a conversation, send() ended with nothing after that userMessage and before userMessageTaken,
  *             with nothing letting the conversation go: the host hands over, leaving the program to run the message
- *   steered   from a Codex conversation that was working when it was sent, a userMessageTaken of the clientId of the
- *             userMessage of the text, where the conversation's steerSignal is true: its engine gives it once Codex
- *             answered the turn/steer of the message, which it queues or starts a turn for where Codex will not take
- *             it into the running turn; from one without steerSignal, that userMessage alone
+ *   steered   from a Codex or Antigravity conversation that was working when it was sent, a userMessageTaken of the
+ *             clientId of the userMessage of the text, where the conversation's steerSignal is true: Codex's engine
+ *             gives it once Codex answered the turn/steer of the message, which it queues or starts a turn for where
+ *             Codex will not take it into the running turn, and Antigravity's once agy answered the message's prompt;
+ *             from one without steerSignal, that userMessage alone. Antigravity's engine shows one it keeps for the
+ *             next turn, after the running turn was stopped, with no clientId, and it is `taken` as above
  *   started   a userMessage of the text, then a turnStart, from a Codex conversation: Codex began the turn, also for a
  *             message it would not take into the running turn
  *   kept      send() ended with a turnEnd of an error that says the program has the message all the same (`kept`):
@@ -100,9 +102,9 @@ function unsureOf(end) {
 function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs = GRACE_MS, closeMs = CLOSE_MS, log } = {}) {
   const want = flat(text);
   const kind = String(engine || (conv && conv.engine) || '');
-  const steering = kind === 'codex' && !!conv && conv.status === 'working';
-  /* The engine gives a userMessageTaken of the clientId of a message it steered into the running turn once Codex took
-     it there; without this, the message's userMessage says so. */
+  const steering = (kind === 'codex' || kind === 'antigravity') && !!conv && conv.status === 'working';
+  /* The engine gives a userMessageTaken of the clientId of a message it steered into the running turn once the program
+     took it there; without this, the message's userMessage says so. */
   const steerSignal = steering && conv.steerSignal === true;
   let clientId = '';
   /* An OpenCode conversation keeps a message sent while its turn runs in a queue of its own; its engine shows it held at
@@ -189,7 +191,10 @@ function receive(conv, send, { engine = '', text = '', waitMs = WAIT_MS, graceMs
       if (typeof ev.messageId === 'string' && ev.messageId) messageId = ev.messageId;
       if (typeof ev.clientId === 'string' && ev.clientId) clientId = ev.clientId;
       if (ev.held === true) { takenSoon('held'); return; }
-      /* Shown, and on its way into the turn: taken once Codex says so, queues it, or starts a turn for it. */
+      /* Shown with no clientId by a conversation that also gives takenSignal: it was kept for the next turn rather than
+         steered into this one (Antigravity's, sent after the running turn was stopped), and begins that turn. */
+      if (steerSignal && !clientId && signals) { written = true; return; }
+      /* Shown, and on its way into the turn: taken once the program says so, queues it, or starts a turn for it. */
       if (steerSignal) return;
       if (steering) { takenSoon('steered'); return; }
       /* Written: the program's once the engine says it took it. */
