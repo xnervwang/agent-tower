@@ -135,10 +135,16 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
     return e ? e[name](...args) : otherwise;
   }
 
+  /* The one loaded engine whose ids have the shape of `id` (registry.js idShape), or ''. */
+  const shapeOf = (id) => {
+    const shaped = [...loaded.keys()].filter((eid) => SHAPES[eid] && SHAPES[eid].test(String(id || '')));
+    return shaped.length === 1 ? shaped[0] : '';
+  };
   /* What the engine of conversation `id` can do, by its can<Name>() or the method's presence; without an id, what the
-     default engine can do. A conversation the router has not seen gets no: its engine is not known. */
+     default engine can do. For a conversation the router has not seen, the engine its id's shape names (an OpenCode
+     tab restored before OpenCode lists it); with no such engine, no: its engine is not known. */
   const cap = (id, name, method) => {
-    const eid = id ? owner.get(id) || '' : fallback;
+    const eid = id ? owner.get(id) || shapeOf(id) : fallback;
     const e = loaded.get(eid);
     if (!e) return false;
     return typeof e[name] === 'function' ? e[name]() === true : typeof e[method] === 'function';
@@ -214,7 +220,8 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
       return !!e && typeof e.keepSupervisorChoice === 'function' && (await e.keepSupervisorChoice(id, choice)) === true;
     },
     /* Without an id these answer for the default engine, or for the first engine loaded when it is not; with one, for
-       that conversation's engine, and no for one the router has not seen. */
+       that conversation's engine, the engine its id's shape names for one the router has not seen, and no for one
+       whose engine is not known. */
     canRename: (id) => cap(id, 'canRename', 'renameSession'),
     canFork: (id) => cap(id, 'canFork', 'forkSession'),
     canForkBefore: (id) => cap(id, 'canForkBefore', 'forkBefore'),

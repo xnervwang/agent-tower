@@ -45,7 +45,8 @@ const FIELDS = Object.freeze({
      provider and no engine (OpenCode's 'amazon-bedrock/...'): a model without an engine prefix is that engine's. */
   modelPrefix: 'string',
   /* A pattern only its conversation ids match, or null: an id no engine owns that matches goes to it, so that it is
-     the one to say why it cannot open it (src/engines/index.js). */
+     the one to say why it cannot open it, and the router answers for it what that engine can do before it has seen
+     the conversation (src/engines/index.js). */
   idShape: 'pattern',
   /* The router's default: the engine of a new conversation that names neither an engine nor a model, the one asked
      what the router can do when no conversation is named, the one whose program the calls that name no conversation
@@ -154,7 +155,8 @@ const ENGINES_GIVEN = [
     sourceIds: ['opencode', 'opencode-plus'],
     bareKey: false,
     modelPrefix: '',
-    idShape: null,
+    /* OpenCode's own session ids, as the shared Python's steward_table.OPENCODE_SESSION has them. */
+    idShape: /^ses_[A-Za-z0-9]{8,195}$/,
     isDefault: true,
     oldRecords: true,
     inHost: true,

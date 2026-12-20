@@ -158,7 +158,8 @@ module.exports = async ({ eq, root, tmp }) => {
     eq(calls.splice(0), [['claude', 'session', 'claude-1'], ['opencode', 'session', 'mystery'], ['codex', 'session', '0190c3a4-1111-7222-8333-444455556666'],
       ['opencode', 'create', '/w']], "an id no engine owns goes to OpenCode, one of Codex's shape to Codex, and a new conversation without a model or an engine to OpenCode");
     eq([b.canRename(), b.defaultModel(), b.engineOf('mystery')], [true, 'opencode-model', 'opencode'], 'without an id the questions answer for the default engine, OpenCode');
-    eq([b.canRename('never-seen'), b.canRename('claude-1')], [false, true], 'a question about a conversation the router has not seen gets no; one it has, its engine\'s answer');
+    eq([b.canRename('never-seen'), b.canRename('ses_neverSeen0001'), b.canRename('claude-1')], [false, true, true],
+      "a question about a conversation the router has not seen gets no, unless its id has an engine's shape (OpenCode's ses_); one it has, its engine's answer");
     const kids = make(FOUR);
     engines.codex.isChild = (sid) => sid === 'codex-child';
     engines.opencode.isChild = () => false;
