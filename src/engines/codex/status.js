@@ -14,8 +14,9 @@
  *   the work plan plugin  for each CODEX_HOME of the channels, whether its config.toml has Codex load the plugin
  *                         (agent-work-plan@agent-tower), or the token mode unloaded it, which version Codex's plugin
  *                         cache holds, whether that copy is the one Agent Tower ships (with the version it ships) and
- *                         was fitted to the Python found now, and the same plugin from any other marketplace
- *                         config.toml names
+ *                         was fitted to the Python found now, which build of Agent Tower staged the copy Codex
+ *                         installs from (its version, and its package's build id where the record beside the copy has
+ *                         one), and the same plugin from any other marketplace config.toml names
  *   the state database    for each CODEX_HOME, the state_<n>.sqlite Codex keeps there, the newest when there are several
  *   the account           for each CODEX_HOME, the model provider its config.toml signs in with, by the name config.toml
  *                         gives it: as the running app-server's config/read gives it, else read from config.toml itself
@@ -302,6 +303,16 @@ function copyWords(home, source, fit = {}) {
     : `; NOT the copy Agent Tower ships (${WHY_WORDS[st.why] || st.why}: Agent Tower ships ${st.want})`;
 }
 
+/* The build of Agent Tower that staged the copy Codex installs from in `home` (marketplaceSource), as the record beside
+   it names it (plugin.js STAGED_BY), for the plugin's line: '; staged by Agent Tower <version> (build <id>)', without the
+   id where the record has none, and '' where there is no record naming a version, as the Claude Code plugin's line
+   has it (chat/src/claude-workplan/status.js). */
+function stagerWords(home) {
+  const staged = marketplaceSource(home);
+  const by = staged ? require('./plugin').stagedBy(staged) : null;
+  return by && by.version ? `; staged by Agent Tower ${by.version}${by.id ? ` (build ${by.id})` : ''}` : '';
+}
+
 /* Left beside the plans when the token mode, not the user, stopped Codex from loading the plugin (plugin.js). */
 const UNLOADED_MARKER = 'unloaded-by-token-mode';
 
@@ -323,7 +334,7 @@ function pluginLine(home, { source, python, platform, machine } = {}) {
       ? `in Codex's plugin cache (${PLUGIN_ID}${held}), but config.toml has no [plugins."${PLUGIN_ID}"], so Codex does not load it`
       : `not installed (config.toml has no [plugins."${PLUGIN_ID}"])`;
   }
-  if (state !== 'no entry') what += copyWords(home, source, { ...(python !== undefined ? { python } : {}), ...(platform ? { platform } : {}), ...(machine ? { machine } : {}) });
+  if (state !== 'no entry') what += copyWords(home, source, { ...(python !== undefined ? { python } : {}), ...(platform ? { platform } : {}), ...(machine ? { machine } : {}) }) + stagerWords(home);
   const others = otherCopiesIn(home).map((id) => [id, pluginLoadState(home, id)]);
   const loaded = others.filter(([, s]) => s === 'loaded').map(([id]) => id);
   const off = others.filter(([, s]) => s === 'not loaded').map(([id]) => id);
