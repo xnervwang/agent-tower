@@ -54,6 +54,7 @@ test('every file of chat/media named as a part of chat.js or chat.css is one the
 const OWN_FILE = new Map([
   ['chat/test/ui/page-files.test.js', 'the line of a function in chat.js itself, which the package names an error\'s place in'],
   ['chat/test/ui/chat-page-exports.test.js', 'the export list of the logic module, which is in chat.js itself'],
+  ['test/parts/80b-page-bundle.js', 'the line and column of a string in chat.js itself, which the bundle\'s source map gives back for it'],
 ]);
 const NAME = String.raw`['"](?:(?:[^'"]*/)?media/)?chat\.(?:js|css)['"]`;
 const ARG = String.raw`(?:[^()'"]|'[^']*'|"[^"]*"|\((?:[^()]|\([^()]*\))*\))*?`;
