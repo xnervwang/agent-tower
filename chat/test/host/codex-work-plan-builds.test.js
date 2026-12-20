@@ -307,3 +307,69 @@ test('an older build\'s window facing a newer build\'s copy offers no trust for 
   older.plan.dispose();
   newer.plan.dispose();
 });
+
+test('stagedBy reads a note with no build id as the version and install time alone', () => {
+  const stage = tmp();
+  fs.writeFileSync(path.join(stage, plugin.STAGED_BY), `${JSON.stringify({ version: '1.3.0', installed: 2000, digest: 'd', pid: 1, start: 's', domain: 'x' })}\n`);
+  assert.deepEqual(plugin.stagedBy(stage), { version: '1.3.0', installed: 2000 });
+  fs.writeFileSync(path.join(stage, plugin.STAGED_BY), '{"version":"1.3.0"}\n');
+  assert.deepEqual(plugin.stagedBy(stage), { version: '1.3.0', installed: 0 }, 'a note with no install time');
+});
+
+test('the log names a newer build whose note has no build id by its version and install time', async () => {
+  const r = room();
+  const newer = windowOf(r, { build: NEW });
+  await newer.plan.sync();
+  const older = windowOf(r, { tree: r.oldTree, build: OLD });
+  await older.plan.sync();
+  assert.ok(older.lines.includes('Codex work plan: the copy a newer build of Agent Tower installed (1.3.0, installed 1970-01-01T00:00:02.000Z) is left in place'),
+    older.lines.join('\n'));
+  older.plan.dispose();
+  newer.plan.dispose();
+});
+
+const ID_A = '34db0a2da164.20261220T031512345Z', ID_B = '34db0a2da164+.20261220T041512345Z';
+
+test('buildAt names the package\'s build id from build-id.json beside package.json, and none for a copy without one', () => {
+  const root = tmp();
+  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ version: '1.6.0', __metadata: { installedTimestamp: 2000 } }));
+  assert.deepEqual(plugin.buildAt(root), { version: '1.6.0', installed: 2000, id: '' });
+  fs.writeFileSync(path.join(root, 'build-id.json'), JSON.stringify({ id: ID_A, commit: '34db0a2da1640000000000000000000000000000', dirty: false, packed: '2026-12-20T03:15:12.345Z' }));
+  assert.deepEqual(plugin.buildAt(root), { version: '1.6.0', installed: 2000, id: ID_A });
+});
+
+test('the staged copy\'s note keeps the build id of the package that staged it, and stagedBy gives it', async () => {
+  const r = room();
+  const w = windowOf(r, { build: { ...NEW, id: ID_A } });
+  await w.plan.sync();
+  assert.equal(r.held(), r.ours);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(r.stage, plugin.STAGED_BY), 'utf8')).id, ID_A);
+  assert.deepEqual(plugin.stagedBy(r.stage), { ...NEW, id: ID_A });
+  w.plan.dispose();
+});
+
+test('the log names a newer build by the build id its note has; an older build of a later id still leaves its copy', async () => {
+  const r = room();
+  const newer = windowOf(r, { build: { ...NEW, id: ID_A } });
+  await newer.plan.sync();
+  const older = windowOf(r, { tree: r.oldTree, build: { ...OLD, id: ID_B } });
+  await older.plan.sync();
+  assert.equal(r.held(), r.ours, 'the build id does not make the older build newer');
+  assert.ok(older.lines.includes(`Codex work plan: the copy a newer build of Agent Tower installed (1.3.0, installed 1970-01-01T00:00:02.000Z, build ${ID_A}) is left in place`),
+    older.lines.join('\n'));
+  older.plan.dispose();
+  newer.plan.dispose();
+});
+
+test('two packages of one version, which differ only in their build ids, cannot be put in order and leave each other\'s copy', async () => {
+  const r = room();
+  const a = windowOf(r, { build: { ...NEW, id: ID_A } });
+  await a.plan.sync();
+  const b = windowOf(r, { tree: r.oldTree, build: { ...NEW, id: ID_B } });
+  await b.plan.sync();
+  assert.deepEqual([r.held(), b.installs()], [r.ours, 0]);
+  assert.ok(b.lines.some((l) => l.startsWith(`Codex work plan: the copy another build of Agent Tower installed (1.3.0, installed 1970-01-01T00:00:02.000Z, build ${ID_A}) is left in place: the two builds cannot be put in order`)),
+    b.lines.join('\n'));
+  b.plan.dispose();
+  a.plan.dispose();
+});

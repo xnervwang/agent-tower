@@ -612,7 +612,8 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     const k = JSON.stringify([n, tie, placed]);
     if (k === toldNewer) return;
     toldNewer = k;
-    const which = `${n.version || 'no version'}${n.installed ? `, installed ${new Date(n.installed).toISOString()}` : ', no install time'}`;
+    /* With its package's build id where its record has one (plugin.js stagedBy). */
+    const which = `${n.version || 'no version'}${n.installed ? `, installed ${new Date(n.installed).toISOString()}` : ', no install time'}${n.id ? `, build ${n.id}` : ''}`;
     const into = placed ? '; Codex held no copy of it, so it was installed into Codex as that build staged it' : '';
     say(tie ? `the copy another build of Agent Tower installed (${which}) is left in place: the two builds cannot be put in order, and the window that staged it is still running${into}`
       : `the copy a newer build of Agent Tower installed (${which}) is left in place${into}`);

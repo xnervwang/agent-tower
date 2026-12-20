@@ -41,7 +41,9 @@
  * cache with the rest, and installState() compares that with the digest of the files here and the Python found now.
  *
  * The build of Agent Tower that staged the marketplace is recorded next to it (STAGED_BY), with the digest of the
- * plugin it staged and the process that staged it. As on the Claude Code side, an install by an older build leaves a
+ * plugin it staged, the process that staged it and the build id of its package (src/build-id.js), which tells apart two
+ * packages of one version in the log and Show Status and plays no part in which build is newer; a record without an id,
+ * as builds before it wrote, is read as before. As on the Claude Code side, an install by an older build leaves a
  * newer build's copy in place, so that windows running two builds do not keep replacing each other's copy. Two builds
  * that cannot be put in order (build-order.js: the same version with no install time to compare) leave each other's
  * copy in place too, for as long as the process that staged it runs. Builds older than this record replace any copy
@@ -79,8 +81,9 @@ const names = require('./plugin-names');
 const plans = require('./plugin-plans');
 /* The other copies of the plugin no installed extension keeps, and taking out their registration. */
 const strayCopies = require('./plugin-strays');
-/* Which of two builds of Agent Tower is newer, as for the Claude Code plugin's copy. */
+/* Which of two builds of Agent Tower is newer, as for the Claude Code plugin's copy, and which package a build is. */
 const { buildOrder, newerBuild } = require('../../build-order');
+const buildId = require('../../build-id');
 /* When a process started, to tell the one that staged a copy from a later process given its pid. */
 const procStart = require('../../supervisors/proc-start');
 /* The lock on a file every window writes (TOKEN_CHOICE). */
@@ -91,8 +94,8 @@ const SOURCE = path.join(__dirname, '..', '..', '..', 'chat', 'codex-plugin');
 const MANIFEST = path.join('.agents', 'plugins', 'marketplace.json');
 /* In the plugin's own folder, which is what Codex copies into its cache. */
 const DIGEST_FILE = '.agent-tower-digest';
-/* In the staged marketplace's folder: the build that staged it, { version, installed }, as the Claude Code side writes
-   it (chat/src/claude-workplan/index.js STAGED_BY), with { digest, pid, start, domain }: the digest of the plugin staged
+/* In the staged marketplace's folder: the build that staged it, { version, installed, id } (buildAt()), as the Claude
+   Code side writes it (chat/src/claude-workplan/index.js STAGED_BY), with { digest, pid, start, domain }: the digest of the plugin staged
    (sourceDigest) and the process that staged it, its start (src/supervisors/proc-start.js) and its pid domain
    (pythons.js ownDomain). It stays out of the plugin's own folder, since Codex hashes that folder to trust the hooks. */
 const STAGED_BY = '.staged-by.json';
@@ -359,9 +362,12 @@ function stageMarketplace(stage, { source = SOURCE, python = SHIPPED_PYTHON, pla
   return path.join(stage, MANIFEST);
 }
 
-/* This build of Agent Tower (build-order.js buildOrder). */
+/* The build of the extension at `root`: { version, installed } (build-order.js buildOrder) and `id`, its package's
+   build id (src/build-id.js; '' for a copy run from its source folder). */
+const buildAt = (root) => ({ ...buildOrder(root), id: buildId.id(root) });
+/* This build of Agent Tower. */
 let ownOrder = null;
-const ownBuild = () => ownOrder || (ownOrder = buildOrder(path.join(__dirname, '..', '..', '..')));
+const ownBuild = () => ownOrder || (ownOrder = buildAt(path.join(__dirname, '..', '..', '..')));
 /* STAGED_BY of the marketplace in `stage` as written, or null when nothing is staged there or the copy was staged by a
    build older than that record. */
 function stagedStamp(stage) {
@@ -369,12 +375,13 @@ function stagedStamp(stage) {
   try { v = JSON.parse(fs.readFileSync(path.join(stage, STAGED_BY), 'utf8')); } catch (_) { return null; }
   return v && typeof v === 'object' && typeof v.version === 'string' ? v : null;
 }
-/* The build recorded in STAGED_BY for the marketplace in `stage` ({ version, installed }), or null as stagedStamp(). */
+/* The build recorded in STAGED_BY for the marketplace in `stage` ({ version, installed }, with `id` where the record
+   names its package's build id), or null as stagedStamp(). */
 function stagedBy(stage) {
   const v = stagedStamp(stage);
   if (!v) return null;
   const at = Number(v.installed);
-  return { version: v.version, installed: Number.isFinite(at) && at > 0 ? at : 0 };
+  return { version: v.version, installed: Number.isFinite(at) && at > 0 ? at : 0, ...(typeof v.id === 'string' && v.id ? { id: v.id } : {}) };
 }
 /* Whether neither of builds `a` and `b` is newer than the other (build-order.js newerBuild). */
 const tied = (a, b) => !!a && !!b && !newerBuild(a, b) && !newerBuild(b, a);
@@ -959,7 +966,7 @@ function create(api) {
 }
 
 module.exports = {
-  create, SOURCE, MANIFEST, DIGEST_FILE, STAGED_BY, stagedBy, stagedStamp, stagerRuns, PYCACHE, UNLOADED_MARKER, TOKEN_CHOICE, tokenChoice, SHIPPED, SHIPPED_PYTHON, SETTING_DEFAULTS,
+  create, SOURCE, MANIFEST, DIGEST_FILE, STAGED_BY, buildAt, stagedBy, stagedStamp, stagerRuns, PYCACHE, UNLOADED_MARKER, TOKEN_CHOICE, tokenChoice, SHIPPED, SHIPPED_PYTHON, SETTING_DEFAULTS,
   RUN_PYTHON, RUN_PYTHON_HOOK, RUN_PYTHON_MCP, RUN_PYTHON_FIT, recordState, othersHavePython, keepRecord,
   pluginVersion, installedVersions, sourceDigest, fitOf, installedDigest, installedFit, installState, checkSource, fitHooks,
   stageMarketplace, stageLock, hookKeys, readConfig, loadStateOf, otherCopies, install, setLoaded, followTokenMode, hookStatus,

@@ -166,3 +166,43 @@ test('register passes on that a build no older left its copy staged', async () =
   const r = await cw.register({ claude: '', config, home, python: PY, from: plugin('b'), build: B });
   assert.deepEqual([r.ok, r.changed, r.tie, r.newer], [true, false, A, undefined]);
 });
+
+const ID_A = '34db0a2da164.20261220T031512345Z', ID_B = '34db0a2da164+.20261220T041512345Z';
+
+test('buildOf names the package\'s build id from build-id.json beside package.json, and none for a copy without one', () => {
+  const root = tmp();
+  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ version: '3.1.4' }));
+  assert.equal(cw.buildOf(root).id, '', 'a copy run from its source folder has no build id');
+  fs.writeFileSync(path.join(root, 'build-id.json'), JSON.stringify({ id: ID_A, commit: '34db0a2da1640000000000000000000000000000', dirty: false, packed: '2026-12-20T03:15:12.345Z' }));
+  assert.equal(cw.buildOf(root).id, ID_A);
+  fs.writeFileSync(path.join(root, 'build-id.json'), JSON.stringify({ id: 'not an id' }));
+  assert.equal(cw.buildOf(root).id, '', 'a record whose id is not of the shape build/pack-stage.js writes is none');
+});
+
+test('the note of the build that staged the copy keeps its build id', () => {
+  const home = tmp();
+  const b = { version: '1.6.0', installed: 0, id: ID_A, build: 'abcdef123456' };
+  cw.stage({ from: plugin('x'), home, python: PY, build: b });
+  assert.deepEqual(json(path.join(cw.marketDir(home), cw.STAGED_BY)), b);
+});
+
+test('stampText names a note\'s build id, with the host copy\'s hash after it; a note with no build id reads as before', () => {
+  assert.equal(cw.stampText({ version: '1.6.0', installed: 1797225800604, id: ID_A, build: 'abcdef123456' }),
+    `1.6.0, installed 2026-12-14T05:23:20.604Z, build ${ID_A}, host copy abcdef123456`);
+  assert.equal(cw.stampText({ version: '1.6.0', installed: 0, id: ID_A }), `1.6.0, not installed by VS Code, build ${ID_A}`);
+  assert.equal(cw.stampText({ version: '1.5.0', installed: 1797225800604, build: 'abcdef123456' }), '1.5.0, installed 2026-12-14T05:23:20.604Z, build abcdef123456');
+  assert.equal(cw.stampText({ version: '1.5.0', installed: 0 }), '1.5.0, not installed by VS Code');
+  assert.equal(cw.stampText(null), 'no version, not installed by VS Code');
+});
+
+test('the build id plays no part in which build is newer: two packages of one version leave each other\'s copy, and versions still decide', () => {
+  const home = tmp(), a = plugin('a'), b = plugin('b');
+  const A = { version: '1.6.0', installed: 0, id: ID_A, build: 'aaaaaaaaaaaa' }, B = { version: '1.6.0', installed: 0, id: ID_B, build: 'bbbbbbbbbbbb' };
+  assert.equal(cw.stage({ from: a, home, python: PY, build: A }).changed, true);
+  assert.deepEqual(cw.stage({ from: b, home, python: PY, build: B }), { changed: false, tie: A }, 'of one version, neither is newer whatever their ids');
+  assert.equal(said(home), 'print("a")\n');
+  const old = { version: '1.7.0', installed: 0, build: 'cccccccccccc' };
+  fs.writeFileSync(path.join(cw.marketDir(home), cw.STAGED_BY), JSON.stringify(old));
+  assert.deepEqual(cw.stage({ from: b, home, python: PY, build: B }), { changed: false, newer: old }, 'a note with no build id of a higher version is newer');
+  assert.equal(cw.stage({ from: b, home, python: PY, build: { ...B, version: '1.8.0' } }).changed, true, 'and one of a lower version is older');
+});
