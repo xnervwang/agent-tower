@@ -1,6 +1,6 @@
 # Conversations sidebar
 
-The **Conversations** sidebar lists this workspace's Claude Code, Codex and OpenCode conversations together. You can start a conversation there too.
+The **Conversations** sidebar lists this workspace's Claude Code, Codex, Antigravity and OpenCode conversations together. You can start a conversation there too.
 
 ![The Conversations sidebar with four conversations, two of them with a status dot](../images/shots/conversations.png)
 
@@ -18,7 +18,7 @@ The [status bar count](notifications.md#the-status-bar-count) covers every proje
 
 ## What the list shows
 
-You see Claude Code, Codex and OpenCode conversations whose working folder is inside one of the workspace folders in this window or in another worktree of the same Git repository. For Claude Code, a conversation started in a folder below a workspace folder is not listed, except in the worktrees Claude Code makes under `.claude/worktrees`. An extension that adds its own conversations decides which ones to include.
+You see Claude Code, Codex, Antigravity and OpenCode conversations whose working folder is inside one of the workspace folders in this window or in another worktree of the same Git repository. For Claude Code, a conversation started in a folder below a workspace folder is not listed, except in the worktrees Claude Code makes under `.claude/worktrees`. An extension that adds its own conversations decides which ones to include.
 
 A Claude Code, Codex or OpenCode conversation from another project is listed too while its page is open in a tab or in the **Agent Tower Chat** view in this window. Its row shows the name of the conversation's working folder as a project label after the title, and you see `Project: <name>` when you hover over the row.
 
@@ -317,7 +317,7 @@ The list appears in English regardless of your VS Code display language. If you 
 
 `Started`, `Last active` and the dates in `Archived sessions` use the time zone of the machine the extension runs on. In a remote window, that's the remote machine's time zone.
 
-You can start Claude Code, Codex and OpenCode conversations in a tab or in the sidebar. A temporary Claude Code conversation starts only in a tab. All three agents let you delete and rename conversations, though renaming in OpenCode requires OpenCode 2.
+You can start Claude Code, Codex and OpenCode conversations in a tab or in the sidebar. A temporary Claude Code conversation starts only in a tab. All agents but Antigravity let you delete and rename conversations, though renaming in OpenCode requires OpenCode 2.
 
 When another extension adds conversations through the [protocol](protocol.md), it decides which actions it offers, whether it shows account and usage information and which of its own items it adds to the row menu.
 
