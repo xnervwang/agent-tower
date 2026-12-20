@@ -194,6 +194,10 @@
  *                              'unsupported' for a conversation Codex keeps no record of to hold the name (one started
  *                              as ephemeral). Codex's deleteSession resolves with { children }, the ids of the
  *                              subagents deleted with it, and refuses one whose subagent is open or running.
+ *                              deleteSession(id, { keepScratch: true }) leaves the conversation's scratch folders, which
+ *                              Agent Tower then removes as the user chose (src/resources.js); Claude Code's and
+ *                              Codex's engines take it, and for OpenCode the chat pages' source does instead
+ *                              (chat/src/host/session-source.js).
  *   keepSupervisorChoice(id, { model, effort })   optional: keeps the model and effort a supervisor chose for a
  *                              conversation no window shows, for whichever window opens it next to set (Codex's also
  *                              sets it at once on one open in this window); true, or a Promise of it (Claude Code's and
@@ -227,12 +231,13 @@
  *                              title colours (src/engines/claude/earlier-lists.js), or null when they cannot be read yet
  *   unarchive(id)              optional (Codex): Promise; takes the conversation out of Codex's archive. session() and
  *                              renameSession() do so themselves for one in it.
- *   describeDeletion(ids, { planDir })   optional (Codex): Promise of [{ sessionId, what }], what deleting each removes,
+ *   describeDeletion(ids, { planDir })   optional (Codex): Promise of [{ sessionId, what, scratch }], what deleting each removes,
  *                              for the confirmation: Codex's record of it and of its subagents with their size on disk,
  *                              its work plan and wake-up in `planDir` when the caller gives it, the long pastes it was
  *                              sent ("the pasted text", "N pasted texts": the folders the chat page keeps them in,
  *                              src/engines/codex/pasted.js), and a word when it or a subagent is open elsewhere and so
- *                              is not deleted now
+ *                              is not deleted now; `scratch` lists the work plan plugin's scratch folders of it and of
+ *                              its subagents, which deleteSession(id, { keepScratch: true }) leaves in place
  *   canTemporary(), deleteTemporary(id)   optional (Codex, src/engines/codex/temporary.js): canTemporary() true says
  *                              deleteTemporary(id) deletes a temporary conversation once Agent Tower asks. It never
  *                              rejects: Promise of { sessionId, outcome: 'done' | 'refused' | 'failed', reason, gone,

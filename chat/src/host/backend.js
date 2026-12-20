@@ -15,7 +15,7 @@
  *   renameSession(id, title)     Promise; OpenCode 1 refuses it
  *   canRename(id)                whether the conversation's engine can rename it; without an id, whether OpenCode can
  *                                (version 2 or later). Asking loads the module but does not start OpenCode
- *   deleteSession(id)            Promise
+ *   deleteSession(id, opts)      Promise; opts { keepScratch } leaves the scratch folders (docs/protocol.md, Actions)
  *   forkSession(id), canFork(id) a copy of the whole conversation: Promise of { id, cwd }; whether its engine offers
  *                                it (for OpenCode, known once it has started)
  *   forkBefore(id, messageId, opts?), canForkBefore(id)
@@ -190,7 +190,7 @@ function createBackend({ options = {}, load, onError, host = false } = {}) {
         return typeof b.canRename === 'function' ? b.canRename(id) === true : typeof b.renameSession === 'function';
       } catch (_) { return false; }
     },
-    deleteSession: (id) => call('deleteSession', id),
+    deleteSession: (id, opts) => (opts ? call('deleteSession', id, opts) : call('deleteSession', id)),
     forkSession: (id) => call('forkSession', id),
     canFork: (id) => { try { const b = made; return !!b && typeof b.canFork === 'function' && b.canFork(id) === true; } catch (_) { return false; } },
     canRewind: (id) => { try { const b = get(); return typeof b.canRewind === 'function' && b.canRewind(id) === true; } catch (_) { return false; } },

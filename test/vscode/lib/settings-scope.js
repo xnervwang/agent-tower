@@ -45,6 +45,7 @@ const APPLICATION = Object.freeze([
   'agentTower.chat.pinPrompt',
   'agentTower.chat.transcriptWidth',
   'agentTower.chat.conversationBrief',
+  'agentTower.chat.resources',
   'agentTower.chat.tellOpenCodeYourTimeZone',
   'agentTower.chat.tellClaudeYourTimeZone',
   'agentTower.chat.tellCodexYourTimeZone',

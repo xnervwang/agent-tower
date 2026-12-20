@@ -24,6 +24,7 @@
  * and names it. A step with a failed check keeps a screenshot, and the window's HTML and text in <out>/state/.
  */
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const win = require('./lib/window');
 const steps = require('./lib/steps');
@@ -45,8 +46,8 @@ const ALONE = 'Agent Tower does nothing on its own';
 const LONG = 'A long title that is cut short in a narrow panel, while the envelope at the end of the row stays in view';
 const Q1 = 'Release from main or from the hotfix branch?';
 const Q2 = 'Should the log keep JSON lines or plain text?';
-/* What Agent Tower's tooltip lists for the five features, in the order of FEATURES in src/token-mode.js. */
-const ALL_FEATURES = ['work plan', 'time-zone note', 'conversation brief', 'wake-ups', 'notices when a detached command stops'];
+/* What Agent Tower's tooltip lists for the six features, in the order of FEATURES in src/token-mode.js. */
+const ALL_FEATURES = ['work plan', 'time-zone note', 'conversation brief', 'wake-ups', 'notices when a detached command stops', 'resource registration'];
 /* What the work plan plugin adds in every mode that loads it, listed after the features. */
 const PLUGIN_NOTES = ['image note', 'supervisor note'];
 /* Skill search ends the hover's list. No step changes agentTower.skillSearch, so it stays at auto and the item reads
@@ -54,7 +55,7 @@ const PLUGIN_NOTES = ['image note', 'supervisor note'];
 const SEARCH_AUTO = 'skill search (auto)';
 const CHAT_SWITCHES = ['agentTower.chat.workPlan', 'agentTower.chat.tellClaudeYourTimeZone', 'agentTower.chat.tellCodexYourTimeZone',
   'agentTower.chat.tellOpenCodeYourTimeZone', 'agentTower.chat.conversationBrief', 'agentTower.chat.codex.wakeUps', 'agentTower.chat.codex.detachedEndNotices',
-  'agentTower.chat.claude.detachedEndNotices', 'agentTower.chat.opencode.wakeUps', 'agentTower.chat.opencode.detachedEndNotices'];
+  'agentTower.chat.claude.detachedEndNotices', 'agentTower.chat.opencode.wakeUps', 'agentTower.chat.opencode.detachedEndNotices', 'agentTower.chat.resources'];
 
 /* How the aria-labels of the session list's and the Work plan's activity bar entries start; the session list's
    container is titled Agent Tower - Conversations. */
@@ -222,7 +223,8 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     return c;
   }, name);
   /* How the aria-label of each view's pane header starts; a pane is found by it. */
-  const HEADERS = { 'agentTower.conversations': 'Conversations Section', 'agentTower.answer': 'Answer Section', 'agentTower.workPlan': 'Work plan' };
+  const HEADERS = { 'agentTower.conversations': 'Conversations Section', 'agentTower.answer': 'Answer Section', 'agentTower.workPlan': 'Work plan',
+    'agentTower.resources': 'Resources Section' };
   const treeRows = (view) => page.evaluate((h) => {
     const pane = [...document.querySelectorAll('.pane')].find((p) => { const x = p.querySelector(':scope > .pane-header'); return x && (x.getAttribute('aria-label') || '').startsWith(h)
       && !p.closest('[id="workbench.view.extension.agentTowerSessions"]'); });
@@ -272,7 +274,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
   const convRow = async (title) => (await convRows() || []).find((r) => r.title === title) || null;
   /* The part of the window each view is in, as the session list's view in the side bar is titled Conversations too. */
   const SCOPES = { 'agentTower.workPlan': '[id="workbench.view.extension.agentTower"]', 'agentTower.conversations': '[id="workbench.parts.panel"]',
-    'agentTower.answer': '[id="workbench.parts.panel"]' };
+    'agentTower.answer': '[id="workbench.parts.panel"]', 'agentTower.resources': '[id="workbench.parts.panel"]' };
   /* The Answer view is titled Brief while it shows a brief, and VS Code names its pane header after the title. */
   const RETITLED = { 'agentTower.answer': ['Brief Section'] };
   const pane = (view) => page.locator([HEADERS[view], ...(RETITLED[view] || [])]
@@ -4350,6 +4352,78 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     const left = (await src('return src.othersOf(arg);', 'claude-code')) || [];
     await src('return src.setOther(arg[0], arg[1]);', ['claude-code', [...left, ...slClaude(slAt).filter((c) => c.sessionId === 'cc-2')]]);
     await slWait((r) => !!slFind(r, SLT.ccStop));
+  });
+
+  /* What a conversation registered as its own (src/resources.js): Delete... confirms in a QuickPick that ticks many,
+     which closing cancels, and which removes what is left ticked once the agent has deleted the conversation. */
+  const registerResources = (sourceId, sessionId, paths) => {
+    const file = path.join(profile.home, '.agent-tower-chat', 'resources', sourceId, `${sessionId}.json`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ format: 1, resources: paths.map(([p, kind]) => {
+      const s = fs.lstatSync(p);
+      return { path: p, kind, added: new Date().toISOString(), machine: os.hostname(), stat: { dev: s.dev, ino: s.ino } };
+    }) }));
+    return file;
+  };
+  await step('sessions-delete-resources', async () => {
+    needs('sessions-rows');
+    await showSessions('agentTower.sessions');
+    const made = fs.mkdtempSync(path.join(os.tmpdir(), 'tower-res-'));
+    fs.writeFileSync(path.join(made, 'data.bin'), Buffer.alloc(4096));
+    const file = registerResources('claude-code', 'cc-2', [[made, 'dir']]);
+    const open = async () => {
+      await slRowLoc(SLT.ccStop).click({ button: 'right' });
+      await slMenu();
+      await slItem('Delete...').click();
+      return pickRows();
+    };
+    const rows = await open();
+    const heading = await page.evaluate(() => { const i = document.querySelector('.quick-input-widget .quick-input-box input'); return i ? i.getAttribute('placeholder') || '' : ''; });
+    const row = (rows || []).find((r) => r.text.includes(made));
+    check(!!row && /dir · 4 KB · made by this conversation/.test(row.text) && heading === 'Checked items are removed with it. You can’t undo deleting the conversation.',
+      'Delete... on a conversation that registered a folder confirms in a list naming the folder, its kind, size and whose it is', { rows, heading });
+    await look('sessions-delete-resources', { expect: 'A VS Code quick pick titled Delete “Claude Code, stopped”? whose box says "Checked items are removed with it. You can’t undo deleting the conversation.", listing a folder under the temporary folder, ticked, described as "dir · 4 KB · made by this conversation", with a Delete button in its title bar.' },
+      page.locator('.quick-input-widget'));
+    await page.keyboard.press('Escape');
+    await sleep(500);
+    check(fs.existsSync(made) && fs.existsSync(file) && !(await calls('claude-code')).some((c) => c[0] === 'delete' && sameList(c[1], ['cc-2'])),
+      'closing the list deletes nothing: the conversation, the folder and its registration stay');
+    await open();
+    await page.keyboard.press('Enter');
+    const gone = await until(async () => (await calls('claude-code')).some((c) => c[0] === 'delete' && sameList(c[1], ['cc-2'])) && !fs.existsSync(made), 10000, 300);
+    check(!!gone && !fs.existsSync(file), 'Enter deletes the conversation, then the folder left ticked and the registration go');
+    const left = (await src('return src.othersOf(arg);', 'claude-code')) || [];
+    await src('return src.setOther(arg[0], arg[1]);', ['claude-code', [...left, ...slClaude(slAt).filter((c) => c.sessionId === 'cc-2')]]);
+    await slWait((r) => !!slFind(r, SLT.ccStop));
+  });
+
+  /* The Resources view in the Conversations panel: the registrations of the conversation in front, each with Remove Now
+     and Unregister. */
+  await step('resources-view', async () => {
+    needs('sessions-rows');
+    const keep = fs.mkdtempSync(path.join(os.tmpdir(), 'tower-keep-'));
+    const drop = fs.mkdtempSync(path.join(os.tmpdir(), 'tower-drop-'));
+    const file = registerResources('codex', 'sl-quiet', [[keep, 'dir'], [drop, 'dir']]);
+    await openConv('sl-quiet');
+    await frontIs(SLT.quiet);
+    await showConversations();
+    await exec('agentTower.resources.focus');
+    const rows = await until(async () => { const r = await treeRows('agentTower.resources'); return r && r.length === 2 && r; }, 10000, 300);
+    check(!!rows && rows.map((r) => r.title).sort().join('|') === [path.basename(keep), path.basename(drop)].sort().join('|') && rows.every((r) => /^dir · /.test(r.description)),
+      'the Resources view lists what the conversation in front registered, each by its folder\'s name with its kind and size', rows);
+    await look('resources-view', { expect: 'The Conversations panel with a third view, RESOURCES, listing two folders by name, each described as "dir · 0 B", with a trash button and an X button at the end of the row under the pointer.' },
+      pane('agentTower.resources'));
+    await exec('agentTower.resources.unregister', { path: keep });
+    const one = await until(async () => { const r = await treeRows('agentTower.resources'); return r && r.length === 1 && r; }, 8000, 300);
+    check(!!one && one[0].title === path.basename(drop) && fs.existsSync(keep), 'Unregister takes it off the list and leaves it on disk', one);
+    const removing = exec('agentTower.resources.removeNow', { path: drop });
+    const d = await until(dialog, 8000, 200);
+    check(!!d && d.text.includes(`Remove ${drop} now?`) && sameList(d.buttons.slice().sort(), ['Cancel', 'Remove']), 'Remove Now asks first', d);
+    await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^Remove$/ }).first().click();
+    await removing;
+    check(!!await until(() => !fs.existsSync(drop) && !fs.existsSync(file), 8000, 300), 'and on Remove it goes, and so does the registration left empty');
+    fs.rmSync(keep, { recursive: true, force: true });
+    await src('return src.close(arg);', 'sl-quiet');
   });
 
   await step('sessions-closed', async () => {

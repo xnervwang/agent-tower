@@ -159,6 +159,9 @@ DEFAULTS = {
     # Whether the Stop hook asks the agent for the brief (see BRIEF_WIDTH below) and the injected block shows it. The
     # two commands that write it work either way.
     "brief": True,
+    # Whether the conversation may register the files, folders and worktrees it made for Agent Tower to offer to remove
+    # with it (resources.py). Reading and dropping registrations work either way.
+    "resources": True,
     # In which conversations the model is told it can search the skills here (tell-skill-search.py): "on" in all of
     # them, "off" in none, "auto" only where the skill list (SKILLS_SUFFIX below) says the agent's own listing leaves
     # skills out or cuts their descriptions.

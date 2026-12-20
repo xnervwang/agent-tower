@@ -39,6 +39,7 @@
  *              it where a build exists for this platform), or the error; gone once a reading succeeds.
  */
 
+const fs = require('fs');
 const path = require('path');
 const { within } = require('../opencode/session-index');
 const { descendants } = require('./temporary');
@@ -121,12 +122,15 @@ const count = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n /
  *                    title before renaming, and refuses a
  *                    supervisor's rename when the title is too wide, the user set the current one, or the last rename
  *                    by the conversation or a supervisor was less than a day ago
- *   remove(id)       Promise: deletes it and its subagents' sessions
+ *   remove(id, { keepScratch })  Promise: deletes it and its subagents' sessions; with keepScratch its scratch folder
+ *                    stays, for Agent Tower to remove
+ *   scratchOf(id)    optional: the path of its scratch folder, whether or not it exists; describeDeletion gives those
+ *                    that exist, of it and its subagents, as `scratch`
  *   temporary        optional: src/host/temporary.js createTemporary, which conversations Agent Tower has registered as
  *                    temporary
- *   removeTemporary(id, { children, gone })  optional, needed with `temporary`: Promise, deletes a temporary conversation
- *                    and its own things (src/host/temporary.js remover); `children` its subagents' session ids, `gone`
- *                    when OpenCode no longer has it
+ *   removeTemporary(id, { children, gone, keepScratch })  optional, needed with `temporary`: Promise, deletes a
+ *                    temporary conversation and its own things (src/host/temporary.js remover); `children` its subagents'
+ *                    session ids, `gone` when OpenCode no longer has it, `keepScratch` to leave the scratch folders
  *   tabbed(id)       optional: whether a tab of this window shows it, its page loaded or not, or the sidebar does
  *   closeTabs(id)    optional, needed with `tabbed` for the close action: Promise<boolean>, closes the chat tabs of this
  *                    window that show it as their close buttons do; false when VS Code did not close them
@@ -564,13 +568,13 @@ function createSessionSource(deps) {
   const canClose = () => typeof deps.tabbed === 'function' && typeof deps.closeTabs === 'function';
 
   /* Agent Tower asks for this delete once a temporary conversation's grace period has run out. */
-  async function removeTemporary(id) {
+  async function removeTemporary(id, args) {
     if (!canTemporary()) return { sessionId: id, outcome: 'refused', reason: 'Not deleted: this window does not keep temporary conversations.' };
     if (!deps.temporary.registered(id)) return { sessionId: id, outcome: 'refused', reason: 'Not deleted: it is not a temporary conversation.' };
     const why = (await busyReason(id)) || (deps.tabbed && deps.tabbed(id) ? 'it has a tab in this window; close it first' : '');
     if (why) return { sessionId: id, outcome: 'refused', reason: `Not deleted: ${why}.` };
     const all = await deps.index.all({ fresh: true });
-    await deps.removeTemporary(id, { children: descendants(all, id), gone: !all.some((r) => r.id === id) });
+    await deps.removeTemporary(id, { children: descendants(all, id), gone: !all.some((r) => r.id === id), ...(args && args.keepScratch === true ? { keepScratch: true } : {}) });
     lastHere.delete(id);
     sentHere.delete(id);
     deps.index.invalidate();
@@ -611,10 +615,11 @@ function createSessionSource(deps) {
         return { sessionId: id, outcome: 'done' };
       }
       case 'delete': {
-        if (args && args.temporary === true) return removeTemporary(id);
+        if (args && args.temporary === true) return removeTemporary(id, args);
         const why = await busyReason(id);
         if (why) return { sessionId: id, outcome: 'refused', reason: `Not deleted: ${why}.` };
-        await deps.remove(id);
+        /* keepScratch: the scratch folder stays, for Agent Tower to remove if the user leaves it ticked. */
+        await (args && args.keepScratch === true ? deps.remove(id, { keepScratch: true }) : deps.remove(id));
         lastHere.delete(id);
         sentHere.delete(id);
         deps.index.invalidate();
@@ -693,9 +698,13 @@ function createSessionSource(deps) {
       const ids = Array.isArray(sessionIds) ? sessionIds : [];
       let all = await deps.index.all().catch(() => []);
       if (ids.some((id) => !all.some((r) => r.id === id))) all = await deps.index.all({ fresh: true }).catch(() => all);
+      /* The scratch folders of it and its subagents, named apart for Agent Tower to list: it sends keepScratch, and the
+         delete leaves them to it. */
+      const scratchOf = (x) => { try { const d = typeof deps.scratchOf === 'function' ? deps.scratchOf(x) : null; return d && fs.existsSync(d) ? [d] : []; } catch (_) { return []; } };
       return ids.map((id) => {
         const children = all.filter((r) => r.parentId === id).length;
-        return { sessionId: id, what: children ? `The conversation and the sessions of its ${children} subagent${children === 1 ? '' : 's'}, from OpenCode's database` : "The conversation, from OpenCode's database" };
+        const scratch = [id, ...descendants(all, id)].flatMap(scratchOf);
+        return { sessionId: id, what: children ? `The conversation and the sessions of its ${children} subagent${children === 1 ? '' : 's'}, from OpenCode's database` : "The conversation, from OpenCode's database", scratch };
       });
     },
 

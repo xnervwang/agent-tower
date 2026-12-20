@@ -3366,7 +3366,8 @@ function start(context, log, gate, channel, core) {
 
   /* Deleting a session also removes its plan files and scratch folder, since Agent Tower only reads the plans folder and
      nothing else clears them. */
-  const removeConversation = (id) => backend.deleteSession(id).then(() => {
+  /* With keepScratch the scratch folder stays, for Agent Tower to remove (docs/protocol.md, Actions). */
+  const removeConversation = (id, { keepScratch = false } = {}) => backend.deleteSession(id).then(() => {
     const gone = workplan.removePlan(id);
     if (gone.length) log(`deleted the plan files of ${id}: ${gone.join(', ')}`);
     unwatched.forget(id);
@@ -3375,7 +3376,7 @@ function start(context, log, gate, channel, core) {
     viewRecord.drop(id);
     bookmarkStore.drop(id);
     try {
-      if (workplan.removeScratch(id)) log(`deleted the scratch folder of ${id}`);
+      if (!keepScratch && workplan.removeScratch(id)) log(`deleted the scratch folder of ${id}`);
     } catch (e) { log(`could not delete the scratch folder of ${id}: ${e.message}`); }
     nudge();
   });
@@ -4132,7 +4133,8 @@ function start(context, log, gate, channel, core) {
     canRename: () => backend.canRename(),
     rename: (id, title) => renameConversation(id, title),
     records: titleRecords,
-    remove: (id) => removeConversation(id),
+    remove: (id, opts) => removeConversation(id, opts),
+    scratchOf: (id) => workplan.scratchDir(id),
     temporary: temps,
     removeTemporary: temporary.remover({
       deleteSession: (id) => backend.deleteSession(id),

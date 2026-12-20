@@ -27,6 +27,7 @@ const COPIES = Object.freeze([
   ['chat/opencode-plugin/agent-work-plan/hooks/claude_data.py', 'shared/plugin/hooks/claude_data.py'],
   ['chat/opencode-plugin/agent-work-plan/hooks/plan_common.py', 'shared/plugin/hooks/plan_common.py'],
   ['chat/opencode-plugin/agent-work-plan/hooks/plan-row.py', 'shared/plugin/hooks/plan-row.py'],
+  ['chat/opencode-plugin/agent-work-plan/hooks/resources.py', 'shared/plugin/hooks/resources.py'],
   ['chat/opencode-plugin/agent-work-plan/hooks/changes.py', 'shared/plugin/hooks/changes.py'],
   ['chat/opencode-plugin/agent-work-plan/hooks/inject-work-plan.py', 'shared/plugin/hooks/inject-work-plan.py'],
   ['chat/opencode-plugin/agent-work-plan/hooks/resume-work-plan.py', 'shared/plugin/hooks/resume-work-plan.py'],

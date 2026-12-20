@@ -29,6 +29,12 @@
  * once. What still runs in it does not hold that back: closing its page stopped its turn, and deleting it stops the
  * rest. Every refresh asks the sources to delete those past due. The window that closed it tells the user and offers
  * Keep, Delete Now and Open; the list's own lines above its sections offer the same while the countdown runs.
+ *
+ * With `host.resources` (src/resources.js), a deletion also removes what the conversation registered as its own, and
+ * its scratch folder, which the source then leaves in place (`keepScratch`, docs/protocol.md Actions): Delete... lists
+ * them in a confirmation that ticks those resources.js ticks by default; a temporary conversation, and an archived one
+ * deleted on its own, lose only those. Nothing is removed for a conversation its source did not delete, and its
+ * registration goes once its resources are removed.
  */
 const fs = require('fs');
 const path = require('path');
@@ -53,6 +59,7 @@ const noticeTime = require('./notice-time');
 const supervisorLabel = require('./supervisor-label');
 const { createTempRetry, waitText } = require('./temp-retry');
 const tempWords = require('./temp-words');
+const { sizeLabel } = require('./resources');
 /* How long ago, as Claude Code's own session list writes it: now, then whole minutes, hours, days, months of 30 days
    and years. The same rule as agentTowerKit.age in shared/page/kit.js, which the package does not carry. */
 function age(ms, now) {
@@ -877,7 +884,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
           if (due.length) { store.archive(due.map((r) => [r.sourceId, r.sessionId]), true, { keepPin: true }); archived.push(...due); }
           const gone = mine.filter((r) => rules.deleteDue(r, { days: +s.deleteAfterDays, on: s.deleteArchived !== false, now: now() }));
           if (gone.length && capsOf(e.source).delete) {
-            const results = await runAction(e, 'delete', gone.map((r) => r.sessionId), {});
+            const results = await deleteWithResources(e, gone.map((r) => r.sessionId), {});
             for (const r of results) (r.outcome === 'done' ? deleted : refused).push(Object.assign({ title: (rows.get(keyOf(e.id, r.sessionId)) || {}).title || r.sessionId }, r));
             dropDeleted(e, results);
           }
@@ -1218,7 +1225,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       for (const e of entries()) {
         const mine = due.filter((d) => d.sourceId === e.id);
         if (!mine.length || !sources.supports(e.source, 'temporary')) continue;
-        const results = await runAction(e, 'delete', mine.map((d) => d.sessionId), { temporary: true });
+        const results = await deleteWithResources(e, mine.map((d) => d.sessionId), { temporary: true });
         for (const res of results) {
           const k = keyOf(e.id, res.sessionId);
           const d = mine.find((x) => x.sessionId === res.sessionId) || { title: res.sessionId };
@@ -1520,43 +1527,181 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const one = go.length === 1;
     const lines2 = [`This removes ${one ? 'it' : 'them'} from this computer. You can’t undo this. `
       + `Files that ${listed([...new Set(go.map((r) => agentWord(r.sourceId)))])} changed stay as they are.`];
-    /* What each agent says deleting removes: for one conversation after its agent's name, for several after each title. */
+    /* What each agent says deleting removes: for one conversation after its agent's name, for several after each title.
+       A source that answered for each of its conversations is sent keepScratch, as its answer names the scratch
+       folders, which the confirmation then lists. */
     const whatLines = [];
+    const told = new Map();
+    const keeps = new Set();
+    const heading = new Map();
     for (const e of entries()) {
       const mine = go.filter((r) => r.sourceId === e.id);
       if (!mine.length) continue;
-      let what = null;
-      const fn = sources.get(e.source, 'describeDeletion');
-      if (typeof fn === 'function') { try { what = await settle(fn.call(e.source, mine.map((r) => r.sessionId)), pageMs, null); } catch (_) { what = null; } }
-      const said = new Map((Array.isArray(what) ? what : []).map((w) => [sources.get(w, 'sessionId'), str(sources.get(w, 'what'), 300)]));
+      const said = await deletionOf(e, mine.map((r) => r.sessionId));
+      if (resources && said && mine.every((r) => said.has(r.sessionId))) keeps.add(e.id);
       for (const r of mine) {
-        const w = said.get(r.sessionId);
-        if (!one) whatLines.push(`${quoted(r)} (${sources.labelOf(e.source)})${w ? `: ${w}` : ''}`);
-        else if (w) whatLines.push(`${sources.labelOf(e.source)}: ${w}`);
+        const w = (said && said.get(r.sessionId)) || { what: '', scratch: [] };
+        told.set(r.key, w);
+        const line = !one ? `${quoted(r)} (${sources.labelOf(e.source)})${w.what ? `: ${w.what}` : ''}` : w.what ? `${sources.labelOf(e.source)}: ${w.what}` : '';
+        if (line) whatLines.push(line);
+        heading.set(r.key, line || (one ? '' : `${quoted(r)} (${sources.labelOf(e.source)})`));
       }
     }
-    if (whatLines.length) lines2.push('', ...whatLines);
-    if (blocked.length) lines2.push('', ...blocked.map(([r, why]) => `Left alone: ${quoted(r)}: ${why}`));
-    let pick;
-    try {
-      pick = await vscode.window.showWarningMessage(one ? `Delete ${quoted(go[0])}?` : `Delete ${go.length} conversations?`,
-        { modal: true, detail: lines2.join('\n') }, 'Delete');
-    } catch (_) { pick = undefined; }
-    if (pick !== 'Delete') return 'cancelled';
+    const planned = resources ? await resources.plan(go.map((r) => ({ sourceId: r.sourceId, sessionId: r.sessionId, scratch: keeps.has(r.sourceId) ? told.get(r.key).scratch : [] })),
+      { workspace: folders() }).catch((err) => { say(`session list: reading what the conversations registered: ${(err && err.message) || err}`); return null; }) : null;
+    let chosen = [];
+    if (planned && planned.some((p) => p.items.length)) {
+      const sizes = await sizesOf(planned.flatMap((p) => p.items));
+      const groups = go.map((r, i) => ({ heading: heading.get(r.key) || '', items: (planned[i] || { items: [] }).items.map((it) => ({ it, description: itemWords(it, sizes) })) }));
+      if (blocked.length) groups.push({ heading: blocked.map(([r, why]) => `Left alone: ${quoted(r)}: ${why}`).join('; '), items: [] });
+      chosen = await pickResources({ title: one ? `Delete ${quoted(go[0])}?` : `Delete ${go.length} conversations?`,
+        placeholder: `Checked items are removed with ${one ? 'it' : 'them'}. You can’t undo deleting ${one ? 'the conversation' : 'the conversations'}.`, groups });
+      if (!chosen) return 'cancelled';
+    } else {
+      if (whatLines.length) lines2.push('', ...whatLines);
+      if (blocked.length) lines2.push('', ...blocked.map(([r, why]) => `Left alone: ${quoted(r)}: ${why}`));
+      let pick;
+      try {
+        pick = await vscode.window.showWarningMessage(one ? `Delete ${quoted(go[0])}?` : `Delete ${go.length} conversations?`,
+          { modal: true, detail: lines2.join('\n') }, 'Delete');
+      } catch (_) { pick = undefined; }
+      if (pick !== 'Delete') return 'cancelled';
+    }
     const failed = [];
+    const kept = [];
     /* A row that came to be held, pinned or running while the confirmation was up is left alone, and said so. */
     for (const r of go) { const why = rules.deleteBlocker(rows.get(r.key) || r); if (why) failed.push([r, why]); }
     for (const e of entries()) {
       const mine = go.filter((r) => r.sourceId === e.id && !rules.deleteBlocker(rows.get(r.key) || r));
       if (!mine.length) continue;
-      const results = await runAction(e, 'delete', mine.map((r) => r.sessionId), {});
+      const results = await runAction(e, 'delete', mine.map((r) => r.sessionId), keeps.has(e.id) ? { keepScratch: true } : {});
       /* An agent's own refusal may already begin with the words the message begins with. */
       for (const res of results) if (res.outcome !== 'done') failed.push([rows.get(keyOf(e.id, res.sessionId)) || { sessionId: res.sessionId }, String(res.reason || res.outcome).replace(/^Not deleted:\s*/, '')]);
+      /* Only what the user left ticked, and only for a conversation its source deleted. */
+      for (const res of results) {
+        if (res.outcome !== 'done' || !planned) continue;
+        const i = go.findIndex((r) => r.sourceId === e.id && r.sessionId === res.sessionId);
+        const p = i >= 0 ? planned[i] : null;
+        if (!p) continue;
+        const mineChosen = (chosen || []).filter((it) => p.items.includes(it));
+        kept.push(...(await cleanUp(e.id, res.sessionId, mineChosen)));
+      }
       dropDeleted(e, results);
     }
     if (failed.length) notDeleted(failed);
+    if (kept.length) notRemoved(kept);
     schedule();
     return failed.length ? 'partly' : 'done';
+  }
+
+  /* ── what a deletion removes besides the conversation (src/resources.js) ── */
+  const resources = host.resources || null;
+  /* What source `e` says deleting each of `ids` removes: id -> { what, scratch }, or null when it says nothing in time. */
+  async function deletionOf(e, ids) {
+    const fn = sources.get(e.source, 'describeDeletion');
+    if (typeof fn !== 'function' || !ids.length) return null;
+    let what = null;
+    try { what = await settle(fn.call(e.source, ids), pageMs, null); } catch (_) { what = null; }
+    if (!Array.isArray(what)) return null;
+    const out = new Map();
+    for (const w of what) {
+      const id = sources.get(w, 'sessionId');
+      if (typeof id !== 'string' || !ids.includes(id)) continue;
+      const sc = sources.get(w, 'scratch');
+      out.set(id, { what: str(sources.get(w, 'what'), 300), scratch: Array.isArray(sc) ? sc.filter((x) => typeof x === 'string' && path.isAbsolute(x)).slice(0, 20) : [] });
+    }
+    return out;
+  }
+  /* Deletes `ids` of source `e` as runAction does, and removes for each one deleted what resources.js ticks by default,
+     with no confirmation: the temporary conversations and the archived ones deleted on their own. */
+  async function deleteWithResources(e, ids, args) {
+    if (!resources || !ids.length) return runAction(e, 'delete', ids, args);
+    const said = await deletionOf(e, ids);
+    const keep = !!said && ids.every((id) => said.has(id));
+    const planned = await resources.plan(ids.map((id) => ({ sourceId: e.id, sessionId: id, scratch: keep ? said.get(id).scratch : [] })), { workspace: folders() })
+      .catch((err) => { say(`session list: reading what the conversations registered: ${(err && err.message) || err}`); return []; });
+    const results = await runAction(e, 'delete', ids, keep ? Object.assign({}, args, { keepScratch: true }) : args);
+    for (const res of results) {
+      if (res.outcome !== 'done') continue;
+      const p = planned.find((x) => x.sessionId === res.sessionId);
+      if (p) await cleanUp(e.id, res.sessionId, resources.checked([p]));
+    }
+    return results;
+  }
+  /* Removes `items` of a conversation just deleted, then its registration; resolves to the items kept, [{ path, reason }]. */
+  async function cleanUp(sourceId, sessionId, items) {
+    let out = [];
+    try { out = await resources.removeAll(items); } catch (err) { say(`resources: ${(err && err.message) || err}`); }
+    try { await resources.forget(sourceId, sessionId); } catch (err) { say(`resources: the registration of ${sessionId} could not be removed: ${(err && err.message) || err}`); }
+    return out.filter((r) => r.outcome === 'kept').map((r) => ({ path: r.path, reason: r.reason }));
+  }
+  async function sizesOf(items) {
+    const out = new Map();
+    await Promise.all(items.filter((it) => !it.missing).map((it) => resources.sizeOf(it.path).then((s) => out.set(it.path, s), () => {})));
+    return out;
+  }
+  const KIND_WORDS = Object.freeze({ scratch: 'scratch folder', worktree: 'worktree', dir: 'dir', file: 'file' });
+  /* A title for the conversation of `sourceId` and `sessionId`, quoted, from its row, else its id. */
+  function titleOf(sourceId, sessionId) {
+    const lower = String(sessionId).toLowerCase();
+    for (const r of rows.values()) if (sourceIds.same(r.sourceId, sourceId) && String(r.sessionId).toLowerCase() === lower) return quoted(r);
+    return `“${sessionId}”`;
+  }
+  /* The same for a plan key: a Claude Code session id alone, or <source id>:<session id>. */
+  const titleOfKey = (key) => { const s = String(key || ''); const i = s.indexOf(':'); return i > 0 ? titleOf(s.slice(0, i), s.slice(i + 1)) : titleOf('claude-code', s); };
+  /* "worktree · 1.2 GB · made by this conversation", as the confirmation describes an item. */
+  function itemWords(it, sizes) {
+    const parts = [KIND_WORDS[it.kind] || it.kind];
+    if (it.missing) return [...parts, 'no longer there'].join(' · ');
+    if (sizes && sizes.get(it.path)) parts.push(sizeLabel(sizes.get(it.path)));
+    if (it.holders && it.holders.length) parts.push(`kept: ${listed(it.holders.map((h) => titleOf(h.sourceId, h.sessionId)))} also ${it.holders.length === 1 ? 'holds' : 'hold'} it`);
+    else if (it.locked) parts.push(`kept: ${it.why}`);
+    else {
+      parts.push(it.entry && it.entry.from ? `from ${titleOfKey(it.entry.from)}` : 'made by this conversation');
+      if (!it.picked && it.why) parts.push(it.why);
+    }
+    return parts.join(' · ');
+  }
+  /*
+   * The confirmation of a deletion that has resources to remove: a QuickPick that ticks many, its groups' headings as
+   * separators. An item resources.js locked cannot be ticked. Resolves to the items ticked when the user confirms, with
+   * Enter, OK or the Delete button, and null when the box is closed.
+   */
+  function pickResources({ title, placeholder, groups }) {
+    const qp = vscode.window.createQuickPick();
+    const SEPARATOR = vscode.QuickPickItemKind ? vscode.QuickPickItemKind.Separator : -1;
+    qp.canPickMany = true;
+    qp.ignoreFocusOut = true;
+    qp.title = title;
+    qp.placeholder = placeholder;
+    const items = [];
+    for (const g of groups) {
+      if (g.heading) items.push({ label: g.heading, kind: SEPARATOR });
+      for (const x of g.items) items.push({ label: x.it.path, description: x.description, picked: !!x.it.picked && !x.it.locked, it: x.it, locked: !!x.it.locked });
+    }
+    qp.items = items;
+    qp.selectedItems = items.filter((i) => i.picked);
+    const button = { iconPath: vscode.ThemeIcon ? new vscode.ThemeIcon('trash') : undefined, tooltip: 'Delete' };
+    qp.buttons = [button];
+    return new Promise((resolve) => {
+      let over = false;
+      const end = (v) => { if (over) return; over = true; resolve(v); try { qp.hide(); } catch (_) { /* gone */ } try { qp.dispose(); } catch (_) { /* gone */ } };
+      const ticked = () => (qp.selectedItems || []).filter((i) => i && i.it && !i.locked).map((i) => i.it);
+      if (typeof qp.onDidChangeSelection === 'function') {
+        qp.onDidChangeSelection((sel) => { if ((sel || []).some((i) => i && i.locked)) qp.selectedItems = sel.filter((i) => i && !i.locked); });
+      }
+      if (typeof qp.onDidTriggerButton === 'function') qp.onDidTriggerButton((b) => { if (b === button) end(ticked()); });
+      qp.onDidAccept(() => end(ticked()));
+      qp.onDidHide(() => end(null));
+      qp.show();
+    });
+  }
+  /* Tells the user of the resources a deletion kept, [{ path, reason }], as notDeleted() tells of conversations; the
+     output channel has a line for each (resources.js removeAll). */
+  function notRemoved(kept) {
+    const text = kept.length === 1 ? `Couldn’t remove ${kept[0].path}: ${kept[0].reason}`
+      : `Couldn’t remove ${kept.length} items the conversations registered. The Agent Tower output channel lists them with the reasons.`;
+    try { noticeTime.warning(vscode, text); } catch (_) { /* nothing to show it in */ }
   }
   /*
    * Tells the user of the conversations not deleted, [[row, reason]]. One is told as the Claude Code panel tells each,

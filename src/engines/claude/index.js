@@ -1435,7 +1435,9 @@ function createEngine(ctx = {}) {
       await c.rename(title);
       changed({ sessionId: id });
     },
-    deleteSession: async (id) => {
+    /* With `keepScratch`, its scratch folders stay: Agent Tower lists them and removes the ones the user leaves ticked
+       (docs/protocol.md, Actions). */
+    deleteSession: async (id, { keepScratch = false } = {}) => {
       const where = await elsewhereNow(id);
       if (where) throw new EngineError('elsewhere', `This conversation is open in ${where}; close it there first.`);
       const c = open.get(id);
@@ -1450,7 +1452,7 @@ function createEngine(ctx = {}) {
       const files = [];
       for (const h of homes()) {
         files.push(...sessions.transcriptCopies(id, { env: h.env }));
-        also.push(...sessions.sessionFilesOf(h.dir, id), ...deletion.scratchOf(h.dir, id));
+        also.push(...sessions.sessionFilesOf(h.dir, id), ...(keepScratch ? [] : deletion.scratchOf(h.dir, id)));
       }
       let failed = null;
       for (const file of files) {
@@ -1467,7 +1469,9 @@ function createEngine(ctx = {}) {
       changed({});
       if (failed) throw failed;
     },
-    /* What deleting each of `ids` removes, for the confirmation: [{ sessionId, what }]. */
+    /* What deleting each of `ids` removes, for the confirmation: [{ sessionId, what, scratch }]. The scratch folders
+       are named apart, in `scratch`, and not in `what`: Agent Tower lists them for the user to tick and sends
+       keepScratch, so that the delete leaves them to it. */
     describeDeletion: async (ids) => {
       const out = [];
       for (const id of [...new Set(Array.isArray(ids) ? ids : [])]) {
@@ -1476,10 +1480,12 @@ function createEngine(ctx = {}) {
         const found = [];
         const plan = [];
         const started = [];
+        const scratch = [];
         for (const h of homes()) {
           const files = sessions.transcriptCopies(id, { env: h.env });
           for (const f of files) { const m = sessions.measure(f); if (m) found.push({ path: f, kind: 'transcript', ...m }); }
-          found.push(...sessions.sessionFilesOf(h.dir, id, files), ...deletion.scratchOf(h.dir, id));
+          found.push(...sessions.sessionFilesOf(h.dir, id, files));
+          for (const s of deletion.scratchOf(h.dir, id)) if (!scratch.includes(s.path)) scratch.push(s.path);
           plan.push(...sessions.planFilesOf(sessions.planDirOf(h.dir), id));
           /* The `claude --bg` sessions it started stay, and the confirmation says so (deletion.js). */
           if (files.length) for (const b of deletion.startedBy(h.dir, id)) if (!started.some((x) => x.id === b.id)) started.push(b);
@@ -1492,12 +1498,11 @@ function createEngine(ctx = {}) {
           ...(transcripts ? [n(transcripts, 'transcript')] : []), ...(subs ? [n(subs, 'sub-agent conversation')] : []),
           ...(count('tool output') ? [n(count('tool output'), 'saved tool output')] : []), ...(count('file checkpoint') ? [n(count('file checkpoint'), 'file checkpoint')] : []),
           ...(plan.some((f) => f.plan) ? ['the work plan'] : []), ...(found.some((f) => f.kind === 'debug log') ? ['the debug log'] : []),
-          ...(found.some((f) => f.kind === 'scratch folder') ? [`its scratch folder (${n(count('scratch folder'), 'file')})`] : []),
         ];
         const kept = figures.measure(id);
         const bytes = found.reduce((k, f) => k + f.bytes, 0) + plan.reduce((k, f) => k + f.bytes, 0) + (kept ? kept.bytes : 0);
         const line = `${parts.length ? parts.join(', ') : 'session data'} (${deletion.size(bytes)})`;
-        out.push({ sessionId: id, what: started.length ? `${line}. ${deletion.notDeleted(started)}` : line });
+        out.push({ sessionId: id, what: started.length ? `${line}. ${deletion.notDeleted(started)}` : line, scratch });
       }
       return out;
     },
@@ -1769,7 +1774,7 @@ function createEngine(ctx = {}) {
      host's engineCall, and rewindModes(), which the host's own calls do not have, through it alone. */
   engine.remoteCalls.push('rewindModes', 'rewindStage', 'rewindCommit', 'rewindClear', 'forkBefore');
   /* canTemporary() and deleteTemporary(id) (temporary.js). */
-  Object.assign(engine, temporary.create({ open, elsewhereNow, located, deleteSession: (id) => engine.deleteSession(id), log }).engine);
+  Object.assign(engine, temporary.create({ open, elsewhereNow, located, deleteSession: (id, o) => engine.deleteSession(id, o), log }).engine);
   /* folderTrust(cwd, channel) and trustFolder(cwd, channel) (trust.js), which a window calls through the conversation
      host. */
   Object.assign(engine, folders.engine);

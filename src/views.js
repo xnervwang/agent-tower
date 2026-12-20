@@ -44,6 +44,8 @@ const { createUnshown } = require('./unshown-runs');
 const { createEndedWork } = require('./supervisors/turn-ends');
 const windowEvents = require('./supervisors/window-events');
 const supervisorKeys = require('./supervisors/keys');
+const { createResources } = require('./resources');
+const { createResourcesView } = require('./resources-view');
 
 const CONFIG = 'agentTower';
 const REFRESH_MS = 30000;
@@ -845,12 +847,28 @@ function create(host, opts = {}) {
     for (const x of needs.waitingElsewhere()) if (!by.has(keyOfPair(x))) by.set(keyOfPair(x), { waitingFor: x.waitingFor || null });
     return (sourceId, sessionId) => by.get(keyOfPair({ sourceId, sessionId })) || null;
   };
-  const sessionList = startSessionList({ vscode, context, registry, say, trusted, shared, planOf, waits: waitsElsewhere, openElsewhere, sendHome,
+  /* What conversations registered as their own (src/resources.js): removed with a conversation, and in the Resources
+     view. The system's trash is the window's file system's; a remote window without one gets Agent Tower's. */
+  const resources = opts.resources || createResources({ say,
+    systemTrash: vscode.workspace.fs && typeof vscode.workspace.fs.delete === 'function'
+      ? (p) => vscode.workspace.fs.delete(vscode.Uri.file(p), { recursive: true, useTrash: true }) : null });
+  const purgeTrash = () => { if (!trusted()) return; try { resources.purgeTrash(); } catch (e) { say(`resources: emptying the trash: ${(e && e.message) || e}`); } };
+  keep({ dispose: ((t, u) => () => { clearTimeout(t); clearInterval(u); })(setTimeout(purgeTrash, 60000), setInterval(purgeTrash, 6 * 3600e3)) });
+  const sessionList = startSessionList({ vscode, context, registry, say, trusted, shared, planOf, waits: waitsElsewhere, openElsewhere, sendHome, resources,
     stewards: (sourceId, sessionId) => stewardsFor(sourceId, sessionId),
     /* The agent the chat pages' settings pick for new conversations (src/host.js newAgent.setDefault). */
     newDefault: () => (typeof host.newDefault === 'function' ? host.newDefault() : '') }, opts.sessionList || {});
   keep(sessionList);
   listed = sessionList.list;
+  /* The Resources view: what the conversation in front registered (src/resources-view.js). */
+  const resourceTitle = (sourceId, sessionId) => {
+    const r = listed && (listed.row(sourceId, sessionId) || (sourceId === 'claude-code' ? listed.row(sourceId, String(sessionId).toLowerCase()) : null));
+    const t = String((r && r.title) || sessionId).replace(/\s+/g, ' ').trim();
+    return `“${t.length > 60 ? `${t.slice(0, 59)}…` : t}”`;
+  };
+  const resourcesView = keep(createResourcesView({ vscode, resources, trusted, say, titleOf: resourceTitle,
+    workspace: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri && f.uri.scheme === 'file').map((f) => f.uri.fsPath) }));
+  resourcesView.provider.setFront(focus.sourceId, focus.sessionId);
   let attentionLists = [];
   /* The background work the conversations of this window's chat pages started that ended without finishing, from their
      events (src/supervisors/window-events.js, turn-ends.js), for the supervisors' notices while the conversation host
@@ -1221,6 +1239,8 @@ function create(host, opts = {}) {
     const moved = workplan.setFocus(focus.sessionId, focus.sourceId);
     sayFront();
     conversationsTree.setFront(focus.sourceId, focus.sessionId);
+    /* The registration is read again on each pass, as a conversation registers without changing its plan. */
+    if (resourcesView && !resourcesView.provider.setFront(focus.sourceId, focus.sessionId)) resourcesView.provider.refresh().catch(() => {});
     paintPlanView();
     if (workplan.refresh() || moved) paintBadge();
     recheckSummaries();
@@ -1622,6 +1642,7 @@ function create(host, opts = {}) {
     if (closing) return;
     paintPlanView();
     conversationsTree.setFront(focus.sourceId, focus.sessionId);
+    if (resourcesView) resourcesView.provider.setFront(focus.sourceId, focus.sessionId);
     const moved = workplan.setFocus(focus.sessionId, focus.sourceId);
     sayFront();
     if (!moved) return;

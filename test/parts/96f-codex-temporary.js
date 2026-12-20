@@ -103,6 +103,8 @@ module.exports = async ({ eq, bad, tmp, root }) => {
         [false, false, false, true, true, ['-elsewhere', '-w-sub-dir', '-w'].map((p) => path.join('scratch', p, id)).sort()],
         'and its scratch folders go under whatever folder name they have, a link there is removed and not followed, and another conversation\'s folder stays');
       eq(fired.some((e) => e && !e.sessionId), true, 'and the session list is told the list changed');
+      const keep = await engine.deleteTemporary(other, { keepScratch: true });
+      eq([keep.outcome, keep.removed, exists(kept)], ['done', [], true], 'with keepScratch its scratch folders stay, for Agent Tower to remove');
       eq(await engine.deleteTemporary('not-a-thread'), { sessionId: 'not-a-thread', outcome: 'refused', reason: 'Not deleted: it is not a Codex conversation.', gone: false, children: [], removed: [] },
         'an id that is not a Codex thread\'s is refused');
     } finally { await engine.dispose(); }
