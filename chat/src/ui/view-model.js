@@ -204,11 +204,12 @@ const ENGINES = engineRegistry.PAGE_ENGINES;
 /* Shown on a turn the agent starts by itself (an `unsolicited` turnStart). OpenCode starts one after a background task
    finishes, or when a background subagent asks for permission; Claude Code after a background task it waited for has
    finished, or for a scheduled prompt. Codex starts one to keep working on the conversation's goal, which its panel
-   draws with no line of its own. */
+   draws with no line of its own. Antigravity's engine starts none; should agy begin one, the line does not guess why. */
 const OWN_TURN_NOTES = Object.freeze({
   opencode: 'OpenCode started this turn on its own, for a background subagent or command.',
   claude: 'Claude Code started this turn on its own, for a background task or a scheduled prompt.',
   codex: '',
+  antigravity: 'Antigravity started this turn on its own.',
 });
 /* How a notice Agent Tower sends a Codex conversation begins (src/engines/codex/conversation.js NOTICE_HEAD). */
 const NOTICE_HEAD = 'Agent Tower notice, not a message from the user:';
@@ -243,6 +244,8 @@ const WAKEUP_ANY = 'Scheduled prompt started';
    sent and runs them after the stop; Codex keeps them in its own queue, paused until the user resumes it, and gives
    each one's userMessage when its turn starts. */
 const DROPS_QUEUE_ON_STOP = new Set(['opencode']);
+/* The engines whose programs speak ACP (src/engines/registry.js acp): a call of theirs the user denied ends failed. */
+const ACP_ENGINES = new Set(engineRegistry.ids((d) => d.acp));
 /* The geographies of Bedrock's cross-Region model ids, with the names OpenCode's model list uses. */
 const REGIONS = { us: 'US', eu: 'EU', apac: 'APAC', jp: 'JP', au: 'AU', in: 'India', ca: 'Canada', 'us-gov': 'GovCloud', global: 'Global' };
 const REGION_PREFIX = /^(us-gov|us|eu|apac|jp|au|in|ca|global)\./;
@@ -748,10 +751,11 @@ function rowModel(s) {
   return figuresText({ durationMs: 0, contextUsed: 0, costUsd: null, model: figureModel(turn.replyModel || turn.modelId, s.engine, s.pickResolved), effort: turn.effort || '', fast: turn.fast === true }, s.engine);
 }
 
-/* The engines whose pages write a call's figures over each row of words and thinking (rowFigures). */
-const ROW_FIGURES = new Set(['claude', 'opencode']);
-/* The figures a new row of words or thinking of the turn in progress takes, as fields of the row. On a Claude Code or
-   OpenCode page they are those of a call (callFigures), kept in `rowModel` with `callFacts` while a Claude Code turn's
+/* The engines whose pages write a call's figures over each row of words and thinking (rowFigures): those of the panel
+   look (src/engines/registry.js look), as the Claude Code panel does. */
+const ROW_FIGURES = new Set(engineRegistry.ids((d) => d.look === 'panel'));
+/* The figures a new row of words or thinking of the turn in progress takes, as fields of the row. On a page of the panel
+   look they are those of a call (callFigures), kept in `rowModel` with `callFacts` while a Claude Code turn's
    window is not known; they go over each row, a row of words between two calls of the turn included: the official
    panel draws each block of a reply as a message of its own. Elsewhere the model with its effort (rowModel). */
 function rowFigures(s) {
@@ -760,7 +764,7 @@ function rowFigures(s) {
   return { rowModel: f.callFigures, ...(f.callFacts ? { callFacts: f.callFacts } : {}) };
 }
 /* Row `id`, given `fields` by rowFigures(), taking the figures of the reply it came from with the calls made since the
-   last usage (case 'usage'), on a Claude Code or OpenCode page. */
+   last usage (case 'usage'), on a page of the panel look. */
 function awaitsUsage(s, id, fields) {
   if (!ROW_FIGURES.has(s.engine) || !s.turn) return s;
   return { ...s, turn: { ...s.turn, sinceUsage: [...(s.turn.sinceUsage || []), id], ...(fields.callFacts ? { unwindowed: true } : {}) } };
@@ -960,8 +964,9 @@ const stuckEnd = (ev) => ev.reason === 'error' && !!ev.error && ev.error.kind ==
    "... exited with code 1.", "OpenCode exited (SIGKILL)", "OpenCode exited (code 1)". */
 const EXIT_WORDS = /\bexited (?:with code (-?\d+)|on (SIG[A-Z0-9]+))|\bexited \((?:(SIG[A-Z0-9]+)|code (-?\d+))\)/;
 /* OpenCode's words for its program quitting (chat/src/opencode/client.js shut, index.js processGone), which its engine
-   gives as an error of no particular kind. */
+   gives as an error of no particular kind; and Antigravity's, which the same client words with its label (shut). */
 const OPENCODE_EXIT = /^OpenCode (?:exited \(|stopped$)/;
+const EXIT_SAID = Object.freeze({ opencode: OPENCODE_EXIT, antigravity: /^Antigravity exited \(/ });
 /* The lines of a program's error output that the Claude Code panel takes for words of its own (its page's u0e()): those
    with a letter, other than a log line (a time, then a level in brackets) and a stack's line; an output of
    ERRORS_CUT characters or more lost its start, so its first line is not counted. */
@@ -1035,7 +1040,7 @@ function exitDetails(stderr, sentence) {
 function exitOf(error, engine) {
   if (!error || typeof error !== 'object' || engine === 'codex') return null;
   const message = String(error.message || '');
-  if (error.kind !== 'exited' && !(engine === 'opencode' && OPENCODE_EXIT.test(message))) return null;
+  if (error.kind !== 'exited' && !(Object.prototype.hasOwnProperty.call(EXIT_SAID, engine) && EXIT_SAID[engine].test(message))) return null;
   const signal = typeof error.signal === 'string' && /^SIG[A-Z0-9]+$/.test(error.signal) ? error.signal : '';
   const code = Number.isInteger(error.exitCode) ? error.exitCode : null;
   const m = signal || code != null ? null : EXIT_WORDS.exec(message);
@@ -1050,8 +1055,9 @@ function exitOf(error, engine) {
 
 /* Claude Code's panel ends a turn the user stopped with no line of its own: the call it stopped says Stopped. */
 /* The engines whose page ends a turn you stopped with its own Interrupted row (chat.js paintInterrupted), as the Claude
-   Code panel's new look does, so that it takes no Stopped. notice besides. */
-const STOP_ROW_ENGINES = new Set(['claude', 'opencode']);
+   Code panel's new look does, so that it takes no Stopped. notice besides: those of the panel look
+   (src/engines/registry.js look). */
+const STOP_ROW_ENGINES = new Set(engineRegistry.ids((d) => d.look === 'panel'));
 const END_NOTICES = {
   aborted: ['info', 'Stopped.'],
   maxTokens: ['info', "The reply reached the model's output limit and was cut off."],
@@ -3033,10 +3039,11 @@ function reduce(s, ev, now) {
         const found = s.items[indexOf(itemId)];
         if (s.engine === 'codex' && found && found.todos && typeof ev.content === 'string' && ev.content.trim()) patch.explanation = clip(ev.content.trim(), 4000);
         if (s.engine === 'claude' && !ev.isError) s = taskCreated(s, found, ev.content);
-        /* An OpenCode call the user denied on its card ends failed, in OpenCode's own words; it is marked declined, as
-           Claude Code says of a call the user declined, so that its row says Declined rather than Failed. A replayed one
-           has no request: the OpenCode engine marks its result so (src/opencode/mapper.js outcomeOfError). */
-        if (s.engine === 'opencode' && patch.state === 'error' && !patch.outcome && deniedOnCard(s, itemId)) patch.outcome = 'declined';
+        /* A call of a program that speaks ACP (OpenCode's, Antigravity's) that the user denied on its card ends failed,
+           in the program's own words; it is marked declined, as Claude Code says of a call the user declined, so that
+           its row says Declined rather than Failed. A replayed one has no request: the OpenCode engine marks its result
+           so (src/opencode/mapper.js outcomeOfError). */
+        if (ACP_ENGINES.has(s.engine) && patch.state === 'error' && !patch.outcome && deniedOnCard(s, itemId)) patch.outcome = 'declined';
         s = replace(s, itemId, patch);
         const asked = s.items[indexOf(itemId)].questionItem;
         if (asked) s = replace(s, asked, { doneAt: at });
@@ -3268,9 +3275,9 @@ function reduce(s, ev, now) {
       /* A plan the user kept planning on that brought the conversation back to plan mode (Claude Code). */
       const back = ev.backToPlan === true ? { backToPlan: true } : {};
       let next = replace(unwait(s, itemId), itemId, { decision: ev.decision, ...choice, ...back });
-      /* An OpenCode call whose failure came before the user's Deny was settled is marked declined then. */
+      /* Such a call whose failure came before the user's Deny was settled is marked declined then. */
       const asked = next.items[indexOf(itemId)];
-      const call = s.engine === 'opencode' && ev.decision === 'deny' && asked && asked.toolItem ? next.items[indexOf(asked.toolItem)] : null;
+      const call = ACP_ENGINES.has(s.engine) && ev.decision === 'deny' && asked && asked.toolItem ? next.items[indexOf(asked.toolItem)] : null;
       if (call && call.kind === 'tool' && call.state === 'error' && !call.outcome) next = replace(next, call.id, { outcome: 'declined' });
       return settle({ ...next, pending });
     }

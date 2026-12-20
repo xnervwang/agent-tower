@@ -85,6 +85,11 @@ const FIELDS = Object.freeze({
      drawn as Codex's own panel, or 'panel', drawn as the Claude Code panel. One drawn on another engine's page has that
      page's look. */
   look: 'string',
+  /* Its program speaks the Agent Client Protocol through the client and the mapper chat/src/opencode/ has for it
+     (client.js, mapper.js), so its requests, its commands and its options come as ACP gives them: its chat page has the
+     abilities acpRequests and acpCommands (chat/src/ui/chat-panel.js capsOf), and its state marks a call denied on its
+     card declined (chat/src/ui/view-model.js). */
+  acp: 'boolean',
   /* It signs in from a terminal with its program's loginArgs (chat/src/host/sign-in.js). */
   signIn: 'boolean',
   /* Its program can rename a conversation, so a work plan's title request is carried out (chat/src/host/retitle.js)
@@ -151,6 +156,7 @@ const ENGINES_GIVEN = [
     ownSource: { planDir: PLAN_DIR, home: (env, home) => env.CLAUDE_CONFIG_DIR || path.join(home, '.claude') },
     page: 'claude',
     look: 'panel',
+    acp: false,
     signIn: true,
     renames: true,
     deletes: true,
@@ -190,6 +196,7 @@ const ENGINES_GIVEN = [
     ownSource: { planDir: PLAN_DIR, home: (env, home) => env.CODEX_HOME || path.join(home, '.codex') },
     page: 'codex',
     look: 'codex',
+    acp: false,
     signIn: true,
     renames: true,
     deletes: true,
@@ -226,9 +233,9 @@ const ENGINES_GIVEN = [
     instructions: 'GEMINI.md',
     officialExtension: '',
     ownSource: { planDir: PLAN_DIR, home: (env, home) => path.join(home, '.gemini') },
-    /* Its conversations are drawn on OpenCode's page until it has one of its own. */
-    page: 'opencode',
+    page: 'antigravity',
     look: 'panel',
+    acp: true,
     signIn: true,
     renames: false,
     deletes: false,
@@ -269,6 +276,7 @@ const ENGINES_GIVEN = [
     ownSource: null,
     page: 'opencode',
     look: 'panel',
+    acp: true,
     signIn: false,
     renames: true,
     deletes: true,

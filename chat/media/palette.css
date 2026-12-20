@@ -5,8 +5,8 @@
 /* ---------- each agent's colours ---------- */
 
 /* Each agent's page has colours of its own, those of the three parts of the extension's icon (images/icon.svg): its
-   orange on a Claude Code page, its green on a Codex page and its blue on an OpenCode page. This sheet is the one place
-   they are written; every other sheet, and the page's scripts, take them from its variables. A page loads it before
+   orange on a Claude Code page, its green on a Codex page and its blue on an OpenCode page; and a magenta on an
+   Antigravity page, which no part of the icon has. This sheet is the one place they are written; every other sheet, and the page's scripts, take them from its variables. A page loads it before
    chat.css (src/ui/page-files.js STYLES), and so do the session list, the sidebar's home page and the plan preview.
 
    Each agent's colours are one block below:
@@ -16,11 +16,12 @@
        deep   a deeper one, which reads on a pale page
    - on the body of the agent's page, its own colours:
      --at-page-mark  an edge or a mark: the icon's colour in a dark theme, a deeper one that reads on a pale page in a
-                     light theme (#c35422, #147f4e, #2a78cc, each at least 4.5 to 1 on white), in a high contrast theme too
+                     light theme (#c35422, #147f4e, #2a78cc, #c23fb0, each at least 4.5 to 1 on white), in a high
+                     contrast theme too
      --at-page-logo  the icon's own colour, which tints your message's fill
      --at-page-fill  the fill of a part drawn in the colour with no words on it, outside a high contrast theme; a main
                      button with words on it is filled in a colour its white words read on at 4.5 to 1 or more (#c35422
-                     4.57, #2a78cc 4.51), and a Codex page's keeps its green (its accent, codex-accent.css)
+                     4.57, #2a78cc 4.51, #c23fb0 4.53), and a Codex page's keeps its green (its accent, codex-accent.css)
    An agent's page selects on its body's data-agent; a Codex page's colours go with its look, data-look="codex", which
    Codex's own pages besides a conversation's also have. */
 
@@ -87,4 +88,29 @@ body[data-agent="OpenCode"]:is(.vscode-dark, .vscode-light) {
 }
 body[data-agent="OpenCode"].vscode-light {
   --at-page-fill: var(--palette-opencode-deep);
+}
+
+/* Antigravity: a magenta, as far in hue from the orange, the green and the blue as it can be, which its tab icon is
+   drawn in too (src/host/logo.js TAB_BLOCKS); a deeper one of the same hue that reads at 4.5 to 1 on white (deep); and
+   the one a dark page fills its parts with, between the two about where OpenCode's mid blue is between its own (mid). */
+:root {
+  --palette-antigravity-icon: #e25fcf;
+  --palette-antigravity-mid: #d452c2;
+  --palette-antigravity-deep: #c23fb0;
+}
+body[data-agent="Antigravity"] {
+  --at-page-mark: var(--palette-antigravity-icon);
+  --at-page-logo: var(--palette-antigravity-icon);
+}
+body:is(.vscode-light, .vscode-high-contrast-light)[data-agent="Antigravity"] {
+  --at-page-mark: var(--palette-antigravity-deep);
+}
+body[data-agent="Antigravity"]:is(.vscode-dark, .vscode-light) {
+  --at-page-fill: var(--palette-antigravity-mid);
+  --at-main-button-fill: var(--palette-antigravity-deep);
+  --at-main-button-text: #ffffff;
+  --at-main-button-hover: color-mix(in srgb, var(--palette-antigravity-deep) 88%, black);
+}
+body[data-agent="Antigravity"].vscode-light {
+  --at-page-fill: var(--palette-antigravity-deep);
 }

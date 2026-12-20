@@ -45,16 +45,19 @@ const REPO = path.join(__dirname, '..', '..', '..', '..');
 const CODEX_STAND_IN = path.join(REPO, 'test', 'fake-codex-app-server.js');
 const VIEW = 'agentTower.chat.chat';
 const AGENTS = ['claude', 'codex', 'opencode'];
-const NAMES = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' };
+/* The agents whose colours are worked out below: those whose pages the step draws, and Antigravity, in its magenta
+   (palette.css), whose page it draws once a window run has a stand-in agy to answer on it. */
+const COLOURED = [...AGENTS, 'antigravity'];
+const NAMES = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', antigravity: 'Antigravity' };
 const ASKS = { claude: 'Look around the project.', codex: 'Say hello.', opencode: 'Say: Ready.' };
 const THEMES = { dark: 'Default Dark Modern', light: 'Default Light Modern', hc: 'Default High Contrast', hclight: 'Default High Contrast Light' };
 const WORKBENCH = { dark: 'vs-dark', light: 'vs', hc: 'hc-black', hclight: 'hc-light' };
 const BODY = { dark: 'vscode-dark', light: 'vscode-light', hc: 'vscode-high-contrast', hclight: 'vscode-high-contrast-light' };
 /* Each agent's colours as palette.css gives its page in a dark and a light theme: the mark, the icon's own colour, the
    main fill, and the fill of a main button with words on it (a Codex page's is its fill). */
-const byTheme = (pick) => Object.fromEntries(AGENTS.map((a) => [a, { dark: pick(palette.page(NAMES[a], 'dark')), light: pick(palette.page(NAMES[a], 'light')) }]));
+const byTheme = (pick) => Object.fromEntries(COLOURED.map((a) => [a, { dark: pick(palette.page(NAMES[a], 'dark')), light: pick(palette.page(NAMES[a], 'light')) }]));
 const MARK = byTheme((p) => p.mark);
-const LOGO = Object.fromEntries(AGENTS.map((a) => [a, palette.page(NAMES[a], 'dark').logo]));
+const LOGO = Object.fromEntries(COLOURED.map((a) => [a, palette.page(NAMES[a], 'dark').logo]));
 const FILL = byTheme((p) => p.fill);
 const WORDS = byTheme((p) => p.mainFill || p.fill);
 /* Light themes, high contrast light included, take the deeper mark. */

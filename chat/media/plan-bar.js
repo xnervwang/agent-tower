@@ -82,11 +82,12 @@ var agentTowerPlanBar = (function () {
      the amber of "to decide". */
   var SUP_FILL = { dark: 'rgba(128,128,128,.18)', light: 'rgba(0,0,0,.06)' };
   /* A label that opens its lead is drawn in the colour of the lead's kind of conversation, as Agent Tower's icon
-     (images/icon.svg) gives them: Claude Code orange, Codex green, OpenCode blue, each the variable the page's
-     palette.css gives it on the root. A lead of any other source is drawn in Claude Code's. The words and compass take
+     (images/icon.svg) gives them: Claude Code orange, Codex green, OpenCode blue, and Antigravity's magenta, each the
+     variable the page's palette.css gives it on the root. A lead of any other source is drawn in Claude Code's. The words and compass take
      the colour itself; the fill and the edge are that colour faded, by the percentages in LEAD_MIX, light themes a step
      stronger, and the fill stronger again under the pointer. */
-  var LEAD_COLOR = { 'claude-code': 'var(--palette-claude-code-icon)', codex: 'var(--palette-codex-icon)', opencode: 'var(--palette-opencode-icon)' };
+  var LEAD_COLOR = { 'claude-code': 'var(--palette-claude-code-icon)', codex: 'var(--palette-codex-icon)', opencode: 'var(--palette-opencode-icon)',
+    antigravity: 'var(--palette-antigravity-icon)' };
   var LEAD_MIX = { dark: { fill: 16, hover: 26, edge: 45 }, light: { fill: 12, hover: 20, edge: 55 } };
   var leadKind = function (sourceId) {
     var s = String(sourceId || '');
@@ -205,9 +206,9 @@ var agentTowerPlanBar = (function () {
     + 'body.vscode-high-contrast [' + MARK + '],body.vscode-high-contrast-light [' + MARK + ']{--apb-edge:1px}'
     + 'body.vscode-high-contrast [' + MARK + '] .apb-b,body.vscode-high-contrast-light [' + MARK + '] .apb-b,'
     + 'body.vscode-high-contrast [' + MARK + '] .apb-sup,body.vscode-high-contrast-light [' + MARK + '] .apb-sup{border:var(--apb-edge) solid var(--vscode-contrastBorder, transparent)}'
-    /* On a Claude Code or OpenCode page the bar is the Claude Code panel's: on the theme's menu background, as its
-       secondary input background is, with 8px corners. Any other page keeps the input's look. */
-    + 'body[data-agent="Claude Code"] [' + MARK + '],body[data-agent="OpenCode"] [' + MARK + ']{background:var(--vscode-menu-background, var(--vscode-input-background, #252526));border-radius:8px}'
+    /* On a Claude Code, OpenCode or Antigravity page the bar is the Claude Code panel's: on the theme's menu background,
+       as its secondary input background is, with 8px corners. Any other page keeps the input's look. */
+    + 'body[data-agent="Claude Code"] [' + MARK + '],body[data-agent="OpenCode"] [' + MARK + '],body[data-agent="Antigravity"] [' + MARK + ']{background:var(--vscode-menu-background, var(--vscode-input-background, #252526));border-radius:8px}'
     + '[' + MARK + ']:hover{border-color:var(--vscode-focusBorder, #007fd4)}'
     + '[' + MARK + ']:focus-visible{outline:1px solid var(--vscode-focusBorder, #007fd4);outline-offset:-1px}'
     + '[' + MARK + '] svg{display:block;flex:none}'
@@ -235,6 +236,7 @@ var agentTowerPlanBar = (function () {
     + 'box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--apb-lead) var(--apb-lead-edge), transparent)}'
     + 'body.vscode-light .apb-sup[data-lead],body.vscode-high-contrast-light .apb-sup[data-lead]{' + mixVars(LEAD_MIX.light) + '}'
     + '.apb-sup[data-lead=codex]{--apb-lead:' + LEAD_COLOR.codex + '}.apb-sup[data-lead=opencode]{--apb-lead:' + LEAD_COLOR.opencode + '}'
+    + '.apb-sup[data-lead=antigravity]{--apb-lead:' + LEAD_COLOR.antigravity + '}'
     + '.apb-sup[data-lead] .apb-icon{color:inherit}'
     + '.apb-sup[data-lead][role=button]:hover{background:color-mix(in srgb, var(--apb-lead) var(--apb-lead-hover), transparent)}'
     + '.apb-sup[role=button]:focus-visible{outline:1px solid var(--vscode-focusBorder, #007fd4);outline-offset:1px}'

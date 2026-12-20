@@ -4,9 +4,10 @@
 
 'use strict';
 /*
- * The icons on Claude Code, Codex and OpenCode chat tabs. Each is a letter icon in the colour of that agent's block in
- * Agent Tower's own icon (images/icon.svg at the package's root, read from that file): the top block for Claude Code,
- * the bottom left for Codex and the bottom right for OpenCode, with the agent's letter, C, X or O. A started
+ * The icons on Claude Code, Codex, OpenCode and Antigravity chat tabs. Each is a letter icon in the colour of that
+ * agent's block in Agent Tower's own icon (images/icon.svg at the package's root, read from that file): the top block
+ * for Claude Code, the bottom left for Codex and the bottom right for OpenCode; Antigravity's, which no block has, in its
+ * magenta (palette.css); with the agent's letter, C, X, O or A. A started
  * conversation's icon, which every tab has, is the square filled with that colour and the letter white; one not started
  * is a rounded frame with the letter in the colour. A green dot while a turn or only background work runs, or a red one
  * while it waits for the user, sits in a black ring on the top right corner of the square, inside the icon, the square
@@ -32,7 +33,9 @@ const ICON = path.join(ROOT, '..', 'images', 'icon.svg');
 const LOGOS = path.join(ROOT, 'images', 'logos');
 const read = (f) => fs.readFileSync(f, 'utf8');
 const temp = (name) => fs.mkdtempSync(path.join(os.tmpdir(), `agent-tower-${name}-`));
-const ENGINES = ['claude', 'codex', 'opencode'];
+const ENGINES = ['claude', 'codex', 'opencode', 'antigravity'];
+/* Antigravity's colour, which its icon is given (logo.js TAB_BLOCKS) as palette.css has it. */
+const MAGENTA = colour('antigravity', 'icon').toUpperCase();
 const THEMES = ['light', 'dark'];
 
 /* The coloured figure of images/icon.svg as the icon draws it: the paths of the group under its mask, in the order it
@@ -102,14 +105,14 @@ function letterPoints(d) {
   return out;
 }
 
-test("the tab icons take their colours from Agent Tower's icon's three blocks in images/icon.svg: the top block for Claude Code, the bottom left for Codex, the bottom right for OpenCode", () => {
+test("the tab icons take their colours from Agent Tower's icon's three blocks in images/icon.svg: the top block for Claude Code, the bottom left for Codex, the bottom right for OpenCode; Antigravity's is its magenta", () => {
   const figure = iconFigure();
   assert.strictEqual(figure.length, 3, 'three coloured blocks');
   const [top, ...low] = [...figure].sort((a, b) => mean(ys(a.d)) - mean(ys(b.d)));
   const [left, right] = low.sort((a, b) => mean(xs(a.d)) - mean(xs(b.d)));
   assert.deepStrictEqual(towerBlocks(ROOT), { top, left, right }, 'logo.js finds the same blocks in the same places');
   assert.strictEqual(new Set(figure.map((b) => b.fill.toLowerCase())).size, 3, 'three colours');
-  const colour = { claude: top.fill, codex: left.fill, opencode: right.fill };
+  const colour = { claude: top.fill, codex: left.fill, opencode: right.fill, antigravity: MAGENTA };
   for (const engine of ENGINES) {
     const drawn = tabDrawings(ROOT, engine);
     for (const state of ICON_STATES) {
@@ -123,8 +126,8 @@ test("the tab icons take their colours from Agent Tower's icon's three blocks in
 
 test('every icon is exactly its agent\'s letter, filled once started and in a frame otherwise, with a green or red dot in a black ring for a running or waiting conversation', () => {
   const blocks = towerBlocks(ROOT);
-  const colour = { claude: blocks.top.fill, codex: blocks.left.fill, opencode: blocks.right.fill };
-  const letter = { claude: 'C', codex: 'X', opencode: 'O' };
+  const colour = { claude: blocks.top.fill, codex: blocks.left.fill, opencode: blocks.right.fill, antigravity: MAGENTA };
+  const letter = { claude: 'C', codex: 'X', opencode: 'O', antigravity: 'A' };
   const want = { stopped: [true, ''], working: [true, GREEN], background: [true, GREEN], waiting: [true, RED],
     closed: [false, ''], closedWorking: [false, GREEN], closedWaiting: [false, RED] };
   for (const engine of ENGINES) {
@@ -152,15 +155,15 @@ test('every icon is exactly its agent\'s letter, filled once started and in a fr
   }
   assert.ok(Math.hypot(18.5 - 18, 5.5 - 6) + 4.4 <= 5.15, 'the dot and its ring on the square\'s corner, not past it');
   assert.ok(18.5 - 4.4 > 6 && 5.5 + 4.4 < 18, 'and the square\'s top and right edges go on past the dot');
-  assert.deepStrictEqual(Object.keys(LETTERS), ['C', 'X', 'O'], 'a letter for each agent');
+  assert.deepStrictEqual(Object.keys(LETTERS), ['C', 'X', 'O', 'A'], 'a letter for each agent');
   assert.deepStrictEqual(TAB_STATES, ['stopped', 'working', 'waiting', 'background'], 'a tab\'s four states, none of them a single agent\'s');
   assert.deepStrictEqual(ICON_STATES, [...TAB_STATES, 'closed', 'closedWorking', 'closedWaiting'], 'and three of a conversation not started');
 });
 
 test("a supervisor's icon of each state is that state's with its letter gold in a black edge and a gold frame round the square, the dot where it was", () => {
   const blocks = towerBlocks(ROOT);
-  const colour = { claude: blocks.top.fill, codex: blocks.left.fill, opencode: blocks.right.fill };
-  const letter = { claude: 'C', codex: 'X', opencode: 'O' };
+  const colour = { claude: blocks.top.fill, codex: blocks.left.fill, opencode: blocks.right.fill, antigravity: MAGENTA };
+  const letter = { claude: 'C', codex: 'X', opencode: 'O', antigravity: 'A' };
   const want = { stopped: [true, ''], working: [true, GREEN], background: [true, GREEN], waiting: [true, RED],
     closed: [false, ''], closedWorking: [false, GREEN], closedWaiting: [false, RED] };
   assert.deepStrictEqual(STEWARD_STATES, ['stewardStopped', 'stewardWorking', 'stewardWaiting', 'stewardBackground', 'stewardClosed', 'stewardClosedWorking', 'stewardClosedWaiting'],
@@ -193,7 +196,7 @@ test("no tab icon draws an agent's official logo", () => {
   const official = fs.readdirSync(LOGOS).map((f) => read(path.join(LOGOS, f)));
   const paths = official.flatMap((svg) => [...svg.matchAll(/\sd="([^"]+)"/g)].map((m) => m[1]));
   assert.ok(paths.length >= 4);
-  const letter = { claude: 'C', codex: 'X', opencode: 'O' };
+  const letter = { claude: 'C', codex: 'X', opencode: 'O', antigravity: 'A' };
   for (const engine of ENGINES) {
     const drawn = tabDrawings(ROOT, engine);
     for (const state of ALL_STATES) for (const theme of THEMES) {

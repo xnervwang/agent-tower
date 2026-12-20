@@ -31,7 +31,7 @@ test("a conversation another program has open is named for its agent's program, 
     'This is open in another app\nClose it there to continue here.', 'Open in another Antigravity process.', 'Open in another program.', 'Open in another program.']);
 });
 
-test("a chat page is drawn for its agent; an Antigravity conversation's page is OpenCode's", async () => {
+test("a chat page is drawn for its agent, Antigravity's on a page of its own, and for any other on OpenCode's", async () => {
   const got = [];
   for (const engine of [...FOUR, 'nope']) {
     const vscode = createFakeVscode();
@@ -49,7 +49,7 @@ test("a chat page is drawn for its agent; an Antigravity conversation's page is 
     got.push([engine, view ? (/<body data-agent="([^"]*)"/.exec(panel.webview.html) || [])[1] : '(no page)']);
     for (const c of made) { try { c.dispose(); } catch (_) { /* gone */ } }
   }
-  assert.deepEqual(got, [['opencode', 'OpenCode'], ['claude', 'Claude Code'], ['codex', 'Codex'], ['antigravity', 'OpenCode'], ['nope', 'OpenCode']]);
+  assert.deepEqual(got, [['opencode', 'OpenCode'], ['claude', 'Claude Code'], ['codex', 'Codex'], ['antigravity', 'Antigravity'], ['nope', 'OpenCode']]);
 });
 
 test("no logo or tab icon is drawn for an engine none of the agents is; OpenCode's when no engine is named, the chat pages' own source's", () => {

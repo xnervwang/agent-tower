@@ -135,7 +135,7 @@ test('the page opens its menu for a slash after words, with no row lit on Claude
 });
 
 test('Enter on the page\'s slash menu tells slashEnter whether the box holds other words', () => {
-  assert.match(PAGE, /C\.slashEnter\(\{ items: menu\.items, index: menu\.index, query: menu\.token\.query, fills: AGENT === 'OpenCode', around: !!menu\.around \}\)/);
+  assert.match(PAGE, /C\.slashEnter\(\{ items: menu\.items, index: menu\.index, query: menu\.token\.query, fills: CAPS\.has\('acpCommands'\), around: !!menu\.around \}\)/);
 });
 
 /* The page's accept on a box holding `box` with the slash menu open on its last slash and `item` its only row, picked

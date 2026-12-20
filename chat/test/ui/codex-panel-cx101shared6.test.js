@@ -180,7 +180,7 @@ test('the parts a Codex card never has keep rules for the other pages only, and 
   /* The deny message box, shown only for an agent that takes a deny message, Codex among them. */
   assert.match(js, /entry\.denyBox\.hidden = !open \|\| !caps\.denyMessage;/);
   const panel = fs.readFileSync(path.join(SRC, 'ui', 'chat-panel.js'), 'utf8');
-  assert.match(panel, /const DENY_MESSAGE_ENGINES = new Set\(\['claude', 'opencode', 'codex'\]\);/);
+  assert.match(panel, /const DENY_MESSAGE_ENGINES = new Set\(\['claude', 'opencode', 'codex', 'antigravity'\]\);/);
 });
 
 test('a Codex card\'s Deny shows Esc at its right, drawn by the shared rule', () => {

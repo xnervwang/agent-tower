@@ -225,7 +225,7 @@ test('the rule reaches a Claude Code or OpenCode page, not a Codex one, and only
 test("an OpenCode page's request card has the box for other words for the rule to ring, as a Claude Code page's has", () => {
   const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
   const PAGE = chatText.script();
-  assert.match(PANEL, /const DENY_MESSAGE_ENGINES = new Set\(\['claude', 'opencode', 'codex'\]\);/, 'Claude Code, OpenCode and Codex take words with a denial');
+  assert.match(PANEL, /const DENY_MESSAGE_ENGINES = new Set\(\['claude', 'opencode', 'codex', 'antigravity'\]\);/, 'Claude Code, OpenCode, Codex and Antigravity take words with a denial');
   assert.match(PAGE, /entry\.denyBox\.hidden = !open \|\| !caps\.denyMessage;\n\s*entry\.denyBox\.disabled = !open \|\| !!entry\.sent;\n\s*if \(entry\.denyRow\) entry\.denyRow\.hidden = entry\.denyBox\.hidden;/, 'the row goes with the box');
 });
 

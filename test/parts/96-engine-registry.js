@@ -23,9 +23,11 @@ const path = require('path');
 const KEPT = Object.freeze({
   'chat/index.js PROVIDER_NAMES': "OpenCode's model providers by provider id; 'opencode' and 'antigravity' there name providers, not engines",
   'chat/index.js OWN_CONTEXT': "the fields of each engine's context that are its own (OpenCode's launch options, Claude Code's and Codex's settings): code, not facts; the engines loaded are the registry's",
+  'chat/media/plan-bar.js LEAD_COLOR': "the colour of a supervisor's label by its lead's source id, each palette.css's variable: a copy of shared/page/plan-bar.js",
+  'shared/page/plan-bar.js LEAD_COLOR': "the colour of a supervisor's label by its lead's source id, each palette.css's variable, in a page script every package's pages load and none of which loads the registry",
   'chat/src/host/known-commands.js ENGINES': 'the engines whose lists an earlier build kept in the global state in the earlier format: a record of what was written then, which a new engine has none of',
   'chat/src/host/logo.js LOGO_FILES': "each agent's logo files; the icons and colours are not in the registry yet",
-  'chat/src/host/logo.js TAB_BLOCKS': "the block of Agent Tower's icon each agent's tab icon takes its colour from; the icons and colours are not in the registry yet",
+  'chat/src/host/logo.js TAB_BLOCKS': "the block of Agent Tower's icon each agent's tab icon takes its colour from, or for Antigravity's the colour itself, and its letter; the icons and colours are not in the registry yet",
   'chat/src/host/prompt-recall.js KEYS': "the global state keys each agent's typed messages are stored under, which earlier builds wrote",
   'chat/src/host/prompt-recall.js MAX': "how many typed messages are kept for each agent's list",
   'chat/src/host/prompt-recall.js pending': "the typed messages of each agent's list not written yet",
@@ -152,7 +154,9 @@ module.exports = async ({ eq, ok, bad, note, root, tmp }) => {
     fails((l) => { l[0].oldRecords = true; }, 'nor one where two engines have the records that name none', /exactly one engine has the records that name no engine/);
     fails((l) => { l[1].page = 'nope'; }, 'nor a page that is no engine\'s own', /engine codex is drawn on the page of "nope"/);
     fails((l) => { l[1].look = 'green'; }, 'nor a page look other than panel or codex', /the look of engine codex is neither "panel" nor "codex"/);
-    fails((l) => { l.find((d) => d.page !== d.id).look = 'codex'; }, 'nor an engine drawn on another engine\'s page in a look of its own', /is drawn on the page of "opencode", whose look is "panel", in the look "codex"/);
+    fails((l) => { Object.assign(l[2], { page: 'opencode', look: 'codex' }); }, 'nor an engine drawn on another engine\'s page in a look of its own', /is drawn on the page of "opencode", whose look is "panel", in the look "codex"/);
+    eq(registry.PAGE_ENGINES, ['opencode', 'claude', 'codex', 'antigravity'], 'each of the four engines has a chat page of its own');
+    eq(registry.ids((d) => d.acp), ['antigravity', 'opencode'], 'the engines whose programs speak ACP through the shared client are Antigravity and OpenCode');
     fails((l) => { l[1].settingsDeclared = false; }, 'nor an engine the link over TODO comments offers whose settings package.json does not declare',
       /the link over TODO comments offers engine codex, whose settings package.json does not declare/);
     fails((l) => { l[3].midTurnMessage = 'merge'; }, 'nor what a conversation does with a message during a turn other than steer or queue', /the midTurnMessage of engine opencode is neither "steer" nor "queue"/);

@@ -69,12 +69,15 @@ function card() {
   return { actions: el('perm-actions'), decide, item: { kind: 'permission', decision: null }, choiceKey: '' };
 }
 const lit = (entry) => entry.decide.filter((b) => b.classList.contains('primary')).map((b) => b.dataset.decision);
-const wire = new Function('entry', 'RC', 'NEW_LOOK', 'paintLit', 'AGENT',
+/* The abilities of the page of a program that speaks ACP (OpenCode's, Antigravity's), and those of a Codex page. */
+const ACP = new Set(['acpRequests', 'acpCommands']);
+const NONE = new Set();
+const wire = new Function('entry', 'RC', 'NEW_LOOK', 'paintLit', 'CAPS',
   slice("        if (RC && NEW_LOOK) {\n          entry.actions.dataset.lit = '';", "        entry.hint = el('div', 'prompt-hint'"));
 
-test("OpenCode's card lights the answer the focus is on and keeps it lit when the focus leaves, as Claude Code's does", () => {
+test("an OpenCode or Antigravity card lights the answer the focus is on and keeps it lit when the focus leaves, as Claude Code's does", () => {
   const entry = card();
-  wire(entry, null, true, null, 'OpenCode');
+  wire(entry, null, true, null, ACP);
   assert.equal(entry.actions.dataset.lit, '', 'the card says its answer lit moves');
   assert.deepEqual(lit(entry), ['allowOnce'], 'Allow once is lit first');
   fire(entry.actions, 'focusin', { target: entry.decide[2] });
@@ -91,22 +94,22 @@ test("OpenCode's card lights the answer the focus is on and keeps it lit when th
   fire(entry.actions, 'focusin', { target: entry.decide[0] });
   assert.deepEqual(lit(entry), ['allowSession'], 'nor does an answered request change');
   const codex = card();
-  wire(codex, null, true, null, 'Codex');
+  wire(codex, null, true, null, NONE);
   assert.deepEqual([codex.actions.dataset.lit, (codex.actions.listeners.focusin || []).length], [undefined, 0], "Codex's card keeps its first lit");
 });
 
-test("Enter gives the answer OpenCode's card has lit", () => {
+test("Enter gives the answer an OpenCode or Antigravity card has lit", () => {
   const answered = [];
-  const answerFirst = new Function('RC', 'NEW_LOOK', 'AGENT', 'answer', `${slice('  function answerFirst(entry) {', '\n  function setFolded(')}\nreturn answerFirst;`)(null, true, 'OpenCode', (e, d) => answered.push(d));
+  const answerFirst = new Function('RC', 'NEW_LOOK', 'CAPS', 'answer', `${slice('  function answerFirst(entry) {', '\n  function setFolded(')}\nreturn answerFirst;`)(null, true, ACP, (e, d) => answered.push(d));
   const entry = card();
-  wire(entry, null, true, null, 'OpenCode');
+  wire(entry, null, true, null, ACP);
   fire(entry.actions, 'focusin', { target: entry.decide[2] });
   assert.equal(answerFirst(entry), true);
   assert.deepEqual(answered, ['deny'], 'Deny, lit');
   entry.decide[2].disabled = true;
   answerFirst(entry);
   assert.deepEqual(answered, ['deny', 'allowOnce'], 'one lit that cannot be pressed: the first that can');
-  const codexAnswer = new Function('RC', 'NEW_LOOK', 'AGENT', 'answer', `${slice('  function answerFirst(entry) {', '\n  function setFolded(')}\nreturn answerFirst;`)(null, true, 'Codex', (e, d) => answered.push(d));
+  const codexAnswer = new Function('RC', 'NEW_LOOK', 'CAPS', 'answer', `${slice('  function answerFirst(entry) {', '\n  function setFolded(')}\nreturn answerFirst;`)(null, true, NONE, (e, d) => answered.push(d));
   const other = card();
   other.decide[0].classList.toggle('primary', false);
   other.decide[2].classList.toggle('primary', true);

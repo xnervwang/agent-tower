@@ -170,14 +170,15 @@
     const taken = new Set(theirs.map((c) => c.name.toLowerCase()).filter((n) => !beside.has(n)));
     const typed = !!String(query || '').trim();
     const own = named(page).filter((c) => !taken.has(c.name.toLowerCase()) && (typed || c.filterOnly !== true));
-    /* An OpenCode conversation's menu is laid out as a Claude Code one's, as the command menu of Claude Code's panel; a
+    /* The menu of an OpenCode conversation, and of any other on a page of the panel look (`look` 'panel': an
+       Antigravity one's), is laid out as a Claude Code one's, as the command menu of Claude Code's panel; a
        Codex one's in that panel's sections too, with Codex's own commands in a section of their own (codexPanel),
        without those Codex lists only in an empty box while the box (`box`) holds a message's words (codexDraft). */
     if (how.agentName === CODEX) {
       const kept = (list) => (codexDraft(how.box) ? list.filter((c) => !CODEX_EMPTY_ONLY.includes(c.name)) : list);
       return codexPanel(kept(theirs), kept(own), query, how);
     }
-    if (how.agentName === CLAUDE || how.agentName === OPENCODE) return claudePanel(theirs, own, query, how.agentName, { afterSlash: how.afterSlash === true });
+    if (how.agentName === CLAUDE || how.agentName === OPENCODE || how.look === 'panel') return claudePanel(theirs, own, query, how.agentName, { afterSlash: how.afterSlash === true });
     return matchGroups([{ page: true, list: own }, { page: false, list: theirs }], query, how)
       .flatMap((g) => g.list.slice(0, COMMANDS_SHOWN).map((c) => ({ ...c, page: g.page })));
   }
@@ -194,6 +195,7 @@
    */
   const CLAUDE = 'Claude Code';
   const OPENCODE = 'OpenCode';
+  const ANTIGRAVITY = 'Antigravity';
   const CLAUDE_SECTIONS = Object.freeze(['Context', 'Session', 'Model', 'Customize', 'Settings', 'Account', 'Slash Commands', 'Support']);
   const SLASH_SECTION = 'Slash Commands';
   const CLAUDE_ACTIONS = Object.freeze({
@@ -250,9 +252,10 @@
   });
 
   /* The words another agent's page uses for an action instead of the panel's, where the panel's name Claude Code's own
-     things: an OpenCode or Codex conversation's instructions are its AGENTS.md, an OpenCode conversation's Export session
-     writes Markdown, as OpenCode's own export does (session-export.js), and Codex's Status shows what Codex's /status
-     does. An OpenCode page's MCP servers are those its configuration sets, with no state, and its Permissions are the
+     things: an OpenCode or Codex conversation's instructions are its AGENTS.md and an Antigravity one's its GEMINI.md,
+     an OpenCode conversation's Export session writes Markdown, as OpenCode's own export does (session-export.js), an
+     Antigravity one's saves the conversation as Markdown to a file (the host's /export), and Codex's Status shows what
+     Codex's /status does. An OpenCode page's MCP servers are those its configuration sets, with no state, and its Permissions are the
      rules saved by Allow in this project, which it can remove (src/host/opencode-store.js). */
   /* Open in Terminal on those pages names the agent's program and says that it opens a new session of it, not this
      conversation. */
@@ -262,6 +265,8 @@
       mcp: Object.freeze({ description: 'List and add Model Context Protocol servers', note: 'Configured servers' }),
       permissions: Object.freeze({ description: 'View and remove saved permission rules' }),
       terminal: Object.freeze({ label: 'Open new opencode session in Terminal', description: 'Open a new opencode session in the Terminal, not this conversation' }) }),
+    [ANTIGRAVITY]: Object.freeze({ instructions: Object.freeze({ description: 'Edit GEMINI.md files', note: 'GEMINI.md files' }),
+      export: Object.freeze({ description: 'Save the session as Markdown to a file', note: 'Save as Markdown' }) }),
     [CODEX]: Object.freeze({ instructions: Object.freeze({ description: 'Edit AGENTS.md files', note: 'AGENTS.md files' }),
       status: Object.freeze({ description: 'Show chat ID, context usage, and rate limits', note: 'Chat ID, context, rate limits' }),
       terminal: Object.freeze({ label: 'Open new Codex session in Terminal', description: 'Open a new Codex session in the Terminal, not this chat' }) }),

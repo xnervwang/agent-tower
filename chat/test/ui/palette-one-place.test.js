@@ -9,7 +9,7 @@
  * blue figures, unless ALLOWED names the file with why; each palette variable a sheet or a script takes is one
  * palette.css has; every page that takes them has palette.css before the sheets that do; and the colour each agent's
  * page is marked with is the colour of that agent's part of Agent Tower's icon, images/icon.svg, which the tabs' icons
- * take theirs from (src/host/logo.js).
+ * take theirs from (src/host/logo.js), or for an agent whose colour no part has, the colour its tab icon is given.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -22,7 +22,9 @@ const ROOT = path.join(__dirname, '..', '..', '..');
 const rel = (f) => path.relative(ROOT, f).split(path.sep).join('/');
 
 /* The files that may still have one of the colours, each with why: { 'chat/media/x.js': 'why' }. */
-const ALLOWED = Object.freeze({});
+const ALLOWED = Object.freeze({
+  'chat/src/host/logo.js': "Antigravity's tab icon colour, which no block of Agent Tower's icon has for it to be read from (TAB_BLOCKS colour); the last check here holds it to palette.css's",
+});
 
 /* The extension's own style sheets and the scripts of its pages and of the code that writes them. */
 function sources() {
@@ -45,10 +47,10 @@ function sources() {
 const COLOURS = Object.entries(palette.PALETTE).flatMap(([agent, named]) => Object.entries(named).map(([name, hex]) => ({ agent, name, hex, rgb: palette.rgb(hex) })));
 
 test('palette.css names each agent\'s colours, one block for each agent', () => {
-  assert.deepEqual(Object.keys(palette.PALETTE).sort(), ['claude-code', 'codex', 'opencode']);
+  assert.deepEqual(Object.keys(palette.PALETTE).sort(), ['antigravity', 'claude-code', 'codex', 'opencode']);
   for (const [agent, named] of Object.entries(palette.PALETTE)) assert.ok(named.icon && named.deep, `${agent}: its icon colour and a deeper one`);
   const blocks = [...palette.CSS.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/:root \{([^}]*)\}/g)].map((m) => [...m[1].matchAll(/--palette-([a-z]+(?:-[a-z]+)*?)-[a-z]+:/g)].map((x) => x[1]));
-  assert.deepEqual(blocks.map((b) => [...new Set(b)]), [['claude-code'], ['codex'], ['opencode']], 'a root block of its own for each agent, in which every colour is that agent\'s');
+  assert.deepEqual(blocks.map((b) => [...new Set(b)]), [['claude-code'], ['codex'], ['opencode'], ['antigravity']], 'a root block of its own for each agent, in which every colour is that agent\'s');
 });
 
 test('no other sheet or page script writes one of those colours', () => {
@@ -106,10 +108,12 @@ test('the colour each agent\'s page is marked with is that agent\'s part of the 
   const svg = fs.readFileSync(path.join(ROOT, 'images', 'icon.svg'), 'utf8');
   const blocks = logo.blocksOf(svg);
   assert.ok(blocks, 'images/icon.svg has its three blocks');
-  const kind = { claude: 'claude-code', codex: 'codex', opencode: 'opencode' };
-  for (const [agent, { block }] of Object.entries(logo.TAB_BLOCKS)) {
-    const icon = blocks[block].fill.toLowerCase();
+  const kind = { claude: 'claude-code', codex: 'codex', opencode: 'opencode', antigravity: 'antigravity' };
+  for (const [agent, { block, colour }] of Object.entries(logo.TAB_BLOCKS)) {
+    const icon = (colour || blocks[block].fill).toLowerCase();
     const mine = palette.colour(kind[agent], 'icon');
-    assert.equal(mine, icon, `palette.css --palette-${kind[agent]}-icon is ${mine}, the ${block} block of images/icon.svg, ${agent}'s, is ${icon}`);
+    assert.equal(mine, icon, colour ? `palette.css --palette-${kind[agent]}-icon is ${mine}, ${agent}'s tab icon is drawn in ${icon}`
+      : `palette.css --palette-${kind[agent]}-icon is ${mine}, the ${block} block of images/icon.svg, ${agent}'s, is ${icon}`);
   }
+  assert.ok(Object.values(logo.TAB_BLOCKS).some((b) => b.colour), 'an agent whose colour no block has is held to palette.css too');
 });

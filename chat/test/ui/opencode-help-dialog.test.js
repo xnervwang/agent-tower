@@ -30,7 +30,7 @@ const SD_SOURCE = slice('const SD = ', ': null;');
 const SECTION_SOURCE = slice('const slashSection = ', '));\n');
 /* The block of the page's OpenCode commands (pageCommands), and its /help in it. */
 const BLOCK = (() => {
-  const i = PAGE.indexOf("    if (AGENT === 'OpenCode') {\n      if (!modelSel.hidden && !modelSel.disabled && effortNow()) {");
+  const i = PAGE.indexOf("    if (CAPS.has('acpCommands')) {\n      if (!modelSel.hidden && !modelSel.disabled && effortNow()) {");
   return i < 0 ? '' : PAGE.slice(i, PAGE.indexOf('\n    }\n', i));
 })();
 const HELP_SOURCE = (() => {
@@ -122,9 +122,12 @@ function page(agent) {
   const calls = [];
   const picked = [];
   const input = { value: '', focus: () => calls.push('focus'), setSelectionRange: () => {} };
-  const slashSection = new Function('C', 'commands', 'pageCommands', 'AGENT', `${SECTION_SOURCE}\nreturn slashSection;`)(C, OPENCODE, () => OWN, agent);
-  const SD = new Function('AGENT', 'window', 'el', 'icon', 'api', 'slashSection', 'pickSlash', 'input', 'closeMenu', 'CL', `${SD_SOURCE}\nreturn SD;`)(
-    agent, win, el, icon, { postMessage: (m) => posted.push(m) }, slashSection, (it) => picked.push(it.name), input, () => calls.push('closeMenu'), null);
+  /* The page's look and the abilities its host gives it: an OpenCode or Antigravity page's are those of an ACP program. */
+  const LOOK = agent === 'Codex' ? 'codex' : 'panel';
+  const CAPS = new Set(agent === 'OpenCode' || agent === 'Antigravity' ? ['acpRequests', 'acpCommands'] : []);
+  const slashSection = new Function('C', 'commands', 'pageCommands', 'AGENT', 'LOOK', `${SECTION_SOURCE}\nreturn slashSection;`)(C, OPENCODE, () => OWN, agent, LOOK);
+  const SD = new Function('AGENT', 'CAPS', 'window', 'el', 'icon', 'api', 'slashSection', 'pickSlash', 'input', 'closeMenu', 'CL', `${SD_SOURCE}\nreturn SD;`)(
+    agent, CAPS, win, el, icon, { postMessage: (m) => posted.push(m) }, slashSection, (it) => picked.push(it.name), input, () => calls.push('closeMenu'), null);
   let help = null;
   if (HELP_SOURCE) new Function('own', 'SD', 'input', 'updateMenu', HELP_SOURCE)((c) => { help = c; }, SD, input, () => calls.push('updateMenu'));
   const say = (m) => { for (const fn of heard) fn({ data: m }); };
@@ -176,15 +179,26 @@ test('a command picked there is taken as the menu takes it, once the dialog has 
 });
 
 test("an OpenCode page's dialog is made of the same parts as a Claude Code page's, with no skills; a Claude Code page's still asks for them and a Codex page has none", () => {
-  const branch = (agent) => {
-    const m = new RegExp(`AGENT === '${agent}' && window\\.ClaudeSlashDialog \\? window\\.ClaudeSlashDialog\\.create\\(\\{([\\s\\S]*?)\\}\\)\\s*(?:\\/\\*[\\s\\S]*?\\*\\/\\s*)?:`).exec(SD_SOURCE);
+  /* The fields of the dialog made where `cond` holds. */
+  const branch = (cond) => {
+    const at = SD_SOURCE.indexOf(`${cond} && window.ClaudeSlashDialog ? window.ClaudeSlashDialog.create({`);
+    const m = at < 0 ? null : /\{([\s\S]*?)\}\)\s*(?:\/\*[\s\S]*?\*\/\s*)?:/.exec(SD_SOURCE.slice(SD_SOURCE.indexOf('create({', at) + 'create('.length));
     return m ? m[1].replace(/\s+/g, ' ').trim() : '';
   };
-  assert.ok(branch('Claude Code'), "a Claude Code page's");
-  assert.equal(branch('OpenCode'), `${branch('Claude Code')}, skills: false`);
+  assert.ok(branch("AGENT === 'Claude Code'"), "a Claude Code page's");
+  assert.equal(branch("CAPS.has('acpCommands')"), `${branch("AGENT === 'Claude Code'")}, skills: false`, "an ACP program's page's, an OpenCode one's");
   const claude = page('Claude Code');
   claude.SD.open();
   assert.deepEqual(claude.posted.map((m) => [m.type, m.kind, m.start]), [['claudeDialog', 'skills', false]]);
   assert.deepEqual(claude.texts('cl-help'), ['Loading skills…']);
   assert.equal(page('Codex').SD, null);
+});
+
+test("an Antigravity page's /help opens the same dialog, asking the host for no skills", () => {
+  const t = page('Antigravity');
+  assert.ok(t.SD, 'an Antigravity page makes the dialog');
+  t.help.run();
+  assert.ok(t.SD.isOpen(), '/help opens it');
+  assert.deepEqual(t.posted, [], 'nothing asked of the host');
+  assert.deepEqual(t.texts('cl-skill-name'), ['/compact', '/effort', '/init', '/review'], "the agent's commands and the page's that the menu lists under Slash Commands");
 });
