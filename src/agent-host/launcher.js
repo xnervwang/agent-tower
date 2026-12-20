@@ -18,8 +18,9 @@
  *      run. It goes before the stop check below, so that a host the user stopped does not keep the lines forever.
  *   3. Leaves when run/<host>/stopped.json is there: the user stopped the host (stopped.js).
  *   4. Starts the host as launch.js does: the main.js of run/<host>/build.json (handoff.js) with the Node copied under
- *      runtime/ (node.js, runtime/index.json), else a Node of 20 or later on PATH, with --home <base>, its output
- *      appended to run/<host>/host.log, in a session of its own (setsid, else nohup), from <base>.
+ *      a runtime folder (node.js, its index.json; run/<host>/runtime, else <base>/runtime, where builds that kept one
+ *      copy for every machine on the home folder put it), else a Node of 20 or later on PATH, with --home <base>, its
+ *      output appended to run/<host>/host.log, in a session of its own (setsid, else nohup), from <base>.
  *
  * What it does is written to run/<host>/launcher.log, which the windows read; one line per start, and one per problem
  * when it is not the problem of the line before, so that a problem that lasts takes one line:
@@ -283,23 +284,29 @@ forget() {
 }
 
 node=
-# The Node copied under runtime/ (src/agent-host/node.js): a folder runtime/index.json names, the newest if several.
-runtime_node() {
-  [ -r "$base/runtime/index.json" ] || return 1
-  rest=$(cat "$base/runtime/index.json" 2>/dev/null)
+# The Node copied under the runtime folder $1 (src/agent-host/node.js): a folder its index.json names, the newest if
+# several.
+runtime_in() {
+  [ -r "$1/index.json" ] || return 1
+  rest=$(cat "$1/index.json" 2>/dev/null)
   while :; do
     case $rest in *'":"'*) ;; *) break ;; esac
     rest=\${rest#*'":"'}
     h=\${rest%%'"'*}
     case $h in ????????????????) ;; *) continue ;; esac
     case $h in *[!0-9a-f]*) continue ;; esac
-    for f in "$base/runtime/$h"/*; do
+    for f in "$1/$h"/*; do
       case $f in *.tmp) continue ;; esac
       [ -f "$f" ] && [ -x "$f" ] || continue
       if [ -z "$node" ] || [ "$f" -nt "$node" ]; then node=$f; fi
     done
   done
   [ -n "$node" ]
+}
+
+# This machine's runtime folder, else the one beside run/ that builds before it kept.
+runtime_node() {
+  runtime_in "$run/runtime" || runtime_in "$base/runtime"
 }
 
 # A Node of 20 or later on PATH or in /usr/local/bin.
@@ -343,7 +350,7 @@ if [ -z "$copy" ] && [ -z "$node" ]; then
 fi
 if [ -z "$main" ]; then tell no-build "$run/build.json names no host to start"; exit 0; fi
 if [ -z "$copy" ]; then tell no-copy "$main is not there"; exit 0; fi
-if [ -z "$node" ]; then tell no-node "no Node under $base/runtime nor a Node 20 or later on PATH"; exit 0; fi
+if [ -z "$node" ]; then tell no-node "no Node under $run/runtime or $base/runtime, nor a Node 20 or later on PATH"; exit 0; fi
 
 mkdir -p "$run" 2>/dev/null
 cd "$base" 2>/dev/null || cd /

@@ -176,7 +176,7 @@ echo "the host says hello"
   else {
     const w = world('launcher-no-node', { runtime: false });
     launch(w);
-    eq(logged(w).map((l) => l.slice(1)), [['no-node', `no Node under ${w.base}/runtime nor a Node 20 or later on PATH`]], 'no Node under runtime/ and none on PATH: no-node');
+    eq(logged(w).map((l) => l.slice(1)), [['no-node', `no Node under ${w.d.run}/runtime or ${w.base}/runtime, nor a Node 20 or later on PATH`]], 'no Node under runtime/ and none on PATH: no-node');
   }
 
   {
@@ -200,6 +200,32 @@ echo "the host says hello"
     launch(w);
     const rec = await recorded(w);
     eq(rec && rec.slice(-1), [`node=${other}`], 'of two Nodes runtime/index.json names, the newer starts the host');
+  }
+
+  for (const [name, under] of [['launcher-machine-runtime', (w) => path.join(w.d.run, 'runtime')], ['launcher-shared-runtime', (w) => path.join(w.base, 'runtime')]]) {
+    const w = world(name, { runtime: false });
+    const dir = under(w);
+    const node = path.join(dir, 'fedcba9876543210', 'node');
+    recorder(node, w.rec);
+    fs.writeFileSync(path.join(dir, 'index.json'), JSON.stringify({ '/vscode-server/bin/node|100|200': 'fedcba9876543210' }));
+    launch(w);
+    const rec = await recorded(w);
+    eq(rec && rec.slice(-1), [`node=${node}`], name === 'launcher-machine-runtime' ? 'a Node copied under run/<host>/runtime, each machine\'s own, starts the host'
+      : 'as does one under <base>/runtime, where builds that shared one copy among the machines put it');
+  }
+  {
+    const w = world('launcher-both-runtimes', { runtime: false });
+    const mine = path.join(w.d.run, 'runtime', 'fedcba9876543210', 'node');
+    const shared = path.join(w.base, 'runtime', '0123456789abcdef', 'node');
+    recorder(mine, w.rec);
+    recorder(shared, w.rec);
+    fs.writeFileSync(path.join(w.d.run, 'runtime', 'index.json'), JSON.stringify({ '/a|1|2': 'fedcba9876543210' }));
+    fs.writeFileSync(path.join(w.base, 'runtime', 'index.json'), JSON.stringify({ '/b|1|2': '0123456789abcdef' }));
+    const past = new Date(Date.now() - 3600 * 1000);
+    fs.utimesSync(mine, past, past);
+    launch(w);
+    const rec = await recorded(w);
+    eq(rec && rec.slice(-1), [`node=${mine}`], 'with both, this machine\'s own is taken, however old');
   }
 
   /* Agent Tower uninstalled with its hook not run: the launcher removes its lines from the table and itself. */
