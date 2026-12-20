@@ -11,8 +11,9 @@
  *            says nothing of "/ for commands"; a typed / still opens the menu, with the page's own commands
  *   listed   one whose agy lists /review has the / button and "/ for commands" once it has; the menu a typed / opens
  *            has the panel's sections in their order (Context, Session, Model, Customize, Settings, Slash commands,
- *            Support), Export session beside "Save as Markdown", Instructions beside "GEMINI.md files", and under
- *            Slash commands agy's /review beside the page's own /bookmarks and /help
+ *            Support), Export session beside "Save as Markdown", Instructions beside "GEMINI.md files", the page's
+ *            own Bookmarks under Session, as on an OpenCode page, and agy's /review under Slash commands (the page's
+ *            /help shows only once words follow the slash, composer.js filterOnly)
  *   /help    typed in full and sent with Enter, opens the Slash commands dialog, which lists /review; nothing reaches agy
  *   /review  lit by "/rev" and taken with Enter, is put in the box with a space after it, for words to follow, and is
  *            not sent
@@ -84,7 +85,7 @@ async function run(t) {
     const ins = named(mm, 'Customize', 'Instructions');
     check(!!exp && exp.desc === 'Save as Markdown' && !!ins && ins.desc === 'GEMINI.md files', 'antigravity commands: Export session says "Save as Markdown" and Instructions "GEMINI.md files"', { exp, ins });
     check(!!named(mm, 'Slash commands', '/review'), 'antigravity commands: agy\'s /review is under Slash commands', rows(mm, 'Slash commands'));
-    check(!!named(mm, 'Slash commands', '/bookmarks') && !!named(mm, 'Slash commands', '/help'), 'antigravity commands: the page\'s own /bookmarks and /help are under Slash commands beside it', rows(mm, 'Slash commands'));
+    check(!!named(mm, 'Session', 'Bookmarks'), 'antigravity commands: the page\'s own Bookmarks is under Session, as on an OpenCode page', rows(mm, 'Session'));
     await page.mouse.move(2, 450);
     await shot('antigravity-commands-01-menu', { on: page, part: EDITOR, features: ['antigravity-commands'],
       expect: 'An empty Antigravity conversation in a dark theme, its command menu open over the message box, which holds "/". The menu\'s sections from the top: Context, Session (Export session, "Save as Markdown" beside it), Model, Customize (Instructions, "GEMINI.md files" beside it), Settings, then Slash commands, whose rows run on past the menu\'s foot (the menu scrolls to the rest and to Support). Not: CLAUDE.md, a section twice, or rows cut off at the right.' });
