@@ -1,6 +1,6 @@
 {
   "id": "chat-tab-icons",
-  "what": "Each chat tab's icon is the three blocks of Agent Tower's icon, all three in its agent's colour: the orange of the icon's top block for Claude Code, the green of its bottom left block for Codex and the blue of its bottom right block for OpenCode, each block edged in the theme's grey. The icons stay the same with or without Claude Code's and Codex's official extensions. All agents use the same status marks at the icon's top right: a green dot while a turn runs, a green ring while only background work runs, a red dot while the conversation waits for the user and no mark once the conversation has stopped; marking a reply unread adds an envelope after the title without changing the icon. Claude Code's tab is shown in each of these states in both a light and a dark theme",
+  "what": "Each chat tab's icon is the three blocks of Agent Tower's icon, all three in its agent's colour: the orange of the icon's top block for Claude Code, the green of its bottom left block for Codex and the blue of its bottom right block for OpenCode, each block edged in the theme's grey. The icons stay the same with or without Claude Code's and Codex's official extensions. All agents use the same status marks at the icon's top right: a green dot while a turn runs, a green ring while only background work runs, a red dot while the conversation waits for the user and no mark once the conversation has stopped; marking a reply unread adds an envelope after the title without changing the icon. Claude Code's tab is shown in each of these states in both a light and a dark theme An Antigravity conversation's tab, on the stand-in agy, has Antigravity's white A on its magenta square when stopped, working and waiting on its plan's question, and the supervisor's gold A edged in black on it once it leads another conversation.",
   "steps": [
     "tab-icons"
   ],
@@ -17,7 +17,15 @@
     "tab-icons-claude-07-light-unread",
     "tab-icons-official-01-light",
     "tab-icons-official-02-dark-working",
-    "tab-icons-official-03-light-working"
+    "tab-icons-official-03-light-working",
+    "tab-icons-antigravity-01-dark-stopped",
+    "tab-icons-antigravity-02-light-stopped",
+    "tab-icons-antigravity-03-dark-working",
+    "tab-icons-antigravity-04-light-working",
+    "tab-icons-antigravity-05-dark-waiting",
+    "tab-icons-antigravity-06-light-waiting",
+    "tab-icons-antigravity-07-dark-supervisor",
+    "tab-icons-antigravity-08-light-supervisor"
   ],
   "settings": [],
   "commands": [

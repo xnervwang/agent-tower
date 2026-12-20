@@ -29,6 +29,10 @@
  * two high contrast themes, the send button has a dashed edge while there is nothing to send, as on the panel. Then the
  * same page with its first message answered, in dark, light and high contrast themes: its rows, its header's title and
  * its message box 16px from the page's sides, as the panel keeps its chat at that width.
+ * Last, once the three agents' checks are done, an Antigravity conversation on the stand-in agy (test/fake-agy.js),
+ * agentTower.chat.antigravity.channels set for it then: in a light and a dark theme its session list row starts with
+ * Antigravity's white A on its magenta square, the New bar's agent menu has Antigravity with the A in a magenta frame,
+ * and its row in the Conversations view draws Antigravity's packed logo, its mark in magenta.
  */
 const fs = require('fs');
 const path = require('path');
@@ -94,6 +98,12 @@ const WANT_TAB = Object.fromEntries(AGENTS.map((a) => { const d = tabDrawings(CH
 /* And the framed icon of a conversation not started, as the New bar's agent button and its menu draw it. */
 const WANT_FRAME = Object.fromEntries(AGENTS.map((a) => { const d = tabDrawings(CHAT_ROOT, a).closed; return [a, { light: svgUri(d.light), dark: svgUri(d.dark) }]; }));
 const agentOf = (source) => AGENTS.find((a) => SOURCE[a].includes(source)) || '';
+/* Antigravity's, drawn as the three agents' are, and its packed logo's mark (chat/images/logos/antigravity.svg). */
+const AGY_STAND_IN = path.join(ROOT, 'test', 'fake-agy.js');
+const AGY_TAB = (() => { const d = tabDrawings(CHAT_ROOT, 'antigravity'); return { light: svgUri(d.stopped.light), dark: svgUri(d.stopped.dark) }; })();
+const AGY_FRAME = (() => { const d = tabDrawings(CHAT_ROOT, 'antigravity'); return { light: svgUri(d.closed.light), dark: svgUri(d.closed.dark) }; })();
+const AGY_PATH = /<path[^>]*\sd="([^"]+)"/.exec(fs.readFileSync(path.join(CHAT_ROOT, 'images', 'logos', 'antigravity.svg'), 'utf8'))[1];
+const AGY_TITLE = 'text Antigravity logos';
 
 /* What the window's settings file holds for this step: the stand-ins as the agents' channels, and no Learn Claude Code
    on a Claude Code page's empty page, which would take the place of the latest conversations there. The Claude Code
@@ -491,22 +501,24 @@ async function run(t) {
         (menu || []).map((x) => ({ label: x.label, logo: AGENTS.find((a) => WANT_FRAME[a][which] === x.src) || (x.src ? 'another image' : 'none') })));
       if (which === 'light') {
         await shot('agent-logos-03-new-menu-light', { on: page, part: SIDEBAR, features: ['agent logos'],
-          expect: 'The session list in a light theme with the New bar\'s agent menu open under its agent button: one item for each agent, each name after its letter frame: an orange C in an orange frame for Claude Code, a green X in a green one for Codex and a blue O in a blue one for OpenCode (it may be named after Agent Tower), all three the same size, none filled solid. The agent button itself starts with the letter frame of the agent it names.' });
+          expect: 'The session list in a light theme with the New bar\'s agent menu open under its agent button: one item for each agent, each name after its letter frame: an orange C in an orange frame for Claude Code, a green X in a green one for Codex, a magenta A in a magenta one for Antigravity and a blue O in a blue one for OpenCode (it may be named after Agent Tower), all four the same size, none filled solid. The agent button itself starts with the letter frame of the agent it names.' });
       } else {
         await shot('agent-logos-04-new-menu-dark', { on: page, part: SIDEBAR, features: ['agent logos'],
-          expect: 'The same menu in a dark theme: the orange C, green X and blue O, each in a frame of its colour and clear inside, each clear on the dark menu.' });
+          expect: 'The same menu in a dark theme: the orange C, green X, magenta A and blue O, each in a frame of its colour and clear inside, each clear on the dark menu.' });
       }
       for (let i = 0; i < 3 && await sl.evaluate(() => !!document.querySelector('.sl-ctx')); i++) await page.keyboard.press('Escape');
       await away();
     }
 
-    // AL2b. Claude Code, Codex, OpenCode, in that order, in every list that names the three: the New bar's agent
-    // menu, the title bar filter's menu, Account & usage, Choose Model for New Conversations, agentTower.chat.engine's
-    // values in the Settings editor, and Show Status's sources and its token mode line, whatever order the agents
-    // registered in (the chat pages register OpenCode first).
+    // AL2b. Claude Code, Codex, Antigravity, OpenCode, in that order, in every list that names the agents: the New
+    // bar's agent menu, the title bar filter's menu, Account & usage, Choose Model for New Conversations,
+    // agentTower.chat.engine's values in the Settings editor, and Show Status's sources and its token mode line, whatever
+    // order the agents registered in (the chat pages register OpenCode first). The lists of every agent name Antigravity
+    // too, with no conversation of it yet; Account & usage and the models only the agents that have them.
     {
-      const ORDER = AGENTS.join();
-      const kindOf = (label) => (/^Claude Code/.test(label) ? 'claude' : /^Codex/.test(label) ? 'codex' : /^(OpenCode|Agent Tower)/.test(label) ? 'opencode' : label);
+      const EVERY = ['claude', 'codex', 'antigravity', 'opencode'];
+      const ORDER = EVERY.join();
+      const kindOf = (label) => (/^Claude Code/.test(label) ? 'claude' : /^Codex/.test(label) ? 'codex' : /^Antigravity/.test(label) ? 'antigravity' : /^(OpenCode|Agent Tower)/.test(label) ? 'opencode' : label);
       const menuLabels = () => until(() => sl.evaluate(() => {
         const b = document.querySelector('.sl-ctx:not(.sl-ctx-sub)');
         return b ? [...b.querySelectorAll('.sl-ctx-item')].map((x) => x.textContent.trim()) : null;
@@ -515,17 +527,17 @@ async function run(t) {
       await theme('light');
       await sl.locator('.sl-new-agent').click();
       const newMenu = await menuLabels();
-      check(!!newMenu && newMenu.map(kindOf).join() === ORDER, "order: the New bar's agent menu lists Claude Code, Codex, OpenCode, top to bottom", newMenu);
+      check(!!newMenu && newMenu.map(kindOf).join() === ORDER, "order: the New bar's agent menu lists Claude Code, Codex, Antigravity, OpenCode, top to bottom", newMenu);
       await away();
       await shot('agent-order-01-new-menu', { on: page, part: SIDEBAR, features: ['agent order'],
-        expect: "The session list with the New bar's agent menu open under its agent button, with three rows from top to bottom: Claude Code, Codex and OpenCode, each after its letter frame: an orange C, a green X, a blue O." });
+        expect: "The session list with the New bar's agent menu open under its agent button, with four rows from top to bottom: Claude Code, Codex, Antigravity and OpenCode, each after its letter frame: an orange C, a green X, a magenta A, a blue O." });
       await closeMenu();
       await call('await vscode.commands.executeCommand("agentTower.filterSessions"); return true;');
       const filterMenu = await menuLabels();
-      check(!!filterMenu && filterMenu.map(kindOf).join() === ORDER, "order: the title bar filter's menu lists Claude Code, Codex, OpenCode, top to bottom", filterMenu);
+      check(!!filterMenu && filterMenu.map(kindOf).join() === ORDER, "order: the title bar filter's menu lists Claude Code, Codex, Antigravity, OpenCode, top to bottom", filterMenu);
       await away();
       await shot('agent-order-02-filter-menu', { on: page, part: SIDEBAR, features: ['agent order'],
-        expect: "The session list with the title bar filter's menu open at its top right: Claude Code, Codex and OpenCode, each with its logo and a tick, in that order from the top." });
+        expect: "The session list with the title bar filter's menu open at its top right: Claude Code, Codex, Antigravity and OpenCode, each with its logo and a tick, in that order from the top." });
       await closeMenu();
       const accountNames = () => sl.evaluate(() => [...document.querySelectorAll('.sl-accounts .sl-acct-name')].map((x) => x.textContent.trim()));
       if (await sl.evaluate(() => { const a = document.querySelector('.sl-section[data-key="account"]'); return !!a && !a.classList.contains('sl-open'); })) {
@@ -533,7 +545,7 @@ async function run(t) {
       }
       const accounts = await until(async () => { const n = await accountNames().catch(() => []); return n.length >= 2 ? n : null; }, 15000) || await accountNames().catch(() => []);
       const kinds = accounts.map(kindOf);
-      check(kinds.length >= 2 && kinds.every((k) => AGENTS.includes(k)) && kinds.join() === AGENTS.filter((a) => kinds.includes(a)).join(),
+      check(kinds.length >= 2 && kinds.every((k) => EVERY.includes(k)) && kinds.join() === EVERY.filter((a) => kinds.includes(a)).join(),
         'order: Account & usage has a block for two or more agents, Claude Code\'s, Codex\'s and OpenCode\'s in that order', accounts);
       await away();
       await shot('agent-order-03-account', { on: page, part: SIDEBAR, features: ['agent order'],
@@ -561,16 +573,16 @@ async function run(t) {
         const o = [...document.querySelectorAll('.settings-editor .setting-item select option')].map((x) => x.textContent.trim());
         return o.length ? o : null;
       }), 15000);
-      check(JSON.stringify(values) === JSON.stringify(['auto', ...AGENTS]), 'order: the Settings editor offers agentTower.chat.engine as auto, claude, codex, opencode', values);
+      check(JSON.stringify(values) === JSON.stringify(['auto', ...EVERY]), 'order: the Settings editor offers agentTower.chat.engine as auto, claude, codex, antigravity, opencode', values);
       await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
       await setting('agentTower.tokenMode', 'custom');
       await setting('agentTower.chat.tellClaudeYourTimeZone', false);
       const lines = await call('return await vscode.commands.executeCommand("agentTower.showStatus");', null, 90000).catch(() => null);
-      const sourceKinds = (Array.isArray(lines) ? lines : []).filter((l) => /^Source /.test(l)).map((l) => agentOf(l.split(/[ :]/)[1]) || l);
-      check(sourceKinds.join() === ORDER, 'order: Show Status names the sources Claude Code, Codex, OpenCode', lines);
+      const sourceKinds = (Array.isArray(lines) ? lines : []).filter((l) => /^Source /.test(l)).map((l) => { const id = l.split(/[ :]/)[1]; return id === 'antigravity' ? id : agentOf(id) || l; });
+      check(sourceKinds.join() === ORDER, 'order: Show Status names the sources Claude Code, Codex, Antigravity, OpenCode', lines);
       const tokenLine = (Array.isArray(lines) ? lines : []).find((l) => /^Token mode/.test(l)) || '';
-      check(/time-zone note \(Agent Tower for Codex, Agent Tower for OpenCode\)/.test(tokenLine),
-        "order: in Custom with Claude Code's time-zone setting off, the token mode line of Show Status names the agents of the time-zone note: Codex, then OpenCode", tokenLine);
+      check(/time-zone note \(Agent Tower for Codex, Agent Tower for Antigravity, Agent Tower for OpenCode\)/.test(tokenLine),
+        "order: in Custom with Claude Code's time-zone setting off, the token mode line of Show Status names the agents of the time-zone note: Codex, Antigravity, then OpenCode", tokenLine);
       await setting('agentTower.chat.tellClaudeYourTimeZone', undefined);
       await setting('agentTower.tokenMode', undefined);
       await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
@@ -1031,6 +1043,71 @@ async function run(t) {
       check(!differ.length, `empty look, ${th.name}: the wordmark's name, Recent sessions' heading, titles and times are in the same inks on the Claude Code, Codex and OpenCode pages`, { differ, inks: by });
     }
     await oneGroup();
+
+    // AL9. Antigravity's logos, on the stand-in agy as its channel.
+    {
+      const agyWas = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.antigravity.channels").globalValue;');
+      try {
+        await call('await vscode.workspace.getConfiguration().update("agentTower.chat.antigravity.channels", arg, vscode.ConfigurationTarget.Global); return true;',
+          [{ name: 'Stand-in', program: process.execPath, args: [AGY_STAND_IN], env: { FAKE_AGY_FIRST: String((Math.floor(Date.now() / 100) % 1e8) * 1000 + 1) } }]);
+        const known = ((await tabs()) || []).map((x) => x.id);
+        await call('return vscode.commands.executeCommand("agentTower.chat.newAntigravityConversation");');
+        const id = await until(async () => { const x = ((await tabs()) || []).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000);
+        if (check(!!id, 'logos: New Antigravity Conversation opens a tab of its own', await tabs())) {
+          made.push(id);
+          const f = await pageOf(id);
+          if (f) { await f.fill('#input', AGY_TITLE); await f.press('#input', 'Enter'); }
+          const answered = await until(async () => { const s = await snapshot(id); return s && s.activity === 'stopped' && Number(s.lastReplyAt) > 0 ? s : null; }, 60000, 500);
+          check(!!answered, 'logos: the Antigravity conversation\'s first message is answered', await snapshot(id));
+          await call('await vscode.commands.executeCommand("workbench.view.extension.agentTowerSessions"); return true;');
+          const list = await frameWith(() => !!document.querySelector('.sl-root .sl-new'));
+          const rowSrc = () => list.evaluate((x) => { const r = document.querySelector(`.sl-section:not([data-key="closed"]) .sl-row[data-key='${JSON.stringify(['antigravity', x])}']`);
+            const img = r && r.querySelector('img.sl-logo-img'); return r ? (img ? img.getAttribute('src') || '' : 'no image') : null; }, id).catch(() => null);
+          for (const which of ['light', 'dark']) {
+            await theme(which);
+            if (!list) break;
+            await until(() => list.evaluate((l) => document.body.classList.contains(l ? 'vscode-light' : 'vscode-dark'), which === 'light'), 15000);
+            const row = await until(async () => ((await rowSrc()) === AGY_TAB[which] ? true : null), 20000, 300);
+            check(!!row, `logos, ${which} theme: the session list's row of the Antigravity conversation starts with Antigravity's stopped icon, its white A on magenta`,
+              { src: String(await rowSrc()).slice(0, 80), want: AGY_TAB[which].slice(0, 80) });
+            await list.locator('.sl-new-agent').click();
+            const menu = await until(() => list.evaluate(() => {
+              const b = document.querySelector('.sl-ctx:not(.sl-ctx-sub)');
+              return b ? [...b.querySelectorAll('.sl-ctx-item')].map((x) => { const img = x.querySelector('img.sl-logo-img'); return { label: x.textContent.trim(), src: img ? img.getAttribute('src') || '' : '' }; }) : null;
+            }), 5000);
+            const item = (menu || []).find((x) => x.label.startsWith('Antigravity'));
+            check(!!item && item.src === AGY_FRAME[which], `logos, ${which} theme: the New bar's agent menu has Antigravity with its A in a magenta frame`,
+              (menu || []).map((x) => ({ label: x.label, framedA: x.src === AGY_FRAME[which] })));
+            await away();
+            await clear();
+            if (which === 'light') {
+              await shot('agent-logos-37-antigravity-new-menu-light', { on: page, part: SIDEBAR, features: ['agent logos'],
+                expect: `The session list in a light theme with the New bar's agent menu open: an Antigravity item whose icon is a magenta A in a magenta rounded frame, beside the orange C, green X and blue O of the other agents. Among the rows, "${AGY_TITLE}" (or its first words) starts with a filled magenta square holding a white A. Not: a grey circle with a letter.` });
+            } else {
+              await shot('agent-logos-38-antigravity-list-dark', { on: page, part: SIDEBAR, features: ['agent logos'],
+                expect: `The same menu and list in a dark theme: Antigravity's magenta A in its frame in the menu, and the "${AGY_TITLE}" row's filled magenta square with a white A, each clear on the dark background. Not: a grey circle with a letter.` });
+            }
+            for (let i = 0; i < 3 && await list.evaluate(() => !!document.querySelector('.sl-ctx')); i++) await page.keyboard.press('Escape');
+          }
+          await call('await vscode.commands.executeCommand("agentTower.conversations.focus"); return true;').catch(() => {});
+          for (const which of ['light', 'dark']) {
+            await theme(which);
+            const icons = await until(async () => { const r = await treeIcons().catch(() => null); return r && r.some((x) => drawingOf(x.image).includes(AGY_PATH)) ? r : null; }, 20000);
+            check(!!icons, `logos, ${which} theme: the Conversations view's row of the Antigravity conversation draws Antigravity's packed logo`,
+              (icons || await treeIcons().catch(() => [])).map((x) => ({ label: x.label, image: String(x.image).slice(-80) })));
+            if (which === 'dark') {
+              await away();
+              await clear();
+              await shot('agent-logos-39-antigravity-conversations-dark', { on: page, part: PANEL, features: ['agent logos'],
+                expect: `Agent Tower's Conversations view in the panel at the bottom, in a dark theme: among its rows "${AGY_TITLE}" (or its first words), starting with Antigravity's logo, its mark in magenta, clear on the dark panel. Not: a grey circle with a letter, or a letter icon in place of the logo.` });
+            }
+          }
+          await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
+        }
+      } finally {
+        await call('await vscode.workspace.getConfiguration().update("agentTower.chat.antigravity.channels", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;', agyWas === undefined ? null : agyWas).catch(() => {});
+      }
+    }
   } finally {
     for (const id of made) await closeTab(id);
     await w.close().catch(() => {});
