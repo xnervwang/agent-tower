@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const { fakeEl } = require('./codex-fake-page');
 const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const PAGE = chatText.script();
 const PAGER = (PAGE.match(/ {2}function pageQuestions\(entry, boxes, labels, isAnswered\) \{[\s\S]*?\n {2}\}\n/) || [''])[0];
@@ -74,8 +75,8 @@ function card(agent = 'Claude Code') {
   log.append(entry.el);
   const inputs = (n) => boxes[n].children.map((r) => r.children[0]);
   const answered = (n) => inputs(n).some((i) => i.checked);
-  const pageQuestions = new Function('el', 'put', 'setTimeout', 'clearTimeout', 'AGENT', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${PAGER}\nreturn pageQuestions;`)(
-    mk, (node, text) => { node.textContent = text; }, (fn) => { timers.push(fn); return timers.length; }, () => {}, agent);
+  const pageQuestions = new Function('el', 'put', 'setTimeout', 'clearTimeout', 'AGENT', 'hook', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${PAGER}\nreturn pageQuestions;`)(
+    mk, (node, text) => { node.textContent = text; }, (fn) => { timers.push(fn); return timers.length; }, () => {}, agent, pageHook({ AGENT: agent }));
   pageQuestions(entry, boxes, QUESTIONS.map(([h]) => h), answered);
   const tabs = (entry.ccTabs ? entry.askHead : form).children[0].children;
   /* Every box of the card from the question shown out to the card, then the log around it. */

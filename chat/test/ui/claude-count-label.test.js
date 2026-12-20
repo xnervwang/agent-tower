@@ -18,6 +18,7 @@ const RC = require('../../media/claude-request-card.js');
 const vm = require('../../src/ui/view-model');
 const { el, fakeEl } = require('./codex-fake-page');
 const chatText = require('./page-text');
+const { pageHook } = require('./page-hook');
 
 const PAGE = chatText.script();
 const MINUS = '−';
@@ -44,7 +45,7 @@ const document = { createTextNode: (t) => { const n = fakeEl('#text'); n._text =
 /* chat.js's drawChange, changeLabel and countRole, on a page of `agent`. */
 function pageOf(agent) {
   const code = slice('  /* `paint`, where given, fills the text of row `i` of the change', '\n  /* A todowrite call\'s list');
-  return new Function('document', 'el', 'inFolder', 'AGENT', 'MARKS', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${code}\nreturn { changeLabel, countRole };`)(document, el, (t) => t, agent, marksOn(agent));
+  return new Function('document', 'el', 'inFolder', 'AGENT', 'MARKS', 'hook', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${code}\nreturn { changeLabel, countRole };`)(document, el, (t) => t, agent, marksOn(agent), pageHook({ AGENT: agent }));
 }
 const PAGES = { 'Claude Code': pageOf('Claude Code'), OpenCode: pageOf('OpenCode'), Codex: pageOf('Codex') };
 

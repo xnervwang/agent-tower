@@ -781,6 +781,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'plan-bar.js'],
   ['media', 'agent-own.js'],
   ['media', 'codex-turn.js'],
+  /* What chat.js does on a page in Codex's look that no other page does (window.CodexChat): its pure functions, and the
+     hooks chat.js makes from it on such a page. Before chat.js, which makes them. */
+  ['media', 'codex-chat.js'],
   ['media', 'asks.js'],
   ['media', 'plan-notes.js'],
   ['media', 'chat.js'],
