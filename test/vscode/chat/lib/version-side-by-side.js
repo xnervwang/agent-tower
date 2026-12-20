@@ -107,9 +107,9 @@ const INSTALLED = /installed the plugin|work plan plugin copied|Antigravity work
 /*
  * Counts the writes under `roots` from start() to stop(): a stat of every file and folder each second, by inode, size
  * and modification time, and fs.watch's events where the system gives them for a whole tree. stop() resolves to
- * { [path]: { written, made, removed, replaced, events } }.
+ * { [path]: { written, made, removed, replaced, events } }. `watch` stands in for fs.watch in a check.
  */
-function watcher(roots) {
+function watcher(roots, { watch = fs.watch } = {}) {
   let seen = new Map();
   const counts = new Map();
   const bump = (p, kind) => { const c = counts.get(p) || { written: 0, made: 0, removed: 0, replaced: 0, events: 0 }; c[kind] += 1; counts.set(p, c); };
@@ -140,7 +140,13 @@ function watcher(roots) {
     start() {
       seen = take();
       for (const r of roots) {
-        try { watches.push(fs.watch(r, { recursive: true }, (_, name) => { if (name) bump(path.join(r, String(name)), 'events'); })); } catch (_) { /* the stat each second still counts */ }
+        try {
+          const w = watch(r, { recursive: true }, (_, name) => { if (name) bump(path.join(r, String(name)), 'events'); });
+          /* Node's recursive watch on Linux reads each new folder as it comes, and a folder removed before that read, as the
+             staging folders of the plugin's copies are, is an 'error' event, which would end the run with nothing to take it. */
+          w.on('error', () => { /* the stat each second still counts */ });
+          watches.push(w);
+        } catch (_) { /* the stat each second still counts */ }
       }
       timer = setInterval(sample, 1000);
     },
