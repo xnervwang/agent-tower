@@ -1,0 +1,104 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Antigravity's letter icon, an A in its magenta (src/host/logo.js TAB_BLOCKS, LETTERS), wherever an agent's letter icon
+ * is drawn: a chat tab's icon for each state (tabIconSets, as chat/index.js iconFor takes it), a session list row's and
+ * the New bar's (the source's rowIcons, src/sources.js rowIconsOf, which chat/index.js gives each agent's source from the
+ * same sets), and a supervisor's gold one. It is drawn as C, X and O are, its colour and its letter its own; none of
+ * them is the grey disc with a letter a source with no icon gets (src/page/session-row.js letterLogo), which stays for
+ * such a source. The packed logo beside its conversations is Antigravity's mark in its magenta.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const vm = require('vm');
+const logo = require('../../src/host/logo');
+
+const CHAT = path.join(__dirname, '..', '..');
+const ROOT = path.join(CHAT, '..');
+const MAGENTA = '#E25FCF';
+const A = 'M8.3 17 L12 8 L15.7 17 M9.6 13.9 H14.4';
+const GREY = /#808080/i;
+
+/* Each agent's icon sets as the window makes them, in a fresh storage folder, each file as a Uri with its path
+   (chat/index.js gives vscode.Uri.file). */
+function iconSets() {
+  const storage = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-agy-icons-'));
+  return { setOf: logo.tabIconSets({ extensionPath: CHAT, storageDir: storage, uri: (f) => ({ fsPath: f }) }), done: () => fs.rmSync(storage, { recursive: true, force: true }) };
+}
+const read = (f) => fs.readFileSync(f, 'utf8');
+
+test("a chat tab of an Antigravity conversation has the A in its magenta for each state, a supervisor's gold", () => {
+  const { setOf, done } = iconSets();
+  try {
+    const set = setOf('antigravity');
+    assert.ok(set, 'the tab has icons');
+    assert.deepEqual(Object.keys(set).sort(), [...logo.ICON_STATES, ...logo.STEWARD_STATES].sort());
+    for (const [state, files] of Object.entries(set)) {
+      for (const theme of logo.THEMES) {
+        const svg = read(files[theme].fsPath);
+        assert.ok(svg.includes(`d="${A}"`), `${state}, ${theme}: the A`);
+        assert.ok(svg.includes(MAGENTA), `${state}, ${theme}: in the magenta`);
+        assert.doesNotMatch(svg, GREY, `${state}, ${theme}: no grey`);
+      }
+    }
+    assert.match(read(set.stopped.dark.fsPath), new RegExp(`<rect x="1" y="1" width="22" height="22" rx="5" fill="${MAGENTA}"/><path d="${A}" fill="none" stroke="#FFFFFF"`), 'a started one: the filled square, the A white');
+    assert.match(read(set.closed.light.fsPath), new RegExp(`<rect x="2.1" y="2.1" width="19.8" height="19.8" rx="3.9" fill="none" stroke="${MAGENTA}" stroke-width="2.2"/><path d="${A}" fill="none" stroke="${MAGENTA}"`),
+      'one not started: the frame 2.2 wide, the A in the magenta, in a light theme too');
+    assert.match(read(set.stewardStopped.dark.fsPath), /stroke="#000000" stroke-width="4.9"[^>]*\/><path d="M8\.3 17[^"]*" fill="none" stroke="#FFC83D"/, 'a supervisor\'s: the gold A in its black edge (TAB_STEWARD)');
+    assert.equal(setOf('antigravity'), set, 'made once');
+  } finally { done(); }
+});
+
+test('it is drawn as the other agents\' letter icons are, its colour and its letter its own', () => {
+  const oc = logo.tabDrawings(CHAT, 'opencode');
+  const ag = logo.tabDrawings(CHAT, 'antigravity');
+  const blue = logo.blocksOf(read(path.join(ROOT, 'images', 'icon.svg'))).right.fill;
+  for (const name of Object.keys(oc)) {
+    for (const theme of logo.THEMES) assert.equal(ag[name][theme], oc[name][theme].split(blue).join(MAGENTA).split(logo.LETTERS.O).join(A), `${name}, ${theme}`);
+  }
+  assert.deepEqual([logo.LETTERS.A, logo.TAB_BLOCKS.antigravity], [A, { colour: MAGENTA, letter: 'A' }], 'Agent Tower\'s icon has no block of its colour, so its colour is given');
+});
+
+test("a session list row of an Antigravity conversation draws the A in its magenta, its source's icon for each state", () => {
+  const sources = require('../../../src/sources');
+  const { setOf, done } = iconSets();
+  try {
+    const icons = sources.rowIconsOf({ rowIcons: setOf('antigravity') });
+    assert.ok(icons, 'the source gives its rows an icon for each state, so the row draws no logo and no grey letter');
+    for (const state of ['stopped', 'working', 'waiting', 'background', 'closed', 'closedWorking', 'closedWaiting', 'stewardStopped']) {
+      const svg = read(icons[state].dark);
+      assert.ok(svg.includes(MAGENTA) && svg.includes(`d="${A}"`) && !GREY.test(svg), state);
+    }
+    assert.equal(sources.rowIconsOf({ rowIcons: setOf('nope') }), null, 'a source with none draws its logo, or else the grey letter');
+  } finally { done(); }
+});
+
+test("the New bar's agent button and its menu draw Antigravity's framed A in its magenta, not the grey letter", () => {
+  const sources = require('../../../src/sources');
+  const { setOf, done } = iconSets();
+  try {
+    const closed = sources.rowIconsOf({ rowIcons: setOf('antigravity') }).closed;
+    for (const theme of logo.THEMES) {
+      const svg = read(closed[theme]);
+      assert.ok(svg.includes(`stroke="${MAGENTA}" stroke-width="2.2"`) && !/<circle/.test(svg), `${theme}: the frame with no dot`);
+    }
+    const page = vm.createContext({ document: { createElement: () => ({}), createElementNS: () => ({}), createTextNode: (t) => t } });
+    vm.runInContext(read(path.join(ROOT, 'src', 'page', 'session-row.js')), page);
+    assert.match(decodeURIComponent(page.agentTowerSessionRow.letterLogo('Antigravity')), GREY, 'the grey letter stays for a source that gives no icon');
+  } finally { done(); }
+});
+
+test("Antigravity's packed logo is its mark, its path as the official one has it, in its magenta", () => {
+  const files = logo.logoFiles(CHAT, 'antigravity');
+  assert.ok(files, 'a file beside its conversations');
+  assert.equal(files.light, files.dark, 'one for both themes');
+  const svg = read(files.dark);
+  assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 113 113" width="24" height="24">/, 'no fill on the root, which the page drops');
+  assert.match(svg, new RegExp(`<path d="M89\\.6992 93\\.695C[^"]+Z" fill="${MAGENTA}"/>`), 'the colour on the path');
+});

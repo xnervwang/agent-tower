@@ -60,7 +60,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const h0 = view.body(m0);
   /* A supervisor's gold letter icon, as its chat tab has it while no dot is on it (chat/src/host/logo.js). */
   const logo = require(path.join(root, 'chat', 'src', 'host', 'logo.js'));
-  const gold = (engine) => logo.tabDrawings(path.join(root, 'chat'), engine).stewardStopped.dark;
+  const gold = (engine) => { const d = logo.tabDrawings(path.join(root, 'chat'), engine); return d ? d.stewardStopped.dark : ''; };
   const STEWARD = (engine) => `<span class="steward" role="img" aria-label="supervisor">${gold(engine)}</span>`;
   eq([h0.includes(`Managed by </span><b><span class="t">Lead desk</span>${STEWARD('codex')}</b><span>: 1, <span class="not-open" data-why="1 of the 1 conversations on this list is not open and not listed below. They still count toward the list&#39;s limit of 100.">1 not open</span></span>`),
     /1 ticked conversation is not open, so it is not listed below\. <button data-act="untickClosed">Untick it<\/button>/.test(h0)], [true, true],
@@ -73,6 +73,12 @@ module.exports = async ({ eq, tmp, root }) => {
     list[0]] }, { sourceId: 'claude-code', sessionId: CLAUDE_LEAD }, { windows: [] }));
   eq([claudeFront.includes(`<span class="t">Claude lead</span>${STEWARD('claude')}</b>`), STEWARD('claude') !== STEWARD('codex')], [true, true],
     "each agent's supervisor has its own letter, C for Claude Code");
+  const AG_LEAD = 'a9a0de00-0000-4000-8000-00000000000a';
+  const agFront = view.body(view.model({ ...svc({ [`antigravity:${AG_LEAD}`]: sup(['codex:A1']) }), sessions: () => [
+    { key: `antigravity:${AG_LEAD}`, sourceId: 'antigravity', sessionId: AG_LEAD, label: 'Antigravity', title: 'Antigravity lead', open: true, activity: 'stopped', lastActiveAt: NOW, supervises: true },
+    list[0]] }, { sourceId: 'antigravity', sessionId: AG_LEAD }, { windows: [] }));
+  eq([agFront.includes(`<span class="t">Antigravity lead</span>${STEWARD('antigravity')}</b>`), /#E25FCF/.test(gold('antigravity')), /M8\.3 17 L12 8 L15\.7 17/.test(gold('antigravity')), /#808080/i.test(agFront)],
+    [true, true, true, false], "an Antigravity supervisor has its gold A on its magenta square, and no grey anywhere");
   eq([/title="Ticks every conversation listed and every one opened later\. Supervisors are never ticked\."><input type="checkbox" data-switch="all">/.test(h0),
     /title="Ticks every conversation that starts from now on, except supervisors\. Conversations open now keep their ticks\."><input type="checkbox" data-switch="new">/.test(h0)], [true, true],
   'the two switches have their hovers');

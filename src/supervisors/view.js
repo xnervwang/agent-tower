@@ -34,7 +34,7 @@ const windowEntries = require('../../chat/src/shared/window-entries');
 const noticeTime = require('../notice-time');
 const { ownDomain } = require('../../chat/src/claude-workplan/pythons');
 const processStop = require('./process-stop');
-const sourceIds = require('../source-ids');
+const engineRegistry = require('../engines/registry');
 const logo = require('../../chat/src/host/logo');
 
 const VIEW = 'agentTower.supervisor';
@@ -109,13 +109,11 @@ const EYE = '<svg viewBox="0 0 16 16" width="1.1em" height="1.1em" aria-hidden="
 /* The envelope of a reply not read yet, drawn as the session list draws it (src/page/session-list-page.js) rather than
    as the emoji, which a machine without a colour emoji font shows as a box; it takes the colour of the row's text. */
 const ENVELOPE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11v8h-11z"/><path d="M2.5 4.5L8 9l5.5-4.5"/></svg>';
-/* The agent whose letter icon a conversation's key names (chat/src/host/logo.js TAB_BLOCKS), '' for another. */
+/* The agent whose letter icon a conversation's key names (chat/src/host/logo.js TAB_BLOCKS): the engine of the key's
+   source (src/engines/registry.js), '' for a source of none. */
 function engineOfKey(key) {
   const p = keys.parse(key);
-  if (!p) return '';
-  if (p.sourceId === keys.CLAUDE) return 'claude';
-  if (p.sourceId === 'codex') return 'codex';
-  return sourceIds.OPENCODE_IDS.includes(p.sourceId) ? 'opencode' : '';
+  return p ? engineRegistry.engineOfSource(p.sourceId) : '';
 }
 /* A supervisor's gold letter icon, the one its chat tab has while no dot is on it (stewardStopped), drawn in the page:
    the panel loads no image. Each agent's is read once; '' for a key of an agent with none. */

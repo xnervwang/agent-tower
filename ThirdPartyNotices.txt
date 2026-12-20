@@ -228,6 +228,16 @@ version 2.1.347, copied unchanged. In Agent Tower, "Open Claude Code in Terminal
 tab uses the same image shown beside Claude Code conversations, as Claude Code's own panel does. Copyright Anthropic
 PBC; Claude and the Claude logo are trademarks of Anthropic, PBC.
 
+Antigravity mark
+
+chat/images/logos/antigravity.svg is img/logo.svg, the icon of the Antigravity view in the activity bar, from Google's
+Antigravity extension for Visual Studio Code (google.google-antigravity, version 1.14.0), its path unchanged. The
+original takes the colour of the text around it (fill="currentColor" on its root); Agent Tower's copy is drawn in
+Antigravity's magenta, #E25FCF, written on its path, since Agent Tower draws a logo without its root's attributes.
+Agent Tower shows it beside Antigravity conversations. The extension is licensed under the MIT license, under
+"Copyright (c) 2015 - present Microsoft Corporation" in its LICENSE.txt; the license's text is under OpenCode mark
+above. Antigravity and its logo belong to Google LLC.
+
 Claude Code plan icon
 
 chat/images/tabs/claude-plan.svg, the icon of the tab a Claude Code plan opens in, is the "Scroll" icon (its 20px

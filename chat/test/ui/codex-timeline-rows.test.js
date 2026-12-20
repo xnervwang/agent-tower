@@ -278,6 +278,8 @@ test("a hook's feedback folds to one dim line on the right that a click opens an
 test('a notice Agent Tower sent is folded the same way, on the right, its lines on its one line', () => {
   const text = 'Conversations you manage changed:\n- Build (codex:01234567-89ab-cdef-0123-456789abcdef) is idle\n\n- Tests finished';
   assert.equal(CT.asideFold({ label: 'Agent Tower notice', text }), 'Agent Tower notice: Conversations you manage changed: · Build is idle · Tests finished');
+  assert.equal(CT.asideFold({ label: 'Agent Tower notice', text: 'Conversations you manage changed:\n- Lint (antigravity:0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d) is idle' }),
+    'Agent Tower notice: Conversations you manage changed: · Lint is idle', "an Antigravity conversation's key is left out too");
   assert.equal(CT.asideFold({ label: 'Supervisor notice from Agent Tower', system: true, text: '"Release checks" (codex:01234567-89ab-cdef-0123-456789abcdef) finished its turn.\n  Now: idle' }),
     null, "Agent Tower's notice to a supervisor is not folded");
   assert.equal(CT.asideFold({ label: 'Codex Plus notice', text: 'work this conversation left running has ended.\n- npm run build (pid 31337) ended' }),

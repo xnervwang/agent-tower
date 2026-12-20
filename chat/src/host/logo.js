@@ -11,8 +11,9 @@
  * A chat tab's icon (tabIcons), which the session list's rows and its New bar's agent button and menu draw too, is a
  * letter icon in the colour Agent Tower's own icon (images/icon.svg at the package's root) gives the agent's block,
  * read from that file (TAB_BLOCKS): the top block's orange for Claude Code, the bottom left one's green for Codex, the
- * bottom right one's blue for OpenCode; the agent's letter (LETTERS), C, X or O, is drawn as paths, not text, so that it
- * looks the same whatever fonts a machine has. How it is drawn (TAB_LOOK) says, the same for every agent, whether the
+ * bottom right one's blue for OpenCode; Antigravity, whose colour no block has, in the magenta TAB_BLOCKS gives it. The
+ * agent's letter (LETTERS), C, X, O or A, is drawn as paths, not text, so that it looks the same whatever fonts a machine
+ * has. How it is drawn (TAB_LOOK) says, the same for every agent, whether the
  * conversation is started, open in a tab or run in the background: the square filled with the agent's colour and the
  * letter white; or not: a rounded frame with the letter in that colour. A chat tab is open, so its icon is always the
  * filled one; the rows of conversations not started, the New bar and the icons of restored tabs not shown yet draw the
@@ -55,18 +56,21 @@ const TAB_LOOK = Object.freeze({
   closedWaiting: Object.freeze({ solid: false, dot: 'waiting' }),
 });
 /* The files beside an agent's conversations, by theme, under images/: its official logo; Codex's in a dark theme is its
-   logo in white, as Codex's own dark logo is. */
+   logo in white, as Codex's own dark logo is; Antigravity's is its mark in its magenta in both (ThirdPartyNotices.txt). */
 const LOGO_FILES = Object.freeze({
   claude: Object.freeze({ light: 'logos/claude.svg', dark: 'logos/claude.svg' }),
   codex: Object.freeze({ light: 'logos/codex.svg', dark: 'logos/codex-dark.svg' }),
   opencode: Object.freeze({ light: 'logos/opencode-light.svg', dark: 'logos/opencode-dark.svg' }),
+  antigravity: Object.freeze({ light: 'logos/antigravity.svg', dark: 'logos/antigravity.svg' }),
 });
 const BOX = 24;
-/* The block of Agent Tower's icon whose colour an agent's tab icon takes, and the agent's letter (LETTERS). */
+/* The block of Agent Tower's icon whose colour an agent's tab icon takes, or for an agent whose colour no block has the
+   colour itself (`colour`), and the agent's letter (LETTERS). */
 const TAB_BLOCKS = Object.freeze({
   claude: Object.freeze({ block: 'top', letter: 'C' }),
   codex: Object.freeze({ block: 'left', letter: 'X' }),
   opencode: Object.freeze({ block: 'right', letter: 'O' }),
+  antigravity: Object.freeze({ colour: '#E25FCF', letter: 'A' }),
 });
 /* The letters, as path data in the 24-unit box, stroked TAB_LETTER.width wide, 2.3px at 16px: an extra bold capital
    about 12.5 units tall and 11 wide, 8px by 7px at 16px, in the middle of the square. */
@@ -74,6 +78,7 @@ const LETTERS = Object.freeze({
   C: 'M14.8 9 A4 4.5 0 1 0 14.8 16',
   X: 'M8.3 8 L15.7 17 M15.7 8 L8.3 17',
   O: 'M12 8 A3.9 4.5 0 1 0 12 17 A3.9 4.5 0 1 0 12 8 Z',
+  A: 'M8.3 17 L12 8 L15.7 17 M9.6 13.9 H14.4',
 });
 /* The rounded square of a tab icon, and the white of a filled square's letter and the letter's stroke width, in the
    24-unit box. A frame is drawn inside the same square, its line TAB_FRAME.width wide, 1.5px at 16px; Codex's green is
@@ -183,14 +188,14 @@ function logoFiles(extensionPath, engine = 'opencode') {
 }
 
 /* What the tab icons of `engine`'s conversations draw: { [state]: { light, dark } } of SVG text (ICON_STATES, then
-   STEWARD_STATES), or null for an engine with no block or when Agent Tower's icon cannot be read: the agent's letter
-   icon in its block's colour, drawn as the state's TAB_LOOK says, and a supervisor's of each state. */
+   STEWARD_STATES), or null for an engine with no entry in TAB_BLOCKS, or with a block when Agent Tower's icon cannot be
+   read: the agent's letter icon in its colour, drawn as the state's TAB_LOOK says, and a supervisor's of each state. */
 function tabDrawings(extensionPath, engine = 'opencode') {
   const kind = TAB_BLOCKS[engine];
   if (!kind) return null;
-  const blocks = towerBlocks(extensionPath);
-  if (!blocks) return null;
-  const fill = blocks[kind.block].fill;
+  const blocks = kind.colour ? null : towerBlocks(extensionPath);
+  if (!kind.colour && !blocks) return null;
+  const fill = kind.colour || blocks[kind.block].fill;
   const out = {};
   for (const steward of [false, true]) {
     for (const state of ICON_STATES) {
