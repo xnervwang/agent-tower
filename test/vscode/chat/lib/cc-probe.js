@@ -10,10 +10,10 @@
  * JSON, and for the probes that look for a layout that jumps, a recording of the window (every frame the screen drew,
  * from Chrome's screencast) with a trace of where the message box, the log's scroll and a piece of text were on each
  * animation frame of the page, and lib/flicker-watch.js's record of the page's layout shifts, the rows the page took
- * out and put in, and its log's scroll and height (<side>-<label>-flicker.json, with what it found). The two pictures
- * of each moment are joined side by side, as in cc-compare, and show what a click, a key or a turn does on each page.
- * The probes judge nothing; their pictures are read by whoever judges the checklist they serve (each probe's `items`
- * names its entries).
+ * out and put in, and its log's scroll and height (<side>-<label>-flicker.json, with what it found). The two pages'
+ * pictures of each moment are joined side by side, as in cc-compare, and show what a click, a key or a turn does on
+ * each page. The probes judge nothing; their pictures are read by whoever judges the checklist they serve (each probe's
+ * `items` names its entries).
  *
  * Step `cc-probe` of run.js, taken only when AGENT_TOWER_CHAT_UI_STEPS names it, since run.js then installs Claude
  * Code's extension from the marketplace beside Agent Tower, as for the cc-compare steps, and prepares the window as
@@ -117,17 +117,17 @@
  *                 run, each answered with the profile's reply that the call was not moved (stand-in-
  *                 profiles/cc-probe.js); each page's Run in background controls measured (bgButtons())
  *   subrows       a command and seven subagents, one in the background (the turn subrows ends of the      C1.28
- *                 probes' stand-in): the page, then Focus view with the run folded and opened, as all run;
- *                 again, folded and not, once three have ended (one finished, one failed, one stopped);
- *                 then once the turn has ended with the background one still running; and once that one
- *                 has ended too and the program has taken up its notice, folded and not, with its row in
- *                 view. At each, Focus view's rows of the subagents (subRows()) and its folded rows
- *                 (foldRows()), each Agent call's row (agentCards()) and the working line under the log
- *                 (workingLine()) measured; with three ended, what each Agent call's row shows below its head
- *                 (agentOpen()), then again after the finished one and the stopped one are opened by their
- *                 titles; then three commands run in the background (the turn bgcmds), as they run and once one
- *                 has completed, one failed and one was stopped, each command's row (bgRows()) and the lines that
- *                 say a task ended (taskLines()) noted
+ *                 probes' stand-in): the page, then Focus view with the run folded and opened, as all run; again,
+ *                 folded and not, once three subagents have ended (one finished, one failed, one stopped); then
+ *                 once the turn has ended with the background one still running; and once that one has ended too
+ *                 and the program has taken up its notice, folded and not, with that subagent's row in view. At
+ *                 each, Focus view's rows of the subagents (subRows()) and its folded rows (foldRows()), each
+ *                 Agent call's row (agentCards()) and the working line under the log (workingLine()) measured;
+ *                 with three ended, what each Agent call's row shows below its head (agentOpen()), then again
+ *                 after the finished one and the stopped one are opened by their titles; then three commands run
+ *                 in the background (the turn bgcmds), as they run and once one has completed, one failed and one
+ *                 was stopped, each command's row (bgRows()) and the lines that say a task ended (taskLines())
+ *                 noted
  *   bgreopen      a conversation opened again whose commands and subagent ran in the background and ended    C1.28
  *                 (writeBgReopen()): each command's row, the subagent's row, the lines that say a task ended,
  *                 and the log's words; with AGENT_TOWER_CHAT_CC_PROBE_TRANSCRIPT naming a transcript the real
@@ -897,7 +897,7 @@ const menuState = (P) => P.frame.evaluate(() => {
    Tower's page, whose channels start with it too. When no second list comes from the host in 30 s, the page is given
    one in an update_state of its own: the last host message seen (the probe's run() keeps them), with the second list in
    the last config seen, or the second list alone when none was seen. On Agent Tower's page it opens another
-   conversation, whose program reports the second list; every page of the agent then shows that list, and the probe
+   conversation, whose program reports the second list; every Claude Code page of Agent Tower then shows that list, and the probe
    closes the conversation. */
 const OWN_ROW = require('../helper/stand-in-profiles/cc-probe-own-row');
 let ownRowEnvWas;
@@ -1196,7 +1196,7 @@ function writeBgReopen(prep) {
   prep.shapes[REOPEN_ID] = ccData.shapeOf(file);
   /* A transcript the real program wrote, named by AGENT_TOWER_CHAT_CC_PROBE_TRANSCRIPT (from the work tree's root, or
      absolute), with the folder of its subagents beside it: copied in as a conversation of the probe's folder, with the
-     folder its records name changed to that one. */
+     working folder its records name (cwd) changed to that one. */
   const real = process.env.AGENT_TOWER_CHAT_CC_PROBE_TRANSCRIPT ? path.resolve(process.env.AGENT_TOWER_CHAT_CC_PROBE_TRANSCRIPT) : '';
   if (real && fs.existsSync(real)) {
     const rid = path.basename(real, '.jsonl');

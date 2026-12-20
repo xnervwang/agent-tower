@@ -6,14 +6,15 @@
 /*
  * Step supervisor-tab of test/vscode/chat/run.js: where a conversation opens when a supervisor resumes it, across two
  * windows of the same VS Code, on the fake backend with the conversation host off. The step calls Agent Tower's
- * resumeConversation() with `open` and `by`, as src/supervisors/window.js does for steward-relay.py --resume with
- * --tab, --show or neither (src/supervisors/relay.js openOf).
+ * resumeConversation() with `open` (which tab to open, if any) and `by` (the supervisor's name), as
+ * src/supervisors/window.js does for steward-relay.py --resume with --tab, --show or neither (src/supervisors/relay.js
+ * openOf).
  *
  *   A   the run's window, on its folder: the one the user is in, with the system's focus
  *   B   a second window on another folder, where conversation "Tab target" (X) was started; another conversation,
  *       "Front page" (Y), is the tab in front there
  *
- * From A, with X in no tab:
+ * From A, with X in no tab, the supervisor resumes X with a message:
  *   tab    X's tab opens in B behind Y; A keeps the focus and shows a notification naming X, the supervisor and B,
  *          with a Show button; X answers the message. Show brings B to the front with X's tab in front.
  *   show   X's tab opens in B in front of Y, and B comes to the front.
@@ -21,14 +22,15 @@
  *          notification comes.
  *
  * Then the same three ways for a Codex conversation of B, "Codex target" (Z), on the stand-in app-server
- * (test/fake-codex-app-server.js with test/fake-codex/supervisor-tab.js, which keeps its threads in a file that the
- * app-server of each window reads, so that B's session list shows Z once its tab is closed). Each message is signed
- * with a supervisor's first line, as src/supervisors/relay.js signs the text of a resume. Each way ends as for X, and:
+ * (test/fake-codex-app-server.js with the profile test/fake-codex/supervisor-tab.js, which keeps the threads in a file
+ * that the app-server of each window reads, so that B's session list shows Z once its tab is closed). Each message
+ * starts with the supervisor's signature line (its key and its title, Lead), as src/supervisors/relay.js signs the text
+ * of a resume. Each way ends as for X, and:
  *   tab    Show brings Z's tab to the front and its page is Z's: the supervisor's message once, drawn as the
- *          supervisor's with "Sent by Lead" under it, and its reply once.
+ *          supervisor's with "Sent by Lead" under it, and Z's reply once.
  *   show   Z answers the message.
- *   none   B has Z open with no page. Opened afterwards from B's session list, its page is Z's, with each
- *          of the supervisor's messages and its reply once.
+ *   none   B keeps Z open but shows no tab for it. Opened afterwards from B's session list, its page is Z's, with
+ *          each of the supervisor's messages and each of Z's replies once.
  *
  * Where both windows say they have the focus (vscode.window.state.focused), as on the Linux test machines, whose X
  * server runs no window manager, the step cannot tell which window has the focus: it notes this and leaves out the
@@ -80,7 +82,7 @@ async function run(t) {
   if (typeof openWindow !== 'function') { check(false, `${name}: this run can open a second window`); return; }
   const ext = (w, body, arg, ms) => w.call(`${CHAT} ${body}`, arg, ms);
   const a = { page, call };
-  /* The tab in front of the active group: its conversation for a chat tab, its label for any other. */
+  /* The tab in front of window `w`'s active group: its conversation id for a chat tab, its label for any other. */
   const front = (w) => w.call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t ? (t.input instanceof vscode.TabInputCustom ? t.input.uri.path.split("/")[1] : t.label) : "";').catch(() => '');
   const chatTabs = (w) => w.call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom).map((x) => ({ id: x.input.uri.path.split("/")[1], active: x.isActive }));').catch(() => []);
   const tabOf = async (w, id) => ((await chatTabs(w)) || []).find((x) => x.id === id) || null;
@@ -331,7 +333,7 @@ async function run(t) {
     const resumesBefore = resumesOf(Z);
     const c3 = await resumeCodex(Z, 'Reply with only the word quiet.', 'none');
     const c3Replied = await until(() => (/quiet/.test(codexReply(Z, 'Reply with only the word quiet.') || '') ? true : null), 30000);
-    /* A tab the resume would open comes with its message; this waits as long again for one. */
+    /* A tab the resume would open comes with its message; this waits up to 5 s more for such a tab. */
     const c3Tab = await until(async () => (await tabOf(b, Z)) || (await tabOf(a, Z)) || null, 5000);
     const c3After = { frontB: await front(b), tabB: await tabOf(b, Z), tabA: await tabOf(a, Z), focusA: await focused(a), open: await snapB(Z),
       told: [...(await toasts(a)), ...(await toasts(b))].filter((n) => /Codex target|background tab/.test(n.text)) };

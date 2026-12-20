@@ -4,22 +4,22 @@
 
 'use strict';
 /*
- * A conversation host killed in the middle of a turn, as a crash would end it, in the two cases the window cannot count
- * on the next host at once. Real hosts, each a process of its own (src/agent-host/main.js), running the OpenCode module
- * on test/fake-opencode.js through runners, and one window through remote.js, each case with its own set of folders:
+ * A conversation host killed in the middle of a turn, as in a crash, in the two cases the window cannot count on the
+ * next host at once. Real hosts, each a process of its own (src/agent-host/main.js), running the OpenCode module on
+ * test/fake-opencode.js through runners, and one window through remote.js, each case with its own set of folders:
  *
- *   - no host starts for a while (the window's start() starts none): when the window sends a message whose turn
- *     waits on a permission request, the send settles as sent, since its conversation took it, and does not wait for a
- *     host that is not coming; the program goes on in its runner with no host; once start() starts hosts again, the
- *     window starts the next one by itself when it connects again; the window, reading the conversation as a page does
- *     when it is looked at again, has the request open with its id; allowing it ends the turn, and OpenCode had the
- *     prompt once and the answer once, from the same program;
- *   - its program dies with it: the next host, started by the window, gives it the conversation with
+ *   - no host starts for a while (the window's start() starts none): when the window sends a message whose turn waits
+ *     on a permission request, the send settles as sent, since the host had said its conversation took it, and does not
+ *     wait for a host that is not coming; the program goes on in its runner with no host; once start() starts hosts
+ *     again, the window starts the next one by itself when it connects again (every reconnectMs); the window, reading
+ *     the conversation as a page does when it is looked at again, has the request open with its id; allowing it ends
+ *     the turn, and the same OpenCode program had the prompt once and the permission answer once;
+ *   - its program is killed with the host: the next host, started by the window, gives the window the conversation with
  *     nothing left waiting on the request that died with the program, and the conversation answers its next message;
  *     the prompt of the turn that was cut off is not given to the next program.
  *
- * The kill comes once the window has the permission request, start() starts the next host only once the check allows
- * it, and each wait is a bounded poll of a condition the hosts and the window reach on their own.
+ * The kill comes once the window has the permission request, start() starts the next host only once the check sets
+ * `starting` again, and each wait is a bounded poll of a condition the hosts and the window reach on their own.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -87,8 +87,9 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
 
   /* ── Killed, and no host for a while ── */
   {
-    /* Longer than a host takes to start after a kill (it waits LOCK_WAIT_MS, 10 s, for the killed one to answer before it
-       takes the lock), so that the window's own attempt reaches the next host once one may start. */
+    /* The window's connection timeout, 15 s: longer than a host takes to start after a kill (it waits LOCK_WAIT_MS, 10
+       s, for the killed one to answer before it takes the lock), so that the window's own attempt reaches the next host
+       once one may start. */
     const s = setup('killed-no-host', 15000);
     try {
       const c = await s.w.createSession(s.chatHome, {});
@@ -109,7 +110,7 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
       eq([!!gaveUp, s.startCalls > callsBefore, s.holder()], [true, true, 0],
         'with the host killed and no host starting, the window\'s send settles instead of waiting for one, and no host runs');
       /* A message the host said the conversation took (`taken`) goes on in its program: once no host answers, its send
-         settles with end undefined, which a receipt counts as sent (null would mean not sent; remote.js send()). */
+         settles with `end` undefined, which the window counts as sent (null would mean not sent; remote.js send()). */
       const tookIt = s.seen.some((e) => e.type === 'userMessageTaken');
       eq([tookIt, !!gaveUp && 'end' in gaveUp && gaveUp.end === undefined], [true, true],
         `once no host answers, a message the conversation took settles as sent, with no end: ${JSON.stringify(gaveUp)}`);
@@ -121,10 +122,10 @@ module.exports = async ({ ok, eq, note, tmp, root, wait }) => {
       const byItself = await until(() => s.started.length >= 2, 15000, 50);
       /* The reconnect timer that comes while the send's own attempt is under way waits for that attempt, and schedules
          the next one once it fails (client.js schedule()). */
-      eq(!!byItself, true, `once a host can start, the window connects again by itself and starts the next host (hosts started ${s.started.length})`);
-      /* A page looked at again reads its history, which connects (starting a host when none answers), and draws the
-         conversation again from that history; a window that connected by itself has its
-         events caught up already, or read again whole (onDidReset). */
+      eq(!!byItself, true, `once a host can start, the window connects again by itself and starts the next host (hosts started in this case: ${s.started.length})`);
+      /* A page looked at again reads its history, and reading it connects (starting a host when none answers); it draws
+         the conversation again from that history; a window that connected by itself has its events caught up already,
+         or read again whole (onDidReset). */
       let redrawn = s.resets.slice(resetsBefore).find((r) => r.id === c.id);
       if (!redrawn) {
         const events = await c.history();
