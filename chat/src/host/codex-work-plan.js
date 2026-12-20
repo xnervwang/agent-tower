@@ -604,13 +604,15 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     }
     return true;
   }
-  const tellNewer = (n, tie = false) => {
-    const k = JSON.stringify([n, tie]);
+  /* `placed`: Codex's cache held no copy of it, and the install put the copy in as that build staged it. */
+  const tellNewer = (n, tie = false, placed = false) => {
+    const k = JSON.stringify([n, tie, placed]);
     if (k === toldNewer) return;
     toldNewer = k;
     const which = `${n.version || 'no version'}${n.installed ? `, installed ${new Date(n.installed).toISOString()}` : ', no install time'}`;
-    say(tie ? `the copy another build of Agent Tower installed (${which}) is left in place: the two builds cannot be put in order, and the window that staged it is still running`
-      : `the copy a newer build of Agent Tower installed (${which}) is left in place`);
+    const into = placed ? '; Codex held no copy of it, so it was installed into Codex as that build staged it' : '';
+    say(tie ? `the copy another build of Agent Tower installed (${which}) is left in place: the two builds cannot be put in order, and the window that staged it is still running${into}`
+      : `the copy a newer build of Agent Tower installed (${which}) is left in place${into}`);
   };
 
   /* What a window does for the plugin. `load` goes to installPlugin; true is the Install command's, which installs
@@ -644,8 +646,10 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
       try {
         const r = await e.installPlugin({ load, python });
         if (r && r.skipped) throw new Error(r.skipped);
-        if (r && (r.newer || r.tied)) tellNewer(r.newer || r.tied, !r.newer);
-        else {
+        if (r && (r.newer || r.tied)) {
+          tellNewer(r.newer || r.tied, !r.newer, !!r.placed);
+          if (r.placed && load !== true) fresh = true;
+        } else {
           heldAt = Date.now();
           say(`installed the plugin ${(r && r.version) || ''} (${(r && r.python) || ''}, ${r && r.loaded ? 'loaded' : 'not loaded'})`);
           if (load !== true) fresh = true;
