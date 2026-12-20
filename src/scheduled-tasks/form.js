@@ -328,7 +328,7 @@ function createForms({ vscode, client, choices = () => [], readerZone = () => ''
           title: String(t.title || '').trim() || `Conversation ${String(t.sessionId || '').slice(0, 8)}`, agent: '' };
         start.target = missing.key;
       }
-    }
+    } else if (!list.some((c) => c.key === start.target)) start.target = '';
     const findChoice = (k) => list.find((c) => c.key === k) || (missing && missing.key === k ? missing : null);
     const title = task ? `Edit "${String(task.name || 'Untitled task')}"` : 'New Scheduled Task';
     const panel = vscode.window.createWebviewPanel(FORM, title, { viewColumn: vscode.ViewColumn ? vscode.ViewColumn.Active : 1, preserveFocus: false },

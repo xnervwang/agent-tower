@@ -114,6 +114,15 @@ module.exports = async ({ eq, root }) => {
   'New Scheduled Task opens a tab: the conversation in front chosen, by folder; the reader\'s zone; weekdays at 09:00; catch-up and VS Code closed on');
   forms.open(null);
   eq([panels.length, tab.revealed], [1, 1], 'opening it again brings the same tab forward');
+  {
+    const other = F.createForms({ vscode: { ...fakeVscode, window: { createWebviewPanel: (type, title) => ({ type, title, webview: { html: '', cspSource: 'x', postMessage() {}, onDidReceiveMessage() {} },
+      reveal() {}, onDidDispose() {}, dispose() {} }) } }, client, choices: () => F.choicesOf(rows, { folders: ['/w/budget'], engineOf }), readerZone: () => LA,
+    front: () => 'claude-code\nnot-a-choice', now: () => NOW });
+    const html = other.open(null).panel.webview.html;
+    const picker = html.slice(html.indexOf('<select name="target"'), html.indexOf('</select>', html.indexOf('<select name="target"')));
+    eq([/<option value="" selected disabled>Choose a conversation<\/option>/.test(picker), /<option value="[^"]+" selected>/.test(picker)], [true, false],
+      'with the conversation in front not among them, none is chosen for the user');
+  }
   await tab.send({ type: 'preview', draft: d({ preset: 'hourly', minute: '7' }) });
   eq(/<li>Sat, Dec 19, 12:07 PST<\/li>/.test(tab.said[tab.said.length - 1].html), true, 'a changed field gets the next times back');
   await tab.send({ type: 'save', draft: d({ name: '' }) });

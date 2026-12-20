@@ -206,6 +206,24 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     'an untrusted window changes no task and writes no file');
   trusted = true;
 
+  /* ── A host that starts after the window ── */
+  {
+    const late = scheduler(tasksNow());
+    late.gone = true;
+    const memo2 = fake.memento();
+    const w3 = W.create({ ...deps, context: { globalState: memo2 }, link: late.link, pollMs: 20 });
+    await settle();
+    const before3 = control.state.said.filter((x) => /While you were away/.test(x.message)).length;
+    late.gone = false;
+    await wait(80);
+    eq([w3.model().host.state, control.state.said.filter((x) => /While you were away/.test(x.message)).length - before3], ['ok', 1],
+      'with the view hidden the window still reaches a host that starts later, and the summary comes then');
+    const n3 = late.ops().length;
+    await wait(80);
+    eq(late.ops().length, n3, 'after that, with the view hidden, it reads nothing more until told');
+    w3.dispose();
+  }
+
   /* ── Off again ── */
   control.state.config['agentTower.chat.scheduledTasks'] = false;
   control.changeConfig(['agentTower.chat.scheduledTasks']);

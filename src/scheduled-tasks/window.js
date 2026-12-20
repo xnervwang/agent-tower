@@ -234,7 +234,9 @@ function create(deps) {
       if (on()) { told = false; ask(); refresh(); } else { stop(); forms.dispose(); paint(); }
     } else if (e.affectsConfiguration('agentTower.chat.runInBackground')) paint();
   });
-  let timer = setInterval(() => { if (view.visible()) refresh(); }, Number.isFinite(deps.pollMs) ? deps.pollMs : POLL_MS);
+  /* While the view is hidden the list is read only until a host has answered once and the summary has been looked at:
+     a host that starts after the window (a conversation starts it) is reached then, and the summary still comes. */
+  let timer = setInterval(() => { if (view.visible() || host.state !== 'ok' || !told) refresh(); }, Number.isFinite(deps.pollMs) ? deps.pollMs : POLL_MS);
   if (typeof timer.unref === 'function') timer.unref();
   writeEnabled();
   if (on()) { ask(); ask().running().then(() => refresh()); }
