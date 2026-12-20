@@ -121,6 +121,24 @@ module.exports = async ({ eq, note, tmp, root }) => {
       ['| Claude Code and Antigravity commands |', '| Claude Code and Antigravity supervisors only |'].filter((r) => !protocol.includes(r))],
     [[], 7, true, []],
     'docs/supervisor.md says which requests need a Claude Code or an Antigravity supervisor, and docs/protocol.md has the rows ONLY_SENDS names');
+    /* An Antigravity supervisor is one only while chat/index.js supervisesWith('antigravity') holds: a token mode other
+       than Interface features, and the work plan on with Agent Tower's plugin loaded in a trusted workspace
+       (antigravityPlan.planOn(true)). The protocol's supervisor rows name it beside Claude Code's wherever steward-relay.py
+       is meant, and the key of an Antigravity conversation beside those of Codex and OpenCode ones. */
+    const flat = (s) => s.replace(/\s+/g, ' ');
+    const become = flat((doc.split('## Make a conversation a supervisor')[1] || '').split('\n## ')[0]);
+    const checks = (doc.split('### How Agent Tower checks a request')[1] || '').split('\n## ')[0];
+    const move = (doc.split('## Move conversations to another supervisor')[1] || '').split('\n## ')[0];
+    eq([['For Claude Code, Codex or Antigravity, choose a token mode other than **Interface features**',
+      'For Antigravity, you also need a trusted workspace with the work plan on'].filter((w) => !become.includes(w)),
+    ['A supervisor is a Claude Code, Codex, OpenCode or Antigravity conversation', 'and a Claude Code or Antigravity supervisor with `steward-relay.py`',
+      'a Claude Code or Antigravity supervisor\'s command', 'installs in Claude Code, Codex, OpenCode and Antigravity',
+      '`steward-relay.py --close`, `--resume` and `--archive` also take the key of a Codex, OpenCode or Antigravity conversation']
+      .filter((w) => !flat(protocol).includes(w)),
+    [/Before the interpreter/.test(checks), /exactly one conversation brought/.test(move), /, or a handoff\./.test(checks)]],
+    [[], [], [false, false, false]],
+    'docs/supervisor.md says what an Antigravity conversation needs to be a supervisor, docs/protocol.md names Antigravity supervisors and keys '
+      + 'where it means them, and the request checks name what each sentence refers to');
   }
 
   const tables = cp.spawnSync(python, ['-B', '-c', `import json, sys\nsys.path.insert(0, ${JSON.stringify(hooksOf.claude)})\nimport steward_table as t\n`

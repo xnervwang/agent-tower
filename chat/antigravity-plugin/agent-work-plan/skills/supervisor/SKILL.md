@@ -270,8 +270,7 @@ at the user's request, except when you close and reopen a tab once because it is
 item below). Renaming, below, says when to rename one.
 
 To open a new one, you need either a request from the user or their agreement to one you propose under "Who does the
-work". You may give a conversation you have just opened a short title naming its task without asking. Renaming, closing
-or reopening a conversation you observe is refused, like passing it a message.
+work". Renaming, closing or reopening a conversation you observe is refused, like passing it a message.
 
 To close a conversation, run:
 
@@ -330,9 +329,9 @@ turn on the message: use this when the user agreed that a conversation they are 
 such as clean up its own scratch folder. You peek it and get its notices as for any other; if the user opens its tab
 later, the tab takes up that same conversation.
 
-Open a conversation only if the user named it and asked you to open it or pass something to it. The request can come
-from the user this turn or from their own words in another conversation, as in a handoff. `steward-peek.py --said <key>`
-shows the user's latest messages in that conversation with their times.
+Reopen a conversation with `--resume` only if the user named it and asked you to open it or pass something to it. The
+request can come from the user this turn or from their own words in another conversation, as in a handoff.
+`steward-peek.py --said <key>` shows the user's latest messages in that conversation with their times.
 
 Only its lead reopens a conversation; one that has no lead any supervisor can reopen, and then leads it. Once the
 conversation is open, Agent Tower ticks it for you in the Supervisor panel, as it does a conversation you start
@@ -361,10 +360,11 @@ The script prints one of these:
   steward-peek.py before you send it anything else.
 - `Still opening: ...` means a window accepted the request and is still loading the conversation;
   `Unclear whether it was opened: ...`, that a window took it but did not answer in time. In either case, wait a few
-  minutes, then run `steward-peek.py <session id>`. If the conversation still shows as not running and `steward-peek.py`
-  shows no reply newer than the time `steward-relay.py` printed that line, close its tab with
-  `steward-relay.py --close <session id>` and reopen it once with `--resume` without asking the user first. Closing the
-  editor tab leaves the conversation available to reopen. If it still does not load, tell the user.
+  minutes, then run `steward-peek.py <session id>`. If the conversation still shows as not running, `steward-peek.py`
+  shows no reply newer than the time `steward-relay.py` printed that line, and it has a tab (you added `--tab` or
+  `--show`), close the tab with `steward-relay.py --close <session id>` and reopen it once with `--resume` without asking
+  the user first. Closing the editor tab leaves the conversation available to reopen. If it has no tab, or it still does
+  not load, tell the user.
 - `... already shows it; a plain send reaches it there ...`: send the message the plain way.
 - `... is led by ...; you observe it`: another supervisor leads it; see "Leading and observing" below.
 
@@ -393,9 +393,9 @@ For a rename you initiate, keep the title at most 32 wide. Count each CJK or ful
 each other character as 1. Leave out dates, percentages and progress words such as "done". Leave a user-set title in
 place, and wait at least 24 hours after the last rename by the conversation itself or a supervisor.
 
-The script refuses a rename that breaks any of these rules, though it refuses a progress word such as "done" only in
-brackets or when set off at the start or end of the title by a colon, a dash or a bar. It prints the reason and, for the
-24-hour check, the earliest time you can rename again.
+`steward-relay.py` refuses a rename that breaks any of these rules, though it refuses a progress word such as "done"
+only in brackets or when set off at the start or end of the title by a colon, a dash or a bar. It prints the reason and,
+for the 24-hour check, the earliest time you can rename again.
 
 If you renamed a conversation on your own or recorded a title suggestion within the past 30 minutes, ask the user in
 your reply before renaming, and rename only once they agree. Within that interval, the script prints "Your last rename
@@ -466,7 +466,8 @@ Taking a conversation works only once you are a supervisor, that is, once the us
 for you in the Supervisor panel. Until then Agent Tower refuses it: ask the user to tick one there first.
 
 If you take a conversation that already has a lead, you become an observer. When you drop a conversation you lead,
-another supervisor that manages it becomes its lead, one open in a window first; if there is none, it has no lead.
+another supervisor that manages it becomes its lead: one that is open, if any, otherwise one that was open in the past
+10 minutes. If there is no such supervisor, it has no lead.
 
 You cannot take a supervisor. If several conversations have the same title, the script refuses the title and prints
 their session ids. Use the session id of the one the user means, and ask the user if you cannot tell which. While All
@@ -491,9 +492,9 @@ Supervisor panel.
 1. Find any rows in your work plan whose titles name a conversation being moved. Collect each row's title, state and
    note.
 
-2. If the user wants a new supervisor, ask them to start a Claude Code conversation in the project folder they named and
-   give you its session id (see step 3 for where it shows); the move makes it a supervisor. Any conversation you start
-   with `--open` is an Antigravity conversation like yours.
+2. If the user wants a new supervisor, ask them to start a Claude Code conversation in the folder the new supervisor
+   should work in and give you its session id (see step 3 for where it shows); the move makes it a supervisor. Any
+   conversation you start with `--open` is an Antigravity conversation like yours.
 
 3. Move up to 100 conversations per command, the most a supervisor's list holds. Give the target's session ID first,
    followed by the IDs or keys of the conversations to move. At the start of each turn, you get a list of the
@@ -541,8 +542,8 @@ Supervisor panel.
 
 4. After the move, use `message.py send` (the messages skill) to send the target the work plan rows for the
    conversations that moved. A supervisor is never on another supervisor's list, and `steward-relay.py` sends messages
-   only to conversations you manage. For either target, close your rows for the moved conversations as dropped and
-   name the receiving supervisor in each note.
+   only to conversations you manage. Close your rows for the moved conversations as dropped and name the receiving
+   supervisor in each note.
 
 5. In one or two lines, tell the user who took over and list the conversations that moved. Name any that did not move
    and give the reason for each.
@@ -745,12 +746,13 @@ the conversations of all four and passes your messages to them.
 
 In the list you get at the start of each turn, a Claude Code conversation is named by its session id. A conversation of
 Codex, OpenCode or Antigravity is named by its key, which takes the place of the session id and is followed by the
-agent's name. A key is the source id (`codex`, `antigravity`, or `opencode` or its earlier form `opencode-plus`), a colon
-and the session id:
+agent's name. A key is the source id (`codex`, `antigravity`, or `opencode` or its earlier form `opencode-plus`), a
+colon and the session id:
 
 ```text
 - "Port the parser" (opencode:ses_9f3KxQ2mL1, OpenCode): working; doing: ...
 - "Fix the release script" (codex:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61, Codex): idle, reply not read by the user
+- "Draft the changelog" (antigravity:0f3c9b62-7d41-4e8a-9c55-2b6e1d8a4f17, Antigravity): idle, or not open in any window
 ```
 
 Wherever this skill calls for a session id, give the session id or the full key exactly as listed. It is case sensitive.
@@ -759,7 +761,8 @@ A message to a Codex, OpenCode or Antigravity conversation goes through Agent To
 message. `steward-relay.py` waits up to about a minute for Agent Tower to say whether it was delivered.
 
 While such a conversation waits for the user to approve a tool or answer a question, it does not accept your message,
-and the script prints the reason. Tell the user the prompt is waiting in that window and only they can answer it there.
+and the script prints the reason. Tell the user the prompt is waiting in that conversation and only they can answer it
+there.
 Do not try to send the message another way. If the conversation asks for a decision in its reply after the user
 answers the prompt, you can pass on the user's decision.
 
