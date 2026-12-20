@@ -1567,9 +1567,9 @@ async function main() {
         const forkItems = await tabMenu((await tabOf(sessionId) || {}).label || '');
         let forkId = '';
         if (forkItems.includes('Fork Conversation')) {
-          /* A menu ignores a click that comes right after it opened. */
-          await sleep(700);
-          await viaUi('agentTower.chat.forkConversation', () => page.locator('.monaco-menu .action-label', { hasText: 'Fork Conversation' }).first().click());
+          /* The menu takes a click on its items only a moment after it draws them: the item is clicked again while it
+             is still drawn (lib/menu-pick.js). */
+          await viaUi('agentTower.chat.forkConversation', () => pickMenuItem(page, page.locator('.monaco-menu .action-label', { hasText: 'Fork Conversation' }).first(), { what: 'Fork Conversation' }));
           forkId = await until(async () => {
             const u = await call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? "agenttowerchat-session:/" + t.input.uri.path.split("/")[1] : null;');
             return u && u !== `agenttowerchat-session:/${sessionId}` ? u.replace(/^agenttowerchat-session:\//, '') : null;
@@ -3388,9 +3388,9 @@ async function main() {
             const items = await tabMenu((await tabOf(sessionId) || {}).label || '');
             let forked = '';
             if (items.includes('Fork Conversation')) {
-              /* A menu ignores a click that comes right after it opened. */
-              await sleep(700);
-              await viaUi('agentTower.chat.forkConversation', () => page.locator('.monaco-menu .action-label', { hasText: 'Fork Conversation' }).first().click());
+              /* The menu takes a click on its items only a moment after it draws them: the item is clicked again while it
+                 is still drawn (lib/menu-pick.js). */
+              await viaUi('agentTower.chat.forkConversation', () => pickMenuItem(page, page.locator('.monaco-menu .action-label', { hasText: 'Fork Conversation' }).first(), { what: 'Fork Conversation' }));
               forked = await until(async () => {
                 const u = await call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? "agenttowerchat-session:/" + t.input.uri.path.split("/")[1] : null;');
                 return u && u !== 'agenttowerchat-session:/' + sessionId ? u.replace(/^agenttowerchat-session:\//, '') : null;

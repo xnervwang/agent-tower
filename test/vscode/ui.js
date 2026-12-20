@@ -7535,8 +7535,12 @@ exports.handle = (method, p, fake) => {
       if (!check(!!id, 'a Codex conversation is started in a tab', await cxConvs())) return;
       const started = fs.readFileSync(CX_DEFAULT_MODE, 'utf8');
       if (!check(started === id, "the stand-in starts it in Codex's default mode, where Codex's panel counts the approvals given by hand toward its suggestion", { started, id })) return;
-      /* The page alone in the editor area, so that the picture has room for its log beside the suggestion. */
+      /* The page alone in the editor area, so that the picture has room for its log beside the suggestion: the tabs a
+         step before it left open close, those in other groups (cx-quiet-reply's notes.txt) and those in its own group
+         (cx-quiet-reply's conversation, in the group of chat tabs Agent Tower locks), as the tab strip's Close Others
+         closes them. */
       await exec('workbench.action.closeEditorsInOtherGroups').catch(() => {});
+      await exec('workbench.action.closeOtherEditors').catch(() => {});
       let f = null, nudged = false;
       for (let k = 1; k <= 3; k++) {
         if (k > 1) await cxSend(id, 'approve');
@@ -7585,6 +7589,8 @@ exports.handle = (method, p, fake) => {
       const beside = await until(async () => { const r = await railBeside(); return clear(r) ? r : null; }, 3000, 100) || await railBeside();
       check(clear(beside), 'with the suggestion in the message box\'s place, the element at the middle of each of its buttons is the button itself, and the rail beside the log either shows each of its buttons whole, none under the bottom bar, or is hidden while it has no room over the card', beside);
       check(!!beside && beside.box === false, 'and the message box is not shown while the card stands in its place, as in Codex\'s own panel', beside && { box: beside.box });
+      const open = await tabs();
+      check(open.length === 1 && open[0].view === 'agentTower.chat.chat', 'its tab is the only editor open', open);
       await look('cx-wakeup-suggestion', { expect: `A Codex conversation in a tab, the only editor open: in its log, scrolled to it, the message Look at the nightly build again. with a Scheduled wake-up badge after its time, sent by the wake-up; earlier rows of the approved echo hi commands may show above it. At the foot, under the Work locally bar, the card ${NUDGE} with Keep manual approvals and Approve for me in the message box's place, still there after the wake-up; no message box shows while the card is there, as in Codex's own panel. On the right of the log the strip of buttons (to the top, up, a tall one with a chevron, down, to the bottom) is either whole above Work locally or, in a log too low for it there, not shown at all; none of it is behind Work locally or the card.` },
         page.locator('[id="workbench.parts.editor"]'));
       dropWakeup(id);
