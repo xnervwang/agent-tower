@@ -339,6 +339,10 @@ function pendingItems(ev) {
  *   currentEnv()           optional: the environment the configure just heard leaves (context.js lastEnv), kept for
  *                          that window and then for each conversation it creates or opens
  *   withEnv(env, fn)       optional: runs fn with `env` as the engines' ctx.env (context.js withEnv)
+ *   engineEnv(engine, id, channel), engineEnvs(engine, id)
+ *                          optional: the environment a conversation's program runs with on its channel, and on each
+ *                          of the channels (context.js engineEnv, engineEnvs), for the modules (module-api.js): where
+ *                          its engine and the work plan keep its files. Without them, this process's own
  *   onRestart(opencode)    optional: the packed OpenCode options of a window's restart(); returns the options for the
  *                          backend's restart()
  *   runners                optional: runners.js createRunners(), whose leftovers are offered to the engines or
@@ -2288,7 +2292,7 @@ function createHost(deps) {
   function parts() {
     if (!moduleParts) {
       moduleParts = createModuleApi({ records, open: openRecord, create: createRecord, close: closeRecord, backend: () => backend, stateOf, standsBy, unspoken, userAtOf, recordOut, whoOf: windowOf,
-        send: (key, text, extra) => handlers.send({ key, text, extra }), actions, runsUnasked: deps.runsUnasked, now, log,
+        send: (key, text, extra) => handlers.send({ key, text, extra }), actions, runsUnasked: deps.runsUnasked, engineEnv: deps.engineEnv, engineEnvs: deps.engineEnvs, now, log,
         listSessions: (opts) => listings.run(listingKey(null, opts), () => backendOrThrow().listSessions(opts), laneOf(opts)),
         hand: (key, text, extra) => { const rec = records.get(String(key || '')); return rec ? hand(rec, String(text || ''), extra && Object.keys(extra).length ? extra : undefined) : null; } });
     }

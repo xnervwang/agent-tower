@@ -41,13 +41,19 @@
  * and the login shell's environment: a configure marked `alone`, from no window. Its values are the machine's until a
  * window configures; that window's values then replace them whatever its build, OpenCode's options included, as a first
  * configure's would, since the kept ones lack every variable and may be older than any window running now.
+ *
+ * The folder an engine keeps a conversation in follows from the environment its program runs with, the channel's
+ * variables over the window's (Claude Code's CLAUDE_CONFIG_DIR, Codex's CODEX_HOME), and so does the work plan
+ * plugin's data folder in it, where the plans and the files beside them are. engineEnv() is that environment, so that
+ * what the host reads or writes there is where the conversation's own program has it; the host process's own
+ * environment is a window's only when a window started it, and has neither variable when the launcher did.
  */
 const crypto = require('crypto');
 const fs = require('fs');
 const { AsyncLocalStorage } = require('async_hooks');
 const path = require('path');
 const { newerBuild } = require('../build-order');
-const { normalizeChannels } = require('../engines/channels');
+const { normalizeChannels, pick } = require('../engines/channels');
 const engineRegistry = require('../engines/registry');
 
 /* Each engine's display name (src/engines/registry.js). */
@@ -217,13 +223,24 @@ function createContexts({ log = () => {}, spawn, d, envOf, markOf, scratchDir } 
     }
     env = next;
   }
+  const currentEnv = () => { const s = scope.getStore(); return (s && s.env) || env || windowEnv(process.env); };
+  /* The environment of engine `engine`'s program on channel `ch` (normalizeChannels' shape) in the work that runs now. */
+  const onChannel = (ch) => ({ ...currentEnv(), ...((ch && ch.env) || {}) });
   return {
     get configured() { return !!packed; },
     /* Whether the machine's values came with no window and no window has configured since. */
     get provisional() { return provisional; },
     /* The environment the programs started now get: the one of the conversation being worked on (withEnv), else that
        of the window that configured last. */
-    env: () => { const s = scope.getStore(); return (s && s.env) || env || windowEnv(process.env); },
+    env: currentEnv,
+    /* The environment the program of engine `engine`'s conversation `id` runs with on its channel `channel` (the first
+       channel when none is named or none has that name, as the engines pick one): its window's environment, or the
+       machine's when the host knows no window for it, with that window's or the machine's channel's variables on top.
+       For a host no window has configured, the login shell's environment and the channels kept on disk. */
+    engineEnv: (engine, id, channel = '') => scope.run({ env: conversationEnv(engine, id) }, () => onChannel(pick(channelsOf(engine), String(channel || '')))),
+    /* The same for each of the channels in turn, for a conversation whose channel is not known: an engine looks for one
+       in the folder of every channel. */
+    engineEnvs: (engine, id) => scope.run({ env: conversationEnv(engine, id) }, () => channelsOf(engine).map(onChannel)),
     /* The environment of the window that configured last, as the host keeps it for that window. */
     lastEnv: () => env,
     /* Runs fn() with `given` (an environment lastEnv() gave, or null for the last one) as ctx.env for whatever it

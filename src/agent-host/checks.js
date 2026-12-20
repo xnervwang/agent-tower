@@ -31,15 +31,41 @@ const sourceIds = require('../source-ids');
 const codexPlanOn = require('../codex-plan-on');
 const engineRegistry = require('../engines/registry');
 
-/* The transcript of Claude Code conversation `id` in the Claude Code folder of the host's environment, or ''. */
-const claudeTranscriptOf = (id) => require('../engines/claude/sessions').transcriptOf(id, { env: process.env });
+/* The environments the conversation host's engine `engine` runs its programs with for conversation `id`, one per
+   channel (moduleApi engineEnvs: the conversation's window's or the machine's, with each channel's variables), else
+   this process's own. */
+const envsOf = (api, engine, id) => {
+  let l = null;
+  try { l = api && typeof api.engineEnvs === 'function' ? api.engineEnvs(engine, id) : null; } catch (_) { l = null; }
+  return Array.isArray(l) && l.length ? l : [process.env];
+};
+
+/* The transcript of Claude Code conversation `id`, or '': looked for in the Claude Code folder of each channel, as the
+   engine looks for one (src/engines/claude/index.js), and not in the host's own environment's, which has no
+   CLAUDE_CONFIG_DIR when the launcher started the host. */
+function claudeTranscriptIn(api, id) {
+  const { transcriptOf } = require('../engines/claude/sessions');
+  for (const env of envsOf(api, 'claude', id)) {
+    const file = transcriptOf(id, { env });
+    if (file) return file;
+  }
+  return '';
+}
+
+/* The CODEX_HOME of Codex's first channel in the machine's environment (moduleApi engineEnv), else this process's. */
+function codexHomeIn(api) {
+  let env = null;
+  try { env = api && typeof api.engineEnv === 'function' ? api.engineEnv('codex', '', '') : null; } catch (_) { env = null; }
+  return require('../engines/codex/plugin-names').codexHomeIn(env && typeof env === 'object' ? env : process.env);
+}
 
 /*
  * api: the host's moduleApi(); engines: the engine ids running in the host; confirmMs, pollMs (test seams), log(line);
- * codexHome() (a test seam), the Codex home whose plugin and work plan settings the Codex source's 'supervise' follows;
- * transcriptOf(id) (a test seam), the path of a Claude Code conversation's transcript.
+ * codexHome() (a test seam), the Codex home whose plugin and work plan settings the Codex source's 'supervise' follows,
+ * by default codexHomeIn(api); transcriptOf(id) (a test seam), the path of a Claude Code conversation's transcript, by
+ * default claudeTranscriptIn(api, id).
  */
-function createChecks(api, { engines = ['opencode'], confirmMs, pollMs, log = () => {}, codexHome, transcriptOf = claudeTranscriptOf } = {}) {
+function createChecks(api, { engines = ['opencode'], confirmMs, pollMs, log = () => {}, codexHome, transcriptOf = (id) => claudeTranscriptIn(api, id) } = {}) {
   const say = (l) => { try { log(l); } catch (_) { /* not logged */ } };
   /* session id -> engine, for the conversations the host has open */
   const engineById = new Map();
@@ -99,8 +125,8 @@ function createChecks(api, { engines = ['opencode'], confirmMs, pollMs, log = ()
   /* A Codex conversation supervises while the work plan runs in Codex: the plugin is installed and the settings a
      window wrote for its hooks keep the plan on. In Antigravity no work plan runs, so its conversations make no
      supervisor's requests (chat/index.js planOn, as a window has it). */
-  const codexPlan = codexPlanOn.createCodexPlanOn(codexHome ? { home: codexHome } : {});
-  const homeOfCodex = codexHome || (() => require('../engines/codex/plugin-names').codexHomeIn(process.env));
+  const homeOfCodex = codexHome || (() => codexHomeIn(api));
+  const codexPlan = codexPlanOn.createCodexPlanOn({ home: homeOfCodex });
   const BOTH = Object.freeze(['messages', 'supervise']);
   const MESSAGES = Object.freeze(['messages']);
   const planOff = (engine) => !!engineRegistry.byId(engine) && !engineRegistry.byId(engine).workPlan;
@@ -197,4 +223,4 @@ function createScheduleChecks(api, { confirmMs, pollMs, log = () => {} } = {}) {
   };
 }
 
-module.exports = { createChecks, createScheduleChecks };
+module.exports = { createChecks, createScheduleChecks, claudeTranscriptIn, codexHomeIn };
