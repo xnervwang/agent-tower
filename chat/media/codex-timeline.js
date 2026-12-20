@@ -902,8 +902,8 @@
   /* Changes `hidden`, the ids Focus view hides (chat.js focusHidden), as Codex's panel groups a turn's work: takes the
      narrations (texts of phase 'commentary') out of it, so that each stays in view and ends a run, and puts every thought
      in it, those of a run with no call too, which then has no line (chat.js focusLines). A run is as focusLines takes
-     one: rows of one turn with no row it keeps between them, a row the page never shows neither ending nor joining it.
-     Returns `hidden`. */
+     one: rows of one turn with no row it keeps between them, a row the page never shows neither ending nor joining it,
+     nor the turn's change card, which the page puts after the turn's last reply. Returns `hidden`. */
   function focusFold(items, hidden) {
     if (!(hidden instanceof Set)) return hidden;
     focusTitles.clear();
@@ -919,6 +919,7 @@
     };
     for (const it of Array.isArray(items) ? items : []) {
       if (!it || it.hidden === true || it.quiet === true || it.quietTurn === true || it.kind === 'figures') continue;
+      if (it.kind === 'other' && it.otherKind === 'turn/diff/updated' && Array.isArray(it.files) && it.files.length && !hidden.has(it.id)) continue;
       const thought = it.kind === 'reasoning' && !hidden.has(it.id);
       if (!thought && !hidden.has(it.id)) { end(); continue; }
       if (it.turn == null) { if (thought) hidden.add(it.id); continue; }
