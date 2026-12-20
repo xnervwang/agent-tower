@@ -487,11 +487,14 @@ body[data-opening~="title"] > :not(#atSplash) {
    at the 40px of a row not yet drawn. A skipped row clips what it holds to its own box, so left out are your messages,
    whose buttons stand over the message's top edge (.user-actions), and what sticks to an edge of the log or stands
    over its end (an open request or question and the figure on its card, the status row, the queued messages, the
-   notice of the next message); with a screen reader on, as in Claude Code's panel, no row is skipped. */
+   notice of the next message); with a screen reader on, as in Claude Code's panel, no row is skipped. Nor is the row
+   under the pointer or with the focus in it, so that what a row shows past its box only then, a tip over the row or a
+   button's hover fill or focus ring at its edge, is not clipped: that row is in sight, or laid out for the focus,
+   anyway. */
 #log > * {
   contain-intrinsic-block-size: auto 40px;
 }
-body:not(.vscode-using-screen-reader) #log > [data-drawn]:not(.msg.user, #status, #queued, .cc-perch, .next-notice, .permission:not(.settled), .question:not(.settled)) {
+body:not(.vscode-using-screen-reader) #log > [data-drawn]:not(.msg.user, #status, #queued, .cc-perch, .next-notice, .permission:not(.settled), .question:not(.settled)):not(:hover, :focus-within) {
   content-visibility: auto;
 }
 /* VS Code sets the standard scrollbar-color on the page, which would turn the thin, arrowless bar below off. The log
