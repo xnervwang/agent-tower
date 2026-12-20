@@ -9,7 +9,14 @@
  * Agent Tower's; a folder of that name without the marker is someone else's and is left alone. Turning it off writes
  * `disabled` in its own plugin.json only, the user's config.json is never written by an install, and an uninstall takes
  * out of config.json only the plugin's own entry, and only from a file it can parse.
+ *
+ * Windows of two builds of Agent Tower, each carrying another plugin, install in turn for twenty rounds: once the newer
+ * build's copy is in place the older build's installs leave it, whichever of the two installed first. Two builds that
+ * cannot be put in order leave the copy in place while the process that put it there runs, and replace it once it does
+ * not; a build run from the folder the copy was put from replaces it, as does any build over a copy whose marker names no
+ * build. Versions and times are made up.
  */
+const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
@@ -148,5 +155,106 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([commandsOf(dir).map(([, c]) => c), mcp.mcpServers.work_plan.command, mcp.mcpServers.work_plan.args, json(path.join(dir, 'hooks', 'launcher.json'))],
       [Array(4).fill('py -3 ./hooks/run-event.py'), py.executable, ['${PLUGIN_ROOT}/hooks/plan-mcp.py'], { row: ['py', '-3'] }],
       'on Windows each hook runs the launcher found, the MCP server its interpreter, and launcher.json names the launcher for the row command');
+  }
+
+  /* ── Two builds that carry different plugins, taking turns ── */
+  {
+    /* A copy of the plugin's source with `mark` added to one of its scripts, so that its digest is another. */
+    const sourceWith = (name, mark) => {
+      const d = path.join(tmp(name), plugin.PLUGIN);
+      fs.cpSync(plugin.SOURCE, d, { recursive: true, filter: (f) => !f.includes(`${path.sep}__pycache__`) });
+      if (mark) fs.appendFileSync(path.join(d, 'hooks', 'run-event.py'), `\n# ${mark}\n`);
+      return d;
+    };
+    const srcA = sourceWith('agy-mix-src-a', '');
+    const srcB = sourceWith('agy-mix-src-b', 'the other build');
+    const roots = { a: tmp('agy-mix-root-a'), b: tmp('agy-mix-root-b') };
+    const builds = {
+      older: { version: '2.0.0', installed: 1000, id: 'aaaaaaaaaaaa.20261220T000000000Z', root: roots.a },
+      newer: { version: '2.0.0', installed: 2000, id: 'bbbbbbbbbbbb.20261220T010000000Z', root: roots.b },
+      tieA: { version: '2.0.0', installed: 0, id: '', root: roots.a },
+      tieB: { version: '2.0.0', installed: 0, id: '', root: roots.b },
+    };
+    const opts = (home, source, build) => ({ home, source, build, python: PY, platform: 'linux', machine: 'm1' });
+    const state = (home) => {
+      const dir = plugin.pluginDir(home);
+      const m = json(path.join(dir, plugin.MARKER)) || {};
+      return { ino: fs.statSync(dir).ino, digest: m.digest, by: m.build ? m.build.id || m.build.root : null };
+    };
+    /* Twenty rounds of `first` then `second` installing; how many installs replaced the copy, and what each returned. */
+    const rounds = async (home, first, second) => {
+      let replaced = 0;
+      const said = [];
+      for (let i = 0; i < 20; i++) {
+        for (const [source, build] of [first, second]) {
+          const before = state(home).ino;
+          const r = await plugin.install(opts(home, source, build));
+          if (state(home).ino !== before) replaced++;
+          said.push(r.changed ? 'changed' : r.newer ? 'newer' : r.tied ? 'tied' : 'same');
+        }
+      }
+      return { replaced, said: [...new Set(said)].sort() };
+    };
+
+    for (const order of ['older first', 'newer first']) {
+      const home = fresh(`agy-mix-${order.replace(' ', '-')}`);
+      const old = [srcA, builds.older], neu = [srcB, builds.newer];
+      const [first, second] = order === 'older first' ? [old, neu] : [neu, old];
+      await plugin.install(opts(home, ...first));
+      await plugin.install(opts(home, ...second));
+      const placed = state(home);
+      const turns = await rounds(home, old, neu);
+      const left = await plugin.install(opts(home, ...old));
+      eq([placed.digest === plugin.sourceDigest(srcB), placed.by, turns.replaced, turns.said, state(home).ino === placed.ino, left.newer && left.newer.id, left.newer && left.newer.installed],
+        [true, builds.newer.id, 0, ['newer', 'same'], true, builds.newer.id, 2000],
+        `${order}: the newer build's copy is in place, with its build in the marker, and twenty rounds of both builds installing replace it no more; the older build is told which build is newer`);
+    }
+
+    {
+      const home = fresh('agy-mix-tie');
+      await plugin.install(opts(home, srcA, builds.tieA));
+      const placed = state(home);
+      const turns = await rounds(home, [srcB, builds.tieB], [srcA, builds.tieA]);
+      eq([turns.replaced, turns.said, state(home).ino === placed.ino, state(home).digest === plugin.sourceDigest(srcA)], [0, ['same', 'tied'], true, true],
+        'two builds that cannot be put in order leave the copy in place while the process that put it there runs');
+      /* The process that put it there has ended. */
+      const gone = cp.spawnSync(process.execPath, ['-e', ''], { stdio: 'ignore' }).pid;
+      const markerFile = path.join(plugin.pluginDir(home), plugin.MARKER);
+      const m = json(markerFile);
+      fs.writeFileSync(markerFile, `${JSON.stringify({ ...m, build: { ...m.build, pid: gone, start: '' } })}\n`);
+      const r = await plugin.install(opts(home, srcB, builds.tieB));
+      const after = await rounds(home, [srcA, builds.tieA], [srcB, builds.tieB]);
+      eq([r.changed, state(home).digest === plugin.sourceDigest(srcB), after.replaced], [true, true, 0],
+        'once that process has ended the other build replaces the copy, and the two take no more turns');
+    }
+
+    {
+      const home = fresh('agy-mix-folder');
+      await plugin.install(opts(home, srcA, builds.tieA));
+      const r = await plugin.install(opts(home, srcB, { ...builds.tieB, root: roots.a }));
+      eq([r.changed, state(home).digest === plugin.sourceDigest(srcB)], [true, true],
+        'a build run from the folder the copy was put from replaces it: the folder holds one build at a time');
+    }
+
+    {
+      const home = fresh('agy-mix-unmarked');
+      await plugin.install(opts(home, srcB, builds.newer));
+      const markerFile = path.join(plugin.pluginDir(home), plugin.MARKER);
+      const m = json(markerFile);
+      delete m.build;
+      fs.writeFileSync(markerFile, `${JSON.stringify(m)}\n`);
+      const r = await plugin.install(opts(home, srcA, builds.older));
+      eq([r.changed, state(home).digest === plugin.sourceDigest(srcA), state(home).by], [true, true, builds.older.id],
+        'a copy whose marker names no build, as the builds before that record wrote it, is replaced');
+    }
+
+    {
+      const home = fresh('agy-mix-load');
+      await plugin.install(opts(home, srcB, builds.newer));
+      const placed = state(home);
+      const r = await plugin.install({ ...opts(home, srcA, builds.older), load: false });
+      eq([!!r.newer, state(home).ino === placed.ino, json(path.join(plugin.pluginDir(home), 'plugin.json')).disabled, plugin.status({ home }).loaded], [true, true, true, false],
+        'an older build told to turn the plugin off turns off the newer build\'s copy in its place, and leaves its files');
+    }
   }
 };
