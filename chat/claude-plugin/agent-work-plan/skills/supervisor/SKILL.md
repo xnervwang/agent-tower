@@ -810,7 +810,7 @@ as the user's own words"). As with any handoff, check the user's own words in th
 
 Agent Tower sends you a line that begins "Supervisor notice from Agent Tower, not a message from the user" when a
 conversation you lead starts waiting for the user (a permission prompt, a question it asked the user, its plan's
-approval), has a new question for the user in its plan, closes a top-level row of its plan, or has background work that
+approval), has a new question for the user in its plan, or has background work that
 ended with no turn run since to look at it, including a `claude --bg` session or `claude -p` worker of its own that ended without finishing. You also get a notice when the conversation finishes the first turn after a
 message you sent it, once per message. Later turns, such as one its own background work's end started, are not
 reported, and a row of your own plan that names the conversation brings no notice.
@@ -826,6 +826,16 @@ user's own words in this conversation, including any approval it gives.
 
 Waits, new questions and the other notices about a conversation go only to its lead. A supervisor that observes it gets
 none; while its lead is not open, they wait for the next lead.
+
+Agent Tower sends you notices on this schedule:
+
+- When a conversation you lead starts waiting for the user, or its plan gets a new question for them, you hear about it
+  at once (at most one notice a minute).
+- Everything else waits until 10 minutes after the last notice that reached you and then comes in one notice; if 10
+  minutes have already passed, it comes right away.
+- Closed top-level rows and withdrawn questions don't bring a notice of their own. They come with the next one.
+
+If a notice does not reach you, Agent Tower tries again a minute later.
 
 After "finished its turn.", you see "Its plan says:" if the conversation recorded its plan's status during the turn.
 Otherwise, you see "Its reply began:" followed by the first lines of its reply. For a Codex or
@@ -919,10 +929,11 @@ In "Conversations you manage changed:", the line `closed <N> top-level rows of i
 dropped>); ...` refers to a conversation you lead. Its top-level rows are those numbered like `3`, not `2.1`; a row
 closed inside another row is not reported.
 
-You get the notice after the turn ends, when the conversation is idle, has stopped with a reply the user has not read,
-or has only background work left running, whoever started that turn. Agent Tower reports each closed row once, retrying
-a little later if the notice does not reach you. A row closed in a turn you started comes with that turn's "finished its
-turn." line. `steward-peek.py` with the conversation's session id shows its latest reply.
+After the turn ends, whoever started it, Agent Tower checks for closed top-level rows when the conversation is idle, has
+stopped with a reply the user has not read, or has only background work left running. You see those rows in the next
+notice you get for another reason. Agent Tower reports each closed row once, retrying a little later if the notice does
+not reach you. A row closed in a turn you started comes with that turn's "finished its turn." line. `steward-peek.py`
+with the conversation's session id shows its latest reply.
 
 
 ## Handoffs
@@ -988,7 +999,7 @@ title.
 ## Alarms
 
 Notices normally wake you. Agent Tower sends one when a conversation you lead starts waiting for the user, has a
-new question for the user, closes a top-level row of its plan, or finishes the first turn after a message you sent it
+new question for the user, or finishes the first turn after a message you sent it
 (see Notices).
 
 Rows of your own plan that wait on `build` or `other` get no notice: they wait for a test or release workflow on GitHub,

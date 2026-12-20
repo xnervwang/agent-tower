@@ -45,7 +45,7 @@
  * later than the last pass that counted the conversation working or running background work, for one that does not
  * work now, says it ran, and counts as that turn's end, as Codex's own extension tells of each turn's end
  * (turn/completed) whenever it came. A conversation first seen on
- * a pass sends nothing. A supervisor gets at most one notice per GAP_MS, which
+ * a pass sends nothing. A supervisor gets at most one notice per GAP_MS, most changes waiting longer (notice-batch.js), which
  * gathers what changed meanwhile, and only while it is open in a window (`open`) and `actsFor(supervisor)` says this
  * place sends its notices. A notice the supervisor does not take, as while it waits on its own approval card, keeps its
  * changes for the next one. A question or wait given to one supervisor is not given to another one: GIVEN_FILE records
@@ -67,6 +67,7 @@
  *   started(key)       { s, at }: the supervisor whose message reached the conversation last and when, or ''
  *   send(key, text)    -> Promise<boolean>: the notice reached the supervisor
  *   graceMs            optional: UNWOKEN_GRACE_MS in its place
+ *   batchMs            optional: notice-batch.js BATCH_MS in its place
  *   limits()           optional: the refusal records of conversation pairs at their message limit, as
  *                      src/messages.js limitNotices gives them, [{ id, a, b, at, n, until, from, titles }], the keys
  *                      as src/messages.js names conversations
@@ -81,6 +82,7 @@ const table = require('./table');
 const leads = require('./leads');
 const keys = require('./keys');
 const supervisorLine = require('../supervisor-line');
+const noticeBatch = require('./notice-batch');
 
 const NOTICES_DIR = 'steward-notices';
 const GIVEN_FILE = 'steward-questions.json';
@@ -223,6 +225,7 @@ function create(deps) {
   /* The endedAt each conversation had as a pass first counted it running background work after its turn. */
   const bgFrom = new Map();
   let first = true;
+  const batchMs = noticeBatch.batchOf(deps), reachedAt = new Map();
 
   /* { s, at }: the supervisor whose message reached the conversation last and when; deps.started may give the key alone. */
   const startedOf = (k) => {
@@ -512,6 +515,7 @@ function create(deps) {
       pending.delete(s);
       if (inTurn.length) pending.set(s, inTurn);
       if (!shown.length) continue;
+      if (!noticeBatch.due(shown, { at, reachedAt: reachedAt.get(s) || 0, batchMs })) { pending.set(s, gather(shown, pending.get(s))); continue; }
       sentAt.set(s, at);
       const text = table.noticeText(shown, names, details, { tools: keys.isOther(s) });
       let ok = false;
@@ -520,6 +524,7 @@ function create(deps) {
       /* Not taken: its changes go in the next notice, after GAP_MS, with any newer one of the same in its place. */
       if (!ok) { pending.set(s, gather(shown, pending.get(s))); continue; }
       sent.push(s);
+      reachedAt.set(s, at);
       for (const c of shown) if (c.what === 'closed' && c.upTo) mine.closed[c.id] = c.upTo;
       for (const c of shown) if (c.what === 'stalled') mine.stalled[c.id] = c.since;
       for (const c of shown) if (c.what === 'limit') mine.limits[c.pair] = c.at;

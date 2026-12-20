@@ -310,6 +310,9 @@ function conversation(raw) {
     lastReplyAt: moment(get(raw, 'lastReplyAt')),
     lastUserAt: moment(get(raw, 'lastUserAt')),
     lastTurnByUser: get(raw, 'lastTurnByUser') !== false,
+    /* A supervisor's message for the user started its latest turn, in which the user typed nothing; kept only when
+       true. */
+    ...(get(raw, 'lastTurnBySupervisor') === true ? { lastTurnBySupervisor: true } : {}),
     hasPlan: hasPlan === true,
     /* Closing its page ends none of its work (docs/protocol.md, Conversations); kept only when true. */
     ...(get(raw, 'outlivesPage') === true ? { outlivesPage: true } : {}),

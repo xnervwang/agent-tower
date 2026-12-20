@@ -84,7 +84,7 @@
  *   hostEngine(id)          optional: the engine of conversation `id` as the conversation host has it open
  *                           (src/agent-host/alive.js engineOf), or '', for one the backend has not listed
  *   hosted(engine)          optional: Promise of what the conversation host says of that engine's conversations,
- *                           [{ id, state, waitingFor, lastReplyAt, lastTurnByUser? }] (src/host/host-states.js hostConversations). A row
+ *                           [{ id, state, waitingFor, lastReplyAt, lastTurnByUser?, lastTurnBySupervisor? }] (src/host/host-states.js hostConversations). A row
  *                           no page of this window shows takes its state from there: the engine's list says only whether
  *                           a turn runs, not that background work goes on after it
  *   open(id, where, how)    Promise<boolean>: opens the conversation in this window, `where` 'tab' or 'sidebar'; `how`
@@ -275,6 +275,7 @@ function toConversation(s, untitled = 'New conversation') {
      leaves out: its supervisor is told of that turn's end. */
   if (s.quietAt > 0) out.quietAt = s.quietAt;
   if (s.lastTurnByUser === false) out.lastTurnByUser = false;
+  if (s.lastTurnBySupervisor === true) out.lastTurnBySupervisor = true;
   /* Something of its own will wake it: a scheduled prompt, or what its engine's pending event lists (an alarm, a wait). */
   if (Number(s.waits) > 0 || (Array.isArray(s.scheduled) && s.scheduled.length)) out.alarm = true;
   if (activity === 'waiting') {
@@ -809,7 +810,7 @@ function createEngineSource(agent, deps) {
       const h = lastHosted.get(String(r.id)) || {};
       out.push(toConversation({ sessionId: r.id, title: r.title, cwd: String(r.cwd || ''), activity: a.activity, running: a.running, unseen: r.unseen === true,
         lastActiveAt: Number(r.lastActiveAt) || 0, lastUserAt: Number(r.lastUserAt) || 0, lastReplyAt: Math.max(Number(r.lastReplyAt) || 0, Number(h.lastReplyAt) || 0),
-        lastTurnByUser: h.lastTurnByUser, waitingFor: a.waitingFor }, untitledOf(agent.engine).entry));
+        lastTurnByUser: h.lastTurnByUser, lastTurnBySupervisor: h.lastTurnBySupervisor, waitingFor: a.waitingFor }, untitledOf(agent.engine).entry));
     }
     return out;
   }
@@ -826,8 +827,9 @@ function createEngineSource(agent, deps) {
   let checkProgram = () => Promise.resolve();
   /* What the conversation host says of this engine's conversations, by id: { activity, waitingFor } for one that runs a
      turn, waits for an answer or runs background work, lastReplyAt when its last reply landed, quietAt when its latest
-     turn ended answering with quiet replies only, and lastTurnByUser false when a message from another conversation or
-     a notice started its last turn and the user wrote nothing in it. Every one the host keeps open is there, with
+     turn ended answering with quiet replies only, lastTurnByUser false when a message from another conversation or
+     a notice started its last turn and the user wrote nothing in it, and lastTurnBySupervisor true when a supervisor's
+     message for the user did. Every one the host keeps open is there, with
      `kept` (toSession keptIsLive). */
   async function hostRuns() {
     const out = new Map();
@@ -844,6 +846,7 @@ function createEngineSource(agent, deps) {
       if (Number(c.lastReplyAt) > 0) r.lastReplyAt = Number(c.lastReplyAt);
       if (Number(c.quietAt) > 0) r.quietAt = Number(c.quietAt);
       if (c.lastTurnByUser === false) r.lastTurnByUser = false;
+      if (c.lastTurnBySupervisor === true) r.lastTurnBySupervisor = true;
       out.set(c.id, r);
     }
     return out;
@@ -1111,7 +1114,8 @@ function createEngineSource(agent, deps) {
       const stopped = (r) => ({ sessionId: r.id, title: String(r.title || untitledOf(agent.engine).entry).slice(0, 200), cwd: String(r.cwd || ''), state: 'idle',
         activity: 'stopped', unseen: false, running: false, lastActiveAt: Number(r.lastActiveAt) || 0,
         ...(r.lastUserAt > 0 ? { lastUserAt: r.lastUserAt } : {}), ...(r.lastReplyAt > 0 ? { lastReplyAt: r.lastReplyAt } : {}),
-        ...((lastHosted.get(String(r.id)) || {}).lastTurnByUser === false ? { lastTurnByUser: false } : {}) });
+        ...((lastHosted.get(String(r.id)) || {}).lastTurnByUser === false ? { lastTurnByUser: false } : {}),
+        ...((lastHosted.get(String(r.id)) || {}).lastTurnBySupervisor === true ? { lastTurnBySupervisor: true } : {}) });
       if (agent.engine === 'codex') {
         for (const c of listedElsewhere()) if (!seen.has(c.sessionId)) { seen.add(c.sessionId); here.push(c); }
       } else {

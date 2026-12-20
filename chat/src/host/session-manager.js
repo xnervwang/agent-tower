@@ -12,7 +12,8 @@
  *
  * Messages from another conversation, the notices and hand-offs a supervisor gets (src/notices.js), and the message a
  * Codex wake-up sends are not the user's: each leaves lastUserAt alone, and a turn that had such a message and none
- * from the user ends with lastTurnByUser false in the snapshot. A turn the agent starts on its own, with no message or
+ * from the user ends with lastTurnByUser false in the snapshot; one whose only messages of the user's are a supervisor's
+ * messages for the user ends with lastTurnBySupervisor true (src/host/turn-owner.js). A turn the agent starts on its own, with no message or
  * with Claude Code's message that a background task ended, counts as the user's; one a scheduled prompt, another
  * session's message or an event from outside the conversation started (a synthetic message with that `origin`) does
  * not. A message that comes before its
@@ -269,6 +270,7 @@ function createSessionManager(deps) {
       if (input) out.waitingFor.input = input;
     }
     if (e.lastTurnByUser === false) out.lastTurnByUser = false;
+    if (e.lastTurnBySupervisor === true) out.lastTurnBySupervisor = true;
     /* The model the next message goes to, as <provider>/<model>: the one picked in the chat tab, or else the session's
        own (src/host/model-choice.js modelName). Account & usage shows it before the conversation has any record. */
     const model = modelOf(e.conversation);
@@ -403,6 +405,7 @@ function createSessionManager(deps) {
         /* A question the reply left and nobody has answered: the conversation waits for it with no turn running. */
         if (ev.waitingFor === 'question') { e.state = 'waiting'; e.waitingKind = 'question'; e.waitingTool = 'question'; e.afterTurn = true; }
         e.lastTurnByUser = e.owner.byUser();
+        e.lastTurnBySupervisor = e.owner.bySupervisor();
         /* When this window learned that the quiet turn ended, which is no earlier than any time the engine gives its reply. */
         if (ev.reason !== 'aborted' && e.quiet.quiet()) e.quietAt = Math.max(at, now());
         else if (ev.reason !== 'aborted') {
@@ -569,7 +572,7 @@ function createSessionManager(deps) {
         title: typeof info.title === 'string' ? info.title : '',
         lastUserAt: num(info.lastUserAt), lastReplyAt: num(info.lastReplyAt),
         lastActiveAt: num(info.lastActiveAt) || num(info.createdAt) || now(),
-        lastTurnByUser: true, owner: createTurnOwner(), quiet: createQuietTurn(), quietAt: 0,
+        lastTurnByUser: true, lastTurnBySupervisor: false, owner: createTurnOwner(), quiet: createQuietTurn(), quietAt: 0,
         afterTurn: false,
         /* The receipts (src/delivery-receipt.js) of the messages sent to it that it is not known yet to have taken. */
         receipts: new Set(),
