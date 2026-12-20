@@ -1,0 +1,14 @@
+{
+  "id": "antigravity-stop",
+  "what": "An Antigravity turn stopped with Stop, ending in one Interrupted row and no Stopped. line, and agy killed during a turn, shown as the box of a program that exited (Antigravity exited)",
+  "steps": [
+    "antigravity-stop"
+  ],
+  "looks": [
+    "antigravity-stop-01-interrupted",
+    "antigravity-stop-02-exited"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

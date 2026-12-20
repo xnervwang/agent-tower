@@ -1,0 +1,15 @@
+{
+  "id": "antigravity-focus-fold",
+  "what": "Focus view on an Antigravity page: a turn's thought and call folded into one row, shown with a click and folded again with Collapse",
+  "steps": [
+    "antigravity-focus-fold"
+  ],
+  "looks": [
+    "antigravity-focus-fold-01-folded"
+  ],
+  "settings": [
+    "agentTower.chat.focusView"
+  ],
+  "commands": [],
+  "views": []
+}
