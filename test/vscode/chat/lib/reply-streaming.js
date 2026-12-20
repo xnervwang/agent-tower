@@ -4,16 +4,21 @@
 
 'use strict';
 /*
- * A reply drawn a whole line at a time (agentTower.chat.replyWholeLines), for test/vscode/chat/run.js, on a Claude Code
- * page (the stand-in claude program, lib/t3-replies-common.js, with the turn helper/stand-in-turns/claude-reply-lines.js),
- * a Codex page (the stand-in app-server, test/fake-codex-app-server.js, which loads this file to answer the turns
- * handle() takes) and an OpenCode page (the fake backend, lib/opencode-turns.js). Each plays the same reply (SCRIPT): a
- * line that ends after 400ms, a line that waits 1.8s before its end comes, and a line still being written when the turn
- * ends. The text the reply's row shows is read on every animation frame from the message until the turn has ended:
- *   on (the default)   no frame shows the first line before its end; the second line shows what it has about a second
- *                      after the drawing before it and before its end comes; the last line, 300ms short of its end when
- *                      the turn ends, shows whole once the turn ends, and never cut
- *   off                a frame shows the first line before its end, as each piece is drawn as it comes
+ * A reply drawn as agentTower.chat.replyStreaming says, for test/vscode/chat/run.js, on a Claude Code page (the stand-in
+ * claude program, lib/t3-replies-common.js, with the turn helper/stand-in-turns/claude-reply-lines.js), a Codex page
+ * (the stand-in app-server, test/fake-codex-app-server.js, which loads this file to answer the turns handle() takes)
+ * and an OpenCode page (the fake backend, lib/opencode-turns.js). Each plays the same reply (SCRIPT): a first paragraph
+ * of one line that ends after 400ms, a blank line, then a paragraph whose first line waits 1.8s before its end comes
+ * and whose last line is still being written when the turn ends. The text the reply's row shows is read on every
+ * animation frame from the message until the turn has ended:
+ *   paragraphs (the default)   a frame shows the first paragraph before its end, as it comes; no frame shows any of
+ *                              the second paragraph before the turn ends, though its first line waits 1.8s, and then
+ *                              it shows whole
+ *   lines                      no frame shows the first line before its end; the second paragraph's first line shows
+ *                              what it has about a second after the drawing before it and before its end comes; the
+ *                              last line, 300ms short of its end when the turn ends, shows whole once the turn ends
+ *   asItArrives                a frame shows the first line before its end and the second paragraph's first line before
+ *                              its end, as each piece is drawn as it comes
  * The setting goes back as it was, and the tabs the step opened close.
  */
 const fs = require('fs');
@@ -25,10 +30,10 @@ const { SCRIPT, TEXT } = require('../helper/stand-in-turns/claude-reply-lines');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
-const KEY = 'agentTower.chat.replyWholeLines';
-const CHANNEL = 'Whole lines stand-in';
+const KEY = 'agentTower.chat.replyStreaming';
+const CHANNEL = 'Reply streaming stand-in';
 /* The words each message to the Codex stand-in starts with; handle() takes only those turns. */
-const WORD = 'Lines whole';
+const WORD = 'Streaming reply';
 /* The wait of a line still being written, less what a frame and a delta's way to the page can take. */
 const WAITED_MS = 700;
 
@@ -66,7 +71,7 @@ function handle(method, params, fake) {
    stopReading(). */
 function startReading() {
   const st = { on: true, t0: performance.now(), seen: [] };
-  window.__wholeLines = st;
+  window.__replyStreaming = st;
   const tick = () => {
     if (!st.on) return;
     const rows = [...document.querySelectorAll('#log > .msg.reply')];
@@ -82,24 +87,26 @@ function startReading() {
   return true;
 }
 function stopReading() {
-  const st = window.__wholeLines;
+  const st = window.__replyStreaming;
   if (!st) return [];
   st.on = false;
   return st.seen;
 }
 
-const flat = (s) => s.replace(/\s+/g, ' ').trim();
+/* The words of `s` without its white space, which the paragraphs' markup may or may not keep between them. */
+const flat = (s) => s.replace(/\s+/g, '');
 const WHOLE = flat(TEXT);
 
 /* What the texts a page showed, in order, say: `seen` from stopReading(). */
 function judge(seen) {
-  const shows = (t, a, b) => t.includes(a) && (!b || !t.includes(b));
+  const shows = (t, a, b) => flat(t).includes(flat(a)) && (!b || !flat(t).includes(flat(b)));
   const firstLine = seen.find((s) => shows(s.text, 'The plan has two', 'steps.'));
-  const lineOne = seen.find((s) => s.text.includes('steps.'));
+  const lineOne = seen.find((s) => shows(s.text, 'steps.'));
   const early = seen.find((s) => shows(s.text, 'First, read', 'the parser'));
+  const second = seen.find((s) => shows(s.text, 'First, read', 'the totals.'));
   const cut = seen.find((s) => shows(s.text, 'Then fix', 'the totals'));
-  return { firstLine: !!firstLine, early: early ? early.t - (lineOne ? lineOne.t : 0) : null, cut: !!cut,
-    whole: seen.some((s) => s.text === WHOLE), texts: seen.length };
+  return { firstLine: !!firstLine, early: early ? early.t - (lineOne ? lineOne.t : 0) : null, second: !!second, cut: !!cut,
+    whole: seen.some((s) => flat(s.text) === WHOLE), texts: seen.length };
 }
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
@@ -108,20 +115,21 @@ async function run(t) {
   const setting = (key, value) => call('await vscode.workspace.getConfiguration().update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key, value });
   const was = await call('return vscode.workspace.getConfiguration().inspect(arg).globalValue;', KEY).catch(() => undefined);
   const had = await chatTabs(call);
-  /* Plays the reply on the page `p` gives with the setting `on`, reading what its row shows: judge() of that. */
-  const once = async (p, c, on) => {
-    await setting('agentTower.chat.replyWholeLines', on ? undefined : false);
+  /* Plays the reply on the page `p` gives with the setting `how` (undefined for the default), reading what its row
+     shows: judge() of that. */
+  const once = async (p, c, how) => {
+    await setting('agentTower.chat.replyStreaming', how);
     await sleep(300);
     await c.f.evaluate(startReading);
     await p.turn(c);
     const ended = await p.ended(c);
     await sleep(500);
     const seen = await c.f.evaluate(stopReading).catch(() => []);
-    fs.writeFileSync(path.join(t.root, `reply-whole-lines-${p.name}-${on ? 'on' : 'off'}.json`), JSON.stringify(seen, null, 1));
+    fs.writeFileSync(path.join(t.root, `reply-streaming-${p.name}-${how || 'default'}.json`), JSON.stringify(seen, null, 1));
     return { ended: !!ended, ...judge(seen), seen };
   };
   const codex = {
-    name: 'codex', agent: 'Codex', take: (o) => shot('reply-whole-lines-02-codex', o),
+    name: 'codex', agent: 'Codex', take: (o) => shot('reply-streaming-02-codex', o),
     open: async () => {
       await setting('agentTower.chat.codex.channels', [{ name: CHANNEL, program: process.execPath, args: [FAKE], env: { FAKE_CODEX_EXTRA: __filename } }]);
       await sleep(500);
@@ -141,34 +149,39 @@ async function run(t) {
       return c;
     },
     turn: (c) => c.send(`${WORD}, the plan`),
-    ended: (c) => until(async () => (await c.f.evaluate((w) => document.body.dataset.status === 'idle' && document.getElementById('log').textContent.replace(/\s+/g, ' ').includes(w), WHOLE).catch(() => false)) || null, 30000, 100),
+    ended: (c) => until(async () => (await c.f.evaluate((w) => document.body.dataset.status === 'idle' && document.getElementById('log').textContent.replace(/\s+/g, '').includes(w), WHOLE).catch(() => false)) || null, 30000, 100),
   };
   const pages = [
-    { name: 'claude', agent: 'Claude Code', take: (o) => shot('reply-whole-lines-01-claude', o),
+    { name: 'claude', agent: 'Claude Code', take: (o) => shot('reply-streaming-01-claude', o),
       open: () => t3.open(t, 'reply-lines'),
       turn: (c) => c.send('[turn:claude-reply-lines] lines'),
       ended: (c) => c.ended('Then fix the totals.', 30000) },
     codex,
-    { name: 'opencode', agent: 'OpenCode', take: (o) => shot('reply-whole-lines-03-opencode', o),
+    { name: 'opencode', agent: 'OpenCode', take: (o) => shot('reply-streaming-03-opencode', o),
       open: () => oc.open(t),
-      turn: (c) => c.play(SCRIPT.map((s) => (s.text ? { type: 'text', delta: s.text, replyId: 'msg_wl' } : { wait: s.wait })), null, 'Write the plan line by line.'),
+      turn: (c) => c.play(SCRIPT.map((s) => (s.text ? { type: 'text', delta: s.text, replyId: 'msg_rs' } : { wait: s.wait })), null, 'Write the plan line by line.'),
       ended: (c) => c.ended('Then fix the totals.') },
   ];
   try {
     for (const p of pages) {
       const c = await p.open();
-      if (!check(!!c, `a ${p.agent} conversation opens for a reply drawn a whole line at a time`)) continue;
+      if (!check(!!c, `a ${p.agent} conversation opens for a reply drawn as it streams`)) continue;
       try {
-        const on = await once(p, c, true);
-        check(on.ended && on.whole, `${p.agent}: the reply streams in and its turn ends with all of it shown`, { ended: on.ended, last: on.seen.slice(-2) });
-        check(!on.firstLine, `${p.agent}: with ${KEY} on, no frame shows the first line before its end`, on.seen);
-        check(on.early !== null && on.early >= WAITED_MS, `${p.agent}: the line that waits for its end shows what it has about a second after the line before it, before its end comes`, { after: on.early, seen: on.seen });
-        check(!on.cut, `${p.agent}: the line being written as the turn ends shows whole once it ends, never cut`, on.seen);
-        await p.take({ features: ['reply-whole-lines'], part: t3.EDITOR,
-          expect: `A ${p.agent} conversation whose reply has ended: under your message the reply "The plan has two steps.", "First, read the parser." and "Then fix the totals." on its lines, with its time line under it. Nothing overlaps and no line is cut.` });
-        const off = await once(p, c, false);
-        check(off.ended && off.whole, `${p.agent}: with ${KEY} off the reply streams in and ends with all of it shown`, { ended: off.ended, last: off.seen.slice(-2) });
-        check(off.firstLine, `${p.agent}: with ${KEY} off a frame shows the first line before its end, each piece drawn as it comes`, off.seen);
+        const by = await once(p, c, undefined);
+        check(by.ended && by.whole, `${p.agent}: the reply streams in and its turn ends with all of it shown`, { ended: by.ended, last: by.seen.slice(-2) });
+        check(by.firstLine, `${p.agent}: by paragraphs, the default, a frame shows the first paragraph before its end, as it comes`, by.seen);
+        check(!by.second, `${p.agent}: by paragraphs no frame shows the second paragraph before the turn ends, though its first line waits 1.8s`, by.seen);
+        check(!by.cut, `${p.agent}: by paragraphs the last line shows whole once the turn ends, never cut`, by.seen);
+        await p.take({ features: ['reply-streaming'], part: t3.EDITOR,
+          expect: `A ${p.agent} conversation whose reply has ended: under your message the reply's paragraph "The plan has two steps.", then a paragraph of "First, read the parser." and "Then fix the totals." on its lines, with its time line under it. Nothing overlaps and no line is cut.` });
+        const lines = await once(p, c, 'lines');
+        check(lines.ended && lines.whole, `${p.agent}: by lines the reply streams in and ends with all of it shown`, { ended: lines.ended, last: lines.seen.slice(-2) });
+        check(!lines.firstLine, `${p.agent}: by lines no frame shows the first line before its end`, lines.seen);
+        check(lines.early !== null && lines.early >= WAITED_MS, `${p.agent}: by lines the line that waits for its end shows what it has about a second after the line before it, before its end comes`, { after: lines.early, seen: lines.seen });
+        check(!lines.cut, `${p.agent}: by lines the line being written as the turn ends shows whole once it ends, never cut`, lines.seen);
+        const each = await once(p, c, 'asItArrives');
+        check(each.ended && each.whole, `${p.agent}: as it arrives the reply streams in and ends with all of it shown`, { ended: each.ended, last: each.seen.slice(-2) });
+        check(each.firstLine && each.early !== null, `${p.agent}: as it arrives a frame shows the first line, and the second paragraph's first line, before their ends`, each.seen);
       } finally {
         await c.close().catch(() => {});
       }

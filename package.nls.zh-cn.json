@@ -1,4 +1,7 @@
 {
   "agentTower.writeAboutRow.title": "Agent Tower：在对话里写这一行",
-  "agentTower.chat.replyWholeLines.description": "正在写的回复按整行显示：一行写完才画出来，一行写了一秒还没写完就先画出已写的部分，回复一停下就把剩下的全部画出来。关闭时，回复每来一段就画一段。"
+  "agentTower.chat.replyStreaming.description": "对话页上正在写的回复怎么显示。改了以后，正在写的回复从下一段起照新的显示。",
+  "agentTower.chat.replyStreaming.paragraphs": "按段，和 Claude Code 面板一样：第一段边写边显示，之后每段等它后面的空行出现才显示，列表几项几项地出。回复一停下就把剩下的全部显示出来。",
+  "agentTower.chat.replyStreaming.lines": "按行：一行写完才显示，一行写了 1 秒还没写完就先显示已写的部分。回复一停下就把剩下的全部显示出来。",
+  "agentTower.chat.replyStreaming.asItArrives": "逐字：回复每来一段就显示一段。"
 }

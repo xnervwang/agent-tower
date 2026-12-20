@@ -4,12 +4,12 @@
 
 'use strict';
 /* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-reply-lines] lines`, for the window
-   step of a reply drawn a whole line at a time (lib/reply-whole-lines.js): one answer of the model whose text block
-   streams as SCRIPT says, its pieces `text` and its pauses `wait` milliseconds, then is sent whole; the turn ends with it.
-   The step plays the same script on a Codex and an OpenCode page. */
+   step of a reply drawn as agentTower.chat.replyStreaming says (lib/reply-streaming.js): one answer of the model whose
+   text block streams as SCRIPT says, its pieces `text` and its pauses `wait` milliseconds, then is sent whole; the turn
+   ends with it. The step plays the same script on a Codex and an OpenCode page. */
 const SCRIPT = Object.freeze([
   { text: 'The plan has two ' }, { wait: 400 },
-  { text: 'steps.\nFirst, read ' }, { wait: 1800 },
+  { text: 'steps.\n\nFirst, read ' }, { wait: 1800 },
   { text: 'the parser.\nThen fix ' }, { wait: 300 },
   { text: 'the totals.' }, { wait: 200 },
 ]);

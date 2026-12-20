@@ -20,7 +20,7 @@ const APPLICATION = Object.freeze([
   'agentTower.chat.attachSelection',
   'agentTower.chat.contextUsageThreshold',
   'agentTower.chat.escapeStops',
-  'agentTower.chat.replyWholeLines',
+  'agentTower.chat.replyStreaming',
   'agentTower.chat.typingDelay',
   'agentTower.chat.typingDelayLogAbove',
   'agentTower.chat.showFixActions',

@@ -1793,11 +1793,21 @@
           "default": true,
           "description": "Leave the files git ignores (.gitignore and git's other exclude files) out of the @ list in the message box. Files git tracks are listed either way."
         },
-        "agentTower.chat.replyWholeLines": {
-          "type": "boolean",
-          "default": true,
+        "agentTower.chat.replyStreaming": {
+          "type": "string",
+          "enum": [
+            "paragraphs",
+            "lines",
+            "asItArrives"
+          ],
+          "enumDescriptions": [
+            "%agentTower.chat.replyStreaming.paragraphs%",
+            "%agentTower.chat.replyStreaming.lines%",
+            "%agentTower.chat.replyStreaming.asItArrives%"
+          ],
+          "default": "paragraphs",
           "scope": "application",
-          "description": "%agentTower.chat.replyWholeLines.description%"
+          "description": "%agentTower.chat.replyStreaming.description%"
         },
         "agentTower.chat.useCtrlEnterToSend": {
           "type": "boolean",
