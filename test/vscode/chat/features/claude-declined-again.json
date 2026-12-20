@@ -1,0 +1,20 @@
+{
+  "id": "claude-declined-again",
+  "what": "Leaving a Claude Code request card that waits, as the Claude Code panel does: Stop pressed while the change's diff tab is in front of the active group gives the focus back to the message box once the diff tab closes; Esc in the card's box tells the program the user declined it with Esc (decisionClassification user_reject and byEscape) and No that the user declined it, which the transcript records as refused; each turn ends in an Interrupted row at 12/13 of the chat's size with its hollow dot on the middle of its line in the panel's quiet ink, in Dark 2026 and Light 2026; and in the conversation host a call stopped while its request waited ends in Declined once its tab is closed and opened again, as the panel reads it from the transcript",
+  "steps": [
+    "claude-declined-again"
+  ],
+  "looks": [
+    "claude-declined-again-01-dark",
+    "claude-declined-again-02-light",
+    "claude-declined-again-03-reopened"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels",
+    "agentTower.chat.runInBackground"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

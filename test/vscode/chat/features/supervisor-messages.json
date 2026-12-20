@@ -1,0 +1,21 @@
+{
+  "id": "supervisor-messages",
+  "what": "A supervisor's message delivered through the source: past the draft in the box, queued during a turn, drawn in the user's own box with a purple bar and Sent by its supervisor under it in English and Chinese (agentTower.chat.supervisorBadgeLanguage), in both themes, high contrast and a narrow log, folded when long",
+  "steps": [
+    "supervisor-message"
+  ],
+  "looks": [
+    "sm1-supervisor-english-dark",
+    "sm2-supervisor-queued-dark",
+    "sm3-supervisor-chinese-dark",
+    "sm4-supervisor-chinese-light",
+    "sm4b-supervisor-high-contrast",
+    "sm5-supervisor-narrow-dark"
+  ],
+  "settings": [
+    "agentTower.chat.supervisorBadgeLanguage",
+    "agentTower.chat.foldedMessageLines"
+  ],
+  "commands": [],
+  "views": []
+}

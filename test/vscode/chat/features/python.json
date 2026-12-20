@@ -1,0 +1,16 @@
+{
+  "id": "python",
+  "what": "Look for Python Again for Work Plans finds a Python, and Download Python for Work Plans asks before it downloads",
+  "steps": [
+    "palette"
+  ],
+  "looks": [
+    "palette-04-download-python"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.findPython",
+    "agentTower.chat.downloadPython"
+  ],
+  "views": []
+}

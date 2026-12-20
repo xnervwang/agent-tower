@@ -1,0 +1,18 @@
+{
+  "id": "claude-row-steady",
+  "what": "The row under the message box holds still as the mode changes: on a Claude Code page and an OpenCode page as wide as the editor area, as each mode the picker offers but Bypass permissions is picked in turn, no other part of the row moves, the mode button's right edge and the send button stay put, and only the mode button's own left edge follows its words, the room of its widest mode kept to its left. On the Claude Code page the working line's time keeps its place as the verb changes; a retry's note under the working line moves no queued message; the channel picker comes and goes moving nothing else; the selection's pill changes its words moving nothing else and keeps its × in sight or clipped, and once the row was fitted for a file's name and for lines selected, the pill going back to the file's name moves nothing either; and a reply's one line keeps its words and its time line in place, with no dot, when a call of its answer comes after it",
+  "steps": [
+    "claude-row-steady"
+  ],
+  "looks": [
+    "claude-row-steady-01"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.newConversation"
+  ],
+  "views": []
+}

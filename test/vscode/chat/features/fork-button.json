@@ -1,0 +1,13 @@
+{
+  "id": "fork-button",
+  "what": "Fork from here, beside Rewind to here on a message, opens the history before that message in a new tab with the message in its box",
+  "steps": [
+    "gap-host"
+  ],
+  "looks": [
+    "host-03-fork-button"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

@@ -1,0 +1,18 @@
+{
+  "id": "claude-folded-open-diff",
+  "what": "Open diff in the head of a Claude Code change's row while its permission request waits with its card folded to its title, as the Claude Code panel's new look has it then: none with the card open; with it folded, Open diff on an Edit's row and Open in editor on a new file's Write, shown while the head is pointed at or the change's box holds the focus from the keyboard, 24px square, its right edge 6px before the count's first figure, in the count's quiet ink and in the text's colour pointed at itself; pressed, or Enter on the change's box, it opens the request's change, the file as it is against the file with the edit made or the text the Write asks to write, the request still waiting and the file as it was; none on a row the user shut, and none once the card is unfolded; in a dark and a light theme",
+  "steps": [
+    "claude-folded-open-diff"
+  ],
+  "looks": [
+    "claude-folded-open-diff-01-edit-dark",
+    "claude-folded-open-diff-02-write-light"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

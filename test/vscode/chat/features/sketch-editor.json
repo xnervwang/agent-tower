@@ -1,0 +1,18 @@
+{
+  "id": "sketch-editor",
+  "what": "Sketch's editor: the pen with a pen's pressure, Undo and Redo by their buttons and keys one line at a time, the 13 colours and a custom one, the width slider of the pen and the shapes, of the text and of the eraser, the eraser cutting a line and a shape and taking words away whole, Esc and Undo calling off a line being drawn, the message box's chords doing nothing from it, \"Discard changes?\" over a drawing; the eight shapes from the menu under Shapes, Shift making a square, the menu from the keyboard and Esc closing it alone; the text tool's field, its words put on the canvas with Esc or Ctrl+Enter, its own Undo and paste, the message box's chords doing nothing from it, and its words in the picture attached; the select tool picking a shape once it is drawn and words once they are put down, moving and resizing what it picks, the arrow keys, Delete, Copy and Paste, a colour picked while typing put on the words picked, the text tool's press on words picking them, Enter opening them again, the handles of an empty box sizing its words, and the width slider off over what the eraser left; and the drawer of a narrow chat with Shapes and no text or Redo and its tools stepping aside while drawing",
+  "steps": [
+    "sketch-tools"
+  ],
+  "looks": [
+    "sketch-tools-01-lines",
+    "sketch-tools-02-discard",
+    "sketch-tools-03-drawer",
+    "sketch-tools-04-shapes",
+    "sketch-tools-05-text",
+    "sketch-tools-06-select"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

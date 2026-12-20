@@ -1,0 +1,15 @@
+{
+  "id": "codex-request-change-lines",
+  "what": "A Codex request card's change drawn as a Claude Code page's card draws its lines: a line added and a line removed filled as the other pages fill them (the theme's inserted and removed text, worked out as the page's root has it), not with the fills the rest of the Codex page keeps; a line longer than the panel keeps cut, with the characters left counted after it in the quiet ink at the meta size.",
+  "steps": [
+    "cx-cx101shared8"
+  ],
+  "looks": [
+    "cxs8-1-card-lines"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

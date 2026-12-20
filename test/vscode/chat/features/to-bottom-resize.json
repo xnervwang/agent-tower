@@ -1,0 +1,20 @@
+{
+  "id": "to-bottom-resize",
+  "what": "Jump to bottom on the Claude Code, Codex and OpenCode pages once the log's rows change height with no scroll: a row grown with a click that goes on to the log leaves the log where it was and shows the button; the row made short again, or a row taken out, with a click kept to itself as an output box's Show less keeps it, leaves the log at its end and the button hidden",
+  "steps": [
+    "to-bottom-resize"
+  ],
+  "looks": [
+    "to-bottom-resize-01-folded"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels",
+    "agentTower.chat.codex.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.newCodexConversation",
+    "agentTower.chat.newOpenCodeConversation"
+  ],
+  "views": []
+}

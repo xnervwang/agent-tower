@@ -1,0 +1,15 @@
+{
+  "id": "permission-requests",
+  "what": "A permission request right above the message box: its question, the call it asks about and numbered answers, folded to its title row across a page reload, its call waiting with a still grey dot, answered by a click or a key, and allowed once leaving no row of its own",
+  "steps": [
+    "fake-chat",
+    "opencode"
+  ],
+  "looks": [
+    "03-permission",
+    "03a-permission-folded"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

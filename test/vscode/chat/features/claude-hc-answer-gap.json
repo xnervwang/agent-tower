@@ -1,0 +1,15 @@
+{
+  "id": "claude-hc-answer-gap",
+  "what": "The space between the answers of Claude Code's command card and of its plan card, as the Claude Code panel's new look keeps it: the answers and the box for other words under them 4px apart in Dark Modern and Light Modern and the card's usual 8px apart in Default High Contrast and Default High Contrast Light, the list 8px under what the card asks in every theme",
+  "steps": [
+    "claude-hc-answer-gap"
+  ],
+  "looks": [
+    "claude-hc-answer-gap-01-dark",
+    "claude-hc-answer-gap-02-hc",
+    "claude-hc-answer-gap-03-plan-hcl"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

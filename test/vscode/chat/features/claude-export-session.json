@@ -1,0 +1,19 @@
+{
+  "id": "claude-export-session",
+  "what": "The command menu's Export session on a Claude Code page opens the dialog Export session, Plain text, N characters, with Copy to clipboard and Save to file: Copy puts the session's text on the clipboard and says Copied to clipboard; Save to file opens the text in an untitled editor named after the time and the first message, in the conversation's folder, and VS Code's Save As",
+  "steps": [
+    "claude-export"
+  ],
+  "looks": [
+    "claude-export-01-dialog",
+    "claude-export-02-copied",
+    "claude-export-03-save-as"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

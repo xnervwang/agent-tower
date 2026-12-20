@@ -1,0 +1,19 @@
+{
+  "id": "claude-side-notes",
+  "what": "What a Claude Code program says beside the conversation, shown as the Claude Code panel's new look shows it: the box of its sign-in command (awsAuthRefresh) over the message box with its output as it comes, and its failure until the model streams again; the warning on top of the message box as a usage window nears its limit, whose View usage opens Account and usage, the account and Loading usage data… until Claude Code answers, then the usage credits row under the bars, its words that the monthly spend limit is hit after a warning sign, which follows the next window while it is open; the band of the model that answers after a refusal, with the answer taken back gone from the log and the program's words as a warning line; and the notifications of a model pick undone, of fast mode turned off for want of credits and of a hybrid connection's change, none for another key (held by the unit check test/parts/96of-claude-side-notes.js)",
+  "steps": [
+    "claude-side-notes"
+  ],
+  "looks": [
+    "claude-side-notes-01-signing-in",
+    "claude-side-notes-02-sign-in-failed",
+    "claude-side-notes-03-usage-warning",
+    "claude-side-notes-04-usage-waiting",
+    "claude-side-notes-04-usage-follows",
+    "claude-side-notes-05-fallback-band",
+    "claude-side-notes-06-notification"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

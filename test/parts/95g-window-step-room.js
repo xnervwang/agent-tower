@@ -283,10 +283,18 @@ module.exports = async ({ eq, root }) => {
   const cxLib = path.join(root, 'test', 'vscode', 'chat', 'lib');
   const runText = fs.readFileSync(path.join(root, 'test', 'vscode', 'chat', 'run.js'), 'utf8');
   /* The names run.js binds a Codex step file to at its top, and its steps that call a function of such a file, either
-     way: the step's name, the file and the function. */
+     way: the step's name, the file and the function; and so the steps with files in steps/, whose run() makes that
+     call, the file required in it or bound to a name at its top. */
   const boundTo = Object.fromEntries([...runText.matchAll(/\bconst (\w+) = require\('\.\/lib\/(cx-[\w-]+)'\)/g)].map((m) => [m[1], m[2]]));
+  const stepsDir = path.join(root, 'test', 'vscode', 'chat', 'steps');
   const cxSteps = [...runText.matchAll(/\bstep\('([\w-]+)'\)\) await (?:require\('\.\/lib\/(cx-[\w-]+)'\)|(\w+))\.(\w+)\(/g)]
-    .map((m) => ({ step: m[1], file: m[2] || boundTo[m[3]], fn: m[4] })).filter((x) => x.file);
+    .map((m) => ({ step: m[1], file: m[2] || boundTo[m[3]], fn: m[4] }))
+    .concat(fs.readdirSync(stepsDir).filter((n) => n.endsWith('.js')).flatMap((n) => {
+      const text = fs.readFileSync(path.join(stepsDir, n), 'utf8');
+      const bound = Object.fromEntries([...text.matchAll(/\bconst (\w+) = require\('\.\.\/lib\/(cx-[\w-]+)'\)/g)].map((m) => [m[1], m[2]]));
+      const m = /\brun: \([^)]*\) => (?:require\('\.\.\/lib\/(cx-[\w-]+)'\)|(\w+))\.(\w+)\(/.exec(text);
+      return m ? [{ step: n.slice(0, -3), file: m[1] || bound[m[2]], fn: m[3] }] : [];
+    })).filter((x) => x.file);
   const cxText = (f) => fs.readFileSync(path.join(cxLib, `${f}.js`), 'utf8');
   /* Where a file opens a Codex conversation in a tab: a new one, one opened again by its id, or a page through the
      helpers of lib/cx-timeline-rows.js and lib/cx-composer.js. */

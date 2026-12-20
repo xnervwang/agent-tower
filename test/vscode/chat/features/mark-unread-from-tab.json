@@ -1,0 +1,12 @@
+{
+  "id": "mark-unread-from-tab",
+  "what": "Mark as Unread in a chat tab's menu and in its page's: the envelope after the tab's title and on the conversation's row in Agent Tower's session list until the user looks at it again; the tabs selected with the one right-clicked are marked too",
+  "steps": [],
+  "looks": [],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.markUnread"
+  ],
+  "views": [],
+  "notInWindow": "No step of the window test right-clicks a chat tab or page for it. chat/test/host/unread-marks.test.js covers which conversations it marks and when the mark goes, chat/test/host/extension-unread.test.js the command through extension.js with the tab's title and the rename box, test/parts/94b-session-mark-unread.js the session list's mark."
+}

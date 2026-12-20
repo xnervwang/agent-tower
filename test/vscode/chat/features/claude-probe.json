@@ -1,0 +1,13 @@
+{
+  "id": "claude-probe",
+  "what": "The same click, key or turn done on Claude Code's own panel (the official extension installed beside Agent Tower, both on the stand-in claude program) and on Agent Tower's Claude Code page, in the same window: a long message sent and opened, an image pasted, a file attached, a selection shown, rows opened and closed, a streamed reply recorded, slash commands taken, a running turn stopped with the stop button and with Escape, a compaction, a subagent's filter and the agent map, a reply bookmarked, the message box made taller, a long conversation recorded as it opens, a rename, the task list, the side bar dragged wider, the mode, model and effort menus with a model switched between two turns, the slash and @ lists, Focus view, drafts and scroll kept across a reload and a second window, Tab and the focus keys, find, a prompt suggestion, the sign-in page, the context ring, Fork or rewind, a reply's context menu, the pinned message, Up in the box, an Edit's diff opened, replies a hook blocked, with tables and in a worktree, /clear and /btw: each moment pictured on both pages and the two pictures joined, with the control each click hit; a run takes it only when its steps name it",
+  "steps": [
+    "cc-probe"
+  ],
+  "looks": [
+    "cc-probe-last"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

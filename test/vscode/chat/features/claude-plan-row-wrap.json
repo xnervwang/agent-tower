@@ -1,0 +1,18 @@
+{
+  "id": "claude-plan-row-wrap",
+  "what": "A Claude Code plan call's row whose title does not fit on one line, as the Claude Code panel's new look lays it out: on a narrow log the title runs on after 'Claude's plan' on its first line and the lines it wraps onto start at the row's start, not under the title, whether the call still waits or ended with 'Stayed in plan mode', which stands at the row's right end on the title's last line or a line of its own; on a wide log the ended row keeps its title beside 'Claude's plan' and the ending on the title's first line; in a dark and a light theme",
+  "steps": [
+    "claude-plan-row-wrap"
+  ],
+  "looks": [
+    "claude-plan-row-wrap-01-dark-262",
+    "claude-plan-row-wrap-01-light-262"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

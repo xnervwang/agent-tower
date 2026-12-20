@@ -1,0 +1,15 @@
+{
+  "id": "codex-full-access-dialog",
+  "what": "Full access picked in a Codex page's approval mode menu opens Codex's dialog over the dimmed page, as Codex's page does, with its warning and title, its three kinds each preceded by a coloured icon of the same size in a single column clear of the names, the risk with Learn more, Cancel and a red Confirm with its warning; the button shows the current mode until Confirm changes it. Cancel leaves the current mode unchanged. No VS Code dialog opens (held by the unit check chat/test/ui/codex-panel-cx101menu.test.js)",
+  "steps": [
+    "cx-cx101menu"
+  ],
+  "looks": [
+    "cx101menu-2-full-access"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

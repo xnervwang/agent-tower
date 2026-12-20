@@ -1,0 +1,13 @@
+{
+  "id": "codex-status-card",
+  "what": "/status on a Codex conversation's page shows Codex's status as a card over the message box, the way Codex's own page shows it, with no dialog over the page; its Context counts the last call's whole tokens, what went in and came out; Esc and Close put it away",
+  "steps": [
+    "cx-cards"
+  ],
+  "looks": [
+    "cx-cards-status"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

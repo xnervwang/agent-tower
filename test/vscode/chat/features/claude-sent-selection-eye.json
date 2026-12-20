@@ -1,0 +1,18 @@
+{
+  "id": "claude-sent-selection-eye",
+  "what": "The card a sent message shows for a selection on a Claude Code page, as the Claude Code panel draws it: a message with the lines selected in the editor, which go as Claude Code's <ide_selection> block, and one with a selection added to the message box, whose lines go after the message's words; each card is a button named after its file and ends, inside the card, with the eye 'Show the text that was sent'; a click on the eye opens an editor named Attachment with the text sent for the selection (the words of the <ide_selection> block without its tags, or the lines written after the words), not the file; Enter on the card and a click on it open the file; each message's words show as typed, without the path and the lines sent for its selection; after a reload of the window the conversation is drawn from its transcript with both cards, each eye still opens its text, and the words still show as typed (held by the unit checks chat/test/host/claude-added-files.test.js)",
+  "steps": [
+    "claude-sent-selection-eye"
+  ],
+  "looks": [
+    "claude-sent-selection-eye-01-cards"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels",
+    "agentTower.chat.attachSelection"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

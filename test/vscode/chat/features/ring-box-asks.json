@@ -1,0 +1,22 @@
+{
+  "id": "ring-box-asks",
+  "what": "The box over the context ring and a request waiting for its answer, on a Claude Code and an OpenCode page: with an approval waiting, the ring focused with Tab from the message box or under the pointer draws no box over any part of the request that shows; the next Tab takes the box away at once; after the request is answered, the ring's box opens when the ring gets keyboard focus and closes as soon as focus moves away. On the Codex page, an open approval card and one of Codex's own questions each replace the message box and its ring until answered. If the pointer had opened the ring's box, that box closes in the same frame. chat/test/ui/ring-box-asks.test.js covers which request positions in the log count. chat/test/ui/codex-track-focus.test.js covers the ring's box closing when the approval card replaces the message box",
+  "steps": [
+    "ring-box-asks"
+  ],
+  "looks": [
+    "rba1-claude-approval-ring",
+    "rba2-codex-question-ring"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels",
+    "agentTower.chat.codex.channels",
+    "agentTower.chat.codex.contextMeter"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.newCodexConversation",
+    "agentTower.chat.newConversation"
+  ],
+  "views": []
+}

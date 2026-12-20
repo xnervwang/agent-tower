@@ -1,0 +1,20 @@
+{
+  "id": "claude-background-row",
+  "what": "The row of a Claude Code call whose command runs on in the background (Bash's run_in_background, a turn that ends with it running): a hollow ring for its dot, as the Claude Code panel's new look draws it, and the background pill counting the task, until the command's task ends; then how it ended, as the panel's new look draws it: its filled dot again once it completed, the red dot of a failed call once it failed, a grey hollow ring once it was stopped",
+  "steps": [
+    "t7-bg-ring"
+  ],
+  "looks": [
+    "t7-bg-ring-01-running",
+    "t7-bg-ring-02-completed",
+    "t7-bg-ring-03-failed",
+    "t7-bg-ring-04-stopped"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

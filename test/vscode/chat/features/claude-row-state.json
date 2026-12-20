@@ -1,0 +1,20 @@
+{
+  "id": "claude-row-state",
+  "what": "The words at the end of a Claude Code page's call rows as the Claude Code panel's new look writes them, in Dark 2026, Light 2026 and the two high contrast themes: No output and Fetched at 12/13 of the chat's text, with figures of one width, in the panel's quiet ink, Fetched underlined and in the text colour under the pointer and in a high contrast theme; a declined command's Declined and a stopped one's Stopped in a pill at the same size, weight 500, the reading ink on a faint fill of itself (the strong ink in a light theme), round ends, and in a high contrast theme no fill and an edge of the theme's contrast border; and under a declined or stopped command nothing where its result is the program's own sentence for such an end, the result as it is where it is in other words, in the box's own ink; a Plan mode row's Entered opening the call's result in an editor where it is in other words than the program's own for entering plan mode",
+  "steps": [
+    "claude-row-state"
+  ],
+  "looks": [
+    "claude-row-state-01-dark",
+    "claude-row-state-02-light",
+    "claude-row-state-03-high-contrast",
+    "claude-row-state-04-high-contrast-light"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

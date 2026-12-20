@@ -1,0 +1,21 @@
+{
+  "id": "claude-channel-options",
+  "what": "The channel button under the message box of a Claude Code conversation follows agentTower.chat.claude.channels while the conversation stays open, with no reload: a second channel added puts the button up on the channel the conversation runs on, its program going on there; the list changed to two other channels lists those, on the one that keeps its conversations in the same Claude Code folder, else on the first; one channel left takes the button away from every open conversation's page, one opened with the button up included, and the next message starts the program on that channel, which answers it",
+  "steps": [
+    "claude-channel-options"
+  ],
+  "looks": [
+    "claude-channel-options-01-added",
+    "claude-channel-options-02-replaced",
+    "claude-channel-options-03-first",
+    "claude-channel-options-04-opened-one-left",
+    "claude-channel-options-05-answered"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

@@ -1,0 +1,25 @@
+{
+  "id": "background-held-tabs",
+  "what": "With Run in Background turned off and the window reloaded, the restored tab of a conversation the background process still runs shows its history under a banner saying it runs in the Agent Tower background process, the turn going on there, and opens in the same tab by itself once the turn is done; while the turn runs there its message box is in use: Stop stops the turn there and the tab shows it Interrupted, a message typed meanwhile shows Queued and is sent there once after the turn, and Run in background on a command of the turn moves it to the background there, the turn going on to its reply; the tab of one that is idle there opens at once; the tab of one that runs a command in the background there says so and opens by itself once the command has ended, with the reply of the turn the agent begins for that end, also when the command ran on for more than 90 seconds after the reload; the tab of one whose turn asks there to run a command shows that request as a card under a banner saying it waits for an answer there, and Allow on it runs the command there, the tab opening by itself once the turn has ended; none says it is open in another VS Code window, and a message typed in one afterwards is answered",
+  "steps": [
+    "host-held"
+  ],
+  "looks": [
+    "hh1-held-running",
+    "hh2-held-opened",
+    "hh3-held-noticed",
+    "hh4-held-long-opened",
+    "hh5-held-ask",
+    "hh6-held-ask-opened",
+    "hh7-held-queued",
+    "hh8-held-move",
+    "hh9-held-moved",
+    "hh10-held-stopped",
+    "hh11-held-queue-opened"
+  ],
+  "settings": [
+    "agentTower.chat.runInBackground"
+  ],
+  "commands": [],
+  "views": []
+}

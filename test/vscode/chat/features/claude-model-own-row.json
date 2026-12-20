@@ -1,0 +1,18 @@
+{
+  "id": "claude-model-own-row",
+  "what": "A Claude Code conversation's model menu keeps a row for the model the conversation chose once the program's list no longer has it, as Claude Code's panel keeps its own model row: Sonnet 4.6 is picked from a list that has it; another conversation's program then lists Opus 4.1 in place of Sonnet 4.6, and this conversation's menu shows that list with a checked Sonnet 4.6 row after the models on offer and before the list's locked Fable 5.2 row, while the model button names Sonnet 4.6; after Opus 5.5, also on offer, is selected, the menu shows only the models in the program's list",
+  "steps": [
+    "claude-model-own-row"
+  ],
+  "looks": [
+    "model-own-row-01-kept",
+    "model-own-row-02-another"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

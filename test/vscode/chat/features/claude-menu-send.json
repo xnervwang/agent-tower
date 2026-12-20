@@ -1,0 +1,17 @@
+{
+  "id": "claude-menu-send",
+  "what": "A command of the Claude Code program's own picked in a Claude Code conversation's command menu, as Claude Code's panel takes it: Enter on the row the words typed light, or a click on it, sends it at once and leaves the box empty; Tab puts it in the box for words to follow and sends nothing; typed after words, a slash opens the menu and the command picked goes in the box after them",
+  "steps": [
+    "t1-menu-picks"
+  ],
+  "looks": [
+    "t1-menu-04-tab"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

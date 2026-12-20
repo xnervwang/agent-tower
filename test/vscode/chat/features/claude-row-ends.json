@@ -1,0 +1,19 @@
+{
+  "id": "claude-row-ends",
+  "what": "How a Claude Code page ends the row of a call that the user's answer did not end, and what its box says, worded as Claude Code's panel words them from what the program says of the call: if stopping the turn interrupted the call's request, the row shows Stopped in a grey pill instead of Declined; a Bash command killed says 'Killed · exit 137' and one run under timeout that timed out 'Timed out · exit 124' in place of the exit code; a PowerShell that failed says its exit code; a Bash call whose tests failed even though it exited with 0 shows Tests failed, as a failed call does; a grep that found nothing says No matches found; a long wait the program refused says Not run, its box 'Claude Code: This long wait was refused. Claude can wait in the background instead.'; a note the program wrote for the model alone is left out of a failed command's output; when a hook refuses a Read, the row shows Blocked in the auto mode pill. The box shows 'Hook: …' with the label in bold and the hook's event and script below. Pressing the 'Hook: …' line shows the program's words, and pressing it again folds them; a command a deny rule refused says Blocked, its box 'Deny rule: Matches this command.'; a call cancelled because a call made beside it failed says Stopped; all of these the same once the tab is closed and opened again from the transcript (held by the unit checks test/parts/96zzz-engine-claude-row-ends.js and chat/test/ui/claude-row-ends.test.js)",
+  "steps": [
+    "claude-row-ends"
+  ],
+  "looks": [
+    "claude-row-ends-01-start",
+    "claude-row-ends-02-end",
+    "claude-row-ends-03-reopened"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

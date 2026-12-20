@@ -1,0 +1,17 @@
+{
+  "id": "outline",
+  "what": "The list of your messages over the log: a row for each and, in a tab, none for a bookmarked reply, a filter box, a click scrolling the log to its message, and the rail's buttons to the first message, the end and the message before",
+  "steps": [
+    "fake-chat",
+    "opencode1",
+    "outline"
+  ],
+  "looks": [
+    "04u-outline",
+    "04z3-v1-outline",
+    "23e-outline"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

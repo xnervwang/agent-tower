@@ -1,0 +1,22 @@
+{
+  "id": "codex-new-chat-model-start",
+  "what": "A new Codex conversation's page where config.toml names a model Codex's list does not have, as Codex's composer starts a new chat but for the pill's words: the pill names the model by its own name where Codex's says Custom ('gpt-test Light', a Bedrock name as config.toml writes it), at config.toml's effort, else the default model's default effort, which the first turn carries; a name longer than 200px cut short with an ellipsis, the effort still after it and the hover naming it whole; the openai provider with an API key keeps config.toml's model; a conversation of Codex's own on such a model, opened again, named so ('gpt-test High'); and the first message while Codex has not answered configRequirements/read or permissionProfile/list: the send button Codex's spinner with its hover 'Loading…', the message staying in the box with no thread started, then going by itself once Codex answers; while config/read is unanswered no page names a model, and after Codex's 60 seconds a notification says to try again; and the chat sidebar's home page, which the sidebar shows where its new Codex conversation's page could not be made, its model button with the words of the pill: the long Bedrock name cut short at 200px with an ellipsis inside the message box, the effort after it, the row keeping the room the button takes, its hover naming the model whole, and the page New Codex Conversation opens then naming it the same; the home page's send button, and its message box's edge while the box has the focus, are in that page's colours, a Codex page's green",
+  "steps": [
+    "cx-modelstart"
+  ],
+  "looks": [
+    "cx-modelstart-1-long-name",
+    "cx-modelstart-2-held",
+    "cx-modelstart-3-home"
+  ],
+  "settings": [
+    "agentTower.chat.codex.channels",
+    "agentTower.chat.engine"
+  ],
+  "commands": [
+    "agentTower.chat.newCodexConversation",
+    "agentTower.chat.openConversation",
+    "agentTower.chat.closeSidebarConversation"
+  ],
+  "views": []
+}

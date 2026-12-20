@@ -1,0 +1,18 @@
+{
+  "id": "claude-plan-tab-look",
+  "what": "A Claude Code page's plan tab as the Claude Code panel's new look draws its plan preview: the tab marked for the new look, the plan 1px over the chat's size on lines 1.6 high in a column 4% in from each side with 72px under it; 'Ready for review' a strip at the top with only a hairline under it, its hint on the same line in the quiet ink at 12/13 of the chat's size; headings at weight 600, 1.6 and 1.3 of the plan's size; inline code at 0.9 of it on the control fill with 1px by 4px of room and 4px corners, a high contrast theme keeping its own pair of colours; and the whole of a plan taller than the plan card's 360px in the tab, its last step in view at the end of the page; in Dark Modern, Light Modern and Default High Contrast",
+  "steps": [
+    "claude-plan-tab-look"
+  ],
+  "looks": [
+    "claude-plan-tab-look-01-dark",
+    "claude-plan-tab-look-02-light"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

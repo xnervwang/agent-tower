@@ -1,0 +1,14 @@
+{
+  "id": "claude-row-above",
+  "what": "A stretch of an edit's row that begins, after a row saying how many unchanged lines are left out, inside a string running over several lines is coloured as Claude Code's panel colours it in its new look, from the line above it: a Python docstring's closing quotes in the colour of strings and the code after them in the colours of its kinds, a JavaScript template's closing backquote the same, following a change of theme",
+  "steps": [
+    "claude-row-above"
+  ],
+  "looks": [
+    "row-above-01-dark",
+    "row-above-02-light"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

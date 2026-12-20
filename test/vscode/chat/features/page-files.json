@@ -1,0 +1,13 @@
+{
+  "id": "page-files",
+  "what": "The chat page of a Claude Code, Codex or OpenCode conversation loads the package's one style sheet and one script. Together they contain all the page's files except for any resources it loads separately: at most the icon font and the images it displays by URL, as the welcome art over Claude Code's sign-in page",
+  "steps": [
+    "page-files"
+  ],
+  "looks": [
+    "pf1-claude-page"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

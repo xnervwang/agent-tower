@@ -1,0 +1,17 @@
+{
+  "id": "tower-notice-look",
+  "what": "Agent Tower's notices to a supervisor on a Claude Code, a Codex and an OpenCode page, drawn as another conversation's message is so that they read as Agent Tower's and not as words the user typed: Agent Tower's mark, the extension's icon, at the left, the name Agent Tower and the time over one line in a grey bubble saying which conversation and what happened (its turn ended, it waits for the user, it no longer asks a question), in the type of another conversation's message and its sender's line, with no dashed frame; a click opens the whole notice; a notice that came while a turn ran too; in a dark and a light theme",
+  "steps": [
+    "tower-notice-look"
+  ],
+  "looks": [
+    "tower-notice-look-claude-dark",
+    "tower-notice-look-codex-dark",
+    "tower-notice-look-opencode-dark"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newConversation"
+  ],
+  "views": []
+}

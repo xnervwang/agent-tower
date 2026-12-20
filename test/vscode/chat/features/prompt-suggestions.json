@@ -1,0 +1,12 @@
+{
+  "id": "prompt-suggestions",
+  "what": "A Claude Code conversation's prompt suggestion, as the Claude Code panel's: the message Claude Code expects next in the empty, idle message box, Tab taking it, made only while the tab can be seen and while agentTower.chat.promptSuggestions is on",
+  "steps": [],
+  "looks": [],
+  "settings": [
+    "agentTower.chat.promptSuggestions"
+  ],
+  "commands": [],
+  "views": [],
+  "notInWindow": "In the window test the stand-in claude program sends suggestions only in the steps claude-suggestion-boxes, claude-suggestion-provider and claude-suggestion-key, which show where a suggestion is drawn, that none shows on a third-party provider unless CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION is on, and how it is drawn in the message box (the features of the same names). chat/test/host/prompt-suggestions.test.js covers taking it with Tab, the pausing while the tab is hidden, and the setting."
+}

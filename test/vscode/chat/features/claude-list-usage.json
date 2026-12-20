@@ -1,0 +1,17 @@
+{
+  "id": "claude-list-usage",
+  "what": "The usage meter of the Claude Code session list in the Claude Code block of Account & usage: a bar for the plan's 5-hour, weekly and Fable windows as the program reports them, graded against the program's warning share; a bar near or at its limit shown, in a Claude Code page's warning or error colour, under the Claude Code head while the section is folded, with View details opening the Account and usage dialog over the list at once, the meter's 5-hour and weekly windows and Loading usage data… in it, after the turning ring of the panel's dialogs in Claude's orange (the deeper clay in a light theme), until the program's figures come, then its bars 16px apart with the usage credits row under them, and the section's head opening the whole section (held by the unit check test/parts/96oh-claude-list-usage.js)",
+  "steps": [
+    "claude-list-usage"
+  ],
+  "looks": [
+    "claude-list-usage-01-calm",
+    "claude-list-usage-02-near",
+    "claude-list-usage-03-full",
+    "claude-list-usage-04-waiting",
+    "claude-list-usage-04-details"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

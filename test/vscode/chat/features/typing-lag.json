@@ -1,0 +1,25 @@
+{
+  "id": "typing-lag",
+  "what": "A key typed into the message box shows within a frame or two on a Codex, a Claude Code and an OpenCode page showing a 600-row conversation. The test types 120 keys 30 ms apart in three cases: into an empty box, into a box with a 50-line draft, and into an empty box while the host posts the page a list of 600 conversations four times a second and a plan summary twice a second. Every key reaches the box, and each is timed from its keydown to the end of the frame that draws it. In the first case the median and 95th percentile stay under ceilings, the page's own input listeners take at most a millisecond a key in every case, and with the long draft or the host's posts the median is at most a few times the first case's. Then Shift+Enter and Backspace make the box a line higher and lower twelve times each, and the median of those keys stays under a ceiling of the page's; for comparison, the same measure is taken on Claude Code's own panel and on Agent Tower's Claude Code page, on the same conversations, but only when the run's list of steps includes it. A separate step, run only when the list of steps names it, also gives each page made-up conversations of 50, 3000 and 10,000 rows; once the log has drawn each one, letters, Shift+Enter and Backspace are typed 400 ms apart, and on the 10,000-row conversation the median and 95th percentile of each kind of key stay under the page's ceilings",
+  "steps": [
+    "typing-lag",
+    "typing-lag-long",
+    "typing-lag-official"
+  ],
+  "looks": [
+    "typing-lag-01-codex",
+    "typing-lag-02-claude",
+    "typing-lag-03-opencode",
+    "typing-lag-official-last"
+  ],
+  "settings": [
+    "agentTower.chat.codex.channels",
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newCodexConversation",
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.newConversation"
+  ],
+  "views": []
+}

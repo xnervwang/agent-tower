@@ -1,0 +1,17 @@
+{
+  "id": "claude-worktree-follow",
+  "what": "The In worktree bar of a Claude Code conversation that moved into a worktree with EnterWorktree, as the Claude Code panel follows it: once the turn that entered it ends, the bar at the top reads In worktree and its name, with Open (Open worktree for a screen reader, its tip Open <name> in a new window), for a worktree Claude Code made inside the folder too; a turn that left it takes the bar away; the Enter worktree row open on the call's result, without the program's sentence that the session now works in the worktree where the result came as one text, its box then opening the whole result in an editor, and with it where the result came as a block of text",
+  "steps": [
+    "claude-worktree-follow"
+  ],
+  "looks": [
+    "claude-worktree-follow-01-entered"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

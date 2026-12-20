@@ -1,0 +1,26 @@
+{
+  "id": "rail-clear",
+  "what": "The rail on the right edge of a Claude Code and an OpenCode page beside the log's scrollbar and beside an open request, a command's approval, a question and on a Claude Code page a plan, in a long conversation whose log scrolls, on pages about 300, 700 and 1200 pixels wide and in a window 560 pixels high at 300 and 700, with the log at its end and scrolled to its middle: the card always as wide as the message box with its words whole; with room over the card the rail at the scrollbar's left, 4px over the card and the figure on its top edge, meeting neither, no words of the log under it, the middle of each of its buttons the button's own; with no room the rail hidden while the request waits, and back once the window is tall again or the request is answered",
+  "steps": [
+    "rail-clear"
+  ],
+  "looks": [
+    "rail-clear-claude-01-approval-300",
+    "rail-clear-claude-02-plan-700",
+    "rail-clear-claude-03-approval-1200",
+    "rail-clear-claude-04-approval-300-short",
+    "rail-clear-opencode-01-approval-300",
+    "rail-clear-opencode-02-question-700",
+    "rail-clear-opencode-03-approval-1200",
+    "rail-clear-opencode-04-approval-300-short"
+  ],
+  "settings": [
+    "agentTower.chat.conversationNavigation",
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.newConversation"
+  ],
+  "views": []
+}

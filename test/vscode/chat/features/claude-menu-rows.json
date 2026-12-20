@@ -1,0 +1,21 @@
+{
+  "id": "claude-menu-rows",
+  "what": "A Claude Code page's command menu filtered by words as the Claude Code panel lists it: a command's line in the words the program gives for the menu; '/co' with the Slash commands section first and /copy lit, Enter running /copy; '/mo' with the program's /model lit beside Switch model; '/re' with Session first, Rewind, Resume session and Bookmarks in that order; Support ending with Report a problem, which says in a notification that feedback is turned off while the program refuses reports, and which a menu filtered after a slash leaves out; /feedback under Slash commands with the slash alone and /bug once words are typed, /feedback picked with Enter running at once and /bug with words saying the same as Report a problem; Thinking in Model with its switch on for a model whose row leaves supportsThinkingOff out; '/pl' with Slash commands (/plan, /plugin) before Customize (Plugins); '/sign' with Sign out, Switch account, /login and /logout under Account; /btw in the panel's words and Default at Switch model's right; after a turn reports that the organization refuses feedback, the menu hides Report a problem but keeps /feedback and /bug. Running /feedback says feedback is turned off; /skills opening the Slash commands dialog with its Filter commands... field, the skills under Skills and the other commands under Other commands, the headings at the dialog's font size at weight 600 in the strong ink, 8px over and 6px under their words, in Dark Modern and Light Modern",
+  "steps": [
+    "claude-menu-rows"
+  ],
+  "looks": [
+    "claude-menu-rows-01-co-dark",
+    "claude-menu-rows-02-support-dark",
+    "claude-menu-rows-03-skills-dark",
+    "claude-menu-rows-04-skills-light",
+    "claude-menu-rows-05-sign-dark"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

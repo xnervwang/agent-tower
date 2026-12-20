@@ -1,0 +1,15 @@
+{
+  "id": "agent-tower-source",
+  "what": "Agent Tower takes the chat pages' source: it lists the conversation in its Conversations view, names it for the chat tab, and shows the source's logo on its rows once a second source registers, in both themes",
+  "steps": [
+    "agent-tower"
+  ],
+  "looks": [
+    "05-agent-tower",
+    "05b-agent-tower-logo-dark",
+    "05c-agent-tower-logo-light"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

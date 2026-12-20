@@ -1,0 +1,13 @@
+{
+  "id": "codex-card-fold-narrow",
+  "what": "On a Codex page the open request's fold button stays at the right end of the title's first line however narrow the card. At 262 and 400 pixels wide it is vertically centred on that line of \"Allow this command?\", the title gives the button no separate line, and the button is inside the card's edge without covering any of the question's words. Nothing overlaps the button. It stays square and its chevron is fully visible.",
+  "steps": [
+    "cx-cardfold"
+  ],
+  "looks": [
+    "cx-cardfold-01-262"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

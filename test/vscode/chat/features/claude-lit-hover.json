@@ -1,0 +1,13 @@
+{
+  "id": "claude-lit-hover",
+  "what": "The lit answer of a Claude Code request card under the pointer, as the Claude Code panel's new look keeps it: its fill and its ring as they are without the pointer, in Dark Modern and Light Modern; a high contrast theme draws its lit answer its own way",
+  "steps": [
+    "claude-deny-box-lit"
+  ],
+  "looks": [
+    "claude-deny-box-lit-04-lit-hover-dark"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

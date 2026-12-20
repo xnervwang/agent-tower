@@ -1,0 +1,16 @@
+{
+  "id": "codex-deny-words",
+  "what": "On a Codex page a request's card has the box Tell Codex what to do instead after its last answer, numbered after it, as Claude Code's and OpenCode's cards have it: its number takes the focus to it, Esc there leaves it for the card with the request still open, Enter denies the request with its words and Deny and stop the turn carries them too; the words go to Codex after the denial, steered into the turn Codex goes on with or in a turn of their own once the denial ended it, and show once as the user's message",
+  "steps": [
+    "cx-deny-words"
+  ],
+  "looks": [
+    "cx-deny-words-01-card",
+    "cx-deny-words-02-steered"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

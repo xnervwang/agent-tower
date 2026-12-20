@@ -1,0 +1,14 @@
+{
+  "id": "temporary-conversation",
+  "what": "A temporary conversation from the New bar's hourglass: the hourglass on its tab, left out of the session list, deleted from the notice when its tab closes",
+  "steps": [
+    "temp-conversation"
+  ],
+  "looks": [
+    "16-temporary",
+    "16b-temporary-closed"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

@@ -1,0 +1,18 @@
+{
+  "id": "claude-command-lifted",
+  "what": "A Bash row sits above its permission request card when the card is folded to its title on a Claude Code page about 541 pixels wide, as in the Claude Code panel's new look: while the card is open the row is shut; folded, the row returns to showing just one row of its single-line command, 'python3 -c ' alone on it as the panel wraps the hyphenated words after it, with Show more and Open in editor under it, and Show more shows all its rows; unfolding the card closes the row, and declining the request restores the four-row limit on the command, 'python3 -c ' alone on the first, all of it in them at this width with no Show more; the next call's command of four lines shows each line on one row over its folded card, with Show more and Open in editor below the command. Clicking Show more shows every row of every line, and all rows remain visible after the call is declined; a command of one line too short to fold shows all its rows over its folded card with nothing under them",
+  "steps": [
+    "claude-command-lifted"
+  ],
+  "looks": [
+    "claude-command-lifted-01-folded",
+    "claude-command-lifted-02-lines"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}
