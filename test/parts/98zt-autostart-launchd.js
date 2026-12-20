@@ -7,9 +7,11 @@
  * The LaunchAgent that starts the conversation host on macOS (src/agent-host/launchd.js): what its property list says,
  * word for word; that installing writes it to the LaunchAgents folder and loads it into the GUI domain once, however
  * often it is asked; that removing unloads it and leaves nothing; an earlier build's agent replaced and loaded again;
- * no GUI session (the file waits for the next login); an agent the user turned off left so; what launchctl's failures
- * say; and the refusal that keeps a test, or any run whose HOME or folder is not the account's, off the user's
- * LaunchAgents before launchctl runs at all. launchctl here is a stand-in kept in memory; nothing runs the real one.
+ * no GUI session (the file waits for the next login); an agent the user turned off left so, with launchctl disable or
+ * in Login Items & Extensions, which only unloads it and which bin/launchd-loaded tells from an agent not loaded yet;
+ * what launchctl's failures say; and the refusal that keeps a test, or any run whose HOME or folder is not the
+ * account's, off the user's LaunchAgents before launchctl runs at all. launchctl here is a stand-in kept in memory;
+ * nothing runs the real one.
  */
 const fs = require('fs');
 const path = require('path');
@@ -172,6 +174,98 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const r2 = await w2.e.install();
     eq([r2.ok, r2.reason.split(':')[0], fs.existsSync(w2.file)], [false, 'disabled', false], 'nor is a new file written for a label the user turned off');
   }
+
+  {
+    /* Turned off in System Settings > General > Login Items & Extensions, which on macOS 27 only unloads the agent:
+       the file stays, print-disabled says nothing. What tells it from an agent not loaded yet is bin/launchd-loaded. */
+    const MAC = 'platform-uuid:0123456789abcdef0123456789abcdef';
+    const OTHER = 'platform-uuid:fedcba9876543210fedcba9876543210';
+    const s = stand();
+    const w = world('launchd-login-items', s, { machine: MAC });
+    const mark = LD.loadedFileOf(w.d);
+    await w.e.install();
+    const was = fs.existsSync(mark);
+    const back = await w.e.state();
+    const noted = fs.readFileSync(mark, 'utf8');
+    const mode = fs.statSync(mark).mode & 0o077;
+    eq([was, back, noted, mode, LD.seenIn(noted)], [false, { ok: true, state: 'installed' }, `# agent-tower launchd loaded format=1\n${LD.labelOf(ID)} ${MAC}\n`, 0, [[LD.labelOf(ID), MAC]]],
+      'an agent read back loaded, as reconcile reads it after installing, notes this machine in bin/launchd-loaded, by its machine id, readable by its owner only');
+    const at = fs.statSync(mark).mtimeMs;
+    await w.e.state();
+    eq(fs.statSync(mark).mtimeMs, at, 'read back loaded again, the note is not written again');
+
+    s.loaded.delete(LD.labelOf(ID));
+    const r = await w.e.install();
+    eq([await w.e.state(), r.ok, r.reason, verbs(s), fs.readFileSync(w.file, 'utf8') === w.e.plist()],
+      [{ ok: true, state: 'disabled' }, false, `disabled: the LaunchAgent ${LD.labelOf(ID)} was turned off in System Settings > General > Login Items & Extensions, where it is listed as "sh"; Agent Tower leaves it so`,
+        ['bootstrap'], true],
+      'its file there, the GUI domain there, not loaded and not in print-disabled after it was seen loaded here: the user turned it off, it is disabled, '
+        + 'and installing fails with that reason and does not load it again');
+    const view = require(path.join(root, 'src', 'scheduled-tasks', 'view.js'));
+    eq(view.entryLine({ state: 'failed', reason: r.reason, wanted: true, needed: true, consent: true }, 'darwin'),
+      { tone: 'bad', text: `Tasks run only while VS Code is open: the LaunchAgent ${LD.labelOf(ID)} was turned off in System Settings > General > Login Items & Extensions, where it is listed as "sh"; Agent Tower leaves it so.`, act: 'entryRetry', label: 'Try Again' },
+      'the view says so in red, with Try Again for once the user turns it on there');
+
+    const renamed = LD.entry({ d: dirsOf.dirs(w.d.base, 'darwin', 'renamed-air'), launcher: w.launcher, id: ID, env: { HOME: w.home, [C.TEST_MACHINE]: '1' }, home: w.home, uid: UID, run: s.run, machine: MAC });
+    eq([(await renamed.state()).state, (await renamed.install()).ok, verbs(s)], ['disabled', false, ['bootstrap']], 'with the machine renamed, as a Mac is by the network it joins, it is still told turned off');
+    const other = LD.entry({ d: w.d, launcher: w.launcher, id: ID, env: { HOME: w.home, [C.TEST_MACHINE]: '1' }, home: w.home, uid: UID, run: stand().run, machine: OTHER });
+    eq((await other.state()).state, 'partial', 'on another machine of this home folder, which never saw it loaded, it is partial as before');
+
+    s.domain = false;
+    eq((await w.e.state()).state, 'installed', 'with no GUI session (logged in over SSH only) nothing is judged: the file waits for the login');
+    s.domain = true;
+
+    s.loaded.set(LD.labelOf(ID), fs.readFileSync(w.file, 'utf8'));
+    eq([await w.e.state(), fs.readFileSync(mark, 'utf8')], [{ ok: true, state: 'installed' }, noted], 'turned on again there, launchd loads it: it reads back loaded, the note as it was');
+
+    s.loaded.delete(LD.labelOf(ID));
+    eq([await w.e.remove(), fs.existsSync(w.file), fs.existsSync(mark), verbs(s)], [{ ok: true, changed: true }, false, false, ['bootstrap']],
+      'not wanted, one turned off is still removed: its file and the note go, and nothing is unloaded');
+  }
+
+  {
+    const MAC = 'platform-uuid:0123456789abcdef0123456789abcdef';
+    const s = stand();
+    const w = world('launchd-login-items-earlier', s, { machine: MAC });
+    fs.mkdirSync(path.dirname(w.file), { recursive: true });
+    const earlier = w.e.plist().replace('<integer>60</integer>', '<integer>300</integer>');
+    fs.writeFileSync(w.file, earlier);
+    s.loaded.set(LD.labelOf(ID), earlier);
+    eq((await w.e.state()).state, 'partial', 'an earlier build\'s agent, loaded, is partial, and is seen loaded here');
+    s.loaded.delete(LD.labelOf(ID));
+    const r = await w.e.install();
+    eq([(await w.e.state()).state, r.reason.split(':')[0], fs.readFileSync(w.file, 'utf8') === earlier, verbs(s)], ['disabled', 'disabled', true, []],
+      'turned off then, it is disabled as well: its file is not replaced and nothing is loaded');
+
+    const s2 = stand({ failBootstrap: 'Bootstrap failed: 5: Input/output error' });
+    const w2 = world('launchd-own-bootout', s2, { machine: MAC });
+    fs.mkdirSync(path.dirname(w2.file), { recursive: true });
+    fs.writeFileSync(w2.file, earlier);
+    s2.loaded.set(LD.labelOf(ID), earlier);
+    await w2.e.state();
+    const r2 = await w2.e.install();
+    eq([r2.reason.split(':')[0], verbs(s2), (await w2.e.state()).state, LD.seenIn(fs.existsSync(LD.loadedFileOf(w2.d)) ? fs.readFileSync(LD.loadedFileOf(w2.d), 'utf8') : '')],
+      ['launchctl-failed', ['bootout', 'bootstrap'], 'partial', []],
+      'replacing an earlier loaded agent, Agent Tower unloads it itself and forgets it was seen loaded first: a bootstrap that fails then is launchctl-failed and partial, not turned off');
+  }
+
+  if (typeof process.getuid === 'function' && process.getuid() === 0) note('a note in bin/ that cannot be written is checked where the suite does not run as root');
+  else if (process.platform === 'win32') note('a note in bin/ that cannot be written is checked where folders have POSIX modes');
+  else {
+    const s = stand();
+    const w = world('launchd-note-denied', s, { machine: 'platform-uuid:0123456789abcdef0123456789abcdef' });
+    const bin = path.dirname(LD.loadedFileOf(w.d));
+    fs.mkdirSync(bin, { recursive: true });
+    fs.chmodSync(bin, 0o500);
+    try {
+      const r = await w.e.install();
+      s.loaded.delete(LD.labelOf(ID));
+      eq([r, fs.existsSync(LD.loadedFileOf(w.d)), (await w.e.state()).state], [{ ok: true, changed: true }, false, 'partial'],
+        'a note that cannot be written does not keep the agent from being installed, and one not loaded then is partial, as before');
+    } finally { fs.chmodSync(bin, 0o700); }
+  }
+  eq(LD.seenIn('# agent-tower launchd loaded format=1\nlabel-a platform-uuid:00\nnot a line at all\nlabel-b has space\nlabel-c bad/char\n\n'),
+    [['label-a', 'platform-uuid:00']], 'bin/launchd-loaded: only "<label> <machine>" lines are read');
 
   {
     const s = stand({ failBootstrap: 'Bootstrap failed: 5: Input/output error' });
