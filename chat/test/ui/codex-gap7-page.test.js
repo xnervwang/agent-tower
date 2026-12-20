@@ -25,9 +25,11 @@ const COMPOSER = require('../../media/codex-composer.js');
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const OWN = read('media', 'codex-chrome.js');
-const CSS = read('media', 'codex-chrome.css');
+/* codex-chrome.css and the model popup's sheet after it, as a conversation's page loads them. */
+const CSS = read('media', 'codex-chrome.css') + read('media', 'codex-model-popup.css');
 const COMPOSER_JS = read('media', 'codex-composer.js');
-const COMPOSER_CSS = read('media', 'codex-composer.css');
+/* The Share feedback dialog's sheet and codex-composer.css after it, as a conversation's page loads them. */
+const COMPOSER_CSS = read('media', 'codex-feedback-dialog.css') + read('media', 'codex-composer.css');
 const rule = (css, sel) => { const i = css.indexOf(`${sel} {`); assert.ok(i >= 0, `no rule ${sel}`); return css.slice(i, css.indexOf('}', i)); };
 
 test('a sub-agent\'s header: its dot and name while listed, its own title, dot and nickname once its last turn stopped or failed', () => {

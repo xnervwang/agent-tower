@@ -310,12 +310,11 @@
 
   /*
    * The Share feedback dialog as Codex's draws it, built the same on a conversation's page and on the sidebar's home
-   * page (codex-home.js) and drawn by the same rules, the "Share feedback dialog" part of codex-composer.css, which the
-   * home page embeds: its title with × in the corner, the kinds as round chips, the details it requires, whether
-   * Codex's logs go too, a line, the fine print with Learn more, and Submit. As Codex's, it is not modal: a click beside
-   * it does not close it and the page under it stays usable; while the focus is in it Tab and Shift+Tab go round its
-   * controls and Esc closes it (holdDialog, modal false). Dragging its title moves it; its corner resizes it (resize in
-   * codex-composer.css).
+   * page (codex-home.js) and drawn by the same rules, codex-feedback-dialog.css, which the home page embeds: its title
+   * with × in the corner, the kinds as round chips, the details it requires, whether Codex's logs go too, a line, the
+   * fine print with Learn more, and Submit. As Codex's, it is not modal: a click beside it does not close it and the
+   * page under it stays usable; while the focus is in it Tab and Shift+Tab go round its controls and Esc closes it
+   * (holdDialog, modal false). Dragging its title moves it; its corner resizes it (resize in codex-feedback-dialog.css).
    * A kind once picked stays picked until another is, and Cmd+Enter in the details submits. send({ classification,
    * reason, includeLogs }) is called once Submit is pressed with a kind and details; learn() for Learn more; closed()
    * once the dialog is gone, by ×, Escape, or done() with an answer that went; copy(text) and open(url), when given,

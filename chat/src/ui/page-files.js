@@ -47,15 +47,26 @@ const STYLES = Object.freeze([
   /* VS Code's icon font, before the page's own style. */
   ['codicons', 'codicon.css'],
   ['media', 'chat.css'],
+  /* A Codex page's green, the tokens chat.css's rules for a Codex page point the theme's colours at, right after
+     chat.css: on a Codex page in a light or a high contrast theme they replace the accent chat.css gives the page. The
+     sidebar's home page embeds it whole (chat/src/host/chat-sidebar.js HOME_STYLES). */
+  ['media', 'codex-accent.css'],
   ['rows', 'session-row.css'],
   ['media', 'history-list.css'],
   ['media', 'claude-find.css'],
   ['media', 'codex-timeline.css'],
+  /* Codex's Share feedback dialog, and its Full access dialog in the same box, right before codex-composer.css, whose
+     Chat memories box is built over the dialog's box with rules that come after the dialog's. The sidebar's home page
+     embeds it whole (chat/src/host/chat-sidebar.js HOME_STYLES). */
+  ['media', 'codex-feedback-dialog.css'],
   ['media', 'codex-composer.css'],
   ['media', 'codex-mcp-reauth.css'],
   ['media', 'codex-ask.css'],
   ['media', 'codex-messages.css'],
   ['media', 'codex-chrome.css'],
+  /* Codex's model popup, right after codex-chrome.css, which it was part of; the sidebar's home page embeds it whole
+     (chat/src/host/chat-sidebar.js HOME_STYLES), and a conversation's page has the speed control's rules from it. */
+  ['media', 'codex-model-popup.css'],
   ['media', 'claude-extras.css'],
   /* The sign-in command's box, the usage warning and the fallback model's band of a Claude Code page
      (media/claude-banners.js). */
