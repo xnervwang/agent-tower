@@ -25,6 +25,10 @@
  *
  * Beside the engines it runs the host's modules: the supervisors and the messages between conversations (modules.js),
  * carried out here while a window asks it to, and the scheduled tasks (schedules.js), while the windows' switch is on.
+ *
+ * Each window's configure keeps that window's engine settings for its first folder (no-window.js, engines-config.js),
+ * and a host no window configures loads the engines with the newest of them and the login shell's environment while
+ * scheduled tasks are on.
  */
 const fs = require('fs');
 const path = require('path');
@@ -152,6 +156,10 @@ function main(argv = process.argv.slice(2)) {
      it (context.js inConversation). */
   let host = null;
   const contexts = createContexts({ log, spawn: runners.spawn, d, envOf: (engine, id) => (host ? host.envOf(engine, id) : null) });
+  /* Each window's settings kept for its first folder, and the engines loaded with them when no window comes
+     (no-window.js). */
+  const noWindow = require('./no-window');
+  const keep = noWindow.createKeeper({ d, log, writer: () => require('../schedules/format').writerStamp({ build: copy ? copy[1] : '', version, installed }) });
   host = createHost({
     d,
     version,
@@ -164,7 +172,11 @@ function main(argv = process.argv.slice(2)) {
       const { createBackend } = require('../engines');
       return require('../list-wanted').wanted(createBackend({ engines: contexts.contexts(), log }));
     },
-    onConfigure: (params, previous, from) => { contexts.update(params, previous, from); },
+    onConfigure: (params, previous, from, opts) => {
+      contexts.update(params, previous, from, opts);
+      if (!(opts && opts.alone)) keep(params, from);
+    },
+    noWindowConfigure: noWindow.createNoWindowConfigure({ d }),
     currentEnv: () => contexts.lastEnv(),
     withEnv: (env, fn) => contexts.withEnv(env, fn),
     onRestart: (o) => contexts.setOpenCode(o),
