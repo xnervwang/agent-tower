@@ -520,10 +520,11 @@ function createEngine(ctx = {}) {
   /* The extension folder the window reported when program() last looked for the program. */
   let foundWith = '';
   const program = async () => {
-    /* Looked for again once it is gone, as VS Code removes an extension's older version, program and all, and when the
-       window reports another folder of the extension. */
+    /* Looked for again while none was found, so that one installed since is found, as the window looks before a new
+       conversation (chat/src/host/agent-install.js); once it is gone, as VS Code removes an extension's older version,
+       program and all; and when the window reports another folder of the extension. */
     const given = givenExtension(ctx);
-    if (found === null || (given[0] || '') !== foundWith || (found && !fs.existsSync(found))) {
+    if (!found || (given[0] || '') !== foundWith || !fs.existsSync(found)) {
       foundWith = given[0] || '';
       found = findProgram({ env, given });
     }

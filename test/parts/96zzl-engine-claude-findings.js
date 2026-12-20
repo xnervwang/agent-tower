@@ -69,6 +69,33 @@ async function enginePart({ eq, tmp, root }) {
   } finally { await engine.dispose(); }
 }
 
+/* A program installed after a look found none is found by the next look, as the window looks again before a new
+   conversation of an agent it found missing (chat/src/host/agent-install.js). The home folder, where the extension
+   folders and the installers' places are, is an empty one for the look. */
+async function installedLaterPart({ eq, note, tmp, root }) {
+  const { createEngine } = require(path.join(root, 'src', 'engines', 'claude', 'index.js'));
+  const L = require(path.join(root, 'src', 'engines', 'claude', 'launch.js'));
+  const home = tmp('findings-later-home');
+  const dir = path.join(tmp('findings-later-ext'), 'anthropic.claude-code-2.1.346-linux-x64');
+  const file = L.programIn(dir);
+  const env = { ...process.env, CLAUDE_CONFIG_DIR: tmp('findings-later-config'), PATH: tmp('findings-later-path'), HOME: home,
+    npm_config_prefix: '', NPM_CONFIG_PREFIX: '', NVM_DIR: path.join(home, '.nvm'), VOLTA_HOME: '', PNPM_HOME: '' };
+  const was = process.env.HOME;
+  process.env.HOME = home;
+  const engine = createEngine({ env, storageDir: tmp('findings-later-storage'), channels: () => [{ name: 'Claude Code', program: '', args: [], env: {} }],
+    log: () => {}, claudeSettings: () => ({ extensionPath: dir }) });
+  try {
+    const first = await engine.program();
+    if (first) { note(`a claude program is at ${first}, where the engine looks on every machine, so no look here finds none`); return; }
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, '#!/bin/sh\necho "2.1.346 (Claude Code)"\n', { mode: 0o755 });
+    eq(await engine.program(), file, 'none found, the next look finds the program installed since');
+  } finally {
+    process.env.HOME = was;
+    await engine.dispose();
+  }
+}
+
 /* The window reports the folder VS Code runs Claude Code's extension from, and a change of the installed extensions. */
 async function hostPart({ eq, root }) {
   const S = require(path.join(root, 'chat', 'src', 'host', 'claude-settings.js'));
@@ -148,6 +175,7 @@ async function trustPart({ eq, tmp, root }) {
 module.exports = async (h) => {
   await lookupPart(h);
   await enginePart(h);
+  await installedLaterPart(h);
   await hostPart(h);
   await listPart(h);
   await trustPart(h);
