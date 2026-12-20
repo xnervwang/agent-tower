@@ -2546,11 +2546,11 @@ function start(context, log, gate, channel, core) {
   /* The agent of a new conversation when nothing names one (New Conversation and the like; src/host/new-engine.js
      chosen): the agent the session list's New bar shows, which the core gives (its newAgent). In a window with no
      session list it is the engine setting's agent; at auto, the agent new-engine.js picks from the programs found,
-     looked for before each new conversation (not at activation, which loads no backend: until the first, auto names the
-     first agent of that order). While nothing is picked in the New bar, the bar shows the agent the settings pick, so
-     the two are one value. The model setting picks no agent. The context key NEW_ENGINE has it, so that the editor
-     title bar leaves out its New Codex Conversation button while the New Conversation button beside it starts Codex as
-     well. */
+     looked for once this window has started, again when the engine setting goes back to auto, and before each new
+     conversation (until the first look ends, auto names the first agent of that order). While nothing is picked in the
+     New bar, the bar shows the agent the settings pick, so the two are one value. The model setting picks no agent.
+     The context key NEW_ENGINE has it, so that the editor title bar leaves out its New Codex Conversation button while
+     the New Conversation button beside it starts Codex as well. */
   let autoEngine = newEnginePick.ORDER[0];
   const newAgentOf = core && core.newAgent && typeof core.newAgent.now === 'function' ? core.newAgent : null;
   const engineSetting = () => vscode.workspace.getConfiguration(brand.prefix).get('engine');
@@ -2568,7 +2568,9 @@ function start(context, log, gate, channel, core) {
     noteNewEngine();
     try { sidebar.newEngineChanged(); } catch (_) { /* not made yet */ }
   };
-  const lookAuto = () => newEnginePick.pick(backend ? backend.engines() : [])
+  /* The last look's Promise of the agent it found, for the window tests (autoLook). */
+  let looked = Promise.resolve(autoEngine);
+  const lookAuto = () => (looked = newEnginePick.pick(backend ? backend.engines() : [])
     .then((id) => {
       if (id !== autoEngine) {
         autoEngine = id;
@@ -2576,9 +2578,17 @@ function start(context, log, gate, channel, core) {
         newEngineMoved();
       }
       return id;
-    }, () => autoEngine);
+    }, () => autoEngine));
+  /* Whether the user stopped the conversation host (src/agent-host/stopped.js): with the engines there, none can say
+     where its program is until a host runs again, and a look would take each for one with no program. */
+  const hostStopped = () => { try { return inHost && require('../src/agent-host/stopped').marked(require('../src/agent-host/dirs').dirs()); } catch (_) { return false; } };
+  /* The look for the New bar, at auto alone and not while the user has the host stopped; it gives the agent found. */
+  const lookForBar = () => (!newEnginePick.ORDER.includes(String(engineSetting() || 'auto')) && !hostStopped() ? lookAuto() : Promise.resolve(autoEngine));
   offerDefault();
   noteNewEngine();
+  /* The first look waits for start() to return: by then every part the engines' contexts read is made, and so is the
+     backend. */
+  looked = Promise.resolve().then(lookForBar);
   if (newAgentOf) subs.push(newAgentOf.onDidChange(newEngineMoved));
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (!e.affectsConfiguration(`${brand.prefix}.engine`) && !e.affectsConfiguration(`${brand.prefix}.model`)) return;
@@ -2587,6 +2597,8 @@ function start(context, log, gate, channel, core) {
       /* Setting an agent in the engine setting also picks it in the New bar; at auto the bar's pick stays. */
       const set = String(engineSetting() || 'auto');
       if (newAgentOf && newEnginePick.ORDER.includes(set)) { try { newAgentOf.choose(newEnginePick.sourceOf(set)); } catch (_) { /* the bar keeps its own */ } }
+      /* Back at auto, a program may have come or gone since the last look. */
+      if (!newEnginePick.ORDER.includes(set)) lookForBar();
     }
     noteNewEngine();
   }));
@@ -4602,6 +4614,8 @@ function start(context, log, gate, channel, core) {
       told: () => told.slice(), sound: () => soundOn, links: () => links.list(), infoRows: (id) => infoRows(id), mcp: () => showMcp(), chats: () => chats.size,
       zoneFile: () => hookSettings.zoneFile(workplan.planDir(), machineName()), plan: () => ({ values: plan.values(), python: plan.python, notice: plan.planNotice(), dir: workplan.planDir(), launch: plan.launch(settings.options()).env }),
       backendInfo: () => backend.info(), usesHost: () => backend.usesHost, hostStarts: () => backend.hostStarts(), downloadOffered: () => fetcher.offered,
+      /* Resolves with the agent the last look for auto's agent found (lookAuto), once it is done. */
+      autoLook: () => looked,
       /* For tests: the program the sign-in terminal runs in place of the OpenCode found ('' to run that one), and how many
          times the sign-in ran. */
       loginProgram: (p) => { loginProgram = String(p || ''); return true; }, logins: () => ({ ...logins }),
