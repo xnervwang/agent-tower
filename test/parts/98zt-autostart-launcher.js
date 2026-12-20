@@ -176,7 +176,8 @@ echo "the host says hello"
   else {
     const w = world('launcher-no-node', { runtime: false });
     launch(w);
-    eq(logged(w).map((l) => l.slice(1)), [['no-node', `no Node under ${w.d.run}/runtime or ${w.base}/runtime, nor a Node 20 or later on PATH`]], 'no Node under runtime/ and none on PATH: no-node');
+    eq(logged(w).map((l) => l.slice(1)), [['no-node', `no Node under ${w.d.run}/runtime or ${w.base}/runtime, none noted in ${w.d.run}/host-node, nor a Node 20 or later on PATH`]],
+      'no Node under runtime/, none noted and none on PATH: no-node');
   }
 
   {
