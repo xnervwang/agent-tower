@@ -5187,8 +5187,12 @@
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   }
 
-  /* The reply the running turn is writing: the last entry, while the conversation is not idle. */
-  const streaming = (entry) => !!head && head.status !== 'idle' && ordered[ordered.length - 1] === entry;
+  /* The head the update being taken brings, while its rows are put before the head is drawn (the 'update' message), so
+     that a reply whose first words come with its turn's start is one being written already. */
+  let headComing = null;
+  /* The reply the running turn is writing: the last entry, while the conversation is not idle, or the update being
+     taken starts a turn. */
+  const streaming = (entry) => ((!!head && head.status !== 'idle') || (!!headComing && headComing.status !== 'idle')) && ordered[ordered.length - 1] === entry;
   /* A thinking row's words on a Claude Code or OpenCode page, as the Claude Code panel's new look writes them
      (P.thoughtLabel). How long it thought is the time the agent gives (`durationMs`), or else, for a row this page saw
      while it ran, the time from its start to the next row of its turn or to the turn's end; a row only replayed has
@@ -20615,7 +20619,12 @@
       });
     } else if (m.type === 'update') {
       const wasAtBottom = stick;
-      for (const item of m.items || []) upsert(item);
+      headComing = m.head || null;
+      try {
+        for (const item of m.items || []) upsert(item);
+      } finally {
+        headComing = null;
+      }
       /* The agent map that changed with the head comes with it (chat-panel.js flush), and is kept before the head is
          drawn, so that the pill is drawn from both: as a turn ends, the head no longer counts the turn's commands and the
          map has those it left running. */
