@@ -54,6 +54,12 @@
  *                    width with its title and both buttons inside it, and a file of it opening the diff of the turn's
  *                    files; an answered question's time with no seconds after the message beside its two times; and a
  *                    conversation opened again from its id whose page is not seen before its rows are drawn
+ *   cx-tl-focus      Focus view on a turn of some twenty-five steps (thoughts, reads, searches, commands, file changes
+ *                    and a web search) with a reply and narrations among them: the steps between two of Codex's
+ *                    messages are one folded line in Codex's words ("Edited 2 files, ran a command"), as Codex's panel
+ *                    has one row there, the narrations staying in view and a thought with no step by it not shown; a
+ *                    click shows each of its steps; the turn's time line shows once, over its last reply, folded and
+ *                    opened alike, the reply's Copy and Bookmark under its words
  *   cx-tl-gallery-live  the images a running turn looks at from one code-mode script stay one row, Viewed 2 images with
  *                    its chevron and the images under it, from the moment the script ends (the usage of the call that
  *                    ran it comes, and the looks' rows are drawn again) to the reply, with no row of each image's own;
@@ -2165,6 +2171,129 @@ async function live(t) {
 
 /* ---------- cx-tl-gallery-live ---------- */
 
+/* ---------- cx-tl-focus ---------- */
+
+/* A Codex turn of some twenty-five steps, a reply after twelve of them: the events the extension would reduce, from
+   `t0` on, a second apart. */
+function focusTurn(t0) {
+  let k = 0;
+  const at = () => t0 + (k += 1000);
+  const think = (text) => ({ type: 'reasoning', delta: text, at: at() });
+  const call = (id, name, input) => [{ type: 'toolCall', id, name, input, at: at() }, { type: 'toolResult', id, content: 'ok', isError: false, at: at() }];
+  const read = (id, file) => call(id, 'shell', { command: `sed -n 1,80p ${file}`, commandActions: [{ type: 'read', command: `sed -n 1,80p ${file}`, name: path.basename(file), path: file }] });
+  const search = (id, q) => call(id, 'shell', { command: `rg ${q} src`, commandActions: [{ type: 'search', command: `rg ${q} src`, query: q, path: 'src' }] });
+  const run = (id, cmd) => call(id, 'shell', { command: cmd, commandActions: [{ type: 'unknown', command: cmd }] });
+  const patch = (id, file) => call(id, 'apply_patch', { patchText: `*** Begin Patch\n*** Update File: ${file}\n@@\n-a\n+b\n*** End Patch`, path: file });
+  return [
+    { type: 'userMessage', text: 'Fix the refund importer.', at: at() },
+    { type: 'turnStart', turnId: 'fo1', at: at() },
+    { type: 'text', delta: 'I will look at the importers first.', phase: 'commentary', at: at() },
+    think('**Finding the importers**\n\nThe importers live under src/import.'),
+    ...read('fo-r1', 'src/import/csv.js'), ...read('fo-r2', 'src/import/json.js'), ...search('fo-s1', 'refund'),
+    think('**Reading the refund path**'),
+    ...read('fo-r3', 'src/refunds.js'), ...run('fo-c1', 'npm test -- refunds'),
+    think('**Checking the failing case**'),
+    ...read('fo-r1b', 'src/import/csv.js'), ...run('fo-c2', 'node scripts/check.js'),
+    think('**Planning the fix**'), ...search('fo-s2', 'parseAmount'),
+    { type: 'text', delta: FOCUS_MID, at: at() },
+    think('**Editing the parser**'),
+    ...patch('fo-p1', 'src/import/csv.js'), ...run('fo-c3', 'npm test -- refunds'),
+    think('**Fixing the second file**'),
+    ...patch('fo-p2', 'src/refunds.js'), ...patch('fo-p1b', 'src/import/csv.js'),
+    { type: 'text', delta: FOCUS_NOTE, phase: 'commentary', at: at() },
+    think('**Looking up the format**'), ...call('fo-w1', 'websearch', { query: 'RFC 4180 negative numbers' }),
+    ...read('fo-r4', 'docs/format.md'), ...run('fo-c4', 'npm test'),
+    think('**Running everything**'), ...run('fo-c5', 'npm run lint'), ...read('fo-r5', 'CHANGELOG.md'),
+    { type: 'text', delta: 'Checking the result once more.', phase: 'commentary', at: at() },
+    think('**Reviewing the diff**'),
+    { type: 'text', delta: FOCUS_LAST, phase: 'final_answer', at: at() },
+    { type: 'turnEnd', turnId: 'fo1', reason: 'endTurn', at: at() },
+  ];
+}
+const FOCUS_MID = 'The CSV importer drops the sign of a refund. I will fix it there.';
+const FOCUS_LAST = 'The refunds keep their sign now, and the tests and the linter pass.';
+/* A narration between the steps after the reply, which Codex's panel keeps as a row of its own. */
+const FOCUS_NOTE = 'Both files are fixed; now the format notes.';
+/* What Codex's panel writes on its rows of the steps: those before the reply, then those either side of the narration
+   after it. The thought after the last narration has no step by it, and no row. */
+const FOCUS_WORDS = ['Read 3 files, searched files 2 times, ran 2 commands', 'Edited 2 files, ran a command', 'Read 2 files, ran 2 commands, searched the web'];
+
+/* In the page: Focus view's lines with their words and whether open; the replies, and for each its time line, words and
+   buttons; the step rows shown between the two replies; and every time line shown in the turn (a row's own line, a
+   thought's time and model), with the reply it belongs to when it is one's. */
+function readFocusFold(mid) {
+  const log = document.getElementById('log');
+  const shown = (n) => !!n && getComputedStyle(n).display !== 'none' && n.getClientRects().length > 0;
+  const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  const box = (n) => { const b = n.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom) }; };
+  const kids = [...log.children];
+  const replies = kids.filter((n) => n.matches('.msg.reply') && shown(n));
+  const midAt = kids.findIndex((n) => n.matches('.msg.reply') && text(n.querySelector(':scope > .md')).startsWith(mid));
+  const lines = kids.filter((n) => n.matches('.focus-line') && shown(n)).map((n) => ({ words: text(n.querySelector('.focus-words')), rest: text(n.querySelector('.focus-rest')),
+    open: n.getAttribute('aria-expanded') === 'true', at: kids.indexOf(n) }));
+  const steps = kids.filter((n, i) => i > midAt && n.matches('.tool.tl, details.reasoning') && shown(n)).length;
+  const times = [...log.querySelectorAll(':scope > :is(.tool.tl, .msg.reply) > .meta, :scope > details.reasoning > summary > :is(.time, .call-figures)')]
+    .filter((n) => shown(n) && text(n)).map((n) => ({ text: text(n), reply: n.parentElement.matches('.msg.reply') ? text(n.parentElement.querySelector(':scope > .md')).slice(0, 40) : '' }));
+  return { on: document.body.classList.contains('focus-view'), midAt, lines, steps, times,
+    replies: replies.map((r) => {
+      const meta = r.querySelector(':scope > .meta');
+      const md = r.querySelector(':scope > .md');
+      const btns = [...r.querySelectorAll(':scope > .reply-acts > :is(.reply-copy, .reply-mark)')].filter(shown);
+      return { words: text(md).slice(0, 40), metaFirst: !!meta && meta.nextElementSibling === md, meta: meta && shown(meta) ? box(meta) : null, md: md ? box(md) : null,
+        buttons: btns.map(box) };
+    }) };
+}
+
+async function focus(t) {
+  const { call, check, shot, until } = t;
+  const opened = await codexPage(t);
+  if (!check(!!opened, 'a Codex page opens on the stand-in app-server, for Focus view on a long turn')) return;
+  const { chat } = opened;
+  await pageSettled(t, chat);
+  const now = Date.now();
+  await post(chat, viewOf(focusTurn(now - 120000), now));
+  const drawn = await until(async () => { const r = await chat.evaluate(readFocusFold, FOCUS_MID); return r.replies.length >= 2 && r.midAt >= 0 ? r : null; }, 15000);
+  if (!check(!!drawn, 'the Codex page draws the long turn with its two replies', await chat.evaluate(readFocusFold, FOCUS_MID))) return;
+  /* With Focus view off each reply has its time line over its words and its buttons, where it has them, under them. */
+  check(drawn.replies.every((r) => r.metaFirst && (!r.meta || r.meta.bottom <= r.md.top + 4)) && drawn.replies.some((r) => r.buttons.length === 2)
+    && drawn.replies.every((r) => r.buttons.every((b) => b.top >= r.md.bottom - 4)),
+    'each reply has its time line before its words, and its Copy and Bookmark after them', drawn.replies);
+  /* Focus view on, from the page's own button. */
+  await chat.click('#focusBtn', { timeout: 10000 }).catch(() => {});
+  const folded = await until(async () => { const r = await chat.evaluate(readFocusFold, FOCUS_MID); return r.on && r.lines.length >= 2 && r.steps === 0 ? r : null; }, 10000)
+    || await chat.evaluate(readFocusFold, FOCUS_MID);
+  const between = folded.lines.filter((l) => l.at > folded.midAt);
+  check(folded.on && between.length === 2 && folded.lines.length === 3,
+    'in Focus view the steps between two of Codex\'s messages are one line: one before the reply, and one either side of the narration after it, as Codex\'s panel has one row each', folded.lines);
+  check(folded.replies.some((r) => r.words.startsWith(FOCUS_NOTE.slice(0, 30))) && folded.replies.some((r) => r.words.startsWith('Checking the result')),
+    'the narrations stay in view, as Codex\'s panel keeps each of its messages', folded.replies.map((r) => r.words));
+  check(folded.lines.map((l) => l.words).join(' | ') === FOCUS_WORDS.join(' | ') && folded.lines.every((l) => !l.open && !l.rest),
+    `the lines say what was done in Codex's words, folded, with no count of calls after them: "${FOCUS_WORDS.join('" and "')}"`, folded.lines);
+  const last = folded.replies[folded.replies.length - 1];
+  check(folded.times.length === 1 && folded.times[0].reply === FOCUS_LAST.slice(0, 40) && !!last && last.metaFirst && !!last.meta && last.meta.bottom <= last.md.top + 4,
+    'the turn\'s time line shows once, over its last reply\'s words', folded.times);
+  await pointerAway(chat);
+  await quiet(call);
+  await shot('cx-tl-focus-folded', { features: ['codex-focus-fold'], part: '#workbench\\.parts\\.editor',
+    expect: `A Codex conversation in Focus view: the message "Fix the refund importer.", the line "I will look at the importers first.", one line "${FOCUS_WORDS[0]}" with a chevron, the reply "${FOCUS_MID}", one line "${FOCUS_WORDS[1]}" with a chevron, the line "${FOCUS_NOTE}", one line "${FOCUS_WORDS[2]}" with a chevron, the line "Checking the result once more.", then the last reply "${FOCUS_LAST}" with one small grey time line right over its words and the copy and bookmark icons under them. No thinking row, no command row and no other grey time line shows.` });
+  /* A click on the line between the replies shows its steps; the time line still shows once. */
+  await chat.evaluate((mid) => {
+    const kids = [...document.getElementById('log').children];
+    const at = kids.findIndex((n) => n.matches('.msg.reply') && (n.querySelector(':scope > .md') || {}).textContent.trim().startsWith(mid));
+    const line = kids.slice(at + 1).find((n) => n.matches('.focus-line'));
+    if (line) line.click();
+  }, FOCUS_MID);
+  const open = await until(async () => { const r = await chat.evaluate(readFocusFold, FOCUS_MID); return r.steps >= 6 ? r : null; }, 8000) || await chat.evaluate(readFocusFold, FOCUS_MID);
+  check(open.steps === 6 && open.lines.some((l) => l.at > open.midAt && l.open), 'a click on that line shows each of its steps under it: four calls and the two thoughts among them', { steps: open.steps, lines: open.lines });
+  check(open.times.length === 1 && open.times[0].reply === FOCUS_LAST.slice(0, 40), 'opened, the steps show no time line of their own: the turn\'s still shows once, over its last reply', open.times);
+  await pointerAway(chat);
+  await quiet(call);
+  await shot('cx-tl-focus-open', { features: ['codex-focus-fold'], part: '#workbench\\.parts\\.editor',
+    expect: `The same Codex conversation in Focus view with the line under the reply "${FOCUS_MID}" opened: under it its steps, two thinking rows, the command row "npm test -- refunds", file change rows for src/import/csv.js and src/refunds.js, then a Collapse row. None of these rows has a grey time line with a time, ctx or a model; the only one is over the last reply "${FOCUS_LAST}".` });
+  await chat.click('#focusBtn', { timeout: 10000 }).catch(() => {});
+}
+
+
 /* The rows the looks of the last turn are drawn in (each with the photo icon a look's row has): its words, whether it is
    the gallery's row (cx-gallery), open (cx-gallery-open), put away (cx-gallery-more) and shown, the images in its
    gallery, the figures over it and whether its head says it is open; and whether the reply has come. */
@@ -2294,4 +2423,4 @@ const standInDropped = (run) => async (t) => {
    goes back to its default (standInDropped), which a step that returned early left on its stand-in. */
 module.exports = { plan: standInDropped(ownTabsClosed(plan, closePlanTabs)), cards: standInDropped(ownTabsClosed(cards)),
   commands: standInDropped(ownTabsClosed(commands)), requests: standInDropped(ownTabsClosed(requests)), thinking: standInDropped(ownTabsClosed(thinking)),
-  live: standInDropped(ownTabsClosed(live)), galleryLive: standInDropped(ownTabsClosed(galleryLive)), handle, codexPage, closeTab, pageSettled, useStandIn, dropStandIn, pointerAway, viewOf, pngOf, cardEdgeOk, THINK };
+  live: standInDropped(ownTabsClosed(live)), galleryLive: standInDropped(ownTabsClosed(galleryLive)), focus: standInDropped(ownTabsClosed(focus)), handle, codexPage, closeTab, pageSettled, useStandIn, dropStandIn, pointerAway, viewOf, pngOf, cardEdgeOk, THINK };
