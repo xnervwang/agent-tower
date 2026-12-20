@@ -7,7 +7,8 @@
  * The item at the right of the status bar for agentTower.chat.replyStreaming: how the chat pages draw a reply that is
  * still being written. It names the way in effect by the words its description starts with on the Settings editor
  * (package.nls.json, or package.nls.zh-cn.json while VS Code runs in Simplified Chinese), and a click lists the three
- * ways with those descriptions, the one in effect marked and under the cursor. The one picked is written to the user
+ * ways, each with the first part of its description after its name (TEXT detail), the whole of which does not fit on
+ * a row of the list, the one in effect marked and under the cursor. The one picked is written to the user
  * settings: the setting's scope is application, which VS Code reads from the user settings alone, so a workspace's
  * settings cannot hold a value that would outweigh it. The chat pages take the change from the next piece of a reply on
  * (chat/index.js composerSettings), and the item's words follow the setting however it is changed. Hidden while the
@@ -37,6 +38,12 @@ const NLS = { en: require('../../../package.nls.json'), 'zh-cn': require('../../
 const TEXT = {
   en: {
     short: { paragraphs: 'By paragraphs', lines: 'By lines', asItArrives: 'As it arrives' },
+    /* Each a piece of the description on the Settings editor, from after the short name. */
+    detail: {
+      paragraphs: 'As in the Claude Code panel: the first paragraph appears as it streams',
+      lines: 'A line appears once it ends, or after a second if it is still being written',
+      asItArrives: 'Text appears as soon as the agent sends it',
+    },
     name: (product) => `${product} Reply Streaming`,
     head: (short) => `Reply streaming: ${short}`,
     click: (setting) => `Click to choose another. The setting is ${setting}.`,
@@ -48,6 +55,11 @@ const TEXT = {
   },
   'zh-cn': {
     short: { paragraphs: '按段', lines: '按行', asItArrives: '逐字' },
+    detail: {
+      paragraphs: '和 Claude Code 面板一样：第一段边写边显示',
+      lines: '一行写完才显示，一行写了 1 秒还没写完就先显示已写的部分',
+      asItArrives: '回复每来一段就显示一段',
+    },
     name: (product) => `${product} 回复出字方式`,
     head: (short) => `回复出字方式：${short}`,
     click: (setting) => `点击换一种。设置项是 ${setting}。`,
@@ -95,7 +107,7 @@ function create(vscode, prefix, { name = '', log = () => {} } = {}) {
   async function choose() {
     const t = wordsOf(lang());
     const was = now();
-    const items = MODES.map((m) => ({ label: t.short[m], description: m === was ? `$(check) ${t.current}` : '', detail: described(`${setting}.${m}`), mode: m }));
+    const items = MODES.map((m) => ({ label: t.short[m], description: m === was ? `$(check) ${t.current}` : '', detail: t.detail[m], mode: m }));
     const qp = vscode.window.createQuickPick();
     qp.title = t.title;
     qp.placeholder = t.placeholder;
