@@ -1251,14 +1251,16 @@
      depends on the message it would show.
      `rects` may instead be { length, at(i), end(i) }, read only where needed: at(i) gives message i's { top, bottom },
      or null while it is not shown, and end(i) its turn's `end`. Since the boxes go down the log in order, the last
-     one scrolled out is found by binary search, and end(i) is called only for it. */
+     one scrolled out is found by binary search, and end(i) is called only for it. A box with `pins` false, a scheduled
+     wake-up's prompt (pinRect), begins its turn as your message does, which ends the turn before it, but is not
+     pinned: while it is the last scrolled out, no message is. */
   function pinIndex(rects, height) {
     const list = pinList(rects);
     const n = list && list.length > 0 ? list.length : 0;
     /* A box with less than a pixel showing counts as scrolled out. With half-pixel line heights, the last box can
        stop a fraction of a pixel below the top of the log. */
     const out = pinPast(list, n, (r) => r.bottom < 1);
-    if (!out) return -1;
+    if (!out || out[1].pins === false) return -1;
     const at = out[0];
     const end = list.end(at);
     const next = pinShown(list, at + 1, 1, n - 1);
@@ -1274,7 +1276,9 @@
      where the next message's turn begins, `top` above that message's row (its `head`, the top of a message from another
      conversation, whose sender's name is over its box, or else its box's `top`), or for the last message, `below` above
      the end of its turn. Returns { index, up }, `up` how far it is pushed up, or null for none. `rects` and `height`
-     are as for pinIndex(), `height` the pin's own height; end(i) is called only for the last message. A box no more
+     are as for pinIndex(), `height` the pin's own height; end(i) is called only for the last message. A box with `pins`
+     false, a scheduled wake-up's prompt, pushes the pin up as a message does and, once past where the pin stands, has
+     nothing pinned over its turn, as the Claude Code panel pins no prompt the program fired. A box no more
      than PIN_SNAP taller than the pin counts as the same height: in a zoomed window the box's edges and the pin's land
      on screen pixels apart, which can leave the box a screen pixel taller than the pin showing the same words, and a
      screen pixel is up to 2 CSS pixels (a zoom of 0.5). */
@@ -1288,7 +1292,7 @@
        a fraction of a pixel past. */
     const past = top - 0.05;
     const out = pinPast(list, n, (r) => r.top < past);
-    if (!out) return null;
+    if (!out || out[1].pins === false) return null;
     const [at, box] = out;
     const room = typeof height === 'function' ? height(at) : height;
     if (box.bottom >= past + room + PIN_SNAP) return null;
@@ -1300,23 +1304,32 @@
     return up < top + room ? { index: at, up } : null;
   }
 
-  /* Whether the pin takes user entry `entry` (the page's { el, box, lineHead }) as one of your messages: one shown in the
-     log, unless it is folded to one line (media/line-msg.js), as a message that did not come from you is. The Claude Code
-     panel draws a message another conversation or a subagent sent as such a line; there it begins no turn, and the
-     panel pins only a prompt you typed. Like the program's other lines, the line is not pinned, and the message pinned
-     over the turn it comes in stays pinned past it, on every agent's page. */
+  /* Whether entry `entry` (the page's { el, box, lineHead, item }) is a message that begins a turn of the log, as the
+     Claude Code panel's turns begin at a prompt you typed and at one the program fired for a scheduled wake-up or task:
+     a user item that keeps its box, or a scheduled wake-up's prompt (the item's `wakeup`), its box kept or folded to
+     one line (media/line-msg.js). A message folded to such a line because another conversation or a subagent sent it
+     begins no turn: the panel draws it as a line inside the turn it comes in. */
+  function pinBegins(entry) {
+    return !!entry && !!entry.item && entry.item.kind === 'user' && (!entry.lineHead || entry.item.wakeup === true);
+  }
+  /* Whether the pin takes user entry `entry` among the messages that begin the log's turns: one that begins a turn
+     (pinBegins) and is shown in the log. A line it does not take is passed over as the program's other lines are: the
+     message pinned over the turn it comes in stays pinned past it, on every agent's page. */
   function pinTakes(entry) {
-    return !!entry && !entry.lineHead && entry.el.getClientRects().length > 0;
+    return pinBegins(entry) && entry.el.getClientRects().length > 0;
   }
   /* User entry `entry`'s message box as pinIndex() and pinPlace() are given it, { top, bottom, head }, from `top`, the
      top of the log, `head` the top of its row; null for one the pin does not take (pinTakes). A box that takes no room,
-     as while the message is edited in its place, is measured by its row: it would measure as at the top of the window,
-     which reads as scrolled out above the log. */
+     as while the message is edited in its place or a wake-up's line is closed, is measured by its row: it would measure
+     as at the top of the window, which reads as scrolled out above the log. A scheduled wake-up's prompt has `pins`
+     false: it begins its turn, but the Claude Code panel pins only a prompt you typed, never one the program fired. */
   function pinRect(entry, top) {
     if (!pinTakes(entry)) return null;
     const box = entry.box && entry.box.getClientRects().length > 0 ? entry.box : entry.el;
     const r = box.getBoundingClientRect();
-    return { top: r.top - top, bottom: r.bottom - top, head: entry.el.getBoundingClientRect().top - top };
+    const rect = { top: r.top - top, bottom: r.bottom - top, head: entry.el.getBoundingClientRect().top - top };
+    if (entry.item.wakeup === true) rect.pins = false;
+    return rect;
   }
 
   /* Whether your message has the room to be pinned, as the Claude Code panel's new look decides it on every agent's page:
@@ -3583,6 +3596,7 @@
     pathRefs,
     peerKey,
     pictureName,
+    pinBegins,
     pinHasRoom,
     pinIndex,
     pinPlace,
@@ -12949,10 +12963,11 @@
   function updatePin() {
     const users = view.pin ? userEntries : [];
     const top = log.getBoundingClientRect().top;
-    /* A message folded to one line is passed over, as the program's lines are (P.pinTakes). */
+    /* A message folded to one line from another conversation or a subagent is passed over, as the program's lines are;
+       a wake-up's prompt begins a turn but is not pinned (P.pinTakes, P.pinRect). */
     const shownAt = (k) => P.pinTakes(users[k]);
-    /* Message k's turn ends at the bottom of the last visible row before the next message the pin takes, less its bottom
-       padding, through which the line down the reply runs on below the text. */
+    /* Message k's turn ends at the bottom of the last visible row before the next message the pin takes, a wake-up's
+       prompt among them, less its bottom padding, through which the line down the reply runs on below the text. */
     const endOf = (k) => {
       let j = k + 1;
       while (j < users.length && !shownAt(j)) j++;
@@ -13067,12 +13082,14 @@
       showStaged(undefined, row);
     }
     /* On a Claude Code or OpenCode page your message lands where the pin would show it, as the Claude Code panel's
-       Previous Prompt leaves a message at the top of its turn, so that it is not pinned over itself; another row, a
-       call's card, a reply or a message folded to one line, which the pin passes over (P.pinTakes), lands clear of the
-       message pinned over its turn (clearOfPin). */
-    const at = LOOK === 'codex' ? 8 : entry.item && entry.item.kind === 'user' && !entry.lineHead ? parseFloat(getComputedStyle(pinEl).top) || 8 : clearOfPin(entry.el);
+       Previous Prompt leaves a message at the top of its turn, so that it is not pinned over itself; so does a
+       scheduled wake-up's prompt, its box kept or folded to a line, which begins its turn too (P.pinBegins), as the
+       panel's Previous Prompt steps to a prompt the program fired as it steps to yours. Another row, a call's card, a
+       reply or a message folded to one line from another conversation or a subagent, which the pin passes over, lands
+       clear of the message pinned over its turn (clearOfPin). */
+    const at = LOOK === 'codex' ? 8 : P.pinBegins(entry) ? parseFloat(getComputedStyle(pinEl).top) || 8 : clearOfPin(entry.el);
     scrollLogTo(entry.el, false, at);
-    const own = LOOK === 'panel' && !!entry.item && entry.item.kind === 'user' && !entry.lineHead;
+    const own = LOOK === 'panel' && P.pinBegins(entry);
     if (own) landClear(entry, at);
     holdAt(entry.el, at, own ? () => landClear(entry, at) : null);
     entry.el.classList.add('flash');
@@ -13089,10 +13106,11 @@
     const below = parseFloat(getComputedStyle(pinEl).getPropertyValue('--pin-below')) || 0;
     return Math.max(8, pinEl.getBoundingClientRect().bottom - log.getBoundingClientRect().top + below);
   }
-  /* On a Claude Code or OpenCode page a jump to your message leaves its box no higher than `at`, where the pin stands,
-     so that it is not pinned over itself (pinPlace): a zoomed window scrolls by whole screen pixels, which can leave
-     the box a fraction of a pixel above the place asked for; the log then goes back by that much, and by a screen pixel
-     more where that is not enough. */
+  /* On a Claude Code or OpenCode page a jump to a message that begins a turn (P.pinBegins) leaves its box no higher
+     than `at`, where the pin stands, so that your message is not pinned over itself (pinPlace) and a wake-up's prompt
+     lands where yours does: a zoomed window scrolls by whole screen pixels, which can leave the box a fraction of a
+     pixel above the place asked for; the log then goes back by that much, and by a screen pixel more where that is not
+     enough. */
   function landClear(entry, at) {
     const over = () => { const r = P.pinRect(entry, log.getBoundingClientRect().top); return r ? at - r.top : 0; };
     const q = 1 / (window.devicePixelRatio || 1);
