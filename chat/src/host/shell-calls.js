@@ -17,9 +17,10 @@
  * nothing, since the script got something else. Text the script read from a pipe instead of a here-document cannot be
  * computed, and is then found by the command containing it.
  *
- * A command PowerShell runs (shellDialect(): agy's run_command on Windows, Claude Code's PowerShell tool) is read the way
- * PowerShell reads it instead (psPipelines()): a backslash is a plain character, and the text the script reads is what a
- * here-string or a string piped straight into it holds.
+ * A command PowerShell runs (shellDialect(): agy's run_command on Windows, Claude Code's PowerShell tool, Codex's
+ * command string on Windows) is read the way PowerShell reads it instead (psPipelines()): a backslash is a plain
+ * character, and the text the script reads is what a here-string or a string piped straight into it holds.
+ * src/host/retitle.js and src/agent-host/schedule-calls.js read retitle.py and schedule-task.py commands the same way.
  *
  * No editor API here: the conversation host loads this file too.
  */
@@ -581,12 +582,27 @@ function shellCommand(engine, name, input) {
 
 /*
  * How the shell that runs call `name` of a conversation of `engine` reads its command, on `platform` (process.platform's
- * values): 'powershell' for Claude Code's PowerShell tool and for agy's run_command on Windows, where agy runs commands in
- * PowerShell, and 'posix' for the others, Claude Code's Bash tool on Windows included, which runs bash there.
+ * values): 'powershell' for Claude Code's PowerShell tool, for agy's run_command on Windows, where agy runs commands in
+ * PowerShell, and for Codex's exec_command on Windows, whose command string runs in the user's default shell, which
+ * Codex makes PowerShell there; 'posix' for the others, Claude Code's Bash tool on Windows included, which runs bash
+ * there. A Codex call that names its shell, in a command list or exec_command's `shell`, is read by the shell it names
+ * (programDialect()).
  */
 function shellDialect(engine, name, platform = process.platform) {
   if (engine === 'claude') return name === 'PowerShell' ? 'powershell' : 'posix';
+  if (engine === 'codex') return platform === 'win32' && name === 'exec_command' ? 'powershell' : 'posix';
   return engine === 'antigravity' && platform === 'win32' ? 'powershell' : 'posix';
 }
 
-module.exports = { lineWords, psPipelines, scriptRuns, messageSends, relayRequest, relayRequests, asksByCommand, shellCommand, shellDialect, COMMAND_ENGINES };
+/*
+ * How the shell a program word names reads a command, telling shells apart by name as Codex does (detect_shell_type()
+ * in its shell-command crate): 'powershell' for pwsh and powershell, 'posix' for bash, zsh and sh, each with or without
+ * a folder and .exe; '' for any other.
+ */
+function programDialect(word) {
+  const base = String(word || '').split(/[\\/]/).pop().toLowerCase().replace(/\.exe$/, '');
+  if (base === 'pwsh' || base === 'powershell') return 'powershell';
+  return base === 'bash' || base === 'zsh' || base === 'sh' ? 'posix' : '';
+}
+
+module.exports = { lineWords, psPipelines, scriptRuns, messageSends, relayRequest, relayRequests, asksByCommand, shellCommand, shellDialect, programDialect, COMMAND_ENGINES };
