@@ -236,7 +236,6 @@ function create(opts = {}) {
       }),
     ];
     /* What the host knows of the conversation behind a model's request. */
-    const trustOf = opts.trustOf || ((p) => require('./trust').trustOf(p, { base: path.dirname(store.root) }));
     function conversationOf(key) {
       let rec = null;
       try { rec = typeof api.record === 'function' ? api.record(key) : null; } catch (_) { rec = null; }

@@ -180,4 +180,36 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(bad.reason.split(':')[0], 'caller', 'and one that names no conversation');
     part.dispose();
   }
+
+  /* ── With no permissionOf given, the mode comes from the host's record of the conversation ── */
+  {
+    const base = tmp('schedule-tools-mode');
+    const listeners = new Set();
+    const api = {
+      log: () => {},
+      handle: () => ({ dispose: () => {} }),
+      emit: () => {},
+      onEvent(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
+      conversations: () => [{ id: CLAUDE, engine: 'claude' }],
+      record: (key) => (key === `claude:${CLAUDE}`
+        ? { key, id: CLAUDE, engine: 'claude', title: 'Build watch', cwd: '/work/project', permission: { mode: 'acceptEdits', rank: 3 } } : null),
+      sessions: () => [],
+      hostKeyOf: (sourceId, sessionId) => `${sourceId === 'claude-code' ? 'claude' : sourceId}:${sessionId}`,
+    };
+    const part = schedules.create({ base, info: { build: 'b0123456789a', version: '9.9.9', installed: 1 }, log: () => {}, confirmMs: 300, pollMs: 20, requestPollMs: 50,
+      trustOf: () => ({ state: 'trusted', of: '/work/project' }) })(api);
+    const dir = path.join(base, 'schedules', 'requests');
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    writeJson(path.join(base, 'schedules', 'enabled.json'), { format: 1, writer: {}, enabled: true, runInBackground: true });
+    for (const fn of [...listeners]) fn({ id: CLAUDE, engine: 'claude', ev: { type: 'toolCall', id: 'm1', name: 'Bash', input: { command: bash(JSON.stringify(params)) } } });
+    const id = '00000099-0000-4000-8000-000000000000';
+    writeJson(path.join(dir, `${id}.json`), { format: 1, id, op: 'create', caller: `claude:${CLAUDE}`, via: 'command', call: params, at: Date.now(), zone: 'UTC' });
+    part.requests.pump();
+    const file = path.join(dir, `${id}.result.json`);
+    const got = (await until(() => fs.existsSync(file), 5000)) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
+    const task = got && got.id ? part.scheduler.list({}).tasks.find((x) => x.task.id === got.id).task : null;
+    eq([got && got.outcome, task && task.permission], ['submitted', { recorded: 'acceptEdits' }],
+      'a model\'s task records the permission mode the host\'s record of its conversation gives, when no permissionOf is given');
+    part.dispose();
+  }
 };
