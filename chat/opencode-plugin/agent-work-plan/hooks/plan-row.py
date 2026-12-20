@@ -57,6 +57,10 @@ from plan_path import (ARCHIVE_AFTER, ARCHIVED_TITLE_CHARS, AWAITS_ON, AWAITS_TI
                        STATUS_PARTS, WAITING_ON, WAITING_ON_WORD, archived, awaits_of, children, closed_file,
                        conversation_key, conversation_title, detail_over, epoch, newer_format, now_stamp, own_key,
                        plan_lock, questions_in, settings, width, write_atomic)
+import plan_path
+
+# The word that stands for an empty --waiting-on, for an agent that has one (Antigravity: plan_agent.py).
+WAITING_ON_NONE = getattr(plan_path, "WAITING_ON_NONE", None)
 
 
 class Refused(Exception):
@@ -136,6 +140,8 @@ def hold(node, changed, who, question, now):
         node.pop("asked", None)
     if who is not None:
         who = who.strip()
+        if WAITING_ON_NONE and who == WAITING_ON_NONE:
+            who = ""
         if who and who not in WAITING_ON:
             raise Refused("--waiting-on is one of %s, not %r." % (", ".join(WAITING_ON), who))
         if who:
@@ -549,8 +555,8 @@ def main(argv=None):
     change.add_argument("state", nargs="?", choices=STATES, help="leave it out to keep the state the row is in")
     change.add_argument("--note", help="replace the row's note; an empty one removes it")
     change.add_argument("--detail", help="replace the row's description; an empty one removes it")
-    change.add_argument("--waiting-on", metavar="WHO", help="who a waiting row waits on: %s; an empty one removes it"
-                        % ", ".join(WAITING_ON))
+    change.add_argument("--waiting-on", metavar="WHO", help="who a waiting row waits on: %s; an empty one%s removes it"
+                        % (", ".join(WAITING_ON), " or %s" % WAITING_ON_NONE if WAITING_ON_NONE else ""))
     change.add_argument("--question", help="with --waiting-on user: the one question the user has to answer")
     awaits_args(change)
     add = actions.add_parser("add", help="add a row, at the end of the plan or under another row")
