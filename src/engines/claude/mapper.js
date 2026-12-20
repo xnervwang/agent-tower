@@ -75,9 +75,10 @@
  *
  * Each thinking block is a reasoning event, one of a signature and no words (as Amazon Bedrock gives them) too, whose
  * event has no words. One the model wrote as narration, its words to the user between its steps, which the block's
- * signature says (thoughtMarkOf()), is marked `narration`. How long the model thought, where the program says (thoughtOf()), is its `durationMs`: on the
+ * signature says (thoughtMarkOf()), is marked `narration`. One with words in a message that holds words of the
+ * model's too is marked `besideWords` (besideWordsOf()), as a call there is. How long the model thought, where the program says (thoughtOf()), is its `durationMs`: on the
  * event of a block that came whole, and for a block whose words streamed, on a reasoning event without words after
- * them. A redacted thinking block is none, as Claude Code's panel shows none. The reply the program makes up for a
+ * them, which carries the block's marks too. A redacted thinking block is none, as Claude Code's panel shows none. The reply the program makes up for a
  * model call that failed (failedCall(), an API error message) is held back: a turn that ends in an error has its words
  * as the turn's error, so that they show once, and a turn the model goes on in, or that ends otherwise, has it as a
  * reply where it came.
@@ -998,10 +999,11 @@ function thoughtMarkOf(b) {
 }
 
 /*
- * { besideWords: true } for a tool call in a message whose `content` also holds words of the model's (a text that is
- * not empty nor the program's "(no content)"), else {}. Claude Code's panel draws each message the program sends as one
- * row, and its Focus view keeps a row that holds words whole, with each call in it. The program sends each block of a
- * model call as a message of its own, so a call stays in view only where a message holds more than one block.
+ * { besideWords: true } for a tool call, or a thought with words, in a message whose `content` also holds words of the
+ * model's (a text that is not empty nor the program's "(no content)"), else {}. Claude Code's panel draws each message
+ * the program sends as one row, and its Focus view keeps a row that holds words whole, with each call and each thought
+ * in it. The program sends each block of a model call as a message of its own, so a call or a thought stays in view
+ * only where a message holds more than one block.
  */
 const NO_CONTENT = '(no content)';
 function besideWordsOf(content) {
@@ -1702,13 +1704,15 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         if (!msg.parent_tool_use_id && failedCall(msg)) { letGo(out); failure = { ev, text: String(b.text) }; } else out.push(ev);
       } else if (b.type === 'thinking') {
         /* A block of a signature and no words (Amazon Bedrock's) is a reasoning event without words; one whose words
-           streamed has had them, and gets here how long the model thought when the program says, and whether it is a
-           narration (thoughtMarkOf), which the block's signature says once the block is whole. */
+           streamed has had them, and gets here how long the model thought when the program says, whether it is a
+           narration (thoughtMarkOf), which the block's signature says once the block is whole, and whether it came
+           in one message with the model's words (besideWordsOf), which only the whole message says. */
         const words = typeof b.thinking === 'string' ? b.thinking : '';
         const took = thoughtOf(msg.thinking_duration_ms, m.content);
         const mark = thoughtMarkOf(b);
+        const near = words ? beside : {};
         const delta = words && !streamed.has(key) ? words : '';
-        if (delta || !words || took.durationMs || mark.narration) { beginFor(msg, out, at); out.push(wrap(msg, { type: 'reasoning', delta, at, ...took, ...mark, ...reply })); }
+        if (delta || !words || took.durationMs || mark.narration || near.besideWords) { beginFor(msg, out, at); out.push(wrap(msg, { type: 'reasoning', delta, at, ...took, ...mark, ...reply, ...near })); }
       } else if (b.type === 'tool_use') {
         beginFor(msg, out, at);
         lastText.delete(msg.parent_tool_use_id || '');
