@@ -53,7 +53,7 @@ const DIR = 'engines-config';
 const CLAUDE_SETTINGS = Object.freeze(['detachedEndNotices', 'initialPermissionMode', 'allowDangerouslySkipPermissions', 'thinkingLevel', 'windowName',
   'promptSuggestions', 'extensionPath', 'processWrapper', 'processWrapperSetting', 'disableLoginPrompt']);
 const CODEX_SETTINGS = Object.freeze(['contextWindow', 'skillsListBudget', 'disabledSkills', 'wakeUps', 'wakeUpsOff', 'detachedEndNotices', 'followUpQueueMode',
-  'reviewDelivery', 'tellTimeZone', 'timeZone', 'extensionPath']);
+  'reviewDelivery', 'tellTimeZone', 'timeZone', 'extensionPath', 'resources']);
 const SETTINGS = Object.freeze({ claude: ['claudeSettings', CLAUDE_SETTINGS], codex: ['codexSettings', CODEX_SETTINGS] });
 /* The variables of a channel's env that are kept with their values: which provider (Amazon Bedrock, Google Vertex,
    Microsoft Foundry), which AWS profile, configuration file and region, which Vertex project and region, which
