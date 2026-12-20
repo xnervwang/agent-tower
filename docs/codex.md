@@ -126,7 +126,11 @@ Use **Chat actions** to rename or archive the conversation, or its **Copy** subm
 
 On a sub-agent's page, click the back arrow, the sub-agent's dot or its name in the header to open the conversation that started it.
 
-Under each reply are **Copy** and **Bookmark**. They stay visible under the last reply. Under an earlier reply, they appear only while your pointer is over that reply. To continue from that point in a new tab, open **More** and choose **Branch in new chat**. The new conversation includes everything up to that reply.
+The line above a reply shows its time and how long after your message it came; on the last reply in a turn, it also shows the turn's context share, cost and model. A 3px gap separates the line from the text, and the text stays in place as the figures arrive.
+
+In **Focus view**, only the last reply in each turn shows this line. While the turn is arriving, the line appears above the latest reply in the log. Earlier replies in the turn, thinking rows and steps you open have no time line.
+
+**Copy** and **Bookmark** stay visible below the last reply. Under an earlier reply, they appear only while your pointer is over that reply. To continue from that point in a new tab, open **More** and choose **Branch in new chat**. The new conversation includes everything up to that reply.
 
 When your pointer is over one of your messages, a row of buttons appears under it: **Copy message**, **Edit message** on your latest message, and **Fork from here** and **Rewind to here** when no turn is running. In a narrow page, such as a narrow sidebar, **Fork from here** and **Rewind to here** show only their icons. Hover over an icon to see its name. While you edit a message, only **Cancel** and **Send** are shown. The row comes back when you send or cancel the edit.
 

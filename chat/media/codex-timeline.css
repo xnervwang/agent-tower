@@ -272,25 +272,28 @@ body.cx-tl #log .cx-num .cx-place {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* In Focus view a turn keeps one time line, its reply's, the last of the turn with its buttons (or the log's last
+   reply while it comes in), over its words: the steps a run's line opens, their thoughts and the replies before it
+   have none, as Codex's panel writes no time, context or model on a step. */
+body.focus-view[data-agent="Codex"] #log :is(.tool.tl, .msg.reply.tl:not(.last-reply):not(:has(> .reply-acts))) > .meta,
+body.focus-view[data-agent="Codex"] #log details.reasoning > summary > :is(.time, .elapsed, .call-figures) {
+  display: none;
+}
 /* Rows Codex's page does not draw: a sleep, the call of a form that waits, and the rows of a turn that ended quietly;
    nor an automatic review's row where Codex's page draws none of its own (codex-timeline.js quietReview). */
 body.cx-tl #log .cx-unshown {
   display: none !important;
 }
 
-/* The row under a turn's reply, as the other agents' pages draw it (claude-reply-room.css): its buttons, then its time
-   line with the turn's figures (time, context, model), on one line. A Codex page has no room marks (chat.js markLines
-   gives those to the other pages alone), so the row is kept under each reply that has the buttons (the last of its
-   turn) and under the log's last reply while it still comes in: its words and its time line then stay put when the
-   buttons and the figures come in at the turn's end. The row's height is computed on the reply (1.2em, at least 24px),
-   so that the time line in its smaller type is exactly as high. The time line starts after room for four buttons, Copy,
-   Bookmark, Auto-review stats where the turn's review rejected a command (codex-chrome.js) and the …, so that a button
-   that comes or goes does not move it. Pages no wider than 380px take the other pages' narrower buttons. */
+/* A reply's time line with the turn's figures (time, duration, context, cost, model) is over its words
+   (codex-timeline.js lineFirst), and the row of its buttons under them. A Codex page has no room marks (chat.js
+   markLines gives those to the other pages alone). The buttons' row of a reply that has them (the last of its turn)
+   is as high as the reply's line (1.2em, at least 24px). Pages no wider than 380px take the other pages' narrower
+   buttons. */
 body[data-agent="Codex"] .msg.reply.tl:is(.last-reply, :has(> .reply-acts)):not(.remark) {
   --acts-height: max(24px, 1.2em);
   --act-width: 24px;
   --acts-out: 5px;
-  --meta-start: calc(4 * var(--act-width) - var(--acts-out) + 6px);
 }
 @media (max-width: 380px) {
   body[data-agent="Codex"] .msg.reply.tl:is(.last-reply, :has(> .reply-acts)):not(.remark) {
@@ -298,11 +301,10 @@ body[data-agent="Codex"] .msg.reply.tl:is(.last-reply, :has(> .reply-acts)):not(
     --acts-out: 3px;
   }
 }
-body[data-agent="Codex"] .msg.reply.tl:is(.last-reply, :has(> .reply-acts)):not(.remark) > .meta {
-  height: var(--acts-height);
-  margin: 3px 0 0;
-  padding-left: var(--meta-start);
-  line-height: var(--acts-height);
+/* The time line keeps the 3px it had from the words, now under it, and its height of one line whether or not the
+   buttons have come, so that the words under it stay put. */
+body[data-agent="Codex"] .msg.reply.tl:not(.remark) > .meta {
+  margin: 0 0 3px;
 }
 body[data-agent="Codex"] .msg.reply.tl:not(.remark) > .reply-acts {
   box-sizing: border-box;
@@ -310,7 +312,7 @@ body[data-agent="Codex"] .msg.reply.tl:not(.remark) > .reply-acts {
   width: max-content;
   height: var(--acts-height);
   gap: 0;
-  margin: calc(-1 * var(--acts-height)) 0 0 calc(-1 * var(--acts-out));
+  margin: 3px 0 0 calc(-1 * var(--acts-out));
 }
 body[data-agent="Codex"] .msg.reply.tl:not(.remark) > .reply-acts > .reply-act {
   width: var(--act-width);

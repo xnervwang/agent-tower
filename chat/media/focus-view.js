@@ -364,9 +364,10 @@
    * row, folded or open (a Claude Code page's rows of the subagents that run, media/claude-focus-agents.js); place()
    * puts them there and takes out those no run names any more. `subCalls(key)`, optional, gives a run's subagent calls
    * as they are now, which the run's row counts with its own (lineWords `opts.sub`; a Claude Code page's, media/chat.js
-   * focusSubCalls).
+   * focusSubCalls). `words(calls, opts)`, optional, gives a run's row its words in lineWords' shape in place of
+   * lineWords' own, or null to keep those (a Codex page's, media/codex-timeline.js focusWords).
    */
-  function rows({ doc, entry, isOpen, toggle, post, declined, blocked, exitCode, thinking = () => false, goOn = () => null, refused = () => false, under = null, subCalls = null }) {
+  function rows({ doc, entry, isOpen, toggle, post, declined, blocked, exitCode, thinking = () => false, goOn = () => null, refused = () => false, under = null, subCalls = null, words = null }) {
     const byKey = new Map();
     const make = (tag, cls, text) => {
       const e = doc.createElement(tag);
@@ -443,7 +444,8 @@
     function paint(r) {
       const list = calls(r);
       const sub = typeof subCalls === 'function' ? subCalls(r.run) : null;
-      const w = lineWords(list, { declined, blocked, exitCode, thinking: thinking(r.run) === true, goOn: goOn(), sub });
+      const opts = { declined, blocked, exitCode, thinking: thinking(r.run) === true, goOn: goOn(), sub };
+      const w = (typeof words === 'function' && words(list, opts)) || lineWords(list, opts);
       const open = isOpen(r.run);
       /* `has-subs` while the page puts rows of its own under the row (`under`). */
       const subs = typeof under === 'function' && (under(r.run) || []).length > 0;

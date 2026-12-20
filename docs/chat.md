@@ -371,6 +371,12 @@ To find words in the conversation, press Ctrl+F (Cmd+F on macOS) in the chat tab
 
 In **Focus view**, a single line takes the place of each run of hidden tool calls and uses the same wording as the Claude Code panel. It describes the running call, such as `Running a command…`, and shows `Thinking…` while the model thinks between calls. Afterward, it shows what the calls did, such as `Read 2 files, ran a command`, and how many failed. Every reply stays in view, so a turn that writes between its calls has a line for each run. Click a line to show that run's rows.
 
+On a Codex page, **Focus view** folds the steps between two replies into one line, as in the Codex panel. Thinking rows with text fold into that line along with the tool calls. A thinking row on its own stays visible.
+
+While a call runs, the line says `Reading <file>`, `Searching for <query>`, `Listing files`, `Editing files`, `Searching the web`, or the MCP call's own words. For commands, it says `Running command` or gives the number of commands so far, such as `Running 3 commands`. It says `Working` while Codex thinks between calls and `Waiting for permission…` when a call needs approval.
+
+A single finished step shows its own details, such as `Ran npm test`, `Read src/refunds.js` or `Edited csv.js`. For several steps, the line lists tool calls, edits, reads, file searches, file listings, commands and web searches, in that order. The first part starts with a capital letter and commas separate the parts, as in `Edited 2 files, read 2 files, ran 3 commands, searched the web`. Reading the same file twice counts as one read file; editing it twice counts as one edited file. If none of the steps has a matching description, the line says `Worked`. No call or failure count follows the summary.
+
 While a command is running, select **Run in background** under the line to move the command to the background. The button appears for commands that support this. If the move fails, you'll see the reason above the button.
 
 On a Claude Code or OpenCode page, a thinking row shows `Thinking…`, then how long the model thought, such as `Thought for 12s`. Click the row to read the reasoning. Press Ctrl+O (also on macOS), in the message box too, to open all thinking rows, or to close them if they're all open. New thinking rows follow your last Ctrl+O choice. If you change a row yourself, it keeps that state until you press Ctrl+O again. If you open the last thinking row while the model is still working, the thinking rows after it open too.

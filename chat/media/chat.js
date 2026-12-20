@@ -11823,6 +11823,8 @@
     /* The turn in progress thinks on the line of its last run. */
     thinking: (key) => { const turn = focusThinkingTurn(); return turn != null && focusLastRun.get(turn) === key; },
     goOn: () => focusGoOn(),
+    /* A Codex page's line says what its calls did as Codex's panel does (codex-timeline.js focusWords). */
+    words: AGENT === 'Codex' && window.CodexTimeline ? window.CodexTimeline.focusWords : null,
     refused: () => bgRefused(),
     under: focusAgents ? (key) => focusAgents.under(key) : null,
     /* On a Claude Code page a run's line counts the calls of the subagents its calls started too, as they are now
@@ -11942,6 +11944,8 @@
     const focusing = view.focus && (subView === 'all' || subView === 'main');
     if (view.focus || focusMarked) {
       const out = focusing ? P.focusHidden(entries.map((e) => e.item)) : null;
+      /* A Codex page folds the turn's work as Codex's panel groups it (codex-timeline.js focusFold). */
+      if (out && AGENT === 'Codex' && window.CodexTimeline) window.CodexTimeline.focusFold(entries.map((e) => e.item), out);
       focusOut = out;
       placeFocusLines(out);
       for (const e of entries) if (e.item) e.el.classList.toggle('focus-out', !!out && out.has(e.item.id) && !focusOpen.has(focusRunOf.get(e.item.id)));
