@@ -97,7 +97,14 @@ async function run(t) {
   const { page, call, check, shot, until, frameWith } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   await call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", "Default Dark Modern", vscode.ConfigurationTarget.Global); return true;');
-  const picture = (engine, opts) => shot(engine === 'claude' ? 'notice-cards-claude-dark' : engine === 'codex' ? 'notice-cards-codex-dark' : 'notice-cards-opencode-dark', opts);
+  /* The picture of each agent's page, by its name. */
+  const picture = (engine, opts) => {
+    switch (engine) {
+      case 'claude': return shot('notice-cards-claude-dark', opts);
+      case 'codex': return shot('notice-cards-codex-dark', opts);
+      default: return shot('notice-cards-opencode-dark', opts);
+    }
+  };
   const leaks = (text) => /not a message from the user|not from the user|\[End of this Agent Tower notice|passed on by|What it wrote:|steward-peek|0000-0000000000f|ses_0StandIn/.test(text);
   try {
     for (const p of agentPages(t)) {
