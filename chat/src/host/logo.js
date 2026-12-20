@@ -87,9 +87,9 @@ const TAB_SQUARE = Object.freeze({ x: 0, y: 0, size: 24, r: 4 });
 const TAB_LETTER = Object.freeze({ colour: '#FFFFFF', width: 4.2, scale: 1.45, cx: 12, cy: 12.5 });
 const TAB_FRAME = Object.freeze({ width: 2.2, light: Object.freeze({ codex: 2.8 }), dark: Object.freeze({}) });
 /* The dot on the square's top right corner: its centre and the middle of its black ring, `r` from the centre and `edge`
-   wide, in the 24-unit box: its colour 4.5px across at 16px in a ring 0.7px wide, reaching 4.4 from its centre, to the
-   box's top and right edges and no further. */
-const TAB_DOT = Object.freeze({ cx: 19.6, cy: 4.4, r: 3.9, edge: 1, edgeColour: '#000000' });
+   wide, in the 24-unit box: its colour about 5.9px across at 16px in a ring 0.8px wide, reaching 5.6 from its centre, to
+   the box's top and right edges and no further (its centre is 24 less r and half the ring's width from each). */
+const TAB_DOT = Object.freeze({ cx: 18.4, cy: 5.6, r: 5, edge: 1.2, edgeColour: '#000000' });
 /* A supervisor's colours, in the 24-unit box. Its letter, white on the filled square and the agent's colour in a frame
    as anyone's, is drawn over the same letter in `gold` `edge` wider on each side, 0.8px at 16px, so that a gold outline
    shows round it. Its frame (`ring`) is a line 1.8 wide, 1.2px at 16px, along the box's edge, its corners round the

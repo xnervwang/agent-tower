@@ -24,7 +24,7 @@ const path = require('path');
 const { colour } = require('../ui/palette');
 const logo = require('../../src/host/logo');
 
-const { tabIcons, tabDrawings, tabIconSets, towerBlocks, blocksOf, TAB_STATES, ICON_STATES, STEWARD_STATES, stewardOf, LETTERS, TAB_LETTER } = logo;
+const { tabIcons, tabDrawings, tabIconSets, towerBlocks, blocksOf, TAB_STATES, ICON_STATES, STEWARD_STATES, stewardOf, LETTERS, TAB_LETTER, TAB_DOT } = logo;
 /* Every icon an agent has: each state's, then a supervisor's of each state. */
 const ALL_STATES = [...ICON_STATES, ...STEWARD_STATES];
 const ROOT = path.join(__dirname, '..', '..');
@@ -57,7 +57,7 @@ const LARGE = 'translate(12 12.5) scale(1.45) translate(-12 -12.5)';
 const letterPath = (letter, colour, width) => `<path d="${LETTERS[letter]}" fill="none" stroke="${colour}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const squareOf = (fill, solid, frame) => (solid ? `<rect x="0" y="0" width="24" height="24" rx="4" fill="${fill}"/>`
   : `<rect x="${frame / 2}" y="${frame / 2}" width="${24 - frame}" height="${24 - frame}" rx="${4 - frame / 2}" fill="none" stroke="${fill}" stroke-width="${frame}"/>`);
-const DOT = (dot) => `<circle cx="19.6" cy="4.4" r="3.9" fill="${dot}" stroke="#000000" stroke-width="1"/>`;
+const DOT = (dot) => `<circle cx="18.4" cy="5.6" r="5" fill="${dot}" stroke="#000000" stroke-width="1.2"/>`;
 function expected(letter, fill, solid, frame = 2.2, dot = '') {
   const figure = `${squareOf(fill, solid, frame)}<g transform="${LARGE}">${letterPath(letter, solid ? '#FFFFFF' : fill, 2.897)}</g>`;
   const open = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">';
@@ -148,7 +148,7 @@ test('every icon is exactly its agent\'s letter, filled once started and in a fr
     }
   }
   /* Each letter, drawn large with its strokes 2.1 either side of their middle, stays inside the widest frame's inner
-     edge, 2.8 from the box's; the dot and its ring, reaching 4.4 from (19.6, 4.4), reach the box's top and right edges
+     edge, 2.8 from the box's; the dot and its ring, reaching 5.6 from (18.4, 5.6), reach the box's top and right edges
      and no further, and the square's top and right edges, straight from 4 to 20, go on past it. */
   assert.deepStrictEqual([TAB_LETTER.scale, TAB_LETTER.cx, TAB_LETTER.cy, TAB_LETTER.width], [1.45, 12, 12.5, 4.2], 'the letter 1.45 times its size round (12, 12.5), 4.2 wide');
   for (const [l, d] of Object.entries(LETTERS)) {
@@ -157,8 +157,10 @@ test('every icon is exactly its agent\'s letter, filled once started and in a fr
     const ys = pts.map(([, y]) => y);
     assert.ok(Math.max(...ys) - Math.min(...ys) + 4.2 > 17, `${l}: drawn about 18 units tall`);
   }
-  assert.ok(19.6 + 4.4 <= 24 && 4.4 - 4.4 >= 0, 'the dot and its ring inside the icon');
-  assert.ok(19.6 - 4.4 > 4 && 4.4 + 4.4 < 20, 'and the square\'s top and right edges go on past the dot');
+  assert.deepStrictEqual([TAB_DOT.cx, TAB_DOT.cy, TAB_DOT.r, TAB_DOT.edge], [18.4, 5.6, 5, 1.2], 'the dot 5 round with a ring 1.2 wide, at (18.4, 5.6)');
+  const reach = TAB_DOT.r + TAB_DOT.edge / 2;
+  assert.ok(Math.abs(TAB_DOT.cx + reach - 24) < 1e-9 && Math.abs(TAB_DOT.cy - reach) < 1e-9, 'the dot and its ring reach the icon\'s top and right edges, and no further');
+  assert.ok(TAB_DOT.cx - reach > 4 && TAB_DOT.cy + reach < 20, 'and the square\'s top and right edges go on past the dot');
   assert.deepStrictEqual(Object.keys(LETTERS), ['C', 'X', 'O'], 'a letter for each agent');
   assert.deepStrictEqual(TAB_STATES, ['stopped', 'working', 'waiting', 'background'], 'a tab\'s four states, none of them a single agent\'s');
   assert.deepStrictEqual(ICON_STATES, [...TAB_STATES, 'closed', 'closedWorking', 'closedWaiting'], 'and three of a conversation not started');
