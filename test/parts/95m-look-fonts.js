@@ -21,8 +21,8 @@ module.exports = ({ eq, root }) => {
   eq(asked.length, 0, 'and fc-list is not run there');
   const found = lookFonts(env, { platform: 'linux', spawnSync: fc({ status: 0, stdout: 'Noto Color Emoji\n' }) });
   eq([found.ok, /Noto Color Emoji/.test(found.note), asked[0]], [true, true, ['fc-list', [`:charset=${MARKS_CHARSET}`, 'family'], '/w/fonts.conf']],
-    'on Linux fc-list is asked, with the given environment, for a font with 📩 ⏳; finding one lets the run continue');
-  eq(MARKS_CHARSET.split(' ').map((h) => String.fromCodePoint(parseInt(h, 16))), ['\u{1F4E9}', '\u23F3'], 'the two marks drawn as text are the envelope and the hourglass; no title has a crown');
+    'on Linux fc-list is asked, with the given environment, for a font with 🔔 ⏳; finding one lets the run continue');
+  eq(MARKS_CHARSET.split(' ').map((h) => String.fromCodePoint(parseInt(h, 16))), ['\u{1F514}', '\u23F3'], 'the two marks drawn as text are the bell and the hourglass; no title has a crown');
   const none = lookFonts(env, { platform: 'linux', spawnSync: fc({ status: 0, stdout: '\n' }) });
   eq([none.ok, /fonts-noto-color-emoji/.test(none.note), /box/.test(none.note)], [false, true, true],
     'with no such font the run stops, saying the pictures would show boxes and which package to install');

@@ -4,15 +4,15 @@
 
 'use strict';
 /*
- * The envelope of a reply not read yet, on a chat tab's title and on its session list row, for test/vscode/chat/run.js
+ * The bell of a reply not read yet, on a chat tab's title and on its session list row, for test/vscode/chat/run.js
  * on the fake backend: the two say the same thing at the same time. Every tenth of a second for four seconds the step
- * reads both, and prints when each showed the envelope.
- *   E1  A reply that lands in the conversation in front, while the user looks at it, is read: no envelope on its tab,
+ * reads both, and prints when each showed the bell.
+ *   E1  A reply that lands in the conversation in front, while the user looks at it, is read: no bell on its tab,
  *       and none on its row, not even for a moment.
  *   E2  One that lands in a conversation that came to the front less than a moment before, the user moving on to
- *       another right after, is read too: the row of the conversation left has no envelope, as its tab has none.
- *   E3  One that landed in a conversation behind another has the envelope on both; brought to the front, the
- *       conversation is read as its tab comes forward, as on the Claude Code panel, and the envelope goes from its tab
+ *       another right after, is read too: the row of the conversation left has no bell, as its tab has none.
+ *   E3  One that landed in a conversation behind another has the bell on both; brought to the front, the
+ *       conversation is read as its tab comes forward, as on the Claude Code panel, and the bell goes from its tab
  *       and, as soon as the session list has read the chat's rows again, from its row.
  * The conversations it makes are closed at the end.
  */
@@ -50,7 +50,7 @@ async function run(t) {
   };
   const front = (id) => call(`return vscode.commands.executeCommand("agentTower.openConversation", { sourceId: ${JSON.stringify(OC)}, sessionId: arg, title: "" });`, id).catch(() => {});
   const inFront = async (id) => ((await chatTabs(call)) || []).some((y) => y.id === id && y.active);
-  /* Whether conversation `id`'s tab title and its session list row show the envelope. */
+  /* Whether conversation `id`'s tab title and its session list row show the bell. */
   const marks = async (id) => {
     const tab = ((await chatTabs(call)) || []).find((y) => y.id === id);
     const row = await list.sl.evaluate((x) => {
@@ -70,7 +70,7 @@ async function run(t) {
     return out;
   };
   const when = (line, i) => line.filter((x) => x[i] === true).map((x) => x[0]);
-  const say = (name, line) => console.log(`  note  ${name}: tab envelope at ${JSON.stringify(when(line, 1))} ms, row envelope at ${JSON.stringify(when(line, 2))} ms, of ${line.length} readings`);
+  const say = (name, line) => console.log(`  note  ${name}: tab bell at ${JSON.stringify(when(line, 1))} ms, row bell at ${JSON.stringify(when(line, 2))} ms, of ${line.length} readings`);
   try {
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     const behind = await start('Seen behind', 'mike');
@@ -87,10 +87,10 @@ async function run(t) {
     const line1 = await follow(ahead, Date.now());
     say('E1, a reply in the conversation in front', line1);
     check(!!landed1 && line1.every((x) => x[1] === false && x[2] === false),
-      'a reply that lands in the conversation in front shows no envelope on its tab, and none on its session list row at any reading for four seconds', line1);
+      'a reply that lands in the conversation in front shows no bell on its tab, and none on its session list row at any reading for four seconds', line1);
     await page.mouse.move(2, 450);
     await shot('se1-front-reply-read', { part: SIDEBAR, features: ['unread envelope'],
-      expect: 'The session list in the side bar, with the row "Seen ahead" (the conversation in front, its stripe solid) and the row "Seen behind" below or above it: neither row has an envelope icon. Rows an earlier step left may be there too. No error.' });
+      expect: 'The session list in the side bar, with the row "Seen ahead" (the conversation in front, its stripe solid) and the row "Seen behind" below or above it: neither row has a bell icon. Rows an earlier step left may be there too. No error.' });
 
     // E2. Brought to the front, a reply at once, and then another conversation brought to the front.
     await front(behind);
@@ -107,12 +107,12 @@ async function run(t) {
     const line2 = await follow(ahead, Date.now());
     say('E2, a reply and then another conversation in front', line2);
     const last2 = line2[line2.length - 1] || [];
-    check(last2[1] === false && last2[2] === false, 'one that lands in a conversation just brought to the front, another coming to the front right after, has no envelope on its tab, and none on its row once the list has read it', line2);
+    check(last2[1] === false && last2[2] === false, 'one that lands in a conversation just brought to the front, another coming to the front right after, has no bell on its tab, and none on its row once the list has read it', line2);
 
     // E3. A reply in the conversation behind, then that one brought to the front.
     await ext('await api.test.send(arg.id, arg.text); return true;', { id: ahead, text: ASK('quebec') });
     const both = await until(async () => { const m = await marks(ahead); return m.tab && m.row ? m : null; }, 30000);
-    check(!!both, 'a reply that lands in the conversation behind has the envelope on its tab and on its row', both || await marks(ahead));
+    check(!!both, 'a reply that lands in the conversation behind has the bell on its tab and on its row', both || await marks(ahead));
     await front(ahead);
     await until(() => inFront(ahead), 10000, 50);
     const shown = Date.now();
@@ -121,10 +121,10 @@ async function run(t) {
     const tabGone = line3.find((x) => x[1] === false), rowGone = line3.find((x) => x[2] === false);
     const at2s = line3.find((x) => x[0] >= 2000) || [];
     check(!!tabGone && !!rowGone && rowGone[0] - tabGone[0] < 1000 && at2s[1] === false && at2s[2] === false,
-      'brought to the front, its tab loses the envelope at once and its row within a second of it, well before the 1.5 seconds in front after which the list counts any conversation seen', { tabGone, rowGone, at2s, line: line3 });
+      'brought to the front, its tab loses the bell at once and its row within a second of it, well before the 1.5 seconds in front after which the list counts any conversation seen', { tabGone, rowGone, at2s, line: line3 });
     await page.mouse.move(2, 450);
     await shot('se2-front-read-together', { features: ['unread envelope'],
-      expect: 'The chat tab "Seen ahead" in front, its title with no envelope after it; the tab "Seen behind" beside it, with no envelope either. In the side bar\'s session list neither row "Seen ahead" nor "Seen behind" has an envelope icon. Rows and tabs an earlier step left may be there too. No error.' });
+      expect: 'The chat tab "Seen ahead" in front, its title with no bell after it; the tab "Seen behind" beside it, with no bell either. In the side bar\'s session list neither row "Seen ahead" nor "Seen behind" has a bell icon. Rows and tabs an earlier step left may be there too. No error.' });
   } finally {
     await list.away().catch(() => {});
     await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && arg.includes(x.input.uri.path.split("/")[1]))); return true;', made).catch(() => false);

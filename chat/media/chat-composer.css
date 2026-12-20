@@ -2146,7 +2146,7 @@ button.ctx-compact {
 button.map-card {
   font: inherit;
 }
-/* The envelope after a Codex sub-agent's name while it has a reply nobody has read. */
+/* The bell after a Codex sub-agent's name while it has a reply nobody has read. */
 .map-env {
   flex-shrink: 0;
   line-height: 1;
