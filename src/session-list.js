@@ -1576,7 +1576,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       const groups = go.map((r, i) => ({ heading: heading.get(r.key) || '', items: (planned[i] || { items: [] }).items.map((it) => ({ it, description: itemWords(it, sizes) })) }));
       if (blocked.length) groups.push({ heading: blocked.map(([r, why]) => `Left alone: ${quoted(r)}: ${why}`).join('; '), items: [] });
       chosen = await pickResources({ title: one ? `Delete ${quoted(go[0])}?` : `Delete ${go.length} conversations?`,
-        placeholder: `Checked items are removed with ${one ? 'it' : 'them'}. You can’t undo deleting ${one ? 'the conversation' : 'the conversations'}.`, groups });
+        placeholder: `You can’t undo this. Checked items go with ${one ? 'it' : 'them'}.`, groups });
       if (!chosen) return 'cancelled';
     } else {
       if (whatLines.length) lines2.push('', ...whatLines);
@@ -1691,7 +1691,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   function pickResources({ title, placeholder, groups }) {
     const qp = vscode.window.createQuickPick();
     const SEPARATOR = vscode.QuickPickItemKind ? vscode.QuickPickItemKind.Separator : -1;
-    qp.canPickMany = true;
+    /* canSelectMany is the QuickPick's own name for it (canPickMany is showQuickPick's): a QuickPick that picks one
+       accepts the selection it is shown with, which would delete the conversation before the user saw the list. */
+    qp.canSelectMany = true;
     qp.ignoreFocusOut = true;
     qp.title = title;
     qp.placeholder = placeholder;

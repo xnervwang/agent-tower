@@ -19,7 +19,9 @@
  *
  * A file holds lines: the command a hook runs (python3, or the full path of another Python), then the words that start
  * Python in a command the model runs (row in launcher.json), one per line. An empty file says the machine has no
- * Python. A file no machine has rewritten in RECORD_TTL_MS is removed when another machine stages the copy.
+ * Python. A file no machine has rewritten in RECORD_TTL_MS is removed when another machine stages the copy. A machine
+ * that finds its own file as it would write it marks it as rewritten only once it is MARK_EVERY_MS old: the windows
+ * stage the copy every few minutes, and the copy, on a home folder other machines may share, is not written at each.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -29,6 +31,8 @@ const { pidDomain } = require('../../../src/engines/claude/machine');
 const DIR = 'pythons';
 const DOMAIN_ENV = 'AGENT_WORK_PLAN_PID_DOMAIN';
 const RECORD_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+/* How old a machine's own file, as it would write it, is before it is marked as rewritten: well within RECORD_TTL_MS. */
+const MARK_EVERY_MS = 60 * 60 * 1000;
 const LINUX = /^(linux|linux-host):(.*):pid:\[(\d+)\]$/;
 /* A file of the folder that is a machine's, not a temporary one being written. */
 const NAME = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
@@ -71,10 +75,11 @@ function othersHavePython(dir, own) {
 
 /**
  * Writes this machine's file `name` in hooks folder `dir` for `python`, when it differs, and marks it as rewritten
- * now when it does not. Removes the files of other machines no machine rewrote in `ttl`. Returns whether this machine's
- * file changed. The file is written beside its place and renamed into it, so a hook never reads half of one.
+ * now when it does not and was last rewritten `markEvery` ago or more. Removes the files of other machines no machine
+ * rewrote in `ttl`. Returns whether this machine's file changed. The file is written beside its place and renamed into
+ * it, so a hook never reads half of one.
  */
-function writeRecord(dir, name, python, { now = Date.now(), ttl = RECORD_TTL_MS } = {}) {
+function writeRecord(dir, name, python, { now = Date.now(), ttl = RECORD_TTL_MS, markEvery = MARK_EVERY_MS } = {}) {
   const folder = path.join(dir, DIR);
   const file = path.join(folder, name);
   const want = recordOf(python);
@@ -92,8 +97,12 @@ function writeRecord(dir, name, python, { now = Date.now(), ttl = RECORD_TTL_MS 
     }
     changed = true;
   } else {
-    const t = new Date(now);
-    try { fs.utimesSync(file, t, t); } catch (_) { /* marked next time */ }
+    let at = -Infinity;
+    try { at = fs.statSync(file).mtimeMs; } catch (_) { at = -Infinity; }
+    if (!(now - at < markEvery)) {
+      const t = new Date(now);
+      try { fs.utimesSync(file, t, t); } catch (_) { /* marked next time */ }
+    }
   }
   for (const n of names(dir)) {
     if (n === name) continue;
@@ -116,4 +125,4 @@ function carry(from, to) {
   }
 }
 
-module.exports = { DIR, DOMAIN_ENV, RECORD_TTL_MS, nameOf, ownDomain, machineName, recordOf, readRecord, names, othersHavePython, writeRecord, carry };
+module.exports = { DIR, DOMAIN_ENV, RECORD_TTL_MS, MARK_EVERY_MS, nameOf, ownDomain, machineName, recordOf, readRecord, names, othersHavePython, writeRecord, carry };

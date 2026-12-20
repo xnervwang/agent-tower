@@ -93,7 +93,8 @@ module.exports = async ({ eq, bad, note, tmp, root }) => {
         commands.length > 5 && commands.every((x) => x.startsWith(RUN_HOOK))], [[], true, true],
       'no machine\'s Python is written into Codex\'s copy, whose every file Codex hashes for the trust in its hooks: every hook starts run-python.sh');
 
-      /* A machine's file no machine rewrote for a month goes; one in use is marked as rewritten on each pass. */
+      /* A machine's file no machine rewrote for a month goes; one in use is marked as rewritten on a pass once it is an
+         hour old. */
       const old = new Date(Date.now() - pythons.RECORD_TTL_MS - 60000);
       const bFile = path.join(names.planDir(home.codexHome), pythons.DIR, pythons.nameOf(B));
       const aFile = path.join(names.planDir(home.codexHome), pythons.DIR, pythons.nameOf(A));

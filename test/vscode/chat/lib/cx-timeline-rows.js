@@ -2239,7 +2239,11 @@ function readFocusFold(mid) {
       const meta = r.querySelector(':scope > .meta');
       const md = r.querySelector(':scope > .md');
       const btns = [...r.querySelectorAll(':scope > .reply-acts > :is(.reply-copy, .reply-mark)')].filter(shown);
-      return { words: text(md).slice(0, 40), metaFirst: !!meta && meta.nextElementSibling === md, meta: meta && shown(meta) ? box(meta) : null, md: md ? box(md) : null,
+      /* The time line comes before the words, with only the heading a screen reader reads between them
+         (codex-messages.js roleHeading; chat.js markLines keeps the line before that heading). */
+      const next = meta && meta.nextElementSibling;
+      const heading = next && next !== md && next.hasAttribute('data-conversation-role') ? next : null;
+      return { words: text(md).slice(0, 40), metaFirst: !!meta && (next === md || (!!heading && heading.nextElementSibling === md)), meta: meta && shown(meta) ? box(meta) : null, md: md ? box(md) : null,
         buttons: btns.map(box) };
     }) };
 }

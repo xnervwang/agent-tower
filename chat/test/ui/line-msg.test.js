@@ -38,6 +38,25 @@ test('a wake-up, another conversation\'s message and a subagent\'s fold to a lin
   assert.equal(LM.lineOf({ kind: 'user', text: 'In the group.', sender: { sourceId: 'claude-code', sessionId: 's2', title: 'Docs pass' } }), null, 'a group chat message that Agent Tower relayed keeps its box');
 });
 
+test('a hand-off keeps its box, the one Agent Tower brings and one another conversation passed on alike', () => {
+  const relay = require('../../../src/supervisors/relay.js');
+  const handoff = relay.handoffText('codex:00000000-0000-4000-8000-0000000000d2', 'Release checks', 'The docs need the new flag before the release.');
+  const T = 1700000000000;
+  const s = VM.reduceAll([
+    { type: 'ui.agent', engine: 'claude' },
+    { type: 'userMessage', text: handoff, at: T },
+    { type: 'userMessage', text: handoff, at: T + 1000, synthetic: true, origin: 'peer', from: 'Docs pass' },
+  ], VM.initialState(), T + 2000);
+  const handed = s.items.filter((it) => it.kind === 'user');
+  assert.equal(handed.length, 2);
+  for (const it of handed) {
+    assert.deepEqual([it.sender && it.sender.title, it.sender && it.sender.handoff, it.text], ['Release checks', true, 'The docs need the new flag before the release.']);
+    assert.equal(LM.lineOf(it), null, `the hand-off${it.origin ? ' another conversation passed on' : ''} is a message of the conversation that handed it on, not a line`);
+  }
+  assert.equal(handed[1].origin, 'peer', 'the one passed on still says it came from another conversation');
+  assert.ok(LM.lineOf({ ...handed[1], sender: { ...handed[1].sender, handoff: false } }), 'a message from another conversation that is no hand-off still folds');
+});
+
 function row() {
   const doc = fakeDocument();
   doc.createElement = (tag) => fakeEl(tag);

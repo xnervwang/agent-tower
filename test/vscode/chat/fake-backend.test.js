@@ -93,6 +93,24 @@ test('replies with what a message carried and shows the attachments on it, as th
   assert.deepEqual(docs.lines, ['r.pdf is a PDF of 8 bytes.', 'NOTES reads: Plain notes.'], 'a PDF by its size, a text file by its words, read by its byte order mark');
 });
 
+test('a picture sent behind a running turn is held with its data, as the real backend holds one, and goes with the message its turn takes up', async () => {
+  const oc = createOpenCode();
+  const c = await oc.createSession(folder());
+  const data = png(30, 80, 230).toString('base64');
+  await c.send('Wait 1 seconds, then reply with only the word first.');
+  await c.send('what colours are in this picture', { images: [{ mediaType: 'image/png', data, name: 'image.png' }] });
+  const picture = { kind: 'image', name: 'image.png', mediaType: 'image/png', data };
+  const held = c.events.find((e) => e.type === 'userMessage' && e.held === true);
+  assert.ok(held, 'the message is held behind the turn');
+  assert.deepEqual(held.attachments, [picture], 'the held message names its picture with the picture\'s data');
+  assert.deepEqual(c.queued(), [{ messageId: held.messageId, text: 'what colours are in this picture', attachments: [picture] }]);
+  const taken = await until(() => c.events.find((e) => e.type === 'userMessage' && !e.held && e.messageId === held.messageId));
+  assert.ok(taken, 'its turn gives the message again under the id it was held by');
+  assert.deepEqual(taken.attachments, [picture], 'with the picture and its data');
+  c.dispose();
+  await oc.dispose();
+});
+
 test('a turn writes files once allowed; rewinding stages the earlier contents, Cancel puts back what the turn wrote, and Rewind drops the turn', async () => {
   const oc = createOpenCode();
   const d = folder();

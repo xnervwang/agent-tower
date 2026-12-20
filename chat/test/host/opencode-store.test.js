@@ -18,9 +18,11 @@ const { createOpenCodeStore, COMMANDS } = require('../../src/host/opencode-store
    or null), whose input boxes and modals take the next of `inputs` and `modals`. As in VS Code, a quick pick's hide()
    only asks for it to be hidden: its onDidHide comes a moment later, once the window has hidden it. `shown.order` is
    the order of the hides and the calls that open a file. The first `refocus` editors shown lose the focus right after
-   they get it, as when the window puts it back on the page that had it before the pick. */
+   they get it, as when the window puts it back on the page that had it before the pick. `focusTo(editor)` makes
+   `editor` (undefined for the page) the active one later, firing onDidChangeActiveTextEditor. */
 function fakeVscode({ picks = [], inputs = [], modals = [], quick = [], refocus = 0 } = {}) {
   const shown = { picks: [], inputs: [], modals: [], opened: [], shows: [], written: [], order: [] };
+  const active = [];
   const Uri = {
     file: (p) => ({ scheme: 'file', fsPath: p, path: p, with(o) { return { ...this, ...o }; } }),
   };
@@ -37,6 +39,7 @@ function fakeVscode({ picks = [], inputs = [], modals = [], quick = [], refocus 
     },
     window: {
       activeTextEditor: undefined,
+      onDidChangeActiveTextEditor(f) { active.push(f); return { dispose: () => { const i = active.indexOf(f); if (i >= 0) active.splice(i, 1); } }; },
       createQuickPick() {
         const h = { accept: [], button: [], hide: [] };
         let hidden = false;
@@ -76,7 +79,8 @@ function fakeVscode({ picks = [], inputs = [], modals = [], quick = [], refocus 
       },
     },
   };
-  return { vscode, shown };
+  const focusTo = (editor) => { vscode.window.activeTextEditor = editor; for (const f of active.slice()) f(editor); };
+  return { vscode, shown, focusTo, listening: () => active.length };
 }
 
 function backendOf(answers) {
@@ -200,6 +204,36 @@ test('/instructions opens the file picked only once the pick is hidden, and the 
   assert.deepEqual(shown.opened.map((u) => u.fsPath), [claude], 'shown once');
   assert.ok(shown.shows.every((o) => o.preserveFocus !== true), 'the editor takes the focus');
   assert.equal(vscode.window.activeTextEditor && vscode.window.activeTextEditor.document.uri.fsPath, claude);
+});
+
+test('/instructions shows the file again once when the page takes the focus back a moment after the editor has it, and leaves a move to another file', async (t) => {
+  const { dir, claude, backend } = oneInstructionsFile(t);
+  const { vscode, shown, focusTo, listening } = fakeVscode({ picks: [named('CLAUDE.md')] });
+  await createOpenCodeStore({ vscode, backend, cwd: () => dir, refocusMs: 1000 }).run('instructions');
+  assert.equal(shown.opened.length, 1);
+  focusTo(undefined);
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(shown.opened.map((u) => u.fsPath), [claude, claude], 'shown a second time, once the page took the focus');
+  assert.equal(shown.shows[1].viewColumn, 2, 'in the column it opened in');
+  assert.equal(vscode.window.activeTextEditor && vscode.window.activeTextEditor.document.uri.fsPath, claude, 'the file has the focus');
+  assert.equal(listening(), 0, 'and it watches no more');
+  focusTo(undefined);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(shown.opened.length, 2, 'the page taking the focus later is left alone');
+
+  const other = fakeVscode({ picks: [named('CLAUDE.md')] });
+  await createOpenCodeStore({ vscode: other.vscode, backend, cwd: () => dir, refocusMs: 1000 }).run('instructions');
+  other.focusTo({ document: { uri: { fsPath: path.join(dir, 'notes.txt') } }, viewColumn: 1 });
+  other.focusTo(undefined);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(other.shown.opened.length, 1, 'a move to another file first is the user\'s, and nothing is shown again after it');
+
+  const late = fakeVscode({ picks: [named('CLAUDE.md')] });
+  await createOpenCodeStore({ vscode: late.vscode, backend, cwd: () => dir, refocusMs: 30 }).run('instructions');
+  await new Promise((r) => setTimeout(r, 60));
+  late.focusTo(undefined);
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual([late.shown.opened.length, late.listening()], [1, 0], 'once the time is over the page may take the focus');
 });
 
 test('/instructions shows the file again, in the same column, when the focus went back to the page as it opened', async (t) => {

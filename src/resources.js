@@ -28,7 +28,9 @@
  * only when neither can take it is it deleted outright, which the result says.
  *
  * Every write of a registration holds <file>.lock, the rule of plan_common.plan_lock: mkdir is atomic, a lock older than
- * LOCK_STALE_MS was left by a process that died, and after LOCK_WAIT_MS the write is given up.
+ * LOCK_STALE_MS was left by a process that died, and after LOCK_WAIT_MS the write is given up. Each of this extension's
+ * own edits that takes something out of a registration (unregister, forget) is then told to onDidChange's listeners,
+ * so that the Resources view need not wait for the window's tick to read it again.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -102,6 +104,8 @@ function readFile(file) {
 function createResources({ home = chatHome, hostname = () => os.hostname(), tmpdirs = () => [os.tmpdir(), '/tmp'], uid = () => (typeof process.getuid === 'function' ? process.getuid() : os.userInfo().username),
   execFile = cp.execFile, systemTrash = null, rename = fs.renameSync, now = Date.now, lockWaitMs = LOCK_WAIT_MS, say = () => {} } = {}) {
   const root = () => path.join(home(), 'resources');
+  const listeners = new Set();
+  const changed = () => { for (const fn of [...listeners]) { try { fn(); } catch (_) { /* a listener's own trouble */ } } };
   const filesOf = (sourceId, sessionId) => (safeName(sessionId) ? folderIds(sourceId).filter(safeName).map((id) => path.join(root(), id, fileName(sourceId, sessionId))) : []);
 
   /* Every file holding the registration of one conversation, read and put together: { files, entries, readOnly, error }. */
@@ -138,6 +142,14 @@ function createResources({ home = chatHome, hostname = () => os.hostname(), tmpd
       }
     }
     return out;
+  }
+
+  /* Whether some conversation has a registration on this machine's home folder. A registration left with nothing in it
+     is removed (rewrite), so any file of one in a source's folder is one. */
+  function anyRegistered() {
+    let dirs = [];
+    try { dirs = fs.readdirSync(root(), { withFileTypes: true }).filter((d) => d.isDirectory() && safeName(d.name)).map((d) => d.name); } catch (_) { return false; }
+    return dirs.some((d) => { try { return fs.readdirSync(path.join(root(), d)).some((f) => f.endsWith('.json') && safeName(f.slice(0, -5))); } catch (_) { return false; } });
   }
 
   /* The other conversations whose registration holds `p`, but for those in `except` (a set of keyOf()). */
@@ -254,17 +266,25 @@ function createResources({ home = chatHome, hostname = () => os.hostname(), tmpd
   async function unregister(sourceId, sessionId, paths) {
     const want = new Set(paths);
     let n = 0;
-    for (const f of read(sourceId, sessionId).files) n += await rewrite(f, (x) => want.has(x.path));
+    try {
+      for (const f of read(sourceId, sessionId).files) n += await rewrite(f, (x) => want.has(x.path));
+    } finally { if (n) changed(); }
     return n;
   }
 
   /* Removes the whole registration of each conversation, once it is deleted. */
   async function forget(sourceId, sessionId) {
-    for (const f of filesOf(sourceId, sessionId)) {
-      if (!fs.existsSync(f)) continue;
-      await locked(f, () => { const r = readFile(f); if (!r.readOnly) fs.unlinkSync(f); });
-    }
+    let gone = 0;
+    try {
+      for (const f of filesOf(sourceId, sessionId)) {
+        if (!fs.existsSync(f)) continue;
+        await locked(f, () => { const r = readFile(f); if (!r.readOnly) { fs.unlinkSync(f); gone++; } });
+      }
+    } finally { if (gone) changed(); }
   }
+
+  /* Calls `fn` after each of this extension's edits that took something out of a registration; returns { dispose }. */
+  function onDidChange(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; }
 
   /* ── removing ── */
   const trashDirFor = (p) => { const t = tempOf(path.dirname(p)) || tempOf(p); return t ? path.join(t, `.agent-tower-trash-${uid()}`) : path.join(home(), 'trash'); };
@@ -369,7 +389,7 @@ function createResources({ home = chatHome, hostname = () => os.hostname(), tmpd
     return { bytes, capped };
   }
 
-  return { root, filesOf, read, all, holdersOf, judge, plan, checked, unregister, forget, remove, removeAll, purgeTrash, sizeOf, trashDirFor, locked };
+  return { root, filesOf, read, all, anyRegistered, holdersOf, judge, plan, checked, unregister, forget, onDidChange, remove, removeAll, purgeTrash, sizeOf, trashDirFor, locked };
 }
 
 /* "worktree · 1.2 GB", the size "≥ 3.1 GB" when counting stopped early. */

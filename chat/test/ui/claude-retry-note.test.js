@@ -100,6 +100,9 @@ test('the row names the reason with its dots still until 2 seconds after the ret
   assert.deepEqual(RN.reasonOf({ ...r, hears: true }, 12000), { words: 'No answer from the server', warns: true, still: false },
     'one that says when it sends keeps the reason, its dots moving');
   assert.equal(RN.lapsed({ ...r, hears: true }, 60000), false);
+  assert.equal(RN.overAt(r), 12000, 'when it is over');
+  assert.equal(RN.overAt({ ...r, hears: true }), Infinity);
+  assert.equal(RN.overAt(null), Infinity);
   assert.deepEqual(RN.reasonOf({ ...r, reason: 'overloaded' }, 0), { words: 'Server overloaded', warns: false, still: true });
   assert.deepEqual(RN.reasonOf({ ...r, reason: 'serverError' }, 0), { words: 'Server error', warns: false, still: true });
   assert.equal(RN.reasonOf({ ...r, reason: undefined }, 0), null);
@@ -170,6 +173,10 @@ test('the page paints its working line with it on a Claude Code or OpenCode page
   assert.ok(at('retry-note.css') > at('chat.css') && at('retry-note.css') > at('claude-look.css') && at('retry-note.css') < at('claude-view-under.css'));
   assert.match(CHAT, /const RN = LOOK === 'panel' && window\.ChatRetryNote \? window\.ChatRetryNote : null;/);
   assert.match(CHAT, /RN\.lapsed\(head\.retry, now\)/);
+  /* The note goes when the retry is over, in a redraw timed for it, not at the next tick of the once-a-second clock. */
+  assert.match(CHAT, /RN\.lapsed\(head\.retry, now\) \? null : head\.retry;\n\s*redrawAt\(r \? RN\.overAt\(r\) - now : Infinity\);/);
+  assert.match(CHAT, /RN\.paint\(statusEl, null, 0\); \}\n\s*redrawAt\(Infinity\);/, 'and none is left set once no turn runs');
+  assert.match(CHAT, /retryTimer = setTimeout\(\(\) => \{ retryTimer = 0; renderStatus\(\); \}, Math\.min\(Math\.max\(0, ms\) \+ 10, 0x7fffffff\)\);/);
   assert.match(CHAT, /paintFocusClock\(right\);\n[^\n]*\n\s*if \(RN\) RN\.paint\(statusEl, r, now\);/, 'after the line\'s own words');
   assert.doesNotMatch(CHAT, /Retrying, attempt/);
   assert.doesNotMatch(chatText.style(), /#status\.retry\b/);

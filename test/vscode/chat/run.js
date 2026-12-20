@@ -1264,8 +1264,7 @@ async function main() {
           const reply = think && think.nextElementSibling;
           const tool = reply && reply.nextElementSibling;
           const words = reply && reply.querySelector(':scope > .md');
-          /* A reply's time comes first on its first line of words, the reply in the middle
-             of its turn included. */
+          /* A reply's time line, a line of its own over its words, the reply in the middle of its turn included. */
           const timeLine = reply && reply.querySelector(':scope > .meta');
           const shown = (e) => !!e && e.getClientRects().length > 0;
           return think && reply && tool && words && reply.matches('.msg.reply.tl') && tool.matches('.tool.tl') && user && user.matches('.msg.user')
@@ -1274,17 +1273,19 @@ async function main() {
               toolDot: dot(tool), toolName: (() => { const n = tool.querySelector(':scope > .tool-head .tool-name'); return n ? at(n).top + at(n).height / 2 : null; })(),
               replyDot: getComputedStyle(reply, '::before').display, remark: reply.classList.contains('remark'),
               wordsLeft: Math.round(at(words).left), replyLeft: Math.round(at(reply).left),
-              timeLine: shown(timeLine) ? { float: getComputedStyle(timeLine).float, fromWords: Math.round(at(timeLine).top - at(words).top), time: timeLine.querySelector('.time').textContent,
+              timeLine: shown(timeLine) ? { float: getComputedStyle(timeLine).float, fromWords: Math.round(at(timeLine).top - at(words).top),
+                overWords: Math.round(at(words).top - at(timeLine).bottom), time: timeLine.querySelector('.time').textContent,
                 beside: Math.round(at(words.firstElementChild).left - at(timeLine).right) } : null } : null;
         });
         /* The panel's new look puts a thinking row's dot 29.25px below your message's box. On an OpenCode page the reply's
-           one line before its first call stays a reply, as OpenCode Agent Plus drew it (chat.js markLines): no dot, its
-           words at the column's edge and its time line under them, so that the call coming after it moves none of its
-           words. The call's dot is level with its name under the line of the row's time (chat.css). */
+           one line before its first call stays a reply, as OpenCode Agent Plus drew it (chat.js markLines): no dot and its
+           words at the column's edge, so that the call coming after it moves none of its words; its time line is a line of
+           its own over the words, as every reply's on an OpenCode page (chat.js markLines). The call's dot is level with
+           its name under the line of the row's time (chat.css). */
         check(!!spacing && Math.abs(spacing.userToThink - 29.25) <= 1.5 && spacing.toolName !== null && Math.abs(spacing.toolDot - spacing.toolName) <= 1
           && spacing.replyDot === 'none' && !spacing.remark && spacing.wordsLeft === spacing.replyLeft
-          && !!spacing.timeLine && spacing.timeLine.float === 'none' && spacing.timeLine.fromWords > 0 && /^\d\d:\d\d:\d\d$/.test(spacing.timeLine.time),
-          "a thinking row's dot is 29.25px below your message's box, as in the Claude Code panel's new look; the reply's one line before its call stays a reply, as OpenCode Agent Plus drew it: no dot, its words at the column's edge and its time on the line under them; the call's dot is level with its name", spacing);
+          && !!spacing.timeLine && spacing.timeLine.float === 'none' && spacing.timeLine.fromWords < 0 && spacing.timeLine.overWords >= 0 && /^\d\d:\d\d:\d\d$/.test(spacing.timeLine.time),
+          "a thinking row's dot is 29.25px below your message's box, as in the Claude Code panel's new look; the reply's one line before its call stays a reply, as OpenCode Agent Plus drew it: no dot and its words at the column's edge, its time on a line of its own over them; the call's dot is level with its name", spacing);
         /* In the new look the date line goes only where the day changes, so the conversation's first message has none;
            your message has its time at the start of its first line and a thinking row its time and delay. */
         const dayLine = await chat.evaluate(() => {
@@ -3184,9 +3185,9 @@ async function main() {
             /* A drive path in a link reaches the page with forward slashes (driveSlashes in chat/media/composer.js). */
             const shownSquare = process.platform === 'win32' ? square.replace(/\\/g, '/') : square;
             check(!!off && /red square/.test(off) && off.includes(shownSquare), 'with agentTower.chat.replyImages off the image shows as its words and its path', { off });
-            /* The reply's words come first and its time and figures are a line under them (chat.js puts the time line
-               after the words): a box in the image's place starts the reply, at the edge of its words, with the time line
-               under it, and a paragraph's second line starts at the edge of the reply again. */
+            /* The reply's time and figures are a line of their own over its words (chat.js, on an OpenCode page as on
+               every page): a box in the image's place starts the reply's words, at their edge, with the time line over it, and a
+               paragraph's second line starts at the edge of the reply again. */
             const placed = await chat.evaluate(() => {
               const at = (e) => e.getBoundingClientRect();
               const r = [...document.querySelectorAll('#log .msg.reply')].pop();
@@ -3199,15 +3200,15 @@ async function main() {
               const wrapped = [...document.querySelectorAll('#log .msg.reply > .md > p:first-child')].filter((p) => !p.querySelector('img, .image-missing')).map((p) => ({ p, l: lines(p) })).filter((x) => x.l.length > 1);
               const md = r && r.querySelector(':scope > .md');
               return box && meta && md ? { boxTop: Math.round(at(box).top), boxBottom: Math.round(at(box).bottom), boxLeft: Math.round(at(box).left), boxMargin: parseFloat(getComputedStyle(box).marginTop) || 0, mdTop: Math.round(at(md).top), mdLeft: Math.round(at(md).left),
-                metaTop: Math.round(at(meta).top), textLeft: Math.round(at(box.querySelector('.image-note-text')).left), pathLeft: Math.round(at(box.querySelector('.image-note-path')).left),
+                metaTop: Math.round(at(meta).top), metaBottom: Math.round(at(meta).bottom), textLeft: Math.round(at(box.querySelector('.image-note-text')).left), pathLeft: Math.round(at(box.querySelector('.image-note-path')).left),
                 seconds: wrapped.map((x) => Math.round(x.l[1].left - at(x.p.parentElement).left)), wrapped: wrapped.map((x) => x.p.textContent.slice(0, 40)) } : null;
             });
             /* Nothing over the box in the reply's words but the box's own margin, whether or not it collapses through them. */
-            check(!!placed && placed.boxTop >= placed.mdTop - 1 && placed.boxTop <= placed.mdTop + placed.boxMargin + 1 && Math.abs(placed.boxLeft - placed.mdLeft) <= 1 && placed.metaTop >= placed.boxBottom - 1
+            check(!!placed && placed.boxTop >= placed.mdTop - 1 && placed.boxTop <= placed.mdTop + placed.boxMargin + 1 && Math.abs(placed.boxLeft - placed.mdLeft) <= 1 && placed.metaBottom <= placed.boxTop + 1
               && placed.textLeft === placed.pathLeft && placed.seconds.every((d) => Math.abs(d) <= 1),
-              "the box in the image's place starts at the left edge of the reply's words, the reply's time line under it, the box's two lines share one left edge, and the second line of a wrapped first paragraph starts at the reply's edge", placed);
+              "the box in the image's place starts at the left edge of the reply's words, the reply's time line over it, the box's two lines share one left edge, and the second line of a wrapped first paragraph starts at the reply's edge", placed);
             await shot('18c-reply-image-off', { features: ['images in replies'],
-              expect: 'The last reply shows, in place of the red square, a box with a dashed border holding "red square" and under it the image\'s path in the editor\'s font, dimmed, the two lines starting at one left edge; the reply\'s small time line is under the box, not over it.',
+              expect: 'The last reply shows, in place of the red square, a box with a dashed border holding "red square" and under it the image\'s path in the editor\'s font, dimmed, the two lines starting at one left edge; the reply\'s small time line is over the box, not under it.',
               part: '#workbench\\.parts\\.editor' });
             await setting('agentTower.chat.replyImages', undefined);
             const back = await until(() => chat.evaluate(() => {

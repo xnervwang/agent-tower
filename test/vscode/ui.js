@@ -57,6 +57,9 @@ const PLUGIN_NOTES = ['image note', 'supervisor note'];
 /* Skill search ends the hover's list. No step changes agentTower.skillSearch, so it stays at auto and the item reads
    skill search (auto) wherever the mode adds it. */
 const SEARCH_AUTO = 'skill search (auto)';
+/* How a Codex conversation's row and tab are marked in look expectations: the letter icon (chat/src/host/logo.js) that took
+   the place of Codex's logo, filled while the conversation is open in a tab or runs in the background. */
+const CX_LETTER = "Codex's letter icon (an X in a rounded square: a white X on a green square for a conversation that is started, open in a tab, in the chat sidebar or in another window, or running; a green X in a green outline for one that is not)";
 const CHAT_SWITCHES = ['agentTower.chat.workPlan', 'agentTower.chat.tellClaudeYourTimeZone', 'agentTower.chat.tellCodexYourTimeZone',
   'agentTower.chat.tellAntigravityYourTimeZone', 'agentTower.chat.tellOpenCodeYourTimeZone', 'agentTower.chat.conversationBrief', 'agentTower.chat.codex.wakeUps', 'agentTower.chat.codex.detachedEndNotices',
   'agentTower.chat.claude.detachedEndNotices', 'agentTower.chat.opencode.wakeUps', 'agentTower.chat.opencode.detachedEndNotices', 'agentTower.chat.resources'];
@@ -1773,20 +1776,37 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
       if (!sup || !q || !b) return null;
       const part = (e) => { const r = e.getBoundingClientRect(), s = cs(e);
         return { top: Math.round(r.top * 2) / 2, height: Math.round(r.height * 2) / 2, radius: s.borderTopLeftRadius, fill: s.backgroundColor, edge: s.borderTopColor, edgeWidth: s.borderTopWidth }; };
-      return { sup: part(sup), ask: part(q), bubble: part(b), words: cs(sup.querySelector('.apb-text')).color, text: cs(bar).color,
-        under: [cs(bar).backgroundColor, cs(document.body).backgroundColor] };
+      const icon = sup.querySelector('.apb-icon'), pb = window.agentTowerPlanBar;
+      return { sup: part(sup), ask: part(q), bubble: part(b), words: cs(sup.querySelector('.apb-text')).color, icon: icon ? cs(icon).color : '', text: cs(bar).color,
+        under: [cs(bar).backgroundColor, cs(document.body).backgroundColor], lead: sup.getAttribute('data-lead'),
+        colors: pb && pb.LEAD_COLOR ? { lead: pb.LEAD_COLOR, mix: pb.LEAD_MIX } : null };
     });
+    const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(String(h).slice(i, i + 2), 16));
+    /* A label that opens its lead is drawn in the lead's agent colour (shared/page/plan-bar.js LEAD_COLOR): its fill the
+       colour at LEAD_MIX's share, its words and compass the colour itself. Any other label keeps the neutral grey fill
+       and the bar's text colour. The pointer is off the label, whose fill is stronger under it. */
     const capsuleIn = async (f, name) => {
       await until(() => f.evaluate((c) => document.body.classList.contains(c), BODY[name]), 10000, 200);
       await sleep(500);
       const p = await pillsOf(f).catch(() => null);
       const light = name === THEMES.light || name === THEMES.hcLight, hc = name === THEMES.hcDark || name === THEMES.hcLight;
-      const want = light ? [0, 0, 0, 0.06] : [128, 128, 128, 0.18], fill = p ? rgbaOfCss(p.sup.fill) : null;
+      const fill = p ? rgbaOfCss(p.sup.fill) : null;
       check(!!p && p.sup.height === 18 && p.sup.height === p.ask.height && Math.abs(p.sup.top - p.ask.top) <= 0.5 && p.sup.radius === '9px' && p.sup.radius === p.ask.radius,
         `${name}: the supervisor label is 18 pixels high with 9-pixel corners, level with "to decide"`, p);
       const shows = p && fill ? apart(over(p.sup.fill, p.under), over(p.under[0], p.under.slice(1))) : 0;
-      check(!!fill && want.slice(0, 3).every((v, i) => Math.abs(fill[i] - v) <= 1) && Math.abs(fill[3] - want[3]) <= 0.01 && shows >= 15 && p.words === p.text,
-        `${name}: its fill is ${light ? 'black at 6%' : 'grey at 18%'}`, p && { fill: p.sup.fill, shows, words: p.words, text: p.text });
+      if (p && p.lead) {
+        const k = p.colors, c = k && k.lead[p.lead] ? hexRgb(k.lead[p.lead]) : null;
+        const share = k ? k.mix[light ? 'light' : 'dark'].fill / 100 : 0;
+        const words = rgbaOfCss(p.words);
+        check(!!c && !!fill && c.every((v, i) => Math.abs(fill[i] - v) <= 1) && Math.abs(fill[3] - share) <= 0.01 && shows >= 15,
+          `${name}: a lead's label is filled with its agent's colour at ${Math.round(share * 100)}%`, p && { lead: p.lead, fill: p.sup.fill, shows });
+        check(!!c && !!words && c.every((v, i) => Math.abs(words[i] - v) <= 1) && p.icon === p.words,
+          `${name}: its words and compass are that colour`, p && { words: p.words, icon: p.icon });
+      } else {
+        const want = light ? [0, 0, 0, 0.06] : [128, 128, 128, 0.18];
+        check(!!fill && want.slice(0, 3).every((v, i) => Math.abs(fill[i] - v) <= 1) && Math.abs(fill[3] - want[3]) <= 0.01 && shows >= 15 && p.words === p.text,
+          `${name}: its fill is ${light ? 'black at 6%' : 'grey at 18%'}`, p && { fill: p.sup.fill, shows, words: p.words, text: p.text });
+      }
       check(!!p && (hc ? p.sup.edgeWidth === '1px' && p.sup.edge === p.bubble.edge : p.sup.edgeWidth === '0px'),
         hc ? `${name}: it is outlined in the theme's contrast border` : `${name}: it has no outline`, p && { sup: p.sup, bubble: p.bubble });
     };
@@ -1838,7 +1858,7 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
         const rows = await got.f.evaluate(() => [...document.querySelectorAll('[data-agent-tower-plan-bar-list] > div')].map((d) => d.textContent));
         check(JSON.stringify(rows) === JSON.stringify(['\u8fd9\u4e2a\u5bf9\u8bdd\u7684\u4e3b\u7ba1', 'Plus supervisor\uff08\u76d1\u7763\uff0c\u672a\u6253\u5f00\uff09', 'Night watch\uff08\u65c1\u89c2\uff0c\u672a\u6253\u5f00\uff09']),
           'its hover marks the lead \u76d1\u7763 and the observer \u65c1\u89c2', rows);
-        await look('plan-bar-supervisor', { pointer: true, expect: 'The plan bar in the dark theme, with its bubbles and the amber question pill, which reads 1 \u5f85\u4f60\u5b9a (only 1 where the bar is narrow). At its right end, before the arrow (a narrow bar has none), a light grey capsule holding a compass and \u4e3b\u7ba1\uff1aPlus supervisor, or only Plus supervisor where the bar has no room for \u4e3b\u7ba1\uff1a, followed by \u672a\u6253\u5f00 in grey; the title may end in an ellipsis. Above or below the bar, its hover list: \u8fd9\u4e2a\u5bf9\u8bdd\u7684\u4e3b\u7ba1, then Plus supervisor\uff08\u76d1\u7763\uff0c\u672a\u6253\u5f00\uff09 and Night watch\uff08\u65c1\u89c2\uff0c\u672a\u6253\u5f00\uff09, each with a compass.' }, await barBox(got.f, true));
+        await look('plan-bar-supervisor', { pointer: true, expect: 'The plan bar in the dark theme, with its bubbles and the amber question pill, which reads 1 \u5f85\u4f60\u5b9a (only 1 where the bar is narrow). At its right end, before the arrow (a narrow bar has none), an orange capsule, as the lead Plus supervisor is a Claude Code conversation: a faint orange fill with a thin orange edge, holding an orange compass and \u4e3b\u7ba1\uff1aPlus supervisor in orange, or only Plus supervisor where the bar has no room for \u4e3b\u7ba1\uff1a, followed by \u672a\u6253\u5f00 in grey; the title may end in an ellipsis. Above or below the bar, its hover list: \u8fd9\u4e2a\u5bf9\u8bdd\u7684\u4e3b\u7ba1, then Plus supervisor\uff08\u76d1\u7763\uff0c\u672a\u6253\u5f00\uff09 and Night watch\uff08\u65c1\u89c2\uff0c\u672a\u6253\u5f00\uff09, each with a compass.' }, await barBox(got.f, true));
         await unhover();
       }
       /* With the side bar closed the editor, and so the bar, has room for the whole label. */
@@ -1846,7 +1866,7 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
       got = await drawIn('en', (l) => l.dim === 'not open');
       if (got) {
         await hoverLabel(got.f);
-        await look('plan-bar-supervisor-wide', { pointer: true, expect: 'The plan bar in the dark theme, wider: the word Plan, its bubbles and the amber 1 to decide pill, then at its right end a light grey capsule holding a compass and Supervisor: Plus supervisor, underlined while the pointer is on it (only Plus supervisor where the bar has no room for Supervisor:), followed by not open in grey, and the arrow last. Above or below the bar, its hover list: Supervisors of this conversation, then Plus supervisor (lead, not open) and Night watch (observing, not open), each with a compass.' }, await barBox(got.f, true));
+        await look('plan-bar-supervisor-wide', { pointer: true, expect: 'The plan bar in the dark theme, wider: the word Plan, its bubbles and the amber 1 to decide pill, then at its right end an orange capsule (a faint orange fill with a thin orange edge; the lead Plus supervisor is a Claude Code conversation) holding an orange compass and Supervisor: Plus supervisor in orange, underlined while the pointer is on it (only Plus supervisor where the bar has no room for Supervisor:), followed by not open in grey, and the arrow last. Above or below the bar, its hover list: Supervisors of this conversation, then Plus supervisor (lead, not open) and Night watch (observing, not open), each with a compass.' }, await barBox(got.f, true));
         await unhover();
       }
       /* A newly drawn page applies :hover from where the pointer last was in its frame, even with the pointer now outside
@@ -1856,7 +1876,7 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
       if (got) {
         const box = await barBox(got.f, false);
         await pointerAbove(box);
-        await look('plan-bar-supervisor-wide-zh', { expect: 'The same wide bar in Chinese, the word Plan still in English, with no hover list: the amber pill reads 1 \u5f85\u4f60\u5b9a; at the right end a light grey capsule holding a compass and \u4e3b\u7ba1\uff1aPlus supervisor, not underlined (only Plus supervisor where the bar has no room for \u4e3b\u7ba1\uff1a), followed by \u672a\u6253\u5f00 in grey, and the arrow last.' }, box);
+        await look('plan-bar-supervisor-wide-zh', { expect: 'The same wide bar in Chinese, the word Plan still in English, with no hover list: the amber pill reads 1 \u5f85\u4f60\u5b9a; at the right end the same orange capsule holding an orange compass and \u4e3b\u7ba1\uff1aPlus supervisor in orange, not underlined (only Plus supervisor where the bar has no room for \u4e3b\u7ba1\uff1a), followed by \u672a\u6253\u5f00 in grey, and the arrow last.' }, box);
       }
       /* Traditional Chinese for a page in zh-TW, zh-HK or zh-Hant. */
       got = await drawIn('zh-tw', (l) => l.dim === '\u672a\u6253\u958b');
@@ -1874,9 +1894,9 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
       if (got) {
         const capsuleLook = (name) => {
           const light = name === THEMES.light || name === THEMES.hcLight, hc = name === THEMES.hcDark || name === THEMES.hcLight;
-          return { expect: `The wide plan bar in the ${name} theme, with no hover list: the word Plan, its bubbles and the amber 1 to decide pill, then at the right end a capsule as tall and as round as that pill, filled with a light grey that is a little ${light ? 'darker' : 'lighter'} than the bar${hc ? ' and outlined in the theme\'s contrast border like the bubbles' : ''}. In it a compass and Supervisor: Plus supervisor in the bar's text colour (only Plus supervisor where it has no room for Supervisor:), followed by not open in ${name === THEMES.light ? 'the theme\'s description colour, which Light Modern makes as dark as the text' : 'grey'}; the arrow last.` };
+          return { expect: `The wide plan bar in the ${name} theme, with no hover list: the word Plan, its bubbles and the amber 1 to decide pill, then at the right end a capsule as tall and as round as that pill, in orange as the lead Plus supervisor is a Claude Code conversation: ${light ? 'a pale peach fill' : 'a faint orange fill'} with a thin orange edge${hc ? ', and outlined in the theme\'s contrast border like the bubbles' : ''}. In it a compass and Supervisor: Plus supervisor in orange (only Plus supervisor where it has no room for Supervisor:), followed by not open in ${name === THEMES.light ? 'the theme\'s description colour, which Light Modern makes as dark as the text' : 'grey'}; the arrow last.` };
         };
-        const inTheme = async (name) => { await theme(name); await capsuleIn(got.f, name); const box = await barBox(got.f, false); await pointerAbove(box); return box; };
+        const inTheme = async (name) => { await theme(name); const box = await barBox(got.f, false); await pointerAbove(box); await capsuleIn(got.f, name); return box; };
         await look('plan-bar-supervisor-dark', capsuleLook(THEMES.dark), await inTheme(THEMES.dark));
         await look('plan-bar-supervisor-light', capsuleLook(THEMES.light), await inTheme(THEMES.light));
         await look('plan-bar-supervisor-hc-dark', capsuleLook(THEMES.hcDark), await inTheme(THEMES.hcDark));
@@ -1906,11 +1926,12 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
         const tidy = (l) => !!l && l.compact && (l.hidden || (l.inBar && l.room >= -0.5 && l.compass && (!l.dim || (l.dim.whole && l.dim.text === 'not open'))
           && (l.title ? l.title.text === 'Plus supervisor' && (l.title.sw <= l.title.cw + 1 || l.title.cw >= l.title.least - 0.5) : l.fit === 'icon')));
         const whole = (l) => l.title.sw <= l.title.cw + 1;
-        /* The capsule's grey is the same in every dark theme, and over high contrast's black bar it is only a shade lighter. */
-        const capsule = (name) => (name === THEMES.hcDark ? 'the capsule, a shade lighter than the black bar,' : 'the light grey capsule');
+        /* The lead is a Claude Code conversation, so the capsule is orange: a faint fill and a thin edge, and its compass
+           and words orange. */
+        const capsule = (name) => (name === THEMES.light ? 'the pale peach capsule with a thin orange edge,' : 'the faint orange capsule with a thin orange edge,');
         const holds = (l, name) => (l.hidden ? 'no supervisor capsule'
-          : !l.title ? `${capsule(name)} holding only the compass, centred in it`
-          : `${capsule(name)} holding a compass and Plus supervisor${whole(l) ? '' : ' cut short with an ellipsis after a few letters'}, `
+          : !l.title ? `${capsule(name)} holding only the orange compass, centred in it`
+          : `${capsule(name)} holding a compass and Plus supervisor in orange${whole(l) ? '' : ' cut short with an ellipsis after a few letters'}, `
             + (l.dim ? 'then not open in grey' : 'and nothing else'));
         const narrowLook = (name, width, l) => ({ expect: `A narrow plan bar, ${width} CSS pixels wide, in the ${name} theme, with no hover list: a list icon without the word Plan, `
           + `the four bubbles and a solid amber pill with a question mark and 1${l.askInBar ? '' : ', the pill cut off at the bar\'s right edge'}, and no arrow; `
@@ -2401,17 +2422,37 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
 
   await step('notify-finished', async () => {
     needs('notify-waiting');
-    const before = await bell();
-    const at = Date.now();
+    /* A stop with an unread reply is announced only for a conversation some window shows (src/attention.js hushed), and a
+       window does not announce one it shows itself (tell): shown in no window, it gets no notification; shown in another
+       window, this one announces it. That other window is a stand-in's attention file reporting it shown there. */
     await patch('n-fin', { state: 'unread', activity: 'stopped', unseen: true });
-    if (canFocus) {
-      check(await noToast(NFIN, 3500), 'a conversation that stops with a reply not read is not announced at once');
-      const t = await toastWith(`"${NFIN}" finished.`, 12000);
-      check(!!t && sameList(t.buttons, ['Open', 'Dismiss']), `but once it has stayed stopped for five seconds, the notification says it finished (after ${Math.round((Date.now() - at) / 1000)} s), with Open and Dismiss`, t || await toasts());
-      await look('notify-finished', { toasts: true, expect: 'A notification: "Finished a turn" finished., with Open and Dismiss. The status bar entry counts no more than before.' }, toastLoc(`"${NFIN}" finished.`));
-    } else check(await noToast(NFIN, 9000), 'with no window focused, a conversation that stops is not announced');
-    await settle();
-    check((await bell()) === before, 'and the status bar does not count it, since its notification covers it', { before, now: await bell() });
+    check(await noToast(NFIN, 9000), 'a conversation no window shows that stops with a reply not read is not announced');
+    await patch('n-fin', { state: 'working', activity: 'working', unseen: false });
+    const elsewhere = path.join(profile.shared, 'attention', `${Date.now().toString(36)}-0e0e0e0e.json`);
+    const shownThere = (stopped) => {
+      fs.mkdirSync(path.dirname(elsewhere), { recursive: true });
+      fs.writeFileSync(elsewhere, JSON.stringify({ format: 1, at: Date.now(), front: [], settled: [], needs: [], quiet: [],
+        items: [{ sourceId: 'codex', sessionId: 'n-fin', title: NFIN, state: stopped ? 'unread' : 'working', activity: stopped ? 'stopped' : 'working',
+          unseen: stopped, here: true, lastActiveAt: Date.now() }] }));
+    };
+    try {
+      shownThere(false);
+      await settle();
+      const before = await bell();
+      const at = Date.now();
+      await patch('n-fin', { state: 'unread', activity: 'stopped', unseen: true });
+      shownThere(true);
+      if (canFocus) {
+        check(await noToast(NFIN, 3500), 'a conversation shown in another window that stops with a reply not read is not announced at once');
+        const t = await toastWith(`"${NFIN}" finished.`, 12000);
+        check(!!t && sameList(t.buttons, ['Open', 'Dismiss']), `but once it has stayed stopped for five seconds, the notification says it finished (after ${Math.round((Date.now() - at) / 1000)} s), with Open and Dismiss`, t || await toasts());
+        await look('notify-finished', { toasts: true, expect: 'A notification: "Finished a turn" finished., with Open and Dismiss. The status bar entry counts no more than before.' }, toastLoc(`"${NFIN}" finished.`));
+      } else check(await noToast(NFIN, 9000), 'with no window focused, a conversation that stops is not announced');
+      await settle();
+      check((await bell()) === before, 'and the status bar does not count it, since its notification covers it', { before, now: await bell() });
+    } finally {
+      fs.rmSync(elsewhere, { force: true });
+    }
   });
 
   await step('notify-open', async () => {
@@ -2657,7 +2698,7 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     const want = tipFor('All features', [...ALL_FEATURES, ...PLUGIN_NOTES, SEARCH_AUTO], []);
     const t = await tip();
     check(t.replace(/\r/g, '') === want, 'its hover says what the mode adds to the agent\'s context', { got: t, want });
-    await look('token-mode-hover', { pointer: true, toasts: true, expect: 'A hover box over the token mode entry All at the bottom right: Token mode: All features, then Adds to the agent\'s context: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, image note, supervisor note, skill search (auto), then Text shown only in VS Code costs no tokens. and Click to choose another mode.' },
+    await look('token-mode-hover', { pointer: true, toasts: true, expect: `A hover box over the token mode entry All at the bottom right: Token mode: All features, then Adds to the agent's context: ${[...ALL_FEATURES, ...PLUGIN_NOTES, SEARCH_AUTO].join(', ')}, then Text shown only in VS Code costs no tokens. and Click to choose another mode.` },
       page.locator('.monaco-hover, .workbench-hover').first());
     await unhover();
   });
@@ -2717,8 +2758,8 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
         return x && x.found === `${CHAT_SWITCHES.length} Settings Found` && x;
       }, 20000, 500);
       check(!!settings && settings.query === `@id:${CHAT_SWITCHES.join(',')}`,
-        'and opens the Settings editor on the ten feature settings of the chat pages', settings || await page.evaluate(() => !!document.querySelector('.settings-editor')));
-      await look('token-mode-custom', { expect: 'The Settings editor in front (it may open as a box over the window), its search box holding @id: followed by agentTower.chat setting ids (the end of the box may cut the last of them off), 10 Settings Found, and below it settings of Agent Tower\'s chat pages, each a ticked checkbox: the conversation brief, the work plan, a time-zone setting for each of Claude Code, Codex and OpenCode, the wake-ups and detached-command notices of Codex and of OpenCode, and Claude Code\'s notices about background work, in the Settings editor\'s order; in a short window the last of them are below the picture.' });
+        `and opens the Settings editor on the ${CHAT_SWITCHES.length} feature settings of the chat pages`, settings || await page.evaluate(() => !!document.querySelector('.settings-editor')));
+      await look('token-mode-custom', { expect: `The Settings editor in front (it may open as a box over the window), its search box holding @id: followed by agentTower.chat setting ids (the end of the box may cut the last of them off), ${CHAT_SWITCHES.length} Settings Found, and below it settings of Agent Tower's chat pages, each a ticked checkbox: the conversation brief, the work plan, a time-zone setting for each of Claude Code, Codex and OpenCode, the wake-ups and detached-command notices of Codex and of OpenCode, Claude Code's notices about background work, and the one that lets conversations register the files, folders and worktrees they make, in the Settings editor's order; in a short window the last of them are below the picture.` });
       /* The Settings editor opens either as an editor or as a box over the window; either way, hovering the status bar
          does nothing until it closes. Escape closes the box. An editor stays open, and is closed as the active editor
          only while it still shows. */
@@ -3293,11 +3334,11 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     await look('sessions-title-hover', { pointer: true, expect: 'The activity bar at the left, with the pointer on the entry of Agent Tower - Conversations. To the right of that entry, over the side bar, a hover says Agent Tower - Conversations, possibly followed by a number of conversations needing you.' },
       barBox ? { x: barBox.x, y: barBox.y, width: barBox.width + 360, height: barBox.height } : null);
     await page.mouse.move(5, 5);
-    await look('sessions-title-dark', { expect: 'The top line of the side bar in a dark theme: the title Agent Tower - Conversations (in capitals or not, as the theme draws it) once, with nothing such as ": Conversations" after it, then the search, filter and more buttons at the right.' },
+    await look('sessions-title-dark', { expect: 'The top line of the side bar in a dark theme: the title Agent Tower - Conversations (in capitals or not, as the theme draws it) once, with nothing such as ": Conversations" after it; a narrow side bar may cut the title short with an ellipsis, as the step reads the whole title from the page. Then five buttons at the right: search, filter, New Session (a plus), New Group (a folder with a plus) and more (three dots).' },
       page.locator('[id="workbench.parts.sidebar"] .composite.title'));
     await slTheme(THEMES.light);
     check(await titleOf() === 'Agent Tower - Conversations', 'the title is the same in a light theme', await titleOf());
-    await look('sessions-title-light', { expect: 'The same top line of the side bar in a light theme: Agent Tower - Conversations once, dark text on a light background, and the three buttons at the right.' },
+    await look('sessions-title-light', { expect: 'The same top line of the side bar in a light theme: Agent Tower - Conversations once, perhaps cut short with an ellipsis in a narrow side bar, dark text on a light background, and the same five buttons at the right.' },
       page.locator('[id="workbench.parts.sidebar"] .composite.title'));
     await slTheme(THEMES.dark);
   });
@@ -4208,8 +4249,20 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     const closedInGroup = await slWait((r) => !!slFind(r, SLT.perm, 'closed') && (slFind(r, SLT.perm, slGroup) || {}).stripe === 'closed' && !slFind(r, SLT.perm, 'ungrouped'));
     check(!!closedInGroup, 'a conversation of a group closed in this window is in Recently closed, and its row stays in the group with the grey stripe',
       closedInGroup ? closedInGroup.filter((r) => r.title === SLT.perm) : await slRows().catch(() => null));
-    await slHead('Plugins').click({ button: 'right' });
-    await slItem('Delete Group').click();
+    /* A group that holds conversations goes only once its modal is answered (src/session-list.js deleteGroup): Cancel
+       leaves it as it was, Delete removes it. */
+    const askDelete = async () => {
+      await slHead('Plugins').click({ button: 'right' });
+      await slItem('Delete Group').click();
+      return until(dialog, 8000, 200);
+    };
+    const asked = await askDelete();
+    check(!!asked && asked.message === 'Delete group \u201cPlugins\u201d?' && asked.detail === 'Only the group is deleted. Its 2 conversations move to Ungrouped.'
+      && sameList(asked.buttons.slice().sort(), ['Cancel', 'Delete']), 'Delete Group on a group that holds conversations asks first, saying they move to Ungrouped', asked);
+    await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^Cancel$/ }).first().click();
+    await sleep(500);
+    check(!await dialog() && !!slFind(await slRows(), SLT.cc, slGroup), 'Cancel leaves the group and its conversations as they were');
+    if (await askDelete()) await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^Delete$/ }).first().click();
     check(!!await slWait((r) => slFind(r, SLT.cc, 'ungrouped') && slFind(r, SLT.perm, 'ungrouped')), 'Delete Group puts its conversations back in Ungrouped');
   });
 
@@ -4258,7 +4311,11 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
       }
       await offBoth();
       const shut = await until(() => sl.evaluate(() => !document.querySelector('.sl-ctx-sub') && !!document.querySelector('.sl-ctx')), 3000, 100);
-      check(!!shut, `moving the pointer off both ${label} and its submenu closes the submenu and leaves the menu open`);
+      /* The menu also closes when the window loses the focus (session-list-page.js, on the window's blur), as when
+         another window opens on the same screen; what is open and which has the focus tell that apart. */
+      check(!!shut, `moving the pointer off both ${label} and its submenu closes the submenu and leaves the menu open`, shut ? null : {
+        list: await sl.evaluate(() => ({ submenu: !!document.querySelector('.sl-ctx-sub'), menu: !!document.querySelector('.sl-ctx'), focused: document.hasFocus() })).catch((e) => String(e.message)),
+        window: await page.evaluate(() => document.hasFocus()).catch((e) => String(e.message)) });
       await slClose();
     }
     await menuOn(SLT.quiet);
@@ -4393,6 +4450,9 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     const made = fs.mkdtempSync(path.join(os.tmpdir(), 'tower-res-'));
     fs.writeFileSync(path.join(made, 'data.bin'), Buffer.alloc(4096));
     const file = registerResources('claude-code', 'cc-2', [[made, 'dir']]);
+    /* Only the calls of this step: sessions-delete, before it, deleted cc-2 too. */
+    const earlier = ((await calls('claude-code')) || []).length;
+    const deleted = async () => ((await calls('claude-code')) || []).slice(earlier).some((c) => c[0] === 'delete' && sameList(c[1], ['cc-2']));
     const open = async () => {
       await slRowLoc(SLT.ccStop).click({ button: 'right' });
       await slMenu();
@@ -4402,17 +4462,29 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     const rows = await open();
     const heading = await page.evaluate(() => { const i = document.querySelector('.quick-input-widget .quick-input-box input'); return i ? i.getAttribute('placeholder') || '' : ''; });
     const row = (rows || []).find((r) => r.text.includes(made));
-    check(!!row && /dir · 4 KB · made by this conversation/.test(row.text) && heading === 'Checked items are removed with it. You can’t undo deleting the conversation.',
+    check(!!row && /dir · 4 KB · made by this conversation/.test(row.text) && heading === 'You can’t undo this. Checked items go with it.',
       'Delete... on a conversation that registered a folder confirms in a list naming the folder, its kind, size and whose it is', { rows, heading });
-    await look('sessions-delete-resources', { expect: 'A VS Code quick pick titled Delete “Claude Code, stopped”? whose box says "Checked items are removed with it. You can’t undo deleting the conversation.", listing a folder under the temporary folder, ticked, described as "dir · 4 KB · made by this conversation", with a Delete button in its title bar.' },
+    /* Where the box's words end, as its font draws them, and where the count of what is ticked starts over its right end. */
+    const fit = await page.evaluate(() => {
+      const i = document.querySelector('.quick-input-widget .quick-input-box input');
+      const b = document.querySelector('.quick-input-widget .quick-input-count .monaco-count-badge');
+      if (!i || !b || !b.getClientRects().length) return null;
+      const st = getComputedStyle(i);
+      const c = document.createElement('canvas').getContext('2d');
+      c.font = `${st.fontStyle} ${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+      const end = i.getBoundingClientRect().left + parseFloat(st.borderLeftWidth) + parseFloat(st.paddingLeft) + c.measureText(i.getAttribute('placeholder') || '').width;
+      return { end: Math.round(end), count: Math.round(b.getBoundingClientRect().left), badge: b.textContent.trim() };
+    });
+    check(!!fit && fit.end <= fit.count, 'and the box\'s words end before the count of what is ticked begins', fit);
+    await look('sessions-delete-resources', { expect: 'A VS Code quick pick titled Delete “Claude Code, stopped”? whose box says "You can’t undo this. Checked items go with it." in full, ending before the "1 Selected" at its right end, listing a folder under the temporary folder, ticked, described as "dir · 4 KB · made by this conversation", with a Delete button in its title bar.' },
       page.locator('.quick-input-widget'));
     await page.keyboard.press('Escape');
     await sleep(500);
-    check(fs.existsSync(made) && fs.existsSync(file) && !(await calls('claude-code')).some((c) => c[0] === 'delete' && sameList(c[1], ['cc-2'])),
+    check(fs.existsSync(made) && fs.existsSync(file) && !await deleted(),
       'closing the list deletes nothing: the conversation, the folder and its registration stay');
     await open();
     await page.keyboard.press('Enter');
-    const gone = await until(async () => (await calls('claude-code')).some((c) => c[0] === 'delete' && sameList(c[1], ['cc-2'])) && !fs.existsSync(made), 10000, 300);
+    const gone = await until(async () => await deleted() && !fs.existsSync(made), 10000, 300);
     check(!!gone && !fs.existsSync(file), 'Enter deletes the conversation, then the folder left ticked and the registration go');
     const left = (await src('return src.othersOf(arg);', 'claude-code')) || [];
     await src('return src.setOther(arg[0], arg[1]);', ['claude-code', [...left, ...slClaude(slAt).filter((c) => c.sessionId === 'cc-2')]]);
@@ -4420,30 +4492,71 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
   });
 
   /* The Resources view in the Conversations panel: the registrations of the conversation in front, each with Remove Now
-     and Unregister. */
+     and Unregister. It is in the panel only while some conversation on this machine has registered something
+     (src/resources-view.js). VS Code gives each view of a panel at least 200 pixels across and lays a view it has no
+     room for past the panel's right edge, out of sight. A look run's window is 800 pixels wide, and beside the side bar
+     the session list's steps leave 300 pixels wide the maximized panel is too narrow for three views, so the side bar is
+     closed while the view is looked at. */
   await step('resources-view', async () => {
     needs('sessions-rows');
+    const inPanel = () => page.evaluate(() => [...document.querySelectorAll('[id="workbench.parts.panel"] .pane > .pane-header')]
+      .some((h) => (h.getAttribute('aria-label') || '').startsWith('Resources Section')));
+    /* Where the panel and each of its views are drawn, and whether the Resources view and its rows are inside the panel
+       and the window. */
+    const drawn = () => page.evaluate(() => {
+      const part = document.getElementById('workbench.parts.panel');
+      if (!part || !part.offsetParent) return null;
+      const p = part.getBoundingClientRect(), right = Math.min(p.right, innerWidth);
+      const box = (r) => ({ left: Math.round(r.left), right: Math.round(r.right) });
+      const panes = [...part.querySelectorAll('.pane')].filter((e) => e.offsetParent).map((e) => {
+        const h = e.querySelector(':scope > .pane-header');
+        return Object.assign({ view: ((h && h.getAttribute('aria-label')) || '').replace(/ Section\b.*$/, '') }, box(e.getBoundingClientRect()),
+          { rows: [...e.querySelectorAll('.monaco-list-row')].map((r) => box(r.getBoundingClientRect())) });
+      });
+      const res = panes.find((x) => x.view === 'Resources');
+      return { panel: box(p), window: innerWidth, panes,
+        inside: !!res && res.right - res.left >= 100 && res.left >= p.left - 1 && res.right <= right + 1 && res.rows.length > 0 && res.rows.every((r) => r.left >= res.left - 1 && r.right <= right + 1) };
+    });
+    await showConversations();
+    check(!!await until(async () => !await inPanel() || null, 15000, 300), 'with nothing registered on this machine, the Conversations panel has no Resources view');
     const keep = fs.mkdtempSync(path.join(os.tmpdir(), 'tower-keep-'));
     const drop = fs.mkdtempSync(path.join(os.tmpdir(), 'tower-drop-'));
     const file = registerResources('codex', 'sl-quiet', [[keep, 'dir'], [drop, 'dir']]);
     await openConv('sl-quiet');
     await frontIs(SLT.quiet);
     await showConversations();
-    await exec('agentTower.resources.focus');
-    const rows = await until(async () => { const r = await treeRows('agentTower.resources'); return r && r.length === 2 && r; }, 10000, 300);
-    check(!!rows && rows.map((r) => r.title).sort().join('|') === [path.basename(keep), path.basename(drop)].sort().join('|') && rows.every((r) => /^dir · /.test(r.description)),
-      'the Resources view lists what the conversation in front registered, each by its folder\'s name with its kind and size', rows);
-    await look('resources-view', { expect: 'The Conversations panel with a third view, RESOURCES, listing two folders by name, each described as "dir · 0 B", with a trash button and an X button at the end of the row under the pointer.' },
-      pane('agentTower.resources'));
-    await exec('agentTower.resources.unregister', { path: keep });
-    const one = await until(async () => { const r = await treeRows('agentTower.resources'); return r && r.length === 1 && r; }, 8000, 300);
-    check(!!one && one[0].title === path.basename(drop) && fs.existsSync(keep), 'Unregister takes it off the list and leaves it on disk', one);
-    const removing = exec('agentTower.resources.removeNow', { path: drop });
-    const d = await until(dialog, 8000, 200);
-    check(!!d && d.text.includes(`Remove ${drop} now?`) && sameList(d.buttons.slice().sort(), ['Cancel', 'Remove']), 'Remove Now asks first', d);
-    await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^Remove$/ }).first().click();
-    await removing;
-    check(!!await until(() => !fs.existsSync(drop) && !fs.existsSync(file), 8000, 300), 'and on Remove it goes, and so does the registration left empty');
+    check(!!await until(inPanel, 15000, 300), 'once a conversation has registered something, the Resources view is in the panel');
+    const before = await drawn();
+    const sideOpen = await page.evaluate(() => { const b = document.getElementById('workbench.parts.sidebar'); return !!b && b.offsetWidth > 0; });
+    try {
+      if (sideOpen) { await exec('workbench.action.closeSidebar'); await sleep(500); }
+      await exec('agentTower.resources.focus');
+      const rows = await until(async () => { const r = await treeRows('agentTower.resources'); return r && r.length === 2 && r; }, 10000, 300);
+      check(!!rows && rows.map((r) => r.title).sort().join('|') === [path.basename(keep), path.basename(drop)].sort().join('|') && rows.every((r) => /^dir · /.test(r.description)),
+        'the Resources view lists what the conversation in front registered, each by its folder\'s name with its kind and size', rows);
+      const at = await until(async () => { const g = await drawn(); return g && g.inside && g; }, 5000, 300);
+      check(!!at, 'and it is drawn inside the panel beside Conversations and Answer, its rows in view', { before, after: at || await drawn() });
+      /* The last row: the hover box its folder's path opens in goes under it, where it covers no other row. */
+      const row = rowLoc('agentTower.resources', rows ? rows[rows.length - 1].title : path.basename(drop));
+      await row.hover().catch(() => {});
+      const buttons = await until(() => row.locator('.action-label').evaluateAll((l) => l.filter((e) => e.offsetParent).map((e) => e.getAttribute('aria-label') || ''))
+        .then((b) => b.length === 2 && b).catch(() => null), 3000, 200);
+      check(!!buttons && sameList(buttons, ['Agent Tower: Remove Now', 'Agent Tower: Unregister']), 'the row under the pointer has Remove Now and Unregister at its end', buttons);
+      await look('resources-view', { pointer: true, expect: 'The Conversations panel with three views side by side: Conversations, Answer and a third, RESOURCES, listing two folders by name with a folder icon, the first described as "dir · 0 B". The second is under the pointer and highlighted, with a trash button and an X button at its end, which may leave room for only the start of its description. A hover box with that folder\'s path and when it was registered may show under it, over no other row.' },
+        page.locator('[id="workbench.parts.panel"]'));
+      await exec('agentTower.resources.unregister', { path: keep });
+      const one = await until(async () => { const r = await treeRows('agentTower.resources'); return r && r.length === 1 && r; }, 8000, 300);
+      check(!!one && one[0].title === path.basename(drop) && fs.existsSync(keep), 'Unregister takes it off the list and leaves it on disk', one);
+      const removing = exec('agentTower.resources.removeNow', { path: drop });
+      const d = await until(dialog, 8000, 200);
+      check(!!d && d.text.includes(`Remove ${drop} now?`) && sameList(d.buttons.slice().sort(), ['Cancel', 'Remove']), 'Remove Now asks first', d);
+      await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^Remove$/ }).first().click();
+      await removing;
+      check(!!await until(() => !fs.existsSync(drop) && !fs.existsSync(file), 8000, 300), 'and on Remove it goes, and so does the registration left empty');
+      check(!!await until(async () => !await inPanel() || null, 15000, 300), 'with nothing registered any more, the Resources view leaves the panel');
+    } finally {
+      if (sideOpen) { await exec('workbench.action.toggleSidebarVisibility').catch(() => {}); await sleep(500); }
+    }
     fs.rmSync(keep, { recursive: true, force: true });
     await src('return src.close(arg);', 'sl-quiet');
   });
@@ -7049,6 +7162,12 @@ exports.handle = (method, p, fake) => {
       return null;
     }, ms, 300);
     const pageText = (f) => f.evaluate(() => (document.body.innerText || '').replace(/\s+/g, ' ').trim()).catch(() => '');
+    /* The words of the rows the log of page `f` shows, those out of sight too: the log skips laying out and painting a
+       row out of sight (chat.css content-visibility), and innerText leaves out a skipped row's words, so a reply above
+       a short log, as in a sidebar at twice the pixel density, would read as not shown. A row hidden or not displayed
+       is left out (checkVisibility, which counts a skipped row as shown). */
+    const logWords = async (f) => (f ? f.evaluate(() => [...document.querySelectorAll('#log .msg')].filter((r) => r.checkVisibility())
+      .map((r) => r.textContent).join(' ').replace(/\s+/g, ' ').trim()).catch(() => '') : '');
     const cxType = async (f, text) => { await f.click('#input'); await f.fill('#input', text); await f.press('#input', 'Enter'); };
     /* A new Codex conversation in a tab, sent `text` from its page: the id of the conversation started for it, once
        its first turn is over. */
@@ -7143,6 +7262,15 @@ exports.handle = (method, p, fake) => {
     const dropWakeup = (id) => { for (const s of [wakeups.SUFFIX, '.woke']) fs.rmSync(wakeupFile(id, s), { force: true }); };
     await chatTest('await t.registered; return true;').catch(() => false);
     await clearToasts();
+    /* The settings of the extension Agent Tower replaces are carried over as the chat pages start, and cx-old-settings
+       removes them once it has checked them. Where that step does not run, they are removed here once carried over, so
+       that the steps after it see the chat pages' defaults: the time of each message and the figures of a turn shown. */
+    if (picked && !picked.has('cx-old-settings')) {
+      const carried = await until(async () => (await userValue('agentTower.chat.timestamps')) === false && (await userValue('agentTower.chat.turnFigures')) === false, 15000, 300);
+      if (!carried) note('cx: the settings of the extension Agent Tower replaces were not carried over within 15 s; they are removed all the same');
+      await setting('agentTower.chat.timestamps', undefined);
+      await setting('agentTower.chat.turnFigures', undefined);
+    }
 
     await step('cx-old-settings', async () => {
       /* Taken as the chat pages start: once for each setting, and only where the user has not set it. */
@@ -7174,7 +7302,7 @@ exports.handle = (method, p, fake) => {
         check(!!row && row.color === 'charts.red', 'a Codex conversation of this project that the earlier extension\'s own session list coloured red, in its global state in VS Code\'s state database, has the red title colour in the session list', row || await cxRow(COLOURED));
       }
       await cxRest();
-      await look('cx-title-colours', { expect: 'The Conversations side bar of Agent Tower. The row Coloured in the earlier list (white Codex logo) has its title drawn in red; the other rows are in the list\'s usual title colour.' }, sidebarBox());
+      await look('cx-title-colours', { expect: `The Conversations side bar of Agent Tower. The row Coloured in the earlier list (${CX_LETTER}) has its title drawn in red; the other rows are in the list's usual title colour.` }, sidebarBox());
     });
 
     await step('cx-sidebar-new-chat', async () => {
@@ -7204,8 +7332,8 @@ exports.handle = (method, p, fake) => {
       const side = await until(async () => { const s = await chatTest('return t.sidebar();'); return s && s.current && s.current !== standby && s; }, 20000, 300);
       check(!!side, 'and the conversation started for it takes the chat sidebar', side);
       const id = side && side.current;
-      const shown = await until(async () => { const p = await cxPage('side', '', 5000); const x = p ? await pageText(p) : ''; return x.includes('Reply from the sidebar') && x.includes(REPLIED) && x; }, 20000, 500);
-      check(!!shown, 'where the page shows the message and the reply', shown || await pageText(await cxPage('side', '', 3000)));
+      const shown = await until(async () => { const p = await cxPage('side', '', 5000); const x = p ? await logWords(p) : ''; return x.includes('Reply from the sidebar') && x.includes(REPLIED) && x; }, 20000, 500);
+      check(!!shown, 'where the page shows the message and the reply', shown || await logWords(await cxPage('side', '', 3000)));
       const listed = id && await cxRowWait(id, () => true, 20000);
       /* The chat pages report the conversation the sidebar shows as the one in front, which the session list counts
          as read once it has been in front for a moment. */
@@ -7223,7 +7351,22 @@ exports.handle = (method, p, fake) => {
       const leaves = (x) => !!x && (x.pin === null || x.room - x.pin - 20 >= 4.5 * x.font + 50);
       const roomy = await until(async () => { const x = await pinRoom(); return leaves(x) ? x : null; }, 3000, 300) || await pinRoom();
       check(leaves(roomy), 'a message is pinned over the sidebar\'s log only where it leaves room for its turn', roomy);
-      await look('cx-sidebar-first-message', { expect: 'The whole window. The chat sidebar at the right shows the Codex conversation scrolled to its end: the end of Codex\'s turn, a short plan and the turn\'s figures (0s · ctx 0% · codex/gpt-test medium), with the Ask Codex message box below; the message Reply from the sidebar above them, cut by the top of the log or scrolled up out of it. The log is too short to keep the message pinned over the plan, so no copy of it covers the plan; where the log is tall enough for one, a copy pinned at the top has its time on its first line and its words whole, no word cut after a letter or two. The Conversations side bar at the left has a row Reply from the sidebar with the white Codex logo, and Coloured in the earlier list in red; there is no (untitled) row.' });
+      /* The stand-in's turn ends with its plan, after its reply: its figures then have a row of their own at the end of
+         the log, under the plan (chat.js placeFigures), in the view of the log the page keeps at its end. */
+      const figuresRow = () => cxPage('side', '', 5000).then((p) => p && p.evaluate(() => {
+        const log = document.getElementById('log'), dock = document.getElementById('dock');
+        const off = document.body.dataset.off || '';
+        const row = [...log.querySelectorAll('.figures-row')].filter((r) => r.getClientRects().length && r.getBoundingClientRect().height > 0).pop();
+        if (!row) return { shown: false, off };
+        const r = row.getBoundingClientRect(), l = log.getBoundingClientRect();
+        const bottom = Math.min(l.bottom, dock ? dock.getBoundingClientRect().top : l.bottom);
+        return { shown: true, words: (row.innerText || '').replace(/\s+/g, ' ').trim(), row: [Math.round(r.top), Math.round(r.bottom)], view: [Math.round(l.top), Math.round(bottom)],
+          inView: r.top >= l.top - 0.5 && r.bottom <= bottom + 0.5, off };
+      })).catch((e) => ({ error: String(e) }));
+      const figures = await until(async () => { const x = await figuresRow(); return x && x.shown && x.inView && x.words ? x : null; }, 5000, 300) || await figuresRow();
+      check(!!figures && figures.shown && figures.inView && !!figures.words,
+        'the turn, which ends with its plan, has its figures in a row of their own under the plan, in view at the end of the sidebar\'s log', figures);
+      await look('cx-sidebar-first-message', { expect: 'The whole window. The chat sidebar at the right shows the Codex conversation scrolled to its end: the end of Codex\'s turn, a short plan and the turn\'s figures (0s · ctx 0% · codex/gpt-test medium), with the Ask Codex message box below; the message Reply from the sidebar above them, cut by the top of the log or scrolled up out of it. The log is too short to keep the message pinned over the plan, so no copy of it covers the plan; where the log is tall enough for one, a copy pinned at the top has its time on its first line and its words whole, no word cut after a letter or two. The Conversations side bar at the left has a row Reply from the sidebar with ' + CX_LETTER + ', and Coloured in the earlier list in red; there is no (untitled) row.' });
       await exec('workbench.action.closeAuxiliaryBar').catch(() => {});
     });
 
@@ -7279,7 +7422,7 @@ exports.handle = (method, p, fake) => {
       await cxRest();
       const shown = { away: await slOutOfView(['Archived sessions'], ['Watch the nightly build']), hover: await slHoverUp() };
       check(!shown.away.length && !shown.hover, 'the ARCHIVED SESSIONS band and the archived row are in view for the picture, with no hover box over the list', shown);
-      await look('cx-archive-wakeup-done', { expect: 'The Conversations side bar with its ARCHIVED SESSIONS section open, holding Watch the nightly build with the white Codex logo.' }, sidebarBox());
+      await look('cx-archive-wakeup-done', { expect: `The Conversations side bar with its ARCHIVED SESSIONS section open, holding Watch the nightly build with ${CX_LETTER}.` }, sidebarBox());
     });
 
     await step('cx-quiet-reply', async () => {
@@ -7302,7 +7445,11 @@ exports.handle = (method, p, fake) => {
         check(!!row && !row.unread && !row.envelope, 'and its row in the session list has no envelope after it', row);
       }
       await cxRest();
-      await look('cx-quiet-no-envelope', { expect: 'The Conversations side bar of Agent Tower and, in the editor area, notes.txt in front of the tab Start the quiet check. The row Start the quiet check has the white Codex logo and the solid blue stripe of a conversation open in this window, and no envelope before its time, though its last two turns replied with only - and [[quiet]].' });
+      /* notes.txt is the active editor: Agent Tower locks the group of a chat tab (agentTower.chat.lockEditorGroups), so
+         the file opens in a group of its own beside it, and the session list takes the conversation for one not in front. */
+      const active = await call('const e = vscode.window.activeTextEditor; return e ? e.document.uri.fsPath : null;').catch((e) => String(e));
+      check(typeof active === 'string' && path.basename(active) === 'notes.txt', 'notes.txt is the active editor when the picture is taken', active);
+      await look('cx-quiet-no-envelope', { expect: 'The Conversations side bar of Agent Tower and, in the editor area, notes.txt as the active editor. Agent Tower keeps the tab Start the quiet check in an editor group of chat tabs that it locks, so notes.txt is open in a second group beside that one, and the conversation can stay in full view in its own group: what matters is that notes.txt, not the conversation, is the editor in use. The row Start the quiet check has ' + CX_LETTER + ' and the solid blue stripe of a conversation open in this window, and no envelope before its time, though its last two turns replied with only - and [[quiet]].' });
       /* Two conversations not open here, whose last turns ended now: one replied with only "-", the other in words. The
          message below changes the open conversation, and with it Codex's list, which is then read again. */
       const now = Date.now();
@@ -7323,7 +7470,7 @@ exports.handle = (method, p, fake) => {
       const shown = { away: await slOutOfView([], QUIET), hover: await slHoverUp(),
         cut: await sl.evaluate((ts) => [...document.querySelectorAll('.sl-row .sl-title')].filter((t) => ts.includes(t.textContent) && t.scrollWidth > t.clientWidth + 1).map((t) => t.textContent), QUIET).catch((e) => [String(e)]) };
       check(!shown.away.length && !shown.hover && !shown.cut.length, 'the three rows the picture is for are in view with their titles whole, and no hover box is over the list', shown);
-      await look('cx-quiet-envelope', { expect: 'The Conversations side bar. Start the quiet check now has the small envelope of an unread reply just before its time, and so has Answered in words; Answered with a dash, also with the white Codex logo, has none. No hover box covers the rows.' }, sidebarBox());
+      await look('cx-quiet-envelope', { expect: 'The Conversations side bar. Start the quiet check now has the small envelope of an unread reply just before its time, and so has Answered in words; Answered with a dash, also with ' + CX_LETTER + ', has none. No hover box covers the rows.' }, sidebarBox());
       if (sideWas) await sideBarWidth(Math.round(sideWas.width));
     });
 
@@ -7404,7 +7551,10 @@ exports.handle = (method, p, fake) => {
       if (process.platform !== 'linux') { note(`cx-notice-batch: detached commands are found through /proc, which ${process.platform} does not have; not run here`); return; }
       const id = await cxStart('Start the build watch');
       if (!check(!!id, 'a Codex conversation is started in a tab and its turn ends', await cxConvs())) return;
+      /* Its tab alone in the editor area for the picture: the tabs steps before it left open (cx-quiet-reply's, and in
+         the whole run cx-wakeup-suggestion's) close, those in its own group as the tab strip's Close Others closes them. */
       await exec('workbench.action.closeEditorsInOtherGroups').catch(() => {});
+      await exec('workbench.action.closeOtherEditors').catch(() => {});
       const sent = cxTurnTexts(id).length;
       /* The reading of /proc the engine shares with the windows of this machine (src/engines/codex/background.js):
          when it was made, and the detached commands it found of this conversation. */
@@ -7440,7 +7590,9 @@ exports.handle = (method, p, fake) => {
         check(!!foot && foot.ok, 'the reply\'s row Edited a.txt, scrolled to the foot of the log\'s view, shows whole above Work locally and the message box', foot);
         const placed = f ? await cxScrollToAside(f, 'Agent Tower notice') : null;
         check(!!placed && placed.ok, 'and the notice line scrolled to the top of the log\'s view, right under the pinned message, shows whole', placed);
-        await look('cx-notice-batch', { expect: `A Codex conversation in a tab, the only editor open, its log scrolled so that right under the pinned message Start the build watch is one folded line in small grey words, Agent Tower notice: 2 commands this conversation left running detached …, on one line and cut with an ellipsis where the log ends (a click on it opens all its words). Under it Codex's reply to the notice begins (Thought, ${REPLIED}), as far as the log shows above Work locally and the message box; the rest of the reply, including its Edited a.txt, is scrolled under the bottom bar and its fading top, which stand over the foot of the log. Only one such notice line.` },
+        const open = await tabs();
+        check(open.length === 1 && open[0].label.startsWith('Start the build watch'), 'its tab is the only editor open', open);
+        await look('cx-notice-batch', { expect: `A Codex conversation in a tab, the only editor open, its log scrolled so that right under the pinned message Start the build watch is Agent Tower's notice, folded: Agent Tower's mark (a dark rounded square with three coloured parts) at its left, Agent Tower notice in the link colour and its time, and under them a grey bubble of one line, 2 commands this conversation left running detached …, cut with an ellipsis before the chevron at the bubble's right end (a click on it opens the notice). Under it Codex's reply to the notice begins (Thought, ${REPLIED}), as far as the log shows above Work locally and the message box; the rest of the reply, including its Edited a.txt, is scrolled under the bottom bar and its fading top, which stand over the foot of the log. Only one such notice.` },
           page.locator('[id="workbench.parts.editor"]'));
       } finally {
         left.forEach(stop);

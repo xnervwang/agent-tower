@@ -170,7 +170,20 @@ async function run(t) {
      so the plugin's is the one Review hooks counts. */
   const settingsFile = path.join(dir, 'settings.json');
   fs.writeFileSync(settingsFile, JSON.stringify({ config: { hooks: { state: { 'user:hooks.json:stop:0:0': { trusted_hash: 'sha256:def' } } } } }));
-  const restore = await setFor(call, { 'agentTower.chat.codex.channels': channelOf('Codex', { ...withModels('settings', 'account'), FAKE_CODEX_SETTINGS_FILE: settingsFile }, log) });
+  /* The stand-in's Codex home, with this build's copy of the plugin in its cache as Codex keeps a plugin it installed
+     (the settings stand-in lists the plugin as installed): the window offers to trust the plugin's hooks only while
+     Codex holds its own build's copy (src/engines/codex/plugin.js hookStatus `ours`). The copy is staged by the
+     extension under test and copied as Codex's plugin/install copies it (test/fake-codex/plugin.js). */
+  const codexHome = path.join(dir, 'codex-home');
+  const held = await call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const P = require("path"), fs = require("fs");
+    const plugin = require(P.join(e.extensionPath, "src", "engines", "codex", "plugin.js"));
+    const names = require(P.join(e.extensionPath, "src", "engines", "codex", "plugin-names.js"));
+    const stage = P.join(arg.dir, "codex-stage");
+    plugin.stageMarketplace(stage);
+    fs.cpSync(P.join(stage, names.PLUGIN), P.join(names.cacheDir(arg.home), plugin.pluginVersion()), { recursive: true });
+    return plugin.installState(arg.home).current;`, { dir, home: codexHome }).catch((e) => String(e));
+  check(held === true, 'the stand-in\'s Codex home holds this build\'s copy of the work plan plugin, as Codex holds one it installed', held);
+  const restore = await setFor(call, { 'agentTower.chat.codex.channels': channelOf('Codex', { ...withModels('settings', 'account'), FAKE_CODEX_SETTINGS_FILE: settingsFile, CODEX_HOME: codexHome }, log) });
   let id = '';
   /* The Codex page. Its first message starts Codex's thread, and the tab then shows the page of that thread, a frame of
      its own: a call on a frame that went finds the page again and is made once more. */

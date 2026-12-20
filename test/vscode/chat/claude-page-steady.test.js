@@ -6,7 +6,9 @@
 /*
  * Tests the parts of the page-steady window steps (lib/claude-page-steady.js) that run outside a window:
  *   the stand-in's turn   helper/stand-in-turns/claude-page-steady.js waits for the step's lines: it streams an answer
- *                         word by word, announces a retry as the program does, and ends with the last answer's words
+ *                         word by word, announces a retry as the program does, and ends with the last answer's words;
+ *                         it keeps each block of its answers in the transcript as the program writes it, so that a
+ *                         window's reload brings the replies and the call back
  *   the judging           a turn whose edges stay within a pixel and whose page never scrolls passes; one whose box's
  *                         left edge moves or whose page scrolls sideways fails, and says by how much; a turn whose log's
  *                         last row moves against the bar under it and comes back within 800ms fails, one that moves it
@@ -44,7 +46,7 @@ test('the stand-in turn streams an answer word by word, announces a retry and en
   const out = [];
   let ended = null, n = 0;
   const ctx = { out: (m) => out.push(m), id: (p) => `${p}_${++n}`, base: () => ({ session_id: 's', uuid: `u${++n}` }), usage: {}, model: 'm',
-    end: (text) => { ended = text; } };
+    keep: () => {}, end: (text) => { ended = text; } };
   try {
     const done = TURN.play(ctx);
     fs.appendFileSync(ctl, 'stream a 5\nretry 1000\nend\n');
@@ -62,6 +64,36 @@ test('the stand-in turn streams an answer word by word, announces a retry and en
   assert.equal(retry.error, 'overloaded');
   assert.ok(out.indexOf(whole) < out.indexOf(retry), 'in the order the step wrote them');
   assert.equal(ended, deltas.join(''), 'the turn ends with the answer\'s words');
+});
+
+test('the stand-in turn keeps each block of its answers in the transcript, a record each, as the program writes them', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'page-steady-test-'));
+  const ctl = path.join(dir, 'turn.txt');
+  fs.writeFileSync(ctl, '');
+  const was = process.env.CLAUDE_PAGE_STEADY;
+  process.env.CLAUDE_PAGE_STEADY = ctl;
+  const out = [], kept = [], results = [];
+  let ended = null, n = 0;
+  const usage = { input_tokens: 1, output_tokens: 1 };
+  const ctx = { out: (m) => out.push(m), id: (p) => `${p}_${++n}`, base: () => ({ session_id: 's', uuid: `u${++n}` }), usage, model: 'm',
+    keep: (r) => kept.push(r), result: (id, content) => results.push({ id, content }), end: (text) => { ended = text; } };
+  try {
+    const done = TURN.play(ctx);
+    fs.appendFileSync(ctl, 'line\ncall\nstream b 3\nend\n');
+    await done;
+  } finally {
+    if (was === undefined) delete process.env.CLAUDE_PAGE_STEADY; else process.env.CLAUDE_PAGE_STEADY = was;
+  }
+  const sent = out.filter((m) => m.type === 'assistant');
+  assert.equal(sent.length, 3, 'the line, the call and the answer are each sent whole');
+  assert.deepEqual(kept.map((r) => [r.type, r.message.id, r.message.content, r.message.stop_reason]), [
+    ['assistant', sent[0].message.id, [{ type: 'text', text: TURN.LINE }], null],
+    ['assistant', sent[0].message.id, [{ type: 'tool_use', id: results[0].id, name: 'Bash', input: { command: TURN.COMMAND, description: 'Show the notes' } }], 'tool_use'],
+    ['assistant', sent[2].message.id, [{ type: 'text', text: 'word0 word1 done-b.' }], 'end_turn'],
+  ], 'the line and the call under the one message they share, the call\'s block ending it; the answer with its words whole');
+  assert.ok(kept.every((r) => r.message.role === 'assistant' && r.message.model === 'm' && r.message.usage === usage && r.message.stop_sequence === null));
+  assert.equal(results.length, 1, 'the call\'s result goes as the stand-in sends and keeps one');
+  assert.equal(ended, 'word0 word1 done-b.');
 });
 
 /* `count` readings of a page 393px wide; `f(i)` gives the edges and scroll offsets that differ in sample i. */

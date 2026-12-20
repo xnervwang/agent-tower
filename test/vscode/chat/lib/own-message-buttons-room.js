@@ -30,6 +30,7 @@
  *       over any of the message's words, its time and its sender's mark and name included, as OB1 measures them; and
  *       no word in the message's box falls outside it. Where the list covers all of the message the
  *       pointer cannot reach it, and the buttons' boxes are measured where the page lays them out, shown or not.
+ *       The pointer is on the message once the page holds its box hovered (pointAt).
  *
  * The step leaves the side bar shown or closed and as wide as it found it, and puts back the agent of new
  * conversations and the programs' channels.
@@ -153,6 +154,22 @@ function spotOf(start) {
   if (!l || l.bottom <= b.top + y || l.top >= b.top + y || l.left >= b.left + 9) return { x: 4, y };
   if (l.right <= b.right - 9) return { x: Math.round(l.right - b.left + 4), y };
   return null;
+}
+
+/* Moves the pointer onto `spot` of the box that spotOf marked in the page of frame `chat`, as { x, y } from the box's top
+   left, and gives the number of moves it took until the page held that box hovered: 0 when it did not after five. On
+   macOS a pointer move that comes back into the webview a moment after the pointer left it can reach the workbench's
+   own page, over the webview's frame, and not the webview, which then keeps the hover where the pointer last was in it
+   (the message before, whose buttons stay shown); so the pointer is moved onto the spot again, a pixel aside every other
+   time, until the page has it there. */
+async function pointAt(chat, spot, until) {
+  const box = chat.locator('[data-own-spot]');
+  const held = () => chat.evaluate(() => { const b = document.querySelector('[data-own-spot]'); return !!b && b.matches(':hover'); }).catch(() => false);
+  for (let i = 1; i <= 5; i++) {
+    await box.hover({ position: { x: spot.x + ((i - 1) % 2), y: spot.y }, force: true, timeout: 5000 }).catch(() => {});
+    if (await until(async () => (await held()) || null, 500, 50)) return i;
+  }
+  return 0;
 }
 
 /* t: { page, call, ext, check, shot, until, sleep, frameWith, folder, root } */
@@ -308,13 +325,13 @@ async function run(t) {
             await one.evaluate((n) => n.scrollIntoView({ block: 'center' })).catch(() => {});
             await page.mouse.move(2, 450).catch(() => {});
             const spot = await chat.evaluate(spotOf, start).catch(() => null);
-            if (spot) await chat.locator('[data-own-spot]').hover({ position: spot, force: true, timeout: 5000 }).catch(() => {});
+            const held = spot ? await pointAt(chat, spot, until) : null;
             const want4 = p.engine === 'codex' ? (x) => x.buttons.some((b) => /copy-msg/.test(b.cls)) : (x) => x.buttons.some((b) => /msg-actions/.test(b.cls));
             const read = () => chat.evaluate(readButtons, { start, whole: true, all: true }).catch(() => null);
             const r4 = await until(async () => { const x = await read(); return x && x.listOpen && want4(x) && (!spot || x.buttons.some((b) => b.shown)) ? x : null; }, 10000, 200) || await read();
-            console.log(`  note  ${atList}, ${who}: pointer ${spot ? JSON.stringify(spot) : 'not on it (the list covers it)'}, box ${r4 && JSON.stringify(r4.box)}, list ${r4 && JSON.stringify(r4.list)}, buttons ${r4 && JSON.stringify(r4.buttons.map((b) => ({ cls: b.cls, rect: b.rect, shown: b.shown, over: b.over })))}`);
+            console.log(`  note  ${atList}, ${who}: pointer ${spot ? `${JSON.stringify(spot)}, ${held ? `the page holding it after ${held} move${held > 1 ? 's' : ''}` : 'the page not holding it after 5 moves'}` : 'not on it (the list covers it)'}, box ${r4 && JSON.stringify(r4.box)}, list ${r4 && JSON.stringify(r4.list)}, buttons ${r4 && JSON.stringify(r4.buttons.map((b) => ({ cls: b.cls, rect: b.rect, shown: b.shown, over: b.over })))}`);
             if (!check(!!r4 && r4.listOpen && want4(r4), `${atList}: ${who} lays out ${p.engine === 'codex' ? 'Copy message' : 'Fork or rewind'}`, r4)) continue;
-            if (spot) check(r4.buttons.some((b) => b.shown), `${atList}: with the pointer where the list does not cover it, ${who} shows its buttons`, r4.buttons);
+            if (spot) check(r4.buttons.some((b) => b.shown), `${atList}: with the pointer where the list does not cover it, ${who} shows its buttons`, { held, buttons: r4.buttons });
             check(r4.words > 0 && r4.buttons.every((b) => b.over === 0), `${atList}: no button lies over any word of ${who}, its time${start === PEER_START ? ' and its sender\'s mark and name' : ''} included`,
               { buttons: r4.buttons.map((b) => ({ cls: b.cls, rect: b.rect, over: b.overWords })), box: r4.box, msg: r4.msg });
             check(r4.cut.length === 0, `${atList}: no word of ${who} falls outside its box`, { cut: r4.cut, box: r4.box, msg: r4.msg });

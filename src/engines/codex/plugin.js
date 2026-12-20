@@ -179,6 +179,17 @@ function digestLines(home, version) {
 }
 const installedDigest = (home, version) => digestLines(home, version)[0] || '';
 const installedFit = (home, version) => digestLines(home, version)[1] || '';
+/* Whether Codex's cache in CODEX_HOME `home` holds the copy staged in `stage`: the digest and fit noted in the staged
+   plugin are those of the cached copy of its version. True when the staged copy cannot be read, as then there is
+   nothing to install from it. */
+function holdsStaged(home, stage) {
+  let version, noted;
+  try {
+    version = pluginVersion(stage);
+    noted = fs.readFileSync(path.join(stage, PLUGIN, DIGEST_FILE), 'utf8').trim().split(/\r?\n/);
+  } catch (_) { return true; }
+  return digestLines(home, version).join('\n') === noted.join('\n');
+}
 
 /* Whether machine `machine`'s Python file in CODEX_HOME `home` says what it would for `python`: 'same', 'missing' or
    'other'. The files are in pythons/ of the plugin's data directory (pythons.js takes that directory as the folder
@@ -545,11 +556,14 @@ function takeLeftPlans(home, config, { installed = strayCopies.installedHere, pl
  * `machine`, is written first (keepRecord), and the other machines' files decide whether a machine with no Python strips
  * the copy.
  * The staged copy records `build` as the build that staged it (this build by default), with the digest of `source` and
- * this process. When a newer build than `build` staged the copy in place, nothing is staged or installed, Codex's load
- * setting is changed only when `load` is a boolean, and the answer is { newer, version, stage, python, loaded, home },
- * where `newer` is that newer build. The same goes, with `tied` in place of `newer`, for a copy of other files staged
- * by a build that is neither newer nor older than `build` while the process that staged it runs (stagerRuns); except
- * for the Install command (`load` true), which has the user's word for this build's copy.
+ * this process. When a newer build than `build` staged the copy in place, nothing is staged, Codex's load setting is
+ * changed only when `load` is a boolean, and the answer is { newer, version, stage, python, loaded, home }, where
+ * `newer` is that newer build. The same goes, with `tied` in place of `newer`, for a copy of other files staged by a
+ * build that is neither newer nor older than `build` while the process that staged it runs (stagerRuns); except for the
+ * Install command (`load` true), which has the user's word for this build's copy. Either way the staged copy is left as
+ * it is, not Codex without it: when Codex's cache does not hold it (holdsStaged), as in a Codex home that build's
+ * windows never installed into or one the plugin was removed from since, it is installed as it was staged, and the
+ * answer also has `placed` true. Codex's cache must then hold it; otherwise it throws.
  */
 async function install({ server, home, stage, source = SOURCE, python = SHIPPED_PYTHON, load = true, agentTowerHome,
   platform = process.platform, machine = pythons.machineName(), installed = strayCopies.installedHere, cacheStarts, build = ownBuild() } = {}) {
@@ -563,15 +577,24 @@ async function install({ server, home, stage, source = SOURCE, python = SHIPPED_
     const digest = sourceDigest(source);
     const leave = newerBuild(staged, build) ? 'newer'
       : load !== true && tied(staged, build) && stamp.digest !== digest && stagerRuns(stamp) ? 'tied' : '';
+    const offElsewhere = loadStateOf(before) === 'no entry'
+      && Object.keys(before.plugins).some((id) => names.isOtherCopy(id) && loadStateOf(before, id) === 'not loaded');
     if (leave) {
-      if (typeof load === 'boolean' && (loadStateOf(before) === 'loaded') !== load) await writeConfig(server, enabledEdits(load));
+      const placed = !holdsStaged(where, into);
+      if (placed) {
+        keepRecord({ home: where, python, machine, platform });
+        const keepOff = load === false || (load === 'keep' && (offElsewhere || loadStateOf(before) === 'not loaded'));
+        await addMarketplace(server, into);
+        await server.request('plugin/install', { marketplacePath: path.join(into, MANIFEST), pluginName: PLUGIN });
+        if (load === true || keepOff) await writeConfig(server, enabledEdits(!keepOff));
+        if (!holdsStaged(where, into)) throw new Error(`installing the work plan plugin into ${where}: Codex's cache does not hold the copy a ${leave === 'newer' ? 'newer' : 'tied'} build staged in ${into}`);
+      } else if (typeof load === 'boolean' && (loadStateOf(before) === 'loaded') !== load) await writeConfig(server, enabledEdits(load));
       const version = installedVersions(where)[0] || '';
-      return { [leave]: staged, version, stage: into, python: version ? installedFit(where, version) : '', loaded: loadStateOf(await readConfig(server)) === 'loaded', home: where };
+      return { [leave]: staged, version, stage: into, python: version ? installedFit(where, version) : '', loaded: loadStateOf(await readConfig(server)) === 'loaded', home: where,
+        ...(placed ? { placed: true } : {}) };
     }
     try { strayCopies.takeOverPlans(where, strayCopies.offStrays(before, installed), { platform }); strayCopies.dropOldLinks(where, before); } catch (_) { /* tried again at the next install */ }
     strayCopies.dropOldCaches(where, before, { starts: cacheStarts, machine }).catch(() => { /* tried again at the next install */ });
-    const offElsewhere = loadStateOf(before) === 'no entry'
-      && Object.keys(before.plugins).some((id) => names.isOtherCopy(id) && loadStateOf(before, id) === 'not loaded');
     keepRecord({ home: where, python, machine, platform });
     const by = build ? { ...build, digest, pid: process.pid, start: procStart.startOf(process.pid), domain: pythons.ownDomain() } : build;
     const manifest = stageMarketplace(into, { source, python, platform, othersHavePython: posix(platform) && othersHavePython(where, machine), build: by });
@@ -882,8 +905,8 @@ async function statusWithConfig({ server, home, source = SOURCE, python, platfor
  * ctx.platform, for tests, stands for this system. In tests, o.build replaces this build in install().
  *
  * pluginStatus with `python` on Linux and macOS also keeps this machine's Python file while Codex's copy is current
- * (keepRecord): it is marked as rewritten, or written when it is missing or names another Python, and `installed.record`
- * then says 'written'. While Codex's copy is current and Codex loads no other copy, it also brings in the plans no
+ * (keepRecord): it is marked as rewritten once it is an hour old (pythons.js MARK_EVERY_MS), or written when it is
+ * missing or names another Python, and `installed.record` then says 'written'. While Codex's copy is current and Codex loads no other copy, it also brings in the plans no
  * registration points to (takeLeftPlans, with o.installed(id) for whether extension `id` is installed), and the status
  * then carries takeLeftPlans's keys when it took any.
  */

@@ -12,7 +12,9 @@
  *   thread/settings/update   keeps the settings given (model, effort, serviceTier, collaborationMode, approvalPolicy,
  *                            approvalsReviewer, sandboxPolicy, permissions) in the thread's record, answers {} and
  *                            sends thread/settings/updated; with FAKE_CODEX_SETTINGS=unsupported it fails the request
- *                            the way an app-server without the method does
+ *                            the way an app-server without the method does, and with FAKE_CODEX_SETTINGS_LATE=1 as well
+ *                            it holds those answers back until fake/settings/answer
+ *   fake/settings/answer     gives the answers held back, in the order asked, and answers the later ones at once
  *   turn/start               keeps the same settings from the request in the record, as Codex keeps a turn's settings
  *                            for the turns after it; conv.js runs the turn
  *   thread/resume            conv.js's answer, which gives the record's model and effort, plus the record's
@@ -35,6 +37,9 @@ const PROFILE_SANDBOX = {
   ':danger-full-access': { type: 'dangerFullAccess' },
 };
 const UNSUPPORTED = 'Invalid request: unknown variant `thread/settings/update`, expected one of `initialize`, `thread/start`, `thread/resume`';
+/* The answers held back (FAKE_CODEX_SETTINGS_LATE) until fake/settings/answer. */
+let late = process.env.FAKE_CODEX_SETTINGS_LATE === '1';
+const lateAnswers = [];
 
 /* Stores the settings in request params `p` in thread `id`'s record, including conv.js's model and effort; a
    collaboration mode's model and effort take precedence over the top-level ones. */
@@ -70,7 +75,10 @@ function reported(t) {
 function handle(method, params, fake) {
   const id = String((params && params.threadId) || '');
   if (method === 'thread/settings/update') {
-    if (process.env.FAKE_CODEX_SETTINGS === 'unsupported') { fake.fail(UNSUPPORTED); return true; }
+    if (process.env.FAKE_CODEX_SETTINGS === 'unsupported') {
+      if (late) lateAnswers.push(() => fake.fail(UNSUPPORTED)); else fake.fail(UNSUPPORTED);
+      return true;
+    }
     const t = keep(id, params);
     if (!t) { fake.fail(`thread not found: ${id}`); return true; }
     fake.reply({});
@@ -78,6 +86,13 @@ function handle(method, params, fake) {
     const { sandbox, ...rest } = r;
     fake.send({ method: 'thread/settings/updated', params: { threadId: id, threadSettings: { cwd: t.cwd || '/w', model: t.model, modelProvider: 'test', effort: t.effort,
       ...rest, ...(sandbox ? { sandboxPolicy: sandbox } : {}) } } });
+    return true;
+  }
+  if (method === 'fake/settings/answer') {
+    late = false;
+    const n = lateAnswers.length;
+    for (const answer of lateAnswers.splice(0)) answer();
+    fake.reply({ answered: n });
     return true;
   }
   if (method === 'turn/start') { keep(id, params); return false; }

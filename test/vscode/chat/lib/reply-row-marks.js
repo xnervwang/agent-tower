@@ -118,7 +118,10 @@ function readNarrow(width) {
     const meta = r.querySelector(':scope > .meta');
     const md = r.querySelector(':scope > .md');
     if (!meta || !md) continue;
+    /* The time line over the words and the buttons' row under them both in view, above the floating message box. */
     meta.scrollIntoView({ block: 'nearest' });
+    const acts = r.querySelector(':scope > .reply-acts');
+    if (acts) acts.scrollIntoView({ block: 'nearest' });
     const range = document.createRange();
     range.selectNodeContents(meta);
     const rs = [...range.getClientRects()].filter((x) => x.width > 0);

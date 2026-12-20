@@ -160,10 +160,15 @@ function create({ version = '1.145.0', trusted = true } = {}) {
       setStatusBarMessage: (text, ms) => { state.statusMessages.push([text, ms]); return new Disposable(() => {}); },
       createQuickPick: () => {
         const accepted = new EventEmitter(), hidden = new EventEmitter(), typed = new EventEmitter(), selected = new EventEmitter(), pressed = new EventEmitter();
-        const qp = { items: [], activeItems: [], selectedItems: [], buttons: [], title: '', placeholder: '', matchOnDetail: false, canPickMany: false, hidden: false, value: '',
+        const qp = { items: [], activeItems: [], selectedItems: [], buttons: [], title: '', placeholder: '', matchOnDetail: false, canSelectMany: false, hidden: false, value: '',
           onDidAccept: accepted.event, onDidHide: hidden.event, onDidChangeValue: typed.event, onDidChangeSelection: selected.event, onDidTriggerButton: pressed.event,
           type(v) { qp.value = v; typed.fire(v); },
-          show() { state.quickPicks.push(qp); if (state.onQuickPick) Promise.resolve().then(() => state.onQuickPick(qp)); },
+          /* As VS Code does, a QuickPick that picks one item and is shown with one selected accepts it at once. */
+          show() {
+            state.quickPicks.push(qp);
+            if (state.onQuickPick) Promise.resolve().then(() => state.onQuickPick(qp));
+            if (!qp.canSelectMany && qp.selectedItems.length) Promise.resolve().then(() => { if (!qp.hidden) accepted.fire(); });
+          },
           hide() { if (qp.hidden) return; qp.hidden = true; hidden.fire(); },
           accept(item) { qp.selectedItems = item ? [item] : []; accepted.fire(); },
           /* As the user ticks the items of a box that picks many: the selection changes, and the box hears of it. */

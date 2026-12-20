@@ -108,7 +108,7 @@ test("a narration stays out of Focus view's folds: the steps before it are one f
   assert.ok(hidden.has('k1') && hidden.has('k3'), 'the other thoughts are');
   const lines = FF.lines(items, hidden);
   assert.deepEqual([...lines.values()].map((l) => l.rows), [['k1', 'c1'], ['c2', 'k3']], 'two folds, the narration between them');
-  assert.match(PAGE, /\(!!focusOut && focusOut\.has\(e\.item\.id\)\)\)\n\s*&& !\(e\.item\.narration === true && P\.thoughtSaid\(e\.item\)\);/,
+  assert.match(PAGE, /\(!!focusOut && focusOut\.has\(e\.item\.id\)\)\)\n\s*&& !\(\(e\.item\.narration === true \|\| e\.item\.besideWords === true\) && P\.thoughtSaid\(e\.item\)\);/,
     'nor is it hidden from its first drawing on a page that folds the thinking');
   assert.equal(P.sideChanged({ kind: 'reasoning', text: 'x' }, { kind: 'reasoning', text: 'x', narration: true }, false, false), true,
     'a row that becomes a narration lays Focus view out again');

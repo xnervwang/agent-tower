@@ -31,7 +31,7 @@ function slice(from, to) {
    each item becomes the last row and is drawn (a thinking row with paintThought), the rows still thinking drawn again
    with the item's time, then the head applied with applyHead. */
 function page(agent) {
-  const code = [/\n {2}const streaming = [^\n]*\n/.exec(PAGE)[0],
+  const code = [/\n {2}let headComing = null;\n[^]*?\n {2}const streaming = [^\n]*\n/.exec(PAGE)[0],
     slice('\n  const thinking = new Set();', '\n  /* Entries whose last, still open code block was drawn plain')].join('\n');
   const ordered = [];
   let now = 0;

@@ -1061,6 +1061,8 @@
   const FROM_PROGRAM = new Set(['peer', 'subagent-message', 'subagent-report']);
   /* Whether `it` is a thought with words. */
   const thoughtSaid = (it) => !!it && it.kind === 'reasoning' && !!String(it.text || '').trim();
+  /* Whether `it` is a turn's change card, the files the turn changed (Codex's turn/diff/updated with files). */
+  const changeCard = (it) => !!it && it.kind === 'other' && it.otherKind === 'turn/diff/updated' && Array.isArray(it.files) && it.files.length > 0;
   function focusHidden(items) {
     const also = focusKept(items);
     const narration = new Map();
@@ -1086,7 +1088,7 @@
          each block of a model call as a message of its own (src/engines/contract.js toolCall besideWords). */
       if (it.kind === 'tool' && it.besideWords === true && !it.subagent) continue;
       /* A turn's change card stays, as the plan does: it is what the turn did. */
-      if (it.kind === 'other' && it.otherKind === 'turn/diff/updated' && Array.isArray(it.files) && it.files.length) continue;
+      if (changeCard(it)) continue;
       if (it.kind === 'text' && (it.phase !== 'commentary' || kept.has(it.id))) continue;
       /* A notice sent into the conversation (a supervisor's, a hand-off, Agent Tower's own), also one the program took
          up while the turn ran, is a message to the agent, not its work. */
@@ -1136,7 +1138,9 @@
   /* Focus view's line for each run of rows it hides, as the Claude Code panel folds each run of a turn's calls between
      two of the rows it keeps into one row: by the id of the run's first row. A run is rows of one turn that Focus view
      hides with none it keeps between them; a row the page never shows (a hidden row, a quiet reply, a quiet turn's
-     work, the figures) neither ends a run nor is in one. `before` and `last`, the ids of the run's first and last rows,
+     work, the figures) neither ends a run nor is in one, and nor does a turn's change card, which comes after the
+     turn's first file change and goes after its last reply once it has ended (changesSpot), where Codex's page closes
+     the turn with it. `before` and `last`, the ids of the run's first and last rows,
      which the line goes in front of and its Collapse row after; `rows`, the ids of all its rows; `turn`, its turn;
      `ids`, its calls in order; `calls`, `running` and `failed`, how many calls it holds, how many of them still run and
      how many failed; `latest`, the one started last of those still running, else the one started last; and `until`,
@@ -1151,6 +1155,7 @@
       if (!it || it.hidden === true || it.quiet === true || it.quietTurn === true || it.kind === 'figures') continue;
       /* The todo list Focus view keeps (focusKept) stays after the line of the run it is in, as the panel keeps it. */
       if (it.kind === 'tool' && it.name === 'TodoWrite' && !hidden.has(it.id)) continue;
+      if (changeCard(it) && !hidden.has(it.id)) continue;
       if (!hidden.has(it.id)) {
         if (line && line.turn === it.turn && Number(it.at) > 0) line.until = Number(it.at);
         line = null;
@@ -1207,7 +1212,8 @@
     if (!prev || !item || SIDE_KINDS.has(item.kind)) return true;
     /* Questions an agent left in its reply leave Focus view once answered. */
     if (item.kind === 'other' && prev.answered !== item.answered) return true;
-    return wasShare !== share || (prev.hidden === true) !== (item.hidden === true) || (prev.narration === true) !== (item.narration === true);
+    return wasShare !== share || (prev.hidden === true) !== (item.hidden === true) || (prev.narration === true) !== (item.narration === true)
+      || (prev.besideWords === true) !== (item.besideWords === true);
   }
 
   /* The message boxes pinIndex() and pinPlace() are given, as { length, at(i), end(i) }. */
@@ -1291,6 +1297,25 @@
     const floor = next ? Math.min(next[1].top, typeof next[1].head === 'number' ? next[1].head : Infinity) - top - below : end - below;
     const up = Math.max(0, top + room - floor);
     return up < top + room ? { index: at, up } : null;
+  }
+
+  /* Whether the pin takes user entry `entry` (the page's { el, box, lineHead }) as one of your messages: one shown in the
+     log, unless it is folded to one line (media/line-msg.js), as a message that did not come from you is. The Claude Code
+     panel draws a message another conversation or a subagent sent as such a line; there it begins no turn, and the
+     panel pins only a prompt you typed. Like the program's other lines, the line is not pinned, and the message pinned
+     over the turn it comes in stays pinned past it, on every agent's page. */
+  function pinTakes(entry) {
+    return !!entry && !entry.lineHead && entry.el.getClientRects().length > 0;
+  }
+  /* User entry `entry`'s message box as pinIndex() and pinPlace() are given it, { top, bottom, head }, from `top`, the
+     top of the log, `head` the top of its row; null for one the pin does not take (pinTakes). A box that takes no room,
+     as while the message is edited in its place, is measured by its row: it would measure as at the top of the window,
+     which reads as scrolled out above the log. */
+  function pinRect(entry, top) {
+    if (!pinTakes(entry)) return null;
+    const box = entry.box && entry.box.getClientRects().length > 0 ? entry.box : entry.el;
+    const r = box.getBoundingClientRect();
+    return { top: r.top - top, bottom: r.bottom - top, head: entry.el.getBoundingClientRect().top - top };
   }
 
   /* Whether your message has the room to be pinned, as the Claude Code panel's new look decides it on every agent's page:
@@ -3560,6 +3585,8 @@
     pinHasRoom,
     pinIndex,
     pinPlace,
+    pinRect,
+    pinTakes,
     planBarCalls,
     planFeedback,
     planFeedbackParts,
@@ -5105,8 +5132,12 @@
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   }
 
-  /* The reply the running turn is writing: the last entry, while the conversation is not idle. */
-  const streaming = (entry) => !!head && head.status !== 'idle' && ordered[ordered.length - 1] === entry;
+  /* The head the update being taken brings, while its rows are put before the head is drawn (the 'update' message), so
+     that a reply whose first words come with its turn's start is one being written already. */
+  let headComing = null;
+  /* The reply the running turn is writing: the last entry, while the conversation is not idle, or the update being
+     taken starts a turn. */
+  const streaming = (entry) => ((!!head && head.status !== 'idle') || (!!headComing && headComing.status !== 'idle')) && ordered[ordered.length - 1] === entry;
   /* A thinking row's words on a Claude Code or OpenCode page, as the Claude Code panel's new look writes them
      (P.thoughtLabel). How long it thought is the time the agent gives (`durationMs`), or else, for a row this page saw
      while it ran, the time from its start to the next row of its turn or to the turn's end; a row only replayed has
@@ -5365,10 +5396,15 @@
       else close();
       const remark = row && remarks.has(n);
       if (n.classList.contains('reply')) n.classList.toggle('remark', remark);
-      /* A reply keeps its time line before its words, as over each row of a turn's work, on every page. */
+      /* A reply keeps its time line before its words, as over each row of a turn's work, on every page. A Codex reply
+         keeps the heading only a screen reader reads right before its words (codex-messages.js roleHeading), so there
+         the line goes before that heading: put between them, the line and the heading would trade places each time one
+         of them is moved back. */
       const words = n.classList.contains('reply') ? n.querySelector(':scope > .md') : null;
       const stampLine = words && n.querySelector(':scope > .meta');
-      if (stampLine && stampLine.nextElementSibling !== words) words.before(stampLine);
+      const said = words && words.previousElementSibling;
+      const head = said && said.getAttribute('data-conversation-role') != null ? said : words;
+      if (stampLine && stampLine.nextElementSibling !== head) head.before(stampLine);
       if (row && !n.classList.contains('reply')) steps.push(n);
       else if (remark) steps.push(n);
       else { closeSteps(); if (n.dataset.steps !== undefined) delete n.dataset.steps; }
@@ -5588,12 +5624,15 @@
     const how = P.replyStreamingOf(composerSet.replyStreaming);
     return how !== 'asItArrives' && !!e.item && e.item.kind === 'text' && e.item.ended !== true && streaming(e) ? how : '';
   };
-  /* Draws all of a reply's row at once, the drawing that waited for it dropped. */
+  /* Draws all of a reply's row at once, the drawing that waited for it dropped. A row a reset is still to put in the
+     log is drawn as it goes in (showStaged); it shows from then on, as it was held out of sight only while it waited
+     (paintUnwritten): a reset's rows are made under the head the page had, so a reply its view ends is held while
+     they are made when that head was of a turn running, and let go once the view's own head says the turn ended. */
   const drawWhole = (e) => {
     e.text = e.full;
     toRender.delete(e);
     pace.drop(e);
-    if (staged.contains(e.el)) { scheduleRender(e); return; }
+    if (staged.contains(e.el)) { scheduleRender(e); paintUnwritten(e); return; }
     drawEntry(e);
     paintUnwritten(e);
     if (stick) scrollEnd();
@@ -12588,12 +12627,12 @@
     if (m && m.type === 'runInBackground' && m.toolId) focusLineOf.answer(m.toolId, m.outcome);
   });
   /* A row drawn again keeps Focus view's mark, which its drawing may have taken off with its class names; a call or a
-     thought, which Focus view always hides, has it from its first drawing on, but for a narration with words, which
-     no page hides (FF.folded). */
+     thought, which Focus view always hides, has it from its first drawing on, but for a narration with words and a
+     thought with words that came with the model's words, which no page hides (FF.folded). */
   function markFocusOut(e) {
     if (!focusMarked || !e.item) return;
     const hides = (e.item.kind === 'tool' || (e.item.kind === 'reasoning' && (!!FF || !P.thoughtSaid(e.item))) || (!!focusOut && focusOut.has(e.item.id)))
-      && !(e.item.narration === true && P.thoughtSaid(e.item));
+      && !((e.item.narration === true || e.item.besideWords === true) && P.thoughtSaid(e.item));
     const out = hides && !focusOpen.has(focusRunKey(e));
     if (out !== e.el.classList.contains('focus-out')) e.el.classList.toggle('focus-out', out);
   }
@@ -12900,8 +12939,9 @@
   function updatePin() {
     const users = view.pin ? userEntries : [];
     const top = log.getBoundingClientRect().top;
-    const shownAt = (k) => users[k].el.getClientRects().length > 0;
-    /* Message k's turn ends at the bottom of the last visible row before the next visible message, less its bottom
+    /* A message folded to one line is passed over, as the program's lines are (P.pinTakes). */
+    const shownAt = (k) => P.pinTakes(users[k]);
+    /* Message k's turn ends at the bottom of the last visible row before the next message the pin takes, less its bottom
        padding, through which the line down the reply runs on below the text. */
     const endOf = (k) => {
       let j = k + 1;
@@ -12914,11 +12954,7 @@
     };
     const rects = {
       length: users.length,
-      at: (k) => {
-        if (!shownAt(k)) return null;
-        const r = (users[k].box || users[k].el).getBoundingClientRect();
-        return { top: r.top - top, bottom: r.bottom - top, head: users[k].el.getBoundingClientRect().top - top };
-      },
+      at: (k) => P.pinRect(users[k], top),
       end: endOf,
     };
     /* Each scroll step measures the pin again, so what it shows already is not written again: a write before the
@@ -13022,10 +13058,11 @@
     }
     /* On a Claude Code or OpenCode page your message lands where the pin would show it, as the Claude Code panel's
        Previous Prompt leaves a message at the top of its turn, so that it is not pinned over itself; another row, a
-       call's card or a reply, lands clear of the message pinned over its turn (clearOfPin). */
-    const at = LOOK === 'codex' ? 8 : entry.item && entry.item.kind === 'user' ? parseFloat(getComputedStyle(pinEl).top) || 8 : clearOfPin(entry.el);
+       call's card, a reply or a message folded to one line, which the pin passes over (P.pinTakes), lands clear of the
+       message pinned over its turn (clearOfPin). */
+    const at = LOOK === 'codex' ? 8 : entry.item && entry.item.kind === 'user' && !entry.lineHead ? parseFloat(getComputedStyle(pinEl).top) || 8 : clearOfPin(entry.el);
     scrollLogTo(entry.el, false, at);
-    const own = LOOK === 'panel' && !!entry.item && entry.item.kind === 'user';
+    const own = LOOK === 'panel' && !!entry.item && entry.item.kind === 'user' && !entry.lineHead;
     if (own) landClear(entry, at);
     holdAt(entry.el, at, own ? () => landClear(entry, at) : null);
     entry.el.classList.add('flash');
@@ -13047,8 +13084,7 @@
      the box a fraction of a pixel above the place asked for; the log then goes back by that much, and by a screen pixel
      more where that is not enough. */
   function landClear(entry, at) {
-    const box = entry.box || entry.el;
-    const over = () => at - (box.getBoundingClientRect().top - log.getBoundingClientRect().top);
+    const over = () => { const r = P.pinRect(entry, log.getBoundingClientRect().top); return r ? at - r.top : 0; };
     const q = 1 / (window.devicePixelRatio || 1);
     for (let i = 0; i < 3 && over() > 0.05; i++) log.scrollTop -= over() + i * q;
   }
@@ -16112,6 +16148,7 @@
       if (was !== statusEl.hidden && !resetting) markLines();
       statusEl.removeAttribute('data-compacting');
       if (RN) { RN.speech(retrySaid, null); RN.paint(statusEl, null, 0); }
+      redrawAt(Infinity);
       if (asked) {
         statusEl.className = 'waiting';
         statusEl.textContent = 'Waiting for your answer';
@@ -16125,6 +16162,7 @@
        from a program that does not say when it sends. */
     const now = hostNow();
     const r = LOOK === 'codex' || !RN || !head.retry || RN.lapsed(head.retry, now) ? null : head.retry;
+    redrawAt(r ? RN.overAt(r) - now : Infinity);
     const said = RN && RN.speech(retrySaid, r);
     if (said) sayToReader(said);
     const was = statusEl.hidden;
@@ -16189,6 +16227,15 @@
   }
   /* What the working line last told a screen reader of a retry (media/retry-note.js speech). */
   const retrySaid = { attempt: Infinity, reason: '' };
+  /* The working line drawn again `ms` from now, when the retry it shows is over (RN.overAt), so that its note goes as
+     the retry gets under way: the line's once-a-second clock alone would keep it up to a second longer, and a turn that
+     ends in that second would then take the taller line away with it, moving the rows of a log at its end. Infinity
+     cancels it; a wait past what a timer holds draws the line sooner, which changes nothing. */
+  let retryTimer = 0;
+  function redrawAt(ms) {
+    if (retryTimer) { clearTimeout(retryTimer); retryTimer = 0; }
+    if (Number.isFinite(ms)) retryTimer = setTimeout(() => { retryTimer = 0; renderStatus(); }, Math.min(Math.max(0, ms) + 10, 0x7fffffff));
+  }
   /* The calls of the turn that runs, in order, a subagent's left out. */
   function turnCalls() {
     const from = head && head.turnStartedAt;
@@ -20319,7 +20366,12 @@
       });
     } else if (m.type === 'update') {
       const wasAtBottom = stick;
-      for (const item of m.items || []) upsert(item);
+      headComing = m.head || null;
+      try {
+        for (const item of m.items || []) upsert(item);
+      } finally {
+        headComing = null;
+      }
       /* The agent map that changed with the head comes with it (chat-panel.js flush), and is kept before the head is
          drawn, so that the pill is drawn from both: as a turn ends, the head no longer counts the turn's commands and the
          map has those it left running. */

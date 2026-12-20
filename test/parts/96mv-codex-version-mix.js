@@ -20,6 +20,9 @@
  *              decides whether Codex loads the plugin, and their windows' passes and reloads change nothing after it
  *   trust      a build that writes no note puts its copy back again and again: this build trusts the hooks only while
  *              Codex holds its own copy, so the trust Codex keeps for each hook does not swap between the two copies
+ *   elsewhere  a newer build installed its copy into a Codex home of its own: an older build's install into another
+ *              Codex home that holds no copy puts the staged copy in as it is, without staging its own, for its Install
+ *              command and its start-up pass alike, and then installs nothing more
  */
 const fs = require('fs');
 const path = require('path');
@@ -247,5 +250,58 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       const back = await r.engine.pluginHooks({ source: ours });
       eq([back.ours, back.review.length], [true, 0], 'with this build\'s copy back in place, its hooks are this build\'s to trust, and already trusted');
     } finally { await r.engine.dispose(); }
+  });
+
+  /* ── elsewhere ── */
+  await section('elsewhere', async () => {
+    const OLD = { version: '7.0.0', installed: 1000 }, NEW = { version: '7.0.0', installed: 2000 };
+    /* An engine of the older build against Codex home `name`, sharing the Agent Tower folder of `r`, the newer build's. */
+    const besideOf = (r, name) => {
+      const home = tmp(`${name}-codex`);
+      const log = path.join(tmp(`${name}-log`), 'requests.jsonl');
+      const channel = { name: 'Test', program: process.execPath, args: [fakeServer], env: { FAKE_CODEX_EXTRA: extra, CODEX_HOME: home, FAKE_CODEX_LOG: log } };
+      const engine = createEngine({ channels: () => [channel], env: process.env, agentTowerHome: r.aph, storageDir: tmp(`${name}-storage`) });
+      return { home, engine, count: (method) => readJsonLines(log).filter((x) => x.method === method).length };
+    };
+    const stampOf = (stage) => { try { return fs.readFileSync(path.join(stage, plugin.STAGED_BY), 'utf8'); } catch (_) { return ''; } };
+    const stagedDigest = (stage) => { try { return fs.readFileSync(path.join(stage, names.PLUGIN, plugin.DIGEST_FILE), 'utf8'); } catch (_) { return ''; } };
+
+    /* Both builds carry the same files, as one version VS Code installed twice: the older build's Install command. */
+    const same = room('vm-else-same');
+    const older = besideOf(same, 'vm-else-same-older');
+    const tree = treeOf('vm-else-same-tree', '# both builds');
+    try {
+      await same.engine.installPlugin({ source: tree, python: S, build: NEW });
+      const stamp = stampOf(same.stage);
+      const r = await older.engine.installPlugin({ source: tree, python: S, build: OLD, load: true });
+      const st = await older.engine.pluginStatus({ source: tree, python: S });
+      const hooks = await older.engine.pluginHooks({ source: tree });
+      eq([r.newer, r.placed, r.loaded, st.installed.why, st.load, hooks.ours, hooks.review.length > 0, stampOf(same.stage) === stamp, older.count('plugin/install')],
+        [NEW, true, true, 'current', 'loaded', true, true, true, 1],
+        'the older build\'s Install command, into a Codex home with no copy, installs the newer build\'s copy of the same files as it was staged, leaving its note; its hooks then wait for this build\'s trust');
+      const passes = [];
+      for (let i = 0; i < ROUNDS; i++) { passes.push(await passOf(same, tree, NEW)()); passes.push(await passOf(older, tree, OLD)()); }
+      eq([passes.filter(Boolean).length, same.count('plugin/install'), older.count('plugin/install'), stampOf(same.stage) === stamp], [0, 1, 1, true],
+        'then twenty rounds of both builds\' passes install nothing in either Codex home');
+    } finally { await same.engine.dispose(); await older.engine.dispose(); }
+
+    /* The newer build carries other files: the older build's start-up pass. */
+    const other = room('vm-else-other');
+    const behind = besideOf(other, 'vm-else-other-older');
+    const theirs = treeOf('vm-else-other-new', '# the newer build');
+    const ours = treeOf('vm-else-other-old', '# the older build');
+    try {
+      await other.engine.installPlugin({ source: theirs, python: S, build: NEW });
+      const stamp = stampOf(other.stage), staged = stagedDigest(other.stage);
+      const r = await passOf(behind, ours, OLD)();
+      const hooks = await behind.engine.pluginHooks({ source: ours });
+      eq([!!r && r.newer, !!r && r.placed, plugin.installedDigest(behind.home, '1.0.0') === plugin.sourceDigest(theirs), hooks.ours,
+        stampOf(other.stage) === stamp, stagedDigest(other.stage) === staged],
+      [NEW, true, true, false, true, true],
+      'the older build\'s start-up pass, into a Codex home with no copy, installs the newer build\'s copy as it was staged, not its own, and does not take those hooks for its own to trust');
+      for (let i = 0; i < ROUNDS; i++) { await passOf(other, theirs, NEW)(); await passOf(behind, ours, OLD)(); }
+      eq([other.count('plugin/install'), behind.count('plugin/install'), plugin.installedDigest(behind.home, '1.0.0') === plugin.sourceDigest(theirs), stampOf(other.stage) === stamp],
+        [1, 1, true, true], 'then twenty rounds of both builds\' passes install nothing more, and the newer build\'s copy stays in both');
+    } finally { await other.engine.dispose(); await behind.engine.dispose(); }
   });
 };

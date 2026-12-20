@@ -77,7 +77,7 @@ const has = (n, cls) => String(n.className || '').split(/\s+/).includes(cls);
  */
 function page() {
   const code = [
-    /\n {2}const streaming = [^\n]*\n/.exec(PAGE)[0],
+    /\n {2}let headComing = null;\n[^]*?\n {2}const streaming = [^\n]*\n/.exec(PAGE)[0],
     HELPERS(),
     slice('\n  const thinking = new Set();', '\n  /* Entries whose last, still open code block was drawn plain'),
     slice('\n  function metaRow(cls, stamped) {', '\n  /* The time each turn\'s message was sent'),

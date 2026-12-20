@@ -122,8 +122,8 @@ test("on every agent's page a reply's time, and on the turn's last reply its fig
   assert.match(block, /body \.msg\.reply\.tl > \.reply-acts \{\n  margin-top: 4px;/, 'Copy and Bookmark under the reply');
   assert.match(block, /body \.msg\.reply\.tl\.remark > \.meta \{\n  float: left;\n  display: block;\n  height: 19\.5px;\n  margin: 0 6px 0 0;\n  line-height: 19\.5px;\n\}/,
     'a remark\'s time comes first on the first line of its text, one line high');
-  assert.match(PAGE, /const stampLine = words && n\.querySelector\(':scope > \.meta'\);\n\s*if \(stampLine && stampLine\.nextElementSibling !== words\) words\.before\(stampLine\);/,
-    'chat.js puts a reply\'s time line before its words, a remark\'s too, on every page');
+  assert.match(PAGE, /const stampLine = words && n\.querySelector\(':scope > \.meta'\);\n\s*const said = words && words\.previousElementSibling;\n\s*const head = said && said\.getAttribute\('data-conversation-role'\) != null \? said : words;\n\s*if \(stampLine && stampLine\.nextElementSibling !== head\) head\.before\(stampLine\);/,
+    'chat.js puts a reply\'s time line before its words, a remark\'s too, on every page, and on a Codex page before the heading only a screen reader reads right before them');
   assert.doesNotMatch(PAGE, /META_OVER/, 'whatever the agent');
   assert.match(PAGE, /entry\.el = el\('div', 'msg reply tl'\);\n\s*const \{ meta, time, stamp \} = metaRow\('', true\);\n\s*entry\.meta = meta;\n\s*entry\.time = time;\n\s*entry\.stamp = stamp \|\| null;\n\s*entry\.body = el\('div', 'md'\);[\s\S]{0,340}\n\s*entry\.el\.append\(meta, entry\.body\);\n\s*break;/,
     'the time comes before the words in the row on a Claude Code, OpenCode or Codex page');
