@@ -6,7 +6,8 @@
 /*
  * Show Status's lines about the engines of Agent Tower's chat pages (src/host.js). The chat pages hand the core their
  * backend's engine(id) (chat/index.js, chat/src/host/backend.js), and each engine in ENGINES that has statusRows()
- * gives its own lines (src/engines/claude/program.js, src/engines/codex/status.js), Claude Code's first. Nothing is
+ * gives its own lines (src/engines/claude/program.js, src/engines/codex/status.js, chat/src/antigravity/index.js),
+ * Claude Code's first, then Codex's and Antigravity's. Nothing is
  * started for them: statusRows() is called without `start`, and an engine the backend has not loaded yet is not loaded
  * here.
  *
@@ -21,7 +22,8 @@
  */
 const engineRegistry = require('./engines/registry');
 
-const ENGINES = Object.freeze(['claude', 'codex'].map((id) => Object.freeze({ id, label: engineRegistry.labelOf(id) })));
+/* The engines whose own lines Show Status writes (src/engines/registry.js statusLines), in listing order. */
+const ENGINES = Object.freeze(engineRegistry.ENGINES.filter((d) => d.statusLines).map((d) => Object.freeze({ id: d.id, label: d.label })));
 const WAIT_MS = 12000;
 
 function within(p, ms) {

@@ -13,12 +13,16 @@ const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
-const AGENTS = ['claude', 'codex', 'opencode'];
+const AGENTS = ['claude', 'codex', 'opencode', 'antigravity'];
 /* Hooks not every agent's part ships: file name -> the agents whose part has it. */
 const ONLY = {};
 /* A session id in each agent's format. */
 const SIDS = { claude: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', codex: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
-  opencode: 'ses_df3c20000ffeFakeSession016' };
+  opencode: 'ses_df3c20000ffeFakeSession016', antigravity: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee' };
+/* Agents whose Stop hook keeps the turn going with a block and a reason; the others add context for later. */
+const BLOCKS = ['codex', 'antigravity'];
+/* Agents whose plugin writes its own short turn record, in OpenCode's line shapes, for a hook to read as the transcript. */
+const RECORDS = ['opencode', 'antigravity'];
 
 module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
   const shared = path.join(root, 'shared', 'plugin');
@@ -48,7 +52,8 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
   }
 
   /* The supervisor skill. Claude Code's version works through the relay and peek scripts and Claude Code's own tools;
-     Codex's and OpenCode's name the seven supervise tools instead and say what only a Claude Code supervisor can do.
+     Codex's and OpenCode's name the seven supervise tools instead and say what only a Claude Code or an Antigravity
+     supervisor can do.
      Codex's and OpenCode's, which Agent Tower's chat pages ship, say that the supervisor has to be open in Agent Tower
      and name no other extension. Each keeps one
      description line, the same version and the same sections in the same order. */
@@ -70,14 +75,18 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
       '--take', '--drop', '--all', '--new', '--archive', '--take-lead', '--hand-over', '--transfer', '--draft'];
     eq([!!front(made.claude)[1], TOOLS.filter((t) => made.claude.includes(t)), missing(made.claude, ['steward-relay.py', 'steward-peek.py', 'SendMessage', 'CronCreate']),
       relayed.filter((o) => !new RegExp(`(^|[^\\w-])${o}(?![\\w-])`).test(made.claude)),
-      missing(made.claude, ['Claude Code, Codex or OpenCode conversations', '`codex:` followed by its thread id', '(codex:', 'Codex)',
-        '`--close`, `--resume` and `--archive` take the key and work as they do for a Claude Code conversation', 'does not reach a Codex or OpenCode conversation',
+      missing(made.claude, ['Claude Code, Codex, OpenCode or Antigravity conversations', '`codex:` followed by its thread id', '(codex:', 'Codex)',
+        '`antigravity:` followed by its conversation id', '(antigravity:', 'Antigravity)',
+        '`--close`, `--resume` and `--archive` take the key and work as they do for a Claude Code conversation',
+        'does not reach a Codex, OpenCode or Antigravity conversation', 'Agent Tower refuses a move to a Codex, OpenCode or Antigravity conversation',
+        'If the target is a Codex, OpenCode or Antigravity supervisor', 'A Codex conversation you lead cannot hand you a message this way',
         'turns a conversation\'s title or session id in your reply into a link']),
       made.claude.includes('source=opencode-plus&session')],
     [true, [], [], [], [], false],
     'Claude Code\'s supervisor skill works through steward-relay.py and steward-peek.py, names none of the supervise tools, still covers every '
-      + 'relay option a supervisor runs, and treats Codex conversations as it treats OpenCode ones: the codex: key, the list line, --close, '
-      + '--resume and --archive by key, no SendMessage, and the chat page\'s own link to a title or session id');
+      + 'relay option a supervisor runs, and treats Codex and Antigravity conversations as it treats OpenCode ones: the codex: and antigravity: keys, '
+      + 'the list lines, --close, --resume and --archive by key, no SendMessage, no move to one, and the chat page\'s own link to a title or session '
+      + 'id; of those it leads, Antigravity and OpenCode ones hand off and Codex ones do not');
     /* Claude Code's skill has the supervisor move conversations itself with steward-relay.py --transfer, as the script
        and Agent Tower do, and nowhere tells it not to or says that only the user can. */
     const flat = made.claude.replace(/\s+/g, ' ');
@@ -108,13 +117,74 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
       const [, description, version] = front(s);
       eq([!!description && description.length <= 1024, version === front(made.claude)[2], sections(s).join('|') === sections(made.claude).join('|'),
         missing(s, TOOLS), CLAUDE_ONLY.filter((w) => s.includes(w)), /`thread`/.test(s),
-        missing(s, ['Only a Claude Code supervisor can', 'open a new conversation', 'archive conversations', 'move conversations to another supervisor',
-          'suggested answer', OPEN[agent], 'no window took it', 'it is unclear whether it was done']),
+        missing(s, ['Only a Claude Code or an Antigravity supervisor can', 'open a new conversation', 'archive conversations', 'move conversations to another supervisor',
+          'suggested answer', OPEN[agent], 'no window took it', 'it is unclear whether it was done', 'only a Claude Code or an Antigravity supervisor can open one',
+          'and an OpenCode one can also hand you a message', 'that are not OpenCode ones cannot hand you a message this way']),
         UNNAMED.filter((w) => s.includes(w))],
       [true, true, true, [], [], agent === 'codex', [], []],
       `the ${agent} supervisor skill has one description line, Claude Code's version and sections, names the seven supervise tools`
         + `${agent === 'codex' ? ' with the thread argument' : ' with no id argument'} and none of Claude Code's scripts or tools, `
-        + 'and says what only a Claude Code supervisor can do and that the supervisor has to be open in Agent Tower, naming no other extension');
+        + 'and says what only a Claude Code or an Antigravity supervisor can do, that the supervisor has to be open in Agent Tower and that only '
+        + 'an OpenCode conversation hands off to it, naming no other extension');
+    }
+    /* Antigravity's works through the same scripts as Claude Code's, run with run_command from the plugin's folder, and
+       covers the relay options a Claude Code supervisor has, but --temp (an Antigravity conversation cannot be
+       temporary); it names none of the supervise tools and none of Claude Code's own tools, and does not say that only a
+       Claude Code supervisor can open, close or archive conversations. Every command names a script by its full path. */
+    {
+      const s = made.antigravity || '';
+      const [, description, version] = front(s);
+      const commands = s.split('\n').map((l) => l.trim()).filter((l) => /^python3 \S*steward/.test(l));
+      eq([!!description && description.length <= 1024, version === front(made.claude)[2], sections(s).join('|') === sections(made.claude).join('|'),
+        TOOLS.filter((t) => s.includes(t)), ['SendMessage', 'CronCreate', 'run_in_background', '--temp', 'Only a Claude Code supervisor',
+          'only a Claude Code supervisor'].filter((w) => s.includes(w)),
+        relayed.filter((o) => o !== '--temp' && !new RegExp(`(^|[^\\w-])${o}(?![\\w-])`).test(s)),
+        missing(s, ['steward-relay.py', 'steward-peek.py', 'steward.py --key "antigravity:$ANTIGRAVITY_CONVERSATION_ID" --list', 'run_command',
+          OPEN.codex, 'no window took it', 'it is unclear whether it was done', 'steward-peek.py --said antigravity:$ANTIGRAVITY_CONVERSATION_ID',
+          'starts a new Antigravity conversation', 'If you lead a Claude Code, an OpenCode or an Antigravity conversation, it can hand you a message',
+          'The Codex conversations you lead cannot hand you a message this way',
+          'python3 ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.py --suggest-title <session id or key>']),
+        commands.length >= 10 && commands.every((l) => l.startsWith('python3 ~/.gemini/config/plugins/agent-work-plan/hooks/')),
+        UNNAMED.filter((w) => s.includes(w))],
+      [true, true, true, [], [], [], [], true, []],
+      'the antigravity supervisor skill has one description line, Claude Code\'s version and sections, works through steward.py, steward-peek.py and '
+        + 'steward-relay.py by their full path in the plugin\'s folder, names no supervise tool and no tool of Claude Code\'s, covers opening, closing, '
+        + 'resuming, archiving, moving, drafting and suggesting a title as a Claude Code supervisor does, and takes a handoff from a Claude Code, an '
+        + 'OpenCode or an Antigravity conversation it leads');
+    }
+    /* Codex's and OpenCode's know Antigravity conversations as Claude Code's does: the key, the list line and the refused
+       rename. In every skill a sentence names what it refers to: the conversation a prompt waits in, which may have no
+       window; the script or tool that refuses a rename, not the peek just before it; a close-and-reopen only for a
+       conversation that has a tab, since --open and --resume open none by default; the command that prints the new
+       session id; and who leads a dropped conversation. */
+    {
+      const ANTIGRAVITY = ['Claude Code, Codex, OpenCode or Antigravity conversations', 'four agents: Claude Code, Codex, OpenCode and Antigravity',
+        '`codex`, `antigravity`, or `opencode`', '(antigravity:0f3c9b62-7d41-4e8a-9c55-2b6e1d8a4f17, Antigravity): idle, or not open in any window',
+        'Agent Tower refuses to rename an Antigravity conversation, and `supervise_relay` answers `Not done: Antigravity cannot rename conversations from here`'];
+      const LEAD = 'another supervisor that manages it becomes its lead: one that is open, if any, otherwise one that was open in the past 10 minutes';
+      const TAB = 'and the conversation has a tab (you added `--tab` or `--show`), close the tab with';
+      const want = {
+        claude: [['`steward-relay.py` refuses a rename', 'It does not count toward the 30 minutes after your own last rename or title suggestion',
+          'When `--open` succeeds, it prints the new conversation\'s ID as `Session id: <session id>`', TAB, 'If it has no tab, or it still does not load',
+          'Reopen a conversation with `--resume` only if the user named it', 'the prompt is waiting in that conversation', LEAD],
+        ['The script refuses a rename', 'The rename does not count toward the 30-minute interval', 'On success, use the ID printed',
+          'Open a conversation only if the user named it', 'waiting in that window', 'if there is none, it has no lead']],
+        codex: [[...ANTIGRAVITY, '`supervise_relay` refuses a rename', 'and `supervise_relay` gives the reason', 'the prompt is waiting in that conversation', LEAD],
+          ['three agents', 'The tool refuses a rename', 'does not accept your message, and the tool gives the reason', 'waiting in that window',
+            'if there is none, it has no lead']],
+        antigravity: [['`steward-relay.py` refuses a rename', TAB, 'If it has no tab, or it still does not load',
+          'Reopen a conversation with `--resume` only if the user named it', 'the prompt is waiting in that conversation',
+          '(antigravity:0f3c9b62-7d41-4e8a-9c55-2b6e1d8a4f17, Antigravity)', 'in the folder the new supervisor should work in',
+          'Close your rows for the moved conversations as dropped', LEAD],
+        ['The script refuses a rename', 'Open a conversation only if the user named it', 'waiting in that window', 'For either target',
+          'You may give a conversation you have just opened', 'in the project folder they named', 'if there is none, it has no lead']],
+      };
+      want.opencode = want.codex;
+      const flatOf = (s) => (s || '').replace(/\s+/g, ' ');
+      eq(AGENTS.map((a) => [a, missing(made[a] || '', want[a][0]), want[a][1].filter((w) => flatOf(made[a]).includes(w))]),
+        AGENTS.map((a) => [a, [], []]),
+        'Codex\'s and OpenCode\'s supervisor skills name Antigravity conversations, their key and list line and the refused rename, and every '
+          + 'supervisor skill names what each changed sentence refers to');
     }
   }
 
@@ -211,11 +281,42 @@ print(json.dumps([A.scratch_dir({"session_id": s} if s is not None else {}) for 
       'and ~/.agent-tower-chat/scratch/<session id> without AGENT_TOWER_CHAT_HOME');
   }
 
+  /* Antigravity's plans are in <Antigravity's folder>/plugins/data/agent-work-plan-agent-tower: the folder the copy is
+     installed in (<folder>/config/plugins/<plugin>/hooks/), else ~/.gemini. Its own folder for a conversation is
+     AGENT_TOWER_CHAT_HOME/scratch/<conversation id>, and none for an id not of a conversation's shape. */
+  {
+    const probe = `
+import json, os, sys
+sys.path.insert(0, sys.argv[1])
+import plan_agent as A
+print(json.dumps([A.FALLBACK, A.DATA_ENV, A.SOURCE_ID, A.SELF_ENV, A.TURN_FIELD, A.STOP_REENTERS, A.BRIEF_AFTER_MOVES,
+                  A.stop_output({}, "R"), [A.scratch_dir({"session_id": s}) for s in json.loads(sys.argv[2])]]))
+`;
+    const user = tmp('antigravity-user');
+    const installed = path.join(tmp('antigravity-installed'), '.gemini');
+    const hooks = path.join(installed, 'config', 'plugins', 'agent-work-plan', 'hooks');
+    fs.mkdirSync(hooks, { recursive: true });
+    fs.copyFileSync(path.join(shared, 'antigravity', 'plan_agent.py'), path.join(hooks, 'plan_agent.py'));
+    const chat = tmp('antigravity-chat-home');
+    const ids = [SIDS.antigravity, `${SIDS.antigravity}/../x`, 'ses_df3c20000ffeFakeSession016'];
+    const where = (dir) => {
+      const r = run(['-c', probe, dir, JSON.stringify(ids)], '', { HOME: user, USERPROFILE: user, AGENT_TOWER_CHAT_HOME: chat });
+      try { return JSON.parse(r.stdout); } catch (_) { return r.stderr || r.stdout; }
+    };
+    const loose = where(hooksOf.antigravity);
+    eq(loose, [path.join(user, '.gemini', 'plugins', 'data', 'agent-work-plan-agent-tower'), [], 'antigravity', 'ANTIGRAVITY_CONVERSATION_ID', 'turn_id',
+      true, true, { decision: 'block', reason: 'R' }, [path.join(chat, 'scratch', SIDS.antigravity), null, null]],
+    "antigravity's plan_agent.py keeps the plans in ~/.gemini/plugins/data/agent-work-plan-agent-tower, names its sender by ANTIGRAVITY_CONVERSATION_ID, "
+      + 'stops with a block, and gives a conversation its own folder under AGENT_TOWER_CHAT_HOME/scratch only for an id of a conversation\'s shape');
+    eq(where(hooks)[0], path.join(installed, 'plugins', 'data', 'agent-work-plan-agent-tower'),
+      'and a copy installed in <folder>/config/plugins/<plugin>/hooks/ keeps them in that folder\'s plugins/data/');
+  }
+
   for (const agent of AGENTS) {
     const SID = SIDS[agent];
     const fields = agent === 'claude'
       ? { turn: 'prompt_id', remind: { hook_event_name: 'PostToolBatch', tool_calls: [{ tool_name: 'Bash', tool_input: { command: 'echo a > b' } }] } }
-      : { turn: 'turn_id', remind: { hook_event_name: 'PostToolUse', tool_name: agent === 'opencode' ? 'bash' : 'Bash', tool_input: { command: 'echo a > b' } } };
+      : { turn: 'turn_id', remind: { hook_event_name: 'PostToolUse', tool_name: { opencode: 'bash', antigravity: 'run_command' }[agent] || 'Bash', tool_input: { command: 'echo a > b' } } };
     const data = tmp(`data-${agent}`);
     const plan = path.join(data, SID + '.json');
     fs.writeFileSync(plan, JSON.stringify({ nodes: [{ title: 'A', state: 'todo' }] }));
@@ -226,7 +327,7 @@ print(json.dumps([A.scratch_dir({"session_id": s} if s is not None else {}) for 
       claude: [{ type: 'user', timestamp: '2026-01-01T00:00:00Z', message: { role: 'user', content: 'merge it' } }],
       codex: [{ timestamp: '2026-01-01T00:00:00Z', type: 'event_msg', payload: { type: 'item_completed', item: { type: 'UserMessage' } } }],
       opencode: [{ type: 'user_message', timestamp: '2026-01-01T00:00:00Z', text: 'merge it' }],
-    })[agent]
+    })[RECORDS.includes(agent) ? 'opencode' : agent]
       .map((l) => JSON.stringify(l)).join('\n') + '\n');
     const say = (hook, payload) => {
       const r = run([path.join(hooksOf[agent], hook), data], JSON.stringify({ session_id: SID, [fields.turn]: 't1', ...payload }));
@@ -237,9 +338,9 @@ print(json.dumps([A.scratch_dir({"session_id": s} if s is not None else {}) for 
     const stopped = say('nudge-work-plan.py', { hook_event_name: 'Stop', transcript_path: transcript, last_assistant_message: 'Should I merge it?' });
     const said = (o) => (o.hookSpecificOutput ? o.hookSpecificOutput.additionalContext : o.reason) || '';
     eq([/work plan \(1 todo\)/.test(said(injected)), /no row of the work plan is `doing`/.test(said(reminded)),
-      agent === 'codex' ? stopped.decision : stopped.hookSpecificOutput && stopped.hookSpecificOutput.hookEventName,
+      BLOCKS.includes(agent) ? stopped.decision : stopped.hookSpecificOutput && stopped.hookSpecificOutput.hookEventName,
       /asking the user something/.test(said(stopped))],
-    [true, true, agent === 'codex' ? 'block' : 'Stop', true],
+    [true, true, BLOCKS.includes(agent) ? 'block' : 'Stop', true],
     `with ${agent}'s inputs the plan is injected, the reminder speaks, and the Stop hook answers in ${agent}'s shape`);
     const NOTE = 'write it in the language you have been using with them, even though this note is in English.';
     const asks = (nodes) => {
@@ -264,14 +365,15 @@ print(json.dumps([A.scratch_dir({"session_id": s} if s is not None else {}) for 
         { timestamp: '2026-01-01T00:00:01Z', type: 'response_item', payload: { type: 'function_call', name: 'shell', arguments: '{"command":["ls"]}' } }],
       opencode: [{ type: 'user_message', timestamp: '2026-01-01T00:00:00Z', text: 'merge it' },
         { type: 'tool_call', timestamp: '2026-01-01T00:00:01Z', name: 'bash', input: { command: 'ls' } }],
-    })[agent].map((l) => JSON.stringify(l)).join('\n') + '\n');
+    })[RECORDS.includes(agent) ? 'opencode' : agent].map((l) => JSON.stringify(l)).join('\n') + '\n');
     const r = run([path.join(hooksOf[agent], 'nudge-work-plan.py'), bare],
       JSON.stringify({ session_id: SID, [fields.turn]: 't1', hook_event_name: 'Stop', transcript_path: worked, last_assistant_message: 'Done.' }));
     let offer = '';
     try { offer = said(JSON.parse(r.stdout)); } catch (_) { offer = r.stdout || r.stderr; }
     eq([/keeping no work plan/.test(offer), offer.endsWith(NOTE)], [true, true], `${agent}: the one offer of a plan ends by asking for the user's language too`);
     const ships = fs.existsSync(path.join(shared, agent, 'maintain-skill.txt'));
-    eq([offer.includes('agent-work-plan:maintain'), /\.\.|  /.test(offer)], [ships, false],
+    /* Antigravity lists a plugin's skills by their own names. */
+    eq([offer.includes(agent === 'antigravity' ? 'the skill maintain says' : 'agent-work-plan:maintain'), /\.\.|  /.test(offer)], [ships, false],
       `${agent}: the offer names the maintain skill only where the agent's part ships it, and reads as whole sentences either way`);
 
     /* The walk for the offer stops early and gives the same result as a walk through the whole tail: at the turn's
@@ -284,7 +386,7 @@ print(json.dumps([A.scratch_dir({"session_id": s} if s is not None else {}) for 
           { timestamp: '2026-01-01T00:00:01Z', type: 'response_item', payload: { type: 'function_call', name: 'shell', arguments: '{"command":["ls"]}' } }],
         opencode: [{ type: 'user_message', timestamp: '2026-01-01T00:00:00Z', text: 'go on' },
           { type: 'tool_call', timestamp: '2026-01-01T00:00:01Z', name: 'bash', input: { command: 'ls' } }],
-      })[agent].map((l) => JSON.stringify(l));
+      })[RECORDS.includes(agent) ? 'opencode' : agent].map((l) => JSON.stringify(l));
       /* Each case lists the tool calls after each user message, oldest first. */
       const shapes = [[3, 3, 1], [0, 0, 0, 4], [2, 2, 2, 2, 2], [5], [1, 1], [0, 2, 0, 3], [4, 0, 0, 0, 0, 0, 0, 2]];
       const cases = shapes.map((turns) => turns.flatMap((n) => [userLine, ...Array(n).fill(toolLine)]));

@@ -160,6 +160,20 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     eq(fs.readdirSync(dir), [], 'and writes nothing while it starts no agy');
   }
 
+  /* ── Antigravity's channels setting: Codex's shape, its own default, read as the other engines' are ── */
+  {
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+    const props = pkg.contributes.configuration.properties;
+    const agy = props['agentTower.chat.antigravity.channels'];
+    const codex = props['agentTower.chat.codex.channels'];
+    const shape = (x) => ({ ...x.items, properties: Object.fromEntries(Object.entries(x.items.properties).map(([k, v]) => [k, { ...v, description: '' }])) });
+    eq(agy && [agy.type, shape(agy), agy.scope, agy.default], ['array', shape(codex), 'machine', [{ name: 'Antigravity' }]],
+      'agentTower.chat.antigravity.channels has the shape of the Codex channels, a machine setting with one channel named Antigravity');
+    eq(pkg.capabilities.untrustedWorkspaces.restrictedConfigurations.includes('agentTower.chat.antigravity.channels'), true,
+      'and, as the other channels settings, is not read from an untrusted workspace');
+    eq(normalizeChannels(agy.default, 'Antigravity').channels, [{ name: 'Antigravity', program: '', args: [], env: {} }], 'its default is one channel of agy found on the machine');
+  }
+
   /* ── Channels ── */
   {
     const { channels, skipped } = normalizeChannels([

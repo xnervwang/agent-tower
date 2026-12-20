@@ -19,10 +19,15 @@ conversation sent through Agent Tower, whose first line says so (messaging.is_me
 is marked with the steward's name: one sent for the user, and a lead's hand-over note or a new lead's first message,
 whose first line Agent Tower writes (peeking.LEAD_LINE). A steward checks a handoff against them. Read-only.
 
+The conversation asking is the one whose session id its agent names in plan_agent.SELF_ENV, whichever agent's plugin
+carries this script. A plugin data directory given is taken for the folder of Claude Code's plans only when a Claude
+Code conversation asks.
+
 For another agent's conversation, whose key is "<source id>:<session id>" (steward_table.py), the state comes from
 Agent Tower's attention files (agent_states.py) and the plan from the path the Supervisor panel recorded in stewards.json.
 The latest reply and --said come from <session id>.reply.json, which its agent writes beside that plan at the end of
-each turn: { format, at, lastUserAt, said: [{ text, at }], reply }.
+each turn: { format, at, lastUserAt, said: [{ text, at }], reply }. A conversation of another agent asking about itself,
+which no supervisor manages and so has no recorded plan, is read from its plan in its agent's plans folder (own_dir()).
 """
 
 import os
@@ -38,16 +43,44 @@ from plan_common import utf8_output  # noqa: E402
 USAGE = "usage: steward-peek.py <session id> [<plugin data directory>] | --said <session id> [<plugin data directory>]\n"
 
 
+def caller():
+    """The key of the conversation running this, from the session id its agent names in plan_agent.SELF_ENV: as given
+    for a Claude Code one, "<plan_agent.SOURCE_ID>:<session id>" for another agent's; "" when it names none."""
+    sid = os.environ.get(A.SELF_ENV, "") if A.SELF_ENV else ""
+    if A.SOURCE_ID == steward_table.CLAUDE or not sid:
+        return sid
+    return steward_table.managed_id("%s:%s" % (A.SOURCE_ID, sid))
+
+
+def data_of(given):
+    """The plugin data directory named on the command line, for peek(): the folder of Claude Code's plans only when a
+    Claude Code conversation runs this, so None for another agent's."""
+    return given if A.SOURCE_ID == steward_table.CLAUDE else None
+
+
+def own_dir():
+    """The folder of this agent's plans, for peek() to read the conversation asking about itself: None for a Claude
+    Code conversation, whose messages come from its transcript; else the folder its environment names
+    (plan_agent.DATA_ENV), else plan_agent.FALLBACK."""
+    if A.SOURCE_ID == steward_table.CLAUDE:
+        return None
+    for name in A.DATA_ENV:
+        value = os.environ.get(name, "")
+        if value and "$" not in value and os.path.isabs(value):
+            return value
+    return A.FALLBACK
+
+
 def main(argv):
     utf8_output()
-    caller = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+    me = caller()
     if len(argv) in (3, 4) and argv[1] == "--said" and steward_table.managed_id(argv[2]):
-        print(peek(caller, argv[2], said=True, data=argv[3] if len(argv) > 3 else None))
+        print(peek(me, argv[2], said=True, data=data_of(argv[3] if len(argv) > 3 else None), own=own_dir()))
         return 0
     if len(argv) < 2 or not steward_table.managed_id(argv[1]):
         sys.stderr.write(USAGE)
         return 2
-    print(peek(caller, argv[1], data=argv[2] if len(argv) > 2 else None))
+    print(peek(me, argv[1], data=data_of(argv[2] if len(argv) > 2 else None), own=own_dir()))
     return 0
 
 

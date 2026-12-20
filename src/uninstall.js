@@ -14,6 +14,9 @@
  * registered. The backup directory and removal function for each agent are:
  *   Codex        <CODEX_HOME>/agent-work-plan-plans-<time>/    src/engines/codex/plugin.js uninstall
  *   Claude Code  ~/.agent-tower/backup/plans-<time>/claude/   chat/src/claude-workplan removeSync
+ * Antigravity's plans are not copied: removing the plugin's folder from ~/.gemini/config/plugins/ leaves its plans folder,
+ * ~/.gemini/plugins/data/agent-work-plan-agent-tower/, where it is (src/engines/antigravity/plugin.js uninstall), and a
+ * folder of that name that Agent Tower did not put there is left alone.
  *
  * If the plugin is absent from the agent's folder, skip that agent without starting its program. If no program
  * is available to remove the plugin, leave it registered. Claude Code loads the plugin from ~/.agent-tower/marketplace/
@@ -24,9 +27,10 @@
  * codex or claude on PATH, or the program in that agent's VS Code extension. CODEX_HOME and CLAUDE_CONFIG_DIR
  * come from this process's environment.
  *
- *   run()   Resolves to { codex, claude }. Each value is 'removed', 'failed', or the reason the plugin was
+ *   run()   Resolves to { codex, claude, antigravity }. Each value is 'removed', 'failed', or the reason the plugin was
  *           left alone: 'no manifest', 'other copies', or 'not installed'; for Claude Code also 'no claude
- *           program', 'not writable' (a file of its folder the removal writes) or 'copy failed' (the plans).
+ *           program', 'not writable' (a file of its folder the removal writes) or 'copy failed' (the plans); for
+ *           Antigravity also 'another plugin' (a folder of the plugin's name that Agent Tower did not put there).
  *   startIfUninstalling(extensionPath)
  *           From deactivate: when the editor has marked this copy's folder for deletion with no other copy beside
  *           it, starts this script detached and returns true; a reload, a closing window or an update starts nothing.
@@ -38,10 +42,10 @@ async function run({ extensionPath = path.resolve(__dirname, '..'), env = proces
   log = (line) => console.log(line), copies = require('../chat/src/shared/installed-copies'), plugin = require('./engines/codex/plugin'),
   names = require('./engines/codex/plugin-names'), opener = require('../chat/src/host/codex-work-plan').localOpener,
   claudePlan = require('../chat/src/claude-workplan'), findClaude = () => require('./engines/claude/launch').findProgram({ env, home }),
-  stamp = new Date().toISOString().replace(/[:.]/g, '-') } = {}) {
+  antigravity = require('./engines/antigravity/plugin'), stamp = new Date().toISOString().replace(/[:.]/g, '-') } = {}) {
   const id = idOf(extensionPath);
-  if (!id) return { codex: 'no manifest', claude: 'no manifest' };
-  if (!copies.plan(path.dirname(extensionPath), id, { home }).lastCopy) return { codex: 'other copies', claude: 'other copies' };
+  if (!id) return { codex: 'no manifest', claude: 'no manifest', antigravity: 'no manifest' };
+  if (!copies.plan(path.dirname(extensionPath), id, { home }).lastCopy) return { codex: 'other copies', claude: 'other copies', antigravity: 'other copies' };
 
   const fromCodex = async () => {
     const codexHome = names.codexHomeIn(env, home);
@@ -70,7 +74,27 @@ async function run({ extensionPath = path.resolve(__dirname, '..'), env = proces
       return 'failed';
     }
   };
-  return { codex: await fromCodex(), claude: fromClaude() };
+  /* No program is needed: the plugin is a folder of its own, and Antigravity's settings keep only the user's choice. */
+  const fromAntigravity = () => {
+    const agyHome = antigravity.homeIn(env, home);
+    const dir = antigravity.pluginDir(agyHome);
+    try {
+      const r = antigravity.uninstall({ home: agyHome });
+      if (r.config === 'left') {
+        log(`Antigravity: ${dir} is not the work plan plugin Agent Tower put there, so it was left in place`);
+        return 'another plugin';
+      }
+      if (!r.removed && r.config !== 'removed') return 'not installed';
+      const config = { removed: ` and its entry in ${antigravity.configFile(agyHome)}`, unparsed: `; ${antigravity.configFile(agyHome)} could not be read as JSON, so it was left as it is`, none: '' }[r.config] || '';
+      log(r.removed ? `Antigravity: removed the work plan plugin from ${dir}${config}; its plans stay in ${r.plans}`
+        : `Antigravity: took the work plan plugin's entry out of ${antigravity.configFile(agyHome)}; its plans stay in ${r.plans}`);
+      return 'removed';
+    } catch (e) {
+      log(`Antigravity: the work plan plugin was not removed from ${dir}: ${(e && e.message) || e}`);
+      return 'failed';
+    }
+  };
+  return { codex: await fromCodex(), claude: fromClaude(), antigravity: fromAntigravity() };
 }
 
 /* The extension's id from the manifest in its folder, '' without one. */

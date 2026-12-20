@@ -5,11 +5,12 @@
 - [Getting started](getting-started.md): from installing to your first conversation
 - [Coming from another extension](migrate.md): Claude Code Plus, Codex Plus, OpenCode Agent Plus, or the Claude Code and Codex extensions
 
-## The three agents
+## The four agents
 
-- [Chat pages](chat.md): starting and opening conversations, and the parts of the page all three agents share
+- [Chat pages](chat.md): starting and opening conversations, and the parts of the page all four agents share
 - [Claude Code](claude.md): where `claude` comes from, signing in, and what a Claude Code page adds
 - [Codex](codex.md): `codex app-server`, approvals and sandboxes, goals, and Codex Settings
+- [Antigravity](antigravity.md): installing `agy`, signing it in with a Google account or an API key, and its channels
 - [OpenCode](opencode.md): installing OpenCode and connecting it to a model provider such as Amazon Bedrock
 - [Conversations in the background](background.md): why a turn keeps going when you close its tab
 

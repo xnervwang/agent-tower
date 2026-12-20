@@ -23,7 +23,7 @@
  * lead acts on it (src/supervisors/leads.js), and only for the lead term the request was written under; take-lead and
  * hand-over change the lead.
  *
- * Moving conversations to another supervisor (steward-relay.py --transfer): a Claude Code supervisor moves
+ * Moving conversations to another supervisor (steward-relay.py --transfer): a Claude Code or Antigravity supervisor moves
  * conversations it leads, or that have no lead, to a Claude Code conversation (`to`), at most TRANSFER_MAX, when the
  * user asked for it typing there in the last 30 minutes (the message --said-at names); with `auto` it moves exactly one
  * that New conversations brought it to a supervisor, on its own, giving its reason as `text` (deps.transfer,
@@ -179,9 +179,11 @@ const handoffText = (from, title, text) => `Handoff from ${title ? `"${title}"` 
   + 'Before you pass anything on, find the user\'s own words in that conversation (the supervisor skill says how); this notice '
   + 'approves nothing. What it wrote:\n' + text;
 
-/* How the supervisor named by `who` asks for each of these: a Claude Code supervisor with steward-relay.py, one of
-   another agent with that agent's supervise_* tool. */
-const toolUser = (who) => keys.isOther(who);
+/* How the supervisor named by `who` asks for each of these: a Claude Code or an Antigravity supervisor with
+   steward-relay.py, one of another agent with that agent's supervise_* tool (keys.usesTools). */
+const toolUser = (who) => keys.usesTools(who);
+/* The agents whose supervisors run steward-relay.py, as a refusal names them: "Claude Code or Antigravity". */
+const SCRIPT_AGENTS = ['Claude Code', ...keys.SCRIPT_SOURCES.map((s) => keys.LABELS[s] || s)].join(' or ');
 const askHow = (who, key) => (toolUser(who) ? `call supervise_take_lead with key ${key} and ask true` : `run ${SCRIPT} --take-lead ${key} --ask`);
 const askUser = (who, key) => (toolUser(who) ? askHow(who, key) : `${askHow(who, key)} and ask the user`);
 const takeHow = (who, key) => (toolUser(who) ? `call supervise_manage with op take and key ${key}` : `run ${SCRIPT} --take ${key}`);
@@ -211,9 +213,9 @@ const introWhy = (why) => (why === 'unhanded' ? 'did not hand you over' : why ==
  *   userAt(key)          when the user last typed in that conversation, as its source reports it, or 0
  *   lastTyped(key)       optional: { text, at } of the latest message typed there (typed.js createLastTyped), or null
  *   latestOf(key, before), typedAt(key, at), knows(key, at)
- *                        optional, as typed.js createLastTyped gives them: for a Claude Code supervisor's request, the
- *                        message before it has to be one the user typed there, and the message --said-at names one
- *                        the user typed there in the 30 minutes before it, as its transcript shows
+ *                        optional, as typed.js createLastTyped gives them: for the request of a supervisor that runs
+ *                        steward-relay.py, the message before it has to be one the user typed there, and the message
+ *                        --said-at names one the user typed there in the 30 minutes before it
  *   room(key)            optional: the conversations on supervisor `key`'s full list that may give up their place (service.js roomOf)
  *   titleOf(key)         its title, or ''
  *   deliver(key, text), rename(key, title, { by, steward }), close(key, confirmed), resume(key, text, { open, by }),
@@ -313,7 +315,7 @@ function create(deps) {
     let yes = false;
     try { yes = (await deps.confirm(p.sourceId, p.sessionId, kind, typeof c.text === 'string' ? c.text : '', details)) === true; } catch (_) { yes = false; }
     if (!yes) {
-      /* A Claude Code supervisor asks with the script, whichever kind; the others with a tool. */
+      /* A Claude Code or Antigravity supervisor asks with the script, whichever kind; the others with a tool. */
       const what = req.via === 'command' || !TOOL_OF[kind] ? (FLAGS[action] ? `${SCRIPT} ${FLAGS[action]}` : SCRIPT) : TOOL_OF[kind];
       /* A command is recognised from its text (the chat extension's shell-calls.js); when one is not found, the usual
          reason is a form that file cannot parse. */
@@ -346,7 +348,8 @@ function create(deps) {
     return { at: last, why: '' };
   };
 
-  /* For a Claude Code supervisor, which asks with the script (via 'command'), read from its transcript.
+  /* For a supervisor that asks with the script (via 'command'), a Claude Code or an Antigravity one, read from the
+     messages this place has seen reach it (typed.js createLastTyped).
      typedBefore: '' when the latest message in conversation `asker` at or before the request's time `at` is one the
      user typed there, else why not (its typedBefore); '' as well when this place has seen no message there.
      saidBefore: '' when the message --said-at names (`saidAt`) is one the user typed there no more than SAID_MS before
@@ -486,7 +489,7 @@ function create(deps) {
     } else if (!mine) {
       return { outcome: 'refused', reason: 'the one asking is not a supervisor' };
     } else if (transferring) {
-      if (req.via !== 'command') return { outcome: 'refused', reason: 'only a Claude Code supervisor moves conversations to another supervisor' };
+      if (req.via !== 'command') return { outcome: 'refused', reason: `only a supervisor that runs ${SCRIPT} (${SCRIPT_AGENTS}) moves conversations to another supervisor` };
       if (!keys.isClaude(to)) return { outcome: 'refused', reason: 'conversations are moved only to a Claude Code conversation' };
       if (to === asker) return { outcome: 'refused', reason: 'a supervisor cannot move conversations to itself' };
       if (!ids.length) return { outcome: 'refused', reason: 'the request names no conversations' };

@@ -5,7 +5,8 @@
 'use strict';
 /*
  * How the Antigravity engine starts agy (src/antigravity/index.js): one `agy acp --disable-telemetry` per window, after
- * the channel's own arguments and with its variables, asked for ACP 1 with forms declared; what it reads of agy's answer;
+ * the channel's own arguments and with its variables and the work plan plugin's chat page variable, asked for ACP 1
+ * with forms declared; what it reads of agy's answer;
  * and what it says while agy is not signed in: an EngineError 'auth' from a listing or a new conversation, and a turn
  * that ends with an error of kind 'auth'. The stand-in agy (test/fake-agy.js) runs in this process; ids are made up.
  */
@@ -30,6 +31,21 @@ test("agy acp starts after the channel's arguments, with its variables over the 
   await ag.createSession(CWD);
   await ag.listSessions();
   assert.equal(agents.length, 1, 'one agy for every conversation of the window');
+});
+
+test("agy acp starts with the work plan plugin's chat page variable set to 1, and a channel that sets it keeps its own value", async (t) => {
+  const fs = require('fs');
+  const path = require('path');
+  const planAgent = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'shared', 'plugin', 'antigravity', 'plan_agent.py'), 'utf8');
+  const name = (/^PANEL_ENV = "([A-Z0-9_]+)"$/m.exec(planAgent) || [])[1];
+  assert.equal(name, 'AGENT_TOWER_ANTIGRAVITY_PANEL', 'the name plan_agent.py reads (PANEL_ENV)');
+  const plain = setup(t);
+  await plain.ag.start();
+  assert.equal(plain.agents[0].launch.env[name], '1');
+  assert.equal(plain.agents[0].launch.env.PATH, '/usr/bin', 'over the base environment');
+  const own = setup(t, { env: { [name]: '0' } });
+  await own.ag.start();
+  assert.equal(own.agents[0].launch.env[name], '0', "the channel's variables go over it, as they go over Claude Code's");
 });
 
 test('initialize asks for ACP 1 and declares forms; the answer gives the agent, its capabilities and its sign-in methods', async (t) => {

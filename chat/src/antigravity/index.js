@@ -36,6 +36,10 @@ const LABEL = 'Antigravity';
 const MODEL_PREFIX = 'antigravity/';
 const AUTH_MESSAGE = 'Sign in to Antigravity to continue';
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
+/* Set to "1" for every agy started here: it tells the work plan plugin's hooks, which inherit agy's environment, that a
+   chat page that draws a reply's images shows its conversations (plan_agent.py PANEL_ENV, in_panel). It goes in the base
+   environment, so a channel that sets it keeps its own value, as with Claude Code's AGENT_WORK_PLAN_PANEL_SESSION. */
+const PANEL_VAR = 'AGENT_TOWER_ANTIGRAVITY_PANEL';
 /* The config options shown next to the model, in this order: [the conversation's option id, agy's config id]. */
 const SHOWN_OPTIONS = Object.freeze([['mode', 'mode'], ['effort', 'thought_level']]);
 
@@ -95,7 +99,11 @@ const promptOf = (text, extra, caps) => acpPrompt(text, extra, caps, ocMapper.im
 /*
  * opts:
  *   channels()     the engine's channels ({ name, program, args, env }, the default first), read at each start
- *   baseEnv()      the environment agy starts from, the channel's variables over it
+ *   baseEnv()      the environment agy starts from, with PANEL_VAR added and the channel's variables over it
+ *   inConversation(id, fn), windowOfConversation(id)
+ *                  the conversation host's: fn() with the channels and base environment of the window conversation
+ *                  `id` is in, and that window's name ('' when none is known); a start of agy made for a conversation
+ *                  reads them so (handle.js)
  *   root           this engine's own folder (its model list)
  *   home           the home folder agy is looked for under; dataHome agy's data folder (~/.gemini/antigravity-cli)
  *   idleStopMs, now, log
@@ -129,7 +137,9 @@ function createAntigravity(opts = {}) {
     },
     hooks: {
       channels: opts.channels,
-      baseEnv: opts.baseEnv,
+      baseEnv: () => ({ ...((typeof opts.baseEnv === 'function' && opts.baseEnv()) || process.env), [PANEL_VAR]: '1' }),
+      inConversation: opts.inConversation,
+      windowOfConversation: opts.windowOfConversation,
       now: opts.now,
       log: opts.log,
       /* A wake-up's message and a notice of Agent Tower's are not the user's (tower-turns.js). */

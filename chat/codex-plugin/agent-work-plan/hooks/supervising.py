@@ -6,8 +6,8 @@
 """A supervisor's requests for the conversations it looks after (Agent Tower's docs/protocol.md, "Supervisors in any
 agent"): pass the user's words on to a conversation or rename it (request_relay), change the supervisor's own list
 (request_manage), take a conversation over (request_take_lead), hand one over (request_hand_over) and change the model
-or effort a conversation uses (request_model). steward-relay.py runs them for a Claude Code supervisor, with "command"
-as `via`; the Codex plugin's MCP tools and the OpenCode plugin's tools call them with "tool" and the caller's key,
+or effort a conversation uses (request_model). steward-relay.py runs them for a Claude Code or an Antigravity
+supervisor, with "command" as `via`; the Codex plugin's MCP tools and the OpenCode plugin's tools call them with "tool" and the caller's key,
 "codex:<thread>" or "opencode:<session id>".
 
 Each writes one request, <id>.v4.json in the relay folder beside the supervisors' table (steward_table.supervisors_dir():

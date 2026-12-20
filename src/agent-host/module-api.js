@@ -49,7 +49,7 @@
  *   setModel(hostKey, { model, effort, by })
  *                          the result shape of src/set-model.js resultOf(): `set`, or `unchanged` when it uses that
  *                          model and effort already; for a conversation the host does not have open, the choice is kept
- *                          for when it opens (the backend's keepSupervisorChoice). A Claude Code or Codex
+ *                          for when it opens (the backend's keepSupervisorChoice). A Claude Code, Codex or Antigravity
  *                          conversation's model file records the change of supervisor `by` ({ key, title }) for the
  *                          window that shows it next. A
  *                          Claude Code conversation's change is refused while the engine's setRemember() says a pick
@@ -356,11 +356,11 @@ function createModuleApi(inner) {
     try { const o = (typeof conv.options === 'function' ? conv.options() : []).find((x) => x && x.id === 'effort'); return o ? String(o.value || '') : ''; } catch (_) { return ''; }
   };
 
-  /* A Claude Code or Codex conversation's model file records a change made here, which no window shows, for the window
-     that next shows it to tell the user (host-model-change.js), and for the supervisors' list, which reads the model
-     from it. `list` is the models listed already, if any. */
+  /* A Claude Code, Codex or Antigravity conversation's model file records a change made here, which no window shows,
+     for the window that next shows it to tell the user (host-model-change.js), and for the supervisors' list, which
+     reads the model from it. `list` is the models listed already, if any. */
   async function noteChange(engine, id, to, from, list, by) {
-    if (engine !== 'codex' && engine !== 'claude') return;
+    if (engine !== 'codex' && engine !== 'claude' && engine !== 'antigravity') return;
     const plan = planOf(engine, id);
     if (!plan) return;
     try {

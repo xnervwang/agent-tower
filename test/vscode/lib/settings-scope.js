@@ -50,6 +50,7 @@ const APPLICATION = Object.freeze([
   'agentTower.chat.tellOpenCodeYourTimeZone',
   'agentTower.chat.tellClaudeYourTimeZone',
   'agentTower.chat.tellCodexYourTimeZone',
+  'agentTower.chat.tellAntigravityYourTimeZone',
 ]);
 const MACHINE = Object.freeze([
   'agentTower.chat.opencode.path',
@@ -62,6 +63,7 @@ const MACHINE = Object.freeze([
   'agentTower.chat.claude.allowDangerouslySkipPermissions',
   'agentTower.chat.claude.processWrapper',
   'agentTower.chat.codex.channels',
+  'agentTower.chat.antigravity.channels',
 ]);
 const WINDOW = Object.freeze([
   /* As Codex's own chatgpt.followUpQueueMode and chatgpt.reviewDelivery, which a workspace can set. */
