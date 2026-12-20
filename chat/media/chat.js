@@ -5672,12 +5672,15 @@
     const how = P.replyStreamingOf(composerSet.replyStreaming);
     return how !== 'asItArrives' && !!e.item && e.item.kind === 'text' && e.item.ended !== true && streaming(e) ? how : '';
   };
-  /* Draws all of a reply's row at once, the drawing that waited for it dropped. */
+  /* Draws all of a reply's row at once, the drawing that waited for it dropped. A row a reset is still to put in the
+     log is drawn as it goes in (showStaged); it shows from then on, as it was held out of sight only while it waited
+     (paintUnwritten): a reset's rows are made under the head the page had, so a reply its view ends is held while
+     they are made when that head was of a turn running, and let go once the view's own head says the turn ended. */
   const drawWhole = (e) => {
     e.text = e.full;
     toRender.delete(e);
     pace.drop(e);
-    if (staged.contains(e.el)) { scheduleRender(e); return; }
+    if (staged.contains(e.el)) { scheduleRender(e); paintUnwritten(e); return; }
     drawEntry(e);
     paintUnwritten(e);
     if (stick) scrollEnd();
