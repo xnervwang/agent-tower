@@ -5,11 +5,16 @@
 'use strict';
 /*
  * What a Claude Code page's request card waiting in the log needs from the bar under the log to stand 6px over the
- * message box, as the Claude Code panel's new look holds its card (media/claude-card-gap.css). The tests require this
- * file; the page loads it as window.ClaudeCardGap, and it starts itself there on a Claude Code page.
+ * message box, as the Claude Code panel's new look holds its card (media/claude-card-gap.css); and what the button to
+ * the latest message needs to stand 8px over such a card, on a Claude Code page and on an OpenCode page, whose request
+ * or question waits in the log on the bar with no gap of its own. The tests require this file; the page loads it as
+ * window.ClaudeCardGap, and it starts itself there on the pages HELD names.
  *
- * - heldCard: the request card in the log that waits for its answer (a .permission there, not settled and not hidden),
- *   null while there is none.
+ * - HELD: the rows a page holds at the log's foot while they wait, by the page's agent: a Claude Code page's request
+ *   card (its questions wait in the message box's place) and an OpenCode page's request card or question. A Codex page
+ *   holds its own (media/codex-timeline.js).
+ * - heldCard: the row of those `kinds` (a Claude Code page's by default) in the log that waits for its answer, not
+ *   settled and not hidden, null while there is none.
  * - follow: marks the bar (#bottom) with HOLDS while the log holds such a card, and gives the button to the latest
  *   message (#toBottom) the card's height as HEIGHT, which the sheet stands the button over the card with; again as the
  *   log gains or loses a row, as a card there changes its classes or is hidden or shown, and as the held card is
@@ -26,19 +31,21 @@
   else {
     root.ClaudeCardGap = api;
     const doc = root.document;
-    if (doc && doc.body && doc.body.dataset.agent === 'Claude Code') api.follow(doc, root.MutationObserver, root.ResizeObserver);
+    if (doc && doc.body && api.HELD[doc.body.dataset.agent]) api.follow(doc, root.MutationObserver, root.ResizeObserver);
   }
 }(typeof self !== 'undefined' ? self : this, () => {
   const HOLDS = 'cc-holds-card';
   const HEIGHT = '--cc-held-card';
   const REST = '--cc-bar-rest';
 
-  const isCard = (e) => !!e && e.nodeType === 1 && !!e.classList && e.classList.contains('permission');
+  const HELD = Object.freeze({ 'Claude Code': Object.freeze(['permission']), OpenCode: Object.freeze(['permission', 'question']) });
 
-  /* The request card in log `log` waiting for its answer, or null. */
-  function heldCard(log) {
+  const isCard = (e, kinds = HELD['Claude Code']) => !!e && e.nodeType === 1 && !!e.classList && kinds.some((k) => e.classList.contains(k));
+
+  /* The row of `kinds` in log `log` waiting for its answer, or null. */
+  function heldCard(log, kinds = HELD['Claude Code']) {
     if (!log || !log.children) return null;
-    for (const e of Array.from(log.children)) if (isCard(e) && !e.classList.contains('settled') && !e.hidden) return e;
+    for (const e of Array.from(log.children)) if (isCard(e, kinds) && !e.classList.contains('settled') && !e.hidden) return e;
     return null;
   }
 
@@ -63,6 +70,7 @@
     const log = doc && doc.getElementById('log');
     const bar = doc && doc.getElementById('bottom');
     if (!log || !bar || !bar.classList) return null;
+    const kinds = (doc.body && doc.body.dataset && HELD[doc.body.dataset.agent]) || HELD['Claude Code'];
     const jump = doc.getElementById('toBottom');
     let card = null;
     let rest = '';
@@ -92,7 +100,7 @@
     }) : null;
     if (sizes) sizes.observe(bar);
     const sync = () => {
-      const now = heldCard(log);
+      const now = heldCard(log, kinds);
       if (now !== card) {
         if (sizes && card) sizes.unobserve(card);
         put(card, REST, '');
@@ -109,7 +117,7 @@
     const seen = new WeakSet();
     let marks = null;
     const watch = (e) => {
-      if (!marks || !isCard(e) || seen.has(e)) return;
+      if (!marks || !isCard(e, kinds) || seen.has(e)) return;
       seen.add(e);
       marks.observe(e, { attributes: true, attributeFilter: ['class', 'hidden'] });
     };
@@ -136,5 +144,5 @@
     };
   }
 
-  return { HOLDS, HEIGHT, REST, heldCard, heightOf, restOf, follow };
+  return { HOLDS, HEIGHT, REST, HELD, heldCard, heightOf, restOf, follow };
 }));

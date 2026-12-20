@@ -19801,13 +19801,21 @@
   const toBottom = $('toBottom');
   /* Named as the Claude Code panel's new look names its button, on every agent's page. */
   if (toBottom) { toBottom.title = 'Jump to bottom'; toBottom.setAttribute('aria-label', 'Jump to bottom'); }
+  /* The panel shows its button only while the top of what the button stands on, the box under the log or a request held
+     over it, is JUMP_ROOM or more under the top of its log: in a page too short for that the button would cover the few
+     lines the log still shows, or stand over the page's header. jumpRoom is how far under the log's top that top is: the
+     button's foot as its sheet places it over the page's foot (chat.css, claude-card-gap.css) and the 8px it stands
+     over, read whether the button shows or not. */
+  const JUMP_ROOM = 100;
+  const jumpRoom = () => window.innerHeight - parseFloat(getComputedStyle(toBottom).bottom) + 8 - log.getBoundingClientRect().top;
   /* Rows that came in while the log was away from its end mark the button with a dot (chat.css) and its name, as the
      Claude Code panel's new look marks it; the mark goes once the log is back at its end. */
   let newBelow = false;
   const paintToBottom = () => {
     if (!toBottom) return;
-    toBottom.hidden = atBottom();
-    if (atBottom()) newBelow = false;
+    const end = atBottom();
+    toBottom.hidden = end || jumpRoom() < JUMP_ROOM;
+    if (end) newBelow = false;
     const news = newBelow && !toBottom.hidden;
     toBottom.classList.toggle('has-new', news);
     toBottom.title = news ? 'Jump to bottom: new messages' : 'Jump to bottom';
@@ -19975,7 +19983,9 @@
      pinned message is placed again in the same frame, before it is drawn, so that it moves with the rows rather than a
      frame after them. */
   if (observed) {
-    const sized = new ResizeObserver(() => { seenSize = `${log.clientWidth}x${log.clientHeight}`; gutter(); floatH(); if (stick) scrollEnd(); placePinNow(); });
+    /* The Jump to bottom button is painted again too: the room under the log's top it needs (jumpRoom) changes with the
+       log's and the bar's heights. While the log follows its end it is only hidden there, as for a row's change of height. */
+    const sized = new ResizeObserver(() => { seenSize = `${log.clientWidth}x${log.clientHeight}`; gutter(); floatH(); if (stick) scrollEnd(); placePinNow(); if (!stick || atBottom()) paintToBottom(); });
     sized.observe(log);
     sized.observe(bottom);
     sized.observe(statusEl);

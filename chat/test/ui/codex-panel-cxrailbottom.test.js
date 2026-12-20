@@ -129,9 +129,11 @@ test('a request in the message box\'s place: the bar and the rail take rail-by w
     assert.equal(s.bar.classList.contains('rail-by'), true);
     assert.equal(s.rail.classList.contains('rail-by'), true);
     card.classList.add('settled');
+    /* Answered, the request leaves the bar, which is as high as the message box again. */
+    g.barTop = 400;
     t.paintItem({ el: card, railAsk: true }, { kind: 'question', requestId: 'q1', decision: 'accept' });
     assert.equal(s.bar.classList.contains('rail-by'), false, 'answered, neither is marked');
-    assert.equal(s.rail.classList.contains('rail-by'), false, 'and the rail comes back');
+    assert.equal(s.rail.classList.contains('rail-by'), false, 'and the rail comes back, with room over the bar');
   } finally {
     done();
   }

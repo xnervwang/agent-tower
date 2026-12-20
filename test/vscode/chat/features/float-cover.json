@@ -1,0 +1,15 @@
+{
+  "id": "float-cover",
+  "what": "The Jump to bottom button and the rail on the Claude Code, Codex and OpenCode pages against what they float over: hidden at the log's end whatever its last row, and while what the button stands on starts less than 100 pixels under the log's top; clear of a request held above the message box, as the Claude Code panel stands its button over its stack, of the plan bar and of Find in session; and the rail off the message box and its buttons in a window too short for it",
+  "steps": [
+    "float-cover"
+  ],
+  "looks": [
+    "float-cover-opencode-held-approval"
+  ],
+  "settings": [
+    "agentTower.chat.conversationNavigation"
+  ],
+  "commands": [],
+  "views": []
+}
