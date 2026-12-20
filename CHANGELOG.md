@@ -16,6 +16,8 @@
 - Agent Tower now accepts messages from Claude Code conversations outside Agent Tower, including terminal conversations and background sessions started in another folder, if the conversation's transcript contains the matching messaging tool call. Agent Tower used to refuse them with `Claude Code found no record that this conversation asked to send this message`.
 - When Agent Tower's background process hands a Codex conversation over to another just as a turn starts, the next process keeps that turn running as yours. It used to mark the turn as started by the agent, or lose it. Messages the earlier process queued in Codex now stay listed as this conversation's.
 - Changing Claude Code launch settings in one VS Code window no longer stops idle Claude Code processes for conversations in another. Agent Tower checks each conversation against its own window's settings and leaves its process running if the configured program path is missing from disk.
+- On Claude Code, Codex and OpenCode pages, once the log has more than 200 rows, the page groups older rows into blocks of about 50 rows each (at most 100). When you type in the message box, the page lays out and paints the blocks in view. It skips a whole block if it has already drawn it and it is out of view. With a screen reader on, the page leaves the rows ungrouped. **Find in session** still finds and reveals rows inside blocks, including calls folded in **Focus view**.
+- A Claude Code supervisor uses `steward-peek.py --said` to find when you asked it to rename a conversation, change a model or transfer conversations. It now lists messages you typed into the supervisor conversation during a turn, whether in Claude Code's panel or in `claude` running in a terminal. It used to miss those messages and could list a message from another conversation as yours.
 
 ### New
 
@@ -61,6 +63,13 @@
 - If a window running an earlier build resends a message, the message is delivered only once.
 - A supervisor's records stay readable by builds back to 1.1.0.
 - **Show Status**, the core's start line and the chat pages' activation line now show a build ID after the version.
+- On Claude Code pages, some thinking blocks contain words the model writes to you between steps. Claude Code marks these as narration. The words appear in a thinking row as they stream. When the block is complete, the words replace the row in the same text colour and size as a reply, with the reply's time line above them and `· summary` in smaller grey text after them, as in the Claude Code panel.
+  - Narration has no `Thinking…` or `Thought for` label, **Copy response** button or bookmark button. You can't open or close it, even with `Ctrl+O`.
+  - `/copy` skips narration. **Export session** writes it as one of the model's replies.
+- At the right end of the status bar, a reply streaming item replaces the **Agent Tower** item. It shows a quotation mark icon followed by **By paragraphs**, **By lines** or **As it arrives** for the current value of `agentTower.chat.replyStreaming`. Click the item to run **Choose How Replies Stream**. The command lists all three values with their descriptions from the **Settings** editor, marks the one in use **current** and saves your choice in your user settings. **Open** in the editor title bar still brings the last-used chat tab to the front.
+- When resource registration is off, new Claude Code and Codex conversations no longer list the `resources` skill, and new Codex conversations no longer get the `resources` tool. Registration is off under **Essential features** and **Interface features**, or when `agentTower.chat.resources` is off in **Custom** token mode.
+  - Agent Tower adds a `[[skills.config]]` entry with `name = "agent-work-plan:resources"` and `enabled = false` to Codex's `config.toml`. The entry applies to every Codex session that uses that `CODEX_HOME`. Turning registration back on removes the entry.
+  - To keep the skill off in every mode, add `agent-work-plan:resources` to `agentTower.chat.codex.disabledSkills`.
 
 ## 1.5.0 - 2026-12-19
 
