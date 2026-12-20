@@ -5477,11 +5477,15 @@
       const remark = row && remarks.has(n);
       if (n.classList.contains('reply')) n.classList.toggle('remark', remark);
       /* A remark keeps its time line before its words, as over each row of a turn's work; a reply has it there too on
-         a Claude Code, OpenCode or Codex page (META_OVER). */
+         a Claude Code, OpenCode or Codex page (META_OVER). A Codex reply keeps the heading only a screen reader reads
+         right before its words (codex-messages.js roleHeading), so there the line goes before that heading: put
+         between them, the line and the heading would trade places each time one of them is moved back. */
       const words = n.classList.contains('reply') ? n.querySelector(':scope > .md') : null;
       const stampLine = words && n.querySelector(':scope > .meta');
       const over = remark || AGENT === 'Claude Code' || AGENT === 'OpenCode' || AGENT === 'Codex';
-      if (stampLine && (stampLine.nextElementSibling === words) !== over) { if (over) words.before(stampLine); else words.after(stampLine); }
+      const said = words && words.previousElementSibling;
+      const head = said && said.getAttribute('data-conversation-role') != null ? said : words;
+      if (stampLine && (stampLine.nextElementSibling === head) !== over) { if (over) head.before(stampLine); else words.after(stampLine); }
       if (row && !n.classList.contains('reply')) steps.push(n);
       else if (remark) steps.push(n);
       else { closeSteps(); if (n.dataset.steps !== undefined) delete n.dataset.steps; }
