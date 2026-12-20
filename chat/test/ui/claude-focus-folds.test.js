@@ -59,8 +59,8 @@ async function items() {
   return s.items;
 }
 
-test("a Claude Code page takes the folds in; the others do not", () => {
-  assert.match(PAGE, /const FOLD_PAGES = new Set\(\['Claude Code'\]\);/);
+test("a Claude Code page takes the folds in; a Codex page does not", () => {
+  assert.match(PAGE, /const FOLD_PAGES = new Set\(\[[^\]]*'Claude Code'[^\]]*\]\);/);
   assert.doesNotMatch(PAGE.match(/const FOLD_PAGES = new Set\(\[[^\]]*\]\);/)[0], /Codex/, 'a Codex page keeps its runs of calls');
 });
 

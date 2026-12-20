@@ -12003,7 +12003,7 @@
   /* The pages whose Focus view folds a turn's thinking with its calls, as the Claude Code panel does: one row for every
      step between two rows it keeps, named and timed once for them all (media/focus-folds.js). The others fold the
      runs of calls alone, a thought with words in a row of its own. */
-  const FOLD_PAGES = new Set(['Claude Code']);
+  const FOLD_PAGES = new Set(['Claude Code', 'OpenCode']);
   const FF = FOLD_PAGES.has(AGENT) && window.FocusFolds ? window.FocusFolds : null;
   /* On a Claude Code page, the rows of the subagents that run, which go under the runs' rows (paintFocusAgents): a
      subagent's words say what it is at in short, as the panel's row does, and its time counts on from the host's
