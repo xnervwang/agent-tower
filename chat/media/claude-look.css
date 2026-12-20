@@ -355,7 +355,7 @@ body.vscode-high-contrast:not(.vscode-high-contrast-light)[data-look="panel"] {
    (chat.css): the theme's inserted text turned from yellow towards green at .6 of its alpha and its removed text at .45
    of its alpha or more; in a light theme its inserted and removed lines' fills, the added one at .7 of its alpha; none
    in a high contrast theme. The rest of a Codex page, its call rows too, keeps the theme's inserted and removed lines'
-   fills (chat.css body[data-look="codex"]). */
+   fills (codex-chat.css body[data-look="codex"]). */
 body[data-look="codex"] .permission {
   --at-diff-add-bg: oklch(from oklab(from var(--vscode-diffEditor-insertedTextBackground, #9ccc2c33) l calc(a * 128) calc(b * 128)) l calc(c / 128) calc(h + clamp(0, 152 - h, 60) * clamp(0, h - 95, 1)) / calc(alpha * 0.6));
   --at-diff-del-bg: oklab(from var(--vscode-diffEditor-removedTextBackground, #ff000033) l a b / max(alpha * 0.45, min(alpha * 999, 0.4, 0.041 / hypot(l - 0.25, a, b))));

@@ -232,35 +232,6 @@ body[data-look="panel"] {
 body.vscode-high-contrast[data-look="panel"] {
   --at-focus-outline: 2px solid var(--at-accent);
 }
-/* A Codex page follows Codex's own panel (codex-*.css): the tokens give the colours its rules had before. */
-body[data-look="codex"] {
-  --at-raised: var(--vscode-editorWidget-background, var(--vscode-input-background));
-  --at-float-border: var(--rule);
-  --at-float-shadow: 0 4px 16px var(--vscode-widget-shadow, transparent);
-  --at-quiet-button-border: var(--vscode-button-border, transparent);
-  --at-diff-add-bg: var(--vscode-diffEditor-insertedLineBackground, rgba(155, 185, 85, 0.2));
-  --at-diff-del-bg: var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.2));
-}
-/* A Codex page's accent keeps the alpha of the theme's focus colour, which Codex's panel uses as it is. */
-:root:has(> body[data-look="codex"]) {
-  --at-accent-alpha: alpha;
-}
-/* A Codex page in a tab says on its body that the colour under it is the editor's (codex-chrome.css), which the root's
-   --at-bg, worked out from the root's --page-bg, does not follow; a dark theme's quiet ink shows its ground where the
-   text colour is above the .72 it is held to. So a Codex page works the quiet ink out again on its body, by the same
-   formulas, from the colour it is drawn on. */
-body[data-look="codex"] {
-  --at-ink-faded: color-mix(in oklab, oklab(from var(--at-fg) max(l, clamp(0, (l - 0.45) * 1000, 0.79)) a b) 80%, var(--page-bg));
-  --at-lift: oklch(from var(--page-bg) 1 0 0 / calc(clamp(0, (l - 0.245) * 8, 0.3) * clamp(0, (0.6 - l) * 20, 1)));
-  --at-ink-quiet: rgb(from color-mix(in srgb, oklab(from var(--at-ink-faded) min(l, 0.72) a b / 1) 67%, var(--at-lift)) r g b / 1);
-}
-body.vscode-light[data-look="codex"] {
-  --at-ink-faded: color-mix(in oklab, oklab(from var(--at-fg) min(l, max(0.5, (l - 0.73) * 1000)) a b) 80%, var(--page-bg));
-  --at-ink-quiet: oklab(from var(--at-ink-faded) clamp(0.49, l, 0.51) a b / 1);
-}
-body.vscode-high-contrast[data-look="codex"] {
-  --at-ink-quiet: var(--vscode-descriptionForeground);
-}
 /* Each agent's page has colours of its own, the icon's (palette.css, which a page loads before this sheet): its
    orange on a Claude Code page, its green on a Codex page and its blue on an OpenCode page, which palette.css gives
    the page's body as --at-page-mark, --at-page-logo, --at-page-fill and the main button's colours.
@@ -277,10 +248,6 @@ body.vscode-high-contrast[data-look="codex"] {
 }
 :root:has(> body.vscode-high-contrast) {
   --at-theme-accent: var(--vscode-focusBorder);
-}
-/* A Codex page's keyboard focus ring is the theme's, as the other pages' are, not its green. */
-body[data-look="codex"] {
-  --at-focus-outline: 1px solid var(--at-theme-accent);
 }
 /* The effort's steps are filled in it, and the slider's fill is worked out again on the body, where a Codex page's
    button colour is its green. */
@@ -1213,12 +1180,6 @@ body #log .tool.tl.state-done.bg-stopped:not(.bg-runs)::before {
   box-shadow: none;
   animation: none;
 }
-/* In a Codex conversation, a call that waits for your answer has a blue ringed dot, after Claude Code's panel: the
-   theme's own focus colour, not the page's green of a running call. */
-body[data-look="codex"] .tl.state-running.waiting::before, body[data-look="codex"] .tool.asking::before {
-  background: var(--at-theme-focus, var(--vscode-focusBorder));
-  box-shadow: 0 0 0 2px var(--vscode-editor-background), 0 0 0 3px var(--at-theme-focus, var(--vscode-focusBorder));
-}
 /* In a Claude Code or an OpenCode conversation it has the dot the Claude Code panel's new look gives a call that needs
    input: the panel's waiting mark (claude-look.css --cc-waiting-mark), with a ring of the same blue 1px wide, 1.5px off
    the dot, the page showing between. */
@@ -1663,15 +1624,6 @@ body[data-agent][data-look="panel"] .msg.reply.last-reply.turn-tail > .reply-act
 body[data-agent] .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,
 body[data-agent] .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act {
   opacity: 1;
-}
-/* On a Codex page also while the reply's … menu is open, and on a screen with no pointer to hover, as on Codex's. */
-body[data-look="codex"] .msg.reply > .reply-acts:has(> [aria-expanded="true"]) > .reply-act {
-  opacity: 1;
-}
-@media (hover: none) {
-  body[data-look="codex"] .msg.reply > .reply-acts > .reply-act {
-    opacity: 1;
-  }
 }
 .reply-act {
   display: inline-flex;
@@ -3549,17 +3501,6 @@ body.vscode-high-contrast[data-look="panel"] .plan-note-btn:hover {
   background: var(--vscode-editor-background);
   overflow: hidden;
 }
-/* On a Codex page a turn's card is in its last reply (chat.js placeChanges): under the reply's words, its box 16px
-   below them as Codex's page puts it, at their left and without the dot and line a row of its own would have; the
-   reply's Copy and the buttons after it come under the card. */
-body[data-look="codex"] .msg.reply > .changes-card.tl {
-  margin: 12px 0 0;
-  padding: 0;
-}
-body[data-look="codex"] .msg.reply > .changes-card.tl::before,
-body[data-look="codex"] .msg.reply > .changes-card.tl::after {
-  display: none;
-}
 .changes-head {
   display: flex;
   align-items: center;
@@ -4439,10 +4380,6 @@ body[data-ground="both"][data-look="panel"] .rail-btn:hover {
   border: 1px solid var(--rule);
   border-radius: 6px;
   box-shadow: 0 4px 16px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3));
-}
-/* On Codex's page the list leaves 12px on its left in a narrow panel, the rail on its right. */
-body[data-look="codex"] #outline {
-  width: min(280px, calc(100% - 48px));
 }
 .outline-filter {
   margin: 0 8px 6px;
@@ -5467,9 +5404,6 @@ body.vscode-high-contrast[data-look="panel"] #composer:has(#mode option[value="p
 body[data-look="panel"] #input {
   max-height: calc(36vh + 22px);
 }
-body[data-look="codex"] #input {
-  max-height: calc(min(25vh, max(1lh, round(down, 25vh, 1lh))) + 20px);
-}
 /* On a page at most 350px high a Claude Code or OpenCode page's header and message box take less room, as the Claude
    Code panel's new look has them there: the header 31px high, the box 8px over the page's foot, its words 6px under
    its top edge and 8px over its row of buttons. The empty page's words keep the room over the box they had, as the
@@ -6112,25 +6046,6 @@ body.vscode-high-contrast[data-agent="Claude Code"] #stop {
   border-color: var(--cc-clay);
   color: #faf9f5;
 }
-/* A Codex page's send button with nothing to send looks as on the other pages, in the green of the extension's icon
-   (its accent, codex-accent.css): a faint green fill with a dimmed green mark. */
-body[data-look="codex"]:not(.vscode-high-contrast) #send.empty {
-  opacity: 1;
-  background: color-mix(in srgb, var(--cx-green) 18%, transparent);
-  color: color-mix(in srgb, var(--cx-green) 64%, transparent);
-}
-body.vscode-light[data-look="codex"] #send.empty {
-  background: color-mix(in srgb, var(--cx-green) 16%, transparent);
-}
-/* In a high contrast theme the Codex page's empty send button matches the other pages' too: no fill, a dashed edge, the
-   arrow dimmed. */
-body.vscode-high-contrast[data-look="codex"] #send.empty {
-  opacity: 1;
-  background: transparent;
-  border-style: dashed;
-  border-color: var(--vscode-contrastBorder, transparent);
-  color: color-mix(in srgb, var(--vscode-disabledForeground) 60%, var(--page-bg));
-}
 .stop-mark {
   width: 10px;
   height: 10px;
@@ -6192,11 +6107,6 @@ body.vscode-high-contrast .ring .fill {
   outline: 1px solid var(--at-page-mark, var(--vscode-editorWarning-foreground));
   outline-offset: -2px;
   border-radius: 50%;
-}
-/* A Codex conversation's outline goes round the ring and its number, 1px out with corners of 4px. */
-body[data-look="codex"] .ring.low {
-  outline-offset: 1px;
-  border-radius: 4px;
 }
 
 /* ---------- popups over the message box: the / and @ lists, the info box, background work ---------- */
@@ -6509,18 +6419,6 @@ body[data-look="panel"] #menu .menu-item.slash.panel .menu-trail {
    OpenCode conversation in a narrow side bar), and the list never scrolls sideways, as on Claude Code's panel. */
 body[data-look="panel"] #menu[data-kind="slash"] {
   overflow-x: hidden;
-}
-/* On a Codex page at the same sizes, the command menu being one all the pages share: a section's name at 12/13 of the
-   rows' text in a medium weight (heavier in a high contrast theme), the words beside a row's name at .85 of it. */
-body[data-look="codex"] #menu[data-kind="slash"] .model-group-label.panel-section {
-  font-size: calc(1em * 12 / 13);
-  font-weight: 500;
-}
-body.vscode-high-contrast[data-look="codex"] #menu[data-kind="slash"] .model-group-label.panel-section {
-  font-weight: 600;
-}
-body[data-look="codex"] #menu[data-kind="slash"] .menu-item.slash .menu-desc {
-  font-size: .85em;
 }
 
 #attachments:empty {
@@ -7322,35 +7220,6 @@ button.map-card {
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-/* A Codex conversation's map: the page's green (--cx-green) and a red of its own on the pill and the cards' dots,
-   corners of 4px on the cards and their buttons, and a card's whole text a step in under it. The pill's green is only
-   for work that runs; a wake-up alone keeps the shared orange and nothing left the shared grey. */
-body[data-look="codex"] #background[data-dot="working"] > summary::before,
-body[data-look="codex"] .map-dot.dot-working {
-  background: var(--cx-green);
-}
-body[data-look="codex"] #background[data-dot="waiting"] > summary::before,
-body[data-look="codex"] .map-dot.dot-waiting {
-  background: #ef4444;
-}
-body[data-look="codex"] .map-dot.dot-background {
-  border-color: var(--cx-green);
-}
-body[data-look="codex"] :is(.map-card, .map-act, .map-close) {
-  border-radius: 4px;
-}
-body[data-look="codex"] .map-full-wrap {
-  box-sizing: border-box;
-  width: 300px;
-  max-width: 100%;
-  margin: 6px 0 2px;
-  padding-left: 14px;
-}
-body[data-look="codex"] .map-full-wrap > .map-full {
-  width: 100%;
-  margin: 0;
-  border-radius: 4px;
 }
 .map-acts {
   display: flex;
@@ -8298,10 +8167,6 @@ button.fork.msg-actions.open {
   background: var(--vscode-inputOption-activeBackground, var(--pill-hover));
   color: var(--vscode-inputOption-activeForeground, var(--vscode-foreground));
 }
-body[data-look="codex"]:not(.vscode-high-contrast) .ctx-pill.on {
-  background: color-mix(in srgb, var(--at-page-mark) 25%, transparent);
-  color: var(--vscode-foreground);
-}
 .ctx-pill.dropped #addSelection {
   text-decoration: line-through;
   opacity: 0.6;
@@ -8604,15 +8469,6 @@ body[data-look="panel"] .meta > .call-figures > :is(.fig-sep, .dur-sep)::after {
   display: none;
   --given-way: 0;
 }
-/* In a tab a Codex page has the new look's header (claude-page-head.css), measured from the column's edges as a Codex
-   page lays out its log and its message box, the page's sides. Codex's More and Settings (codex-chrome.js) are as
-   large as the drawn mark. */
-body[data-look="codex"] #pageHead.cc-head {
-  --chat-edge: var(--page-side);
-}
-body[data-look="codex"] #pageHead.cc-head .head-btn > .codicon {
-  font-size: var(--cc-head-icon);
-}
 /* The pinned message has no top or bottom border (the new look's section), on every agent's page, so the strip over it
    and the band under it start at its edges: the strip covers the 8px between it and the header's hairline, not the
    hairline. */
@@ -8766,9 +8622,6 @@ body #toBottom.has-new::after {
   border-radius: 50%;
   background: var(--palette-claude-code-icon);
   box-shadow: 0 0 0 2px var(--page-bg);
-}
-body[data-look="codex"] #toBottom.has-new::after {
-  background: var(--palette-codex-icon);
 }
 /* The channel picker, hidden when the agent has only one channel. */
 .mode-pick.channel-pick:has(#channel[hidden]) {
@@ -9309,77 +9162,6 @@ body.read-only #composer {
 body.read-only #welcome {
   display: none;
 }
-/* A Codex conversation open in another app, which the page sends nothing to: the banner in the message box's place
-   (chat.js applyReadOnly), as on Codex's page. A box as wide as the message box, with round corners, a hairline border
-   and the page's ground inside. The title is in bold in the text's colour over the line in the quiet ink, Retry a ghost
-   button after a hairline of its own; in a box at most 400px wide the hairline goes across under the words and Retry is
-   in the middle under it. The message box, Work locally, the goal bar and the plan's question are not drawn
-   meanwhile. */
-body[data-look="codex"] .held-bar.held-box {
-  container-type: inline-size;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  margin: 0;
-  padding: 16px 12px 16px 20px;
-  color: var(--vscode-foreground);
-  background: transparent;
-  border: 1px solid var(--at-hairline-strong);
-  border-radius: 24px;
-}
-body[data-look="codex"] .held-bar.held-box > .codicon {
-  color: var(--muted);
-}
-body[data-look="codex"] .held-bar.held-box .held-text {
-  flex: 1 1 0;
-  color: var(--muted);
-  line-height: 20px;
-}
-body[data-look="codex"] .held-bar.held-box .held-text::first-line {
-  color: var(--vscode-foreground);
-}
-body[data-look="codex"] .held-bar.held-box::after {
-  content: '';
-  order: 1;
-  flex: none;
-  align-self: stretch;
-  width: 1px;
-  margin: 2px 0;
-  background: var(--at-hairline-strong);
-}
-body[data-look="codex"] .held-bar.held-box > .held-retry {
-  order: 2;
-  padding: 4px 8px;
-  border: none;
-  border-radius: 8px;
-  color: var(--vscode-foreground);
-  background: transparent;
-}
-body[data-look="codex"] .held-bar.held-box > .held-retry:hover:not(:disabled) {
-  background: var(--vscode-toolbar-hoverBackground, var(--at-fill-hover));
-}
-body[data-look="codex"] .held-bar.held-box > .held-retry:disabled {
-  opacity: 0.5;
-}
-@container (max-width: 400px) {
-  body[data-look="codex"] .held-bar.held-box > .held-retry {
-    margin-inline: auto;
-  }
-}
-@container (max-width: 400px) {
-  body[data-look="codex"] .held-bar.held-box::after {
-    flex-basis: 100%;
-    width: auto;
-    height: 1px;
-    margin: 0;
-  }
-}
-body[data-look="codex"].cx-held-box #composer,
-body[data-look="codex"].cx-held-box #dock > .cx-where,
-body[data-look="codex"].cx-held-box #dock > .goal-bar,
-body[data-look="codex"].cx-held-box .cx-upgrade-wrap,
-body[data-look="codex"].cx-held-box #implementAsk {
-  display: none !important;
-}
 /* The box over the log once the agent's program quit while a turn ran (chat.js applyExit), as the Claude Code panel's
    new look draws it: a red edge on a red-tinted ground, the error mark, two lines in the text's colour, Details and Show
    logs quieter under them, and × at the top right; it lines up with the log's column. */
@@ -9521,12 +9303,6 @@ body[data-agent]:not(.vscode-high-contrast) #tools .turn-toggle.on {
   background: color-mix(in srgb, var(--at-page-mark) 25%, transparent);
   color: var(--vscode-foreground);
   box-shadow: inset 0 0 0 1px var(--at-page-mark);
-}
-/* Codex's own Plan, which shows only while plan mode is on, is plain grey words, not a lit switch. */
-body[data-look="codex"] #tools #planToggle.turn-toggle.on {
-  background: transparent;
-  color: var(--vscode-descriptionForeground);
-  box-shadow: none;
 }
 #tools .turn-toggle:focus-visible {
   outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
@@ -9842,9 +9618,6 @@ body[data-look="panel"] #log > .msg.reply:not(.remark) + #status[data-retry-note
 body[data-look="panel"] #log > .msg.reply:not(.remark) + #status[data-compacting] {
   margin-top: 1px;
 }
-body[data-look="codex"] #log > #status {
-  min-height: 20px;
-}
 /* Its words while the turn works (chat.js paintWorking), as the new look writes them: three dots that swell in turn in
    Claude's orange where the spinner was, the word in the text's colour, then how long the turn has worked in small grey
    figures. */
@@ -9856,10 +9629,6 @@ body #status.working {
 body.vscode-light #status.working,
 body.vscode-high-contrast-light #status.working {
   --st-dots: var(--palette-claude-code-deep);
-}
-/* On a Codex page they are the page's green, a deep green in a light theme. */
-body[data-look="codex"] #status.working {
-  --st-dots: var(--at-page-mark);
 }
 body #status.working::before {
   content: none;
@@ -9937,12 +9706,6 @@ body #pinned {
    zoomed window, whose edges land on screen pixels. */
 body #pinned {
   box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3)), 0 0 0 6px var(--page-bg);
-}
-/* On a Codex page the strip over it reaches the log's top: it starts 8px above the 1px top edge the pin keeps in every
-   theme but a high contrast one (claude-own-message.css), so it covers that pixel too. */
-body:not(.vscode-high-contrast)[data-look="codex"] #pinned::before {
-  top: -9px;
-  height: 9px;
 }
 /* A high contrast theme keeps its frame, as your messages in the log keep theirs, and the strip over it and the band
    under it start outside the frame again. */
@@ -10069,13 +9832,6 @@ body[data-look="panel"] :is(.tool.has-prompt:not(:has(> .child:not([hidden]))),
 body[data-look="panel"] #log > [data-log-end]:not(#status) {
   margin-bottom: 16px;
 }
-/* On a Codex page a reply that ends its turn keeps the room of the working line it follows while the turn runs, a row
-   20px high 4px under it (#status), since the turn's figures then go on the reply's own time line rather than in a row
-   of their own in the line's place (chat.js placeFigures): the log scrolled to its end stays where it was as the line
-   goes. Any other last row keeps the bar's room alone, a turn's figures row taking the line's room itself. */
-body[data-look="codex"] #log > .msg.reply[data-log-end]:not(.remark) {
-  margin-bottom: 24px;
-}
 /* A row whose head is one run of the tool's name and words (tool-file-row.css, and an MCP call's,
    claude-call-heads.css) wraps its parts: where the run does not fit beside the row's state, counts and buttons, they
    go on a line of their own under it, so that the run is never pressed into a narrow column beside them, and wraps
@@ -10123,18 +9879,6 @@ body .interrupted-row::before {
   box-sizing: border-box;
   background: none;
   border: 1.5px solid var(--muted);
-}
-/* On a Codex page the Interrupted row also follows the Claude Code panel's new look, as claude-interrupted.css draws it
-   on a Claude Code page: Interrupted at 12/13 of the chat's size, the row's line as high as that, the dot on the middle
-   of that line and the line down from the step above it ending half a line down the row. */
-body[data-look="codex"] .interrupted-row {
-  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
-}
-body[data-look="codex"] .interrupted-row::before {
-  top: calc(5px + 0.5lh - 3.5px);
-}
-body[data-look="codex"] .interrupted-row[data-steps="last"]::after {
-  height: 0.5lh;
 }
 body .tl::after {
   --dot-mid: 14.5px;
@@ -11067,14 +10811,6 @@ body[data-agent] #tools .send-group {
   flex: none;
   min-width: 0;
 }
-/* On a Codex page Retry loading models is written in full, the row going on to a second line where it has no room, as
-   Codex's composer footer does. */
-body[data-look="codex"] #tools:has(#model[data-cx-model-state="failed"]) {
-  flex-wrap: wrap;
-}
-body[data-look="codex"] #tools:has(#model[data-cx-model-state="failed"]) .model-pill {
-  min-width: max-content;
-}
 /* Where the box has no room for the whole row, the model's name takes a line of its own over the buttons, as the Claude
    Code panel's new look lays out a narrow message box, and the mode keeps its words; the information, Focus view and
    sound buttons stay. The editor's selection or file goes on that line after the model's name, as the panel puts its
@@ -11751,21 +11487,11 @@ body.vscode-high-contrast #log .msg.user.peer .user-box, body.vscode-high-contra
 #log .sys-line .sys-raw:empty {
   display: none;
 }
-/* A notice on a Codex page. On every page, once opened, its whole text takes the line's place as one block (chat.js
-   asideWords); on a Codex page a click on the text folds it too. */
-body[data-look="codex"] #log .sys-line > summary {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 #log details.sys-line[open] > summary {
   display: none;
 }
 #log details.sys-line[open] > .aside-text {
   margin-top: 0;
-}
-body[data-look="codex"] #log details.sys-line[open] > .aside-text {
-  cursor: pointer;
 }
 
 /* A part of a conversation that could not be drawn, hidden, and in its place a card as the Claude Code panel's new look
@@ -11854,36 +11580,3 @@ body.vscode-high-contrast .part-broken-logs {
 /* The hover of a row of the rail's list on Codex's page (chat.js): its message on as many lines as it takes. */
 .rail-tip .cx-tip-main { white-space: pre-wrap; overflow-wrap: anywhere; }
 
-/* A Codex page's green: the theme's focus, button and progress colours pointed at its accent's tokens, which
-   codex-accent.css sets and a page loads after this sheet, with only the sheets cut from it between them
-   (src/ui/page-files.js chatParts); the stop button and the context ring in that green in a high contrast theme. The
-   sidebar's home page embeds codex-accent.css but not these rules, pointing only its own parts at the tokens
-   (chat/src/host/chat-sidebar.js). */
-body[data-look="codex"]:not(.vscode-high-contrast) {
-  --vscode-focusBorder: var(--cx-accent);
-  --vscode-button-background: var(--cx-accent-fill);
-  --vscode-button-foreground: var(--cx-on-accent);
-  --vscode-button-hoverBackground: var(--cx-accent-hover);
-  --vscode-progressBar-background: var(--cx-accent);
-  --at-main-button-fill: var(--cx-accent-fill);
-  --at-main-button-text: var(--cx-on-accent);
-  --at-main-button-hover: var(--cx-accent-hover);
-}
-body.vscode-high-contrast[data-look="codex"] #stop {
-  background: var(--cx-green);
-  border-color: var(--cx-green);
-  color: #07210f;
-}
-body.vscode-high-contrast-light[data-look="codex"] #stop {
-  background: var(--cx-green-deep);
-  border-color: var(--cx-green-deep);
-  color: #ffffff;
-}
-/* The context ring's arc in the page's accent, as a Claude Code page draws its ring in its orange; high contrast keeps
-   the text colour above. */
-body[data-look="codex"]:not(.vscode-high-contrast) .ring .fill {
-  stroke: var(--cx-accent);
-}
-body.vscode-high-contrast[data-look="codex"] .ring .fill {
-  stroke: var(--at-page-mark);
-}

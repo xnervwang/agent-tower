@@ -20560,8 +20560,8 @@
     /* One that did not open: a close button after Retry, and the header and placeholder of Codex's page (resume-failed.js). */
     if (window.ResumeFailed) window.ResumeFailed.decorate(heldBar, failed, icon);
     /* On a Codex page a conversation open in another app, which this page sends nothing to, has the banner where the
-       message box is, as Codex's page puts its notice in place of its composer (chat.css .held-box); one that did not
-       open, a sub-agent's conversation and one whose turn takes what the page sends keep it over the log. */
+       message box is, as Codex's page puts its notice in place of its composer (codex-chat.css .held-box); one that
+       did not open, a sub-agent's conversation and one whose turn takes what the page sends keep it over the log. */
     const boxed = LOOK === 'codex' && !failed && m.live !== true && m.child !== true;
     heldBar.classList.toggle('held-box', boxed);
     document.body.classList.toggle('cx-held-box', boxed);
