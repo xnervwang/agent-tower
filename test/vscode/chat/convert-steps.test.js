@@ -205,6 +205,73 @@ test('after such a merge, a step and a feature our side took out stay out when t
   assert.deepStrictEqual(olderWay(dir), []);
 });
 
+/* The other side of a merge, the older way: fifth and feature one taken out, feature two without fifth. */
+const theirsTookOut = () => {
+  const entries = ENTRIES.filter(([n]) => n !== 'fifth');
+  const features = [{ ...FEATURES[1], steps: FEATURES[1].steps.filter((s) => s !== 'fifth') }];
+  return {
+    entries, features,
+    files: { 'run.js': RUN.split('\n').filter((l) => !/step\('fifth'\)/.test(l)).join('\n'), 'lib/steps.js': oldSteps(entries), 'ui-features.json': JSON.stringify(features) },
+  };
+};
+
+test('after such a merge, a step and a feature the other side took out go when our side left them as they were', async () => {
+  const dir = folder();
+  const base = { 'run.js': RUN, 'lib/steps.js': oldSteps(ENTRIES), 'ui-features.json': JSON.stringify(FEATURES) };
+  newSteps(dir);
+  convert(dir, { log: quiet });
+  const theirs = theirsTookOut();
+  /* As the merge that kept both sides leaves it: their table in lib/steps.js, their ui-features.json. */
+  newSteps(dir, theirs.entries);
+  fs.writeFileSync(path.join(dir, 'ui-features.json'), JSON.stringify(theirs.features, null, 1));
+  const r = convert(dir, { log: quiet, readBase: (rel) => base[rel] || null, readTheirs: (rel) => theirs.files[rel] || null });
+  assert.deepStrictEqual(r.left, []);
+  assert.deepStrictEqual(r.gone.sort(), ['features/one.json', 'steps/fifth.js']);
+  assert.ok(!fs.existsSync(path.join(dir, 'steps', 'fifth.js')), 'fifth goes');
+  assert.ok(!fs.existsSync(path.join(dir, 'features', 'one.json')), 'and so does feature one');
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(dir, 'features', 'two.json'), 'utf8')).steps, ['third', 'fourth', 'sixth']);
+  assert.deepStrictEqual(olderWay(dir), []);
+  const log = await runOf(dir)(false);
+  assert.deepStrictEqual(log.filter((x) => x.startsWith('step ')), ['step first', 'step second', 'step third', 'step fourth']);
+  const again = convert(dir, { log: quiet, readBase: (rel) => base[rel] || null, readTheirs: (rel) => theirs.files[rel] || null });
+  assert.deepStrictEqual([again.gone, again.left, again.writes], [[], [], []], 'a second run changes nothing');
+});
+
+test('after such a merge, a step and a feature the other side took out stay for the person merging when our side changed them', () => {
+  const dir = folder();
+  const base = { 'run.js': RUN, 'lib/steps.js': oldSteps(ENTRIES), 'ui-features.json': JSON.stringify(FEATURES) };
+  newSteps(dir);
+  convert(dir, { log: quiet });
+  /* Our side changed fifth's call and feature one's words. */
+  const fifth = path.join(dir, 'steps', 'fifth.js');
+  fs.writeFileSync(fifth, fs.readFileSync(fifth, 'utf8').replace("'five'", "'five, changed'"));
+  const one = path.join(dir, 'features', 'one.json');
+  fs.writeFileSync(one, `${JSON.stringify({ ...FEATURES[0], what: 'The first two steps' }, null, 2)}\n`);
+  const theirs = theirsTookOut();
+  newSteps(dir, theirs.entries);
+  fs.writeFileSync(path.join(dir, 'ui-features.json'), JSON.stringify(theirs.features, null, 1));
+  const r = convert(dir, { log: quiet, readBase: (rel) => base[rel] || null, readTheirs: (rel) => theirs.files[rel] || null });
+  assert.deepStrictEqual(r.gone, []);
+  assert.deepStrictEqual(r.left.sort(), [
+    'feature one: taken out on the other side since the merge base, and changed on our side',
+    'fifth: taken out on the other side since the merge base, and changed on our side',
+  ]);
+  assert.ok(fs.existsSync(fifth) && fs.existsSync(one), 'both stay');
+});
+
+test('without the other side, nothing is taken out for it', () => {
+  const dir = folder();
+  const base = { 'run.js': RUN, 'lib/steps.js': oldSteps(ENTRIES), 'ui-features.json': JSON.stringify(FEATURES) };
+  newSteps(dir);
+  convert(dir, { log: quiet });
+  const theirs = theirsTookOut();
+  newSteps(dir, theirs.entries);
+  fs.writeFileSync(path.join(dir, 'ui-features.json'), JSON.stringify(theirs.features, null, 1));
+  const r = convert(dir, { log: quiet, readBase: (rel) => base[rel] || null, readTheirs: () => null });
+  assert.deepStrictEqual(r.gone, []);
+  assert.ok(fs.existsSync(path.join(dir, 'steps', 'fifth.js')) && fs.existsSync(path.join(dir, 'features', 'one.json')));
+});
+
 test('new steps are numbered between the steps around them, in tens after the last', () => {
   assert.deepStrictEqual(placeOrders(['a', 'b', 'c'], {}), { a: 10, b: 20, c: 30 });
   assert.deepStrictEqual(placeOrders(['a', 'x', 'y', 'b'], { a: 10, b: 40 }), { x: 20, y: 30 });
