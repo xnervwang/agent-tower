@@ -32,9 +32,23 @@
  *              newSessionTimeoutMs, restartFirstMs, restartMostMs, stableMs and stopWaitMs
  *   hooks      what the engine's user gives: channels(), the engine's channels ({ name, program, args, env }, the
  *              default first), read at each start; baseEnv(), the environment the program starts from, the
- *              channel's variables over it; now() and log(line); typedByUser(text), whether a message counts as
- *              the user's for lastUserAt (each does when not given); and ownsSaved(id), whether the agent keeps a
- *              conversation of that id where owns() can see it without asking the agent (none when not given)
+ *              channel's variables over it; inConversation(id, fn), which runs fn() with the channels and base
+ *              environment of the window conversation `id` is in, and windowOfConversation(id), that window's name,
+ *              '' when none is known for it (both the conversation host's, src/engines/contract.js; without them a
+ *              start reads those of where it is made, and the log does not say whose they are); now() and log(line);
+ *              typedByUser(text), whether a message counts as the user's for lastUserAt (each does when not given);
+ *              and ownsSaved(id), whether the agent keeps a conversation of that id where owns() can see it without
+ *              asking the agent (none when not given)
+ *
+ * In the conversation host each window has its own channels and environment, and one process runs the conversations of
+ * every window. A start made for a conversation reads those of its window (hooks.inConversation): for its message, for
+ * loading it for the model list, and again after the process exited, for the conversation the process that went was
+ * started for while it is open here, else for the one opened first of those open. Any other start, for a listing, a new
+ * conversation, opening or forking one, reads those of where it was asked: in the host, the asking window's, which is
+ * the window a conversation opened or made there is in afterwards. A conversation whose window's channel would start
+ * the process otherwise runs on the one running, and the log says so once for each such channel while it runs; the
+ * next start made for that conversation reads its window's. A change of the channels starts the process again
+ * (restart()) as everywhere else.
  *
  * Conversations are listed with session/list a page at a time, started with session/new in their folder with the
  * window's other folders as additionalDirectories where the agent takes them, opened with session/load, whose replay
@@ -243,6 +257,18 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
     const c = channelsOf()[0];
     return { name: String(c.name || NAME), program: String(c.program || ''), args: Array.isArray(c.args) ? c.args.slice() : [], env: c.env && typeof c.env === 'object' ? { ...c.env } : {} };
   };
+  /* Runs fn() with the channels and base environment of the window conversation `id` is in; as it is without
+     hooks.inConversation. */
+  const inConversation = (id, fn) => (typeof hooks.inConversation === 'function' ? hooks.inConversation(id, fn) : fn());
+  /* Whether starts read each window's channels, so that the log says whose a start read. */
+  const byWindow = typeof hooks.inConversation === 'function';
+  /* The name of the window of conversation `id`, '' when none is known for it, null when it cannot be told. */
+  const windowOf = (id) => {
+    try { return typeof hooks.windowOfConversation === 'function' ? hooks.windowOfConversation(id) : null; } catch (_) { return null; }
+  };
+  const settingsName = (w) => (typeof w === 'string' && w ? `window ${w}` : w === '' ? "the machine's settings" : 'its window');
+  /* What of channel `c` the program starts with: its program, arguments and variables. */
+  const launchKey = (c) => JSON.stringify([c.program, c.args, Object.keys(c.env).sort().map((k) => [k, c.env[k]])]);
 
   let proc = null;
   let gen = 0;
@@ -348,7 +374,7 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
     if (!disposed) log(`${PROGRAM} stopped: ${info.message}${tail ? ` — ${tail}` : ''}`);
     for (const h of handles.values()) h.processGone();
     noteEnded(p);
-    restartSoon();
+    restartSoon(p.forId);
   }
 
   function noteEnded(p) {
@@ -359,18 +385,22 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
   }
 
   /* Starts the program again after it exited or failed to start while conversations are open here, so that their next
-     message does not wait for it (RESTART_FIRST_MS). A stop the engine made itself does not come here. */
+     message does not wait for it (RESTART_FIRST_MS). A stop the engine made itself does not come here. The start is
+     made for conversation `from`, the one the process that went was started for, while it is open here, else for the
+     one opened first of those open. */
   let restartTimer = null;
   let quickRestarts = 0;
   const openHere = () => [...handles.values()].some((x) => !x.disposed);
-  function restartSoon() {
+  function restartSoon(from = '') {
     if (restartTimer || disposed || suspended || !openHere()) return;
     const wait = Math.min(restartMostMs, restartFirstMs * 2 ** Math.min(quickRestarts, 30));
     log(`${PROGRAM} is not running while conversations are open here: starting it again in ${wait} ms`);
     restartTimer = setTimeout(() => {
       restartTimer = null;
       if (disposed || suspended || (proc && !proc.conn.closed) || !openHere()) return;
-      ensure({ restarted: true }).then(() => log(`started ${PROGRAM} again for the conversations open here`), () => {});
+      const kept = handles.get(from);
+      const id = kept && !kept.disposed ? from : [...handles.values()].find((x) => !x.disposed).id;
+      ensureFor(id, { restarted: true }).then(() => log(`started ${PROGRAM} again for the conversations open here`), () => {});
     }, wait);
     if (typeof restartTimer.unref === 'function') restartTimer.unref();
   }
@@ -457,10 +487,27 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
     if (h && !(proc && h.before(proc.conn.lineStart))) h.onUpdate(u);
   }
 
-  /* `restarted`: started by restartSoon(), not for something asked of it. */
-  function ensure({ restarted = false } = {}) {
+  /* Says once for each other channel that conversation `id` runs on process `p`, which was started with another
+     window's channel than its own window's (byWindow). A process taken on from an earlier host is not told. */
+  function noteWindow(p, id) {
+    if (!p.launch) return;
+    const ch = channelNow();
+    const key = launchKey(ch);
+    if (key === p.launch) return;
+    const whose = settingsName(windowOf(id));
+    if (p.noted.has(`${whose}\n${key}`)) return;
+    p.noted.add(`${whose}\n${key}`);
+    log(`${id} runs on the ${PROGRAM} started with the channel "${p.channel}" of ${p.whose}, not with the channel "${ch.name}" of ${whose}, which a start of ${PROGRAM} for it would read`);
+  }
+
+  /* `restarted`: started by restartSoon(), not for something asked of it. `forId`: started for that conversation,
+     in the scope of its window (ensureFor()). */
+  function ensure({ restarted = false, forId = '' } = {}) {
     if (disposed) return Promise.reject(new EngineError('unsupported', `The ${NAME} engine has been closed`));
-    if (proc && !proc.conn.closed) return proc.ready;
+    if (proc && !proc.conn.closed) {
+      if (forId && byWindow) noteWindow(proc, forId);
+      return proc.ready;
+    }
     if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
     const channel = channelNow();
     const env = { ...baseEnv(), ...channel.env };
@@ -471,12 +518,16 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
       return Promise.reject(e);
     }
     const g = ++gen;
+    const w = forId ? windowOf(forId) : null;
+    const whose = forId ? settingsName(w) : 'the window that asked for it';
+    if (byWindow) log(`starting ${PROGRAM}${forId ? ` for ${forId}` : ''} with the channel "${channel.name}" of ${whose}${forId && w === '' ? ', as no window is known for it' : ''}`);
     try { fs.mkdirSync(root, { recursive: true, mode: 0o700 }); } catch (_) { /* cwd falls back below */ }
     const started = start({ command: found.path, args: runner.args(channel), env, cwd: fs.existsSync(root) ? root : undefined, spawn: runner.spawn });
     let exited;
     const gone = new Promise((r) => { exited = r; });
     const conn = createConnection(started.child, { label: NAME, log, onRequest, onNotification, onExit: (info) => { exited(); onExit(g, info); } });
-    const p = { gen: g, conn, child: started.child, stderrTail: started.stderrTail, found, channel: channel.name, info: null, ready: null, gone, restarted, readyAt: 0 };
+    const p = { gen: g, conn, child: started.child, stderrTail: started.stderrTail, found, channel: channel.name, info: null, ready: null, gone, restarted, readyAt: 0,
+      forId, whose, launch: launchKey(channel), noted: new Set() };
     p.ready = conn.request('initialize', {
       protocolVersion: PROTOCOL_VERSION,
       clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false, elicitation: { form: {} } },
@@ -500,7 +551,7 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
       if (proc === p) proc = null;
       stopAcp(started.child);
       noteEnded(p);
-      restartSoon();
+      restartSoon(forId);
       if (e instanceof EngineError) throw e;
       const tail = started.stderrTail().trim().split('\n').slice(-3).join(' ');
       throw new EngineError('startFailed', `${PROGRAM} did not start: ${e.message}${tail ? ` (${tail})` : ''}`);
@@ -509,6 +560,8 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
     armIdle();
     return p.ready;
   }
+  /* ensure() for conversation `id`, reading the channels and base environment of its window. */
+  const ensureFor = (id, o = {}) => inConversation(id, () => ensure({ ...o, forId: id }));
 
   const caps = (p) => (p && p.info && p.info.capabilities) || {};
   const sessionCaps = (p) => caps(p).sessionCapabilities || {};
@@ -756,7 +809,7 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
       let p = null;
       let result;
       let error;
-      const up = () => ensure().catch((e) => { item.notStarted = true; throw e; });
+      const up = () => ensureFor(id).catch((e) => { item.notStarted = true; throw e; });
       try {
         item.waiting = true;
         p = await Promise.race([up(), item.givenUp]);
@@ -1078,7 +1131,7 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
          agent offers. */
       async refreshConfig() {
         if (h.running || h.disposed) return;
-        await ensureLoaded(await ensure());
+        await ensureLoaded(await ensureFor(h.id));
       },
       processGone() {
         cancelAsks();

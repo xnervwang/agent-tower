@@ -96,6 +96,10 @@ const promptOf = (text, extra, caps) => acpPrompt(text, extra, caps, ocMapper.im
  * opts:
  *   channels()     the engine's channels ({ name, program, args, env }, the default first), read at each start
  *   baseEnv()      the environment agy starts from, the channel's variables over it
+ *   inConversation(id, fn), windowOfConversation(id)
+ *                  the conversation host's: fn() with the channels and base environment of the window conversation
+ *                  `id` is in, and that window's name ('' when none is known); a start of agy made for a conversation
+ *                  reads them so (handle.js)
  *   root           this engine's own folder (its model list)
  *   home           the home folder agy is looked for under; dataHome agy's data folder (~/.gemini/antigravity-cli)
  *   idleStopMs, now, log
@@ -130,6 +134,8 @@ function createAntigravity(opts = {}) {
     hooks: {
       channels: opts.channels,
       baseEnv: opts.baseEnv,
+      inConversation: opts.inConversation,
+      windowOfConversation: opts.windowOfConversation,
       now: opts.now,
       log: opts.log,
       /* A wake-up's message and a notice of Agent Tower's are not the user's (tower-turns.js). */
