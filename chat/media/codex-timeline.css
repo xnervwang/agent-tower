@@ -6,6 +6,19 @@
    thinking rows, the replies' times, the working line and the date line are the Claude Code panel's new look, as on
    the other agents' pages (chat.css). Nothing here reaches the other agents' pages. */
 
+/* A drawn row of the log clips what it holds to its own box (chat.css #log > *, content-visibility), and so does a
+   block of a long conversation's older rows (chat.js P.logBlocks), which clips its rows to its box instead of each
+   row to its own. On a Codex page what stands out of a row shows in the log's room beside it instead, as far as the
+   log's left padding, as the other pages' replies have it (claude-reply-prose.css): the number of a list's hundredth
+   or thousandth item, wider than the list's 26px (chat.css .md ol); an option's code that does not wrap
+   (code[data-whole]) on a narrow page; the ring round the dot of a row that asks, which reaches the row's left edge
+   (.tool.asking, .plan-row[data-asked]). A reply's buttons and Hook feedback reach 5px and 6px into the log's padding
+   with their rows (below), which a block's box does not: in a block this room is what keeps them whole. The rule
+   names every child of the log, the blocks with the rows. */
+body[data-agent="Codex"] #log > * {
+  overflow-clip-margin: var(--page-side, 16px);
+}
+
 /* A row of Codex's own and a turn's change card have no time of their own. */
 body.cx-tl #log .tool.other > .meta,
 body.cx-tl #log .changes-card > .meta,
