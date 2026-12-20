@@ -12,8 +12,10 @@
  * `scheduled`, which its hover names as what sent it), and so do a message from another conversation, one a subagent
  * of this conversation sent, and the report a subagent handed back. Your messages, those a supervisor passed on for you
  * among them, the messages Agent Tower passes on (from a group chat's members or a background session) and a hand-off,
- * the one Agent Tower brings and one another conversation passed on alike, keep their box. The page loads it as
- * window.LineMsg before chat.js; the tests require it.
+ * the one Agent Tower brings and one another conversation passed on alike, keep their box. A wake-up's line begins a
+ * turn of the log, as the Claude Code panel begins one at a prompt the program fired, which is never pinned; the other
+ * lines sit inside the turn they come in (chat.js pinBegins). The page loads it as window.LineMsg before chat.js; the
+ * tests require it.
  *
  * lineOf(item, zh, mark) gives what a user item's line shows: { kind, icon, label, preview, tip }, or null for one that
  * keeps its box; `zh` for a page whose badges are in Chinese. With `mark` (a Claude Code page) a scheduled prompt keeps

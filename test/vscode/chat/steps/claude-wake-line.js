@@ -4,8 +4,8 @@
 
 'use strict';
 /* The messages nobody typed that fold to one line, a wake-up's, another conversation's, a notice it passed on and an
-   event, drawn again from the transcript in a dark and a light theme, on the stand-in claude program
-   (lib/claude-wake-line.js). */
+   event, drawn again from the transcript in a dark and a light theme, and the pin over a scheduled prompt's turn, on
+   the stand-in claude program (lib/claude-wake-line.js). */
 module.exports = {
   order: 5810,
   needs: [],

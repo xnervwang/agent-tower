@@ -13,13 +13,16 @@
  * after its real path are read, and a transcript whose cwd is in neither does not count. A row found under the real
  * path is given the cwd in the form of the folder asked for, so that the folder's list keeps it. Without folders the
  * list holds the LIST_MAX transcripts written most recently in any project folder. A transcript is read again only when
- * its size or modification time changed. What each projects folder holds is kept by watching it (transcript-index.js,
- * transcript-watch.js; the watch a window gives, ctx.watchFolder, else Node's), so that the list without folders and
- * the copies a conversation has in other project folders are not read from every project folder at each listing; where
- * the folder cannot be watched they are, as before. A folder's list reads that folder's own project folders each time,
- * which are few. A conversation the engine runs reports its own status and times. In a folder's
- * list, `claude -p` runs and `claude --bg` sessions are rows of `kind` 'background' (sessions.js listKindOf), counted
- * apart from the user's, so that the session list shows them only when it is set to; the list without folders, which
+ * its size or modification time changed, and what was read of each is kept in the engine's folder for the machine
+ * (sessions.js setListFolder, list-store.js), so that the engine started again, as the conversation host is at each of
+ * its starts, reads only the transcripts that changed meanwhile. What each projects folder holds is kept by watching
+ * it (transcript-index.js, transcript-watch.js; the watch a window gives, ctx.watchFolder, else Node's), so that the
+ * list without folders and the copies a conversation has in other project folders are not read from every project
+ * folder at each listing; where the folder cannot be watched they are, as before. A folder's list reads that folder's
+ * own project folders each time, which are few. A conversation the engine runs reports its own status and times. In
+ * a folder's list, `claude -p` runs and `claude --bg` sessions are rows of `kind` 'background' (sessions.js
+ * listKindOf), counted apart from the user's, so that the session list shows them only when it is set to; the list
+ * without folders, which
  * the conversation host's modules read, leaves them out, and no list has Claude Code's daemon sessions. A `claude --bg`
  * session one of this engine's conversations started has that conversation as its `parentId` (startersBySession). The
  * program writes the conversations of a chat page the way it writes a `claude -p` run, so a conversation a message was
@@ -214,6 +217,8 @@ const PROC_IDLE_MS = (() => {
 const SHELLS_FRESH_MS = PROC_IDLE_MS / 2;
 const MODELS_FILE = 'claude-models.json';
 const OLDER_FILE = 'claude-titles-back.json';
+/* The folder of the list's record of what it read of each transcript (sessions.js setListFolder). */
+const LIST_DIR = 'claude-list';
 const WINDOWS_FILE = 'claude-windows.json';
 /* The window of a model named with the [1m] mark. */
 const WINDOW_LONG = 1000000;
@@ -308,6 +313,7 @@ function createEngine(ctx = {}) {
     mergeOnce({ to: ctx.dataDir, from: profiles, log });
   }
   sessions.setOlderFile(dataDir ? path.join(dataDir, OLDER_FILE) : '');
+  sessions.setListFolder(dataDir ? path.join(dataDir, LIST_DIR) : '');
   const unsent = createUnsentIds({ dir: dataDir, log });
   const sent = createSentIds({ dir: dataDir, log });
   /* Whether a pick in a chat page stays in its conversation (setRemember). */
@@ -1148,8 +1154,9 @@ function createEngine(ctx = {}) {
      not found, the folder its last record was written in. */
   const rowFolder = (t, s) => sessions.startFolderOf(t.file, { hints: [s.cwd, s.startCwd] }) || s.cwd;
   const sameFolder = (a, b) => sessions.inside(a, b) && sessions.inside(b, a);
-  /* Whether summary() has read transcript `t` since it last changed. */
-  const readNow = (t) => { const k = summaries.get(t.file); return !!k && k.key === `${t.size}:${t.mtimeMs}`; };
+  /* Whether summary() has transcript `t` as it is now without reading it: read since it last changed, or kept so in the
+     list's record (sessions.js summaryKept). */
+  const readNow = (t) => { const k = summaries.get(t.file); return (!!k && k.key === `${t.size}:${t.mtimeMs}`) || sessions.summaryKept(t); };
   const pace = () => ({ start: Date.now(), slice: Date.now(), later: [] });
   /* LIST_READ_MS, or ctx.listReadMs for the checks. */
   const listReadMs = Number.isFinite(ctx.listReadMs) && ctx.listReadMs >= 0 ? ctx.listReadMs : LIST_READ_MS;
@@ -1176,7 +1183,7 @@ function createEngine(ctx = {}) {
       if (Date.now() - p.slice >= SLICE_MS) { await new Promise((resolve) => setImmediate(resolve)); p.slice = Date.now(); }
       const s = summary(t);
       if (!s) continue;
-      const kind = keep(t.id) ? 'user' : sessions.listKindOf(t.file);
+      const kind = keep(t.id) ? 'user' : sessions.listKindOf(t.file, t);
       if (!kind) continue;
       const at = rowFolder(t, s);
       const real = sessions.inside(at, folder) ? folder : forms.find((f) => f !== folder && sessions.inside(at, f));
@@ -1216,7 +1223,7 @@ function createEngine(ctx = {}) {
     const key = `${t.size}:${t.mtimeMs}`;
     const kept = summaries.get(t.file);
     if (kept && kept.key === key) return kept.s;
-    const s = sessions.summarize(t.file);
+    const s = sessions.summarize(t.file, t);
     summaries.set(t.file, { key, s });
     return s;
   };
@@ -1774,6 +1781,7 @@ function createEngine(ctx = {}) {
     dispose: async () => {
       listingOver = true;
       sessions.flushOlder();
+      sessions.flushList();
       if (settingsSub) { try { settingsSub.dispose(); } catch (_) { /* gone */ } settingsSub = null; }
       if (tableSub) tableSub.dispose();
       for (const c of open.values()) { try { c.dispose(); } catch (_) { /* gone */ } }
@@ -1798,6 +1806,7 @@ function createEngine(ctx = {}) {
     suspend: async () => {
       listingOver = true;
       sessions.flushOlder();
+      sessions.flushList();
       let kept = 0;
       for (const c of open.values()) {
         try { if (typeof c.leaveRunning === 'function' && await c.leaveRunning()) kept += 1; } catch (e) { log(`leaving ${c.id} to the next host: ${(e && e.message) || e}`); }

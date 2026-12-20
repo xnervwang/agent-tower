@@ -107,6 +107,11 @@ svg.sl-icon { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: cur
 .sl-note.sl-warn { color: var(--vscode-editorWarning-foreground, var(--vscode-descriptionForeground)); }
 .sl-note.sl-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--vscode-foreground); }
 .sl-note-text { flex: 1 1 160px; min-width: 0; }
+/* An agent's logo stays beside the first line of its note's words at any width: the words take the rest of the logo's
+   line, and the buttons go on below. Without that, in a narrow list the words wrap under the logo and leave it alone on
+   a line of its own, where it reads as a missing icon. */
+.sl-notice > .sl-logo-img { align-self: flex-start; }
+.sl-notice > .sl-logo-img + .sl-note-text { flex-basis: calc(100% - 24px); }
 .sl-note-btn {
   border: 1px solid var(--vscode-button-border, var(--vscode-contrastBorder, color-mix(in srgb, var(--vscode-foreground) 35%, transparent)));
   border-radius: 3px; padding: 2px 8px; cursor: pointer; font-family: inherit; font-size: inherit;

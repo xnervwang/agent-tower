@@ -34,6 +34,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.contextUsageThreshold` | `0` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.escapeStops` | `true` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.hideOnboarding` | `false` | User or Workspace | [Claude Code](claude.md#before-your-first-message) |
+| `agentTower.chat.dailyTip` | `true` | User or Workspace | [Chat pages](chat.md#the-days-tip) |
 | `agentTower.chat.respectGitIgnore` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
 | `agentTower.chat.replyStreaming` | `paragraphs` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.showFixActions` | `true` | User | [Chat pages](chat.md#settings) |

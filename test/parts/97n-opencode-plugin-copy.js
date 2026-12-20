@@ -156,5 +156,17 @@ module.exports = async ({ eq, tmp, root }) => {
     const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
     eq([r.changed, note && note.version, typeof (note && note.plugin) === 'string' && note.plugin !== '', contentOf(group(home))],
       [true, pkg.version, true, contentOf(shipped)], 'without a build given, the copy is this build\'s, noted with its version and the digest of what it put there');
+    eq(note && note.id, require(path.join(root, 'src', 'build-id.js')).id(root), 'and with its package\'s build id, none for a copy run from its source folder');
+  }
+
+  /* ── A build that names its package's build id ── */
+  {
+    const home = tmp('oc-id');
+    const id = '34db0a2da164.20261220T031512345Z';
+    copy(home, newSource, { ...NEW, id });
+    const note = noteOf(home);
+    eq([note && note.id, note && note.build], [id, 'b-new'], 'the note keeps the build id beside the rest');
+    const left = copy(home, oldSource, { ...OLD, id: '34db0a2da164.20261220T041512345Z' });
+    eq([left.changed, left.newer && left.newer.id], [false, id], 'a build of a later id but an older version still leaves the newer one\'s copy, and is told its id');
   }
 };

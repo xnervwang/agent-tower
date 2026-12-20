@@ -115,7 +115,7 @@ const MEDIA = path.join(__dirname, '..', '..', 'media');
 /* Sketch's entry and the home page's pictures come last: sketch.js reads the addresses of the editor's files from its
    own tag's data-sketch, as on a conversation's page. */
 const EMBEDDED = Object.freeze(['kit.js', 'codex-composer.js', 'codex-chrome.js', 'slash-match.js', 'codex-home.js', 'composer.js', 'enter-keys.js', 'codex-cmds.js', 'signin-page.js', 'codex-signin.js', 'codex-mcp-reauth.js',
-  'sketch.js', 'home-attach.js']);
+  'sketch.js', 'home-attach.js', 'tower-tips.js']);
 let embedded = null;
 const embeddedScripts = () => {
   if (embedded === null) {
@@ -151,10 +151,12 @@ const sheet = (file) => {
 const signInStyle = () => ['signin-page.css', 'codex-signin.css', 'codex-mcp-reauth.css'].map(sheet).join('\n');
 /* All of media/sketch.css: Sketch's mark in the menus and the picture flying into its card. */
 const sketchStyle = () => sheet('sketch.css');
+/* All of media/tower-tips.css: the day's Agent Tower tip over the message box, its key caps and its link. */
+const tipStyle = () => sheet('tower-tips.css');
 let homeStyle = null;
-/* HOME_STYLES one after another (each ends with a line break), then the sign-in page's and Sketch's. */
+/* HOME_STYLES one after another (each ends with a line break), then the sign-in page's, Sketch's and the tip's. */
 const embeddedStyle = () => {
-  if (homeStyle === null) homeStyle = `${HOME_STYLES.map(sheet).join('')}${signInStyle()}\n${sketchStyle()}`;
+  if (homeStyle === null) homeStyle = `${HOME_STYLES.map(sheet).join('')}${signInStyle()}\n${sketchStyle()}\n${tipStyle()}`;
   return homeStyle;
 };
 /* The most files the home page holds for its message. */
@@ -246,8 +248,9 @@ const boxKeysOf = (k) => ({ ctrlEnter: !!k && k.ctrlEnter === true, ctrlJ: !k ||
   behavior: k && ['enter', 'cmdIfMultiline', 'cmdAlways'].includes(k.behavior) ? k.behavior : BOX_KEYS.behavior });
 
 /* `sketch`, when given, is where the Sketch editor's files load from: { csp, files } (sketchParts()); without it the
-   page offers no Sketch. */
-function emptyPage(nonce = crypto.randomBytes(16).toString('base64'), extra = null, page = 0, keys = BOX_KEYS, sketch = null) {
+   page offers no Sketch. `tip`, when given, is what the host says of the day's Agent Tower tip
+   (chat/src/host/tower-tip.js info()), which the page draws over its message box (media/tower-tips.js). */
+function emptyPage(nonce = crypto.randomBytes(16).toString('base64'), extra = null, page = 0, keys = BOX_KEYS, sketch = null, tip = null) {
   const from = (extra && extra.csp) || (sketch && sketch.csp) || '';
   const src = from ? `${from} ` : '';
   const sketchFiles = sketch && typeof sketch.files === 'string' ? sketch.files : '';
@@ -259,6 +262,9 @@ html, body { height: 100%; margin: 0; }
 body { font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); display: flex; flex-direction: column; box-sizing: border-box; padding: 8px 12px 12px; }
 #recent { flex: 0 0 auto; }
 #recent[hidden] { display: none; }
+.home-space:has(> #homeTip:not([hidden])) { display: flex; flex-direction: column; }
+#homeTip { margin: auto 0 0; padding: 12px 0 10px; text-align: center; text-wrap: balance; line-height: 1.6; color: var(--vscode-descriptionForeground); }
+#homeTip[hidden] { display: none; }
 .home-head { color: var(--vscode-descriptionForeground); padding: 4px 0 6px; }
 .home-row { display: flex; gap: 8px; align-items: baseline; width: 100%; padding: 4px 0; border: none; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .home-row:hover .home-title, .home-row:focus-visible .home-title { color: var(--vscode-textLink-activeForeground, var(--vscode-foreground)); }
@@ -508,9 +514,9 @@ body.vscode-light .home-effort-persistent:not(.current), body.vscode-high-contra
 .home-effort-sparks { position: absolute; left: 0; top: 50%; width: 100%; height: 24px; transform: translateY(-50%); pointer-events: none; }
 .home-effort-name.home-orbit { color: var(--home-persistent-text); }
 </style>${extra && extra.head ? extra.head : ''}</head>
-<body data-look="panel"><button id="homeSettings" class="home-icon" type="button" hidden title="${esc(SETTINGS)}" aria-label="${esc(SETTINGS)}" aria-haspopup="menu">${GEAR}</button>
+<body data-look="panel"${tip ? ` data-tower-tip="${esc(JSON.stringify(tip)).replace(/"/g, '&quot;')}"` : ''}><button id="homeSettings" class="home-icon" type="button" hidden title="${esc(SETTINGS)}" aria-label="${esc(SETTINGS)}" aria-haspopup="menu">${GEAR}</button>
 <div id="recent" hidden><div id="empty" class="home-head">${esc(EMPTY)}</div><div id="rows"></div><button id="all" type="button"></button></div>
-<div class="home-space">${extra ? '' : `<p class="hint">${esc(HINT)}</p>`}</div>
+<div class="home-space">${extra ? '' : `<p class="hint">${esc(HINT)}</p>`}<p id="homeTip" hidden></p></div>
 <form id="home"><div id="homeNote" role="alert" hidden><span class="home-glyph">${ICONS.error}</span><span class="home-note-text"></span><button class="home-note-x" type="button" title="${esc(homeAttach.WORDS.dismiss)}" aria-label="${esc(homeAttach.WORDS.dismiss)}">${ICONS.close}</button></div><div id="homeChips" hidden></div><div id="homeImages" hidden></div><textarea id="homeInput" rows="3" placeholder="${esc(PLACEHOLDER)}" aria-label="${esc(PLACEHOLDER)}"></textarea><button id="homeAttach" class="home-tool" type="button" title="${esc(homeAttach.WORDS.add)}" aria-label="${esc(homeAttach.WORDS.add)}" aria-haspopup="menu" hidden>${PLUS}</button><div id="homeTools" hidden><button id="homeAdd" class="home-tool" type="button" aria-label="${esc(ADD)}" aria-haspopup="menu">${PLUS}</button><button id="homeMode" class="home-tool" type="button" aria-haspopup="menu"></button><button id="homeInfo" class="home-tool" type="button" title="${esc(INFO)}" aria-label="${esc(INFO)}" hidden>&#8505;</button><button id="homeSound" class="home-tool" type="button" hidden>&#9834;</button><button id="homeGoal" class="home-tool" type="button" aria-label="${esc(CLEAR_GOAL)}" hidden><span class="home-goal-icon" aria-hidden="true">${ICONS.target}</span><span class="home-goal-x" aria-hidden="true">${ICONS.clear}</span><span class="home-goal-word">${esc(GOAL_WORD)}</span></button><span class="home-tools-gap"></span><span id="homeModelFit" class="home-fit" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeModel" class="home-tool" type="button" aria-haspopup="dialog" hidden></button></span></span><span class="home-fit-size" aria-hidden="true"></span></span><span id="homeIdeFit" class="home-fit home-fit-natural" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeIde" class="home-tool" type="button" aria-pressed="true" hidden>IDE context</button></span></span><span class="home-fit-size" aria-hidden="true">IDE context</span></span></div><div id="homeToolsLine" hidden></div><button id="start" type="submit" title="${esc(START)}" aria-label="${esc(START)}">${arrow}</button><div id="homeInfoBox" role="dialog" hidden></div></form>
 <div id="homePop" class="home-pop" role="menu" hidden></div><div id="homeAttachPop" class="home-pop" role="menu" hidden></div>
 ${embeddedScripts().map((code, i) => `<script nonce="${nonce}"${EMBEDDED[i] === 'sketch.js' && sketchFiles ? ` data-sketch="${esc(sketchFiles).replace(/"/g, '&quot;')}"` : ''}>${code}</script>`).join('')}
@@ -610,7 +616,19 @@ const drawChats = () => {
   all.textContent = '${esc(VIEW_ALL)} (' + c.total + ')';
   all.hidden = !c.more;
   recent.hidden = !c.rows.length;
+  if (c.rows.length && !chatsListed) { chatsListed = true; paintTip(); }
 };
+/* The day's Agent Tower tip over the message box (media/tower-tips.js), once a message has been sent from an Agent
+   Tower page or the view lists conversations; the host says it again when one of its settings changes (homeTip). */
+const TT = window.TowerTips, tipEl = document.getElementById('homeTip');
+let tipInfo = TT ? TT.infoOf(document.body.dataset.towerTip) : null, chatsListed = false;
+function paintTip() {
+  if (!TT || !tipEl || !tipInfo) return;
+  tipEl.hidden = !TT.paint({ p: tipEl, doc: document, info: { ...tipInfo, sent: tipInfo.sent || chatsListed }, now: new Date(), mac: MAC,
+    open: (href) => vscode.postMessage({ type: 'openLink', href }) });
+}
+paintTip();
+window.addEventListener('message', (ev) => { const m = ev.data; if (TT && m && m.type === 'homeTip') { tipInfo = TT.infoOf(m.tip); paintTip(); } });
 window.addEventListener('message', (ev) => {
   const m = ev.data;
   if (m && m.type === 'homeCodex') { chatsCodex = m.on === true; drawChats(); return; }
@@ -742,9 +760,11 @@ function viewPanel(vscode, view, show) {
  *                   it is shown
  *   chatUri         optional: the chat pages' folder, which the home page's Sketch editor loads its files from
  *                   (sketchParts()); without it the home page offers no Sketch
+ *   towerTip        optional: the day's Agent Tower tip (chat/src/host/tower-tip.js), drawn over the home page's
+ *                   message box; tipChanged() sends its new info() to the home page while it is shown
  *   log(line)       optional
  */
-function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = () => {}, history = null, home = null, ask = null, standby = null, keys = null, boxKeys = null, chatUri = null, log = () => {} }) {
+function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = () => {}, history = null, home = null, ask = null, standby = null, keys = null, boxKeys = null, chatUri = null, towerTip = null, log = () => {} }) {
   const secondary = hasSecondary(vscode.version, vscode.env && vscode.env.appName);
   const viewId = secondary ? VIEW_SECONDARY : VIEW;
   let view = null;
@@ -906,7 +926,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     view.webview.options = roots.length ? { enableScripts: true, localResourceRoots: roots } : { enableScripts: true };
     const shownNow = { page: ++homePages, said: null };
     homeShown = shownNow;
-    view.webview.html = emptyPage(undefined, extra, shownNow.page, boxKeysNow(), sketch);
+    view.webview.html = emptyPage(undefined, extra, shownNow.page, boxKeysNow(), sketch, tipNow());
     for (const what of unread.splice(0)) log(`the sidebar's home page is drawn without ${what}`);
     const w = view.webview;
     /* What Codex's home page picked for its message: only while it is Codex's, and only files that are absolute paths. */
@@ -931,10 +951,15 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       }
       historyHeard(m);
       if (m.type === 'start') {
+        if (towerTip && typeof towerTip.noteSent === 'function') { try { towerTip.noteSent(); } catch (_) { /* the tip's record only */ } }
         const text = typeof m.text === 'string' ? m.text.slice(0, 200000) : '';
         const codex = picked(m);
         const images = homeAttach.fromPage(m.images);
         Promise.resolve().then(() => start({ text, ...codex, ...(images.length ? { images } : {}) })).catch((e) => log(`starting a conversation in the sidebar: ${(e && e.message) || e}`));
+      } else if (m.type === 'openLink') {
+        /* The day's tip's link to the handbook (media/tower-tips.js), which opens in the browser. */
+        const href = typeof m.href === 'string' ? m.href : '';
+        if (/^https:\/\/github\.com\/xnervwang\/agent-tower\//.test(href)) Promise.resolve(vscode.env.openExternal(vscode.Uri.parse(href))).catch(() => {});
       } else if (m.type === 'homePick') pickFiles(w);
       else if (m.type === 'homeAttachPick') pickImages(w);
       /* Files dragged from VS Code's Explorer or an editor tab, as the page read their paths (media/home-attach.js
@@ -973,6 +998,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   }
   /* The current key settings for the home page's message box (boxKeys()), or BOX_KEYS when they cannot be read. */
   const boxKeysNow = () => { try { return boxKeysOf(typeof boxKeys === 'function' ? boxKeys() : null); } catch (_) { return BOX_KEYS; } };
+  const tipNow = () => { try { return towerTip && typeof towerTip.info === 'function' ? towerTip.info() || null : null; } catch (_) { return null; } };
   /* What Codex's home page draws, as last told to the page, or null while it is another agent's. */
   let homeInfo = null;
   let homeSeq = 0;
@@ -1205,6 +1231,11 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     boxKeysChanged() {
       if (!view || holder || !homeShown) return;
       Promise.resolve(view.webview.postMessage({ type: 'homeKeys', ...boxKeysNow() })).catch(() => {});
+    },
+    tipChanged() {
+      const tip = tipNow();
+      if (!view || holder || !homeShown || !tip) return;
+      Promise.resolve(view.webview.postMessage({ type: 'homeTip', tip })).catch(() => {});
     },
     /* Draws the home page anew from home(), as after Codex was signed in on it; where a new conversation's page is
        wanted now (standby.key()), the empty view is drawn again, which shows that page once one is made. */

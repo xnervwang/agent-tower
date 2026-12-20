@@ -94,6 +94,8 @@ async function run(t) {
   const was = await userValue();
   const had = await chatTabs(call);
   try {
+    /* The chat tab behind the item and its list in the whole window, when the group chat step ran before. */
+    const BEHIND = ' Where the chat tab of the group chat step is behind them, the purple patch under "Then post the count of passing tests. (the supervisor\'s arrangement)" marks a sentence the supervisor added itself, as that step shows, and is not a selection.';
     // SS1. The item, by paragraphs.
     await setting('agentTower.chat.replyStreaming', undefined);
     await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
@@ -101,7 +103,7 @@ async function run(t) {
     check(first === 'By paragraphs', 'the status bar says how replies are drawn: By paragraphs, the default', { words: await words() });
     check(!(await page.locator(OLD_ITEM).count().catch(() => 0)), 'and no item opens the chat any more');
     await shot('status-streaming-01-item', { part: STATUS_BAR, features: ['status-streaming'],
-      expect: 'The status bar, with "By paragraphs" after a quotation mark icon at its right end, in the status bar\'s own colours like the items beside it; no "Agent Tower" item there.' });
+      expect: 'The status bar, with "By paragraphs" after a quotation mark icon at its right end, in the status bar\'s own colours like the items beside it; no "Agent Tower" item there.' + BEHIND });
 
     // SS2. Its list.
     const shown = await openList();
@@ -113,7 +115,7 @@ async function run(t) {
       check(shown.rows.filter((r) => r.focused).map((r) => r.label).join() === 'By paragraphs', 'and is under the cursor', shown.rows);
       check(shown.rows.every((r) => !r.cut.length), 'no row\'s words are cut off by an ellipsis', shown.rows);
       await shot('status-streaming-02-list', { part: LIST, features: ['status-streaming'],
-        expect: 'The list at the top of the window titled "Reply streaming": "By paragraphs" with "current" and a tick after it, highlighted, then "By lines" and "As it arrives", each with a line under it saying how replies show. Nothing is cut off.' });
+        expect: 'The list at the top of the window titled "Reply streaming": "By paragraphs" with "current" and a tick after it, highlighted, then "By lines" and "As it arrives", each with a line under it saying how replies show. Nothing is cut off.' + BEHIND });
 
       // SS3. By lines.
       check(await pick('By lines'), 'By lines takes a click');

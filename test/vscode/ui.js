@@ -5347,6 +5347,28 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     const empty = await until(() => sl.evaluate(() => { const e = [...document.querySelectorAll('.sl-empty')].find((x) => !x.classList.contains('sl-hidden')); const n = document.querySelector('.sl-notice'); return e && n && { empty: e.textContent, note: n.innerText }; }), 10000, 300);
     check(!!empty && empty.empty === 'No conversations yet' && /Codex was not found on this machine\./.test(empty.note) && /Install Codex/.test(empty.note),
       'with no conversation the list says so, and an agent\'s note is shown above it with its button', empty);
+    /* The agent's logo stays beside the first line of its note's words, at the list's width and in lists narrower than
+       its words and the logo fit beside each other with the words' usual room (session-list-page.css .sl-notice). */
+    const logoBeside = await sl.evaluate(() => {
+      const n = document.querySelector('.sl-notice');
+      const img = n && n.querySelector('.sl-logo-img'), text = n && n.querySelector('.sl-note-text');
+      if (!img || !text) return null;
+      const at = (w) => {
+        n.style.width = w ? `${w}px` : '';
+        const i = img.getBoundingClientRect(), t = text.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        const first = range.getClientRects()[0] || t;
+        return { width: Math.round(n.getBoundingClientRect().width), logo: [Math.round(i.left), Math.round(i.top), Math.round(i.right), Math.round(i.bottom)],
+          firstLine: [Math.round(first.left), Math.round(first.top), Math.round(first.bottom)],
+          beside: i.right <= first.left + 0.5 && i.top < first.bottom && i.bottom > first.top };
+      };
+      const r = [at(0), at(200), at(150)];
+      n.style.width = '';
+      return r;
+    }).catch((e) => String(e));
+    check(Array.isArray(logoBeside) && logoBeside.every((r) => r.beside),
+      'the note\'s logo is beside the first line of its words, in this list and in ones 200 and 150 pixels wide, not on a line of its own above them', logoBeside);
     await look('sessions-empty', { expect: 'The list with no conversations: the New bar and no filter button under it, a note with the Codex logo saying "Codex was not found on this machine." with an Install Codex button, and No conversations yet below.' }, sidebarBox());
     await src('return src.configure(arg);', { sessionsNotice: null, ran: [] });
     await sl.locator('.sl-note-btn').filter({ hasText: 'Install Codex' }).click().catch(() => {});
@@ -7410,7 +7432,7 @@ exports.handle = (method, p, fake) => {
       const figures = await until(async () => { const x = await figuresRow(); return x && x.shown && x.inView && x.words ? x : null; }, 5000, 300) || await figuresRow();
       check(!!figures && figures.shown && figures.inView && !!figures.words,
         'the turn, which ends with its plan, has its figures in a row of their own under the plan, in view at the end of the sidebar\'s log', figures);
-      await look('cx-sidebar-first-message', { expect: 'The whole window. The chat sidebar at the right shows the Codex conversation scrolled to its end: the end of Codex\'s turn, a short plan and the turn\'s figures (0s · ctx 0% · codex/gpt-test medium), which in a sidebar this narrow wrap between their parts onto two or three lines, each line whole words with no · at its start or end, with the message box below (its placeholder Ask for follow-up changes, which may end in an ellipsis in a sidebar this narrow); the message Reply from the sidebar above them, cut by the top of the log or scrolled up out of it. The log is too short to keep the message pinned over the plan, so no copy of it covers the plan; where the log is tall enough for one, a copy pinned at the top has its time on its first line and its words whole, no word cut after a letter or two. The Conversations side bar at the left has a row Reply from the sidebar with ' + CX_LETTER + ', and Coloured in the earlier list in red; there is no (untitled) row.' });
+      await look('cx-sidebar-first-message', { expect: 'The whole window. The chat sidebar at the right shows the Codex conversation scrolled to its end: the end of Codex\'s turn, a short plan and the turn\'s figures (0s · ctx 0% · codex/gpt-test medium), which in a sidebar this narrow wrap between their parts onto two or three lines, each line whole words with no number cut from its unit and no · at its start or end, under the plan and clear of the message box (a wrap like that is not a fault: Codex\'s own panel has no such row, and the words are whole), with the message box below (its placeholder Ask for follow-up changes, which may end in an ellipsis in a sidebar this narrow); the message Reply from the sidebar above them, cut by the top of the log or scrolled up out of it. The log is too short to keep the message pinned over the plan, so no copy of it covers the plan; where the log is tall enough for one, a copy pinned at the top has its time on its first line and its words whole, no word cut after a letter or two. The Conversations side bar at the left has a row Reply from the sidebar with ' + CX_LETTER + ', and Coloured in the earlier list in red; there is no (untitled) row.' });
       await exec('workbench.action.closeAuxiliaryBar').catch(() => {});
     });
 
@@ -7493,7 +7515,20 @@ exports.handle = (method, p, fake) => {
          the file opens in a group of its own beside it, and the session list takes the conversation for one not in front. */
       const active = await call('const e = vscode.window.activeTextEditor; return e ? e.document.uri.fsPath : null;').catch((e) => String(e));
       check(typeof active === 'string' && path.basename(active) === 'notes.txt', 'notes.txt is the active editor when the picture is taken', active);
-      await look('cx-quiet-no-envelope', { expect: 'The Conversations side bar of Agent Tower and, in the editor area, notes.txt as the active editor. Agent Tower keeps the tab Start the quiet check in an editor group of chat tabs that it locks, so notes.txt is open in a second group beside that one, and the conversation can stay in full view in its own group: what matters is that notes.txt, not the conversation, is the editor in use. The row Start the quiet check has ' + CX_LETTER + ' and the solid blue stripe of a conversation open in this window, and no bell before its time, though its last two turns replied with only - and [[quiet]].' });
+      /* The two quiet turns draw nothing between their messages: what parts them is the first message's own row of
+         buttons, which keeps its height while the pointer is away (codex-messages.css), and the log's gap between rows. */
+      const between = await cxPage('editor', id).then((p) => p && p.evaluate(() => {
+        const users = [...document.querySelectorAll('#log .msg.user')].filter((u) => /reply-dash|reply-quiet-mark/.test(u.textContent));
+        if (users.length !== 2) return { users: users.length };
+        const [a, b] = users;
+        const drawn = [];
+        for (let e = a.nextElementSibling; e && e !== b; e = e.nextElementSibling) if (e.getClientRects().length) drawn.push(String(e.className));
+        const acts = a.querySelector(':scope > .user-actions');
+        return { drawn, buttons: acts ? Math.round(acts.getBoundingClientRect().height) : 0 };
+      })).catch((e) => ({ error: String(e) }));
+      check(!!between && Array.isArray(between.drawn) && !between.drawn.length && between.buttons > 0,
+        'nothing of the two quiet turns takes room in the log between their messages, the first of which keeps the room of its row of buttons', between);
+      await look('cx-quiet-no-envelope', { expect: 'The Conversations side bar of Agent Tower and, in the editor area, notes.txt as the active editor. Agent Tower keeps the tab Start the quiet check in an editor group of chat tabs that it locks, so notes.txt is open in a second group beside that one, and the conversation can stay in full view in its own group: what matters is that notes.txt, not the conversation, is the editor in use. The row Start the quiet check has ' + CX_LETTER + ' and the solid blue stripe of a conversation open in this window, and no bell before its time, though its last two turns replied with only - and [[quiet]]. Where the list has the row Reply from the sidebar, from the step before, that row has the solid blue stripe too: that step only hid the chat sidebar, which still holds the conversation in this window, as a tab behind another tab does. In the log, nothing of the two quiet turns (no reply, figures or other row) is drawn between reply-dash and reply-quiet-mark: the empty band between them, about twice as tall as the row of buttons under reply-quiet-mark, is reply-dash\'s own row of buttons, which shows only while the pointer is over that message, and the gap above a message. Where the side bar has the note that OpenCode was not found, OpenCode\'s logo, a light upright rectangle with a dark block in its lower half, is beside the note\'s first line, not on a line of its own above it.' });
       /* Two conversations not open here, whose last turns ended now: one replied with only "-", the other in words. The
          message below changes the open conversation, and with it Codex's list, which is then read again. */
       const now = Date.now();
@@ -7535,8 +7570,12 @@ exports.handle = (method, p, fake) => {
       if (!check(!!id, 'a Codex conversation is started in a tab', await cxConvs())) return;
       const started = fs.readFileSync(CX_DEFAULT_MODE, 'utf8');
       if (!check(started === id, "the stand-in starts it in Codex's default mode, where Codex's panel counts the approvals given by hand toward its suggestion", { started, id })) return;
-      /* The page alone in the editor area, so that the picture has room for its log beside the suggestion. */
+      /* The page alone in the editor area, so that the picture has room for its log beside the suggestion: the tabs a
+         step before it left open close, those in other groups (cx-quiet-reply's notes.txt) and those in its own group
+         (cx-quiet-reply's conversation, in the group of chat tabs Agent Tower locks), as the tab strip's Close Others
+         closes them. */
       await exec('workbench.action.closeEditorsInOtherGroups').catch(() => {});
+      await exec('workbench.action.closeOtherEditors').catch(() => {});
       let f = null, nudged = false;
       for (let k = 1; k <= 3; k++) {
         if (k > 1) await cxSend(id, 'approve');
@@ -7585,6 +7624,8 @@ exports.handle = (method, p, fake) => {
       const beside = await until(async () => { const r = await railBeside(); return clear(r) ? r : null; }, 3000, 100) || await railBeside();
       check(clear(beside), 'with the suggestion in the message box\'s place, the element at the middle of each of its buttons is the button itself, and the rail beside the log either shows each of its buttons whole, none under the bottom bar, or is hidden while it has no room over the card', beside);
       check(!!beside && beside.box === false, 'and the message box is not shown while the card stands in its place, as in Codex\'s own panel', beside && { box: beside.box });
+      const open = await tabs();
+      check(open.length === 1 && open[0].view === 'agentTower.chat.chat', 'its tab is the only editor open', open);
       await look('cx-wakeup-suggestion', { expect: `A Codex conversation in a tab, the only editor open: in its log, scrolled to it, the message Look at the nightly build again. with a Scheduled wake-up badge after its time, sent by the wake-up; earlier rows of the approved echo hi commands may show above it. At the foot, under the Work locally bar, the card ${NUDGE} with Keep manual approvals and Approve for me in the message box's place, still there after the wake-up; no message box shows while the card is there, as in Codex's own panel. On the right of the log the strip of buttons (to the top, up, a tall one with a chevron, down, to the bottom) is either whole above Work locally or, in a log too low for it there, not shown at all; none of it is behind Work locally or the card.` },
         page.locator('[id="workbench.parts.editor"]'));
       dropWakeup(id);

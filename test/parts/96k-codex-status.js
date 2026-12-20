@@ -194,6 +194,28 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
       'a plugin config.toml does not load is a fault to fix, unless the token mode unloaded it, which the line says');
   }
 
+  /* ── the plugin's line names the build that staged the copy Codex installs from ── */
+  {
+    const plugin = require(path.join(dir, 'plugin.js'));
+    const names = require(path.join(dir, 'plugin-names.js'));
+    const home = tmp('codex-status-stager-home');
+    const stage = path.join(tmp('codex-status-stager-stage'), 'codex');
+    plugin.stageMarketplace(stage, { python: null, platform: 'linux' });
+    const cache = path.join(names.cacheDir(home), shipped);
+    fs.mkdirSync(path.dirname(cache), { recursive: true });
+    fs.cpSync(path.join(stage, 'agent-work-plan'), cache, { recursive: true });
+    fs.writeFileSync(path.join(home, 'config.toml'), `[marketplaces.agent-tower]\nsource = ${JSON.stringify(stage)}\n\n[plugins."${ID}"]\nenabled = true\n`);
+    const line = () => status.pluginLine(home, { platform: 'linux', machine: 'machine-one', python: null });
+    const base = `Codex work plan plugin in ${home}: loaded (${ID} ${shipped}); the same as the copy Agent Tower ships (${shipped})`;
+    const none = line();
+    fs.writeFileSync(path.join(stage, plugin.STAGED_BY), `${JSON.stringify({ version: '1.5.0', installed: 0, digest: 'd' })}\n`);
+    const old = line();
+    const id = '34db0a2da164.20261220T031512345Z';
+    fs.writeFileSync(path.join(stage, plugin.STAGED_BY), `${JSON.stringify({ version: '1.6.0', installed: 0, id, digest: 'd' })}\n`);
+    eq([none, old, line()], [base, `${base}; staged by Agent Tower 1.5.0`, `${base}; staged by Agent Tower 1.6.0 (build ${id})`],
+      'with no record beside the staged copy the line is as it was; a record names the build that staged it, and its package\'s build id where it has one');
+  }
+
   /* ── starting the default channel's app-server for the lines ── */
   {
     const missing = path.join(tmp('codex-status-missing'), 'codex');

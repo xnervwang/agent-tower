@@ -7,7 +7,8 @@
  * On startup, chat.js draws a line under the wordmark on an empty Claude Code page. It is the host's first line until a
  * Claude Code page sends a message. chat.js records the send in storage. After that, the page shows a tip chosen at
  * random from the Claude Code panel's tips (media/claude-empty-tips.js). media/claude-empty-page.css displays the keys
- * in the tip as key caps.
+ * in the tip as key caps. While agentTower.chat.dailyTip is on, the day's Agent Tower tip takes that line instead
+ * (media/tower-tips.js, tower-tips.test.js); chat.js draws the panel's tips when it does not.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -107,7 +108,8 @@ test('the page loads the tips before chat.js, which draws them on start and reco
   assert.ok(files.indexOf('claude-empty-tips.js') < files.indexOf('chat.js'));
   const js = chatText.script();
   assert.match(js, /const TIPS = AGENT === 'Claude Code' \? window\.ClaudeEmptyTips \|\| null : null;/);
-  assert.match(js, /if \(TIPS\) TIPS\.paint\(\{ doc: document, store: tipStore, agent: AGENT, mac: \/\^Mac\/\.test\(navigator\.platform \|\| ''\) \}\);/);
+  assert.match(js, /const tipMac = \/\^Mac\/\.test\(navigator\.platform \|\| ''\);/);
+  assert.match(js, /if \(TIPS\) TIPS\.paint\(\{ doc: document, store: tipStore, agent: AGENT, mac: tipMac \}\);/);
   const send = js.indexOf("const msg = { type: 'send', text };");
   assert.ok(send > 0);
   assert.match(js.slice(send, send + 300), /if \(TIPS\) TIPS\.sent\(tipStore\);/);

@@ -16,8 +16,11 @@
  * a feature is on unless config.json sets it to false, the conversation brief only with the work plan, and a
  * config.json whose extensionMarkers all name folders that are gone has the hooks add none of them.
  *
- *   pluginState(config)        { registered, enabled, loaded, from, version, stagedBy, why, others, folders }
- *   pluginLine(config)         'Claude Code work plan plugin in <config>: ...'
+ *   pluginState(config)        { registered, enabled, loaded, from, version, stagedBy, stagedId, why, others, folders }:
+ *                              `stagedBy` the version of the build whose copy is in place (index.js STAGED_BY) and
+ *                              `stagedId` its package's build id, '' for a note from before it
+ *   pluginLine(config)         'Claude Code work plan plugin in <config>: ...', naming that build as
+ *                              'staged by Agent Tower <version> (build <id>)', or without the id where the note has none
  *   tokenLine(config, opts)    'Token mode in Claude Code conversations: ...'; opts.named puts the folder in the label,
  *                              and a boolean opts.detachedEndNotices, which the engine itself acts on
  *                              (ctx.claudeSettings(), src/engines/claude/follow.js), is said after the plugin's features
@@ -54,9 +57,11 @@ function pluginState(config) {
   const version = (manifest && typeof manifest.version === 'string' && manifest.version) || recordedVersion(config, cw.REF);
   const staged = from ? readJson(path.join(path.dirname(from), cw.STAGED_BY)) : null;
   const stagedBy = staged && typeof staged.version === 'string' ? staged.version : '';
+  /* The build id of the package that staged it (index.js buildOf); '' for a note from before it. */
+  const stagedId = stagedBy && typeof staged.id === 'string' ? staged.id : '';
   const mark = (m) => fs.existsSync(path.join(cw.planDir(config), m));
   const why = !registered || enabled ? '' : mark(cw.UNLOADED_MARKER) ? 'token mode' : mark(cw.YIELDED_MARKER) ? 'other copy' : 'turned off';
-  return { registered, enabled, loaded: enabled && !!from, from, version, stagedBy, why, others: cw.copiesLoaded(config), folders };
+  return { registered, enabled, loaded: enabled && !!from, from, version, stagedBy, stagedId, why, others: cw.copiesLoaded(config), folders };
 }
 
 function pluginLine(config) {
@@ -74,7 +79,7 @@ function pluginLine(config) {
   } else if (!s.loaded) {
     what = `registered, but ${s.folders.length ? `no copy of it is in ${s.folders.join(', ')}` : `Claude Code's records name no folder for the ${cw.MARKETPLACE} marketplace`}, so Claude Code does not load it`;
   } else {
-    what = `loaded (${ref}${s.version ? ` ${s.version}` : ''}, from ${s.from}${s.stagedBy ? `, staged by Agent Tower ${s.stagedBy}` : ''})`;
+    what = `loaded (${ref}${s.version ? ` ${s.version}` : ''}, from ${s.from}${s.stagedBy ? `, staged by Agent Tower ${s.stagedBy}${s.stagedId ? ` (build ${s.stagedId})` : ''}` : ''})`;
   }
   if (s.others.length) {
     const are = s.others.length === 1 ? 'is' : 'are';

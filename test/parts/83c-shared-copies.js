@@ -109,6 +109,10 @@ module.exports = async ({ eq, root }) => {
         const template = read(`shared/plugin/skills/${n}/SKILL.md`), fill = read(`shared/plugin/${agent}/${n}-skill.txt`);
         let want = null;
         try { want = render(String(template), String(fill)); } catch (_) { want = null; }
+        /* A plugin that cuts its skills to a size ships the part of each that is left in SKILL.md (96nc). */
+        if (want !== null && p.skillsMax > 0 && typeof copies.splitSkill === 'function') {
+          try { want = copies.splitSkill(want, { max: p.skillsMax, move: (p.skillsMove || {})[n] || [] }).main; } catch (_) { want = null; }
+        }
         if (!template || !fill || String(read(`${skills}/${n}/SKILL.md`)) !== want) off.push(`${skills}/${n}/SKILL.md is not filled from shared/plugin/${agent}/${n}-skill.txt`);
       }
     }

@@ -165,6 +165,10 @@ process.exit(3);
     const line = status.pluginLine(t.config);
     eq(line, `Claude Code work plan plugin in ${t.config}: loaded (${cw.REF} 1.0.0, from ${path.join(t.market, cw.PLUGIN)}, staged by Agent Tower 9.8.7)`,
       'a plugin registered, enabled and in its marketplace folder is loaded, from that folder');
+    write(path.join(t.market, cw.STAGED_BY), '{"version":"9.8.7","installed":0,"id":"34db0a2da164.20261220T031512345Z"}\n');
+    eq(status.pluginLine(t.config), `Claude Code work plan plugin in ${t.config}: loaded (${cw.REF} 1.0.0, from ${path.join(t.market, cw.PLUGIN)}, staged by Agent Tower 9.8.7 (build 34db0a2da164.20261220T031512345Z))`,
+      'a note with its package\'s build id names the build that staged the copy by it as well');
+    write(path.join(t.market, cw.STAGED_BY), '{"version":"9.8.7","installed":0}\n');
     write(path.join(t.dir, 'config.json'), '{"enabled":true,"brief":false,"tellTimeZone":true}');
     eq(status.tokenLine(t.config), 'Token mode in Claude Code conversations: their work plan plugin is Agent Tower\'s; work plan on, time-zone note on, conversation brief off, resource registration on, scheduled-task tools on',
       'the token mode\'s line says what config.json has the hooks add');

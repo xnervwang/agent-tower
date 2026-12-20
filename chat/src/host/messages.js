@@ -11,9 +11,10 @@
  *
  *   OpenCode     the plugin's message_conversation tool, which has the shared messaging.py write the request
  *   Codex        the same tool, from the work plan's MCP server (named work_plan, so the call is work_plan_<tool>)
- *   Claude Code  message.py send --to <key> with the message in a here-document, run from its Bash tool
- *                (src/host/shell-calls.js reads the command back)
- *   Antigravity  the same command, run from agy's run_command (shell-calls.js shellCommand())
+ *   Claude Code  message.py send --to <key> with the message in a here-document, run from its Bash tool, or with
+ *                the message piped in from its PowerShell tool (src/host/shell-calls.js reads the command back)
+ *   Antigravity  the same command, run from agy's run_command (shell-calls.js shellCommand()), in PowerShell on
+ *                Windows (shellDialect())
  *
  * This watches each conversation open here for those calls, as src/host/retitle.js watches set_title's, and
  * confirms a request to send only when that conversation's own events hold a call with the same `to` and the same
@@ -31,7 +32,7 @@
  *
  * No editor API here: the conversation host loads this file too.
  */
-const { messageSends, asksByCommand, shellCommand } = require('./shell-calls');
+const { messageSends, asksByCommand, shellCommand, shellDialect } = require('./shell-calls');
 const approvedCalls = require('./approved-calls');
 const { tailRecords } = require('./record-tail');
 
@@ -63,6 +64,7 @@ const USED_KEPT = 256;
  *   engineOf(id)        'opencode', 'claude', 'codex' or 'antigravity'; another answer counts as 'opencode'
  *   transcriptOf(id)    the path of a Claude Code conversation's transcript, or ''. With it, a Claude Code conversation
  *                       that is not open here is confirmed from its transcript
+ *   platform            process.platform's value for the machine the conversations run on; that one by default
  *   now(), confirmMs, pollMs, recordPollMs, log(line)
  */
 function createMessageChecks(deps = {}) {
@@ -73,6 +75,7 @@ function createMessageChecks(deps = {}) {
   const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
   const open = (id) => { try { return deps.isOpen ? deps.isOpen(id) === true : true; } catch (_) { return false; } };
   const engineOf = (id) => { try { return deps.engineOf ? String(deps.engineOf(id) || '') : ''; } catch (_) { return ''; } };
+  const platform = deps.platform || process.platform;
   const readsTranscripts = typeof deps.transcriptOf === 'function';
   const transcriptOf = (id) => { try { return String(deps.transcriptOf(id) || ''); } catch (_) { return ''; } };
   /* id -> [{ to, text, via, command, toolId, at, waiting? }], the calls seen in it lately, oldest first; `text` null for a
@@ -103,7 +106,7 @@ function createMessageChecks(deps = {}) {
       if (asksByCommand(engine)) {
         const command = shellCommand(engine, name, input);
         if (command === null) return;
-        for (const m of messageSends(command)) saw(id, { to: m.to.trim(), text: m.text, via: 'command', command, toolId });
+        for (const m of messageSends(command, shellDialect(engine, name, platform))) saw(id, { to: m.to.trim(), text: m.text, via: 'command', command, toolId });
         return;
       }
       if (engine === 'codex' ? name !== CODEX_TOOL : !TOOL.test(name)) return;
@@ -132,9 +135,9 @@ function createMessageChecks(deps = {}) {
       if (!(t >= at - COMMAND_BEFORE_MS && t <= at + CALL_AFTER_MS)) continue;
       const blocks = r.message && Array.isArray(r.message.content) ? r.message.content : [];
       for (const b of blocks) {
-        if (!b || b.type !== 'tool_use' || b.name !== 'Bash' || typeof b.id !== 'string' || !b.id || !b.input || typeof b.input.command !== 'string') continue;
+        if (!b || b.type !== 'tool_use' || shellCommand('claude', b.name, b.input) === null || typeof b.id !== 'string' || !b.id) continue;
         const command = b.input.command;
-        const sends = messageSends(command);
+        const sends = messageSends(command, shellDialect('claude', b.name, platform));
         for (let j = 0; j < sends.length; j++) {
           const s = sends[j], key = `${b.id}#${j}`;
           if (used.has(key) || s.to.trim() !== to) continue;

@@ -57,6 +57,28 @@ test('agy with no conversation open stops once idleStopMs has gone by, and not w
   assert.equal(agents.length, 1, 'not started again');
 });
 
+test('listing the conversations, as each window does about once a minute, neither keeps agy with no conversation open from stopping nor starts it again', async (t) => {
+  const { ag, agents } = setup(t, { idleStopMs: 40 });
+  const conv = await ag.createSession(CWD);
+  const id = conv.id;
+  conv.dispose();
+  const gone = () => agents[0].child.signalCode !== null || agents[0].child.exitCode !== null;
+  /* A listing every few milliseconds, far more often than idleStopMs: each used to put the stop off again. */
+  let listings = 0;
+  while (!gone() && listings < 400) {
+    await ag.listSessions({ cwd: CWD });
+    listings += 1;
+    await new Promise((r) => setTimeout(r, 5));
+  }
+  assert.equal(gone(), true, `agy stopped while the conversations were listed ${listings} times`);
+  const rows = await ag.listSessions({ cwd: CWD });
+  assert.equal(agents.length, 1, 'a listing after the stop does not start agy again');
+  assert.deepEqual(rows.map((r) => r.id), [id], 'it answers with what the last listing of the folder returned');
+  const again = await ag.openSession(id, { cwd: CWD });
+  assert.equal(agents.length, 2, 'opening a conversation starts agy');
+  again.dispose();
+});
+
 test('in the conversation host the engine keeps a checkpoint with its runner, and suspend() leaves agy running', async (t) => {
   const kept = [];
   let detached = 0;

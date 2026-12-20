@@ -17,7 +17,7 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'na-host-wp-'));
 /* The plan offer and the reminders' quiet pattern at their defaults (src/host/plan-offer.js). */
 const OFFER = { offerMinTurns: 3, offerMinToolCalls: 25, quietWhenReplyMatches: '' };
 
-function make({ trusted = true, find, config = {}, build, download } = {}) {
+function make({ trusted = true, find, config = {}, build, download, logs } = {}) {
   const home = tmp();
   process.env.AGENT_TOWER_CHAT_HOME = home;
   const { vscode, control } = fake.create();
@@ -26,7 +26,7 @@ function make({ trusted = true, find, config = {}, build, download } = {}) {
   const said = [];
   const storage = path.join(home, 'storage');
   const plan = createWorkPlan({ vscode, extensionPath: ROOT, storage, tell: (t) => said.push(t), find: find || (async () => ({ launcher: ['python3'], executable: '/usr/bin/python3', version: '3.7' })),
-    ...(build ? { build } : {}), ...(download ? { download } : {}) });
+    ...(build ? { build } : {}), ...(download ? { download } : {}), ...(logs ? { log: (l) => logs.push(l) } : {}) });
   const settingsFile = path.join(home, 'plans', 'config.json');
   const read = () => JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
   return { home, vscode, control, plan, said, storage, settingsFile, read };
@@ -263,5 +263,34 @@ test('Download Python where there is an embeddable build asks first and download
   await control.state.handlers[DOWNLOAD]();
   assert.match(control.state.said[0].message, /^Download Python .* from python\.org\?$/);
   assert.equal(fetched, 1);
+  plan.dispose();
+});
+
+/* The OpenCode plugin this extension ships with one line added, so that its digest differs from this build's copy. */
+function otherBuildsPlugin() {
+  const from = path.join(tmp(), 'opencode-plugin');
+  fs.cpSync(path.join(ROOT, 'opencode-plugin'), from, { recursive: true, filter: (p) => path.basename(p) !== '__pycache__' });
+  fs.appendFileSync(path.join(from, 'agent-work-plan', 'index.js'), '\n// another build\n');
+  return from;
+}
+
+test('a copy a newer build put in place is left there, and the log names that build as a note with no build id gives it', async () => {
+  const logs = [];
+  const { home, plan } = make({ logs });
+  workplan.install({ root: home, from: otherBuildsPlugin(), build: { version: '99.0.0', installed: 1797225800604, build: 'abcdef123456' } });
+  await plan.start();
+  assert.ok(logs.includes(`work plan plugin: the copy a newer build of Agent Tower put in ${workplan.pluginDir(home)} (99.0.0, installed 2026-12-14T05:23:20.604Z, build abcdef123456) is left in place`),
+    logs.join('\n'));
+  plan.dispose();
+});
+
+test('a copy a newer build put in place is left there, and the log names that build\'s package by the build id its note has', async () => {
+  const logs = [];
+  const { home, plan } = make({ logs });
+  const id = '34db0a2da164.20261220T031512345Z';
+  workplan.install({ root: home, from: otherBuildsPlugin(), build: { version: '99.0.0', installed: 1797225800604, id, build: 'abcdef123456' } });
+  await plan.start();
+  assert.ok(logs.includes(`work plan plugin: the copy a newer build of Agent Tower put in ${workplan.pluginDir(home)} (99.0.0, installed 2026-12-14T05:23:20.604Z, build ${id}, host copy abcdef123456) is left in place`),
+    logs.join('\n'));
   plan.dispose();
 });

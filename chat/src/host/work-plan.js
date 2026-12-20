@@ -54,9 +54,9 @@ const WITHOUT = 'Until then the plugin adds nothing to the conversations.';
    which another machine removes a record nobody rewrote (chat/src/claude-workplan/pythons.js RECORD_TTL_MS). */
 const KEEP_RECORD_MS = 6 * 3600e3;
 const TOLD_KEY = `${brand.prefix}.toldWorkPlanNeedsOpenCode2`;
-/* A build as the plugin copy's note gives it (src/workplan install()), for the log. */
-const buildText = (b) => [b && b.version ? b.version : 'no version', b && b.installed ? `installed ${new Date(b.installed).toISOString()}` : 'not installed by VS Code',
-  ...(b && b.build ? [`build ${b.build}`] : [])].join(', ');
+/* A build as the plugin copy's note gives it (src/workplan install()), for the log: the note is the Claude Code copy's,
+   so it reads as that one's does, with its package's build id where the note has one. */
+const { stampText: buildText } = require('../claude-workplan');
 
 /*
  * deps:

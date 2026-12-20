@@ -191,8 +191,18 @@ function main(argv = process.argv.slice(2)) {
          Agent Tower is uninstalled from a host no window reached. */
       require('./schedules').create({ base: d.base, dirs: d, info: { build: copy ? copy[1] : '', version, installed }, log,
         deliver: true, autostart: require('./autostart'), uninstalled: true })],
-    /* Whether OpenCode's conversations run tools without asking, from the options the windows gave it. */
+    /* Whether OpenCode's conversations run tools without asking, from the options the windows gave it; whether
+       Antigravity's do, from whether its first channel, the one agy starts with, passes agy
+       --dangerously-skip-permissions (chat/src/antigravity/index.js runner args). */
     runsUnasked: (engine) => {
+      if (engine === 'antigravity') {
+        const a = contexts.contexts().antigravity;
+        if (!a || typeof a.channels !== 'function') return null;
+        let first = null;
+        try { first = (a.channels() || [])[0] || null; } catch (_) { first = null; }
+        if (!first) return null;
+        return require('../schedules/permission').skipsPermissions(first.args);
+      }
       if (engine !== 'opencode') return null;
       const c = contexts.contexts().opencode;
       const o = c && typeof c.opencode === 'function' ? c.opencode() : null;

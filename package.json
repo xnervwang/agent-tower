@@ -1750,7 +1750,7 @@
         "agentTower.notifications.finished": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Notify when a conversation stops with a reply you have not read (a bell). This notification comes only for conversations that a VS Code window on this machine shows in a tab or in the **Agent Tower Chat** sidebar. It is skipped for a conversation that a supervisor manages and for a temporary conversation. It is also skipped when something other than you started the turn and you wrote nothing in it: a supervisor's message on your behalf, a scheduled prompt, a Codex wake-up, a message from another conversation, or an outside event. Needs `#agentTower.notifications.enabled#`."
+          "markdownDescription": "Notify when a conversation stops with a reply you have not read (a bell). This notification comes only for conversations that a VS Code window on this machine shows in a tab or in the **Agent Tower Chat** sidebar. It is skipped for a conversation that a supervisor manages and for a temporary conversation. It is also skipped when something other than you started the turn and you wrote nothing in it: a supervisor's message on your behalf, a scheduled prompt, a wake-up, a message from another conversation, a message a sub-agent sent while running, or an outside event. Needs `#agentTower.notifications.enabled#`."
         },
         "agentTower.notifications.waiting": {
           "type": "boolean",
@@ -1888,6 +1888,11 @@
           "type": "boolean",
           "default": false,
           "description": "Hide the Learn Claude Code checklist on a new Claude Code conversation's page."
+        },
+        "agentTower.chat.dailyTip": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show a tip about an Agent Tower feature under the wordmark of a new conversation's empty page, with a link to the handbook. Each day brings the next tip, the same in every window. When this is off, a Claude Code page shows Claude Code's own tips there again."
         },
         "agentTower.chat.respectGitIgnore": {
           "type": "boolean",

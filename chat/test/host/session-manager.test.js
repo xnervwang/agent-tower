@@ -1130,14 +1130,15 @@ test('closing a conversation tells a message it had not taken why: unknown where
   }
 });
 
-test("a turn a subagent's report or what a subagent sent while it ran began is not the user's, as one another conversation's message began", async () => {
-  for (const origin of ['subagent-report', 'subagent-message', 'peer']) {
+test("a turn a subagent's report began is the user's, as one a background task's end began; one what a subagent sent while it ran or another conversation's message began is not", async () => {
+  for (const [origin, mine] of [['subagent-report', true], ['subagent-message', false], ['peer', false]]) {
     const { manager, made } = setup();
     await manager.open(A);
     const c = made[0];
     c.fire({ type: 'turnStart', turnId: 't1', at: 10, unsolicited: true, origin });
     c.fire({ type: 'userMessage', text: 'Halfway there.', at: 11, synthetic: true, origin, from: 'Count files' });
     c.fire({ type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 20 });
-    assert.strictEqual(manager.snapshot(A).lastTurnByUser, false, origin);
+    /* The snapshot says false for a turn not the user's and nothing for one that is. */
+    assert.strictEqual(manager.snapshot(A).lastTurnByUser !== false, mine, origin);
   }
 });

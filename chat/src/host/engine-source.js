@@ -174,6 +174,7 @@ const { sourceAnswer } = require('./set-model');
 const { activityOfRow } = require('./codex-listed');
 const { noteCodexTitles } = require('./codex-titles');
 const { noteClaudeTitles } = require('./claude-titles');
+const { noteAntigravityTitles } = require('./antigravity-titles');
 const { dropConversation: dropCodexPastes } = require('./codex-files');
 const codexDeliver = require('../../../src/agent-host/codex-deliver');
 const { outcomeOf } = require('../../../src/delivery-receipt');
@@ -897,6 +898,8 @@ function createEngineSource(agent, deps) {
     if (agent.engine === 'codex' && deps.records) { try { noteCodexTitles(deps.records, lastRows); } catch (e) { log(`recording the titles failed: ${(e && e.message) || e}`); } }
     /* And who gave each Claude Code conversation its title, by where the engine's row says it came from (claude-titles.js). */
     if (agent.engine === 'claude' && deps.records) { try { noteClaudeTitles(deps.records, lastRows); } catch (e) { log(`recording the titles failed: ${(e && e.message) || e}`); } }
+    /* And of each Antigravity conversation, which agy names itself (antigravity-titles.js). */
+    if (agent.engine === 'antigravity' && deps.records) { try { noteAntigravityTitles(deps.records, lastRows); } catch (e) { log(`recording the titles failed: ${(e && e.message) || e}`); } }
     const spare = standby();
     const sessions = (Array.isArray(rows) ? rows : [])
       /* A row may come without `engine`; backend.engineOf() has it from the listing. */

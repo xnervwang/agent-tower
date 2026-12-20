@@ -8,8 +8,9 @@
  * (lastTurnByUser). Messages from another conversation, the notices and hand-offs a supervisor gets (src/notices.js),
  * and the messages Agent Tower's timers send (a wake-up's, a scheduled task's: chat/src/timer-line.js) are not the user's, nor is a synthetic message a scheduled prompt or another
  * session sent; a turn that had such a message and none from the user is not the user's. Claude Code's word to the
- * model that a background task ended leaves the turn the user's. A message that comes before its turnStart, as Codex
- * sends it, counts in the turn that starts next.
+ * model that a background task ended, and a subagent's report, leave the turn the user's: both carry on work the user
+ * asked for (docs/protocol.md, lastTurnByUser). A message that comes before its turnStart, as Codex sends it, counts in
+ * the turn that starts next.
  *
  * A message a supervisor sends for the user is the user's, but a turn whose only messages of the user's are such
  * messages is also the supervisor's (lastTurnBySupervisor): the notifications do not tell the user of its reply.
@@ -20,8 +21,9 @@ const { isNotice } = require('../notices');
 const { WAKEUP_HEAD, startsAsTimer } = require('../timer-line');
 
 /* The origins of a synthetic message that starts a turn not the user's: a scheduled prompt, an event from outside the
-   conversation, another conversation's message, and a subagent's report or what it sent while it ran. */
-const OTHER_ORIGINS = Object.freeze(['scheduled', 'peer', 'event', 'subagent-report', 'subagent-message']);
+   conversation, another conversation's message, and what a subagent sent while it ran. A subagent's report is not one
+   of them. */
+const OTHER_ORIGINS = Object.freeze(['scheduled', 'peer', 'event', 'subagent-message']);
 
 /* Whose userMessage event `ev` is: 'user'; 'other' for a message that is not the user's; 'task' for Claude Code's word
    that a background task ended; '' for another synthetic message. */

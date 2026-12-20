@@ -351,6 +351,9 @@ const STYLES = Object.freeze([
   /* The wordmark and the rows of Recent sessions on a Claude Code or OpenCode page's empty page, after chat.css, whose
      rules for them it replaces. */
   ['media', 'claude-empty-page.css'],
+  /* The day's Agent Tower tip in the line under the wordmark, on every agent's page, after chat-log.css and
+     claude-empty-page.css, whose rules for the line it keeps. */
+  ['media', 'tower-tips.css'],
   /* The figure on the top edge of an open request card, after chat.css, whose rule for the card's place in the log it
      adds to. */
   ['media', 'claude-perch.css'],
@@ -705,6 +708,8 @@ const SCRIPTS = Object.freeze([
   /* The tip under the wordmark on a Claude Code page with an empty conversation, which chat.js reads as
      window.ClaudeEmptyTips. */
   ['media', 'claude-empty-tips.js'],
+  /* The day's Agent Tower tip under the wordmark on every agent's empty page, which chat.js reads as window.TowerTips. */
+  ['media', 'tower-tips.js'],
   /* The Filter commands… field of the menu the / button opens, which chat.js reads as window.ClaudeCommandFilter. */
   ['media', 'claude-command-filter.js'],
   ['media', 'claude-file-name-link.js'],
