@@ -329,8 +329,12 @@ test('no tool offers an empty value among its choices, which Gemini models refus
   };
   const tools = f.liveTools().flatMap((r) => r.added);
   assert.ok(tools.some((t) => t.name === 'set_row') && tools.some((t) => t.name === 'add_row'), 'the plan tools are registered');
-  const empty = tools.flatMap((t) => enums(t.input, t.name)).filter((e) => e.values.some((v) => v === ''));
-  assert.deepEqual(empty, [], 'no enum has an empty value');
+  /* What Gemini's function calling takes: parameters that are an object, not a top-level anyOf or oneOf union, and
+     enum values that are strings, none of them empty (an empty one is refused with INVALID_ARGUMENT). */
+  assert.deepEqual(tools.filter((t) => !t.input || t.input.type !== 'object' || t.input.anyOf || t.input.oneOf).map((t) => t.name), [],
+    'each tool\'s parameters are an object');
+  const empty = tools.flatMap((t) => enums(t.input, t.name)).filter((e) => e.values.some((v) => typeof v !== 'string' || v === ''));
+  assert.deepEqual(empty, [], 'no enum has an empty or non-string value');
   for (const name of ['set_row', 'add_row']) {
     const w = f.tool(name).input.properties.waiting_on;
     assert.deepEqual(w.enum, ['user', 'build', 'someone', 'session', 'other', 'none'], name);
