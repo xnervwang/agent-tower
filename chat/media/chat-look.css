@@ -574,9 +574,9 @@ body .msg.reply.tl.remark > .md > p:first-child:has(> img, > .image-missing) {
     height: auto;
     margin: 0;
   }
-  /* On a page of the panel look a remark's line has the context share and the cost before the model (view-model
-     rowFigures) and may wrap there: its lines are as far apart as a call's. */
-  body[data-look="panel"] .msg.reply.tl.remark > .meta {
+  /* On a Claude Code, OpenCode or Antigravity page a remark's line has the context share and the cost before the model
+     (view-model rowFigures) and may wrap there: its lines are as far apart as a call's. */
+  body:is([data-agent="Claude Code"], [data-agent="OpenCode"], [data-agent="Antigravity"]) .msg.reply.tl.remark > .meta {
     line-height: 16px;
   }
 }
