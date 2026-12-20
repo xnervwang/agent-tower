@@ -2334,7 +2334,7 @@
         "agentTower.chat.reopenDroppedTabs": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Reopen the chat tabs that were open when the window closed but that VS Code did not restore, as can happen after the window lost its remote connection; the status bar says how many for ten seconds. Tabs you closed stay closed: one that VS Code brings back because it quit without saving its tabs is closed again."
+          "markdownDescription": "Reopen the chat tabs that were open when the window closed but that VS Code did not restore, as can happen after the window lost its remote connection; the status bar says how many for ten seconds. Tabs you closed stay closed; if VS Code quit without saving its tabs and brings one back, Agent Tower closes it again."
         },
         "agentTower.chat.promptSuggestions": {
           "type": "boolean",
