@@ -22,7 +22,8 @@ const fs = require('fs');
 const path = require('path');
 
 const C = require('../../media/composer.js');
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const chatText = require('./page-text');
+const PAGE = chatText.script();
 const key = (o) => ({ key: 'z', keyCode: 90, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, isComposing: false, ...o });
 
 /* The text of the function `name` declared in the page, from its line to the next one at its depth. */

@@ -22,12 +22,13 @@ const fs = require('fs');
 const path = require('path');
 const CH = require('../../media/codex-chrome.js');
 const { OFFICIAL, drawing, digest, against } = require('../../../test/vscode/chat/lib/cx-icons.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const CHROME = read('media', 'codex-chrome.css');
-const SHARED = read('media', 'chat.css');
-const PAGE = read('media', 'chat.js');
+const SHARED = chatText.style();
+const PAGE = chatText.script();
 
 function isOfficial(svg, key, what) {
   const d = drawing(svg);

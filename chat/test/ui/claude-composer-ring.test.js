@@ -17,12 +17,13 @@ const path = require('path');
 const { at } = require('./page-order');
 const css = require('./css-rules');
 const { page, resolve } = require('./palette');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const CSS = read('media', 'claude-composer-footer.css');
-const CHAT_CSS = read('media', 'chat.css');
-const PAGE = read('media', 'chat.js');
+const CHAT_CSS = chatText.style();
+const PAGE = chatText.script();
 const RULES = css.rulesOf(CSS);
 const of = (selector) => css.of(RULES, selector);
 const P = 'body[data-look="panel"]';

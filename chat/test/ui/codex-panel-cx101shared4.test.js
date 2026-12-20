@@ -24,6 +24,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (name) => fs.readFileSync(path.join(MEDIA, name), 'utf8');
@@ -149,7 +150,7 @@ test('the odd characters in a Codex page\'s shell command are boxed with the edg
 });
 
 test('chat.js marks a shell command without a line break on every page', () => {
-  const src = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+  const src = chatText.script();
   const line = src.split('\n').find((l) => /classList\.toggle\('one-line', ccShell/.test(l));
   assert.ok(line, 'the one-line toggle');
   assert.doesNotMatch(line, /AGENT/);

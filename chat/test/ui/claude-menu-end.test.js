@@ -14,8 +14,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const VR = require('../../media/claude-version-row.js');
+const chatText = require('./page-text');
 
-const CHAT = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const CHAT = chatText.script();
 
 /* A list of `n` rows of the menu, each { cls }, and its querySelectorAll of '.menu-item'. */
 function listOf(classes) {

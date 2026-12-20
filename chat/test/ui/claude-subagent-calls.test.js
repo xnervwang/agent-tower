@@ -23,8 +23,9 @@ const P = require('../../media/chat.js');
 const FV = require('../../media/focus-view.js');
 const AS = require('../../media/claude-agent-steps.js');
 const vm = require('../../src/ui/view-model');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* A run of a command and two Agent calls, the first subagent with a Read that ended and a Bash that runs, the second
    with a Bash that failed, a ToolSearch call and a Read taken from a transcript. */

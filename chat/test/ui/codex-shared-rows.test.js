@@ -18,11 +18,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (name) => fs.readFileSync(path.join(ROOT, 'media', name), 'utf8');
-const PAGE = read('chat.js');
-const CSS = read('chat.css');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const TL = read('codex-timeline.js');
 const TL_CSS = read('codex-timeline.css');
 const COMPOSER = read('codex-composer.js');

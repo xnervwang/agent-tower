@@ -18,10 +18,11 @@ const FV = require('../../media/focus-view.js');
 const { ChatPanel, ownColor } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const FOCUS = fs.readFileSync(path.join(ROOT, 'media', 'focus-view.js'), 'utf8');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
 const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');

@@ -20,9 +20,10 @@ const { at, ORDER } = require('./page-order');
 const ROOT = path.join(__dirname, '..', '..');
 const MODULE = path.join(ROOT, 'media', 'command-lines.js');
 const C = require(MODULE);
+const chatText = require('./page-text');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'command-lines.css'), 'utf8');
 const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const P = 'body[data-agent]';
 const BOX = `${P} .permission:not(.settled) .perm-what.mono`;
 

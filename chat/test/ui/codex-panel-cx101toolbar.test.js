@@ -32,12 +32,13 @@ const path = require('path');
 const CH = require('../../media/codex-chrome.js');
 const HOME = require('../../media/codex-home.js');
 const { OFFICIAL, against } = require('../../../test/vscode/chat/lib/cx-icons.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const CHROME = read('media', 'codex-chrome.css');
 const CHROME_JS = read('media', 'codex-chrome.js');
-const CHAT_CSS = read('media', 'chat.css');
+const CHAT_CSS = chatText.style();
 const PANEL = read('src', 'ui', 'chat-panel.js');
 
 const quoted = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

@@ -19,12 +19,13 @@ const fs = require('fs');
 const path = require('path');
 const { colour, resolve } = require('./palette');
 const Claude = require('../../media/claude-signin.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const SHARED = read('media', 'signin-page.css');
 const OWN = read('media', 'claude-signin.css');
-const PAGE = read('media', 'chat.css');
+const PAGE = chatText.style();
 
 const quote = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /* The declarations of each rule whose selector is exactly `sel` in `css`, comments taken out. */

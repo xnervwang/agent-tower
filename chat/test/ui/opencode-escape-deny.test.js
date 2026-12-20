@@ -21,9 +21,10 @@ const os = require('os');
 const path = require('path');
 const RC = require('../../media/claude-request-card.js');
 const C = require('../../media/composer.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 global.Event = global.Event || class { constructor(type) { this.type = type; } };
 

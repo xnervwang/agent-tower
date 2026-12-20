@@ -14,9 +14,10 @@ const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
 const files = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 test("the other conversations' messages come before the conversation's own, without those it has and the slash commands the page lacks", () => {
   const known = (n) => n === 'compact';

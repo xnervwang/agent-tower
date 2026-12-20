@@ -68,6 +68,7 @@ global.window = { addEventListener() {} };
 global.self = global;
 const vm = require('../../src/ui/view-model.js');
 const CT = require('../../media/codex-timeline.js');
+const chatText = require('./page-text');
 
 /* Codex's Copy message icon (its viewBox, the number of its paths and a digest of them, as
    test/vscode/chat/lib/cx-icons.js digests an icon). */
@@ -105,7 +106,7 @@ test('the change card has the input boxes\' colour, is as wide as the reply, wit
   const sides = ['margin', 'margin-left', 'margin-right', 'margin-inline', 'margin-inline-start', 'margin-inline-end'];
   assert.deepEqual(sides.map((p) => value(rule(TL, box), p)), sides.map(() => null),
     'a margin at a side would take the card past the reply, where the reply\'s row cuts it once drawn');
-  assert.deepEqual(sides.map((p) => value(rule(read('media', 'chat.css'), '.changes-box'), p)), sides.map(() => null));
+  assert.deepEqual(sides.map((p) => value(rule(chatText.style(), '.changes-box'), p)), sides.map(() => null));
   const ic = 'body.cx-tl #log .changes-card .changes-icon';
   assert.deepEqual(['width', 'height', 'border-radius'].map((p) => value(rule(TL, ic), p)), ['40px', '40px', '10px']);
   assert.equal(value(rule(TL, ic), 'background'), 'color-mix(in srgb, var(--vscode-sideBar-background, var(--vscode-editor-background)) 92%, transparent)');

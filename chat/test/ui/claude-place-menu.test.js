@@ -20,9 +20,10 @@ const P = require('../../media/chat.js');
 const M = require('../../../src/engines/claude/mapper');
 const { fakeEl, fire, fakeDocument } = require('./codex-fake-page');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-place-menu.css'), 'utf8');
 const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
 

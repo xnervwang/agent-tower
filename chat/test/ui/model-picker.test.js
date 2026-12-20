@@ -7,6 +7,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const C = require('../../media/composer.js');
+const chatText = require('./page-text');
 
 const MODELS = [
   { id: 'amazon-bedrock/us.openai.gpt-5.6-luna', name: 'GPT-5.6 Luna (US)', group: 'Amazon Bedrock' },
@@ -67,7 +68,7 @@ test("a Claude Code page lists its models in the order the program gives, with n
   assert.deepEqual(one(), ['Default', 'Fable 5.2', 'Opus 5.5', 'Sonnet 5.5'], 'by name without');
   const fs = require('fs');
   const path = require('path');
-  const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  const PAGE = chatText.script();
   const INDEX = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
   assert.match(PAGE, /C\.modelFamilies\(listed\.before, groupOf, \{ ordered: AGENT === 'Claude Code', apart: AGENT === 'Claude Code' \}\)/);
   assert.match(PAGE, /if \(AGENT === 'OpenCode'\) actions\.push\(modelRow\('model-action', 'Reload the model list', '', \{ action: 'reload' \}, false\)\);/,

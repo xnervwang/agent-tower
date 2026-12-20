@@ -16,8 +16,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const C = require('../../media/composer.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const COMPOSER = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'composer.js'), 'utf8');
 
 const AGENT_COMMANDS = [{ name: 'compact', description: 'Clear conversation history but keep a summary in context', aliases: ['squash'] },

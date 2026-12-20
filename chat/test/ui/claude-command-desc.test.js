@@ -16,10 +16,11 @@ const fs = require('fs');
 const path = require('path');
 const pageFiles = require('../../src/ui/page-files');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const MEDIA = path.join(ROOT, 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const EVERY_PAGE = 'body[data-agent]';
 const CARD = `${EVERY_PAGE} .permission:not(.settled)`;
 /* The open card's rules shared by every page: its frame, title, fold button and spacing. */

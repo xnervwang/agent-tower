@@ -14,9 +14,10 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const K = require('../../media/claude-cloud.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-cloud.css'), 'utf8');
 
 const NEW_PROJECT = { message_from: 'drafted', proposal: { summary: 'Line one\nLine two' }, project_name: 'Garden notes', attach_git_remote: true, detected_origin: 'example-org/garden' };

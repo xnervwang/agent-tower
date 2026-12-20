@@ -18,9 +18,10 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('../../src/ui/view-model.js');
 const C = require('../../media/composer.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const WAITS = 'Waiting for your permission: see the request below';
 const T = 1700000000000;
 const AGENT_CALL = 'toolu_bg7k2m';

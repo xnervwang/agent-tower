@@ -22,9 +22,10 @@ const MM = require('../../media/claude-model-more.js');
 const MN = require('../../media/claude-model-name.js');
 const C = require('../../media/composer.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const SHEET = fs.readFileSync(path.join(MEDIA, 'claude-model-more.css'), 'utf8');
 const FILES = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'page-files.js'), 'utf8');
 

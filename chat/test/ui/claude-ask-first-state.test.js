@@ -27,7 +27,8 @@ const { createSessionManager } = require('../../src/host/session-manager');
 
 const ROOT = path.join(__dirname, '..', '..');
 const M = require(path.join(ROOT, '..', 'src', 'engines', 'claude', 'mapper.js'));
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const chatText = require('./page-text');
+const PAGE = chatText.script();
 const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 
 const SID = '5c0e7a1d-0000-4000-8000-0000000000c7';

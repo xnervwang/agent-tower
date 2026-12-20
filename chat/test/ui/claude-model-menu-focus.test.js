@@ -18,9 +18,10 @@ const path = require('path');
 const MF = require('../../media/model-menu-focus.js');
 const { el } = require('./codex-fake-page');
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'model-menu-focus.css'), 'utf8');
 
 /* The part of chat.js from `from` up to `to`, which must both be there. */

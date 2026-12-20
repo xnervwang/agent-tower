@@ -20,11 +20,12 @@ const P = require('../../media/chat.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { withModelChoice } = require('../../src/host/model-choice');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const REPO = path.join(ROOT, '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 const posted = (panel, type) => panel.posted.filter((m) => m.type === type);
 const begin = () => vm.reduceAll([{ type: 'turnStart', turnId: 't1', at: 10 }, { type: 'userMessage', text: 'go', at: 10 }], vm.initialState(), 10);

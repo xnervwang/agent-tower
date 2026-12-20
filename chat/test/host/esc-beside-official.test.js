@@ -20,11 +20,12 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { createPageKeys } = require('../../src/host/page-keys');
+const chatText = require('../ui/page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
 const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
-const CHAT_JS = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CHAT_JS = chatText.script();
 const SIDEBAR = fs.readFileSync(path.join(ROOT, 'src', 'host', 'chat-sidebar.js'), 'utf8');
 const KEYS = ['cmd+escape', 'cmd+escape', 'ctrl+escape', 'alt+y'];
 const keysOf = (k) => [k.key, k.mac, k.linux, k.win];

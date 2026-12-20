@@ -25,8 +25,9 @@ const CL = require('../../media/claude-count-lead.js');
 const P = require('../../media/chat.js');
 const vm = require('../../src/ui/view-model');
 const { el, fakeEl } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const NO = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.";
 const TEXT = '# Streaming\n\nFiles over 5 MB are read a line at a time.\n';
 

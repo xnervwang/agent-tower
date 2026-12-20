@@ -15,10 +15,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CSS = chatText.style();
+const PAGE = chatText.script();
 
 /* The declarations of the first rule of the sheet whose selector list is `sel`, or of the first one inside `within`, the
    text of an at-rule's block, whose rules are indented by two spaces; as a map of property to value, null when there is

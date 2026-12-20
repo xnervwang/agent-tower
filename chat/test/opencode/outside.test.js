@@ -108,6 +108,7 @@ test('writers() finds, in one reading of the processes, the opencode runs that w
 /* ---------- the session list's row: src/host/session-source.js with the places above ---------- */
 
 const { createSessionSource } = require('../../src/host/session-source');
+const chatText = require('../ui/page-text');
 
 function listOf(t, procs, here = {}) {
   const opened = [];
@@ -306,7 +307,7 @@ test('once a run that wrote a conversation ends, the record of what it did does 
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('../ui/fake-vscode');
 const CHAT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(CHAT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 function chatPage() {
   const panel = createFakePanel();

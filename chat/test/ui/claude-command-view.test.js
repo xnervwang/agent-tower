@@ -18,6 +18,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const C = require('../../media/claude-command-cap.js');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 /* The command box's height at most, as claude-command-cap.css gives it: 40% of the view and 1.85 of the chat's 13px lines. */
@@ -136,7 +137,7 @@ test('the button counts its height inside its edge from its style, and a box wit
 });
 
 test('the page\'s button to the latest message is 28px high with a 1px edge, as the panel\'s', () => {
-  const css = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const css = chatText.style().replace(/\/\*[\s\S]*?\*\//g, '');
   const rule = (selector) => {
     const m = css.match(new RegExp(`(?:^|\\})\\s*${selector.replace(/[#[\]().]/g, '\\$&')}\\s*\\{([^}]*)\\}`));
     return m ? m[1] : '';

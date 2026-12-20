@@ -17,10 +17,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const F = require('../../media/composer-fit');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
-const CSS = read('media', 'chat.css');
+const CSS = chatText.style();
 const SCRIPT = read('media', 'composer-fit.js');
 const { at: pageAt } = require('./page-order');
 const { narrowRow } = require('./narrow-row');
@@ -336,7 +337,7 @@ test('the ring is not left out at any width, as the panel keeps it on the model\
 });
 
 test('the pill keeps its last word apart, and the page loads the script after chat.js; it leaves data-lowered out of what it watches', () => {
-  const PAGE = read('media', 'chat.js');
+  const PAGE = chatText.script();
   assert.match(PAGE, /selBtn\.replaceChildren\(`\$\{lineCount\} line\$\{lineCount === 1 \? '' : 's'\}`, el\('span', 'sel-word', ' selected'\)\);/);
   assert.ok(pageAt('composer-fit.js') > pageAt('chat.js') && pageAt('chat.js') > 0, 'loaded after the page script');
   assert.match(SCRIPT, /attributeFilter: \['hidden', 'class', 'data-cache-window', 'style'\]/);

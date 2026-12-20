@@ -21,8 +21,9 @@ const vm = require('node:vm');
 const C = require('../../media/composer');
 const P = require('../../media/chat.js');
 const N = require('../../media/claude-model-name.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* The text of the page from `from` to the end of the block it opens (its closing brace at the same indent). */
 function block(from) {

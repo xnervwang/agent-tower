@@ -21,6 +21,7 @@ const { PlanPreview } = require('../../src/host/plan-preview');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (name) => fs.readFileSync(path.join(ROOT, 'media', name), 'utf8');
@@ -133,7 +134,7 @@ test("the plan's tab shows the whole plan on every page, not cut to the plan car
   /* The tab's one rule for it lifts its height limit (plan-preview-whole.test.js checks that rule), and the content is
      not clipped. */
   assert.deepEqual([of(all, 'body.plan-preview .plan-md')['max-height'], of(all, '#content').overflow], ['none', 'visible']);
-  const card = of(rulesOf(read('chat.css')), '.plan-md');
+  const card = of(rulesOf(chatText.style()), '.plan-md');
   assert.deepEqual([card['max-height'], card.overflow], ['360px', 'hidden'], 'the plan card\'s own rule, which the tab\'s content also matches');
   assert.ok(compare(specificity('#content'), specificity('.plan-md')) > 0 && compare(specificity('body.plan-preview .plan-md'), specificity('.plan-md')) > 0,
     'and the tab\'s rules win over it');
@@ -151,7 +152,7 @@ test("a retry's working line keeps a one-line row's space above and below its tw
 });
 
 test("a hook's warning sign is 15px across on the title's line, its words and the hook's line 20px in", () => {
-  const rules = rulesOf(read('chat.css'));
+  const rules = rulesOf(chatText.style());
   const sign = of(rules, 'body[data-look="panel"] .notice.level-warning .blocked-head .codicon');
   assert.deepEqual([sign['align-self'], sign.width, sign.height, sign['margin-left'], sign['font-size']],
     ['flex-start', '15px', 'calc(var(--vscode-chat-font-size, 13px) * 1.5)', '-1px', '15px']);
@@ -162,13 +163,13 @@ test("a hook's warning sign is 15px across on the title's line, its words and th
 });
 
 test("a compaction's line with a summary takes the focus, opens with Enter or Space, and shows the focus ring", () => {
-  const CHAT = read('chat.js');
+  const CHAT = chatText.script();
   const fill = CHAT.slice(CHAT.indexOf("      case 'compaction': {\n        entry.el.className"));
   assert.match(fill, /if \(NEW_LOOK && item\.summary\) \{\n\s*entry\.compactLine\.tabIndex = 0;\n\s*entry\.compactLine\.setAttribute\('role', 'button'\);\n\s*entry\.compactLine\.setAttribute\('aria-expanded', String\(entry\.details\.open\)\);\n\s*\} else for \(const a of \['tabindex', 'role', 'aria-expanded'\]\) entry\.compactLine\.removeAttribute\(a\);/,
     'only while there is a summary, and only in the new look');
   assert.match(CHAT, /if \(line\.hasAttribute\('aria-expanded'\)\) line\.setAttribute\('aria-expanded', String\(entry\.details\.open\)\);/, 'aria-expanded follows it as it opens and closes');
   assert.match(CHAT, /e\.target\.matches\('\.compaction > \.compaction-line\[role="button"\]'\) && \(e\.key === 'Enter' \|\| e\.key === ' '\)\) \{ e\.preventDefault\(\); e\.target\.click\(\); return; \}/, 'Enter and Space press it');
-  assert.deepEqual(of(rulesOf(read('chat.css')), 'body .compaction.has-summary > .compaction-line[role="button"]:focus-visible'),
+  assert.deepEqual(of(rulesOf(chatText.style()), 'body .compaction.has-summary > .compaction-line[role="button"]:focus-visible'),
     { outline: 'var(--at-focus-outline, 1px solid var(--vscode-focusBorder))', 'outline-offset': '1px', 'border-radius': '4px' });
 });
 
@@ -185,7 +186,7 @@ test("the new look's plan tab is in VS Code's markdown font, not the chat's", ()
   const rules = rulesOf(read('plan-preview.css'));
   const font = rules.find((r) => r.selector === 'body.plan-preview[data-plan-look]' && r.decl['--at-page-font']);
   assert.equal(font && font.decl['--at-page-font'], 'var(--vscode-markdown-font-family, var(--vscode-font-family))');
-  assert.equal(of(rulesOf(read('chat.css')), 'body')['font-family'], 'var(--at-page-font)', 'the body takes its font from that variable');
+  assert.equal(of(rulesOf(chatText.style()), 'body')['font-family'], 'var(--at-page-font)', 'the body takes its font from that variable');
   assert.ok(compare(specificity('body.plan-preview[data-plan-look]'), specificity('body[data-look="panel"]')) > 0, "this wins over the chat font that a page other than Codex's takes");
 });
 
@@ -232,7 +233,7 @@ test("the new look's plan tab boxes a table as the panel's preview does: the col
   assert.ok(compare(specificity('body.plan-preview[data-plan-look] #content :is(th, td):first-child'), specificity('.md :is(th, td):first-child')) > 0);
   /* The lines and the head come from chat.css: the head is 12/13 of the table's size, which is the chat's size, at
      weight 600 in the strong ink (--at-ink-strong). */
-  const chat = rulesOf(read('chat.css'));
+  const chat = rulesOf(chatText.style());
   assert.deepEqual([of(chat, '.md th')['font-size'], of(chat, '.md th')['font-weight'], of(chat, '.md th').color], ['calc(12em / 13)', '600', 'var(--at-ink-strong)']);
   assert.equal(of(chat, '.md td')['border-top'], '1px solid var(--at-box-border)');
   assert.equal(of(chat, '.md tbody:not(:first-child) > tr:first-child > td')['border-top-color'], 'var(--at-hairline-strong)');
@@ -261,7 +262,7 @@ test("the new look's plan tab draws a quote as the panel's preview: a 2px line i
 test("the new look's plan tab is on the editor's background, set on the root as a chat page in a tab sets it", () => {
   const css = read('plan-preview.css');
   assert.match(css, /:root:has\(> body\.plan-preview\[data-plan-look\]\) \{\n {2}--page-bg: var\(--vscode-editor-background, var\(--vscode-sideBar-background\)\);\n\}/);
-  const chat = read('chat.css');
+  const chat = chatText.style();
   assert.match(chat, /:root\[data-place="tab"\]:has\(> body\[data-look="panel"\]\) \{\n {2}--page-bg: var\(--vscode-editor-background, var\(--vscode-sideBar-background\)\);/, "the chat page's own in a tab");
   assert.match(chat, /:root \{\n {2}--page-bg: var\(--vscode-sideBar-background, var\(--vscode-editor-background\)\);/, 'this wins over the side bar\'s background, which the root takes otherwise');
   assert.ok(compare(specificity(':root:has(> body.plan-preview[data-plan-look])'), specificity(':root')) > 0);

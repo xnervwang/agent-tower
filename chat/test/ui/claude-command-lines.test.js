@@ -14,10 +14,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const CF = require('../../media/claude-command-fold.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-command-fold.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const rule = (sel) => {
   const i = CSS.indexOf(`${sel} {`);
   assert.ok(i >= 0, `no rule for ${sel}`);

@@ -17,10 +17,11 @@ const C = require('../../media/composer.js');
 const CX = require('../../media/codex-composer.js');
 const HOME = require('../../media/codex-home.js');
 const pageFiles = require('../../src/ui/page-files.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
-const PAGE = read('media', 'chat.js');
+const PAGE = chatText.script();
 
 test('Sketch is offered where the page takes images, nothing waits for its answer and it is not in goal mode', () => {
   for (const images of [true, false]) for (const waiting of [true, false]) for (const goal of [true, false]) {

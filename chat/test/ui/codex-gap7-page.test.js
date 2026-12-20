@@ -21,6 +21,7 @@ const path = require('path');
 const CH = require('../../media/codex-chrome.js');
 const HOME = require('../../media/codex-home.js');
 const COMPOSER = require('../../media/codex-composer.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
@@ -48,7 +49,7 @@ test('a sub-agent\'s header: its dot and name while listed, its own title, dot a
   assert.match(OWN, /const t = childTitle\(child, childListed\(items, !!h && h\.status && h\.status !== 'idle'\)\);/);
   assert.match(OWN, /if \(t\.dotName\) named\.append\(\.\.\.dotOf\(\), el\('span', 'cx-head-name', t\.dotName\)\);/);
   assert.match(OWN, /nick\.append\(\.\.\.dotOf\(\), el\('span', 'cx-head-name', t\.nick\)\);/);
-  assert.match(read('media', 'chat.js'), /items: \(\) => ordered\.map\(\(e\) => e\.item\),/, 'the page\'s rows reach the header');
+  assert.match(chatText.script(), /items: \(\) => ordered\.map\(\(e\) => e\.item\),/, 'the page\'s rows reach the header');
 });
 
 test('the header as Codex\'s: a back button of its own, the title in 12px, names in medium weight', () => {

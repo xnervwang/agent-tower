@@ -21,9 +21,10 @@ const vm = require('node:vm');
 const MN = require('../../media/claude-model-name.js');
 const C = require('../../media/composer.js');
 const PT = require('../../media/claude-page-tip.js');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const LOOK = fs.readFileSync(path.join(MEDIA, 'claude-look.css'), 'utf8');
 
 const ARN = 'arn:aws:bedrock:us-east-1:111122223333:application-inference-profile/abcd1234';

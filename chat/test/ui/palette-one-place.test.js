@@ -95,8 +95,10 @@ test('each page has palette.css before the sheets that take its colours', () => 
   const html = list.pageHtml({ palette: 'P', js: 'J', css: 'C', rowJs: 'RJ', rowCss: 'RC', csp: 'x', nonce: 'n' });
   assert.ok(html.indexOf('href="P"') > 0 && html.indexOf('href="P"') < html.indexOf('href="C"') && html.indexOf('href="C"') < html.indexOf('href="RC"'),
     'the session list links it before its own style and the row\'s');
-  const preview = fs.readFileSync(path.join(ROOT, 'chat', 'src', 'host', 'plan-preview.js'), 'utf8');
-  assert.ok(preview.indexOf("media('palette.css')") > 0 && preview.indexOf("media('palette.css')") < preview.indexOf("media('chat.css')"), 'the plan preview links it before chat.css');
+  const { PlanPreview } = require('../../src/host/plan-preview');
+  const preview = PlanPreview.prototype.html.call({ vscode: { Uri: { joinPath: (...a) => ({ path: a.map((x) => x.path || x).join('/') }) } }, extensionUri: { path: '/x' }, dirs: {} },
+    { cspSource: 'https://w', asWebviewUri: (u) => u.path });
+  assert.ok(preview.indexOf('/media/palette.css"') > 0 && preview.indexOf('/media/palette.css"') < preview.indexOf('/media/chat.css"'), 'the plan preview links it before chat.css');
 });
 
 test('the colour each agent\'s page is marked with is that agent\'s part of the icon', () => {

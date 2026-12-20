@@ -16,10 +16,11 @@ const fs = require('fs');
 const path = require('path');
 const U = require('../../media/context-usage.js');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (f) => fs.readFileSync(path.join(MEDIA, f), 'utf8');
-const PAGE = read('chat.js');
+const PAGE = chatText.script();
 const FOOTER = read('claude-composer-footer.css');
 const HOST = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'chat-panel.js'), 'utf8');
 
@@ -94,7 +95,7 @@ test('the row\'s buttons take the panel\'s hover fill, and a dashed outline in a
   const hc = rule(FOOTER, 'body.vscode-high-contrast[data-look="panel"] #tools button.tool-btn:hover:not(:focus-visible)');
   assert.match(hc, /outline: 1px dashed var\(--at-accent\);/);
   assert.match(hc, /outline-offset: -1px;/);
-  const css = read('chat.css');
+  const css = chatText.style();
   assert.match(css, /--at-fill-hover: color-mix\(in srgb, var\(--at-fg\) 14%, transparent\);/);
   assert.match(css, /--at-fill-hover: color-mix\(in srgb, var\(--at-fg\) 11%, transparent\);/);
 });

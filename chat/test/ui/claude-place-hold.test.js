@@ -16,10 +16,11 @@ const path = require('path');
 const P = require('../../media/chat.js');
 const M = require('../../../src/engines/claude/mapper');
 const { fakeEl, fire, fakeDocument } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CHAT_CSS = chatText.style();
 
 /* The source of the page from `from` up to `to`. */
 function slice(from, to) {

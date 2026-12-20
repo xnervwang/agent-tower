@@ -21,8 +21,9 @@ const FF = require('../../media/focus-folds.js');
 const M = require('../../../src/engines/claude/mapper.js');
 const vm = require('../../src/ui/view-model.js');
 const TURN = require('../../../test/vscode/chat/helper/stand-in-turns/claude-focus-steps.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const S = 'f0f0f0f0-1111-4222-8333-944444444444';
 const T = Date.parse('2026-12-19T10:00:00.000Z');
 

@@ -17,6 +17,7 @@ const { rank, excludeGlob, createFileSearch } = require('../../src/host/file-sea
 const { createSelectionTracker } = require('../../src/host/selection');
 const { createSessionManager } = require('../../src/host/session-manager');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
@@ -191,8 +192,8 @@ test("a subagent that has ended under its call", () => {
   const P = require('../../media/chat.js');
   const fs = require('fs');
   const path = require('path');
-  const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-  const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+  const PAGE = chatText.script();
+  const CSS = chatText.style();
   let s = vm.reduce(begin(), { type: 'toolCall', id: 'call_sub', name: 'task', input: { description: 'Look', prompt: 'Look around' }, at: 11 });
   s = vm.reduce(s, { type: 'subagent', childId: 'ses_c', title: 'Look', status: 'running', toolId: 'call_sub' }, 12);
   s = vm.reduce(s, { type: 'subagent', childId: 'ses_c', status: 'running', event: { type: 'text', delta: 'Found it.' } }, 15);
@@ -353,8 +354,8 @@ test("folding a permission request to its title row", () => {
   const P = require('../../media/chat.js');
   const fs = require('fs');
   const path = require('path');
-  const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-  const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+  const PAGE = chatText.script();
+  const CSS = chatText.style();
   assert.deepEqual(P.foldedRequests(['a', 'b'], 'c', true), ['a', 'b', 'c']);
   assert.deepEqual(P.foldedRequests(['a', 'b'], 'a', true), ['b', 'a'], 'folded again, it moves to the end');
   assert.deepEqual(P.foldedRequests(['a', 'b'], 'a', false), ['b']);
@@ -375,7 +376,7 @@ test('the message box takes the focus back once nothing waits for an answer, and
   const P = require('../../media/chat.js');
   const fs = require('fs');
   const path = require('path');
-  const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  const PAGE = chatText.script();
   for (const tagName of ['INPUT', 'TEXTAREA', 'SELECT']) assert.equal(P.inTextField({ tagName }), true, tagName);
   assert.equal(P.inTextField({ tagName: 'DIV', isContentEditable: true }), true, 'an editable element');
   for (const el of [{ tagName: 'BUTTON' }, { tagName: 'BODY' }, { tagName: 'DIV', isContentEditable: false }, null, undefined]) assert.equal(P.inTextField(el), false, String(el && el.tagName));
@@ -670,7 +671,7 @@ test('while a reply streams, the code block it is still writing stays plain unti
     assert.equal((P.markdownHtml(md, open, false).match(/hljs-keyword/g) || []).length, 2, 'drawn after the turn, both blocks are coloured');
     assert.equal(P.markdownHtml(md, `${open}\n\`\`\``, true), md.render(`${open}\n\`\`\``), 'once closed it is drawn as before');
   }
-  const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const PAGE = chatText.script();
   assert.match(PAGE, /function textGrew\(entry\) \{\n\s*if \(!streaming\(entry\)\) \{ entry\.text = entry\.full; scheduleRender\(entry\); \}\n\s*else showText\(entry\);/, 'only the reply being written is paced');
   assert.match(PAGE, /const lang = closed \|\| \(code && code\.dataset && [^\n]*code\.dataset\.lang\] : null\);\n\s*const langName = X\.codeLangName\(lang \? lang\[1\] : '', code \? code\.textContent : ''\);/,
     "a code block's header shows its fence's language, whether or not the block is closed");

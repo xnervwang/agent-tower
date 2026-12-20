@@ -13,10 +13,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-quote.css'), 'utf8');
-const BASE = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const BASE = chatText.style();
 const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
 
 test('a quote on a Claude Code or OpenCode page has no fill, a 2px bar in the control edge colour and its words 10px in', () => {

@@ -18,8 +18,9 @@ const { fakeEl } = require('./codex-fake-page');
 const AA = require('../../media/claude-ask-always.js');
 const P = require('../../media/chat.js');
 const { grantOffer } = require('../../../src/engines/claude/mapper.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 function mk(tag, cls, text) {
   const e = fakeEl(tag);

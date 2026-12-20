@@ -22,10 +22,11 @@ const { createSessionManager } = require('../../src/host/session-manager');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 /* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 const SESSION = '7c1d2e3f-0000-4000-8000-0000000000a1';
 const PICK = { type: 'object', properties: { pick: { type: 'string', title: 'Pick', description: 'Which one?', enum: ['a', 'b'] } }, required: ['pick'] };

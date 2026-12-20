@@ -18,10 +18,11 @@ const { createFakeVscode, createFakePanel, Uri } = require('../ui/fake-vscode');
 const { createFakeConversation } = require('../ui/fake-conversation');
 const { claudeSettings, KEYS } = require('../../src/host/claude-settings');
 const P = require('../../media/chat.js');
+const chatText = require('../ui/page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 
 function setup() {

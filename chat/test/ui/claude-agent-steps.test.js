@@ -28,10 +28,11 @@ const O = require('../../media/agent-own.js');
 const OC = require('../../src/host/open-content.js');
 const vm = require('../../src/ui/view-model');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const CSS = fs.readFileSync(path.join(MEDIA, 'claude-agent-steps.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const H = require('../../../src/engines/claude/history.js');
 
 /* Just enough of a document for paint() and TN.paintSent(): elements with classes, children in order (a string for a
@@ -118,7 +119,7 @@ test('paint() draws, keeps and hides the rows of a subagent\'s steps', () => {
 });
 
 test('each step\'s dot and the steps\' line sit on the call\'s dot and line, inside the row', () => {
-  const MAIN = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
+  const MAIN = chatText.style();
   const px = (re, css, what) => { const m = re.exec(css); assert.ok(m, what); return Number(m[1]); };
   const pad = px(/\nbody \.tl \{\s*padding: 5px 0 5px (\d+)px;/, MAIN, 'a row\'s left padding');
   const rowDot = px(/\nbody \.tl::before \{\s*left: (\d+)px;/, MAIN, 'a row\'s dot');

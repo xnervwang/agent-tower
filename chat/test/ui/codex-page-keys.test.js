@@ -18,9 +18,10 @@ const path = require('path');
 const P = require('../../media/chat.js');
 const CT = require('../../media/codex-timeline.js');
 const { el, icon, findIn, fire, fakeDocument } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* Whether `n` matches one simple selector: `tag`, `.class`, `[attr]` or `[attr="value"]`, or a tag or class with one
    of those after it. */

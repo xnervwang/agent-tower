@@ -22,7 +22,8 @@ const GW = require(path.join(ROOT, 'media', 'claude-grant-words.js'));
 const RN = require(path.join(ROOT, 'media', 'claude-rule-name.js'));
 const M = require(path.join(REPO, 'src', 'engines', 'claude', 'mapper.js'));
 const P = require(path.join(ROOT, 'media', 'chat.js'));
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const chatText = require('./page-text');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-grant-names.css'), 'utf8');
 const KEYS = 'Left or Right arrow changes where this is saved';
 

@@ -15,8 +15,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const EF = require('../../media/claude-ended-fold.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const change = { kind: 'edit', rows: [{ k: '-', t: 'a', o: 1 }, { k: '+', t: 'b', n: 1 }] };
 
 test('such a row counts its change and folds it, as one whose card was answered does', () => {

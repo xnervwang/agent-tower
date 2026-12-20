@@ -19,10 +19,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const TAIL = fs.readFileSync(path.join(MEDIA, 'claude-reply-tail.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* Every rule of `css` as [selector list, declarations], comments left out. */
 function rules(css) {
@@ -101,6 +102,6 @@ test("the time line is a line of its own over the words, and Copy and Bookmark k
 
 test("a reply right after your message starts 4.5px lower than chat.css's room above a reply, as on the panel", () => {
   assert.equal(value(`body[data-agent="Claude Code"] .msg.user + .msg.reply.tl`, 'padding-top'), 'calc(10px + 4.5px)');
-  const css = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const css = chatText.style().replace(/\/\*[\s\S]*?\*\//g, '');
   assert.match(css, /body \.msg\.reply\.tl \{\s*padding: 10px 0 8px;/, "chat.css's room above a reply is the 10px this adds to");
 });

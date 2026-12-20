@@ -14,8 +14,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const S = require('../../media/claude-map-states.js');
+const chatText = require('./page-text');
 
-const CHAT = fs.readFileSync(path.join(__dirname, '../../media/chat.js'), 'utf8');
+const CHAT = chatText.script();
 const IDLE = 'No agents are working · Click to open the agent map';
 const TASK = 'A background task is running · Click to open the agent map';
 const map = (...subagents) => ({ shown: true, subagents });

@@ -19,7 +19,8 @@ const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..', '..');
 const fonts = require('../../src/ui/chat-fonts');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const chatText = require('./page-text');
+const CSS = chatText.style();
 
 /* A vscode whose chat.editor.fontSize is `size`, `user` the value the user's settings hold for it (none when undefined). */
 function vscodeWith(size, user) {

@@ -17,10 +17,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const AS = require('../../media/claude-agent-steps.js');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const STEPS_CSS = fs.readFileSync(path.join(MEDIA, 'claude-agent-steps.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const SAYS_CSS = fs.readFileSync(path.join(MEDIA, 'claude-call-says.css'), 'utf8');
 
 /* Just enough of a document for paintAll(): elements with classes, attributes, text and children. */

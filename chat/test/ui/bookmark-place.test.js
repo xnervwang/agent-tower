@@ -16,8 +16,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const C = require('../../media/composer.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const grab = (re) => { const m = re.exec(PAGE); assert.ok(m, `media/chat.js has ${re}`); return m[0]; };
 
 /* The Bookmark button's hover on a page of agent `agent` (Codex by default) with Bookmarks panel `MP` (null if there

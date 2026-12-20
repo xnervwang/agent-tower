@@ -22,8 +22,9 @@ const P = require('../../media/chat.js');
 const FV = require('../../media/focus-view.js');
 const FF = require('../../media/focus-folds.js');
 const { fakeEl, fakeDocument, matches } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* An element of the stand-in page: its document, appendChild, and `:scope > .x` for a child of its own. */
 function make(doc, tag) {

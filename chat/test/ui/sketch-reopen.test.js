@@ -21,11 +21,12 @@ const Ed = require('../../media/sketch-editor.js');
 const S = require('../../media/sketch.js');
 const C = require('../../media/composer.js');
 const fake = require('./codex-fake-page');
+const chatText = require('./page-text');
 const { fire } = fake;
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
-const PAGE = read('media', 'chat.js');
+const PAGE = chatText.script();
 const UI = read('media', 'sketch-ui.js');
 const BOX = { x: 0, y: 0, width: 400, height: 300 };
 /* Every letter 10 wide at 24 pixels, white space 5. */

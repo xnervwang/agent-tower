@@ -15,11 +15,12 @@ const fs = require('fs');
 const path = require('path');
 const CT = require('../../media/codex-timeline.js');
 const { el, icon, findIn, findAll } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.css'), 'utf8');
-const SHARED_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const SHARED_CSS = chatText.style();
+const PAGE = chatText.script();
 
 /* The style sheet's rules as [context, selectors, declarations]: the context is the @-rule a rule sits in ('' at the top). */
 function rules(css) {

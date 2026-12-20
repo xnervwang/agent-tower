@@ -21,10 +21,11 @@ const MN = require('../../media/claude-model-name.js');
 const pageFiles = require('../../src/ui/page-files');
 const { at } = require('./page-order');
 const css = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
-const PAGE = read('media', 'chat.js');
+const PAGE = chatText.script();
 const RULES = css.rulesOf(read('media', 'claude-start-pills.css'));
 const of = (selector) => css.of(RULES, selector);
 

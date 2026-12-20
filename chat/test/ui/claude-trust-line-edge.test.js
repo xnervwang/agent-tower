@@ -14,10 +14,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const LINE = fs.readFileSync(path.join(MEDIA, 'claude-trust-line.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
+const PAGE = chatText.style();
 
 /* The declarations of the rule whose selector is `sel`, starting a line of `sheet`. */
 const rule = (sheet, sel) => {

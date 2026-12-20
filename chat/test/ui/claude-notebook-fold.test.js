@@ -20,8 +20,9 @@ const RC = require('../../media/claude-request-card.js');
 const CL = require('../../media/claude-count-lead.js');
 const vm = require('../../src/ui/view-model');
 const { el, fakeEl } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const AGENT = 'Claude Code';
 
 function pageLine(start) {

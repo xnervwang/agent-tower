@@ -20,13 +20,14 @@ const { rulesOf, of, specificity, compare } = require('./css-rules');
 const { at } = require('./page-order');
 const pageFiles = require('../../src/ui/page-files');
 const G = require('../../media/claude-card-gap.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const CSS = read('claude-card-gap.css');
 const RULES = rulesOf(CSS);
-const CHAT = rulesOf(read('chat.css'));
-const PAGE = read('chat.js');
+const CHAT = rulesOf(chatText.style());
+const PAGE = chatText.script();
 const SOURCE = read('claude-card-gap.js');
 
 const P = 'body[data-agent="Claude Code"]';

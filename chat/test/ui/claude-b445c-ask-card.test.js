@@ -16,6 +16,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
@@ -45,7 +46,7 @@ test('in a high contrast theme the header shown keeps the 2px underline every he
   const body = rule(LOOK, 'body.vscode-high-contrast[data-look="panel"] .question.cc-ask.cc-tabs .q-tabs:has(.q-tab + .q-tab) .q-tab.active');
   assert.match(body, /box-shadow: inset 0 -1px currentColor;/);
   assert.doesNotMatch(body, /border-bottom:|border-bottom-width/);
-  const CHAT = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+  const CHAT = chatText.style();
   assert.match(CHAT, /\.question\.cc-ask\.cc-tabs \.q-tab \{\n  min-width: 0;\n  padding: 7px 2px 5px;\n  border: none;\n  border-bottom: 2px solid transparent;/);
 });
 
@@ -72,7 +73,7 @@ test('once opened, its box stays open and shows each question\'s answers, with O
 test('its box holds only the questions, with just its padding above the first and below the last', () => {
   assert.match(rule(ROW, 'body[data-look="panel"] .question.settled.q-declined .q-box > .q-form'), /margin: 0;/);
   assert.match(rule(ROW, 'body[data-look="panel"] .question.settled.q-declined .q-box .q-field:last-of-type'), /margin-bottom: 0;/);
-  const CHAT = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+  const CHAT = chatText.style();
   assert.match(CHAT, /\n\.q-field \{\n  margin: 0 0 8px;/, 'two questions stay 8px apart');
 });
 

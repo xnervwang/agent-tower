@@ -18,6 +18,7 @@ const fs = require('fs');
 const path = require('path');
 const css = require('./css-rules');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
@@ -172,7 +173,7 @@ test('the untrusted folder\'s line has the panel\'s warning sign at the size use
   assert.equal(a['font-size'], undefined);
   assert.match(sheet, /@media \(forced-colors: active\) \{\s*body\[data-look="panel"\] #dock > \.trust-line > \.codicon \{\s*forced-color-adjust: none;\s*background: CanvasText;/);
   /* chat.js gives the line the icon font's warning, and a Codex page keeps it. */
-  assert.match(fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8'), /trustLine\.append\(icon\('warning'\), text, acts\);/);
+  assert.match(chatText.script(), /trustLine\.append\(icon\('warning'\), text, acts\);/);
 });
 
 test('the words about a command\'s unusual characters and about a box of fields get the panel\'s warning sign', () => {

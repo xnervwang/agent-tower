@@ -17,10 +17,11 @@ const fs = require('fs');
 const path = require('path');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const FOOT = rulesOf(fs.readFileSync(path.join(MEDIA, 'claude-box-foot.css'), 'utf8'));
-const CHAT = rulesOf(fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8'));
+const CHAT = rulesOf(chatText.style());
 const MARKS = rulesOf(fs.readFileSync(path.join(MEDIA, 'claude-call-marks.css'), 'utf8'));
 
 const CC = 'body[data-look="panel"]';
@@ -71,6 +72,6 @@ test('in a high contrast theme a declined or stopped command keeps the contrast 
   assert.equal(P.outcomeOf('Claude Code', { state: 'error', result: "The user doesn't want to proceed with this tool use. The tool use was rejected." }).label, 'Declined');
   assert.equal(P.outcomeOf('Claude Code', { state: 'error', result: '[Request interrupted by user for tool use]' }).label, 'Interrupted');
   assert.equal(P.outcomeOf('Claude Code', { state: 'error', result: 'Exit code 1\ncat: missing.txt: No such file or directory' }), null);
-  const page = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+  const page = chatText.script();
   assert.match(page, /entry\.state\.classList\.toggle\('declined', !!declined\);/, 'the row\'s state is marked by that outcome');
 });

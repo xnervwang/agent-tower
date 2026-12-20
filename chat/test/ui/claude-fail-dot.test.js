@@ -14,10 +14,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
-const CHAT = rulesOf(read('chat.css'));
+const CHAT = rulesOf(chatText.style());
 const LOOK = rulesOf(read('claude-look.css'));
 const ROW = rulesOf(read('claude-row-look.css'));
 

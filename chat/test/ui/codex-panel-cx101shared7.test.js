@@ -28,10 +28,11 @@ const fs = require('fs');
 const path = require('path');
 const RC = require('../../media/claude-request-card.js');
 const { el, fakeDocument } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (name) => fs.readFileSync(path.join(MEDIA, name), 'utf8');
-const PAGE = read('chat.js');
+const PAGE = chatText.script();
 const NOT_CODEX = '[data-look="panel"]';
 const CODEX = '[data-look="codex"]';
 /* Whether selector `s` is an item for a Codex page alone. */

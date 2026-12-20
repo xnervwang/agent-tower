@@ -14,8 +14,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const FR = require('../../media/tool-file-row.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const LRI = String.fromCharCode(0x2066);
 
 test('a path with a dot segment or two separators in a row is written whole, with either slash', () => {

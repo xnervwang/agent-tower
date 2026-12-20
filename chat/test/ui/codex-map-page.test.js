@@ -12,10 +12,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const C = require('../../media/composer');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const map = (o) => ({ shown: true, me: { title: 'T', dot: 'stopped' }, background: [], detached: [], runs: [], subagents: [], ...o });
 const wake = (o = {}) => ({ key: 'wakeup:t', kind: 'wakeup', id: 't', prompt: 'Check the build', everyMinutes: 10, nextMs: 1000, expiresMs: 2000, paused: false, ...o });
 const goal = (o = {}) => ({ key: 'goal', kind: 'goal', status: 'active', objective: 'Ship it', tokensUsed: 12345, tokenBudget: 50000, actions: ['pause', 'clear'], ...o });

@@ -26,13 +26,14 @@ const MEDIA = path.join(__dirname, '..', '..', 'media');
 const VM = require(path.join(__dirname, '..', '..', 'src', 'ui', 'view-model.js'));
 const WS = require(path.join(MEDIA, 'claude-web-search.js'));
 const STEP = require(path.join(__dirname, '..', '..', '..', 'test', 'vscode', 'chat', 'lib', 'claude-tail-rows.js'));
+const chatText = require('./page-text');
 const read = (name) => fs.readFileSync(path.join(MEDIA, name), 'utf8');
 const SUB = rulesOf(read('claude-sub-rows.css'));
 const RUNNING = rulesOf(read('claude-running-rows.css'));
 const FILE_ROW = rulesOf(read('tool-file-row.css'));
 const CALL_HEADS = rulesOf(read('claude-call-heads.css'));
 const LOOK = rulesOf(read('claude-row-look.css'));
-const CHAT = rulesOf(read('chat.css'));
+const CHAT = rulesOf(chatText.style());
 
 test("a subagent's row has one caret, in its title", () => {
   assert.equal(of(SUB, 'body[data-agent="Claude Code"] .tool.agent-prompt.agent-row > .tool-head .tool-summary + .agent-caret').display, 'none',

@@ -16,9 +16,10 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const SHEET = chatText.style();
 const RULES = rulesOf(SHEET);
 /* The rules inside the sheet's @supports (anchor-scope: all) blocks, where a name every row has is given
    (page-anchor-scope.test.js). */

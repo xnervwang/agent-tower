@@ -21,8 +21,9 @@ const { rulesOf, of } = require('./css-rules');
 
 const ROOT = path.join(__dirname, '..', '..');
 const F = require(path.join(ROOT, 'media', 'claude-failed-out.js'));
+const chatText = require('./page-text');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-failed-out.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const P = 'body[data-look="panel"] .tool-out';
 
 /* The parts of `line` in the error ink, as text. */

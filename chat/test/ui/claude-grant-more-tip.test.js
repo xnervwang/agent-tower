@@ -13,8 +13,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const RULES = ['Bash(mkdir -p notes/q/a00)', 'Bash(touch notes/q/a01)', 'Bash(touch notes/q/a02)'];
 const ask = (rules, label) => ({ kind: 'command', tool: 'Bash',
   allowSession: { label, rules, directories: [], where: 'this project (just you)', file: '.claude/settings.local.json' } });

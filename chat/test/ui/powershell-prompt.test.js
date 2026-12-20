@@ -16,11 +16,12 @@ const path = require('path');
 const vmod = require('vm');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'command-lines.css'), 'utf8');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CHAT_CSS = chatText.style();
+const PAGE = chatText.script();
 const ON = 'body[data-agent]';
 const BOX = `${ON} .permission:not(.settled) .perm-what.mono`;
 const POWERSHELL = `${BOX}[data-shell="PowerShell"]::before`;

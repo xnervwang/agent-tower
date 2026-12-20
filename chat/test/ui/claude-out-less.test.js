@@ -21,8 +21,9 @@ const { rulesOf, of } = require('./css-rules');
 
 const ROOT = path.join(__dirname, '..', '..');
 const F = require(path.join(ROOT, 'media', 'claude-out-less.js'));
+const chatText = require('./page-text');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-out-less.css'), 'utf8');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* A stand-in for an element: its class list, its words and the parts they are in, and the calls made on it. Its words
    set as one run replace its parts, as an element's do. */

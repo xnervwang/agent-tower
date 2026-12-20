@@ -17,10 +17,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { STYLES } = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-row-look.css'), 'utf8');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CHAT_CSS = chatText.style();
 
 /* Each rule of a sheet: its selectors, one string each, and its declarations as a map. */
 function rules(css) {
@@ -163,7 +164,7 @@ test('an open MCP call\'s Request keeps its own caret and the row shows no other
 });
 
 test('the counts are what the page writes for a change (chat.js changeLabel)', () => {
-  const page = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const page = chatText.script();
   assert.match(page, /parts\.push\(el\('span', 'n-add', `\+\$\{change\.added\}`\)\);/);
   assert.match(page, /parts\.push\(el\('span', 'n-del', `-\$\{change\.removed\}`\)\);/);
 });
@@ -201,7 +202,7 @@ test('on a log 700px wide or wider Open diff is drawn only where it covers neith
 });
 
 test('the buttons are the ones the page puts on an edit\'s and a command\'s row (chat.js)', () => {
-  const page = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const page = chatText.script();
   assert.match(page, /entry\.diffAct = el\('button', 'tool-act tool-open-diff'\);/);
   assert.match(page, /entry\.copyCmd = el\('button', 'tool-act tool-copy'\);/);
   assert.match(page, /entry\.head\.append\(entry\.name, entry\.summary, entry\.dir, entry\.from, entry\.state, el\('span', 'chev'\), entry\.exit, entry\.bgBtn, entry\.diffAct, entry\.artifactAct, entry\.copyCmd\);/);

@@ -25,6 +25,7 @@ const { createFakeVscode } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
 /* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
@@ -392,7 +393,7 @@ test('a Claude Code conversation\'s page draws the sign-in page, not a card over
 });
 
 test('a Codex page draws none of Claude Code\'s sign-in page: only a Claude Code page has this part, and Codex keeps its own sign-in', () => {
-  const PAGE_JS = read('media', 'chat.js');
+  const PAGE_JS = chatText.script();
   assert.match(PAGE_JS, /const CL = AGENT === 'Claude Code' && window\.ClaudeExtras \? window\.ClaudeExtras\.create\(/);
   const HOST = read('index.js');
   assert.match(HOST, /const clExtras = conv\.engine === 'claude' \? require\('\.\/src\/host\/claude-extras'\)/, 'nor does a Codex conversation\'s host');

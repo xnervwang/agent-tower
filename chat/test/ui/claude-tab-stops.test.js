@@ -26,8 +26,9 @@ const NL = require('../../media/claude-name-link.js');
 const { fakeEl } = require('./codex-fake-page');
 const { at } = require('./page-order');
 const { rulesOf, of } = require('./css-rules');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 /* The page's document for the caret. */
 const DOC = { createElementNS: (ns, tag) => Object.assign(fakeEl(tag), { ns }) };
 

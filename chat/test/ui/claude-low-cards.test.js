@@ -66,6 +66,7 @@ function page({ view = 340, natural = 320, room = 300, bottom = 360, logTop = 35
   return { doc, log, card, row, actions };
 }
 const R = require('../../media/claude-card-rise.js');
+const chatText = require('./page-text');
 
 test('a request card over its room on a view under 360 rises up to 2px under the top of the log', () => {
   const p = page({ view: 317, natural: 312, room: 261, bottom: 321, logTop: 35 });
@@ -241,7 +242,7 @@ test('the room under the message box is 16px, and 8px on a page at most 350px hi
   const css = fs.readFileSync(path.join(MEDIA, 'claude-view-under.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.match(css, /body\[data-agent\] \{\s*--below-box: 16px;\s*\}/);
   assert.match(css, /@media \(max-height: 350px\) \{\s*body\[data-agent\] \{\s*--below-box: 8px;\s*\}\s*\}/);
-  const chat = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
+  const chat = chatText.style();
   assert.match(chat, /@media \(max-height: 350px\) \{[^@]*#bottom \{\s*padding-bottom: 8px;/, 'where the message box stands 8px over the page\'s foot');
 });
 

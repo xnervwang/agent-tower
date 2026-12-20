@@ -13,6 +13,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (name) => fs.readFileSync(path.join(MEDIA, name), 'utf8');
@@ -38,7 +39,7 @@ const valueIn = (rules, selector, prop) => {
 
 /* chat.css and a Codex page's green after it, then the Share feedback dialog's sheet and codex-composer.css, as a
    conversation's page loads them. */
-const CHAT = rulesOf(read('chat.css') + read('codex-accent.css'));
+const CHAT = rulesOf(chatText.style() + read('codex-accent.css'));
 const CODEX = rulesOf(read('codex-feedback-dialog.css') + read('codex-composer.css'));
 const ROWS = rulesOf(read('claude-composer-rows.css'));
 

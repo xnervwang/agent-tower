@@ -17,11 +17,12 @@ const fs = require('fs');
 const path = require('path');
 const F = require('../../media/composer-fit');
 const css = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const SCRIPT = read('media', 'composer-fit.js');
-const CHAT_CSS = read('media', 'chat.css');
+const CHAT_CSS = chatText.style();
 const CSS = read('media', 'claude-composer-footer.css');
 const RULES = css.rulesOf(CSS);
 const of = (selector) => css.of(RULES, selector);
@@ -99,7 +100,7 @@ test("the page lays a squeezed row out as the panel's footer at fit stage 1, and
   /* The mode and the send button are parts of the panel's footer, so no gap is left between them either: the send
      button's own 2px margin is all, as in the panel's squeezed footer. */
   assert.deepEqual(of(`${FIT} .send-group`), { 'column-gap': '0' });
-  assert.match(read('media', 'chat.css'), /\n\.send-btn \{[^}]*margin-left: 2px;/, "the send button's 2px stays");
+  assert.match(chatText.style(), /\n\.send-btn \{[^}]*margin-left: 2px;/, "the send button's 2px stays");
   assert.ok(css.compare(css.specificity(`${FIT} .send-group`), css.specificity('#tools .send-group')) > 0, "over chat.css's gap in the group");
   assert.deepEqual(of(`${FIT} > :not(#ctxPill, .spacer)`), { 'flex-shrink': '0' }, 'only the pill gives way on the line');
   assert.deepEqual(of(`${FIT} #ctxPill`), { flex: '0 1 auto', 'justify-content': 'center', 'min-width': '52px', margin: '0', padding: '0 6px' });

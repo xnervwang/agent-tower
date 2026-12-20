@@ -22,9 +22,10 @@ const CT = require('../../media/codex-timeline.js');
 const CA = require('../../media/codex-ask.js');
 const vm = require('../../src/ui/view-model.js');
 const { el, icon, findIn, findAll, fire, fakeDocument } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const TL_CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.css'), 'utf8');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 /* Codex's own 12px up arrow, its path copied unchanged from arrow-up-lg-light-12 in its webview's icon set. */
