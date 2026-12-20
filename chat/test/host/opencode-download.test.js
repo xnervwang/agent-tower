@@ -145,7 +145,7 @@ test('a failed download shows an error and nothing is used', async () => {
   const done = [];
   const d = createOpenCodeDownload({ vscode, lib, done: (r) => done.push(r) });
   assert.equal(await d.run(), false);
-  assert.deepEqual(state.errors, ['Agent Tower: downloading OpenCode failed. opencode-linux-x64-baseline.tar.gz did not match its recorded size and SHA-256 and was deleted.']);
+  assert.deepEqual(state.errors, ['Downloading OpenCode failed. opencode-linux-x64-baseline.tar.gz did not match its recorded size and SHA-256 and was deleted.']);
   assert.deepEqual(done, []);
 });
 

@@ -155,9 +155,9 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
     async () => {
       const r = await download(undefined, { userAgent: brand.packageName });
       log(`python download: ${r.said}`);
-      if (!r.ok) { Promise.resolve(noticeTime.error(vscode, `${brand.displayName}: downloading Python failed. ${r.said}`)).catch(() => {}); return false; }
+      if (!r.ok) { Promise.resolve(noticeTime.error(vscode, `Downloading Python failed. ${r.said}`)).catch(() => {}); return false; }
       await findPython();
-      tell(`${brand.displayName}: Python is installed; the work plan starts with the next message.`);
+      tell(`Python is installed; the work plan starts with the next message.`);
       return true;
     }));
 
@@ -181,7 +181,7 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
     vscode.commands.registerCommand(DOWNLOAD, async () => {
       /* python.org's embeddable build is for Windows only: elsewhere the command says how to get one instead. */
       if (!build()) {
-        Promise.resolve(noticeTime.info(vscode, `${brand.displayName}: python.org publishes an embeddable Python for Windows only. `
+        Promise.resolve(noticeTime.info(vscode, `python.org publishes an embeddable Python for Windows only. `
           + `On this machine, install Python 3 and run "${brand.displayName}: Look for Python Again for Work Plans".`)).catch(() => {});
         return false;
       }

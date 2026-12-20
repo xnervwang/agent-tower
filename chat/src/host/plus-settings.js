@@ -327,7 +327,7 @@ async function takePlusSettings({ vscode, state, workspaceState = null, log = ()
       if (others.length) differing.push(`${to} from ${labelOf(from)} (${others.map((o) => `${labelOf(o.key)} had ${JSON.stringify(o.value)}`).join(', ')})`);
     }
     if (differing.length) {
-      tell(`Agent Tower: the extensions it replaces had different values for ${differing.length === 1 ? 'a setting' : 'some settings'} the chat pages share. It took the value of the first that set ${differing.length === 1 ? 'it' : 'each'}: ${differing.join('; ')}.`);
+      tell(`The extensions it replaces had different values for ${differing.length === 1 ? 'a setting' : 'some settings'} the chat pages share. It took the value of the first that set ${differing.length === 1 ? 'it' : 'each'}: ${differing.join('; ')}.`);
     }
     if (workspaceState) done.push(...await takeWorkspaceValues({ vscode, conf, workspaceState, all, props, log, tell, home }));
   } catch (e) { log(`carrying the replaced extensions' settings over failed: ${(e && e.message) || e}`); }

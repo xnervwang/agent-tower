@@ -240,7 +240,7 @@ test('Download Python on a machine python.org has no embeddable build for says s
   assert.equal(await control.state.handlers[DOWNLOAD](), false);
   assert.equal(fetched, 0, 'nothing is downloaded');
   assert.deepEqual(control.state.said.map((s) => [s.kind, s.message, s.buttons.length]), [['info',
-    'Agent Tower: python.org publishes an embeddable Python for Windows only. On this machine, install Python 3 and run "Agent Tower: Look for Python Again for Work Plans".', 0]],
+    'python.org publishes an embeddable Python for Windows only. On this machine, install Python 3 and run "Agent Tower: Look for Python Again for Work Plans".', 0]],
   'no question with a Download button, and no modal');
   plan.dispose();
 });
