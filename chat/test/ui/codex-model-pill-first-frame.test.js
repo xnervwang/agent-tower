@@ -31,7 +31,7 @@ test('the page\'s HTML has words in the model pill, and a Codex page turns them 
 });
 
 test('while the models load and the bar\'s width is not set, the pill shrinks first and the wider box\'s row reserves no room beside it, so the bar does not wrap onto a line of its own', () => {
-  const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'codex-chrome.css'), 'utf8');
+  const CSS = ['codex-chrome.css', 'codex-model-popup.css'].map((f) => fs.readFileSync(path.join(__dirname, '..', '..', 'media', f), 'utf8')).join('');
   assert.match(CSS, /body\.cx-chrome #tools:not\(\[data-cx-guess\]\) \.model-pill:has\(> #model\[data-cx-model-state="loading"\]\) \{\n\s+flex-shrink: 9999;\n\}/);
   assert.match(OWN, /const keep = !guess && !!model && model\.dataset\.cxModelState === 'loading' \? 0 : ROW_KEEP;/);
   assert.match(OWN, /return rowFits\(true, line \? 0 : keep\);/);
@@ -39,7 +39,7 @@ test('while the models load and the bar\'s width is not set, the pill shrinks fi
 });
 
 test('in a box wider than 400px, while the bar\'s width is not set, Plan and IDE context have the row\'s room for their words before the loading bar does', () => {
-  const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'codex-chrome.css'), 'utf8');
+  const CSS = ['codex-chrome.css', 'codex-model-popup.css'].map((f) => fs.readFileSync(path.join(__dirname, '..', '..', 'media', f), 'utf8')).join('');
   const at = CSS.indexOf('@container composer not (max-width: 400px) {\n  body.cx-chrome #tools:not([data-cx-guess]):has(#model[data-cx-model-state="loading"])');
   assert.ok(at > 0, 'only in the wider box, which codex-chrome.js lays out');
   const block = CSS.slice(at, CSS.indexOf('\n}\n', at));
@@ -61,9 +61,9 @@ test('while the models load, the wider row is laid out for the name the pill wil
   const guess = OWN.slice(at, OWN.indexOf('const guessAt = (w) => {', at));
   assert.match(guess, /model\.dataset\.cxModelState !== 'loading'\) return 0;/, 'only while they load');
   assert.match(guess, /const bare = String\(model\.dataset\.current \|\| ''\)\.split\('\/'\)\.pop\(\);\n\s*if \(!bare\) return LOADING_BAR_WIDTH;/, 'the model chat.js has from the head, and the bar\'s own width before the head names one');
-  const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'codex-chrome.css'), 'utf8');
+  const CSS = ['codex-chrome.css', 'codex-model-popup.css'].map((f) => fs.readFileSync(path.join(__dirname, '..', '..', 'media', f), 'utf8')).join('');
   assert.match(OWN, /const LOADING_BAR_WIDTH = 144;/);
-  assert.match(CSS, /\.cx-model-shimmer \{\n\s+position: relative;\n\s+display: inline-block;\n\s+flex: none;\n\s+width: 144px;/, 'the bar\'s width in codex-chrome.css');
+  assert.match(CSS, /\.cx-model-shimmer \{\n\s+position: relative;\n\s+display: inline-block;\n\s+flex: none;\n\s+width: 144px;/, 'the bar\'s width in codex-model-popup.css');
   assert.match(guess, /modelWords\(bare, \{ name: bare \}, typeof deps\.effort === 'function' \? deps\.effort\(\) : ''\)/, 'named as Codex\'s composer names a listed model, with the effort');
   assert.match(guess, /ruler\.font = `\$\{c\.fontStyle\} \$\{c\.fontWeight\} \$\{c\.fontSize\} \$\{c\.fontFamily\}`;/, 'in the pill\'s font');
   const CH = require('../../media/codex-chrome.js');

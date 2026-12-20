@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A Codex page's accent is the green of the extension icon's lower left part (media/chat.css): one set of
+ * A Codex page's accent is the green of the extension icon's lower left part (media/codex-accent.css): one set of
  * tokens with a value for a dark, a light and a high contrast theme, the theme's focus, button and progress colours
  * pointed at them on a Codex page only. A Claude Code or OpenCode page
  * gets none of it.
@@ -37,7 +37,8 @@ const valueIn = (rules, selector, prop) => {
 };
 const codexOnly = (sel) => sel.split(',').every((s) => /\[data-agent="Codex"\]/.test(s.replace(/:not\([^)]*\)/g, '')));
 
-const CHAT = rulesOf(read('chat.css'));
+/* chat.css and a Codex page's green after it, as a page loads them. */
+const CHAT = rulesOf(read('chat.css') + read('codex-accent.css'));
 const TOKENS = ['--cx-green', '--cx-green-deep', '--cx-accent', '--cx-accent-fill', '--cx-on-accent', '--cx-accent-hover'];
 
 test('a Codex page has the icon green as its accent: the green in a dark theme, the deep green in a light one, the theme’s own in a high contrast one', () => {

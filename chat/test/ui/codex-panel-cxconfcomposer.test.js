@@ -36,8 +36,10 @@ const valueIn = (rules, selector, prop) => {
   return v;
 };
 
-const CHAT = rulesOf(read('chat.css'));
-const CODEX = rulesOf(read('codex-composer.css'));
+/* chat.css and a Codex page's green after it, then the Share feedback dialog's sheet and codex-composer.css, as a
+   conversation's page loads them. */
+const CHAT = rulesOf(read('chat.css') + read('codex-accent.css'));
+const CODEX = rulesOf(read('codex-feedback-dialog.css') + read('codex-composer.css'));
 const ROWS = rulesOf(read('claude-composer-rows.css'));
 
 test('a Codex page’s message box is edged in the page’s green with the focus in it, in a dark and a light theme; high contrast keeps the theme’s focus colour', () => {
