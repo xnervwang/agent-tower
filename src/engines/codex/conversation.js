@@ -54,7 +54,9 @@
  * A model, effort, speed (serviceTier), plan mode or approval mode picked here goes to Codex's settings for the
  * conversation at once with thread/settings/update, as Codex's panel sends it (updateSettings), also while a turn runs,
  * for the turns after it; the model and effort go with each turn/start as well. An app-server without
- * thread/settings/update has each pick go with the next turn/start instead, and is not asked again (noSettingsUpdates).
+ * thread/settings/update has each pick go with the next turn/start instead, and is not asked again (noSettingsUpdates):
+ * until an app-server has answered one, the picks made while the first is on its way, in any conversation opened in
+ * it, wait for its answer, as Codex's panel sends a thread's settings updates one after another (askSettings).
  * Until Codex takes a pick, the pick is kept in `held`: what Codex reports of the conversation's settings meanwhile
  * does not undo it, and the engine keeps it past this object (held-settings.js). When a conversation that the
  * conversation host closed while no window showed it is opened again, it shows the pick and its next turn/start
@@ -280,6 +282,11 @@ const unknownMethod = (e) => !!e && (e.code === -32601 || UNKNOWN_METHOD.test(St
 /* The app-servers that answered they have no thread/settings/update; no conversation opened in one asks it again, as
    Codex's panel remembers this for its connection (noSettingsUpdates). */
 const noSettingsUpdate = new WeakSet();
+/* The app-servers that answered a thread/settings/update, and for each one that has not answered one yet, the first
+   on its way, which the ones made meanwhile wait for (askSettings). */
+const settingsUpdateAnswered = new WeakSet();
+const settingsUpdateAsked = new WeakMap();
+const keyable = (s) => !!s && (typeof s === 'object' || typeof s === 'function');
 /* The latest turns of Codex's record read for a message sent as an app-server exited (recordHolds). */
 const RECORD_TURNS = 5;
 /* What the turnEnd of a message whose request failed as `e` says of it beside the error: Codex has it all the same
@@ -832,6 +839,37 @@ function createConversation(opts) {
     if (server && typeof server === 'object') noSettingsUpdate.add(server);
   }
   /*
+   * Sends thread/settings/update with `params`. On an app-server that has not answered one yet, a request made while
+   * the first, of this conversation or another opened in it, is on its way goes only after its answer, and not at all
+   * where that answer is that the method is missing: picked in quick succession, a model and an effort ask an older
+   * Codex once. Resolves with true once Codex took them, and false where the app-server has no thread/settings/update
+   * or the conversation closed meanwhile; any other error rejects.
+   */
+  async function askSettings(params) {
+    let s = await live();
+    for (;;) {
+      if (!settingsKept || disposed) return false;
+      if (keyable(s) && noSettingsUpdate.has(s)) { noSettingsUpdates(); return false; }
+      const first = keyable(s) && !settingsUpdateAnswered.has(s) ? settingsUpdateAsked.get(s) : null;
+      if (!first) break;
+      await first;
+      s = await live();
+    }
+    const req = (async () => s.request('thread/settings/update', { threadId: id, ...params }))();
+    if (keyable(s) && !settingsUpdateAnswered.has(s)) {
+      const first = req.then(() => { settingsUpdateAnswered.add(s); }, (e) => { if (unknownMethod(e)) noSettingsUpdate.add(s); })
+        .finally(() => { if (settingsUpdateAsked.get(s) === first) settingsUpdateAsked.delete(s); });
+      settingsUpdateAsked.set(s, first);
+    }
+    try {
+      await req;
+    } catch (e) {
+      if (unknownMethod(e)) { noSettingsUpdates(); return false; }
+      throw e;
+    }
+    return true;
+  }
+  /*
    * The picks made here that Codex has not taken yet, by field: model, effort, serviceTier, collaborationMode ('plan'
    * or 'default') and mode ({ mode, settings }: a mode of MODES and the settings sent for it), each { value, n }, n
    * being the number of the pick that set it. A thread/settings/update Codex answered takes its fields up to its pick's
@@ -864,8 +902,9 @@ function createConversation(opts) {
   /*
    * Gives Codex settings picked here for its next turns, at once, as Codex's panel does (its
    * updateThreadSettingsForNextTurn), whether or not a turn runs: `fields` the pick as hold() keeps it, and `params`
-   * the thread/settings/update fields for it. Resolves with true once Codex took them, and false where the app-server
-   * has no thread/settings/update, in which case the pick goes with the next turn/start. Any other error rejects; the
+   * the thread/settings/update fields for it, sent as askSettings sends them. Resolves with true once Codex took them,
+   * and false where the app-server has no thread/settings/update, in which case the pick goes with the next turn/start
+   * (or the conversation closed before it was sent, the pick staying held). Any other error rejects; the
    * pick stays held with `keepOnError` (the model and effort, which each turn/start carries anyway), and is dropped
    * otherwise.
    */
@@ -873,9 +912,8 @@ function createConversation(opts) {
     const n = hold(fields);
     if (!settingsKept || disposed) return false;
     try {
-      await (await live()).request('thread/settings/update', { threadId: id, ...params });
+      if (!(await askSettings(params))) return false;
     } catch (e) {
-      if (unknownMethod(e)) { noSettingsUpdates(); return false; }
       if (!keepOnError) taken(Object.keys(fields), n, true);
       throw e;
     }
@@ -940,9 +978,9 @@ function createConversation(opts) {
     Promise.resolve().then(async () => {
       if (!settingsKept || disposed || replaying) return;
       try {
-        await (await live()).request('thread/settings/update', { threadId: id, ...params });
+        if (!(await askSettings(params))) return;
       } catch (e) {
-        if (unknownMethod(e)) noSettingsUpdates(); else log(`codex thread/settings/update of ${id}, opened again: ${e.message}`);
+        log(`codex thread/settings/update of ${id}, opened again: ${e.message}`);
         return;
       }
       if (fields.mode && held.has('mode') && held.get('mode').n === n) turnSettings = null;
@@ -2774,15 +2812,7 @@ function createConversation(opts) {
   async function setProfile(pid) {
     if (!pid || (policy && policy.profile === pid)) return false;
     if (!settingsKept && !opts.standby) return false;
-    if (!opts.standby) {
-      try {
-        await (await live()).request('thread/settings/update', { threadId: id, permissions: pid });
-      } catch (e) {
-        if (!unknownMethod(e)) throw e;
-        noSettingsUpdates();
-        return false;
-      }
-    }
+    if (!opts.standby && !(await askSettings({ permissions: pid }))) return false;
     policy = { ...(policy || { approvalPolicy: 'on-request', sandbox: null, approvalsReviewer: 'user' }), profile: pid };
     mode = modeOf(policy);
     sandboxLeft = false;
@@ -2798,15 +2828,7 @@ function createConversation(opts) {
     const roots = policy && policy.sandbox && policy.sandbox.type === 'workspaceWrite' && Array.isArray(policy.sandbox.writableRoots) ? policy.sandbox.writableRoots
       : thread.cwd ? [String(thread.cwd)] : [];
     const sandbox = own.sandbox.type === 'workspaceWrite' ? { ...own.sandbox, writableRoots: [...roots, ...own.sandbox.writableRoots] } : own.sandbox;
-    if (!opts.standby) {
-      try {
-        await (await live()).request('thread/settings/update', { threadId: id, approvalPolicy: own.approvalPolicy, approvalsReviewer: own.approvalsReviewer, sandboxPolicy: sandbox });
-      } catch (e) {
-        if (!unknownMethod(e)) throw e;
-        noSettingsUpdates();
-        return false;
-      }
-    }
+    if (!opts.standby && !(await askSettings({ approvalPolicy: own.approvalPolicy, approvalsReviewer: own.approvalsReviewer, sandboxPolicy: sandbox }))) return false;
     policy = { approvalPolicy: own.approvalPolicy, sandbox, approvalsReviewer: own.approvalsReviewer };
     mode = modeOf(policy);
     sandboxLeft = false;
