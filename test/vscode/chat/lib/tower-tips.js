@@ -32,6 +32,10 @@ const VIEW = 'agentTower.chat.chat';
 const EDITOR = '#workbench\\.parts\\.editor';
 const PARTS = { 'agentTower.chat.sidebar': '#workbench\\.parts\\.sidebar', 'agentTower.chat.sidebarSecondary': '#workbench\\.parts\\.auxiliarybar' };
 const ASK = 'Reply with only the word towertip.';
+/* A line of the chat sidebar's home page this wide or wider, as in the side bar of a Linux or a Windows window of this
+   test (about 268px), takes a tip and its link on two lines at most; a narrower one, as in a macOS window zoomed out,
+   on three, as the Claude Code panel's own tips take there. */
+const WIDE = 260;
 const HANDBOOK = /^https:\/\/github\.com\/xnervwang\/agent-tower\/blob\/v\d+\.\d+\.\d+\/docs\/[a-z-]+\.md#[a-z0-9-]+$/;
 
 /* In a page: the line the tip is drawn in (`sel`), what it shows, and where it is beside the list under it. `force` is
@@ -76,7 +80,7 @@ function readLine({ sel, force, back }) {
   return {
     agent: document.body.dataset.agent || '', on: info.on, sent: info.sent, tip: p.classList.contains('tower-tip') ? p.dataset.towerTipId || '' : '', want: want ? want.id : '',
     text: p.textContent.replace(/\s+/g, ' ').trim(), shown: !p.hidden && r.width > 0 && r.height > 0 && ps.visibility !== 'hidden' && ps.display !== 'none',
-    top: r.top, bottom: r.bottom, lines: Math.round(inner / lineHeight), colour: ps.color,
+    top: r.top, bottom: r.bottom, width: r.width - (parseFloat(ps.paddingLeft) || 0) - (parseFloat(ps.paddingRight) || 0), lines: Math.round(inner / lineHeight), colour: ps.color,
     href: a ? a.getAttribute('href') : '', link: a ? a.textContent : '', linkColour: a ? getComputedStyle(a).color : '', linkInk,
     recentTop: rr ? rr.top : null, markBottom: mr ? mr.bottom : null, formTop: fr ? fr.top : null, caps,
     /* data-tip is a tooltip's words on these pages (chat/media/claude-page-tip.js): neither the page nor the line has one. */
@@ -224,8 +228,8 @@ async function run(t) {
       }, 20000);
       if (check(!!home, 'tower tips TT5: the sidebar shows its home page', await ext('return api.test.sidebar();').catch(() => null))) {
         const h = await lineOf(home, '#homeTip', { ms: 20000 });
-        check(!!h && !h.tooltip && h.shown && h.tip === dayTip && HANDBOOK.test(h.href) && h.lines <= 2 && h.formTop !== null && h.bottom <= h.formTop + 1 && h.formTop - h.bottom <= 24,
-          'tower tips TT5: right over the home page\'s message box the same tip of the day, with its link, on two lines at most', h);
+        check(!!h && !h.tooltip && h.shown && h.tip === dayTip && HANDBOOK.test(h.href) && h.lines <= (h.width >= WIDE ? 2 : 3) && h.formTop !== null && h.bottom <= h.formTop + 1 && h.formTop - h.bottom <= 24,
+          `tower tips TT5: right over the home page's message box the same tip of the day, with its link, on two lines at most where the line is ${WIDE}px wide or more (three in a narrower side bar)`, h);
         await shot('tower-tips-07-sidebar-home-dark', { features: ['tower-tips'], part,
           expect: `The Agent Tower Chat view in the side bar, in Dark Modern, showing its home page: "Chats" with conversation rows at the top, and right over the message box at the bottom a centred grey line, "${h ? h.text.replace(/ Learn more$/, '') : ''}", ending in a blue "Learn more". Not: the line inside or under the message box, the line cut off at the view's sides.` });
       }
