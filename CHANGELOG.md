@@ -6,6 +6,8 @@
 
 - On all chat pages, log rows no longer clip a button's hover fill or focus ring at their edge. A tip that overlaps a row is no longer cut off either.
 - On Codex pages, the first button under a reply and the end of **Hook feedback** are no longer cut off. If automatic review declines a command, the page shows that command's whole shield icon.
+- On all chat pages, a message from another conversation or a subagent that the log shows as one line is no longer pinned at the top of the log, where it covered your own message.
+- On all chat pages, pressing `Up` in the message box right after Agent Tower saves your message history now brings back your latest messages. VS Code can briefly return the saved history without them, which happened most often on Windows.
 - On Claude Code and OpenCode pages:
   - Long lists show their full item numbers.
   - The fill behind inline code stays visible when the code wraps.
