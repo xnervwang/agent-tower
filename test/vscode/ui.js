@@ -4495,12 +4495,13 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
         'the Resources view lists what the conversation in front registered, each by its folder\'s name with its kind and size', rows);
       const at = await until(async () => { const g = await drawn(); return g && g.inside && g; }, 5000, 300);
       check(!!at, 'and it is drawn inside the panel beside Conversations and Answer, its rows in view', { before, after: at || await drawn() });
-      const row = rowLoc('agentTower.resources', path.basename(keep));
+      /* The last row: the hover box its folder's path opens in goes under it, where it covers no other row. */
+      const row = rowLoc('agentTower.resources', rows ? rows[rows.length - 1].title : path.basename(drop));
       await row.hover().catch(() => {});
       const buttons = await until(() => row.locator('.action-label').evaluateAll((l) => l.filter((e) => e.offsetParent).map((e) => e.getAttribute('aria-label') || ''))
         .then((b) => b.length === 2 && b).catch(() => null), 3000, 200);
       check(!!buttons && sameList(buttons, ['Agent Tower: Remove Now', 'Agent Tower: Unregister']), 'the row under the pointer has Remove Now and Unregister at its end', buttons);
-      await look('resources-view', { pointer: true, expect: 'The Conversations panel with three views side by side: Conversations, Answer and a third, RESOURCES, listing two folders by name, each described as "dir · 0 B", with a trash button and an X button at the end of the row under the pointer, which is highlighted. A hover box with that folder\'s path may show beside it.' },
+      await look('resources-view', { pointer: true, expect: 'The Conversations panel with three views side by side: Conversations, Answer and a third, RESOURCES, listing two folders by name with a folder icon, the first described as "dir · 0 B". The second is under the pointer and highlighted, with a trash button and an X button at its end, which may leave room for only the start of its description. A hover box with that folder\'s path and when it was registered may show under it, over no other row.' },
         page.locator('[id="workbench.parts.panel"]'));
       await exec('agentTower.resources.unregister', { path: keep });
       const one = await until(async () => { const r = await treeRows('agentTower.resources'); return r && r.length === 1 && r; }, 8000, 300);
