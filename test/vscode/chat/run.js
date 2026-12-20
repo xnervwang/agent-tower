@@ -6183,6 +6183,10 @@ async function main() {
        message, while the turn runs, once it has ended, with a background command's notice before the message and after
        a window reload, on the stand-in claude program (lib/claude-focus-text.js). */
     if (!real && step('claude-focus-text')) await require('./lib/claude-focus-text').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
+    /* Focus view's one fold for a turn of thirteen steps, thoughts among the calls: one row while the model thinks, while
+       the last command runs and once the turn has ended, its one time line, its steps on a click and the click in the
+       extension's log, on the stand-in claude program (lib/claude-focus-steps.js). */
+    if (!real && step('claude-focus-steps')) await require('./lib/claude-focus-steps').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root, logs: path.join(p.user, 'logs'), id: ID });
     /* A message of yours and a supervisor's notice sent while a turn runs, taken up into it: each once, where the program
        took it up, also with Focus view on and after a window reload, on the stand-in claude program
        (lib/claude-midturn-messages.js). */
@@ -6210,6 +6214,10 @@ async function main() {
        opened on a Claude Code, a Codex and an OpenCode page: each folded line opens in place to one block with the
        message as it came and a chevron at its corner that folds it back (lib/notice-fold.js). */
     if (!real && step('notice-fold')) await require('./lib/notice-fold').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Agent Tower's notices, other conversations' messages and hand-offs as they are delivered, queued, held and in
+       Codex's queue, on a Claude Code, a Codex and an OpenCode page: Agent Tower's card with a line for each conversation,
+       and each sender's message, without the words meant for the model (lib/notice-cards.js). */
+    if (!real && step('notice-cards')) await require('./lib/notice-cards').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* Account and usage asks the program for its figures as it opens, and Context usage names the model of its account,
        on the stand-in claude program (lib/claude-usage-fresh.js). */
     if (!real && step('claude-usage-fresh')) await require('./lib/claude-usage-fresh').run({ page, call, check, shot, until, sleep, folder: p.folder, root });

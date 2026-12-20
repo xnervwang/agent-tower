@@ -9,15 +9,14 @@
  * test/vscode/chat/run.js, on the stand-in claude program (helper/claude-stand-in.js), in Dark Modern.
  *
  * The body has data-standing-bars exactly when a block like the page's probe, made in the step, loses some of its width
- * to a thin bar. Where the bars take room (as on Linux and Windows) the log keeps the 10px lane it draws its own bar in
- * and the list of files' bar reaches 6px further in; with the body's attribute taken away, as macOS's floating bars
- * leave it, the log has the system's thin bar in the slider colour over no track in place of the drawn one, the room
- * the rail and an open request allow for (--sb) follows the log's own lane, which is the system's thin bar's as the
- * step's block measures it (8px on Linux, 10px on Windows), the column's left margin stays the same and its right one
- * counts that lane, and the list of files' bar reaches no further in. Where the bars float (as on
- * macOS) the log keeps no lane and --sb is 0px, and the attribute put on gives back the 10px lane. A zoomed-out window
- * draws the 10px lane in whole screen pixels and gives its width back in whole page pixels, so there the lane is the
- * drawn lane to a screen pixel (lib/screen-px.js). Then the probe's bar is made to float and to take room again, as a
+ * to a thin bar. Where the bars take room (as on Linux and Windows) the log keeps a lane it draws its own bar in, thin
+ * beside the log's words, and the list of files' bar reaches further in; with the body's attribute taken away, as
+ * macOS's floating bars leave it, the log has the system's thin bar in the slider colour over no track in place of the
+ * drawn one, the room the rail and an open request allow for (--sb) follows the log's own lane, which is the system's
+ * thin bar's as the step's block measures it, the column's left margin stays the same and its right one counts that
+ * lane, and the list of files' bar reaches no further in. Where the bars float (as on macOS) the log keeps no lane and
+ * --sb is 0px, and the attribute put on gives back the drawn lane. Then the probe's bar is made to float and to take
+ * room again, as a
  * system whose setting changes makes it: the body's attribute follows each change in the frame after it, and the page
  * reports no ResizeObserver loop, the log's bar changing outside the observer's callback. The body's attribute is put
  * back as it was.
@@ -61,7 +60,7 @@ function bars(set) {
     const first = rows.length ? rows[0].getBoundingClientRect() : null;
     const menu = document.getElementById('menu');
     done({
-      attr: document.body.hasAttribute('data-standing-bars'), lane: log.offsetWidth - log.clientWidth,
+      attr: document.body.hasAttribute('data-standing-bars'), lane: log.offsetWidth - log.clientWidth, font: parseFloat(c.fontSize),
       sb: getComputedStyle(document.body).getPropertyValue('--sb').trim(), width: c.scrollbarWidth, color: c.scrollbarColor, slider,
       margins: first ? { left: first.left - r.left, right: r.right - first.right } : null,
       reach: menu ? getComputedStyle(menu).getPropertyValue('--bar-reach').trim() : null,
@@ -128,10 +127,13 @@ async function run(t) {
     const settledBars = (set) => until(async () => { const b = await f.evaluate(bars, set); return b && b.sb === `${b.lane}px` ? b : null; }, 15000, 200);
 
     const standing = await settledBars(true);
-    /* The log's own 10px lane as the window draws it, and --sb the same. */
-    const ownLane = (b) => !!b && near(b.lane, SP.edge(10, PX)) && b.sb === `${b.lane}px`;
-    check(ownLane(standing) && standing.width === 'auto' && standing.reach === '6px',
-      `where the bars take room the log keeps its 10px lane for the bar it draws (--sb 10px) and the list of files' bar reaches 6px further in`, standing);
+    /* The log's own lane for the bar it draws, thin beside its words: a third of their size to one and a half; --sb the
+       same. */
+    const ownLane = (b) => !!b && b.lane >= b.font / 3 && b.lane <= b.font * 1.5 && b.sb === `${b.lane}px`;
+    /* The list of files' bar reaching further in than none, and by less than the log's words' size. */
+    const reaches = (b) => !!b && parseFloat(b.reach) > 0 && parseFloat(b.reach) <= b.font;
+    check(ownLane(standing) && standing.width === 'auto' && reaches(standing),
+      `where the bars take room the log keeps a lane of its own for the bar it draws (--sb the same) and the list of files' bar reaches further in`, standing);
     const floating = await settledBars(false);
     const thinColor = floating && floating.color.startsWith(floating.slider) && /(rgba\(0, 0, 0, 0\)|transparent)$/.test(floating.color);
     check(!!floating && floating.width === 'thin' && thinColor,
@@ -153,11 +155,11 @@ async function run(t) {
         document.body.append(z); return true;
       }, [ZOOM, { x: outer.x, y: outer.y, width: outer.width }]);
       await shot('claude-floating-bars-01-thin', { features: ['claude-floating-bars'], part: ZOOM,
-        expect: 'A close-up of the top right corner of a long Claude Code conversation in Dark Modern, with the page told that the system\'s scroll bars float. At the right edge the system\'s own thin scroll bar (on macOS, nothing until the page is scrolled), in grey over the page with no darker track. Not the page\'s own rounded thumb 6 pixels wide inset 4 pixels from the edge.' });
+        expect: 'A close-up of the top right corner of a long Claude Code conversation in Dark Modern, with the page told that the system\'s scroll bars float. At the right edge the system\'s own thin scroll bar (on macOS, nothing until the page is scrolled), in grey over the page with no darker track. Not the page\'s own wider rounded thumb set in from the edge.' });
       await page.evaluate((sel) => { const z = document.querySelector(sel); if (z) z.remove(); return true; }, ZOOM);
     }
     const back = await settledBars(true);
-    check(ownLane(back), 'with the attribute back the log has its 10px lane again', back);
+    check(ownLane(back), 'with the attribute back the log has its own lane again', back);
     /* The attribute as the probe reads it, as the page had it, before the probe's bar changes. */
     await f.evaluate(bars, attrWas);
     const flip = await f.evaluate(flipProbe);

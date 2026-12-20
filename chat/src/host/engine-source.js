@@ -59,6 +59,7 @@
  *                  usage, passed on as it is
  *   logo           the agent's official logo packed with Agent Tower (deps.logo), whether or not its official
  *                  extension is installed
+ *   rowIcons       the icons of its rows in the session list, its chat tabs' icons for each state (deps.rowIcons)
  *
  * registerAll(deps) returns { dispose }. deps:
  *   vscode, core            VS Code's API and Agent Tower's agentTower interface (registerSource and the rest)
@@ -124,6 +125,8 @@
  *   folders()               the window's folders as paths
  *   logo(engine)            optional: { light, dark } Uris of the agent's official logo packed with Agent Tower
  *                           (src/host/logo.js logoFiles)
+ *   rowIcons(engine)        optional: { stopped, working, waiting, background } of { light, dark } Uris, the agent's
+ *                           chat tab icons (src/host/logo.js tabIconSets), which its rows in the session list draw
  *   messages                optional: { madeRequest(sessionId, kind, text, details), draft(sessionId, text, deadline) }
  *   trustHeld(sessionId)    optional: Promise<boolean>, whether the Claude Code conversation's chat page keeps what is
  *                           delivered to it in its message box because its folder is not trusted (ChatPanel
@@ -1068,6 +1071,7 @@ function createEngineSource(agent, deps) {
     label: agent.label,
     extensionId: EXTENSION_ID,
     get logo() { return logoOf(agent, deps.logo); },
+    get rowIcons() { return logoOf(agent, deps.rowIcons); },
     planDir,
     planPath: (sessionId) => (typeof sessionId === 'string' && SESSION_ID.test(sessionId) && planOn() ? planFile(sessionId) : null),
     /* The other copy's folders planPath() points into while it keeps the plans, for the core to watch. */
