@@ -14,6 +14,8 @@
  *   a question waiting for you      the program goes on with the question shown; once answered, the turn ends in that
  *                                   program, and the next message starts a new program
  *   nothing to do                   the program stops at once, and the next message starts it anew
+ *   a start that is not on disk     a channel that now names a claude program that is not on disk stops no program:
+ *                                   the idle program goes on, and a change to a start that is there still stops it
  * The channel setting and the tab are put back as they were.
  */
 const fs = require('fs');
@@ -112,6 +114,16 @@ async function run(t) {
     await k.send(f, log, next3);
     await until(async () => (await f.evaluate(readPage)).idle && readerOf(next3) > 0, 30000);
     check(readerOf(next3) > 0 && readerOf(next3) !== idlePid && sentIn(log).includes(next3), 'the next message starts a new program', { before: idlePid, after: readerOf(next3) });
+
+    // SR4. A channel that now names a claude program that is not on disk: the idle program is not stopped for it.
+    const keptPid = lastStart();
+    const gone = path.join(work, 'removed-claude-code', 'resources', 'native-binary', 'claude');
+    check(alive(keptPid) && !fs.existsSync(gone), 'the conversation\'s program runs with nothing to do, and the claude program the next channel names is not on disk', { pid: keptPid, gone });
+    await k.setting('agentTower.chat.claude.channels', [{ name: 'Stand-in', program: process.execPath, args: [gone], env: { CLAUDE_STAND_IN_LOG: log, STOP_MARK: String(mark) } }]);
+    await sleep(4000);
+    check(alive(keptPid), 'with the channel naming a claude program that is not on disk, the idle program is not stopped', { pid: keptPid, alive: alive(keptPid) });
+    await change();
+    check(!!await until(() => !alive(keptPid), 15000), 'a change to a start that is there then stops it at once', { pid: keptPid });
   } finally {
     if (id) await k.close(id);
     await k.putBack(was).catch(() => {});

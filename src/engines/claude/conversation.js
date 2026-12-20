@@ -221,7 +221,7 @@ const os = require('os');
 const path = require('path');
 const { launchOf, pick } = require('../channels');
 const pin = require('./channel-pin');
-const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND, THINKING_BUDGET, extensionPrograms, givenExtension, PANEL_SESSION_VAR, wrapperMissing } = require('./launch');
+const { argsFor, cleanEnv, EFFORTS, MODES, SESSION_ID, NOT_FOUND, THINKING_BUDGET, extensionPrograms, givenExtension, PANEL_SESSION_VAR, wrapperMissing, missingStartPath } = require('./launch');
 const { createProtocol } = require('./protocol');
 /* One folder reached by two paths (through a link to it or to a folder above it) holds the same program. The file's own
    name is kept: one program can act by the name it is run under (a toolbox's shims are links to it), so another name
@@ -783,6 +783,15 @@ function createConversation(opts) {
   const elsewhere = opts.elsewhere || ((sid) => sessions.openElsewhere(sid, { env: here(), ownPids: opts.ownPids ? opts.ownPids() : [] }));
   const existing = SESSION_ID.test(String(opts.sessionId || ''));
   const id = existing ? opts.sessionId : crypto.randomUUID();
+  /* Runs fn() with the channels and settings of the window the conversation is in, as the conversation host has them
+     (ctx.inConversation); as it is where there is no such function, as in a window and with an older host. */
+  const inOwnWindow = (fn) => (typeof ctx.inConversation === 'function' ? ctx.inConversation(id, fn) : fn());
+  /* Whether the conversation host says it knows no window for the conversation (ctx.windowOfConversation gives ''), as
+     for a process taken over from an earlier host that no window has opened yet: what inOwnWindow() reads then is the
+     machine's, which says nothing of how its process was started. False where there is no such function. */
+  const windowUnknown = () => {
+    try { return typeof ctx.windowOfConversation === 'function' && ctx.windowOfConversation(id) === ''; } catch (_) { return false; }
+  };
   /* A rewind to before a message (rewindTo()): the next start goes on from `at`, and until a message follows, the history
      ends before `before`. */
   let rewound = null;
@@ -1058,6 +1067,9 @@ function createConversation(opts) {
   let ranLaunch = '';
   let relaunch = false;
   let ranChannel = null;
+  /* Why launchChanged() last kept a process whose start changed, and the launchKey() of that start, which the log has
+     said: `window:<key>` with its window not known, `gone:<key>` with a path not there. */
+  let keptSaid = '';
   /* The messages written to the program and not yet in a turn that ended, by their uuid, in the order written:
      { uuid, blocks, text, attachments, finish, taken, shown, held, withdrawn, turn, lost, sent }, `text` the words as a
      page shows them (contentOf()'s `shown`), `shown` once its userMessage without `held` was given, `held` once its
@@ -2067,12 +2079,20 @@ function createConversation(opts) {
     && !inbox.size && !queuedIds.size && !pendingAsks.size && !otherWaits.size && !sideAsks && !openedNow();
   const relaunchNow = () => (relaunch || !!stale) && !muted && (stale ? staleQuiet() : quietNow());
   /* Stops the process that was to go: a stale one at once, letting the messages held back for the next
-     program go; any other one only if its channel no longer starts the program as it did. */
+     program go; any other one only if its channel, as the settings of its own window now say (inOwnWindow()), no longer
+     starts the program as it did, the host knows its window (windowUnknown()), and it would start the program from
+     paths that are there. This runs from whatever last made the
+     conversation idle, which can be another window's request or a program taken over from an earlier host, so it does
+     not read the settings of the scope it runs in. */
   const relaunchGo = () => {
     if (stale) { relaunch = false; switching = proc; quietStop(STALE); releaseStale(); return; }
     relaunch = false;
     if (!proc || !ranLaunch) return;
-    if (launchKey(mine()) === ranLaunch) { say(`claude (pid ${proc.pid}): kept: its channel starts the program as it did again`); return; }
+    const ch = inOwnWindow(() => mine());
+    if (launchKey(ch) === ranLaunch) { say(`claude (pid ${proc.pid}): kept: its channel starts the program as it did again`); return; }
+    if (windowUnknown()) { say(`claude (pid ${proc.pid}): kept: its window is not known here, so the settings read are the machine's`); return; }
+    const gone = missingStartPath(ch);
+    if (gone) { say(`claude (pid ${proc.pid}): kept: its channel would now start the program with ${gone}, and ${gone} is not there`); return; }
     quietStop(RELAUNCH);
   };
   /* The process stopped as stale (relaunchGo(), switchNow()), until it has exited: its session's prompts stay for the
@@ -3335,14 +3355,31 @@ function createConversation(opts) {
    * which would end with the process (reviewRelaunch()). Paths are compared with their folders resolved to real paths
    * (realFile()), so the same program reached by another path is no change. What changed goes to the log. A
    * conversation that keeps its channel is not moved by channels added, removed or reordered around it
-   * (channel-pin.js). True when the process is to go.
+   * (channel-pin.js). A process is not let go for a start whose program, or the claude program it is given, is not on
+   * disk (launch.js missingStartPath()): such a start fails, while the process it would replace works; the log names
+   * the path, once for each such start. The settings read are those of the scope it is called in, which the engine
+   * makes the conversation's own window's (index.js relaunchOpen); where the host knows no window for the conversation
+   * (windowUnknown()) they are the machine's, and the process is neither let go nor marked for them, which the log says
+   * once for each such start. True when the process is to go.
    */
   conv.launchChanged = () => {
     if (!proc || !ranLaunch) return false;
-    const now = launchKey(mine());
+    const ch = mine();
+    const now = launchKey(ch);
     if (ranLaunch === now) return false;
     if (proc === ending) return true;
     const what = launchChange(ranLaunch, now);
+    if (windowUnknown()) {
+      if (keptSaid !== `window:${now}`) say(`claude (pid ${proc.pid}): ${RELAUNCH} (${what}) in the machine's settings, but its window is not known here: it keeps running`);
+      keptSaid = `window:${now}`;
+      return false;
+    }
+    const gone = missingStartPath(ch);
+    if (gone) {
+      if (keptSaid !== `gone:${now}`) say(`claude (pid ${proc.pid}): ${RELAUNCH} (${what}), but ${gone} is not there: it keeps running`);
+      keptSaid = `gone:${now}`;
+      return false;
+    }
     if (!quietNow()) {
       if (!relaunch) say(`claude (pid ${proc.pid}): ${RELAUNCH} (${what}); it goes once it has nothing to do`);
       relaunch = true;
