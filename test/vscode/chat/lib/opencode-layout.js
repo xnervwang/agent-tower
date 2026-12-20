@@ -33,8 +33,8 @@
  *        change once drawn, and the log stays at its end
  *   LA11 a conversation opened again with a long message of yours and with Focus view on: the message folded and the
  *        calls hidden from the first frame seen
- *   LA12 the window reloaded with the conversation's tab in front: the four checks of lib/open-flash.js, and nothing
- *        moving once seen
+ *   LA12 the window reloaded with the conversation's tab in front, its page read from before it takes the host's first
+ *        message: the four checks of lib/open-flash.js, and nothing moving once seen
  *   LA13 a conversation whose folder is a worktree of the workspace folder's repository, opened from its id: its log
  *        never shows without the In worktree bar above it, and does not move
  *   LA14 a conversation the conversation host is busy with, its tab restored in front as the window reloads with
@@ -288,31 +288,40 @@ async function run(t) {
   const seenLog = (samples) => samples.filter((s) => s && !s.error && s.midSeen);
   /* Reloads the window and reads the page of conversation `id` it builds, with the reader `src` (partsNow, or
      open-flash.js readNow), from the first frame a script can reach until `shown(last)` has held for 1500 ms: { f,
-     samples, paint, up }. The pages from before the reload are marked, so that only the new one is read. */
-  async function recordReload(id, src, arg, shown) {
+     samples, paint, up }. The pages from before the reload are marked, so that only the new one is read. With `early`
+     the page is read as lib/open-flash.js reads an opening (earlyRead), by a script put in every frame the window loads
+     from then on, first just before the page takes the host's first message: otherwise the reading starts once the
+     test has found the frame, which on a slow window comes after the page has drawn its rows. */
+  async function recordReload(id, src, arg, shown, early) {
     for (const f of page.frames()) await f.evaluate(() => { window.__layBefore = true; }).catch(() => {});
+    if (early) await page.addInitScript(flash.earlyRead, { id, read: src, arg, until: Date.now() + 60000 });
     const t0 = Date.now();
     let found = null;
     const finder = (async () => {
       while (!found && Date.now() - t0 < 90000) {
         for (const f of page.frames()) {
           if (found) break;
-          try { if (await f.evaluate((x) => !window.__layBefore && !!document.body && document.body.dataset.conversation === x && !!document.getElementById('log'), id)) found = f; } catch (_) { /* not ready, or gone */ }
+          try {
+            if (await f.evaluate(([x, e]) => !window.__layBefore && (e ? !!window.__openFlash
+              : !!document.body && document.body.dataset.conversation === x && !!document.getElementById('log')), [id, !!early])) found = f;
+          } catch (_) { /* not ready, or gone */ }
         }
         if (!found) await sleep(5);
       }
     })();
     const back = reloaded().catch((e) => ({ error: String((e && e.message) || e) }));
     await finder;
-    if (found) await found.evaluate(startWatch, [src, arg]).catch(() => {});
+    if (found && !early) await found.evaluate(startWatch, [src, arg]).catch(() => {});
+    const key = early ? '__openFlash' : '__lay';
     let at = 0;
     while (found && Date.now() - t0 < 90000) {
-      const l = await found.evaluate(() => { const S = window.__lay; return S && S.samples[S.samples.length - 1]; }).catch(() => null);
+      const l = await found.evaluate((k) => { const S = window[k]; return S && S.samples[S.samples.length - 1]; }, key).catch(() => null);
       if (l && shown(l)) { if (!at) at = Date.now(); else if (Date.now() - at >= 1500) break; } else at = 0;
       await sleep(50);
     }
     const paint = found ? await found.evaluate(() => performance.getEntriesByType('paint').map((e) => [e.name, e.startTime])).catch(() => []) : [];
-    const samples = found ? await stopWatch(found) : [];
+    const samples = !found ? [] : early ? await found.evaluate(() => { const S = window.__openFlash; if (S) S.stop = true; return S ? S.samples : []; }).catch(() => [])
+      : await stopWatch(found);
     return { f: found, samples, paint, up: await back };
   }
 
@@ -697,7 +706,7 @@ async function run(t) {
       await call('await vscode.commands.executeCommand("workbench.action.closeOtherEditors"); return true;').catch(() => {});
       await front(`agenttowerchat-session:/${A}`);
       await sleep(500);
-      const rec = await recordReload(A, String(flash.readNow), null, (l) => l.rows > 0 && l.seen && !l.opening);
+      const rec = await recordReload(A, String(flash.readNow), null, (l) => l.rows > 0 && l.seen && !l.opening, true);
       check(rec.up === true, 'the window reloads', rec.up);
       const tl = { found: rec.f ? 1 : null, opened: rec.up, paint: rec.paint, samples: rec.samples };
       keep('la12-reload', tl);
