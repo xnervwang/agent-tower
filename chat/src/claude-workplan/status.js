@@ -29,7 +29,8 @@ const cw = require('./index');
 const tokenMode = require('../../../src/token-mode');
 
 /* The plugin's features as config.json names them, in the order the Codex engine's line gives them. */
-const FEATURES = Object.freeze([['workPlan', 'enabled'], ['timeZone', 'tellTimeZone'], ['conversationBrief', 'brief'], ['resources', 'resources']]);
+const FEATURES = Object.freeze([['workPlan', 'enabled'], ['timeZone', 'tellTimeZone'], ['conversationBrief', 'brief'], ['resources', 'resources'],
+  ['scheduleTools', 'scheduleTools']]);
 const nameOf = (id) => (tokenMode.featureOf(id) || { name: id }).name;
 
 function readJson(file) {

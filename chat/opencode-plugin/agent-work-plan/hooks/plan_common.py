@@ -162,6 +162,10 @@ DEFAULTS = {
     # Whether the conversation may register the files, folders and worktrees it made for Agent Tower to offer to remove
     # with it (resources.py). Reading and dropping registrations work either way.
     "resources": True,
+    # Whether the conversation is offered the tools that ask Agent Tower for a scheduled task, a prompt sent to it at
+    # the times it names (scheduling.py). Off unless the extension says so: a task waits for the user's approval in a
+    # view that only scheduled tasks being on shows.
+    "scheduleTools": False,
     # In which conversations the model is told it can search the skills here (tell-skill-search.py): "on" in all of
     # them, "off" in none, "auto" only where the skill list (SKILLS_SUFFIX below) says the agent's own listing leaves
     # skills out or cuts their descriptions.

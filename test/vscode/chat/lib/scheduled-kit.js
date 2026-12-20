@@ -1,0 +1,410 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * What the Scheduled tasks steps of test/vscode/chat/run.js share (lib/scheduled-view.js, scheduled-form.js,
+ * scheduled-run.js, scheduled-host.js, scheduled-approve.js, scheduled-entry.js, scheduled-summary.js). Each step opens a
+ * window of its own (run.js ownWindow) on a home of its own, whose conversation host keeps the step's tasks under
+ * <home>/.agent-tower/schedules (src/schedules/store.js), with OpenCode on the run's fake backend.
+ *
+ *   windowFor(t, name, opts)   that window's profile: { start(), logs(), home, base, env, user, folder }; the system's
+ *                              entry that would start the host with VS Code closed goes to a stand-in crontab in a file
+ *                              of the run's root (src/agent-host/autostart.js TABLE_FILE), unless opts.realEntry
+ *   kit(w, t, prof)            the helpers bound to window `w` (its handles, as start() gives them) of profile `prof`
+ *                              (windowFor) and the step's context `t` with the step's `name`; below
+ *   quit(w, until)             VS Code of window `w` quit as the user quits it, for a step whose conversation host is to
+ *                              go on with no window: true once its process has ended; only the DevTools connection is
+ *                              closed after. w.close() is not that: on Windows it ends VS Code's whole process tree
+ *                              (lib/window.js stop), the host the extension started included.
+ *   storeOf(base)              the files the host keeps: read them, and put a task there as a model's request would
+ *                              leave it (put()), which only a model's tools make otherwise
+ *   blockHost(base)            no window starts a conversation host for `base` until release(): below
+ *   problems(spec)             run in a page: what looks rough in it, as lines (cut words, things that overlap or reach
+ *                              past the page's edge); `spec` { cut, inside, apart }, lists of selectors
+ *
+ * kit(w, t, prof) gives, with `w`'s call() and page:
+ *   setting(key, value), exec(command, ...args)   as lib/window.js helpers()
+ *   panes()            the titles of the views the Agent Tower - Conversations container shows in the side bar
+ *   palette(words)     the commands the command palette lists for `words`
+ *   view()             shows the Scheduled tasks view (Show Scheduled Tasks) and finds its page's frame
+ *   read(f)            what the view's page in frame `f` shows (readView below); until(f, test, ms) waits for a read
+ *                      that passes `test`
+ *   again(f)           has the view read the list again, by hiding it and showing it again; its new frame
+ *   act(f, id, act)    the button `act` of task `id`, the pointer over its row first, as a user reaches it
+ *   toggle(f, id)      the task's arrow
+ *   conversation()     a new OpenCode conversation with a turn of its own, listed in the session list, in a tab
+ *   form(title)        the frame of the form's page titled `title`; fill(f, fields), readForm(f), save(f, label)
+ *   makeTask(fields)   a task made through New Scheduled Task's form, its definition as the host wrote it
+ *   notices(), allNotices(), notice(part, ms), pressNotice(part, label)   VS Code's notifications, shown or in its list
+ *   dialog(), pressDialog(label)                            a modal dialog of VS Code's
+ *   tabs()             the labels of the editor area's tabs
+ */
+const fs = require('fs');
+const path = require('path');
+const oc = require('./opencode-turns');
+const sessionList = require('./session-list');
+const { helpers } = require('./window');
+
+const ROOT = path.join(__dirname, '..', '..', '..', '..');
+const VIEW = 'agentTower.scheduledTasks';
+const COMMANDS = Object.freeze(['agentTower.newScheduledTask', 'agentTower.showScheduledTasks', 'agentTower.pauseAllScheduledTasks']);
+const TITLES = Object.freeze(['Agent Tower: New Scheduled Task', 'Agent Tower: Show Scheduled Tasks', 'Agent Tower: Pause All Scheduled Tasks']);
+const SIDEBAR = '#workbench\\.parts\\.sidebar';
+const EDITOR = '#workbench\\.parts\\.editor';
+const NOTICES = '.notifications-toasts';
+/* The view's page and the form's, told apart from the chat pages and the session list by what only they have. */
+const VIEW_PAGE = '#body > .top button[data-act="pauseAll"]';
+/* What a rough look is in the view's page and in the form's (problems()). */
+const VIEW_LOOK = Object.freeze({
+  cut: ['#body > .top button', '.banner button', 'li.task .name', '.ghead .gname', '.decide button'],
+  inside: ['#body > .top button', '.banner', 'li.task', '.next', '.last', '.status', '.why', '.decide button', '.runs li'],
+  apart: ['#body > .top', '.l1', '.l2', '.l3', '.decide', '.group > ul', '.runs'],
+});
+const FORM_LOOK = Object.freeze({
+  cut: ['h1', '.field > label', 'button', '.check span'],
+  inside: ['h1', 'input', 'select', 'textarea', 'button', '.preview li', '.hint'],
+  apart: ['.field', '.when', '.buttons', '.preview ol'],
+});
+
+const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/* The profile of a step's window. Its system entry goes to a stand-in table, a file under the run's root, unless
+   `realEntry`: then to this machine's own crontab, which src/agent-host/crontab.js real() writes only on a test machine
+   (AGENT_TOWER_TEST_MACHINE=1) for a home that is not the account's. */
+function windowFor(t, name, { realEntry = false, settings = {} } = {}) {
+  const table = path.join(t.root, `crontab-${name}`);
+  return Object.assign(t.ownWindow(name, { settings: { 'agentTower.chat.scheduledTasks': true, ...settings },
+    env: { AGENT_TOWER_AUTOSTART_TABLE: realEntry ? '' : table } }), { table: realEntry ? '' : table });
+}
+
+/* VS Code's Quit command in window `w`, as the user quits it, and its process waited for (60 s); then the DevTools
+   connection alone goes, as lib/host-detach.js leaves its window. */
+async function quit(w, until) {
+  await w.call('setTimeout(() => vscode.commands.executeCommand("workbench.action.quit"), 200); return true;').catch(() => {});
+  const gone = await until(() => (w.proc.exitCode !== null || w.proc.signalCode !== null ? true : null), 60000, 500);
+  try { await w.browser.close(); } catch (_) { /* gone */ }
+  return !!gone;
+}
+
+/* The files of the conversation host's scheduled tasks under `base`. */
+function storeOf(base) {
+  const root = path.join(base, 'schedules');
+  const tasks = path.join(root, 'tasks');
+  const read = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) { return null; } };
+  const ids = () => { try { return fs.readdirSync(tasks).filter((n) => /^[0-9a-f]{12}\.json$/.test(n)).map((n) => n.slice(0, -5)); } catch (_) { return []; } };
+  const s = {
+    root,
+    enabled: () => read(path.join(root, 'enabled.json')),
+    ids,
+    task: (id) => read(path.join(tasks, `${id}.json`)),
+    state: (id) => read(path.join(tasks, `${id}.state.json`)),
+    tasks: () => ids().map((id) => s.task(id)).filter(Boolean),
+    named: (name) => s.tasks().find((x) => x.name === name) || null,
+    /* The run records of task `id`, oldest first. */
+    runs: (id) => {
+      let names = [];
+      try { names = fs.readdirSync(path.join(tasks, `${id}.runs`)); } catch (_) { return []; }
+      return names.map((n) => /^(\d+)-(\d+)\.json$/.exec(n)).filter(Boolean).sort((a, b) => a[1] - b[1] || a[2] - b[2])
+        .map((m) => read(path.join(tasks, `${id}.runs`, m[0]))).filter(Boolean);
+    },
+    /* Puts `task` there with its format and writer, and `state` beside it when given, as the host writes them (0700
+       folders, 0600 files); for a task that only a model's request would make. */
+    put(task, state) {
+      const { FORMAT, writerStamp } = require(path.join(ROOT, 'src', 'schedules', 'format.js'));
+      for (const d of [base, root, tasks]) { fs.mkdirSync(d, { recursive: true, mode: 0o700 }); }
+      const write = (f, doc) => fs.writeFileSync(f, `${JSON.stringify({ ...doc, format: FORMAT, writer: writerStamp() }, null, 1)}\n`, { mode: 0o600 });
+      write(path.join(tasks, `${task.id}.json`), task);
+      if (state) write(path.join(tasks, `${task.id}.state.json`), state);
+    },
+    /* Takes task `id`'s files away, for a step's end. */
+    drop(id) {
+      for (const f of [`${id}.json`, `${id}.state.json`]) { try { fs.rmSync(path.join(tasks, f), { force: true }); } catch (_) { /* not there */ } }
+      for (const d of [`${id}.runs`, `${id}.running`]) { try { fs.rmSync(path.join(tasks, d), { recursive: true, force: true }); } catch (_) { /* not there */ } }
+    },
+  };
+  return s;
+}
+
+/* Keeps any window from starting a conversation host for `base` (a step window's <home>/.agent-tower): a file where
+   the folder of the host's copies goes (src/agent-host/dirs.js host), which install.js makes before it copies the
+   host's scripts into it, so that each start of a host fails there and none runs. A window starts a host as soon as its
+   session list first lists the conversations, which it does as the extension activates, so without this a step never
+   sees a window with no host; the user's Stop Background Conversations is another state (stopped.js), with words of its
+   own. Call it before the window starts. Gives { at, ok, why, release() }: `ok` false, with `why`, when something is at
+   `at` already; release() takes the file away, so that the next request that needs a host starts one, and says whether
+   nothing is left there. */
+function blockHost(base) {
+  const { dirs } = require(path.join(ROOT, 'src', 'agent-host', 'dirs.js'));
+  const at = dirs(base).host;
+  let ok = false, why = '';
+  try {
+    fs.mkdirSync(path.dirname(at), { recursive: true, mode: 0o700 });
+    fs.writeFileSync(at, '', { flag: 'wx', mode: 0o600 });
+    ok = true;
+  } catch (e) { why = e.message; }
+  const release = () => {
+    if (ok) { try { if (fs.lstatSync(at).isFile()) fs.rmSync(at); } catch (_) { /* gone */ } }
+    return !fs.existsSync(at);
+  };
+  return { at, ok, why, release };
+}
+
+/* In the view's page: what it shows. */
+function readView() {
+  const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  const tone = (n) => (n ? ['ok', 'busy', 'warn', 'bad', 'none'].find((c) => n.classList.contains(c)) || '' : '');
+  const buttons = (root, sel) => [...root.querySelectorAll(sel)].map((b) => ({ act: b.dataset.act || '', text: text(b), disabled: b.disabled, title: b.title || '' }));
+  const groups = [...document.querySelectorAll('#body .group')].map((g) => ({
+    name: text(g.querySelector('.gname')), here: !!g.querySelector('.here'), count: text(g.querySelector('.count')), folder: (g.querySelector('.ghead') || {}).title || '',
+    rows: [...g.querySelectorAll('li.task')].map((r) => {
+      const next = r.querySelector('.next'), last = r.querySelector('.last'), acts = r.querySelector('.acts');
+      return {
+        id: r.dataset.task || '', name: text(r.querySelector('.name')), unseen: text(r.querySelector('.new')), attention: r.classList.contains('attention'),
+        target: text(r.querySelector('.l2 .target')), link: !!r.querySelector('.l2 a.target'), next: text(next), nextTitle: next ? next.title : '',
+        status: text(r.querySelector('.status')), statusTone: tone(r.querySelector('.status')), last: text(last), lastTone: tone(last),
+        why: text(r.querySelector('.l3 .why')), ro: text(r.querySelector('.ro')), decide: buttons(r, '.decide button'), acts: buttons(r, '.acts button'),
+        actsShown: !!acts && getComputedStyle(acts).visibility === 'visible', open: !!r.querySelector('.twist.open'),
+        runs: [...r.querySelectorAll('.runs li.run')].map((x) => ({ what: text(x.querySelector('.what')), why: text(x.querySelector('.why')),
+          summary: text(x.querySelector('.summary')), unseen: x.classList.contains('unseen') })),
+        noRuns: !!r.querySelector('.runs.none'),
+      };
+    }),
+  }));
+  return {
+    banners: [...document.querySelectorAll('#body .banner')].map((b) => ({ tone: tone(b), text: text(b), buttons: buttons(b, 'button') })),
+    top: buttons(document, '#body > .top button'), groups, rows: groups.flatMap((g) => g.rows), empty: text(document.querySelector('#body .empty')),
+    light: document.body.classList.contains('vscode-light'),
+  };
+}
+
+/* In a page: what looks rough, one line each. `cut`: elements whose words do not fit their box; `inside`: elements that
+   reach past the page's left or right edge; `apart`: containers two of whose shown children overlap. Hidden elements
+   (no box, or visibility hidden) are left out. */
+function problems(spec) {
+  const out = [];
+  const width = document.documentElement.clientWidth;
+  const shown = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+  const said = (e) => `"${(e.textContent || e.value || e.tagName).replace(/\s+/g, ' ').trim().slice(0, 40)}"`;
+  if (document.documentElement.scrollWidth > width + 1) out.push(`the page is ${document.documentElement.scrollWidth}px wide in a view ${width}px wide`);
+  for (const sel of spec.cut || []) {
+    for (const e of document.querySelectorAll(sel)) if (shown(e) && e.scrollWidth > e.clientWidth + 1) out.push(`${sel} ${said(e)} is cut: ${e.scrollWidth}px of words in ${e.clientWidth}px`);
+  }
+  for (const sel of spec.inside || []) {
+    for (const e of document.querySelectorAll(sel)) {
+      if (!shown(e)) continue;
+      const b = e.getBoundingClientRect();
+      if (b.left < -1 || b.right > width + 1) out.push(`${sel} ${said(e)} reaches past the page's edge (${Math.round(b.left)} to ${Math.round(b.right)} of ${width})`);
+    }
+  }
+  for (const sel of spec.apart || []) {
+    for (const box of document.querySelectorAll(sel)) {
+      const kids = [...box.children].filter(shown).map((k) => [k, k.getBoundingClientRect()]).filter(([, b]) => b.width > 0 && b.height > 0);
+      for (let i = 0; i < kids.length; i++) {
+        for (let j = i + 1; j < kids.length; j++) {
+          const [a, x] = kids[i], [c, y] = kids[j];
+          const w = Math.min(x.right, y.right) - Math.max(x.left, y.left), h = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top);
+          if (w > 1 && h > 1) out.push(`in ${sel}, ${said(a)} and ${said(c)} overlap by ${Math.round(w)} by ${Math.round(h)}px`);
+        }
+      }
+    }
+  }
+  return out;
+}
+
+function kit(w, t, prof) {
+  const { page, call } = w;
+  const { until, sleep, check } = t;
+  const { setting, exec } = helpers(call);
+  const k = { setting, exec, page, call };
+
+  k.panes = async () => {
+    await exec('workbench.view.extension.agentTowerSessions');
+    await sleep(400);
+    return page.evaluate((s) => [...document.querySelectorAll(`${s} .pane-header`)].filter((h) => h.offsetParent)
+      .map((h) => (h.querySelector('.title') || h).textContent.replace(/\s+/g, ' ').trim()), SIDEBAR).catch(() => []);
+  };
+  k.hasPane = async () => (await k.panes()).some((x) => /^scheduled tasks$/i.test(x));
+
+  /* The command palette's rows for `words`, then closed. */
+  k.palette = async (words) => {
+    await exec('workbench.action.showCommands');
+    if (!await page.waitForSelector('.quick-input-widget input', { state: 'visible', timeout: 10000 }).then(() => true, () => false)) return null;
+    await page.fill('.quick-input-widget input', `>${words}`);
+    let last = null, same = 0;
+    const rows = await until(async () => {
+      const now = await page.evaluate(() => [...document.querySelectorAll('.quick-input-widget .quick-input-list .monaco-list-row')]
+        .map((r) => ((r.querySelector('.label-name') || r).textContent || '').replace(/\s+/g, ' ').trim())).catch(() => null);
+      if (!now) return null;
+      same = JSON.stringify(now) === JSON.stringify(last) ? same + 1 : 0;
+      last = now;
+      return same >= 2 ? now : null;
+    }, 8000, 300);
+    await page.keyboard.press('Escape');
+    return rows || last || [];
+  };
+  k.listed = (rows) => TITLES.filter((x) => (rows || []).some((r) => r === x || r.startsWith(`${x} `) || r.includes(x)));
+
+  /* The view's page: its frame, found on screen. */
+  k.frame = (ms = 30000) => until(async () => {
+    for (const f of page.frames()) {
+      try { if (await f.$(VIEW_PAGE)) return f; } catch (_) { /* detached */ }
+    }
+    return null;
+  }, ms, 250);
+  k.view = async () => {
+    await exec('agentTower.showScheduledTasks');
+    await sleep(300);
+    return k.frame();
+  };
+  k.read = (f) => f.evaluate(readView).catch(() => null);
+  k.until = (f, test, ms = 30000) => until(async () => { const r = await k.read(f); return r && test(r) ? r : null; }, ms, 300);
+  k.row = (r, id) => (r ? r.rows.find((x) => x.id === id) : null) || null;
+  k.again = async () => {
+    await exec('workbench.view.explorer');
+    await sleep(500);
+    return k.view();
+  };
+  k.look = (f, spec = VIEW_LOOK) => f.evaluate(problems, spec).catch((e) => [`the page could not be read: ${e.message}`]);
+  k.act = async (f, id, act) => {
+    const row = f.locator(`li.task[data-task="${id}"]`).first();
+    await row.hover({ timeout: 5000 }).catch(() => {});
+    const b = row.locator(`button[data-act="${act}"]`).first();
+    const ok = await b.click({ timeout: 5000 }).then(() => true, () => false);
+    if (!ok) await f.evaluate(([i, a]) => { const x = document.querySelector(`li.task[data-task="${i}"] button[data-act="${a}"]`); if (x) x.click(); }, [id, act]).catch(() => {});
+  };
+  k.hovered = async (f, id) => {
+    await f.locator(`li.task[data-task="${id}"] .name`).first().hover({ timeout: 5000 }).catch(() => {});
+    await sleep(200);
+    return k.row(await k.read(f), id);
+  };
+  k.toggle = (f, id) => f.locator(`button.twist[data-toggle="${id}"]`).first().click({ timeout: 5000 }).catch(() => f.evaluate((i) => {
+    const x = document.querySelector(`button.twist[data-toggle="${i}"]`); if (x) x.click();
+  }, id));
+  /* Takes the pointer off the view, so that no row keeps its hover for a picture. */
+  k.away = async () => { await page.mouse.move(5, 5).catch(() => {}); await sleep(200); };
+
+  /* A new OpenCode conversation in a tab, with one turn, which the session list lists, so that the form offers it. */
+  k.conversation = async (words = 'Ready.') => {
+    const c = await oc.open({ page, call, check, until });
+    if (!c) return null;
+    await c.play([], words, 'Get ready for a scheduled task.');
+    if (!check(!!await c.ended(words), `${t.name}: the conversation has a turn of its own, in the conversation host`)) return null;
+    const h = sessionList.create({ page, call, until, sleep });
+    const listed = (await h.show()) ? await h.wait((rows) => rows.some((r) => r.id === c.id), 30000) : null;
+    check(!!listed, `${t.name}: the session list lists the conversation`, listed);
+    return c;
+  };
+
+  k.tabs = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).map((x) => x.label);').catch(() => []);
+  k.form = (title, ms = 20000) => until(async () => {
+    for (const f of page.frames()) {
+      try { if (await f.evaluate((x) => { const h = document.querySelector('form#form > h1'); return !!h && h.textContent === x; }, title)) return f; } catch (_) { /* detached */ }
+    }
+    return null;
+  }, ms, 250);
+  k.fill = async (f, d) => {
+    if (d.name !== undefined) await f.fill('#name', d.name);
+    if (d.target) {
+      const picked = await f.evaluate((id) => {
+        const s = document.getElementById('target');
+        const o = [...s.options].find((x) => x.value.endsWith(`\n${id}`));
+        if (!o) return false;
+        s.value = o.value;
+        s.dispatchEvent(new Event('change', { bubbles: true }));
+        return true;
+      }, d.target);
+      check(picked, `${t.name}: the form offers the conversation`, d.target);
+    }
+    if (d.prompt !== undefined) await f.fill('#prompt', d.prompt);
+    if (d.preset) await f.selectOption('#preset', d.preset);
+    if (d.weekday !== undefined) await f.selectOption('select[name=weekday]', String(d.weekday));
+    if (d.time) await f.fill('input[name=time]', d.time);
+    if (d.minute !== undefined) await f.fill('input[name=minute]', String(d.minute));
+    if (d.at) await f.fill('input[name=at]', d.at);
+    if (d.cron) await f.fill('input[name=cron]', d.cron);
+    if (d.tz) await f.fill('#tz', d.tz);
+    if (d.catchUp !== undefined) await f.setChecked('input[name=catchUp]', d.catchUp);
+    if (d.whenClosed !== undefined) await f.setChecked('input[name=whenClosed]', d.whenClosed);
+    await sleep(500);
+  };
+  k.readForm = (f) => f.evaluate(() => {
+    const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+    const p = document.getElementById('preview');
+    const v = (id) => (document.getElementById(id) || {}).value;
+    return {
+      title: text(document.querySelector('form#form > h1')), labels: [...p.querySelectorAll('.label')].map(text),
+      lists: [...p.querySelectorAll('ol')].map((o) => [...o.querySelectorAll('li')].map(text)), none: text(p.querySelector('.none')),
+      error: text(document.getElementById('error')), name: v('name'), prompt: v('prompt'), preset: v('preset'), tz: v('tz'), target: v('target'),
+      whenClosed: document.querySelector('input[name=whenClosed]').checked, catchUp: document.querySelector('input[name=catchUp]').checked,
+      groups: [...document.querySelectorAll('#target optgroup')].map((g) => ({ label: g.label, options: [...g.querySelectorAll('option')].map((o) => text(o)) })),
+      save: text(document.getElementById('save')),
+    };
+  }).catch(() => null);
+  /* Presses Create or Save; true once the form's tab, `label`, has closed. */
+  k.save = async (f, label) => {
+    await f.click('#save');
+    return !!await until(async () => (!(await k.tabs()).includes(label) ? true : null), 20000, 250);
+  };
+  k.makeTask = async (d) => {
+    await exec('agentTower.newScheduledTask');
+    const f = await k.form('New Scheduled Task');
+    if (!check(!!f, `${t.name}: New Scheduled Task opens its form`, await k.tabs())) return null;
+    await k.fill(f, d);
+    const closed = await k.save(f, 'New Scheduled Task');
+    const made = closed ? await until(() => storeOf(prof.base).named(d.name), 15000) : null;
+    check(!!made, `${t.name}: Create makes the task "${d.name}" in the host's files`, closed ? null : await k.readForm(f));
+    return made;
+  };
+
+  k.notices = () => page.evaluate(() => {
+    const items = [...document.querySelectorAll('.notifications-toasts .notification-toast, .notifications-center .notification-list-item')].filter((e) => e.getClientRects().length);
+    return items.map((e) => ({ text: ((e.querySelector('.notification-list-item-message') || e).textContent || '').replace(/\s+/g, ' ').trim(),
+      buttons: [...e.querySelectorAll('.monaco-button')].map((b) => b.textContent.trim()).filter(Boolean), toast: !!e.closest('.notifications-toasts') }));
+  }).catch(() => []);
+  /* Every notification, the list of them opened for the read and closed again: a toast that went is still there. */
+  k.allNotices = async () => {
+    await exec('notifications.showList');
+    await sleep(400);
+    const all = await k.notices();
+    await exec('notifications.hideList').catch(() => {});
+    return all;
+  };
+  /* The notification whose words have `part`: on its toast, or, once its toast may have gone (VS Code hides one after a
+     while), in the list. */
+  k.notice = (part, ms = 30000) => {
+    const from = Date.now();
+    let looked = 0;
+    return until(async () => {
+      const shown = (await k.notices()).find((n) => n.text.includes(part));
+      if (shown || Date.now() - from < 3000 || Date.now() - looked < 4000) return shown || null;
+      looked = Date.now();
+      return (await k.allNotices()).find((n) => n.text.includes(part)) || null;
+    }, ms, 300);
+  };
+  /* Presses button `label` of the notification whose words have `part`: on its toast, or in the list of notifications
+     when its toast went. */
+  k.pressNotice = async (part, label) => {
+    const re = new RegExp(`^${esc(label)}$`);
+    const toast = page.locator('.notifications-toasts .notification-toast', { hasText: part }).locator('.monaco-button', { hasText: re }).first();
+    if (await toast.isVisible().catch(() => false)) return toast.click({ timeout: 5000 }).then(() => true, () => false);
+    await exec('notifications.showList');
+    await sleep(500);
+    const listed = page.locator('.notifications-center .notification-list-item', { hasText: part }).locator('.monaco-button', { hasText: re }).first();
+    const ok = await listed.click({ timeout: 5000 }).then(() => true, () => false);
+    await exec('notifications.hideList').catch(() => {});
+    return ok;
+  };
+  k.dialog = () => page.evaluate(() => {
+    const b = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent);
+    if (!b) return null;
+    const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+    return { message: text(b.querySelector('.dialog-message-text')), detail: (b.querySelector('.dialog-message-detail') || {}).innerText || '',
+      buttons: [...b.querySelectorAll('.dialog-buttons .monaco-button')].map(text) };
+  }).catch(() => null);
+  k.pressDialog = (label) => page.locator('.monaco-dialog-box .dialog-buttons .monaco-button', { hasText: new RegExp(`^${esc(label)}$`) }).first().click({ timeout: 5000 }).then(() => true, () => false);
+  return k;
+}
+
+module.exports = { windowFor, storeOf, blockHost, kit, quit, readView, problems, VIEW, COMMANDS, TITLES, SIDEBAR, EDITOR, NOTICES, VIEW_PAGE, VIEW_LOOK, FORM_LOOK, ROOT };

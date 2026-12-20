@@ -197,6 +197,22 @@
         "title": "Agent Tower: New Temporary Conversation"
       },
       {
+        "command": "agentTower.newScheduledTask",
+        "title": "Agent Tower: New Scheduled Task",
+        "icon": "$(add)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "agentTower.showScheduledTasks",
+        "title": "Agent Tower: Show Scheduled Tasks"
+      },
+      {
+        "command": "agentTower.pauseAllScheduledTasks",
+        "title": "Agent Tower: Pause All Scheduled Tasks",
+        "icon": "$(debug-pause)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
         "command": "agentTower.chat.newConversation",
         "title": "New Conversation",
         "category": "Agent Tower",
@@ -787,6 +803,12 @@
           "id": "agentTower.sessions",
           "name": "Agent Tower - Conversations",
           "when": "!agentTower.alone"
+        },
+        {
+          "type": "webview",
+          "id": "agentTower.scheduledTasks",
+          "name": "Scheduled tasks",
+          "when": "!agentTower.alone && config.agentTower.chat.scheduledTasks"
         }
       ],
       "agentTowerChat": [
@@ -983,6 +1005,18 @@
         {
           "command": "agentTower.chooseTokenMode",
           "when": "!agentTower.alone"
+        },
+        {
+          "command": "agentTower.newScheduledTask",
+          "when": "!agentTower.alone && config.agentTower.chat.scheduledTasks && isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.showScheduledTasks",
+          "when": "!agentTower.alone && config.agentTower.chat.scheduledTasks"
+        },
+        {
+          "command": "agentTower.pauseAllScheduledTasks",
+          "when": "!agentTower.alone && config.agentTower.chat.scheduledTasks && isWorkspaceTrusted"
         },
         {
           "command": "agentTower.showWorkPlanDetail",
@@ -2442,6 +2476,18 @@
           "default": true,
           "markdownDescription": "When on (the default), Claude Code, Codex and OpenCode conversations run in an Agent Tower background process and continue if you reload the window, quit VS Code, or disconnect from Remote-SSH. When off, they run in the window: closing a chat tab stops its turn, and closing or reloading the window lets a Claude Code turn finish, unless it is waiting for your approval, for an answer to a question or for an MCP server's form, and stops Codex and OpenCode turns. With no turn running, closing or reloading the window also stops Claude Code's background commands and subagents within two seconds. Changes take effect when you reload the window; use **Agent Tower: Stop Background Conversations** to stop the background conversations and their process."
         },
+        "agentTower.chat.scheduledTasks": {
+          "type": "boolean",
+          "default": false,
+          "scope": "application",
+          "markdownDescription": "Show the Scheduled tasks view beside the session list, with the commands **Agent Tower: New Scheduled Task**, **Agent Tower: Show Scheduled Tasks** and **Agent Tower: Pause All Scheduled Tasks**. A scheduled task sends a prompt to one of your conversations at the times you choose, through Agent Tower's background host, so `#agentTower.chat.runInBackground#` must be on."
+        },
+        "agentTower.chat.scheduledNewConversations": {
+          "type": "boolean",
+          "default": false,
+          "scope": "application",
+          "markdownDescription": "Let a scheduled task start a new conversation each time it runs, in a folder you choose, with the agent, model, effort and mode you choose, in place of sending its prompt to an existing conversation. Used only while `#agentTower.chat.scheduledTasks#` is on. While this is off, such tasks are shown in the Scheduled tasks view and do not run."
+        },
         "agentTower.chat.reopenDroppedTabs": {
           "type": "boolean",
           "default": true,
@@ -2512,6 +2558,12 @@
           "default": true,
           "scope": "application",
           "markdownDescription": "Let Claude Code, Codex and OpenCode conversations register the files, folders and git worktrees they make on this machine. A conversation's **Delete...** then lists them so you can remove them along with the conversation. Used only while `#agentTower.tokenMode#` is Custom."
+        },
+        "agentTower.chat.scheduleTools": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Give Claude Code, Codex and OpenCode conversations the tools that ask for a scheduled task for themselves, which waits for your approval in the Scheduled tasks view, while `#agentTower.chat.scheduledTasks#` is on. Used only while `#agentTower.tokenMode#` is Custom."
         },
         "agentTower.chat.tellClaudeYourTimeZone": {
           "type": "boolean",

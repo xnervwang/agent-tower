@@ -103,6 +103,8 @@ const { logoFiles, tabIconSets, stewardOf } = require('./src/host/logo');
 const marks = require('../src/title-marks');
 const envelope = require('../src/envelope');
 const ap = require('./src/host/agenttower-source');
+/* The scheduled tasks that send their prompt to a chat page's conversation, as the core has them (core.scheduledTasks). */
+const scheduledPage = require('./src/host/scheduled-page');
 const officialTabs = require('./src/host/official-tabs');
 /* How long after the start the offer to move Claude Code's and Codex's open tabs waits, so that the window's tabs and
    Agent Tower's conversation list are in; and how many half seconds opening one waits for the list to know it. */
@@ -449,11 +451,18 @@ function start(context, log, gate, channel, core) {
          have reached the host, they are kept with the messages a closed window kept (src/host/unsent.js), and its next
          page sends them again. Read when the backend is first used, after `unsent` below is made. */
       keepUnsent: (id, items) => unsent.keep(id, items),
+      /* The window's first folder, for which the host keeps the settings below (src/agent-host/engines-config.js). */
+      folder: () => { const f = (vscode.workspace.workspaceFolders || [])[0]; return f && f.uri && f.uri.scheme === 'file' ? f.uri.fsPath : ''; },
+      onDidChangeFolders: (fn) => vscode.workspace.onDidChangeWorkspaceFolders(() => fn()),
       /* The engines package.json declares (src/engines/registry.js settingsDeclared), each with its context and the
          fields of its own (OWN_CONTEXT). */
       engines: Object.fromEntries(engineRegistry.ENGINE_IDS.filter((id) => engineRegistry.byId(id).settingsDeclared).map((id) => [id, { ...engineContext(id), ...(OWN_CONTEXT[id] ? OWN_CONTEXT[id]() : {}) }])),
     }),
   });
+  /* Whether the user trusts this window's folders, for the scheduled tasks that run there while no window is open
+     (src/agent-host/trust-recorder.js); nothing is written while scheduled tasks are off. */
+  subs.push(require('../src/agent-host/trust-recorder').createTrustRecorder({ vscode, setting: `${brand.prefix}.scheduledTasks`, log,
+    stamp: () => require('../src/schedules/format').writerStamp() }));
   /* A change of agentTower.chat.codex.contextWindow applies to the Codex conversations started or opened afterwards: an
      open one keeps the window Codex loaded it with until Codex loads it again (src/engines/codex/context-window.js).
      One notice for each change, after the typing stops, and only when an open conversation keeps another window. */
@@ -1264,6 +1273,8 @@ function start(context, log, gate, channel, core) {
        front of the first and leave the first empty: the page gets the first. Once it has started, New starts another.
        Not in newConversationId, which a supervisor asking for several new conversations at once calls once for each. */
     let newFromPage = null;
+    /* The conversation's key as a scheduled task's target names it, for the tasks that send to it. */
+    const taskKey = scheduledPage.keyOf(conv.engine, entry.id);
     const chat = new ChatPanel({
       panel,
       extensionUri: context.extensionUri,
@@ -1455,6 +1466,7 @@ function start(context, log, gate, channel, core) {
           : { ok: false, said: 'This cannot be stopped from here.' }),
       signals: !codex && detaching.supported(),
       mapExtras: codex ? codex.mapExtras : conv.engine === 'opencode' ? openCodeMap(entry.id) : undefined,
+      schedules: scheduledPage.mapPart(core && core.scheduledTasks, taskKey),
       readRange: (file, from, to) => {
         const doc = (vscode.workspace.textDocuments || []).find((d) => d.uri.scheme === 'file' && d.uri.fsPath === file);
         return mentions.rangeText(file, from, to, { open: doc ? doc.getText() : null });
@@ -1493,6 +1505,9 @@ function start(context, log, gate, channel, core) {
     /* Every chat page asks over its message box which features may add to the agent's context, once the first message
        sent from any chat page of the window puts the ask up (src/host/token-ask.js, src/token-choice.js pageAsk). */
     panel.onDidDispose(require('./src/host/token-ask').page(core && core.tokenAsk, { post: (m) => chat.post(m), webview: panel.webview, raises: () => tokenAskOn }));
+    /* Every chat page shows the scheduled tasks that send their prompt to its conversation: whether its agent map has
+       their section, and a card over the message box for each a model made or changed (src/host/scheduled-page.js). */
+    panel.onDidDispose(scheduledPage.page(core && core.scheduledTasks, { key: taskKey, post: (m) => chat.post(m), webview: panel.webview }));
     /* The menus' Undo and Redo are carried out on the page the focus is in (src/host/menu-undo.js). */
     panel.onDidDispose(menuUndo.page({ post: (m) => chat.post(m), panel }));
     /* What a rewind can take back, which the page's offers follow (Rewind code to here and the like). */

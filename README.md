@@ -23,6 +23,7 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 - [Agent Tower - Conversations](docs/conversations.md): lists this workspace's Claude Code, Codex, Antigravity and OpenCode conversations and starts new ones from the **New** bar; its badge counts conversations waiting for you.
 - [Work plan](docs/work-plan.md#open-the-work-plan-view): the **Agent Tower** icon shows the plan of the conversation you last brought forward; its badge counts tasks still to do.
 - [Agent Tower Chat](docs/chat.md#open-a-conversation-in-the-sidebar): VS Code before 1.106 and Cursor put the chat sidebar here instead of in the secondary side bar.
+- [Scheduled tasks](docs/scheduled-tasks.md#use-the-scheduled-tasks-view): below the conversation list while `agentTower.chat.scheduledTasks` is on, the prompts set to go to your conversations at set times; its badge counts run results you have not seen.
 
 ### Secondary side bar
 
@@ -91,6 +92,7 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 - [Notifications and the status bar](docs/notifications.md): when Agent Tower tells you a conversation needs you
 - [Messages between conversations](docs/messages.md): how a message arrives, who can be messaged, and the limit on messages between two conversations
 - [Supervisor panel](docs/supervisor.md): letting one conversation look after others
+- [Scheduled tasks](docs/scheduled-tasks.md): prompts sent to a conversation at set times, also while VS Code is closed
 - [Skill search](docs/skill-search.md): finding skills that the agent's own list leaves out
 - [VS Code's request limit](docs/request-limit.md): why a webview tab can stay blank, and the fix
 - [Settings and commands](docs/settings.md): every setting and command, with the chapter that explains it

@@ -1,0 +1,528 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The form that makes or changes a scheduled task, a tab in the editor area: New Scheduled Task, or Edit "<name>" for a
+ * task of the view. It is a tab rather than a run of input boxes because a prompt runs to several lines and the user
+ * should see, while choosing the times, when the task will run next; and it keeps what was typed while the user looks
+ * at another tab.
+ *
+ * Its fields: the name; the conversation it sends the prompt to, one of this machine's conversations of an agent the
+ * background host runs, as the session list and the other windows' lists have them, by folder, this window's first;
+ * the prompt; when, as every hour, every day, weekdays, every week, once at a time or a cron line; the time zone, the
+ * reader's by default; whether a missed time is caught up; and whether it runs while VS Code is closed. Under them the
+ * next three times it runs, in the task's zone and, when that is another, in the reader's, worked out each time a
+ * field changes (from-core.js nextRuns).
+ *
+ * Run while VS Code is closed follows what the chosen conversation's agent can do (src/engines/registry.js
+ * resumesWithoutWindow): for an agent whose conversations the host cannot continue with no window, the box is off and
+ * greyed, with why under it (words.js closedText), and the task made runs only while VS Code is open whatever the box
+ * said. Each conversation of the list carries that reason (data-closed-why), for the page to change the box as the
+ * choice changes.
+ *
+ * While agentTower.chat.scheduledNewConversations is on (deps.newOn()), the list of conversations ends with Start a new
+ * conversation each time, which shows the fields of the new conversation in place of the conversation's: the folder
+ * it works in (this window's folders first, then the folders this machine's windows recorded as trusted, deps.folders()),
+ * the agent (one the background host runs whose settings are declared, registry inHost and settingsDeclared, each
+ * carrying why it cannot run while VS Code is closed, registry startsWithoutWindow), and its model, effort and mode,
+ * each blank for the agent's own default. What the agent offers for those three the page asks the extension for when
+ * the agent changes, which asks the host (deps.newChoices, schedules.newChoices) and fills the inputs' suggestions with
+ * the answer; any value may be typed, and a run whose new conversation does not offer it fails. When the host answers
+ * that the new conversations would run every tool without asking (unasked-unconfirmed), the form asks the user to
+ * confirm it (deps.confirmUnasked(task)), and sends the task again with the confirmation (permission.unasked).
+ *
+ * The page posts the fields as they are (draftOf in its script) and the extension turns them into a task (taskOf),
+ * checks them (draftError) and sends schedules.create, or schedules.update with the revision the form was opened at
+ * and only the fields that changed. When the scheduler answers that the task changed meanwhile, the form says so and
+ * offers to open it again with what it is now.
+ *
+ *   presetOf(schedule), scheduleOf(draft), draftError(draft, opts), taskOf(draft, choice), patchOf(task, next),
+ *   choicesOf(rows, opts), newAgents(), formHtml(m), formShell(content, nonce, cspSource)
+ *   createForms({ vscode, client, choices(), readerZone(), now(), say, onSaved(), newOn(), folders(), newChoices(engine),
+ *     confirmUnasked(task) }) -> { open(item, opts), isOpen(id), dispose }
+ */
+const crypto = require('crypto');
+const path = require('path');
+const words = require('./words');
+const registry = require('../engines/registry');
+const { nextRuns, scheduleError, zoneOk, wallOf, atLocal, instantOf } = require('./from-core');
+
+const FORM = 'agentTower.scheduledTaskForm';
+const PROMPT_MAX = 20000;
+const NAME_MAX = 100;
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const PRESETS = Object.freeze([
+  ['hourly', 'Every hour'], ['daily', 'Every day'], ['weekdays', 'Weekdays'], ['weekly', 'Every week'], ['once', 'Once'], ['cron', 'Custom (cron)'],
+]);
+/* Fields of a task whose change the scheduler counts as a new revision, and the others the form can change. */
+const FIELDS = ['name', 'target', 'prompt', 'schedule', 'tz', 'catchUp', 'whenClosed'];
+/* The value of the target list's choice that starts a new conversation each time. */
+const NEW = 'new';
+/* The agents a task can start a new conversation of: [{ engine, label }], in listing order. */
+const newAgents = () => registry.ENGINES.filter((d) => d.inHost && d.settingsDeclared).map((d) => ({ engine: d.id, label: d.label }));
+
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const pad = (n) => String(n).padStart(2, '0');
+const int = (v, lo, hi) => { const n = Number(v); return Number.isInteger(n) && n >= lo && n <= hi ? n : null; };
+
+/* The form's fields for a schedule: the preset it matches, and its minute, time, weekday, moment or cron line. */
+function presetOf(schedule) {
+  const s = schedule && typeof schedule === 'object' ? schedule : {};
+  if (s.type === 'at') return { preset: 'once', at: String(s.at || '') };
+  if (s.type === 'every') return { preset: 'every', minutes: Number(s.minutes) || 30 };
+  const c = String(s.cron || '').trim().replace(/\s+/g, ' ');
+  let m;
+  if ((m = /^(\d{1,2}) \* \* \* \*$/.exec(c)) && int(m[1], 0, 59) !== null) return { preset: 'hourly', minute: Number(m[1]) };
+  if ((m = /^(\d{1,2}) (\d{1,2}) \* \* (\*|1-5|[0-6])$/.exec(c)) && int(m[1], 0, 59) !== null && int(m[2], 0, 23) !== null) {
+    const time = `${pad(m[2])}:${pad(m[1])}`;
+    if (m[3] === '*') return { preset: 'daily', time };
+    if (m[3] === '1-5') return { preset: 'weekdays', time };
+    return { preset: 'weekly', time, weekday: Number(m[3]) };
+  }
+  return { preset: 'cron', cron: c };
+}
+
+/* The schedule the fields give, or { error }. */
+function scheduleOf(d) {
+  const time = /^(\d{2}):(\d{2})$/.exec(String(d.time || ''));
+  const hm = time && int(time[1], 0, 23) !== null && int(time[2], 0, 59) !== null ? { h: Number(time[1]), m: Number(time[2]) } : null;
+  switch (d.preset) {
+    case 'hourly': { const mi = int(d.minute, 0, 59); return mi === null ? { error: 'the minute is a number from 0 to 59' } : { type: 'cron', cron: `${mi} * * * *` }; }
+    case 'daily': return hm ? { type: 'cron', cron: `${hm.m} ${hm.h} * * *` } : { error: 'choose a time' };
+    case 'weekdays': return hm ? { type: 'cron', cron: `${hm.m} ${hm.h} * * 1-5` } : { error: 'choose a time' };
+    case 'weekly': {
+      const day = int(d.weekday, 0, 6);
+      return hm && day !== null ? { type: 'cron', cron: `${hm.m} ${hm.h} * * ${day}` } : { error: 'choose a day and a time' };
+    }
+    case 'once': return Number.isFinite(atLocal(d.at)) ? { type: 'at', at: String(d.at) } : { error: 'choose a date and a time' };
+    case 'every': { const n = int(d.minutes, 1, 525600); return n === null ? { error: 'the interval is a whole number of minutes, 1 or more' } : { type: 'every', minutes: n }; }
+    case 'cron': return { type: 'cron', cron: String(d.cron || '').trim().replace(/\s+/g, ' ') };
+    default: return { error: 'choose when it runs' };
+  }
+}
+
+/* What is wrong with the fields, '' when nothing is. opts: { choice (the conversation chosen, or null), now, folders
+   (the folders a new conversation may work in) }. */
+function draftError(d, { choice, now = Date.now(), folders = [] } = {}) {
+  if (!String(d.name || '').trim()) return 'Give the task a name.';
+  if (String(d.name).trim().length > NAME_MAX) return `The name is longer than ${NAME_MAX} characters.`;
+  if (d.target === NEW) {
+    if (!d.folder || !path.isAbsolute(d.folder) || !folders.includes(d.folder)) return 'Choose the folder the new conversation works in.';
+    if (!newAgents().some((a) => a.engine === d.engine)) return 'Choose the agent of the new conversation.';
+  } else if (!choice) return 'Choose the conversation it sends the prompt to.';
+  if (!String(d.prompt || '').trim()) return 'Write the prompt it sends.';
+  if (String(d.prompt).length > PROMPT_MAX) return 'The prompt is longer than 20,000 characters.';
+  const tz = String(d.tz || '').trim();
+  if (!zoneOk(tz)) return `"${tz}" is not a time zone this machine knows.`;
+  const s = scheduleOf(d);
+  if (s.error) return `When: ${s.error}.`;
+  const why = scheduleError(s, tz);
+  if (why) return `When: ${why}.`;
+  if (s.type === 'at' && !(instantOf(atLocal(s.at), tz) > now)) return 'That time has passed.';
+  return '';
+}
+
+/* The task the fields make, for schedules.create; `choice` the conversation chosen, none for a new conversation. */
+function taskOf(d, choice) {
+  if (d.target === NEW) {
+    return {
+      name: String(d.name || '').trim(),
+      target: { kind: 'new', engine: String(d.engine || ''), cwd: String(d.folder || ''),
+        settings: { model: String(d.model || '').trim(), effort: String(d.effort || '').trim(), permissionMode: String(d.mode || '').trim() } },
+      prompt: String(d.prompt || ''),
+      schedule: scheduleOf(d),
+      tz: String(d.tz || '').trim(),
+      catchUp: d.catchUp === true,
+      whenClosed: d.whenClosed === true && !words.closedText(d.engine, 'new'),
+      createdBy: { kind: 'user' },
+    };
+  }
+  return {
+    name: String(d.name || '').trim(),
+    target: { kind: 'conversation', key: `${choice.engine}:${choice.sessionId}`, engine: choice.engine, sessionId: choice.sessionId, cwd: choice.cwd, title: choice.title },
+    prompt: String(d.prompt || ''),
+    schedule: scheduleOf(d),
+    tz: String(d.tz || '').trim(),
+    catchUp: d.catchUp === true,
+    whenClosed: d.whenClosed === true && !words.closedText(choice.engine),
+    createdBy: { kind: 'user' },
+  };
+}
+
+/* The fields of `next` that differ from `task`'s, for schedules.update; a conversation is the same one by its engine,
+   session id and folder, whatever its title is now; a new conversation's target is the same by its agent, folder and
+   settings. */
+function patchOf(task, next) {
+  const out = {};
+  const was = task.target || {};
+  const acting = (t) => JSON.stringify({ kind: t.kind, engine: t.engine, cwd: t.cwd, settings: t.settings || null });
+  const same = (k) => (k === 'target' ? (was.kind === 'new' || next.target.kind === 'new' ? acting(was) === acting(next.target)
+    : was.engine === next.target.engine && was.sessionId === next.target.sessionId && was.cwd === next.target.cwd)
+    : JSON.stringify(task[k] === undefined ? null : task[k]) === JSON.stringify(next[k]));
+  for (const k of FIELDS) if (!same(k)) out[k] = next[k];
+  return out;
+}
+
+/*
+ * The conversations a task can send to, from `rows` ({ sourceId, sessionId, title, cwd, label, lastActiveAt, kind,
+ * archived, temporary }, the session list's rows and the other windows' conversations): those of an agent the host runs
+ * (opts.engineOf(sourceId) not ''), not a sub-agent's or a background one's, not archived nor temporary, one per
+ * conversation. Those in this window's folders (opts.folders) first, then by when each was last active.
+ * [{ key, sourceId, sessionId, engine, title, cwd, agent, here }].
+ */
+function choicesOf(rows, { folders = [], engineOf = () => '' } = {}) {
+  const seen = new Set(), out = [];
+  const here = (cwd) => !!cwd && folders.some((f) => { const c = path.resolve(cwd), p = path.resolve(f); return c === p || c.startsWith(p + path.sep); });
+  for (const r of Array.isArray(rows) ? rows : []) {
+    if (!r || !r.sourceId || !r.sessionId) continue;
+    const engine = engineOf(r.sourceId);
+    if (!engine || (r.kind && r.kind !== 'user') || r.archived || r.temporary) continue;
+    const key = `${r.sourceId}\n${r.sessionId}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ key, sourceId: r.sourceId, sessionId: r.sessionId, engine, title: String(r.title || '').trim() || `Conversation ${String(r.sessionId).slice(0, 8)}`,
+      cwd: String(r.cwd || ''), agent: String(r.label || ''), here: here(r.cwd), at: Number(r.lastActiveAt) || 0 });
+  }
+  out.sort((a, b) => (b.here - a.here) || (b.at - a.at) || a.title.localeCompare(b.title));
+  return out.slice(0, 500).map(({ at, ...c }) => c);
+}
+
+/* The next times of the fields' schedule, in its zone and, when they read otherwise there, the reader's:
+   { lines, local, localZone, error }. */
+function previewOf(d, { now = Date.now(), readerZone = '' } = {}) {
+  const tz = String(d.tz || '').trim();
+  const s = scheduleOf(d);
+  const why = s.error || scheduleError(s, tz);
+  if (why) return { lines: [], error: why };
+  const times = nextRuns({ schedule: s, tz, createdAt: now }, { from: now, count: 3 });
+  if (!times.length) return { lines: [], error: s.type === 'at' ? 'that time has passed' : 'it never falls due' };
+  const lines = times.map((t) => words.timeText(t, tz, now));
+  const other = readerZone && zoneOk(readerZone) && readerZone !== tz && times.some((t) => JSON.stringify(wallOf(t, tz)) !== JSON.stringify(wallOf(t, readerZone)));
+  return { lines, local: other ? times.map((t) => words.timeText(t, readerZone, now)) : [], localZone: other ? readerZone : '', error: '' };
+}
+
+/* The fields as the form starts with them, for task `task` (null for a new one); `folder` the one a new conversation
+   is offered first. */
+function startOf(task, { readerZone = '', front = '', now = Date.now(), folder = '' } = {}) {
+  const t = task || {};
+  const p = presetOf(t.schedule || { type: 'cron', cron: '0 9 * * 1-5' });
+  const tz = zoneOk(t.tz) ? t.tz : zoneOk(readerZone) ? readerZone : 'UTC';
+  const soon = wallOf(now + 3600000, tz);
+  const nt = t.target && t.target.kind === 'new' ? t.target : null;
+  const st = (nt && nt.settings) || {};
+  return {
+    name: String(t.name || ''), target: nt ? NEW : t.target ? `${t.target.sourceId || ''}\n${t.target.sessionId || ''}` : front, prompt: String(t.prompt || ''),
+    folder: nt ? String(nt.cwd || '') : folder, engine: nt ? String(nt.engine || '') : ((newAgents()[0] || {}).engine || ''),
+    model: String(st.model || ''), effort: String(st.effort || ''), mode: String(st.permissionMode || ''),
+    preset: p.preset, minute: p.minute === undefined ? 0 : p.minute, time: p.time || '09:00', weekday: p.weekday === undefined ? 1 : p.weekday,
+    at: p.at || `${soon.year}-${pad(soon.month)}-${pad(soon.day)}T${pad(soon.hour)}:00`, cron: p.cron || '0 9 * * 1-5', minutes: p.minutes || 30,
+    tz, catchUp: t.catchUp !== false, whenClosed: t.whenClosed !== false,
+  };
+}
+
+/* The form's HTML for m: { title, editing, start (startOf()), choices, missing (the chosen one when it is not among
+   them), zones, preview (previewOf()), error, newOn (whether a task may start a new conversation), folders ([{ path,
+   here }], the folders a new conversation may work in) }. */
+function formHtml(m) {
+  const s = m.start;
+  const opt = (v, label, on, more = '') => `<option value="${esc(v)}"${on ? ' selected' : ''}${more}>${esc(label)}</option>`;
+  /* Why a task of a conversation, or a new conversation of an agent, cannot run while VS Code is closed, carried on its
+     option. */
+  const closedOf = (c, kind) => { const why = words.closedText(c.engine, kind); return why ? ` data-closed-why="${esc(why)}"` : ''; };
+  const isNew = s.target === NEW;
+  const offerNew = m.newOn === true || isNew;
+  const groups = new Map();
+  for (const c of m.choices) {
+    const g = c.cwd ? path.resolve(c.cwd) : '';
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(c);
+  }
+  const target = `<select name="target" id="target"><option value=""${s.target ? '' : ' selected'} disabled>Choose a conversation</option>`
+    + (m.missing ? `<optgroup label="Not listed now">${opt(m.missing.key, `${m.missing.title}`, true, closedOf(m.missing))}</optgroup>` : '')
+    + [...groups].map(([g, list]) => `<optgroup label="${esc(g ? path.basename(g) : 'No folder')}${list[0].here ? ' (this window)' : ''}">`
+      + list.map((c) => opt(c.key, `${c.title}${c.agent ? ` — ${c.agent}` : ''}`, c.key === s.target, closedOf(c))).join('') + '</optgroup>').join('')
+    + (offerNew ? `<optgroup label="Each time">${opt(NEW, 'Start a new conversation', isNew)}</optgroup>` : '') + '</select>';
+  const chosen = (m.missing && m.missing.key === s.target ? m.missing : null) || m.choices.find((c) => c.key === s.target) || null;
+  const closedWhy = isNew ? words.closedText(s.engine, 'new') : chosen ? words.closedText(chosen.engine) : '';
+  const folders = (Array.isArray(m.folders) ? m.folders : []).concat(isNew && s.folder && !(m.folders || []).some((f) => f.path === s.folder) ? [{ path: s.folder, here: false, missing: true }] : []);
+  const folderSelect = `<select name="folder" id="folder">${folders.length ? '' : '<option value="" disabled selected>No trusted folder</option>'}`
+    + folders.map((f) => opt(f.path, `${path.basename(f.path) || f.path}${f.here ? ' (this window)' : f.missing ? ' (not trusted now)' : ''} — ${f.path}`, f.path === s.folder)).join('') + '</select>';
+  const agents = newAgents();
+  const agentSelect = `<select name="engine" id="engine">${agents.map((a) => opt(a.engine, a.label, a.engine === s.engine, closedOf(a, 'new'))).join('')}</select>`;
+  const typed = (name, label, value, hint) => `<div class="field p-new"><label for="${name}">${label}</label><input id="${name}" name="${name}" type="text" list="${name}s" value="${esc(value)}" `
+    + `placeholder="The agent's default" spellcheck="false" maxlength="200"><datalist id="${name}s"></datalist>${hint ? `<p class="hint">${esc(hint)}</p>` : ''}</div>`;
+  const newFields = offerNew ? `<div class="field p-new"><label for="folder">Folder</label>${folderSelect}<p class="hint">The new conversation works in this folder: this window's folders, then the folders VS Code trusts in this machine's other windows.</p></div>`
+    + `<div class="field p-new"><label for="engine">Agent</label>${agentSelect}</div>`
+    + typed('model', 'Model', s.model, '')
+    + typed('effort', 'Effort', s.effort, '')
+    + typed('mode', 'Mode', s.mode, 'One of the modes the agent offers, as its suggestions name them. A mode in which it runs every tool without asking is confirmed when you save the task.') : '';
+  const presets = PRESETS.concat(s.preset === 'every' ? [['every', 'Every N minutes']] : []);
+  const when = `<select name="preset" id="preset">${presets.map(([v, l]) => opt(v, l, v === s.preset)).join('')}</select>`;
+  const field = (cls, html) => `<span class="sub ${cls}">${html}</span>`;
+  const subs = field('p-hourly', `at minute <input name="minute" type="number" min="0" max="59" value="${esc(s.minute)}" class="small">`)
+    + field('p-daily p-weekdays p-weekly', `${'<select name="weekday" class="p-weekly-only">' + DAYS.map((d, i) => opt(i, d, i === s.weekday)).join('') + '</select>'}`
+      + ` at <input name="time" type="time" value="${esc(s.time)}">`)
+    + field('p-once', `<input name="at" type="datetime-local" value="${esc(s.at)}">`)
+    + field('p-cron', `<input name="cron" type="text" value="${esc(s.cron)}" spellcheck="false" placeholder="minute hour day month weekday" class="mono">`)
+    + field('p-every', `every <input name="minutes" type="number" min="1" value="${esc(s.minutes)}" class="small"> minutes`);
+  const box = (name, on, label, hint, off = false) => `<label class="check"><input type="checkbox" name="${name}"${on ? ' checked' : ''}${off ? ' disabled' : ''}><span>${esc(label)}</span></label><p class="hint">${esc(hint)}</p>`;
+  return `<form id="form" data-preset="${esc(s.preset)}" data-target="${isNew ? 'new' : 'conversation'}" autocomplete="off">
+<h1>${esc(m.title)}</h1>
+<div class="field"><label for="name">Name</label><input id="name" name="name" type="text" maxlength="${NAME_MAX}" value="${esc(s.name)}" placeholder="Morning triage"></div>
+<div class="field"><label for="target">Conversation</label>${target}<p class="hint p-conversation">The prompt is sent to this conversation as a message, marked as coming from the timer.</p>
+${offerNew ? '<p class="hint p-new">Each run starts a conversation and sends it the prompt, marked as coming from the timer; the latest 20 are kept and older ones archived.</p>' : ''}</div>
+${newFields}
+<div class="field"><label for="prompt">Prompt</label><textarea id="prompt" name="prompt" rows="6" maxlength="${PROMPT_MAX}" placeholder="What to ask each time">${esc(s.prompt)}</textarea></div>
+<div class="field"><label for="preset">When</label><div class="when">${when}${subs}</div></div>
+<div class="field"><label for="tz">Time zone</label><input id="tz" name="tz" type="text" list="zones" value="${esc(s.tz)}" spellcheck="false">
+<datalist id="zones">${m.zones.map((z) => `<option value="${esc(z)}">`).join('')}</datalist></div>
+<div class="field">${box('catchUp', s.catchUp, 'Catch up on a missed time', 'When this machine was off or the background host was not running at a time, the task runs once when it is back, for a time missed in the last 7 days.')}
+${box('whenClosed', s.whenClosed && !closedWhy, 'Run while VS Code is closed', 'The background host runs the task also while no VS Code window is open.', !!closedWhy)}
+<p class="hint why" id="closed-why"${closedWhy ? '' : ' hidden'}>${esc(closedWhy)}</p></div>
+<div class="field preview" id="preview">${previewHtml(m.preview)}</div>
+<p class="error" id="error" role="alert">${esc(m.error || '')}</p>
+<div class="buttons"><button type="submit" class="primary" id="save">${m.editing ? 'Save' : 'Create'}</button><button type="button" id="cancel">Cancel</button>
+<button type="button" id="reopen" hidden>Open It Again</button></div>
+</form>`;
+}
+
+function previewHtml(p) {
+  if (!p) return '';
+  if (p.error) return `<span class="label">Next runs</span><span class="none">${esc(p.error.charAt(0).toUpperCase() + p.error.slice(1))}</span>`;
+  return `<span class="label">Next runs</span><ol>${p.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ol>`
+    + (p.local && p.local.length ? `<span class="label">In your time zone (${esc(p.localZone)})</span><ol>${p.local.map((l) => `<li>${esc(l)}</li>`).join('')}</ol>` : '');
+}
+
+const CHECK = 'M13.6572 3.13573C13.8583 2.9465 14.175 2.95614 14.3643 3.15722C14.5535 3.35831 14.5438 3.675 14.3428 3.86425L5.84277 11.8642C5.64597 12.0494 5.33756 12.0446 5.14648 11.8535L1.64648 8.35351C1.45121 8.15824 1.45121 7.84174 1.64648 7.64647C1.84174 7.45121 2.15825 7.45121 2.35351 7.64647L5.50976 10.8027L13.6572 3.13573Z';
+/* Drawn as VS Code's Settings editor draws its fields: a label over each, the input colours of the theme, a 1px focus
+   border; the checkboxes as the Supervisor panel draws them; a sub-field shows only for the choice of When it belongs to. */
+const STYLE = `body{font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);color:var(--vscode-foreground);padding:12px 24px 24px;max-width:720px}
+h1{font-size:1.4em;font-weight:600;margin:4px 0 16px}
+.field{margin:0 0 14px}.field>label{display:block;font-weight:600;margin-bottom:4px}
+.hint{margin:4px 0 0;opacity:.75;font-size:.92em}
+input[type=text],input[type=number],input[type=time],input[type=datetime-local],textarea,select{font:inherit;box-sizing:border-box;color:var(--vscode-input-foreground);
+background:var(--vscode-input-background);border:1px solid var(--vscode-input-border,transparent);padding:4px 6px;border-radius:2px}
+select{color:var(--vscode-dropdown-foreground);background:var(--vscode-dropdown-background);border-color:var(--vscode-dropdown-border,transparent)}
+#name,#target,#tz,textarea{width:100%}textarea{resize:vertical;min-height:6em;font-family:var(--vscode-editor-font-family,var(--vscode-font-family))}
+input:focus,textarea:focus,select:focus{outline:1px solid var(--vscode-focusBorder);outline-offset:-1px}
+input::placeholder,textarea::placeholder{color:var(--vscode-input-placeholderForeground)}
+.small{width:5em}.mono{font-family:var(--vscode-editor-font-family);width:18em}
+input[type=time],input[type=datetime-local]{color-scheme:light dark}
+.when{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.sub{display:none;align-items:center;gap:6px}
+form[data-preset=hourly] .p-hourly,form[data-preset=daily] .p-daily,form[data-preset=weekdays] .p-weekdays,form[data-preset=weekly] .p-weekly,
+form[data-preset=once] .p-once,form[data-preset=cron] .p-cron,form[data-preset=every] .p-every{display:inline-flex}
+form:not([data-preset=weekly]) .p-weekly-only{display:none}
+form:not([data-target=new]) .p-new,form[data-target=new] .p-conversation{display:none}
+#folder,#engine,#model,#effort,#mode{width:100%}
+.check{display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:6px}.check+.hint,.hint.why{margin-left:26px}
+input[type=checkbox]{appearance:none;box-sizing:border-box;position:relative;flex:0 0 auto;width:18px;height:18px;margin:0;border:1px solid var(--vscode-checkbox-border);border-radius:3px;
+background:var(--vscode-checkbox-background);color:var(--vscode-checkbox-foreground);cursor:pointer}
+input[type=checkbox]:checked::before{content:'';position:absolute;left:0;top:0;width:16px;height:16px;background:currentColor;clip-path:path('${CHECK}')}
+input[type=checkbox]:focus{outline:none}input[type=checkbox]:focus-visible{outline:1px solid var(--vscode-focusBorder);outline-offset:-1px}
+input[type=checkbox]:disabled{opacity:.5;cursor:default}.check:has(input:disabled){cursor:default}
+.preview{padding:8px 10px;border-radius:2px;background:var(--vscode-textBlockQuote-background,var(--vscode-editorWidget-background));border-left:3px solid var(--vscode-textBlockQuote-border,var(--vscode-focusBorder))}
+.preview .label{display:block;font-weight:600;margin:0 0 2px}.preview ol{margin:0 0 6px;padding-left:1.4em}.preview .none{opacity:.8}
+.error{color:var(--vscode-errorForeground);min-height:1.2em;margin:0 0 10px}.error.notice{color:var(--vscode-editorWarning-foreground,var(--vscode-foreground))}
+.buttons{display:flex;gap:8px}
+button{font:inherit;color:var(--vscode-button-secondaryForeground);background:var(--vscode-button-secondaryBackground);border:none;padding:4px 14px;cursor:pointer;border-radius:2px}
+button:hover{background:var(--vscode-button-secondaryHoverBackground)}button:disabled{opacity:.5;cursor:default}
+button.primary{color:var(--vscode-button-foreground);background:var(--vscode-button-background)}button.primary:hover{background:var(--vscode-button-hoverBackground)}
+button:focus-visible{outline:1px solid var(--vscode-focusBorder);outline-offset:2px}`;
+
+/* The page's script: it sends the fields whenever one changes, and on Create or Save, and shows what comes back. */
+const SCRIPT = `
+const vscode = acquireVsCodeApi();
+const form = document.getElementById('form');
+const draftOf = () => {
+  const d = {};
+  for (const el of Array.from(form.elements)) {
+    if (!el.name) continue;
+    d[el.name] = el.type === 'checkbox' ? el.checked === true : String(el.value);
+  }
+  return d;
+};
+let busy = false;
+const setBusy = (on) => { busy = on; document.getElementById('save').disabled = on; };
+const closedBox = form.elements.whenClosed, closedWhy = document.getElementById('closed-why'), targetBox = form.elements.target, engineBox = form.elements.engine;
+const startsNew = () => !!targetBox && targetBox.value === 'new';
+const changed = () => {
+  form.dataset.preset = String(form.elements.preset.value);
+  if (targetBox) form.dataset.target = startsNew() ? 'new' : 'conversation';
+  vscode.postMessage({ type: 'preview', draft: draftOf() });
+};
+/* What the agent offers for a new conversation, asked for once its agent is chosen. */
+let asked = '';
+const askChoices = () => { if (startsNew() && engineBox && engineBox.value && engineBox.value !== asked) { asked = engineBox.value; vscode.postMessage({ type: 'choices', engine: engineBox.value }); } };
+if (closedBox && closedWhy && targetBox && typeof targetBox.addEventListener === 'function') {
+  let closedWas = closedBox.disabled ? true : closedBox.checked;
+  const reason = () => {
+    const box = startsNew() && engineBox ? engineBox : targetBox;
+    const o = box.options ? box.options[box.selectedIndex] : null;
+    return (o && o.dataset && o.dataset.closedWhy) || '';
+  };
+  const follow = () => {
+    const why = reason();
+    if (why) { if (!closedBox.disabled) closedWas = closedBox.checked; closedBox.checked = false; closedBox.disabled = true; }
+    else if (closedBox.disabled) { closedBox.disabled = false; closedBox.checked = closedWas; }
+    closedWhy.textContent = why;
+    closedWhy.hidden = !why;
+    askChoices();
+  };
+  targetBox.addEventListener('change', follow);
+  if (engineBox && typeof engineBox.addEventListener === 'function') engineBox.addEventListener('change', follow);
+}
+askChoices();
+form.addEventListener('input', changed);
+form.addEventListener('change', changed);
+form.addEventListener('submit', (e) => { e.preventDefault(); if (busy) return; setBusy(true); vscode.postMessage({ type: 'save', draft: draftOf() }); });
+document.getElementById('cancel').addEventListener('click', () => vscode.postMessage({ type: 'cancel' }));
+document.getElementById('reopen').addEventListener('click', () => vscode.postMessage({ type: 'reopen' }));
+window.addEventListener('message', (e) => {
+  const m = e.data || {};
+  if (m.type === 'preview') document.getElementById('preview').innerHTML = m.html;
+  else if (m.type === 'choices') {
+    for (const k of ['models', 'efforts', 'modes']) { const el = document.getElementById(k); if (el && typeof m[k] === 'string') el.innerHTML = m[k]; }
+  }
+  else if (m.type === 'error' || m.type === 'conflict') {
+    const el = document.getElementById('error');
+    el.textContent = m.text;
+    el.className = m.type === 'conflict' ? 'error notice' : 'error';
+    document.getElementById('reopen').hidden = m.type !== 'conflict';
+    setBusy(false);
+  }
+});
+vscode.postMessage({ type: 'ready', zone: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) { return ''; } })() });
+`;
+
+function formShell(content, nonce, cspSource) {
+  return `<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';">
+<style>${STYLE}</style></head><body>${content}<script nonce="${nonce}">${SCRIPT}</script></body></html>`;
+}
+
+let zoneList = null;
+const zones = () => {
+  if (!zoneList) { try { zoneList = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : []; } catch (_) { zoneList = []; } }
+  return zoneList;
+};
+
+/*
+ * deps: vscode, client (client.js), choices() (choicesOf's list now), readerZone() ('' when not known), front() (the
+ * choice key of the conversation in front, '' for none), now(), say(line), onSaved(id) (after a create or a save).
+ * open(item, opts) shows the form for item (an entry of schedules.list, null for a new task), the one already open
+ * for it when there is one; opts.reopen(id) gives the task's entry as it is now, for Open It Again. For a new task
+ * opts.target, a choice key, is the conversation chosen to start with in place of the one in front: a chat page's
+ * Schedule a task for this conversation.
+ */
+function createForms({ vscode, client, choices = () => [], readerZone = () => '', front = () => '', now = () => Date.now(), say = () => {}, onSaved = () => {}, reopen = async () => null,
+  newOn = () => false, folders = () => [], newChoices = async () => ({}), confirmUnasked = async () => false }) {
+  const open = new Map();
+  function show(item, opts = {}) {
+    const task = item && item.task ? item.task : null;
+    const key = task ? task.id : '';
+    if (open.has(key)) { try { open.get(key).panel.reveal(); } catch (_) { /* closed meanwhile */ } return open.get(key); }
+    let zone = readerZone();
+    let places = [];
+    try { places = (folders() || []).filter((f) => f && typeof f.path === 'string' && path.isAbsolute(f.path)); } catch (_) { places = []; }
+    const start = startOf(task, { readerZone: zone, front: opts && typeof opts.target === 'string' ? opts.target : front(), now: now(),
+      folder: (places[0] || {}).path || '' });
+    const offerNew = (() => { try { return newOn() === true; } catch (_) { return false; } })();
+    const list = choices();
+    /* A task names its conversation by engine and session id; the one of the list that is it, else one kept as it was. */
+    let missing = null;
+    if (task && task.target && task.target.kind !== 'new') {
+      const t = task.target;
+      const listed = list.find((c) => c.engine === t.engine && c.sessionId === t.sessionId);
+      if (listed) start.target = listed.key;
+      else {
+        missing = { key: `listed-not\n${String(t.sessionId || '')}`, sourceId: '', sessionId: String(t.sessionId || ''), engine: String(t.engine || ''), cwd: String(t.cwd || ''),
+          title: String(t.title || '').trim() || `Conversation ${String(t.sessionId || '').slice(0, 8)}`, agent: '' };
+        start.target = missing.key;
+      }
+    } else if (start.target !== NEW && !list.some((c) => c.key === start.target)) start.target = '';
+    const findChoice = (k) => list.find((c) => c.key === k) || (missing && missing.key === k ? missing : null);
+    const title = task ? `Edit "${String(task.name || 'Untitled task')}"` : 'New Scheduled Task';
+    const panel = vscode.window.createWebviewPanel(FORM, title, { viewColumn: vscode.ViewColumn ? vscode.ViewColumn.Active : 1, preserveFocus: false },
+      { enableScripts: true, retainContextWhenHidden: true });
+    const entry = { panel, task, revision: task ? Number(task.revision) || 0 : 0 };
+    open.set(key, entry);
+    const draw = () => {
+      const p = previewOf(start, { now: now(), readerZone: zone });
+      panel.webview.html = formShell(formHtml({ title: task ? `Edit Scheduled Task` : 'New Scheduled Task', editing: !!task, start, choices: list, missing, zones: zones(), preview: p, error: '',
+        newOn: offerNew, folders: places }),
+        crypto.randomBytes(16).toString('hex'), panel.webview.cspSource);
+    };
+    const post = (m) => { try { panel.webview.postMessage(m); } catch (_) { /* closed */ } };
+    const save = async (d) => {
+      const choice = d.target === NEW ? null : findChoice(String(d.target || ''));
+      const why = draftError(d, { choice, now: now(), folders: places.map((f) => f.path).concat(start.target === NEW && start.folder ? [start.folder] : []) });
+      if (why) { post({ type: 'error', text: why }); return; }
+      const next = taskOf(d, choice);
+      const patch = task ? patchOf(task, next) : null;
+      if (task && !Object.keys(patch).length) { panel.dispose(); return; }
+      const send = () => (task ? client.update(task.id, entry.revision, patch) : client.create(next));
+      let r = await send();
+      /* The host says the new conversations would run every tool without asking: the user confirms it, or nothing is saved. */
+      if (r && typeof r.refused === 'string' && r.refused.split(':')[0] === 'unasked-unconfirmed') {
+        if (!(await Promise.resolve(confirmUnasked(next)).catch(() => false))) { post({ type: 'error', text: 'Not saved: the new conversations would run every tool without asking, which you did not confirm.' }); return; }
+        const sure = { recorded: '', unasked: true };
+        if (task) patch.permission = sure; else next.permission = sure;
+        r = await send();
+      }
+      if (r && (typeof r.id === 'string' || Number.isInteger(r.revision))) { panel.dispose(); onSaved(task ? task.id : r.id); return; }
+      if (r && Number.isInteger(r.conflict)) {
+        post({ type: 'conflict', text: `This task was changed somewhere else after this form opened (it is at version ${r.conflict} now), so nothing was saved. `
+          + 'Open it again to see what it is now; what you typed here is not kept.' });
+        return;
+      }
+      post({ type: 'error', text: r && r.refused ? `Not saved: ${words.reasonText(r.refused)}.` : r && r.gone ? 'Not saved: the background host is not running. It starts when a conversation opens.'
+        : r && r.unsupported ? 'Not saved: the background host runs an earlier build of Agent Tower, which has no scheduled tasks.'
+          : `Not saved: ${(r && r.failed) || 'the background host gave no answer'}.` });
+    };
+    panel.webview.onDidReceiveMessage((msg) => {
+      if (!msg || typeof msg !== 'object') return;
+      Promise.resolve().then(async () => {
+        if (msg.type === 'ready') { if (!zone && zoneOk(msg.zone)) zone = msg.zone; return; }
+        if (msg.type === 'cancel') { panel.dispose(); return; }
+        const d = msg.draft && typeof msg.draft === 'object' ? draftFrom(msg.draft) : null;
+        if (msg.type === 'preview' && d) { post({ type: 'preview', html: previewHtml(previewOf(d, { now: now(), readerZone: zone })) }); return; }
+        if (msg.type === 'choices' && typeof msg.engine === 'string' && newAgents().some((a) => a.engine === msg.engine)) { post(Object.assign({ type: 'choices' }, choicesHtml(await newChoices(msg.engine)))); return; }
+        if (msg.type === 'save' && d) { await save(d); return; }
+        if (msg.type === 'reopen' && task) {
+          const fresh = await reopen(task.id);
+          panel.dispose();
+          if (fresh) show(fresh);
+        }
+      }).catch((e) => { say(`scheduled task form: ${(e && e.message) || e}`); post({ type: 'error', text: `Not saved: ${String((e && e.message) || e).slice(0, 200)}.` }); });
+    });
+    panel.onDidDispose(() => { if (open.get(key) === entry) open.delete(key); });
+    draw();
+    return entry;
+  }
+  return {
+    open: (item, opts) => show(item || null, opts && typeof opts === 'object' ? opts : {}),
+    isOpen: (id) => open.has(id || ''),
+    dispose() { for (const e of [...open.values()]) { try { e.panel.dispose(); } catch (_) { /* closed */ } } open.clear(); },
+  };
+}
+
+/* The page's fields as plain values of the kinds the form has. */
+function draftFrom(raw) {
+  const str = (k, max = 1000) => (typeof raw[k] === 'string' ? raw[k].slice(0, max) : '');
+  return { name: str('name', 200), target: str('target', 400), prompt: str('prompt', PROMPT_MAX + 1), preset: str('preset', 20), minute: str('minute', 4), time: str('time', 8),
+    weekday: str('weekday', 2), at: str('at', 20), cron: str('cron', 200), minutes: str('minutes', 8), tz: str('tz', 100), catchUp: raw.catchUp === true, whenClosed: raw.whenClosed === true,
+    folder: str('folder', 4096), engine: str('engine', 40), model: str('model', 200), effort: str('effort', 40), mode: str('mode', 60) };
+}
+
+/* The suggestions of the model, effort and mode inputs, from schedules.newChoices' answer: { models, efforts, modes },
+   each the options of its datalist; a mode that runs every tool unasked says so. */
+function choicesHtml(c) {
+  const list = (xs, label) => (Array.isArray(xs) ? xs : []).filter((x) => x && typeof (x.id || x.value) === 'string').slice(0, 300)
+    .map((x) => `<option value="${esc(x.id || x.value)}" label="${esc(label(x))}"></option>`).join('');
+  return { models: list(c && c.models, (x) => x.name || x.id), efforts: list(c && c.efforts, (x) => x.name || x.value),
+    modes: list(c && c.modes, (x) => `${x.name || x.value}${x.unasked ? ' (runs every tool without asking)' : ''}`) };
+}
+
+module.exports = { createForms, presetOf, scheduleOf, draftError, taskOf, patchOf, choicesOf, previewOf, startOf, formHtml, formShell, previewHtml, draftFrom, choicesHtml, newAgents, SCRIPT, FORM, PRESETS, NEW };

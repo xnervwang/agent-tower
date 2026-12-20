@@ -1,0 +1,520 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The scheduled tasks in this window, while agentTower.chat.scheduledTasks is on: the Scheduled tasks view (view.js),
+ * the form that makes and changes a task (form.js), the commands New Scheduled Task, Show Scheduled Tasks and Pause
+ * All Scheduled Tasks, and the notification about what ran while nobody looked (summary.js). Only the conversation
+ * host's scheduler keeps the tasks; this window reads and changes them through its requests (client.js) on a link to
+ * the host of its own, made while the setting is on (remote.js connectWindow, which never starts a host: a host runs
+ * while a conversation does).
+ *
+ * The setting's value, with agentTower.chat.runInBackground's and agentTower.chat.scheduledNewConversations's, goes to
+ * <base>/schedules/enabled.json (enabled.js), which the host reads, each time one changes and each time this window
+ * reaches a host. A trusted window writes it; in Restricted Mode the window only reads.
+ *
+ * A task that starts a new conversation each time (NEW_SETTING on): the form offers the folders of this window and the
+ * ones this machine's windows recorded as trusted (src/agent-host/trust.js trustedFolders), and asks the host what each
+ * agent offers (schedules.newChoices). Where its conversations would run every tool without asking, the form, and
+ * Resume of such a task the scheduler paused for a wider mode, first ask the user in a modal dialog that says what that
+ * means with nobody watching (UNASKED_TEXT). A run's Open Conversation opens the conversation it started. Deleting such
+ * a task says that its conversations are archived once none of them runs.
+ *
+ * A task that waits for the user's approval (one a model asked for, or changed) is approved or rejected from its buttons
+ * in the view, after a modal dialog that shows the whole of what the task does: the conversation it sends to, its
+ * times and zone, when it ends, who asked for it, and its prompt in full. The answer goes with the revision the dialog
+ * showed, so a task that changed meanwhile is not approved: the window says so and reads the list again.
+ *
+ * The list is read again when the host says a task changed (schedules.changed), when this window reaches a host, after
+ * each change made here, and every POLL_MS while the view is shown. The runs of a task whose arrow is open are marked
+ * seen once the view has shown them.
+ *
+ * The system's entry that starts the host while VS Code is closed (src/agent-host/autostart.js reconcile): the first
+ * time the list has a task that runs with VS Code closed and the user has not answered, the window asks once whether
+ * Agent Tower may write it (ASK_TEXTS: crontab lines on Linux, a LaunchAgent on macOS, a scheduled task on Windows, the
+ * last two saying that tasks then run only once the user has logged in); the answer is kept in the editor's global state (CONSENT_KEY) and in
+ * enabled.json, which the host keeps the entry by. A task is made either way; refused or unanswered, the view says
+ * tasks run only while VS Code is open and offers to allow it later. Each time this window reaches a host or writes
+ * enabled.json, and after an answer, it makes the entry be as the list and the answer want it, naming the extensions
+ * folder it runs from (extensionDirs) for the launcher's check that Agent Tower is still installed, and asks the host
+ * to do the same (schedules.entry); the view shows the result. The summary also tells what the launcher could not do
+ * while nobody looked (summary.js launcherNews, from run/<host>/launcher.log).
+ *
+ * This window's chat pages show the tasks that send their prompt to their conversation, in their agent map and, for a
+ * task a model made or changed, in a card over the message box (`page`, which src/host.js hands them as
+ * scheduledTasks; page.js shapes what they show). page.of(key) is what the page of the conversation with key `key`
+ * (`<engine>:<session id>`) shows; page.act(id, action, revision) does one of a task's buttons, those of the view
+ * (run, pause, resume, edit, remove) as the view does them and Approve or Reject (approve, reject) for the revision the
+ * card showed, resolving to whether it was done; page.schedule(key) opens the form for a new task with that
+ * conversation chosen; page.onDidChange(fn) fires each time the view is drawn again, which follows every reading of the
+ * list, and when the setting changes.
+ *
+ * deps: vscode, context (its globalState keeps what the summary told), say(line), trusted(), folders() (this window's
+ * folders), rows() (the session list's rows), others() (the core's allConversations()), isTemporary(sourceId,
+ * sessionId), front() -> { sourceId, sessionId }, readerZone() ('' when not known); test seams: link() (in place of a
+ * connectWindow link), stopped() (whether the user stopped the background conversations, stopped.js), base (for
+ * enabled.json and launcher.log), now(), pollMs, machine (this machine's id), autostart ({ reconcile, backend? } in place
+ * of autostart.js), platform.
+ */
+const path = require('path');
+const viewPart = require('./view');
+const formPart = require('./form');
+const summary = require('./summary');
+const enabledFile = require('./enabled');
+const { createClient } = require('./client');
+const { machineId } = require('./from-core');
+const pagePart = require('./page');
+const noticeTime = require('../notice-time');
+const { withoutMarks } = require('../title-marks');
+
+const SETTING = 'agentTower.chat.scheduledTasks';
+/* Whether a task may start a new conversation each time; used only while SETTING is on. */
+const NEW_SETTING = 'agentTower.chat.scheduledNewConversations';
+/* What the user confirms for a task whose new conversations run every tool without asking. */
+const UNASKED_TEXT = 'Its new conversations run every tool without asking: with nobody watching, the agent runs commands, edits files '
+  + 'and reaches the network as it sees fit, as soon as the task runs. Make the task only if that is what you want.';
+const POLL_MS = 30000;
+const SHOW = 'Show Scheduled Tasks';
+/* The user's answer about the entry that starts the host while VS Code is closed: true, false, or none yet. */
+const CONSENT_KEY = 'agentTower.scheduledTasks.autostart';
+/* When the summary last looked at launcher.log. */
+const LAUNCHER_SEEN_KEY = 'agentTower.scheduledTasks.launcherSeen';
+const ALLOW = 'Allow';
+const ONLY_OPEN = 'Only While VS Code Is Open';
+const ASK_TEXT = 'Scheduled tasks can run while VS Code is closed. For that, Agent Tower adds two lines to your crontab that start its '
+  + 'background host when the machine starts and every minute; they go once no task needs them or Agent Tower is uninstalled. '
+  + 'Without them, tasks run only while VS Code is open.';
+/* What the question says on each system (src/agent-host/autostart.js): on macOS and Windows the host starts only once
+   the user has logged in, which it says, as starting it before that takes a system service Agent Tower does not
+   install. */
+const ASK_TEXTS = Object.freeze({
+  linux: ASK_TEXT,
+  darwin: 'Scheduled tasks can run while VS Code is closed. For that, Agent Tower adds a LaunchAgent that starts its background host '
+    + 'when you log in and every minute; it goes once no task needs it or Agent Tower is uninstalled. On macOS tasks run only once '
+    + 'you have logged in, with or without VS Code open. Without it, tasks run only while VS Code is open.',
+  win32: 'Scheduled tasks can run while VS Code is closed. For that, Agent Tower adds a scheduled task to Windows that starts its '
+    + 'background host when you sign in and every 5 minutes; it goes once no task needs it or Agent Tower is uninstalled. On Windows '
+    + 'tasks run only once you have signed in, with or without VS Code open. Without it, tasks run only while VS Code is open.',
+});
+const askTextOf = (platform) => ASK_TEXTS[platform] || ASK_TEXT;
+
+/* Whether a task of this machine in `list` (schedules.list's answer) wants the entry, as the host's core judges it
+   (src/schedules/scheduler.js reckon): one of an agent whose conversations the host can continue with no window
+   (src/engines/registry.js resumesWithoutWindow). */
+const runsClosed = (target) => {
+  const d = require('../engines/registry').byId(String((target && target.engine) || ''));
+  return !!d && (target.kind === 'new' ? d.startsWithoutWindow : d.resumesWithoutWindow) === true;
+};
+const entryNeeded = (list) => !!list && list.on === true && Array.isArray(list.tasks) && list.tasks.some((x) => x && x.task && !x.readOnly && x.state
+  && x.task.target && (x.task.target.kind === 'conversation' || (x.task.target.kind === 'new' && list.newConversations === true))
+  && x.state.status === 'active' && x.task.whenClosed !== false && runsClosed(x.task.target)
+  && x.task.approval && x.task.approval.state === 'approved' && x.task.approval.revision === x.task.revision);
+
+function create(deps) {
+  const { vscode } = deps;
+  const say = (l) => { try { deps.say(l); } catch (_) { /* not logged */ } };
+  const now = () => (deps.now ? deps.now() : Date.now());
+  const memo = deps.context && deps.context.globalState;
+  const trusted = () => { try { return deps.trusted() !== false; } catch (_) { return false; } };
+  const conf = () => vscode.workspace.getConfiguration('agentTower.chat');
+  const on = () => { try { return conf().get('scheduledTasks', false) === true; } catch (_) { return false; } };
+  const background = () => { try { return conf().get('runInBackground', true) !== false; } catch (_) { return true; } };
+  const newOn = () => { try { return conf().get('scheduledNewConversations', false) === true; } catch (_) { return false; } };
+  const machine = deps.machine || machineId();
+  const engineOf = (sourceId) => { try { return require('../agent-host/module-api').engineOfSource(sourceId); } catch (_) { return ''; } };
+  const sourceOf = (engine) => { try { return require('../agent-host/module-api').sourceIdOf(engine); } catch (_) { return ''; } };
+  const stopped = () => { try { return deps.stopped ? deps.stopped() === true : require('../agent-host/stopped').marked(require('../agent-host/dirs').dirs()); } catch (_) { return false; } };
+
+  let link = null, client = null, subs = [], closed = false;
+  let list = null, host = { state: 'loading', reason: '' }, reading = null, again = false, told = false;
+  /* The entry as this window or the host last made it, whether it is to be made again after the next read of the list,
+     and whether this window asked the user already. */
+  let entry = null, entryDue = true, asked = false, entrying = null;
+  const platform = deps.platform || process.platform;
+  const autostart = deps.autostart !== undefined ? deps.autostart : { reconcile: (o) => require('../agent-host/autostart').reconcile(o) };
+  const dirsHere = () => require('../agent-host/dirs').dirs(deps.base || undefined);
+  const extensionDirs = () => { const p = deps.context && deps.context.extensionPath; return typeof p === 'string' && p ? [path.dirname(p)] : []; };
+  const consentOf = () => { try { const v = memo && memo.get(CONSENT_KEY); return typeof v === 'boolean' ? v : null; } catch (_) { return null; } };
+  const open = new Set();
+  /* The runs this window has marked seen, so that a task left open does not ask again for the same ones. */
+  const marked = new Set();
+  /* The chat pages that follow what page.of() gives. */
+  const pageHeard = new Set();
+  const tellPages = () => { for (const fn of [...pageHeard]) { try { fn(); } catch (e) { say(`scheduled tasks: a chat page: ${(e && e.message) || e}`); } } };
+
+  const allRows = () => {
+    let a = [], b = [];
+    try { a = (deps.rows && deps.rows()) || []; } catch (_) { a = []; }
+    try { b = (deps.others && deps.others()) || []; } catch (_) { b = []; }
+    const temp = (r) => { try { return !!deps.isTemporary && deps.isTemporary(r.sourceId, r.sessionId) === true; } catch (_) { return false; } };
+    return [...a, ...b].map((r) => (r && temp(r) ? { ...r, temporary: true } : r));
+  };
+  const folders = () => { try { return (deps.folders && deps.folders()) || []; } catch (_) { return []; } };
+  /* A task's conversation as the lists name it. */
+  const titleOf = (target) => {
+    const t = target || {};
+    const sourceId = sourceOf(t.engine);
+    const r = sourceId ? allRows().find((x) => x && x.sourceId === sourceId && x.sessionId === t.sessionId) : null;
+    return { title: r ? withoutMarks(String(r.title || '')).trim() : '', sourceId, sessionId: String(t.sessionId || '') };
+  };
+  const needed = () => entryNeeded(list);
+  const entryShown = () => {
+    const e = entry || (list && list.autostart) || null;
+    return e ? Object.assign({}, e, { needed: needed(), consent: consentOf() }) : (needed() ? { state: 'absent', reason: null, needed: true, consent: consentOf() } : null);
+  };
+  const model = () => viewPart.model(list, { now: now(), folders: folders(), machine, trusted: trusted(), background: background(), host, titleOf, open, entry: entryShown(), platform });
+  const view = viewPart.create({ vscode, model, say, onMessage: (msg) => act(msg) });
+  view.onDidShow(() => { refresh(); });
+
+  const readerZone = () => { try { return (deps.readerZone && deps.readerZone()) || ''; } catch (_) { return ''; } };
+  /* The folders a new conversation may work in: this window's, then the trusted ones of this machine's windows. */
+  const newFolders = () => {
+    const own = folders().filter((f) => typeof f === 'string' && path.isAbsolute(f));
+    let more = [];
+    try { more = deps.trustedFolders ? deps.trustedFolders() : require('../agent-host/trust').trustedFolders(deps.base ? { base: deps.base } : {}); } catch (_) { more = []; }
+    const real = (f) => { try { return require('fs').realpathSync(f); } catch (_) { return f; } };
+    const mine = own.map(real);
+    return mine.map((f) => ({ path: f, here: true })).concat(more.filter((f) => !mine.includes(f)).map((f) => ({ path: f, here: false })));
+  };
+  const confirmUnasked = async (task) => {
+    const yes = 'Create Anyway';
+    const pick = await vscode.window.showWarningMessage(`"${String((task && task.name) || 'This task')}" runs its conversations without asking`, { modal: true, detail: UNASKED_TEXT }, yes);
+    return pick === yes;
+  };
+  const forms = formPart.createForms({ vscode, client: { create: (t) => ask().create(t), update: (...a) => ask().update(...a) },
+    choices: () => formPart.choicesOf(allRows(), { folders: folders(), engineOf }), readerZone, now, say,
+    newOn: () => on() && newOn(), folders: newFolders, newChoices: (engine) => ask().newChoices(engine), confirmUnasked,
+    front: () => { try { const f = deps.front(); return f && f.sourceId && f.sessionId ? `${f.sourceId}\n${f.sessionId}` : ''; } catch (_) { return ''; } },
+    onSaved: () => refresh(),
+    reopen: async (id) => { await refresh(); return itemOf(id); } });
+
+  const paint = () => {
+    const m = model();
+    view.badge(m.unseen, `${m.unseen} scheduled task result${m.unseen === 1 ? '' : 's'} not seen yet`);
+    view.paint();
+    tellPages();
+    return m;
+  };
+  const itemOf = (id) => (list && Array.isArray(list.tasks) ? list.tasks.find((x) => x && x.task && x.task.id === id) || null : null);
+
+  /* ── The link ── */
+  /* With the setting off and never on, nothing is written: a host with no file takes it as off. A change of the setting
+     is always written, and so is a file that still says on. */
+  const writeEnabled = (always = false) => {
+    if (!trusted()) return;
+    if (!on() && !always && (enabledFile.read(...(deps.base ? [deps.base] : [])) || {}).enabled !== true) return;
+    const r = enabledFile.write(on(), { ...(deps.base ? { base: deps.base } : {}), now: now(), runInBackground: background(), autostart: consentOf(), newConversations: newOn() });
+    if (!r.written) say(`scheduled tasks: ${enabledFile.FILE} not written: ${r.reason}`);
+    else entryDue = true;
+  };
+  function ask() {
+    if (!client) {
+      link = deps.link ? deps.link() : require('../agent-host/remote').connectWindow({ log: say, shouldReconnect: () => !closed && on() });
+      client = createClient({ link: () => link, log: say });
+      subs.push(client.onConnect(() => { writeEnabled(); refresh(); }));
+      subs.push(client.onChanged(() => refresh()));
+    }
+    return client;
+  }
+  function stop() {
+    for (const s of subs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } }
+    if (link) { try { link.dispose(); } catch (_) { /* gone */ } }
+    link = null; client = null; list = null; host = { state: 'loading', reason: '' };
+  }
+
+  /* ── Reading the list ── */
+  function refresh() {
+    if (closed || !on()) return Promise.resolve();
+    if (reading) { again = true; return reading; }
+    reading = (async () => {
+      const r = await ask().list();
+      if (r && Array.isArray(r.tasks)) { list = r; host = { state: 'ok', reason: '' }; }
+      else if (r && r.gone) host = { state: stopped() ? 'stopped' : 'gone', reason: '' };
+      else if (r && r.unsupported) host = { state: 'unsupported', reason: '' };
+      else host = { state: 'failed', reason: (r && r.failed) || 'no answer' };
+      const m = paint();
+      if (host.state === 'ok') {
+        if (await markShown(m)) again = true;
+        if (!told) { told = true; await tell(); }
+        if (entryDue || (needed() && consentOf() === null && !asked)) reviewEntry();
+      }
+    })().catch((e) => say(`scheduled tasks: ${(e && e.message) || e}`)).finally(() => {
+      reading = null;
+      if (again) { again = false; refresh(); }
+    });
+    return reading;
+  }
+  /* The unseen runs of the open tasks, once the view shows them; whether it marked any. */
+  async function markShown(m) {
+    if (!view.visible()) return false;
+    let any = false;
+    for (const g of m.groups) {
+      for (const r of g.rows) {
+        if (!r.open) continue;
+        const ids = r.runs.filter((x) => x.unseen && x.runId && !marked.has(x.runId)).map((x) => x.runId);
+        if (!ids.length) continue;
+        for (const id of ids) marked.add(id);
+        await ask().markSeen(r.id, ids);
+        any = true;
+      }
+    }
+    return any;
+  }
+  /* ── The entry that starts the host while VS Code is closed ── */
+  async function answer(v) {
+    if (memo && typeof memo.update === 'function') await Promise.resolve(memo.update(CONSENT_KEY, v)).catch(() => {});
+    writeEnabled(true);
+  }
+  /* Asks once in this window whether the entry may be written; resolves the answer, null when the user did not give
+     one. */
+  async function askConsent() {
+    asked = true;
+    let pick;
+    try { pick = await noticeTime.info(vscode, askTextOf(platform), ALLOW, ONLY_OPEN); } catch (_) { pick = undefined; }
+    if (pick === ALLOW) { await answer(true); return true; }
+    if (pick === ONLY_OPEN) { await answer(false); return false; }
+    return null;
+  }
+  /* Makes the entry be as the list and the user's answer want it, here with this window's extensions folder, then in the
+     host. */
+  function reviewEntry() {
+    if (entrying) return entrying;
+    entryDue = false;
+    entrying = (async () => {
+      if (!trusted() || !list || closed || !autostart) return;
+      const need = needed();
+      let consent = consentOf();
+      const answered = need && consent === null && !asked;
+      if (answered) consent = await askConsent();
+      const wanted = need && consent === true;
+      let r;
+      try { r = await autostart.reconcile({ wanted, d: dirsHere(), extensionDirs: extensionDirs(), log: say, ...(autostart.backend ? { backend: autostart.backend } : {}) }); } catch (e) { r = { state: 'failed', reason: `crontab-failed: ${(e && e.message) || e}` }; }
+      entry = { state: r.state, reason: r.reason || null, wanted, needed: need, consent, at: now() };
+      if (r.state === 'failed') say(`scheduled tasks: the entry that starts the background host was not made: ${r.reason}`);
+      /* The host's own reading of the entry is made again once this one changed it or the user answered. */
+      if (r.changed || (answered && consent !== null)) await Promise.resolve(ask().entry ? ask().entry() : null).catch(() => null);
+      paint();
+    })().catch((e) => say(`scheduled tasks: the entry: ${(e && e.message) || e}`)).finally(() => { entrying = null; });
+    return entrying;
+  }
+
+  /* The summary of what ran while nobody looked, once in this window, for what no window has told yet, with what the
+     launcher could not do since the summary last looked. The list goes on being read while the notification waits for
+     the user. */
+  async function tell() {
+    let news = null;
+    try {
+      const seen = Number(memo && memo.get(LAUNCHER_SEEN_KEY, 0)) || 0;
+      news = summary.launcherNews(require('../agent-host/launcher').logOf(dirsHere()), seen);
+      if (news.latest > seen && memo && typeof memo.update === 'function') await Promise.resolve(memo.update(LAUNCHER_SEEN_KEY, news.latest)).catch(() => {});
+    } catch (_) { news = null; }
+    const s = summary.summaryOf(list, summary.toldOf(memo));
+    const problems = news && news.problems.length ? news : null;
+    if (!s && !problems) return;
+    if (s) await summary.remember(memo, s.keys);
+    const text = [s ? summary.textOf(s) : '', problems ? summary.launcherText(problems, platform) : ''].filter(Boolean).join(' ');
+    Promise.resolve(noticeTime.info(vscode, text, SHOW)).then((pick) => {
+      if (pick !== SHOW || closed) return undefined;
+      for (const id of s ? s.ids : []) open.add(id);
+      return showView();
+    }).catch((e) => say(`scheduled tasks: ${(e && e.message) || e}`));
+  }
+
+  const showView = () => Promise.resolve(vscode.commands.executeCommand(`${viewPart.VIEW}.focus`)).catch(() => {}).then(() => refresh());
+
+  /* ── What the page asks ── */
+  async function act(msg) {
+    if (!msg || typeof msg !== 'object' || closed) return;
+    if (msg.type === 'toggle' && typeof msg.id === 'string') {
+      if (open.has(msg.id)) open.delete(msg.id); else open.add(msg.id);
+      if (await markShown(paint())) await refresh();
+      return;
+    }
+    if (msg.type === 'openRun' && typeof msg.id === 'string' && typeof msg.runId === 'string') {
+      const item = itemOf(msg.id);
+      const run = item && Array.isArray(item.lastRuns) ? item.lastRuns.find((r) => r && r.runId === msg.runId) : null;
+      const k = run ? String(run.conversationKey || '') : '';
+      const i = k.indexOf(':');
+      const sourceId = i > 0 ? sourceOf(k.slice(0, i)) : '';
+      if (sourceId) await Promise.resolve(vscode.commands.executeCommand('agentTower.openConversation', { sourceId, sessionId: k.slice(i + 1), title: '' })).catch(() => {});
+      return;
+    }
+    if (msg.type === 'open' && typeof msg.id === 'string') {
+      const item = itemOf(msg.id);
+      const t = item ? titleOf(item.task.target) : null;
+      if (t && t.sourceId && t.sessionId) await Promise.resolve(vscode.commands.executeCommand('agentTower.openConversation', { sourceId: t.sourceId, sessionId: t.sessionId, title: t.title })).catch(() => {});
+      return;
+    }
+    if (msg.type !== 'act') return;
+    const a = msg.act, item = itemOf(msg.id);
+    if (a === 'new') { newTask(); return; }
+    if (a === 'pauseAll') { await pauseAll(); return; }
+    if (a === 'retry') { await ask().running(); await refresh(); return; }
+    if (a === 'openBackground') { await Promise.resolve(vscode.commands.executeCommand('workbench.action.openSettings', 'agentTower.chat.runInBackground')).catch(() => {}); return; }
+    if (a === 'restartHost') { await Promise.resolve(vscode.commands.executeCommand('agentTower.chat.restartBackgroundHost')).catch(() => {}); await refresh(); return; }
+    if (a === 'allowClosed' && trusted()) { await answer(true); await reviewEntry(); return; }
+    if (a === 'onlyOpen' && trusted()) { await answer(false); await reviewEntry(); return; }
+    if (a === 'entryRetry' && trusted()) { await reviewEntry(); return; }
+    if (!item || !trusted()) return;
+    const name = String(item.task.name || 'Untitled task');
+    let r = null;
+    if (a === 'edit') { forms.open(item); return; }
+    if (a === 'approve' || a === 'reject') { await decide(item, a === 'approve'); return; }
+    if (a === 'remove') {
+      const yes = 'Delete';
+      const starts = item.task.target && item.task.target.kind === 'new';
+      const pick = await vscode.window.showWarningMessage(`Delete the scheduled task "${name}"?`, { modal: true,
+        detail: starts ? 'It stops running. The conversations it started are archived, each once it is no longer running; archived conversations can be found in the session list.'
+          : 'It stops running. Its conversation stays as it is.' }, yes);
+      if (pick !== yes) return;
+      r = await ask().remove(item.task.id);
+    } else if (a === 'run') r = await ask().runNow(item.task.id);
+    else if (a === 'pause') r = await ask().pause(item.task.id);
+    else if (a === 'resume') {
+      /* A task whose new conversation ran with more unasked than its runs found before runs so again once resumed. */
+      const st = item.state || {};
+      if (item.task.target && item.task.target.kind === 'new' && st.pausedReason === 'permission-widened') {
+        const yes = 'Resume';
+        const pick = await vscode.window.showWarningMessage(`Resume "${name}"?`, { modal: true, detail: `Its last new conversation started with more allowed without asking than before. ${UNASKED_TEXT}` }, yes);
+        if (pick !== yes) return;
+        const u = await ask().update(item.task.id, item.task.revision, { permission: { recorded: '', unasked: true } });
+        if (u && u.refused) { noticeTime.warning(vscode, `"${name}" was not resumed: ${require('./words').reasonText(u.refused)}.`); await refresh(); return; }
+      }
+      r = await ask().resume(item.task.id);
+    }
+    else return;
+    const failed = !r ? 'no answer' : r.refused ? require('./words').reasonText(r.refused) : r.gone ? 'the background host is not running'
+      : r.unsupported ? 'the background host runs an earlier build of Agent Tower' : r.failed || '';
+    if (failed) noticeTime.warning(vscode, `"${name}" was not ${{ remove: 'deleted', run: 'run', pause: 'paused', resume: 'resumed' }[a]}: ${failed}.`);
+    await refresh();
+  }
+
+  /* What the approval dialog says a task does. */
+  function approvalText(item) {
+    const t = item.task || {}, s = t.schedule || {};
+    const when = s.type === 'every' ? `every ${s.minutes} minutes` : s.type === 'cron' ? `cron "${s.cron}"` : s.type === 'at' ? `once, at ${s.at}` : String(s.type || '');
+    const named = titleOf(t.target) || {};
+    const by = t.createdBy && t.createdBy.kind === 'model' ? 'the model of the conversation it sends to' : 'you';
+    const ends = t.expiresAt ? new Date(Number(t.expiresAt)).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'never';
+    return [`Sends to: ${String(named.title || (t.target && t.target.title) || (t.target && t.target.sessionId) || 'a conversation')}`, `When: ${when}, in ${t.tz || 'UTC'}`,
+      `Ends: ${ends}`, `Asked for by: ${by}`, `Revision: ${t.revision}`, '', 'Prompt:', String(t.prompt || '')].join('\n');
+  }
+  async function decide(item, approve) {
+    const name = String(item.task.name || 'Untitled task');
+    const yes = approve ? 'Approve' : 'Reject';
+    const pick = approve
+      ? await vscode.window.showInformationMessage(`Approve the scheduled task "${name}"?`, { modal: true, detail: approvalText(item) }, yes)
+      : await vscode.window.showWarningMessage(`Reject the scheduled task "${name}"?`, { modal: true, detail: 'It will not run. The conversation that asked for it is not told.' }, yes);
+    if (pick !== yes) return;
+    const r = await (approve ? ask().approve(item.task.id, item.task.revision) : ask().reject(item.task.id, item.task.revision));
+    const failed = !r ? 'no answer' : r.conflict !== undefined ? 'it changed after the list was read; look at it again'
+      : r.refused ? require('./words').reasonText(r.refused) : r.gone ? 'the background host is not running'
+        : r.unsupported ? 'the background host runs an earlier build of Agent Tower' : r.failed || '';
+    if (failed) noticeTime.warning(vscode, `"${name}" was not ${approve ? 'approved' : 'rejected'}: ${failed}.`);
+    await refresh();
+  }
+
+  /* ── Commands ── */
+  const offNotice = () => noticeTime.info(vscode, `Scheduled tasks are off. Turn on ${SETTING} to use them.`);
+  function newTask() {
+    if (!on()) return offNotice();
+    if (!trusted()) return noticeTime.info(vscode, 'Trust this workspace to make a scheduled task.');
+    forms.open(null);
+    return undefined;
+  }
+  async function pauseAll() {
+    if (!on()) return offNotice();
+    if (!trusted()) return noticeTime.info(vscode, 'Trust this workspace to pause the scheduled tasks.');
+    const r = await ask().pauseAll();
+    if (r && Number.isInteger(r.paused)) noticeTime.info(vscode, r.paused ? `Paused ${r.paused} scheduled task${r.paused === 1 ? '' : 's'}.` : 'No scheduled task was active.');
+    else noticeTime.warning(vscode, `The scheduled tasks were not paused: ${r && r.gone ? 'the background host is not running' : r && r.unsupported ? 'the background host runs an earlier build of Agent Tower' : (r && r.failed) || 'no answer'}.`);
+    await refresh();
+    return r;
+  }
+  const show = () => (on() ? showView() : offNotice());
+
+  /* ── The chat pages ── */
+  const pageOf = (key) => pagePart.pageOf(on() ? list : null, key, { on: on(), now: now(), machine, trusted: trusted(), background: background(), host, titleOf,
+    readerZone: readerZone() });
+  const ANSWERED = Object.freeze({ approve: 'approved', reject: 'rejected' });
+  async function pageAct(id, action, revision) {
+    if (closed || !on() || typeof id !== 'string' || !itemOf(id)) return false;
+    const name = String(itemOf(id).task.name || 'Untitled task');
+    if (Object.prototype.hasOwnProperty.call(ANSWERED, action)) {
+      if (!Number.isInteger(revision)) return false;
+      if (!trusted()) { noticeTime.info(vscode, 'Trust this workspace to approve or reject a scheduled task.'); return false; }
+      const r = await ask()[action](id, revision);
+      const done = !!r && !!r.state && typeof r.state === 'object';
+      if (!done) {
+        const why = !r ? 'no answer' : Number.isInteger(r.conflict) ? 'it changed after its card was drawn; look at its card again'
+          : r.refused ? require('./words').reasonText(r.refused) : r.gone ? 'the background host is not running'
+            : r.unsupported ? 'the background host runs an earlier build of Agent Tower' : r.failed || 'no answer';
+        noticeTime.warning(vscode, `"${name}" was not ${ANSWERED[action]}: ${why}.`);
+      }
+      await refresh();
+      return done;
+    }
+    if (!['run', 'pause', 'resume', 'edit', 'remove'].includes(action) || !trusted()) return false;
+    await act({ type: 'act', act: action, id });
+    return true;
+  }
+  /* The form for a new task, the conversation of `key` chosen when the form offers it. */
+  function scheduleFor(key) {
+    const k = typeof key === 'string' ? key : '';
+    const at = k.indexOf(':');
+    const engine = at > 0 ? k.slice(0, at) : '', sessionId = at > 0 ? k.slice(at + 1) : '';
+    if (!engine || !sessionId) return undefined;
+    if (!on()) return offNotice();
+    if (!trusted()) return noticeTime.info(vscode, 'Trust this workspace to make a scheduled task.');
+    const choice = formPart.choicesOf(allRows(), { folders: folders(), engineOf }).find((c) => c.engine === engine && c.sessionId === sessionId);
+    forms.open(null, { target: choice ? choice.key : '' });
+    return undefined;
+  }
+  const page = Object.freeze({
+    of: pageOf, act: pageAct, schedule: scheduleFor,
+    onDidChange(fn) {
+      if (typeof fn !== 'function') return { dispose() {} };
+      pageHeard.add(fn);
+      return { dispose: () => { pageHeard.delete(fn); } };
+    },
+  });
+
+  /* ── The setting ── */
+  const changes = vscode.workspace.onDidChangeConfiguration((e) => {
+    if (e.affectsConfiguration(NEW_SETTING) && !e.affectsConfiguration(SETTING)) { writeEnabled(); refresh(); return; }
+    if (e.affectsConfiguration(SETTING)) {
+      writeEnabled(true);
+      if (on()) { told = false; ask(); refresh(); tellPages(); } else { stop(); forms.dispose(); paint(); }
+    } else if (e.affectsConfiguration('agentTower.chat.runInBackground')) { writeEnabled(); paint(); }
+  });
+  /* While the view is hidden the list is read only until a host has answered once and the summary has been looked at:
+     a host that starts after the window (a conversation starts it) is reached then, and the summary still comes. */
+  let timer = setInterval(() => { if (view.visible() || host.state !== 'ok' || !told) refresh(); }, Number.isFinite(deps.pollMs) ? deps.pollMs : POLL_MS);
+  if (typeof timer.unref === 'function') timer.unref();
+  writeEnabled();
+  if (on()) { ask(); ask().running().then(() => refresh()); }
+
+  return {
+    newTask, show, pauseAll, refresh, act, model, view, forms, reviewEntry, entry: () => entry, page,
+    dispose() {
+      closed = true;
+      pageHeard.clear();
+      clearInterval(timer); timer = 0;
+      try { changes.dispose(); } catch (_) { /* gone */ }
+      stop();
+      forms.dispose();
+      view.dispose();
+    },
+  };
+}
+
+/* The reader's zone: the one the chat pages last wrote for the work plan's hooks (client-time-zone.json, SPEC), else the
+   one this window's pages reported (src/views.js ZONE_KEY). */
+function readerZoneOf({ file = path.join(require('../../chat/src/paths').plansDir(), 'client-time-zone.json'), memo = null, key = 'agentTower.timeZone' } = {}) {
+  try { const v = JSON.parse(require('fs').readFileSync(file, 'utf8')); if (v && typeof v.timeZone === 'string' && v.timeZone) return v.timeZone; } catch (_) { /* not written yet */ }
+  try { const z = memo && memo.get(key, ''); return typeof z === 'string' ? z : ''; } catch (_) { return ''; }
+}
+
+module.exports = { create, readerZoneOf, askTextOf, entryNeeded, SETTING, NEW_SETTING, UNASKED_TEXT, POLL_MS, CONSENT_KEY, LAUNCHER_SEEN_KEY, ALLOW, ONLY_OPEN, ASK_TEXT, ASK_TEXTS };

@@ -1,0 +1,156 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * What a chat page shows of the scheduled tasks that send their prompt to its conversation, which this window's part
+ * (window.js `page`) hands to the chat pages through src/host.js scheduledTasks: the tasks its agent map lists
+ * (chat/media/scheduled-tasks.js draws them), and those of them a model made or changed that wait for the user's
+ * approval, each shown in a card over the page's message box. A task that has ended (it ran once, expired, was missed,
+ * or was rejected) is left to the Scheduled tasks view: it runs no more, and the map's pill counts each task the map
+ * lists as a timer.
+ *
+ *   pageOf(list, key, ctx) -> { on, tasks, asks }
+ *     list  the scheduler's last answer to schedules.list, or null before one came
+ *     key   the conversation's key as a task's target names it, `<engine>:<session id>`
+ *     ctx   { on, now, machine, trusted, background, host, titleOf(target), readerZone }: `on` whether
+ *           agentTower.chat.scheduledTasks is on, `readerZone` the reader's zone ('' when not known), the rest as the
+ *           view's model() takes them
+ *   A task: { id, name, revision, dot, status: { text, tone }, readOnly, next: { text, zone, local, localZone },
+ *     last: { text, tone, why, ago } or null, actions, off }. `dot` is 'timer' while it will run, 'failed' once the
+ *     scheduler paused it, 'idle' otherwise; `next` is its next run in its own zone and, where the reader's zone reads
+ *     otherwise, in the reader's; `actions` are its buttons in order (run, pause or resume, edit, remove), and `off`
+ *     says for each of them that cannot be used now why not. The order is the view's: the one due first, then by name.
+ *   An ask: { id, revision, name, prompt, made, by: { title, self }, schedule, zone, next, local, localZone, target,
+ *     catchUp, whenClosed, expires, permission }: all the task will do, for the user to approve revision `revision`
+ *     of it. `made` is 'made' for a task the model made, 'changed' for one it changed; `by` the conversation it was made
+ *     in, `self` when that is this one; `next` and `local` its next three times in its zone and in the reader's;
+ *     `expires` '' for a task that does not expire, `permission` '' when none was recorded.
+ *
+ *   scheduleText(schedule, tz, now)   a schedule in words: "Weekdays at 09:03", "Every 30 minutes"; a cron line it
+ *                                     has no words for as written, after "cron "
+ *   waitsForApproval(task, state)     whether a task waits for the user to approve the revision it is at
+ *
+ * No editor API here.
+ */
+const viewPart = require('./view');
+const words = require('./words');
+const { presetOf } = require('./form');
+const { nextRuns, zoneOk, wallOf, atLocal, instantOf } = require('./from-core');
+
+/* The states of a task that runs no more. */
+const TERMINAL = Object.freeze(['done', 'expired', 'missed', 'cancelled']);
+/* How many of its next times an ask shows, as the form's preview does. */
+const ASK_RUNS = 3;
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MAX_PERMISSION = 100;
+
+const statusOf = (item) => String((item && item.state && item.state.status) || 'active');
+const ofKey = (item, key) => !!item && !!item.task && typeof item.task.id === 'string' && !!item.task.target && typeof item.task.target === 'object'
+  && item.task.target.kind === 'conversation' && item.task.target.key === key;
+
+/* A model's task, or its change, waits for the user's approval until the revision it is at is approved; a rejected
+   one, or one that ended, waits for nothing (src/schedules/scheduler.js approvedNow). */
+function waitsForApproval(task, state) {
+  const status = String((state && state.status) || 'active');
+  if (status === 'pending') return true;
+  if (TERMINAL.includes(status)) return false;
+  const a = task && task.approval;
+  if (!a || typeof a !== 'object' || a.state === 'rejected') return false;
+  return !(a.state === 'approved' && Number(a.revision) === Number(task.revision));
+}
+
+function scheduleText(schedule, tz = '', now = Date.now()) {
+  const s = schedule && typeof schedule === 'object' ? schedule : {};
+  if (s.type === 'at') {
+    const at = instantOf(atLocal(s.at), tz || 'UTC');
+    return Number.isFinite(at) && at > 0 ? `Once, ${words.timeText(at, tz, now)}` : `Once, ${String(s.at || '')}`;
+  }
+  if (s.type === 'every') {
+    const n = Number(s.minutes) || 0;
+    if (n >= 60 && n % 60 === 0) return n === 60 ? 'Every hour' : `Every ${n / 60} hours`;
+    return n === 1 ? 'Every minute' : `Every ${n} minutes`;
+  }
+  const p = presetOf(s);
+  if (p.preset === 'hourly') return `Every hour at :${String(p.minute).padStart(2, '0')}`;
+  if (p.preset === 'daily') return `Every day at ${p.time}`;
+  if (p.preset === 'weekdays') return `Weekdays at ${p.time}`;
+  if (p.preset === 'weekly') return `Every ${DAYS[p.weekday]} at ${p.time}`;
+  return `cron ${p.cron}`;
+}
+
+/* Whether the reader's zone `zone` is another than the task's `tz` and reads any of `times` otherwise. */
+const elsewhere = (zone, tz, times) => !!zone && zoneOk(zone) && zone !== tz && times.some((t) => JSON.stringify(wallOf(t, tz)) !== JSON.stringify(wallOf(t, zone)));
+
+/* Why button `act` of a task in state `status` cannot be used now, when nothing else stops it. */
+function offWhy(act, status) {
+  if (act === 'run') return status === 'pending' ? 'It waits for your approval' : status === 'paused' ? 'Resume it first' : 'It is not active';
+  if (act === 'pause') return 'It is not active';
+  if (act === 'resume') return 'It is not paused';
+  return 'It cannot be changed now';
+}
+
+function taskOf(r, item, { now, zone, lock }) {
+  const tz = String(item.task.tz || '');
+  const due = viewPart.dueOf(item, now);
+  const local = due && elsewhere(zone, tz, [due]) ? words.timeText(due, zone, now) : '';
+  const status = statusOf(item);
+  const actions = ['run', r.can.resume ? 'resume' : 'pause', 'edit', 'remove'];
+  const off = {};
+  for (const a of actions) if (!r.can[a]) off[a] = lock || r.readOnly || offWhy(a, status);
+  return {
+    id: r.id, name: r.name, revision: r.revision,
+    dot: status === 'active' && !r.readOnly ? 'timer' : r.status.auto ? 'failed' : 'idle',
+    status: { text: r.status.text, tone: r.status.tone }, readOnly: r.readOnly,
+    next: { text: r.next.text, zone: r.next.zone, local, localZone: local ? zone : '' },
+    last: r.last ? { text: r.last.text, tone: r.last.tone, why: r.last.why, ago: r.last.ago } : null,
+    actions, off,
+  };
+}
+
+function askOf(r, item, { now, zone, key, titleOf }) {
+  const t = item.task;
+  const tz = String(t.tz || '');
+  const times = nextRuns(t, { from: now, count: ASK_RUNS });
+  const other = elsewhere(zone, tz, times);
+  const by = t.createdBy && typeof t.createdBy.key === 'string' ? t.createdBy.key : '';
+  const at = by.indexOf(':');
+  let byTitle = '';
+  try { byTitle = at > 0 ? String((titleOf({ engine: by.slice(0, at), sessionId: by.slice(at + 1) }) || {}).title || '').trim() : ''; } catch (_) { byTitle = ''; }
+  return {
+    id: t.id, revision: Number(t.revision) || 0, name: r.name, prompt: String(t.prompt || ''), made: Number(t.revision) > 1 ? 'changed' : 'made',
+    by: { title: byTitle, self: !!by && by === key },
+    schedule: scheduleText(t.schedule, tz, now), zone: tz, next: times.map((x) => words.timeText(x, tz, now)),
+    local: other ? times.map((x) => words.timeText(x, zone, now)) : [], localZone: other ? zone : '',
+    target: r.target.title, catchUp: t.catchUp !== false, whenClosed: t.whenClosed !== false,
+    expires: Number(t.expiresAt) > 0 ? words.timeText(Number(t.expiresAt), tz, now) : '',
+    permission: t.permission && typeof t.permission.recorded === 'string' ? t.permission.recorded.slice(0, MAX_PERMISSION) : '',
+  };
+}
+
+function pageOf(list, key, ctx = {}) {
+  if (ctx.on !== true) return { on: false, tasks: [], asks: [] };
+  const k = typeof key === 'string' ? key : '';
+  const items = k && list && Array.isArray(list.tasks) ? list.tasks.filter((x) => ofKey(x, k) && !TERMINAL.includes(statusOf(x))) : [];
+  if (!items.length) return { on: true, tasks: [], asks: [] };
+  const now = Number.isFinite(ctx.now) ? ctx.now : Date.now();
+  const zone = typeof ctx.readerZone === 'string' ? ctx.readerZone : '';
+  const titleOf = typeof ctx.titleOf === 'function' ? ctx.titleOf : () => ({ title: '' });
+  const m = viewPart.model({ ...list, tasks: items }, { now, folders: [], machine: ctx.machine || '', trusted: ctx.trusted !== false, background: ctx.background !== false,
+    host: ctx.host, titleOf, open: new Set() });
+  const lock = viewPart.lockWhy(m);
+  const byId = new Map(items.map((x) => [x.task.id, x]));
+  const tasks = [], asks = [];
+  for (const g of m.groups) {
+    for (const r of g.rows) {
+      const item = byId.get(r.id);
+      if (!item) continue;
+      tasks.push(taskOf(r, item, { now, zone, lock }));
+      if (!r.readOnly && waitsForApproval(item.task, item.state)) asks.push(askOf(r, item, { now, zone, key: k, titleOf }));
+    }
+  }
+  return { on: true, tasks, asks };
+}
+
+module.exports = { pageOf, scheduleText, waitsForApproval, TERMINAL, ASK_RUNS };

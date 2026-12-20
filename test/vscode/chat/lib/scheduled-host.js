@@ -1,0 +1,99 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Step scheduled-host of test/vscode/chat/run.js: what the Scheduled tasks view says while its tasks cannot run, in a
+ * window of its own (lib/scheduled-kit.js) with agentTower.chat.scheduledTasks on and a task made through the form.
+ *
+ * - agentTower.chat.runInBackground off: a box over the list says no task runs, as only the background host runs them,
+ *   with Open the Setting, which opens the Settings editor on that setting; enabled.json says runInBackground false.
+ *   Turned on again, the box goes.
+ * - Stop Background Conversations: the host stops, and the view says the background conversations are stopped; the task
+ *   it listed last stays, its buttons greyed out, saying why in their hover.
+ * - A new conversation starts the host again (the user's stop is undone by using it), and the view is as before.
+ */
+const path = require('path');
+const { windowFor, storeOf, kit, SIDEBAR, ROOT } = require('./scheduled-kit');
+
+const NAME = 'scheduled-host';
+const TASK = 'Host check';
+const OFF_WORDS = 'Scheduled tasks do not run. Background running is off (agentTower.chat.runInBackground), and only the background host runs them.';
+const STOPPED_WORDS = 'The background conversations are stopped (Stop Background Conversations), so no task runs and the list cannot be read.';
+const LOCKED = 'The background host does not answer, so the task cannot be changed now';
+
+/* t: the step context of run.js ({ check, shot, until, sleep, ownWindow, root }) */
+async function run(t) {
+  const T = { ...t, name: NAME };
+  const { check, shot, until } = T;
+  const prof = windowFor(T, 'sched-host');
+  const store = storeOf(prof.base);
+  const { dirs } = require(path.join(ROOT, 'src', 'agent-host', 'dirs.js'));
+  const { askHost } = require(path.join(ROOT, 'src', 'agent-host', 'remote.js'));
+  const hostUp = async () => (await askHost('conversations', { d: dirs(prof.base) }).catch(() => null)) !== null;
+  let w = null;
+  try {
+    w = await prof.start();
+    const k = kit(w, T, prof);
+    const c = await k.conversation();
+    if (!c) return;
+    const task = await k.makeTask({ name: TASK, target: c.id, prompt: 'Look at the queue.', preset: 'daily', time: '07:30', tz: 'UTC', whenClosed: false });
+    if (!task) return;
+    let f = await k.view();
+    if (!check(!!f && !!await k.until(f, (r) => !!k.row(r, task.id) && !r.banners.length, 30000), `${NAME}: the view lists the task, with no box over it`, f && await k.read(f))) return;
+
+    // H1. Background running off.
+    await k.setting('agentTower.chat.runInBackground', false);
+    const off = await k.until(f, (r) => r.banners.some((b) => b.text.startsWith(OFF_WORDS)), 15000);
+    const box = off && off.banners.find((b) => b.text.startsWith(OFF_WORDS));
+    check(!!box && box.tone === 'warn' && box.buttons.map((b) => b.text).join() === 'Open the Setting' && !!k.row(off, task.id),
+      `${NAME}: with agentTower.chat.runInBackground off, a box over the list says no task runs, with Open the Setting`, off || await k.read(f));
+    const en = await until(() => { const e = store.enabled(); return e && e.runInBackground === false ? e : null; }, 10000);
+    check(!!en && en.enabled === true, `${NAME}: and schedules/enabled.json says runInBackground false`, store.enabled());
+    await k.away();
+    const rough = await k.look(f);
+    check(rough.length === 0, `${NAME}: nothing of the box or the list is cut off, overlaps or reaches past its edge`, rough);
+    await shot('scheduled-host-00-background-off', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: SIDEBAR,
+      expect: 'The side bar\'s SCHEDULED TASKS view: New Task and Pause All, then a yellow-edged box "Scheduled tasks do not run. Background running is off '
+        + '(agentTower.chat.runInBackground), and only the background host runs them." with an Open the Setting button, the setting\'s name in the editor\'s font, then '
+        + 'the task "Host check" under "ws". The box\'s words wrap inside it; nothing is cut off or overlaps.' });
+    await f.locator('.banner button[data-act="openBackground"]').first().click({ timeout: 5000 }).catch(() => {});
+    const settingsTab = await until(async () => ((await k.tabs()).includes('Settings') ? true : null), 15000);
+    check(!!settingsTab, `${NAME}: Open the Setting opens the Settings editor`, await k.tabs());
+    await w.call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
+    await k.setting('agentTower.chat.runInBackground', true);
+    f = (await k.view()) || f;
+    const back = await k.until(f, (r) => !r.banners.length && !!k.row(r, task.id), 15000);
+    check(!!back, `${NAME}: turned on again, the box goes`, back || await k.read(f));
+
+    // H2. Stop Background Conversations.
+    w.call('return vscode.commands.executeCommand("agentTower.chat.stopBackgroundConversations");', undefined, 60000).catch(() => {});
+    if (await until(async () => { const d = await k.dialog(); return d && /background/i.test(`${d.message} ${d.detail}`) ? d : null; }, 15000)) await k.pressDialog('Stop');
+    const stopped = await until(async () => (!(await hostUp()) ? true : null), 30000);
+    check(!!stopped, `${NAME}: Stop Background Conversations stops the host`);
+    const said = await k.until(f, (r) => r.banners.some((b) => b.text.startsWith(STOPPED_WORDS)), 60000);
+    const kept = said ? k.row(said, task.id) : null;
+    check(!!kept && kept.acts.every((b) => b.disabled && b.title.endsWith(LOCKED)) && said.top.find((b) => b.act === 'pauseAll').disabled,
+      `${NAME}: the view says the background conversations are stopped, and keeps the task, its buttons greyed out with why in their hover`, said || await k.read(f));
+    await k.away();
+    await shot('scheduled-host-01-stopped', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: SIDEBAR,
+      expect: 'The side bar\'s SCHEDULED TASKS view: a yellow-edged box "The background conversations are stopped (Stop Background Conversations), so no task runs '
+        + 'and the list cannot be read. The background host starts again when you open a conversation." over the task "Host check", Pause All greyed out. Nothing is cut '
+        + 'off or overlaps.' });
+
+    // H3. A conversation starts the host again.
+    const again = await k.conversation('Back.');
+    check(!!again && await hostUp(), `${NAME}: a new conversation starts the host again`);
+    f = (await k.view()) || f;
+    const live = await k.until(f, (r) => !r.banners.length && (() => { const x = k.row(r, task.id); return !!x && x.acts.every((b) => !b.disabled); })(), 60000);
+    check(!!live, `${NAME}: and the view is as before, the task's buttons live`, live || await k.read(f));
+    if (again) await again.close();
+    await c.close();
+  } finally {
+    if (w) await w.close().catch(() => {});
+    prof.logs();
+  }
+}
+
+module.exports = { run };

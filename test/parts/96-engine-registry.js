@@ -32,7 +32,8 @@ const KEPT = Object.freeze({
   'chat/src/host/prompt-recall.js sent': "the typed messages of each agent's list written in the last SENT_MS, put back into a list read without them",
   'chat/src/ui/chat-panel.js DENY_MESSAGE_ENGINES': "what an engine's denial of a request can carry: a capability of its program, not a fact of who it is",
   'chat/src/ui/view-model.js OWN_TURN_NOTES': "each agent's own words for a turn it starts by itself",
-  'src/uninstall.js (unnamed)': "what run() gives for the work plan plugin of Codex, Claude Code and Antigravity, which it removes one by one, each in code of its own (fromCodex, fromClaude, fromAntigravity): code, not facts",
+  'src/schedules/permission.js UNASKED_STEP': "the steps of each agent's permission modes at which its program runs every tool without asking: what its modes mean, not who it is",
+  'src/uninstall.js (unnamed)': "what run() gives for the work plan plugin of Codex, Claude Code and Antigravity, which it removes one by one, each in code of its own (fromCodex, fromClaude, fromAntigravity), and for the entry that starts the conversation host with no window: code, not facts",
 });
 
 /* The text with its comments blanked out, the strings and template literals kept, each line where it was. */
@@ -154,6 +155,15 @@ module.exports = async ({ eq, ok, bad, note, root, tmp }) => {
     fails((l) => { l.find((d) => d.page !== d.id).look = 'codex'; }, 'nor an engine drawn on another engine\'s page in a look of its own', /is drawn on the page of "opencode", whose look is "panel", in the look "codex"/);
     fails((l) => { l[1].settingsDeclared = false; }, 'nor an engine the link over TODO comments offers whose settings package.json does not declare',
       /the link over TODO comments offers engine codex, whose settings package.json does not declare/);
+    fails((l) => { l[3].midTurnMessage = 'merge'; }, 'nor what a conversation does with a message during a turn other than steer or queue', /the midTurnMessage of engine opencode is neither "steer" nor "queue"/);
+    fails((l) => { l[0].resumesWithoutWindow = 'yes'; }, 'nor whether the host continues a conversation with no window as anything but true or false', /resumesWithoutWindow of engine claude is not a boolean/);
+    eq(Object.fromEntries(ENGINES.map((d) => [d.id, [d.resumesWithoutWindow, d.midTurnMessage]])),
+      { claude: [true, 'steer'], codex: [true, 'steer'], antigravity: [false, 'steer'], opencode: [true, 'queue'] },
+      'with no window the host continues a conversation of Claude Code, Codex and OpenCode, and not yet one of Antigravity; Claude Code, Codex and Antigravity take a message into the turn that runs, OpenCode keeps it for the next');
+    fails((l) => { l[1].startsWithoutWindow = 1; }, 'nor whether the host starts a new conversation with no window as anything but true or false', /startsWithoutWindow of engine codex is not a boolean/);
+    fails((l) => { delete l[3].startsWithoutWindow; }, 'nor a description that does not say it', /engine opencode has no startsWithoutWindow/);
+    eq(Object.fromEntries(ENGINES.map((d) => [d.id, d.startsWithoutWindow])), { claude: true, codex: true, antigravity: false, opencode: true },
+      'with no window the host starts a new conversation of Claude Code, Codex and OpenCode, and not yet one of Antigravity');
     eq(Object.fromEntries(ENGINES.map((d) => [d.id, d.look])), Object.fromEntries(ENGINES.map((d) => [d.id, d.page === 'codex' ? 'codex' : 'panel'])),
       'Codex\'s page is drawn in its own look, the others in the Claude Code panel\'s, and an engine drawn on another\'s page in that page\'s look');
     eq([registry.defaultEngine().id, registry.engineOfRecord({}), registry.engineOfRecord({ engine: 'codex' }), registry.labelOf('nope'), registry.engineOfSource('nope'), registry.sourceIdOf('nope')],

@@ -1,0 +1,347 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The launcher (src/agent-host/launcher.js), run by sh as its crontab lines run it, in a folder of Agent Tower's files
+ * made under the suite's temporary folder: it leaves a running host alone, judged with no Node from the host's lock and
+ * state files and /proc; it starts none while the user stopped the host; it starts the host as launch.js does, with
+ * the Node under runtime/ or one on PATH, in a session of its own; it logs a lasting problem once; and with Agent Tower
+ * uninstalled it removes its own crontab lines and itself. The crontab here is the file stand-in, or a stand-in
+ * program first on a PATH that holds no real crontab, and the launcher's refusal to run the real one is checked too.
+ */
+const cp = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+module.exports = async ({ eq, note, tmp, root, wait }) => {
+  if (process.platform === 'win32') { note('the sh launcher runs on Linux and macOS'); return; }
+  const A = require(path.join(root, 'src', 'agent-host', 'autostart.js'));
+  const L = require(path.join(root, 'src', 'agent-host', 'launcher.js'));
+  const C = require(path.join(root, 'src', 'agent-host', 'crontab.js'));
+  const dirsOf = require(path.join(root, 'src', 'agent-host', 'dirs.js'));
+  const HASH = '0123456789abcdef';
+
+  /* The programs the launcher runs, linked into one folder from the system's own, with neither node nor crontab. */
+  const tools = tmp('launcher-tools');
+  for (const t of ['uname', 'sed', 'cut', 'getconf', 'cat', 'wc', 'mv', 'date', 'tail', 'mkdir', 'grep', 'head', 'rm', 'setsid', 'nohup', 'id', 'getent', 'sleep', 'readlink', 'touch', 'pwd']) {
+    const at = ['/usr/bin', '/bin', '/usr/sbin', '/sbin'].map((d) => path.join(d, t)).find((p) => fs.existsSync(p));
+    if (at) fs.symlinkSync(at, path.join(tools, t));
+  }
+  const noLocalNode = !fs.existsSync('/usr/local/bin/node');
+
+  /* A stand-in for Node that writes down how it was started, then says a line on its output and exits. */
+  const recorder = (file, rec, version = 'v22.3.0') => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `#!/bin/sh
+if [ "$1" = --version ]; then echo ${version}; exit 0; fi
+{
+  echo "pid=$$"
+  for a in "$@"; do echo "arg=$a"; done
+  echo "cwd=$(pwd)"
+  echo "stdin=$(readlink /proc/$$/fd/0)"
+  s=$(cat /proc/$$/stat); s=\${s##*') '}; set -- $s
+  echo "sid=$4"
+  echo "node=$0"
+} > ${JSON.stringify(`${rec}.part`)}
+mv ${JSON.stringify(`${rec}.part`)} ${JSON.stringify(rec)}
+echo "the host says hello"
+`, { mode: 0o755 });
+  };
+
+  const ID = 'xnervwang.agent-tower';
+  /* A folder of Agent Tower's files under a home of its own, as the host and a window leave it. */
+  const world = (name, { extension = true, build = true, copy = true, runtime = true, spaces = false } = {}) => {
+    const top = tmp(name);
+    const home = path.join(top, spaces ? 'a home' : 'home');
+    const base = path.join(home, '.agent-tower');
+    const d = dirsOf.dirs(base);
+    fs.mkdirSync(d.run, { recursive: true });
+    L.install(d);
+    if (extension) fs.mkdirSync(path.join(home, '.vscode-server', 'extensions', `${ID}-2.0.0`), { recursive: true });
+    const main = path.join(d.host, '2.0.0-abcdef012345', 'src', 'agent-host', 'main.js');
+    if (copy) { fs.mkdirSync(path.dirname(main), { recursive: true }); fs.writeFileSync(main, '// the copy\n'); }
+    if (build) fs.writeFileSync(path.join(d.run, 'build.json'), `${JSON.stringify({ build: 'abcdef012345', at: 1, main, installed: 1, version: '2.0.0' })}\n`);
+    const rec = path.join(top, 'started');
+    const node = path.join(d.runtime, HASH, 'node');
+    if (runtime) {
+      recorder(node, rec);
+      fs.writeFileSync(path.join(d.runtime, 'index.json'), JSON.stringify({ '/vscode-server/bin/node|100|200': HASH }));
+    }
+    const table = path.join(top, 'crontab.txt');
+    const id = A.idOf(d);
+    const lines = C.linesFor({ launcher: L.pathOf(d), id });
+    return { top, home, base, d, main, rec, node, table, id, lines, launcher: L.pathOf(d), logFile: path.join(d.run, 'launcher.log') };
+  };
+  const launch = (w, { env = {}, shell = '/bin/sh', args = ['minute', w.id], path: p = tools } = {}) =>
+    cp.spawnSync(shell, [w.launcher, ...args], { env: { PATH: p, HOME: w.home, [A.TABLE_FILE]: w.table, ...env }, encoding: 'utf8', cwd: w.top });
+  const logged = (w) => { try { return fs.readFileSync(w.logFile, 'utf8').split('\n').filter(Boolean).map((l) => l.split('\t')); } catch (_) { return []; } };
+  const words = (w) => logged(w).map((l) => l[1]);
+  const recorded = async (w, ms = 5000) => {
+    for (let t = 0; t < ms; t += 50) {
+      if (fs.existsSync(w.rec)) return fs.readFileSync(w.rec, 'utf8').split('\n').filter(Boolean);
+      await wait(50);
+    }
+    return null;
+  };
+
+  const shells = ['/bin/sh', ...['/usr/bin/ksh', '/usr/bin/dash', '/bin/dash'].filter((s) => fs.existsSync(s))];
+  for (const shell of shells) {
+    const w = world(`launcher-start-${path.basename(shell)}`);
+    fs.writeFileSync(path.join(w.d.run, 'host.log'), 'earlier lines\n');
+    const r = launch(w, { shell });
+    const rec = await recorded(w);
+    const pid = rec && rec[0].slice(4);
+    for (let t = 0; t < 2000 && !/hello/.test(fs.readFileSync(path.join(w.d.run, 'host.log'), 'utf8')); t += 50) await wait(50);
+    const line = logged(w)[0] || [];
+    eq([r.status, rec && rec.slice(1), fs.readFileSync(path.join(w.d.run, 'host.log'), 'utf8'), line.slice(1), /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(line[0] || '')],
+      [0, [`arg=${w.main}`, 'arg=--home', `arg=${w.base}`, `cwd=${w.base}`, 'stdin=/dev/null', `sid=${pid}`, `node=${w.node}`],
+        'earlier lines\nthe host says hello\n', ['started', `pid=${pid} via=minute main=${w.main} node=${w.node}`], true],
+      `${shell}: with no host running, the launcher starts the copy build.json names with the Node under runtime/ and --home <base>, from <base>, `
+      + 'with no input, in a session of its own, its output after the host log\'s, and logs the start with the host\'s pid');
+  }
+
+  {
+    const w = world('launcher-host-name');
+    launch(w);
+    await recorded(w);
+    eq([path.basename(path.dirname(w.logFile)), fs.existsSync(w.logFile)], [dirsOf.hostName(), true], 'the launcher\'s log is under run/<host>/, named as dirs.js hostName() names this machine');
+  }
+
+  /* A host's state files: the process named in them, with the time it wrote down. */
+  const stateOf = (pid, startedAt) => `${JSON.stringify({ format: 1, instanceId: 'a1b2c3d4e5f60718', pid, version: '2.0.0', protocol: 1, startedAt, at: startedAt,
+    conversations: { 'claude:x': { engine: 'claude', id: 'x', title: '"pid":1 "startedAt":9', state: 'stopped' } } })}\n`;
+  const hosting = (w, pid, startedAt, where = 'state') => {
+    if (where === 'state') {
+      const dir = path.join(w.d.instances, 'a1b2c3d4e5f60718');
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'state.json'), stateOf(pid, startedAt));
+    } else {
+      fs.mkdirSync(w.d.lock, { recursive: true });
+      fs.writeFileSync(path.join(w.d.lock, 'instance.json'), JSON.stringify({ instanceId: 'a1b2c3d4e5f60718', pid, at: startedAt }));
+    }
+  };
+  {
+    /* A stand-in host: Node running a main.js of src/agent-host that waits. */
+    const top = tmp('launcher-host-process');
+    const main = path.join(top, 'host', 'src', 'agent-host', 'main.js');
+    fs.mkdirSync(path.dirname(main), { recursive: true });
+    fs.writeFileSync(main, 'setTimeout(() => {}, 60000);\n');
+    const host = cp.spawn(process.execPath, [main], { stdio: 'ignore' });
+    const other = cp.spawn('/bin/sleep', ['60'], { stdio: 'ignore' });
+    try {
+      await wait(200);
+      const runs = async (name, pid, at, where) => {
+        const w = world(name);
+        hosting(w, pid, at, where);
+        launch(w);
+        return [words(w), !!(await recorded(w, words(w).includes('started') ? 5000 : 0))];
+      };
+      const now = Date.now();
+      eq(await runs('launcher-host-runs', host.pid, now), [[], false], 'a host whose state file names its live process: nothing starts and nothing is logged');
+      eq(await runs('launcher-host-locks', host.pid, now, 'lock'), [[], false], 'a host that holds the lock while it starts: nothing starts');
+      eq(await runs('launcher-host-reused', host.pid, now - 2 * 3600 * 1000), [['started'], true],
+        'a live process that began well after the time its state file wrote down took the id over: the host is started');
+      eq(await runs('launcher-host-not-host', other.pid, now), [['started'], true], 'a live process that runs no main.js of src/agent-host is not the host');
+      const gone = cp.spawnSync('/bin/sh', ['-c', 'echo $$']).stdout.toString().trim();
+      eq(await runs('launcher-host-dead', Number(gone), now), [['started'], true], 'a process that is gone: the host is started');
+    } finally {
+      host.kill('SIGKILL');
+      other.kill('SIGKILL');
+    }
+  }
+
+  {
+    const w = world('launcher-stopped');
+    fs.writeFileSync(w.d.stopped, '{"at":1}\n');
+    eq([launch(w).status, words(w), !!(await recorded(w, 0))], [0, [], false], 'with stopped.json there (the user stopped the host) nothing starts');
+  }
+
+  {
+    const w = world('launcher-no-build', { build: false });
+    launch(w);
+    launch(w);
+    eq(logged(w).map((l) => l.slice(1)), [['no-build', `${w.d.run}/build.json names no host to start`]], 'with no build.json: one line, however many runs');
+    fs.writeFileSync(path.join(w.d.run, 'build.json'), JSON.stringify({ build: 'x', main: path.join(w.base, 'host', 'gone', 'src', 'agent-host', 'main.js') }));
+    launch(w);
+    launch(w);
+    eq(words(w), ['no-build', 'no-copy'], 'a copy that is not there is the next problem, logged once');
+    fs.writeFileSync(path.join(w.d.run, 'build.json'), '{"build":"x","main":"/a\\"b/src/agent-host/main.js"}');
+    launch(w);
+    eq(words(w).slice(-1), ['no-build'], 'a main with an escape in it is not read');
+  }
+
+  if (!noLocalNode) note('the launcher with no Node is checked where /usr/local/bin has no node');
+  else {
+    const w = world('launcher-no-node', { runtime: false });
+    launch(w);
+    eq(logged(w).map((l) => l.slice(1)), [['no-node', `no Node under ${w.d.run}/runtime or ${w.base}/runtime, none noted in ${w.d.run}/host-node, nor a Node 20 or later on PATH`]],
+      'no Node under runtime/, none noted and none on PATH: no-node');
+  }
+
+  {
+    const w = world('launcher-path-node', { runtime: false });
+    const old = path.join(w.top, 'old-bin', 'node');
+    const fresh = path.join(w.top, 'bin', 'node');
+    recorder(old, w.rec, 'v18.19.0');
+    recorder(fresh, w.rec);
+    launch(w, { path: `${path.dirname(old)}:${tools}:${path.dirname(fresh)}` });
+    const rec = await recorded(w);
+    eq(rec && rec.slice(-1), [`node=${fresh}`], 'with no Node under runtime/, the first Node 20 or later on PATH starts the host, an older one passed over');
+  }
+
+  {
+    const w = world('launcher-newest-runtime');
+    const other = path.join(w.d.runtime, 'fedcba9876543210', 'node');
+    recorder(other, w.rec);
+    fs.writeFileSync(path.join(w.d.runtime, 'index.json'), JSON.stringify({ '/old|1|2': HASH, '/new|1|3': 'fedcba9876543210', '/bad|1|4': 'nothex' }));
+    const past = new Date(Date.now() - 3600 * 1000);
+    fs.utimesSync(w.node, past, past);
+    launch(w);
+    const rec = await recorded(w);
+    eq(rec && rec.slice(-1), [`node=${other}`], 'of two Nodes runtime/index.json names, the newer starts the host');
+  }
+
+  for (const [name, under] of [['launcher-machine-runtime', (w) => path.join(w.d.run, 'runtime')], ['launcher-shared-runtime', (w) => path.join(w.base, 'runtime')]]) {
+    const w = world(name, { runtime: false });
+    const dir = under(w);
+    const node = path.join(dir, 'fedcba9876543210', 'node');
+    recorder(node, w.rec);
+    fs.writeFileSync(path.join(dir, 'index.json'), JSON.stringify({ '/vscode-server/bin/node|100|200': 'fedcba9876543210' }));
+    launch(w);
+    const rec = await recorded(w);
+    eq(rec && rec.slice(-1), [`node=${node}`], name === 'launcher-machine-runtime' ? 'a Node copied under run/<host>/runtime, each machine\'s own, starts the host'
+      : 'as does one under <base>/runtime, where builds that shared one copy among the machines put it');
+  }
+  {
+    const w = world('launcher-both-runtimes', { runtime: false });
+    const mine = path.join(w.d.run, 'runtime', 'fedcba9876543210', 'node');
+    const shared = path.join(w.base, 'runtime', '0123456789abcdef', 'node');
+    recorder(mine, w.rec);
+    recorder(shared, w.rec);
+    fs.writeFileSync(path.join(w.d.run, 'runtime', 'index.json'), JSON.stringify({ '/a|1|2': 'fedcba9876543210' }));
+    fs.writeFileSync(path.join(w.base, 'runtime', 'index.json'), JSON.stringify({ '/b|1|2': '0123456789abcdef' }));
+    const past = new Date(Date.now() - 3600 * 1000);
+    fs.utimesSync(mine, past, past);
+    launch(w);
+    const rec = await recorded(w);
+    eq(rec && rec.slice(-1), [`node=${mine}`], 'with both, this machine\'s own is taken, however old');
+  }
+
+  /* Agent Tower uninstalled with its hook not run: the launcher removes its lines from the table and itself. */
+  const otherLines = C.linesFor({ launcher: '/srv/elsewhere/.agent-tower/bin/start-host', id: 'fedcba9876543210' });
+  const user = `MAILTO=someone@example.com\n0 3 * * * /usr/bin/backup\n${otherLines[0]}\n${otherLines[1]}\n`;
+  const removal = async (name, setUp = () => {}, o = {}) => {
+    const w = world(name, o);
+    fs.writeFileSync(w.table, C.withLines(user, w.id, w.lines));
+    fs.writeFileSync(L.dirsFileOf(w.d), '/nowhere/extensions\n');
+    setUp(w);
+    const r = launch(w, o.launch || {});
+    return { w, r, table: fs.readFileSync(w.table, 'utf8'), there: fs.existsSync(w.launcher), list: fs.existsSync(L.dirsFileOf(w.d)), words: words(w),
+      started: !!(await recorded(w, words(w).includes('started') ? 5000 : 0)) };
+  };
+  {
+    const g = await removal('launcher-uninstalled', () => {}, { extension: false });
+    eq([g.table, g.there, g.list, g.words, logged(g.w)[0][2], g.started], [user, false, false, ['removed'], 'no editor keeps a copy of Agent Tower', false],
+      'no copy of Agent Tower in any editor\'s extensions folder: the launcher removes its own lines, leaving the rest byte for byte, then itself and its list, and starts nothing');
+    const obsolete = await removal('launcher-obsolete', (w) => fs.writeFileSync(path.join(w.home, '.vscode-server', 'extensions', '.obsolete'), JSON.stringify({ [`${ID}-2.0.0`]: true })));
+    eq([obsolete.table, obsolete.there, obsolete.words], [user, false, ['removed']], 'a copy its editor marked for deletion (.obsolete) is no copy');
+    const deleting = await removal('launcher-vsctmp', (w) => fs.renameSync(path.join(w.home, '.vscode-server', 'extensions', `${ID}-2.0.0`), path.join(w.home, '.vscode-server', 'extensions', `${ID}-2.0.0.x1y2.vsctmp`)));
+    eq([deleting.there, deleting.words], [false, ['removed']], 'nor is one its editor is deleting (.vsctmp)');
+    const listed = await removal('launcher-listed-dir', (w) => {
+      const custom = path.join(w.top, 'custom-extensions');
+      fs.mkdirSync(path.join(custom, `${ID}-2.0.0`), { recursive: true });
+      fs.writeFileSync(L.dirsFileOf(w.d), `/nowhere/extensions\n${custom}\n`);
+    }, { extension: false });
+    eq([listed.there, listed.words, listed.started], [true, ['started'], true], 'a copy in an extensions folder a window ran from (bin/extension-dirs) keeps the launcher');
+    const env = await (async () => {
+      const w = world('launcher-env-dir', { extension: false });
+      const custom = path.join(w.top, 'from-env');
+      fs.mkdirSync(path.join(custom, `${ID}-2.1.0-linux-x64`), { recursive: true });
+      fs.writeFileSync(w.table, C.withLines('', w.id, w.lines));
+      launch(w, { env: { VSCODE_EXTENSIONS: custom } });
+      return [fs.existsSync(w.launcher), words(w)];
+    })();
+    eq(env, [true, ['started']], 'as does one in VSCODE_EXTENSIONS');
+    const bare = await removal('launcher-nothing-left', () => {}, { copy: false, runtime: false });
+    eq([bare.table, bare.there, logged(bare.w)[0].slice(1)], [user, false, ['removed', 'neither the host\'s copy nor a Node is left']],
+      'neither the host\'s copy nor a Node left: the launcher removes its lines and itself too');
+    const stopped = await removal('launcher-uninstalled-stopped', (w) => fs.writeFileSync(w.d.stopped, '{"at":1}\n'), { extension: false });
+    eq([stopped.there, stopped.words], [false, ['removed']], 'a stopped host does not keep the lines of an uninstalled Agent Tower');
+  }
+
+  {
+    /* The real crontab's path: a stand-in program first on a PATH that holds no real crontab. */
+    const spy = (w, { fail = false, none = false } = {}) => {
+      const bin = path.join(w.top, 'spy');
+      const calls = path.join(w.top, 'crontab-calls');
+      const tbl = path.join(w.top, 'spy-table');
+      if (!none) fs.writeFileSync(tbl, C.withLines(user, w.id, w.lines));
+      fs.mkdirSync(bin);
+      fs.writeFileSync(path.join(bin, 'crontab'), `#!/bin/sh
+echo "$*" >> ${JSON.stringify(calls)}
+case $1 in
+  -l) if [ -f ${JSON.stringify(tbl)} ]; then cat ${JSON.stringify(tbl)}; else echo "no crontab for someone" >&2; exit 1; fi ;;
+  -r) rm -f ${JSON.stringify(tbl)} ;;
+  -) ${fail ? 'echo "crontab: refused" >&2; exit 1' : `cat > ${JSON.stringify(tbl)}`} ;;
+esac
+`, { mode: 0o755 });
+      const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch (_) { return null; } };
+      return { path: `${bin}:${tools}`, calls: () => (read(calls) || '').split('\n').filter(Boolean), table: () => read(tbl) };
+    };
+    const real = (name, env, opts) => {
+      const w = world(name, { extension: false });
+      const s = spy(w, opts);
+      const r = cp.spawnSync('/bin/sh', [w.launcher, 'minute', w.id], { env: { PATH: s.path, HOME: w.home, ...env }, encoding: 'utf8' });
+      return { w, s, r, there: fs.existsSync(w.launcher), log: logged(w).map((l) => l.slice(1)) };
+    };
+    const t1 = real('launcher-guard-runner', { NODE_TEST_CONTEXT: 'child-v8', [C.TEST_MACHINE]: '1' });
+    eq([t1.s.calls(), t1.there, t1.log], [[], true, [['remove-failed', 'a test runner started this launcher (NODE_TEST_CONTEXT): the crontab is left alone']]],
+      'in a process a test runner started, the launcher does not run crontab at all, flag or not, and keeps itself');
+    const t2 = real('launcher-guard-home', {});
+    eq([t2.s.calls(), t2.there, t2.log], [[], true, [['remove-failed', 'HOME is not the account\'s home folder: the crontab is left alone']]],
+      'with a HOME that is not the account\'s, as a test sets, it does not run crontab either');
+    const t3 = real('launcher-guard-flag', { [C.TEST_MACHINE]: '1' });
+    eq([t3.s.calls(), t3.s.table(), t3.there, t3.log.map((l) => l[0])], [['-l', '-'], user, false, ['removed']],
+      'on a test machine (AGENT_TOWER_TEST_MACHINE=1) it reads the crontab, writes it back without its own lines and keeps every other, then removes itself');
+    const t4 = real('launcher-guard-none', { [C.TEST_MACHINE]: '1' }, { none: true });
+    eq([t4.s.calls(), t4.s.table(), t4.there], [['-l'], null, false], 'with no crontab at all it writes nothing');
+    const t5 = real('launcher-guard-fails', { [C.TEST_MACHINE]: '1' }, { fail: true });
+    eq([t5.s.calls(), t5.there, t5.log], [['-l', '-'], true, [['remove-failed', 'crontab: crontab: refused']]], 'a crontab that refuses the write is logged, and the launcher stays to try again');
+    const only = (() => {
+      const w = world('launcher-guard-only', { extension: false });
+      const s = spy(w, { none: true });
+      fs.writeFileSync(path.join(w.top, 'spy-table'), C.withLines('', w.id, w.lines));
+      cp.spawnSync('/bin/sh', [w.launcher, 'minute', w.id], { env: { PATH: s.path, HOME: w.home, [C.TEST_MACHINE]: '1' }, encoding: 'utf8' });
+      return [s.calls(), s.table()];
+    })();
+    eq(only, [['-l', '-r'], null], 'a crontab that held only its lines is removed (crontab -r)');
+  }
+
+  {
+    const w = world('launcher-rotate', { build: false });
+    fs.writeFileSync(w.logFile, `${'x'.repeat(70000)}\n`);
+    launch(w);
+    eq([fs.statSync(`${w.logFile}.1`).size, words(w)], [70001, ['no-build']], 'past 64 KiB the log is moved to launcher.log.1 and begins again');
+  }
+
+  {
+    const w = world('launcher-calls');
+    const relative = cp.spawnSync('/bin/sh', [path.relative(w.top, w.launcher), 'minute', w.id], { cwd: w.top, env: { PATH: tools, HOME: w.home }, encoding: 'utf8' });
+    const badId = launch(w, { args: ['minute', 'not-an-id'] });
+    const shortId = launch(w, { args: ['minute', 'abc'] });
+    eq([relative.status, badId.status, shortId.status, words(w)], [64, 64, 64, []], 'run by a relative path or without its id, the launcher does nothing and exits 64');
+  }
+
+  {
+    /* The line cron runs, its command as cron hands it to sh, in a home whose path has a space. */
+    const w = world('launcher-cron-line', { spaces: true });
+    const command = Buffer.from(w.lines[1], 'latin1').toString('utf8').replace(/^\* \* \* \* \* /, '').replace(/\\%/g, '%');
+    const r = cp.spawnSync('/bin/sh', ['-c', command], { env: { PATH: tools, HOME: w.home, [A.TABLE_FILE]: w.table }, encoding: 'utf8' });
+    const rec = await recorded(w);
+    eq([r.status, rec && rec.slice(1, 4)], [0, [`arg=${w.main}`, 'arg=--home', `arg=${w.base}`]], 'the minute line, run by sh as cron runs it, starts the host');
+    const boot = Buffer.from(w.lines[0], 'latin1').toString('utf8').replace(/^@reboot /, '');
+    eq(boot.startsWith(`/bin/sh '${w.launcher}' boot ${w.id} `), true, 'the boot line runs the same launcher');
+  }
+};

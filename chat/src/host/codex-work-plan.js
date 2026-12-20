@@ -91,7 +91,9 @@ const names = require('../../../src/engines/codex/plugin-names');
 const { buildOrder, newerBuild } = require('../../../src/build-order');
 
 const KEYS = Object.freeze({ workPlan: 'agentTower.chat.workPlan', conversationBrief: 'agentTower.chat.conversationBrief',
-  timeZone: 'agentTower.chat.tellCodexYourTimeZone', resources: 'agentTower.chat.resources' });
+  timeZone: 'agentTower.chat.tellCodexYourTimeZone', resources: 'agentTower.chat.resources', scheduleTools: 'agentTower.chat.scheduleTools' });
+/* The scheduled tasks' own switch, without which the scheduled-task tools are not offered. */
+const SCHEDULED = 'agentTower.chat.scheduledTasks';
 /* Whether the chat pages draw a reply's images, and so whether the plugin tells Codex it can show one. */
 const REPLY_IMAGES = 'agentTower.chat.replyImages';
 const OWN_SWITCHES = Object.freeze([KEYS.timeZone, codexSettings.KEYS.wakeUps, codexSettings.KEYS.detachedEndNotices]);
@@ -417,6 +419,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   const settings = () => ({ mode: tokenMode.modeNow(vscode), workPlan: own(KEYS.workPlan, true) !== false,
     conversationBrief: own(KEYS.conversationBrief, true) !== false, timeZone: own(KEYS.timeZone, true) !== false,
     resources: own(KEYS.resources, true) !== false,
+    scheduleTools: own(KEYS.scheduleTools, true) !== false, scheduledTasks: own(SCHEDULED, false) === true,
     skillSearch: tokenMode.skillSearchValue(vscode), replyImages: own(REPLY_IMAGES, true) !== false, ...planOffer.offerValues(vscode) });
   const interfaceMode = () => tokenMode.unloadsPlugin(tokenMode.modeNow(vscode));
   /* Whether the work plan runs in Codex conversations: the token mode, and in Custom the work plan's own setting. */
@@ -1064,7 +1067,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
      */
     vscode.workspace.onDidChangeConfiguration((e) => {
       const mode = e.affectsConfiguration(tokenMode.SETTING);
-      if (!mode && !tokenMode.affectsSkillSearch(e) && !planOffer.affectsOffer(e) && ![...Object.values(KEYS), REPLY_IMAGES].some((k) => e.affectsConfiguration(k))) return;
+      if (!mode && !tokenMode.affectsSkillSearch(e) && !planOffer.affectsOffer(e) && ![...Object.values(KEYS), REPLY_IMAGES, SCHEDULED].some((k) => e.affectsConfiguration(k))) return;
       if (!writable()) return;
       run(changing(async (en) => {
         let again = false;
