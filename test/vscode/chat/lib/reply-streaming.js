@@ -19,6 +19,10 @@
  *                              last line, 300ms short of its end when the turn ends, shows whole once the turn ends
  *   asItArrives                a frame shows the first line before its end and the second paragraph's first line before
  *                              its end, as each piece is drawn as it comes
+ * On the Claude Code page, by paragraphs, a reply of two paragraphs is then followed by a Write call whose input streams
+ * for six seconds (helper/stand-in-turns/claude-reply-slow-call.js): a frame shows the reply whole before the call's row
+ * comes, as the Claude Code panel draws a text block whole at its content_block_stop, and the call's row comes seconds
+ * after that frame.
  * The setting goes back as it was, and the tabs the step opened close.
  */
 const fs = require('fs');
@@ -27,6 +31,7 @@ const t3 = require('./t3-replies-common');
 const oc = require('./opencode-turns');
 const { ownTabsClosed, chatTabs, closeNew } = require('./own-tabs');
 const { SCRIPT, TEXT } = require('../helper/stand-in-turns/claude-reply-lines');
+const SLOW = require('../helper/stand-in-turns/claude-reply-slow-call');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -93,6 +98,34 @@ function stopReading() {
   return st.seen;
 }
 
+/* From now on, on every animation frame, the text of the first reply row that comes after now and how many call rows
+   came after now, kept when either changes, until stopWatching(). */
+function startWatching() {
+  const rowsNow = () => [...document.querySelectorAll('#log > .msg.reply')];
+  const callsNow = () => document.querySelectorAll('#log > .tool').length;
+  const st = { on: true, t0: performance.now(), seen: [], n0: rowsNow().length, c0: callsNow() };
+  window.__replySlowCall = st;
+  const tick = () => {
+    if (!st.on) return;
+    const r = rowsNow()[st.n0];
+    const md = r && r.querySelector('.md');
+    const shown = !!r && !r.hidden && r.getClientRects().length > 0;
+    const text = shown && md ? md.textContent.replace(/\s+/g, ' ').trim() : '';
+    const calls = callsNow() - st.c0;
+    const last = st.seen[st.seen.length - 1];
+    if (!last || last.text !== text || last.calls !== calls) st.seen.push({ t: Math.round(performance.now() - st.t0), text, calls });
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  return true;
+}
+function stopWatching() {
+  const st = window.__replySlowCall;
+  if (!st) return [];
+  st.on = false;
+  return st.seen;
+}
+
 /* The words of `s` without its white space, which the paragraphs' markup may or may not keep between them. */
 const flat = (s) => s.replace(/\s+/g, '');
 const WHOLE = flat(TEXT);
@@ -107,6 +140,13 @@ function judge(seen) {
   const cut = seen.find((s) => shows(s.text, 'Then fix', 'the totals'));
   return { firstLine: !!firstLine, early: early ? early.t - (lineOne ? lineOne.t : 0) : null, second: !!second, cut: !!cut,
     whole: seen.some((s) => flat(s.text) === WHOLE), texts: seen.length };
+}
+
+/* What the frames of the reply followed by a slow call say: `seen` from stopWatching(). */
+function judgeSlowCall(seen) {
+  const whole = seen.find((s) => flat(s.text) === flat(SLOW.TEXT));
+  const call = seen.find((s) => s.calls > 0);
+  return { wholeBeforeCall: !!whole && whole.calls === 0, gap: whole && call ? call.t - whole.t : null };
 }
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
@@ -182,6 +222,20 @@ async function run(t) {
         const each = await once(p, c, 'asItArrives');
         check(each.ended && each.whole, `${p.agent}: as it arrives the reply streams in and ends with all of it shown`, { ended: each.ended, last: each.seen.slice(-2) });
         check(each.firstLine && each.early !== null, `${p.agent}: as it arrives a frame shows the first line, and the second paragraph's first line, before their ends`, each.seen);
+        if (p.name === 'claude') {
+          await setting(KEY, undefined);
+          await sleep(300);
+          await c.f.evaluate(startWatching);
+          await c.send('[turn:claude-reply-slow-call] notes');
+          const ended = await c.ended('Done.', 30000);
+          await sleep(500);
+          const seen = await c.f.evaluate(stopWatching).catch(() => []);
+          fs.writeFileSync(path.join(t.root, 'reply-streaming-claude-slow-call.json'), JSON.stringify(seen, null, 1));
+          const slow = judgeSlowCall(seen);
+          check(!!ended, `${p.agent}: a reply followed by a call whose input streams for ${(SLOW.PIECES * SLOW.CALL_MS) / 1000}s streams in and its turn ends`, seen.slice(-3));
+          check(slow.wholeBeforeCall, `${p.agent}: by paragraphs the reply shows whole once its text block ends, before the call's row comes`, seen);
+          check(slow.gap !== null && slow.gap >= (SLOW.PIECES * SLOW.CALL_MS) / 2, `${p.agent}: and the call's row comes seconds after, once its input has streamed`, { gap: slow.gap, seen });
+        }
       } finally {
         await c.close().catch(() => {});
       }
@@ -193,4 +247,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run: ownTabsClosed(run), handle, judge, SCRIPT };
+module.exports = { run: ownTabsClosed(run), handle, judge, judgeSlowCall, SCRIPT };
