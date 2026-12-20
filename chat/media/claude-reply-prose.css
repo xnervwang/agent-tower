@@ -106,6 +106,13 @@ body:not([data-agent="Codex"]) .md > :last-child {
 body:not([data-agent="Codex"]) .md :is(ul, ol) {
   padding-left: 1.8em;
 }
+/* A reply's row has no room at its sides, and chat.css has a row clip what it holds to its own box (content-visibility).
+   What stands out of the words shows in the log's room beside the row instead, as the panel's reply has it in room of
+   its own: the number of a list's hundredth or thousandth item, wider than the list's 1.8em, and the fill of code in a
+   line under a space it wraps after, which hangs past the line's end. */
+body:not([data-agent="Codex"]) #log > .msg.reply.tl {
+  overflow-clip-margin: var(--page-side, 16px);
+}
 body:not([data-agent="Codex"]) .md li:not(:first-child) {
   margin-top: .25em;
 }

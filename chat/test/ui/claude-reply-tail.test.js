@@ -7,8 +7,9 @@
  * A reply's image and its Copy and Bookmark on a Claude Code page (media/claude-reply-tail.css), as the Claude Code
  * panel's new look draws them:
  *   image        the panel's small corner, 4px
- *   Copy, Bookmark  24px buttons with a 16px icon, no gap, the row 5px left of the words, in the quiet ink, the row
- *                22px high as claude-reply-room.css measures it; Copy's icon two squares
+ *   Copy, Bookmark  24px buttons with a 16px icon in the quiet ink, the row 22px high as claude-reply-room.css
+ *                measures it; Copy's icon two squares. A command's answer's row has no gap and reaches 5px left of
+ *                the words; a reply's is where claude-reply-room.css puts it
  * The reply's time line sits in that row, and chat.css and claude-reply-room.css lay it out; this sheet has no rule
  * for it. A reply right after your message starts 4.5px lower than chat.css's room above a reply.
  * A Codex page keeps chat.css's.
@@ -58,9 +59,13 @@ test("a reply's image has the panel's 4px corner", () => {
   assert.equal(value(`${NOT_CX} .md img.reply-image`, 'border-radius'), '4px');
 });
 
-test('Copy and Bookmark are 24px buttons with a 16px icon, side by side, 5px left of the words, in the quiet ink', () => {
-  assert.equal(value(`${NOT_CX} :is(.msg.reply, .notice.said-note) > .reply-acts`, 'gap'), '0');
-  assert.equal(value(`${NOT_CX} :is(.msg.reply, .notice.said-note) > .reply-acts`, 'margin-left'), '-5px');
+test('Copy and Bookmark are 24px buttons with a 16px icon in the quiet ink; a command\'s answer\'s row is 5px left of its words', () => {
+  assert.equal(value(`${NOT_CX} .notice.said-note > .reply-acts`, 'gap'), '0');
+  assert.equal(value(`${NOT_CX} .notice.said-note > .reply-acts`, 'margin-left'), '-5px');
+  /* claude-reply-room.css sets the margin of a reply's row, which outweighs any rule here. */
+  for (const [sel, body] of rules(TAIL)) {
+    if (/\.msg\.reply[^,]*> \.reply-acts$/.test(sel)) assert.doesNotMatch(body, /margin-left:/, sel);
+  }
   const act = `${NOT_CX} :is(.msg.reply, .notice.said-note) > .reply-acts > .reply-act`;
   assert.equal(value(act, 'width'), '24px');
   assert.equal(value(act, 'height'), '24px');

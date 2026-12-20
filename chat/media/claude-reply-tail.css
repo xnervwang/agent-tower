@@ -12,12 +12,13 @@ body:not([data-agent="Codex"]) .md img.reply-image {
   border-radius: 4px;
 }
 
-/* Copy and Bookmark are the panel's buttons: 24px wide with a 16px icon, side by side with no gap, the row reaching
-   5px left of the words so the first icon sits under their start, in the panel's quiet ink. The row stays 22px high,
-   each button a pixel into the room above and below it, except where claude-reply-room.css gives a Claude Code
-   reply's row its own height (24px under the last reply of a turn, as the panel's). A command's answer drawn as a
-   note with its Copy (claude-command-note.js `said-note`) has the same button. */
-body:not([data-agent="Codex"]) :is(.msg.reply, .notice.said-note) > .reply-acts {
+/* Copy and Bookmark are the panel's buttons: 24px wide with a 16px icon, in the panel's quiet ink. The row stays 22px
+   high, each button a pixel into the room above and below it, except where claude-reply-room.css gives a Claude Code
+   reply's row its own height (24px under the last reply of a turn, as the panel's); that sheet also puts a reply's
+   buttons side by side at the right end of its time line. A command's answer drawn as a note with its Copy
+   (claude-command-note.js `said-note`) has the same button, its row reaching 5px left of the words so the icon sits
+   under their start. */
+body:not([data-agent="Codex"]) .notice.said-note > .reply-acts {
   gap: 0;
   margin-left: -5px;
 }
