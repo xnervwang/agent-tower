@@ -21,6 +21,7 @@
  *   - its checkpoint in the conversation host is marked 'antigravity'.
  * agy offers no way to rename or delete a conversation over ACP, nor to rewind one.
  */
+const childProcess = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -42,6 +43,10 @@ const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
 const PANEL_VAR = 'AGENT_TOWER_ANTIGRAVITY_PANEL';
 /* The config options shown next to the model, in this order: [the conversation's option id, agy's config id]. */
 const SHOWN_OPTIONS = Object.freeze([['mode', 'mode'], ['effort', 'thought_level']]);
+/* How long `agy mcp list` may run, and how much it may print. */
+const MCP_LIST_MS = 60000;
+const MCP_LIST_MAX = 1024 * 1024;
+const ANSI = /\x1b\[[0-9;?]*[ -\/]*[@-~]/g;
 
 /* The engine's id of the model agy names `v`. */
 const modelId = (v) => (v ? `${MODEL_PREFIX}${v}` : '');
@@ -109,6 +114,7 @@ const promptOf = (text, extra, caps) => acpPrompt(text, extra, caps, ocMapper.im
  *   idleStopMs, now, log
  *   newSessionTimeoutMs, initializeTimeoutMs, restartFirstMs, restartMostMs, stableMs, stopWaitMs
  *                  override the handle's waits of those names
+ *   mcpListMs      how long `agy mcp list` may run (MCP_LIST_MS when not given)
  *   spawn          what starts agy, in place of child_process.spawn (the conversation host's runners)
  *   findAgy, startAcp   test seams
  */
@@ -168,6 +174,34 @@ function createAntigravity(opts = {}) {
     const rows = [program, p ? `Antigravity agy acp: running as process ${p.pid}, channel ${p.channel}` : 'Antigravity agy acp: not running in this window'];
     if (api.needsSignIn()) rows.push('Antigravity sign-in: agy asks for one; run Sign In to Claude Code or Codex and pick Antigravity');
     return rows;
+  };
+
+  /* Show MCP Servers' listing for conversation `sessionId` (chat/src/host/mcp-servers.js): `agy mcp list` after the
+     channel's own arguments, with the program and environment a start of agy for that conversation would have
+     (handle.js launchFor), in the conversation's folder `cwd` when it exists, where agy reads that workspace's own
+     servers (https://antigravity.google/docs/mcp/).
+     Resolves { command, output, failed }: the command line, what it printed on its standard output and error, and
+     why it did not succeed ('' when it did). Rejects with the program's EngineError when there is no agy to run. */
+  const mcpListMs = opts.mcpListMs > 0 ? opts.mcpListMs : MCP_LIST_MS;
+  api.mcpListing = function mcpListing({ sessionId = '', cwd = '' } = {}) {
+    let launch;
+    try { launch = api.launchFor(typeof sessionId === 'string' ? sessionId : ''); } catch (e) { return Promise.reject(e); }
+    const args = [...launch.channel.args, 'mcp', 'list'];
+    const command = [launch.found.path, ...args].join(' ');
+    const isDir = (p) => { try { return !!p && fs.statSync(p).isDirectory(); } catch (_) { return false; } };
+    const where = typeof cwd === 'string' && isDir(cwd) ? cwd : isDir(root) ? root : undefined;
+    return new Promise((resolve) => {
+      childProcess.execFile(launch.found.path, args, { cwd: where, env: launch.env, timeout: mcpListMs, maxBuffer: MCP_LIST_MAX, windowsHide: true }, (err, stdout, stderr) => {
+        const output = [String(stdout || ''), String(stderr || '')].map((x) => x.replace(ANSI, '').trim()).filter(Boolean).join('\n');
+        let failed = '';
+        if (err && err.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') failed = `printed more than ${MCP_LIST_MAX / 1024 / 1024} MB`;
+        else if (err && err.killed) failed = `did not finish within ${mcpListMs / 1000} seconds`;
+        else if (err && typeof err.code === 'number') failed = `exited with code ${err.code}`;
+        else if (err && err.signal) failed = `was stopped by ${err.signal}`;
+        else if (err) failed = `could not be started: ${err.message}`;
+        resolve({ command, output, failed });
+      });
+    });
   };
   return api;
 }

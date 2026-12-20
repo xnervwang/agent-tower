@@ -162,6 +162,7 @@ In the **Command Palette**, each command title starts with `Agent Tower: `.
 | **New Antigravity Conversation** | Starts an Antigravity conversation in an editor tab, whatever agent the **New** bar shows: [Start an Antigravity conversation](#start-an-antigravity-conversation) |
 | **Sign In to Claude Code or Codex** | Choose Antigravity to run `agy acp --login` in a terminal, for the channel you pick: [Sign in](#sign-in) |
 | **Agent Tower: Show Status** | Shows the `agy` Agent Tower found, whether `agy acp` runs in this window and whether `agy` asks for a sign-in: [Check that it works](#check-that-it-works) |
+| **Show MCP Servers** | With an Antigravity conversation in front, runs `agy mcp list` in the conversation's folder with the first channel's program, arguments and environment variables, and shows what it prints. If Agent Tower finds no `agy`, or the command fails or runs for more than a minute, it says why. To add a server, run `agy mcp add` in a terminal |
 
 ## Limits
 

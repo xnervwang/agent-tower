@@ -1,8 +1,9 @@
 {
   "id": "mcp-servers",
-  "what": "Show MCP Servers lists the MCP servers OpenCode 2's configuration sets in an output channel, without their state (OpenCode 1: the output of opencode mcp list)",
+  "what": "Show MCP Servers lists the MCP servers OpenCode 2's configuration sets in an output channel, without their state (OpenCode 1: the output of opencode mcp list); with an Antigravity page in front, what the channel's agy mcp list prints",
   "steps": [
-    "replies"
+    "replies",
+    "antigravity-commands"
   ],
   "looks": [
     "22-mcp"

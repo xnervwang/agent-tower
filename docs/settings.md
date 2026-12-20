@@ -215,7 +215,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **Clear Amazon Bedrock API Key** | yes, in a trusted workspace |  | [OpenCode](opencode.md#commands) |
 | **Download Python for Work Plans** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Look for Python Again for Work Plans** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
-| **Show MCP Servers** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands), [Codex](codex.md#commands) |
+| **Show MCP Servers** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands), [Codex](codex.md#commands), [Antigravity](antigravity.md#commands) |
 | **Show Logs** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Show Typing Delay** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Choose How Replies Stream** | yes, in a trusted workspace | A click on the reply streaming item at the right end of the status bar | [Chat pages](chat.md#commands) |

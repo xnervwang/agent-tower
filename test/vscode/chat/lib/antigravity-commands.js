@@ -17,6 +17,9 @@
  *   /help    typed in full and sent with Enter, opens the Slash commands dialog, which lists /review; nothing reaches agy
  *   /review  lit by "/rev" and taken with Enter, is put in the box with a space after it, for words to follow, and is
  *            not sent
+ *   MCP      Show MCP Servers with that page in front writes what the channel's `agy mcp list` printed (the stand-in's
+ *            made-up servers) under the command that ran, and the way to add one with `agy mcp add`, and nothing of
+ *            OpenCode's
  * The channel and the tabs are put back.
  */
 const path = require('path');
@@ -115,11 +118,17 @@ async function run(t) {
     await sleep(1000);
     check(!!filled && k.prompts(log).length === p1, 'antigravity commands: Enter puts "/review " in the box for words to follow, and sends nothing to agy', { box: (filled || await read(f) || {}).input, sent: k.prompts(log).slice(p1) });
     await f.fill('#input', '');
+
+    // CM5. Show MCP Servers with the Antigravity page in front.
+    const mcp = await call('return await vscode.commands.executeCommand("agentTower.chat.showMcpServers");').catch((e) => `failed: ${e.message}`);
+    const said = String(mcp || '');
+    check(/^\$ \S.*fake-agy\.js mcp list \(/.test(said) && said.includes('docs-search  http  enabled  https://docs.example/mcp') && said.includes('`agy mcp add`') && !said.includes('opencode mcp') && !said.includes("OpenCode's"),
+      "antigravity commands: Show MCP Servers with an Antigravity page in front writes what the channel's agy mcp list printed, and nothing of OpenCode's", said);
+    await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
   } finally {
     for (const id of made) await k.close(id);
     await k.putBack(was).catch(() => {});
   }
-  void call;
 }
 
 module.exports = { run, readCommands };

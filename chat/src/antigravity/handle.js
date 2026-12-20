@@ -1272,6 +1272,18 @@ function createAcpHandle({ transport, mapper, dialect, runner = {}, hooks = {} }
       const c = channelNow();
       return runner.find(c, { ...baseEnv(), ...c.env });
     },
+    /* What a start of the program for conversation `id` would run with, as ensure() reads it in the scope of the
+       conversation's window (without `id`, of where it is asked): { found, channel, env }, `found` being runner.find()'s
+       { path, version }, `channel` the channel and `env` its variables over the base environment. Starts nothing;
+       throws runner.find()'s error when there is no program. */
+    launchFor(id) {
+      const read = () => {
+        const channel = channelNow();
+        const env = { ...baseEnv(), ...channel.env };
+        return { found: runner.find(channel, env), channel, env };
+      };
+      return typeof id === 'string' && id ? inConversation(id, read) : read();
+    },
     /* The program found when a channel names none. */
     programFound() {
       return runner.find({ name: '', program: '', args: [], env: {} }, baseEnv());

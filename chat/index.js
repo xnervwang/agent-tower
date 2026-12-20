@@ -4063,50 +4063,38 @@ function start(context, log, gate, channel, core) {
     accountChanged: () => claudeAccountChanged() });
   subs.push(...claudeAccount.register());
 
-  /* OpenCode's MCP servers in an output channel of its own: on OpenCode 2 those its configuration sets, on OpenCode 1
-     `opencode mcp list`; servers are added with an OpenCode page's /mcp or in OpenCode's configuration. For a
-     Codex conversation, the one named or the chat tab in front, Codex's servers (src/host/codex-commands.js); for a Claude
-     Code conversation, its program's (src/host/claude-extras.js mcpText). */
+  /* Show MCP Servers, in an output channel of its own, for the conversation named or the chat tab in front: Codex's
+     servers for a Codex conversation, its program's for a Claude Code one, what `agy mcp list` prints for an Antigravity
+     one, and otherwise OpenCode's: on OpenCode 2 those its configuration sets for the conversation's folder, without
+     their state, as a private server's connections are not those of the conversations', on OpenCode 1
+     `opencode mcp list` (src/host/mcp-servers.js). */
   let mcpChannel = null;
+  const mcpServers = require('./src/host/mcp-servers').createMcpServers({
+    engineOf: (id) => backend.engineOf(id),
+    codexText: (id) => codexCommands.mcpText(id),
+    claudeText: (id) => {
+      const e = manager.get(id);
+      return require('./src/host/claude-extras').mcpText(e && e.conversation, { title: String((e && e.conversation && e.conversation.title) || '') });
+    },
+    /* Made with the others when nothing has needed one yet, as Codex's (src/host/codex-commands.js engine). */
+    antigravity: () => {
+      try { backend.engines(); } catch (_) { /* none */ }
+      return backend.engine('antigravity');
+    },
+    cwdOf: (id) => { const e = id ? manager.get(id) : null; return (e && e.conversation && e.conversation.cwd) || ''; },
+    folder: () => folderPaths()[0] || '',
+    openCode2: () => backend.canRename(undefined) === true,
+    savedServers: (cwd) => backend.savedData('mcpServers', { cwd }),
+    mcpList: () => backend.mcpList(),
+  });
   async function showMcp(sessionId) {
     if (!mcpChannel) { mcpChannel = vscode.window.createOutputChannel(`${brand.displayName}: MCP Servers`); subs.push(mcpChannel); }
     const of = typeof sessionId === 'string' && sessionId ? sessionId : (conversationOf(undefined) || frontId);
-    if (of && backend.engineOf(of) === 'codex') {
-      const listed = await codexCommands.mcpText(of);
-      mcpChannel.clear();
-      mcpChannel.appendLine(listed);
-      mcpChannel.show(true);
-      return listed;
-    }
-    if (of && backend.engineOf(of) === 'claude') {
-      const e = manager.get(of);
-      const listed = await require('./src/host/claude-extras').mcpText(e && e.conversation, { title: String((e && e.conversation && e.conversation.title) || '') });
-      mcpChannel.clear();
-      mcpChannel.appendLine(listed);
-      mcpChannel.show(true);
-      return listed;
-    }
-    /* On OpenCode 2 the servers its configuration sets for the conversation's folder (src/host/opencode-store.js
-       serversText), without their state: a private server's connections are not those of the conversations'. */
-    if (backend.canRename(undefined) === true) {
-      const e = of ? manager.get(of) : null;
-      const cwd = (e && e.conversation && e.conversation.cwd) || folderPaths()[0] || '';
-      let listed;
-      try { listed = require('./src/host/opencode-store').serversText(await backend.savedData('mcpServers', { cwd }), cwd); } catch (err) { listed = `OpenCode's MCP servers could not be read: ${(err && err.message) || err}`; }
-      mcpChannel.clear();
-      mcpChannel.appendLine(listed);
-      mcpChannel.show(true);
-      return listed;
-    }
-    let text;
-    try { text = await backend.mcpList(); } catch (e) { text = `opencode mcp list failed: ${(e && e.message) || e}`; }
+    const { lines, value } = await mcpServers.shown(of);
     mcpChannel.clear();
-    mcpChannel.appendLine(`$ opencode mcp list (${new Date().toLocaleString()})`);
-    mcpChannel.appendLine(text || '(no output)');
-    mcpChannel.appendLine('');
-    mcpChannel.appendLine('Add a server with `opencode mcp add` in a terminal, or in OpenCode\'s configuration file.');
+    for (const line of lines) mcpChannel.appendLine(line);
     mcpChannel.show(true);
-    return text;
+    return value;
   }
 
   /* What the conversation host and its engines logged since Show Logs last showed it, the programs' standard error among
