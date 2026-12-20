@@ -9,16 +9,20 @@
  * store.js's and the times time.js's; what a run does is the `dispatch` it is given.
  *
  * A pass looks at every task of this machine that this build understands (format.js) and whose target is an existing
- * conversation of an agent this build knows (src/engines/registry.js); tasks of another machine, of a newer format, of
- * an agent not known here, or that would open a new conversation are shown and left alone: never run, changed or
- * removed here, and never handed to another agent in its place. A request that names an agent not known here is
- * refused. A pass runs at each task's next run time and at least every LIMITS.tickMs, and after every request.
+ * conversation, or a new one in a folder, of an agent this build knows (src/engines/registry.js); tasks of another
+ * machine, of a newer format or of an agent not known here are shown and left alone: never run, changed or removed
+ * here, and never handed to another agent in its place. A request that names an agent not known here is refused. A
+ * task that starts a new conversation each time (target kind 'new') runs only while the windows' switch for those is
+ * on as well (enabled.json newConversations, agentTower.chat.scheduledNewConversations); while it is off such a task is
+ * listed and not run, as by the builds before such tasks ran, and Run now refuses it (new-off). A pass runs at each
+ * task's next run time and at least every LIMITS.tickMs, and after every request.
  *
- * Whether a task runs while VS Code is closed (`whenClosed`) follows what its agent can do (registry.js
- * resumesWithoutWindow): a new task runs so unless told otherwise where the host can continue the agent's
- * conversations with no window, and not where it cannot; a request that asks for it there is refused
- * (closed-unsupported), and a task whose target changes to such an agent's conversation is set not to. A task of such
- * an agent set to run so all the same (one kept from before) neither holds the host nor wants the system's entry.
+ * Whether a task runs while VS Code is closed (`whenClosed`) follows what its agent can do with no window open
+ * (registry.js): continue one of its conversations (resumesWithoutWindow) for a task that sends to one, start a new one
+ * (startsWithoutWindow) for a task that starts one. A new task runs so unless told otherwise where the host can, and
+ * not where it cannot; a request that asks for it there is refused (closed-unsupported), and a task whose target
+ * changes to one the host cannot reach so is set not to. A task set to run so all the same (one kept from before)
+ * neither holds the host nor wants the system's entry.
  *
  * Slots and runs. Each time a task's schedule names is a slot (time.js); its run is due at the slot plus the task's
  * offset, and is known by `<id>-<slot>`, so that a slot is run once: one that already has a record is not run again,
@@ -51,6 +55,14 @@
  * task paused so is given its slot again when the user resumes it (the state's `retrySlot`): it runs at its time, or,
  * that time gone, is caught up or discarded as a slot missed while no host ran; one whose run went already is done.
  *
+ * A task that starts a new conversation each time: its run is told (run.previousKey) the conversation the task's
+ * latest run started, for it to be skipped while that one still runs, and hands the conversation it starts as soon as
+ * it has one (run.onConversation(key)), which goes into the run's record while it is still dispatched, so that a host
+ * that stops then leaves the record unknown with the conversation named. Of the conversations its runs started, those
+ * of the latest KEEP_NEW runs are kept; each one older is handed once to deps.onRetire(task, keys), to be archived, and
+ * its record marked `retired`. The user's delete of such a task hands every conversation of it not handed yet; a
+ * model's delete, which only stops the task, hands none.
+ *
  * Who changes a task: requests are made `by` the user (the windows) or by a model ({ kind: 'model', key, permission?,
  * trust? }, `key` the host key of the conversation the host found made the request, and `permission` and `trust` what
  * the host found of that conversation's permission mode and folder). A model's new task, and its change to a task's
@@ -70,8 +82,8 @@
  *
  * deps: store (store.js), now(), timers { setTimeout, clearTimeout }, dispatch, context (dispatch's third argument),
  * targetGone(task) (a promise of true, false, or null when that cannot be told), machine, machineLabel, alive(pid,
- * procStart), pid, emit(id), onHold(holding), onWant(wanted), blocked() ('' or why nothing runs), log(line), limits (to
- * override LIMITS).
+ * procStart), pid, emit(id), onHold(holding), onWant(wanted), blocked() ('' or why nothing runs), onRetire(task, keys)
+ * (the conversations of a task that starts new ones to archive), log(line), limits (to override LIMITS).
  *
  * No editor API here.
  */
@@ -81,11 +93,20 @@ const time = require('./time');
 const { tooNew } = require('./format');
 const registry = require('../engines/registry');
 
-/* Whether `engine` is an agent this build knows, and whether the host can continue its conversations with no window. */
+/* Whether `engine` is an agent this build knows, and whether the host can, with no window, do what a task of `target`
+   does with its agent: continue its conversation, or start a new one. */
 const knownAgent = (engine) => registry.isEngine(engine);
-const closedOk = (engine) => !!registry.byId(engine) && registry.byId(engine).resumesWithoutWindow === true;
-/* Why a task of `engine` cannot run while VS Code is closed. */
-const closedWhy = (engine) => `closed-unsupported: ${registry.labelOf(engine) || 'its agent'} cannot continue a conversation while no VS Code window is open, so its tasks run only while VS Code is open`;
+const startsNew = (target) => !!target && target.kind === 'new';
+const closedOk = (target) => {
+  const d = registry.byId(String((target && target.engine) || ''));
+  return !!d && (startsNew(target) ? d.startsWithoutWindow : d.resumesWithoutWindow) === true;
+};
+/* Why a task of `target` cannot run while VS Code is closed. */
+const closedWhy = (target) => `closed-unsupported: ${registry.labelOf(String((target && target.engine) || '')) || 'its agent'} cannot ${startsNew(target) ? 'start' : 'continue'} a conversation while no VS Code window is open, so its tasks run only while VS Code is open`;
+/* How many of the latest runs of a task that starts a new conversation keep theirs. */
+const KEEP_NEW = 20;
+/* Why a task that starts a new conversation does not run. */
+const NEW_OFF = 'new-off: tasks that start a new conversation are turned off (agentTower.chat.scheduledNewConversations)';
 
 const LIMITS = Object.freeze({
   concurrent: 3,
@@ -187,6 +208,8 @@ function createScheduler(deps = {}) {
   let stopped = false;
   let started = false;
   let on = false;
+  /* Whether the tasks that start a new conversation run as well. */
+  let newOn = false;
   /* Why nothing runs though the switch is on, or ''. */
   let blockedWhy = '';
   let holding = false;
@@ -197,7 +220,10 @@ function createScheduler(deps = {}) {
   const oneShot = (task) => !!(task && task.schedule && task.schedule.type === 'at');
   const anchorOf = (task) => Number(task && task.createdAt) || 0;
   const approvedNow = (task) => !!(task && task.approval && task.approval.state === 'approved' && task.approval.revision === task.revision);
-  const executable = (task) => !!(task && task.target && task.target.kind === 'conversation');
+  /* A task that sends to an existing conversation, or one that starts a new conversation while those run. */
+  const executable = (task) => !!(task && task.target && (task.target.kind === 'conversation' || (startsNew(task.target) && newOn)));
+  /* A task of a kind this build runs, whether or not its switch is on now. */
+  const runnable = (task) => !!(task && task.target && (task.target.kind === 'conversation' || startsNew(task.target)));
   const readOnlyOf = (task, state) => {
     if (tooNew(task) || tooNew(state)) return 'format-newer';
     if (String((task && task.machine) || '') !== machine) return 'machine-other';
@@ -322,7 +348,8 @@ function createScheduler(deps = {}) {
     return q;
   }
 
-  /* Moves active task `task` with state `s` on to now: true when `s` changed. `live` is the windows' switch. */
+  /* Moves active task `task` with state `s` on to now: true when `s` changed. `live` is the windows' switch for the
+     task's kind. */
   function advance(task, s, live) {
     const id = task.id, t = now();
     if (s.status !== 'active') return false;
@@ -356,7 +383,8 @@ function createScheduler(deps = {}) {
     s.nextDueAt = oneShot(task) ? 0 : time.nextSlot(task.schedule, task.tz, last, { anchor: anchorOf(task) });
     if (!live) {
       /* The windows' switch is off: the slot goes by unrun, and a one-time task with it. */
-      if (oneShot(task)) { s.lastRun = lastOf(note(id, last, 'discarded', 'switched-off: scheduled tasks were turned off when it came', extra)); s.status = 'missed'; delete s.retrySlot; }
+      const off = on && startsNew(task.target) ? 'switched-off: tasks that start a new conversation were turned off when it came' : 'switched-off: scheduled tasks were turned off when it came';
+      if (oneShot(task)) { s.lastRun = lastOf(note(id, last, 'discarded', off, extra)); s.status = 'missed'; delete s.retrySlot; }
       return true;
     }
     if (t - (last + off) <= limits.lateMs) { offer(task, s, last, { extra }); return true; }
@@ -390,7 +418,7 @@ function createScheduler(deps = {}) {
       const task = store.task(id);
       const s = store.state(id);
       if (!task || !s || readOnlyOf(task, s) || !executable(task) || s.status !== 'active' || !approvedNow(task)) continue;
-      if (task.whenClosed !== false && closedOk(task.target.engine)) hold = true;
+      if (task.whenClosed !== false && closedOk(task.target)) hold = true;
       const at = Number(s.nextDueAt) > 0 ? Number(s.nextDueAt) + (Number(s.offsetMs) || 0) : 0;
       if (at && (!next || at < next)) next = at;
     }
@@ -407,6 +435,7 @@ function createScheduler(deps = {}) {
     const sw = store.enabled();
     try { blockedWhy = typeof deps.blocked === 'function' ? String(deps.blocked() || '') : ''; } catch (_) { blockedWhy = ''; }
     on = sw.enabled && sw.runInBackground && !blockedWhy;
+    newOn = on && sw.newConversations === true;
     beat();
     expireQueue();
     for (const id of store.ids()) {
@@ -414,10 +443,10 @@ function createScheduler(deps = {}) {
       const task = store.task(id);
       if (!task) continue;
       const stored = store.state(id);
-      if (readOnlyOf(task, stored) || !executable(task)) continue;
+      if (readOnlyOf(task, stored) || !runnable(task)) continue;
       const s = plainState(stored || blankState(id, approvedNow(task) ? 'active' : 'pending', approvedNow(task) ? null : 'approval-needed'));
       let changed = !stored;
-      try { changed = advance(task, s, on) || changed; } catch (e) { say(`task ${id}: ${(e && e.message) || e}`); }
+      try { changed = advance(task, s, startsNew(task.target) ? newOn : on) || changed; } catch (e) { say(`task ${id}: ${(e && e.message) || e}`); }
       if (changed) { writeState(id, s); emit(id); }
     }
     reckon();
@@ -473,7 +502,7 @@ function createScheduler(deps = {}) {
   function startWhy(task, s, q) {
     const ro = readOnlyOf(task, s);
     if (ro) return `${ro}: this host does not run it`;
-    if (!executable(task)) return 'not-runnable: its target is not an existing conversation';
+    if (!executable(task)) return startsNew(task && task.target) ? NEW_OFF : 'not-runnable: its target is not an existing conversation';
     if (!approvedNow(task)) return 'approval-needed: the user has not approved this revision';
     const status = (s && s.status) || 'active';
     if (status === 'cancelled' || status === 'pending') return `${status}: the task does not run`;
@@ -500,7 +529,7 @@ function createScheduler(deps = {}) {
     const why = startWhy(task, store.state(id), q);
     if (why) { left('skipped', why); return; }
     let gone = null;
-    try { gone = await targetGone(task); } catch (_) { gone = null; }
+    if (!startsNew(task.target)) { try { gone = await targetGone(task); } catch (_) { gone = null; } }
     if (gone === true) {
       left('skipped', 'target-gone: its target conversation is not among this machine\'s conversations');
       return;
@@ -518,22 +547,54 @@ function createScheduler(deps = {}) {
     task = store.task(id);
     if (!task || startWhy(task, store.state(id), q)) { store.release(id); r.owner = null; left('skipped', startWhy(task || {}, store.state(id), q) || 'removed: the task is gone'); return; }
     const t = now();
+    /* The conversation the task's latest run started, for a task that starts one. */
+    const previousKey = startsNew(task.target) ? ((store.runs(id).filter((x) => x.doc.conversationKey).pop() || { doc: {} }).doc.conversationKey || '') : '';
     r.n = store.runsOfSlot(id, q.slot).length + 1;
     r.record = { runId, slot: q.slot, catchUp: !!q.catchUp, claimedAt: owner.at, dispatchedAt: t, endedAt: 0, outcome: 'dispatched', reason: null,
       conversationKey: null, summary: '', seen: false, ...q.extra };
     store.putRun(id, q.slot, r.n, r.record);
     patchState(id, (s) => { s.lastRun = lastOf(r.record); });
+    /* The conversation a run starts, kept in its record at once. */
+    const onConversation = (key) => {
+      const k = typeof key === 'string' ? key.slice(0, 200) : '';
+      if (!k || r.record.outcome !== 'dispatched' || deleted.has(id) || !store.task(id) || running.get(id) !== r) return;
+      r.record.conversationKey = k;
+      store.putRun(id, q.slot, r.n, r.record);
+      emit(id);
+    };
     const minutes = Math.min(MAX_RUN_MINUTES, Math.max(1, Math.floor(Number(task.maxRunMinutes)) || DEFAULT_RUN_MINUTES));
     let limit = null;
     const result = await new Promise((resolve) => {
       limit = timers.setTimeout(() => resolve({ outcome: 'timeout', reason: `timeout: the run took longer than ${minutes} minutes` }), minutes * 60e3);
       if (limit && typeof limit.unref === 'function') limit.unref();
       Promise.resolve()
-        .then(() => dispatch(task, { runId, slot: q.slot, catchUp: !!q.catchUp, manual: !!q.manual, prompt: task.prompt, target: task.target }, deps.context))
+        .then(() => dispatch(task, { runId, slot: q.slot, catchUp: !!q.catchUp, manual: !!q.manual, prompt: task.prompt, target: task.target,
+          ...(startsNew(task.target) ? { previousKey, onConversation } : {}) }, deps.context))
         .then(resolve, (e) => resolve({ outcome: 'failed', reason: `dispatch-error: ${String((e && e.message) || e).slice(0, 200)}` }));
     });
     timers.clearTimeout(limit);
     end(task, q, r, result);
+  }
+
+  /* Hands to deps.onRetire, once each, the conversations task `id` started that are past its latest KEEP_NEW, or with
+     `all` every one not handed yet (the user deleted the task), and marks their records retired; the keys handed. */
+  function retire(id, all = false) {
+    if (typeof deps.onRetire !== 'function') return [];
+    const task = store.task(id);
+    if (!task) return [];
+    const started = store.runs(id).filter((x) => typeof x.doc.conversationKey === 'string' && x.doc.conversationKey && (all || x.doc.outcome !== 'dispatched'));
+    const old = (all ? started : started.slice(0, Math.max(0, started.length - KEEP_NEW))).filter((x) => x.doc.retired !== true);
+    if (!old.length) return [];
+    const keys = [...new Set(old.map((x) => x.doc.conversationKey))];
+    try { deps.onRetire(task, keys); } catch (e) { say(`the conversations of task ${id} to archive: ${(e && e.message) || e}`); return []; }
+    if (!all) {
+      for (const x of old) {
+        const doc = Object.assign({}, x.doc, { retired: true });
+        delete doc.format; delete doc.writer;
+        store.putRun(id, x.slot, x.n, doc);
+      }
+    }
+    return keys;
   }
 
   /* Writes the end of run `r`: the record, then the state, then the claim let go. */
@@ -544,9 +605,10 @@ function createScheduler(deps = {}) {
     const reason = typeof res.reason === 'string' && res.reason ? res.reason.slice(0, 300) : (outcome === 'unknown' ? 'no-outcome: the run gave none' : null);
     running.delete(id);
     if (deleted.has(id) || !store.task(id)) { reckon(); pump(); return; }
-    Object.assign(r.record, { endedAt: now(), outcome, reason, conversationKey: typeof res.conversationKey === 'string' ? res.conversationKey.slice(0, 200) : null,
+    Object.assign(r.record, { endedAt: now(), outcome, reason, conversationKey: typeof res.conversationKey === 'string' && res.conversationKey ? res.conversationKey.slice(0, 200) : r.record.conversationKey || null,
       summary: summaryOf(res.summary) });
     store.putRun(id, q.slot, r.n, r.record);
+    if (startsNew(task.target)) retire(id);
     const word = wordOf(reason);
     patchState(id, (s, t) => {
       s.lastRun = lastOf(r.record);
@@ -628,7 +690,9 @@ function createScheduler(deps = {}) {
       if (!Number.isInteger(src.maxRunMinutes) || src.maxRunMinutes < 1 || src.maxRunMinutes > MAX_RUN_MINUTES) return refuse(`maxRunMinutes is a whole number from 1 to ${MAX_RUN_MINUTES}`);
       out.maxRunMinutes = src.maxRunMinutes;
     }
-    if ('permission' in src) out.permission = { recorded: text(src.permission && src.permission.recorded, 200) };
+    /* `unasked`: the user confirmed that the new conversations of a task that starts them run every tool without
+       asking (src/schedules/permission.js startsUnasked). */
+    if ('permission' in src) out.permission = Object.assign({ recorded: text(src.permission && src.permission.recorded, 200) }, src.permission && src.permission.unasked === true ? { unasked: true } : {});
     if ('trust' in src) {
       const tr = src.trust;
       out.trust = tr && typeof tr === 'object' ? { trusted: tr.trusted === true, realPath: text(tr.realPath, 4096), at: Number(tr.at) || 0 } : null;
@@ -700,7 +764,7 @@ function createScheduler(deps = {}) {
       const next = !readOnly && executable(task) && state.status === 'active' ? time.upcoming(task, now(), 3) : [];
       tasks.push({ task, state, lastRuns, unseen, readOnly, next, running: running.has(id), queued: queue.some((q) => q.id === id) });
     }
-    return { tasks, on, machine, ...(blockedWhy ? { blocked: blockedWhy } : {}) };
+    return { tasks, on, newConversations: newOn, machine, ...(blockedWhy ? { blocked: blockedWhy } : {}) };
   }
 
   function create(args, by = { kind: 'user' }) {
@@ -713,13 +777,12 @@ function createScheduler(deps = {}) {
     }
     /* A model's task keeps what the host found of its conversation, in the user's fields. */
     const found = model ? Object.assign({ permission: { recorded: text(by.permission, 200) } }, by.trust && typeof by.trust === 'object' ? { trust: by.trust } : {}) : {};
-    /* It runs while VS Code is closed unless told otherwise, where its agent's conversations can be continued then. */
-    const engine = src.target && typeof src.target === 'object' ? String(src.target.engine || '') : '';
-    const fields = cleanFields(Object.assign({ catchUp: true, whenClosed: closedOk(engine), maxRunMinutes: DEFAULT_RUN_MINUTES, expiresAt: model ? now() + MODEL_EXPIRY_MS : null,
+    /* It runs while VS Code is closed unless told otherwise, where the host can do what it does then. */
+    const fields = cleanFields(Object.assign({ catchUp: true, whenClosed: closedOk(src.target && typeof src.target === 'object' ? src.target : null), maxRunMinutes: DEFAULT_RUN_MINUTES, expiresAt: model ? now() + MODEL_EXPIRY_MS : null,
       permission: { recorded: '' } }, src, found));
     if (fields.refused) return fields;
     for (const k of ['name', 'prompt', 'target', 'schedule', 'tz']) if (!(k in fields)) return refuse(`a task needs its ${k}`);
-    if (fields.whenClosed === true && !closedOk(fields.target.engine)) return refuse(closedWhy(fields.target.engine));
+    if (fields.whenClosed === true && !closedOk(fields.target)) return refuse(closedWhy(fields.target));
     const bad = time.checkSchedule(fields.schedule, fields.tz);
     if (bad) return refuse(bad);
     if (model) {
@@ -773,9 +836,8 @@ function createScheduler(deps = {}) {
     if (bad) return refuse(bad);
     /* Running while VS Code is closed is asked for only of an agent whose conversations can be continued then; a task
        whose target changes to another agent's conversation follows what that one can do. */
-    const engine = String((task.target && task.target.engine) || '');
-    if (fields.whenClosed === true && !closedOk(engine)) return refuse(closedWhy(engine));
-    if ('target' in fields && !('whenClosed' in fields) && task.whenClosed !== false && !closedOk(engine)) task.whenClosed = false;
+    if (fields.whenClosed === true && !closedOk(task.target)) return refuse(closedWhy(task.target));
+    if ('target' in fields && !('whenClosed' in fields) && task.whenClosed !== false && !closedOk(task.target)) task.whenClosed = false;
     if (model) {
       const why = ('target' in fields ? targetFault(fields.target, by) : '') || ('schedule' in fields ? gapFault(task.schedule, task.tz) : '');
       if (why) return refuse(why);
@@ -831,6 +893,8 @@ function createScheduler(deps = {}) {
     const ro = readOnlyOf(task, store.state(id));
     if (ro) return refuse(`${ro}: the task cannot be removed here`);
     dropQueued(id);
+    /* The conversations it started are archived, once none of them runs (src/agent-host/schedules.js). */
+    if (startsNew(task.target)) retire(id, true);
     if (running.has(id)) deleted.add(id);
     store.remove(id);
     say(`task ${id} removed`);
@@ -949,7 +1013,7 @@ function createScheduler(deps = {}) {
     const task = store.task(String(id || ''));
     const m = typeof mode === 'string' ? mode.slice(0, 200) : '';
     if (!task || !m || task.revision !== revision || readOnlyOf(task, store.state(task.id)) || (task.permission && task.permission.recorded)) return false;
-    const next = Object.assign({}, task, { permission: { recorded: m } });
+    const next = Object.assign({}, task, { permission: Object.assign({}, task.permission, { recorded: m }) });
     delete next.format; delete next.writer;
     store.putTask(next);
     emit(task.id);

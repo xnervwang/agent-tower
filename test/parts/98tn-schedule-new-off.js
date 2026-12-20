@@ -68,7 +68,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const item = sched.list({}).tasks.find((x) => x.task.id === made.id);
   eq([calls, !!item, item && item.task.target.kind], [[], true, 'new'], 'with the switch for new conversations off it is listed and never run');
   eq([sched.holdsHost(), sched.wantsEntry(), held.includes(true), wanted.includes(true)], [false, false, false, false], 'it holds no host and wants no entry');
-  eq(String((sched.runNow({ id: made.id }) || {}).refused || '').split(':')[0], 'not-runnable', 'Run now is refused');
+  eq(String((sched.runNow({ id: made.id }) || {}).refused || '').split(':')[0], 'new-off', 'Run now is refused, saying those tasks are off');
   eq(entryNeeded({ on: true, tasks: [item] }), false, 'the window does not count it as a task that wants the entry');
   const m = V.model({ tasks: [item], machine: 'test-machine' }, { now: START, folders: ['/work'], machine: 'test-machine', trusted: true, background: true, host: { state: 'ok' } });
   const r = m.groups[0].rows[0];

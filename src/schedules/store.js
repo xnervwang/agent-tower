@@ -7,13 +7,20 @@
  * The files of the scheduled tasks, under <base>/schedules/ (<base> as src/agent-host/dirs.js has it, ~/.agent-tower or
  * AGENT_TOWER_HOST_HOME):
  *
- *   enabled.json                       { format, writer, enabled, runInBackground?, autostart? }: written by the windows,
- *                                      read here; `autostart` the user's answer to writing the system's entry that runs
- *                                      tasks while VS Code is closed (true, false, absent before they were asked)
+ *   enabled.json                       { format, writer, enabled, runInBackground?, autostart?, newConversations? }:
+ *                                      written by the windows, read here; `autostart` the user's answer to writing the
+ *                                      system's entry that runs tasks while VS Code is closed (true, false, absent before
+ *                                      they were asked); `newConversations` whether tasks that start a new conversation
+ *                                      run (agentTower.chat.scheduledNewConversations; absent, as an earlier build
+ *                                      writes it, is off)
  *   tasks/<id>.json                    a task's definition
  *   tasks/<id>.state.json              its state
  *   tasks/<id>.runs/<slot>-<n>.json    one record per run, the latest RUNS_KEPT kept
  *   tasks/<id>.running/owner.json      the claim of the run under way: the folder made with mkdir is the claim
+ *   archive/<id>.json                  { format, writer, task, keys }: the conversations that task `id` started and that
+ *                                      are to be archived, `keys` their host keys; kept apart from the task's files so
+ *                                      that it outlives the task once the user deletes it, and its records once they are
+ *                                      pruned
  *
  * Only the conversation host writes here, but for enabled.json (and trust/, which src/agent-host keeps apart). Folders
  * are 0700 and files 0600; a folder or file that is a symbolic link is not followed, so that a link put in its place
@@ -89,6 +96,8 @@ function createStore(opts = {}) {
   const stateOf = (id) => path.join(tasks, `${id}.state.json`);
   const runsOf = (id) => path.join(tasks, `${id}.runs`);
   const runningOf = (id) => path.join(tasks, `${id}.running`);
+  const archive = path.join(root, 'archive');
+  const archiveOf = (id) => path.join(archive, `${id}.json`);
   const stamped = (doc) => Object.assign({}, doc, { format: FORMAT, writer: writerStamp(opts.info, now()) });
   /* Whether every folder of `dirs` is there as a folder, not a link: reading through a linked folder would read
      elsewhere, which O_NOFOLLOW, for the last part of a path only, does not prevent. */
@@ -110,15 +119,17 @@ function createStore(opts = {}) {
     } catch (e) { return String((e && e.message) || e).slice(0, 300); }
   }
 
-  /* The windows' switch: { enabled, runInBackground, autostart, tooNew }, all false when there is none, autostart null
-     while the user has not answered. */
+  /* The windows' switch: { enabled, runInBackground, autostart, newConversations, tooNew }, all false when there is
+     none, autostart null while the user has not answered. */
   function enabled() {
+    const off = { enabled: false, runInBackground: false, autostart: null, newConversations: false, tooNew: false };
     const st = (() => { try { return fs.lstatSync(root); } catch (_) { return null; } })();
-    if (!st || st.isSymbolicLink() || !st.isDirectory()) return { enabled: false, runInBackground: false, autostart: null, tooNew: false };
+    if (!st || st.isSymbolicLink() || !st.isDirectory()) return off;
     const doc = readJson(path.join(root, 'enabled.json'));
-    if (!doc) return { enabled: false, runInBackground: false, autostart: null, tooNew: false };
-    if (require('./format').tooNew(doc)) return { enabled: false, runInBackground: false, autostart: null, tooNew: true };
-    return { enabled: doc.enabled === true, runInBackground: doc.runInBackground !== false, autostart: typeof doc.autostart === 'boolean' ? doc.autostart : null, tooNew: false };
+    if (!doc) return off;
+    if (require('./format').tooNew(doc)) return Object.assign({}, off, { tooNew: true });
+    return { enabled: doc.enabled === true, runInBackground: doc.runInBackground !== false, autostart: typeof doc.autostart === 'boolean' ? doc.autostart : null,
+      newConversations: doc.newConversations === true, tooNew: false };
   }
 
   function ids() {
@@ -217,8 +228,38 @@ function createStore(opts = {}) {
   /* Moves a stale claim aside and removes it: of two takers at once, one moves it. Whether this one did. */
   const takeOver = (id) => require('../agent-host/files').removeAside(runningOf(checkId(id)));
 
+  /* The conversations to archive: [{ id, keys }] of each list that a host of this format wrote. */
+  function archiveDue() {
+    if (!realDirs(root, archive)) return [];
+    let names = [];
+    try { names = fs.readdirSync(archive); } catch (_) { return []; }
+    const out = [];
+    for (const n of names.sort()) {
+      const id = n.endsWith('.json') ? n.slice(0, -5) : '';
+      if (!ID_RE.test(id)) continue;
+      const doc = readJson(archiveOf(id));
+      if (!doc || require('./format').tooNew(doc) || !Array.isArray(doc.keys)) continue;
+      out.push({ id, keys: doc.keys.filter((k) => typeof k === 'string' && k) });
+    }
+    return out;
+  }
+  /* Sets task `id`'s list of conversations to archive to `keys`; an empty list removes the file. */
+  function putArchive(id, keys) {
+    if (!ID_RE.test(String(id || ''))) throw new Error('not a task id');
+    const list = [...new Set((Array.isArray(keys) ? keys : []).filter((k) => typeof k === 'string' && k))];
+    if (!list.length) { try { fs.unlinkSync(archiveOf(id)); } catch (_) { /* none */ } return; }
+    safeDir(root);
+    safeDir(archive);
+    writeJson(archiveOf(id), stamped({ task: id, keys: list }));
+  }
+  /* Adds `keys` to task `id`'s list. */
+  const addArchive = (id, keys) => {
+    const had = (archiveDue().find((x) => x.id === id) || { keys: [] }).keys;
+    putArchive(id, had.concat(Array.isArray(keys) ? keys : []));
+  };
+
   return { root, tasks, ready, enabled, ids, task, state, putTask, putState, runs, runsOfSlot, putRun, prune, remove, claim, claimOf, heartbeat, release, takeOver,
-    paths: { fileOf, stateOf, runsOf, runningOf } };
+    archiveDue, putArchive, addArchive, paths: { fileOf, stateOf, runsOf, runningOf, archiveOf } };
 }
 
 module.exports = { createStore, readJson, writeJson, safeDir, RUNS_KEPT, ID_RE };
