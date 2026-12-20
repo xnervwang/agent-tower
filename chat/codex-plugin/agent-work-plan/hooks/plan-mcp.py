@@ -35,6 +35,12 @@ messages/ folder Agent Tower's windows share and waits for one of them to answer
 events. Such a call can wait about a minute, so it runs on its own thread and the other
 tools keep answering.
 
+schedule_create, schedule_list, schedule_update and schedule_delete hand their call to scheduling.request(), which puts
+it in Agent Tower's schedules/requests/ folder and waits for its conversation host to answer: a scheduled task sends a
+prompt to this conversation at the times it names, once the user has approved it in Agent Tower. The host confirms
+from this conversation's events that it made the call, so the thread a call names is not believed. tools/list leaves
+them out while the plugin's config.json does not switch them on; a call of one is still answered, and refused.
+
 The seven supervise_* tools are for a conversation the user picked as a supervisor in Agent Tower's Supervisor panel
 (Agent Tower's docs/protocol.md, "Supervisors in any agent"). Each names its caller by Agent Tower's key for the
 conversation, codex:<thread>. supervise_list prints the conversations the supervisor looks after (steward.py --key <key>
@@ -79,6 +85,8 @@ import messaging  # noqa: E402
 import peeking  # noqa: E402
 import steward_table  # noqa: E402
 import supervising  # noqa: E402
+import scheduling  # noqa: E402
+TELL_ZONE = load_script("tell_time_zone", "tell-time-zone.py")
 PROTOCOL = "2025-06-18"
 WAKEUP_DAYS = 7
 MAX_EVERY_MINUTES = 24 * 60
@@ -276,11 +284,54 @@ TOOLS += [
          "model": {"type": "string", "description": "The model id, as supervise_peek lists it, or \"\"."},
          "effort": {"type": "string", "description": "The effort, one the model lists, or \"\"."}}}},
 ]
+SCHEDULE_TASK = {
+    "name": {"type": "string", "description": "A short name for the task, shown in Agent Tower's list."},
+    "prompt": {"type": "string", "description": "What is sent to this conversation each time, written to make sense on "
+               "its own when it arrives later."},
+    "every_minutes": {"type": "integer", "minimum": 5, "description": "Run every this many minutes, at least 5."},
+    "cron": {"type": "string", "description": "Or a five-field cron line in tz, such as \"0 9 * * 1-5\"."},
+    "at": {"type": "string", "description": "Or once, at this local time in tz: YYYY-MM-DDTHH:MM."},
+    "tz": {"type": "string", "description": "An IANA time zone, such as America/Los_Angeles; the user's when left out."},
+    "catch_up": {"type": "boolean", "description": "Whether a time missed while the machine was off runs once later; "
+                 "true when left out."},
+    "expires_in_days": {"type": "number", "description": "Days until the task ends, more than 0 and at most 30; 7 when "
+                        "left out."},
+    "max_run_minutes": {"type": "integer", "description": "The longest a run may take, 1 to 1440; 120 when left out."},
+}
+SCHEDULE_ID = {"type": "string", "description": "The task's id, as schedule_list gives it."}
+TOOLS += [
+    {"name": "schedule_create", "description": "Ask Agent Tower for a scheduled task: a prompt it sends to this "
+     "conversation at the times you give, also while no VS Code window is open. Make one only when the user asks for "
+     "something to happen later or again. Give one of every_minutes, cron and at. The task waits for the user's approval "
+     "in Agent Tower's Scheduled tasks view and never runs before it; it runs at most every 5 minutes, ends after "
+     "expires_in_days, and a conversation has at most 5.",
+     "annotations": dict(ANNOTATIONS, title="Ask for a scheduled task"),
+     "inputSchema": {"type": "object", "required": ["thread", "name", "prompt"], "additionalProperties": False,
+                     "properties": dict({"thread": THREAD}, **SCHEDULE_TASK)}},
+    {"name": "schedule_list", "description": "List the scheduled tasks this conversation made or that send to it: ids, "
+     "revisions, schedules, whether the user approved each, and their next and last runs.",
+     "annotations": dict(ANNOTATIONS, title="List this conversation's scheduled tasks", readOnlyHint=True, idempotentHint=True),
+     "inputSchema": {"type": "object", "required": ["thread"], "additionalProperties": False,
+                     "properties": {"thread": THREAD}}},
+    {"name": "schedule_update", "description": "Change a scheduled task this conversation made or that sends to it; give "
+     "only what changes. A new prompt or schedule makes a new revision, which waits for the user's approval again.",
+     "annotations": dict(ANNOTATIONS, title="Change a scheduled task"),
+     "inputSchema": {"type": "object", "required": ["thread", "id"], "additionalProperties": False,
+                     "properties": dict({"thread": THREAD, "id": SCHEDULE_ID,
+                                         "revision": {"type": "integer", "description": "The revision schedule_list gave; "
+                                                      "the change is refused when the task changed since."}}, **SCHEDULE_TASK)}},
+    {"name": "schedule_delete", "description": "Stop a scheduled task this conversation made or that sends to it. It stays "
+     "in Agent Tower's list, paused, for the user to resume or delete.",
+     "annotations": dict(ANNOTATIONS, title="Stop a scheduled task"),
+     "inputSchema": {"type": "object", "required": ["thread", "id"], "additionalProperties": False,
+                     "properties": {"thread": THREAD, "id": SCHEDULE_ID}}},
+]
+SCHEDULE_TOOLS = ("schedule_create", "schedule_list", "schedule_update", "schedule_delete")
 SEND_HOW = 'message_conversation with to "%s"'
 # Outcomes that mean the message was not delivered, or a supervisor's request not carried out.
 NOT_SENT = ("refused", "notReceived", "untaken", "failed")
 WAITING = ("list_conversations", "message_conversation", "supervise_list", "supervise_peek", "supervise_relay",
-           "supervise_manage", "supervise_take_lead", "supervise_hand_over", "supervise_model")
+           "supervise_manage", "supervise_take_lead", "supervise_hand_over", "supervise_model") + SCHEDULE_TOOLS
 # How long supervise_list lets steward.py run.
 LIST_SECONDS = 30
 
@@ -510,6 +561,20 @@ def supervise_request(name, args):
     return said
 
 
+def schedule(name, args):
+    """One call of a schedule_* tool, its parameters passed on unchanged: Agent Tower matches them against the call
+    this conversation's rollout records."""
+    op = name[len("schedule_"):]
+    if not scheduling.on(plan_common.settings(PLAN_DIR)):
+        raise Refused(scheduling.OFF)
+    zone = TELL_ZONE.reported_zone(PLAN_DIR) if op == "create" else ""
+    got = scheduling.request(op, "codex:" + message_thread(args), dict(args), via="tool", zone=zone)
+    said = scheduling.describe(got, op)
+    if not scheduling.succeeded(got):
+        raise Refused(said)
+    return said
+
+
 def resources(args):
     """One call of the resources tool, as resources.py PLAN ACTION ... would run it."""
     action = args.get("action")
@@ -545,6 +610,8 @@ def call(name, args):
         raise Refused("The arguments are not an object.")
     if name == "resources":
         return resources(args)
+    if name in SCHEDULE_TOOLS:
+        return schedule(name, args)
     if name == "supervise_list":
         return supervise_list(args)
     if name == "supervise_peek":
@@ -591,12 +658,15 @@ def call(name, args):
 
 
 def listed_tools():
-    """The tools tools/list gives: resources only while config.json switches registering on, as the extension writes it
-    from its token mode. Codex asks once, when it starts the server for a conversation, so a conversation started while
-    registering is off is not offered a tool that would refuse to register. A call of it is still answered."""
-    if plan_common.settings(PLAN_DIR).get("resources", True):
-        return TOOLS
-    return [t for t in TOOLS if t["name"] != "resources"]
+    """The tools tools/list gives: resources only while config.json switches registering on, and the schedule_* tools
+    only while it switches them on, as the extension writes both from its token mode. Codex asks once, when it starts
+    the server for a conversation, so a conversation started while one is off is not offered a tool that would refuse.
+    A call of it is still answered."""
+    given = plan_common.settings(PLAN_DIR)
+    left = set() if given.get("resources", True) else {"resources"}
+    if not scheduling.on(given):
+        left.update(SCHEDULE_TOOLS)
+    return [t for t in TOOLS if t["name"] not in left]
 
 
 def respond(msg):

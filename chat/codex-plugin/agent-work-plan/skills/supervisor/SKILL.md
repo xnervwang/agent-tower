@@ -695,10 +695,10 @@ Agent Tower sends these notices only on Linux, and only in Agent Tower's All fea
 
 A wake-up is this conversation's recurring alarm. `set_wakeup` with a `prompt` and `every_minutes` (5 when left out)
 sends the prompt to this conversation as a new message each time the interval passes while it is idle. `clear_wakeup`
-removes it. A conversation has at most one wake-up, and setting it again replaces it. The wake-up reaches this
-conversation while Agent Tower has it open in a VS Code window or in its background process. With
-`agentTower.chat.runInBackground` on, the background process keeps a conversation with a wake-up open after its tab
-closes. The wake-up expires seven days after it was set.
+removes it. A conversation has at most one wake-up, and setting it again replaces it. It reaches this conversation
+only while a VS Code window with Agent Tower shows the conversation, also when Agent Tower's background process runs
+it: with its tabs closed it is not sent, and it does not keep the conversation open; it is sent once a window shows the
+conversation again. The wake-up expires seven days after it was set.
 
 Use a wake-up only when no command that wakes you can check what one of your `build` or `other` rows waits for, or while
 the user is away (below) and you need to check the conversations you lead at regular intervals. Each time it fires, it
@@ -713,3 +713,9 @@ those rows are still open then, set the 15-to-30-minute wake-up again. You get n
 expires, so if the user will still be away, set it again before then.
 
 In the prompt, say what to check.
+
+## Scheduled tasks
+
+A scheduled task of Agent Tower's sends a prompt to one conversation at the times it names, also while no VS Code window is open. Agent Tower does not tell you that a conversation such a task will wake has stopped with rows in progress, or that its rows wait on something outside it: the task wakes it, and you hear from it then as from any conversation you lead.
+
+When the user wants something to happen later or again in a conversation, such as a check every morning, you can suggest a scheduled task. The user makes it in Agent Tower's Scheduled tasks view, choosing the conversation, the prompt and the times. Do not make one for the user, and do not ask a conversation to make one: a task a conversation asks for still waits for the user's approval there.

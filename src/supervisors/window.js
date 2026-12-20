@@ -68,6 +68,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * archivedOf(sourceId, sessionId) (optional: whether the session list has it archived), createdOf(sourceId, sessionId)
  * (optional: when it started, as the session list has it, 0 when not known), endedWorkOf(sourceId, sessionId) (optional:
  * the background work it started that ended without finishing, as this window's chat pages heard of it, src/views.js);
+ * wakes (optional: src/schedules/wakes.js createWakes(), which says which conversations a scheduled task will wake);
  * test seams: hostEngines (in place of
  * remote.js HOST_ENGINES), link(options) (in place of remote.js connectWindow), onEvent(fn) (in place of window-events.js
  * onEvent), confirmMs (in place of CONFIRM_MS).
@@ -108,6 +109,9 @@ function create(deps) {
   const endedWorkOf = (sourceId, sessionId) => {
     try { const w = typeof deps.endedWorkOf === 'function' ? deps.endedWorkOf(sourceId, sessionId) : []; return Array.isArray(w) ? w : []; } catch (_) { return []; }
   };
+  /* The conversations a scheduled task will wake, which count as having an alarm of their own. */
+  const wakes = deps.wakes || require('../schedules/wakes').createWakes({});
+  const wokenByTask = (sourceId, sessionId) => { try { return wakes.has(sourceId, sessionId) === true; } catch (_) { return false; } };
   const procsOf = (sourceId, sessionId) => {
     try { const p = typeof deps.procsOf === 'function' ? deps.procsOf(sourceId, sessionId) : []; return Array.isArray(p) ? p : []; } catch (_) { return []; }
   };
@@ -145,8 +149,9 @@ function create(deps) {
         /* The core's list carries no unseen; the windows' reports (the attention files) do. */
         unseen: (it && it.unseen === true) || (c && c.unseen === true) || had.unseen === true,
         lastUserAt: Math.max(Number(had.lastUserAt) || 0, Number(it && it.lastUserAt) || 0),
-        /* Something of its own will wake it (a scheduled prompt, an alarm), as its window reports it. */
-        alarm: !!(it && it.alarm) || had.alarm === true,
+        /* Something of its own will wake it: a scheduled prompt or an alarm, as its window reports it, or a scheduled
+           task of Agent Tower's that sends to it. */
+        alarm: !!(it && it.alarm) || had.alarm === true || wokenByTask(sourceId, sessionId),
         lastActiveAt: Math.max(Number(had.lastActiveAt) || 0, Number(c && (typeof c.lastActiveAt === 'number' ? c.lastActiveAt : Date.parse(c.lastActiveAt || ''))) || 0, Number(it && it.lastActiveAt) || 0),
         /* When its latest turn ended, for a turn that ran between two passes (notices.js): the later of its source's
            lastReplyAt and quietAt as the windows report them, quietAt being the end of a turn that answered with quiet

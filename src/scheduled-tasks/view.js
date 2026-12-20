@@ -8,7 +8,8 @@
  * agentTower.chat.scheduledTasks is on. It lists the tasks the conversation host's scheduler keeps (every project's on
  * this machine), grouped by the folder each runs in, the folders of this window first; under each task the conversation
  * it sends its prompt to, its next time in the task's own zone, and how its last run ended. Each task can be run now,
- * paused or resumed, edited and deleted; Pause All at the top pauses every one. A task's arrow shows its latest runs,
+ * paused or resumed, edited and deleted; Pause All at the top pauses every one. A task that waits for the user's
+ * approval, as one a model asked for does, has Approve and Reject under it. A task's arrow shows its latest runs,
  * and showing them marks them seen. Runs nobody has seen yet are counted on the task, and a run that failed, was
  * skipped or whose end is not known, or a task the scheduler paused by itself, is drawn in the theme's warning or error
  * colour.
@@ -61,7 +62,7 @@ const unseenOf = (item, runs) => (Number.isInteger(item.unseen) && item.unseen >
  * Returns { host, background, trusted, loaded, active, unseen, attention, entry, groups: [{ key, name, folder, here, rows }] },
  * `entry` the line about it ({ tone, text, act, label }) or null.
  * A row: { id, name, revision, target: { title, sourceId, sessionId }, next: { text, zone }, last: { text, tone, why, ago }
- * or null, status: { text, tone, auto }, unseen, attention, readOnly, can: { run, pause, resume, edit, remove }, open,
+ * or null, status: { text, tone, auto }, unseen, attention, readOnly, can: { run, pause, resume, edit, remove, approve, reject }, open,
  * runs: [{ runId, when, text, tone, why, summary, catchUp, unseen }] }.
  */
 /* The line about the system's entry that starts the host while VS Code is closed, for a task that wants it. */
@@ -106,6 +107,8 @@ function model(list, ctx = {}) {
       resume: live && !readOnly && st === 'paused',
       edit: live && !readOnly,
       remove: live && !newer && !elsewhere,
+      approve: live && !readOnly && st === 'pending',
+      reject: live && !readOnly && st === 'pending',
     };
     const named = titleOf(target) || {};
     const lastOut = last ? words.outcomeOf(last) : null;
@@ -157,6 +160,8 @@ const ICON = {
 };
 const icon = (name) => `<svg viewBox="0 0 16 16" aria-hidden="true">${ICON[name]}</svg>`;
 const ACTS = { run: 'Run now', pause: 'Pause', resume: 'Resume', edit: 'Edit', remove: 'Delete' };
+/* The buttons under a task that waits for approval, as words. */
+const DECIDE = { approve: 'Approve…', reject: 'Reject' };
 
 const lockWhy = (m) => (!m.trusted ? 'Trust this workspace to change scheduled tasks'
   : m.host.state === 'ok' ? '' : 'The background host does not answer, so the task cannot be changed now');
@@ -202,6 +207,8 @@ function row(m, r) {
     + `${r.last.why && r.last.tone !== 'ok' ? `<span class="why">${esc(r.last.why)}</span>` : ''}${r.last.ago ? `<span class="ago">${esc(r.last.ago)}</span>` : ''}` : '<span class="last none">Not run yet</span>';
   const status = r.status.text ? `<span class="status ${r.status.tone}">${esc(r.status.text)}</span>` : '';
   const ro = r.readOnly ? `<span class="ro">${esc(r.readOnly)}</span>` : '';
+  const decide = r.can.approve || r.can.reject ? `<div class="l3 decide">${['approve', 'reject'].filter((a) => r.can[a])
+    .map((a) => `<button class="${a === 'approve' ? 'primary' : ''}" data-act="${a}" data-id="${esc(r.id)}">${DECIDE[a]}</button>`).join('')}</div>` : '';
   const runs = r.open ? (r.runs.length ? `<ol class="runs">${r.runs.map((x) => `<li class="run${x.unseen ? ' unseen' : ''}"><span class="when">${esc(x.when || '—')}</span>`
     + `<span class="what ${x.tone}">${esc(x.text)}${x.catchUp ? ' <span class="tag">caught up</span>' : ''}</span>${x.why ? `<span class="why">${esc(x.why)}</span>` : ''}`
     + `${x.summary ? `<div class="summary">${esc(x.summary)}</div>` : ''}</li>`).join('')}</ol>` : '<p class="runs none">No runs yet.</p>') : '';
@@ -209,7 +216,7 @@ function row(m, r) {
     + `<div class="l1"><button class="twist${r.open ? ' open' : ''}" data-toggle="${esc(r.id)}" aria-expanded="${r.open}" title="${r.open ? 'Hide' : 'Show'} the latest runs">${icon('arrow')}</button>`
     + `<span class="name" title="${esc(r.name)}">${esc(r.name)}</span>${unseen}<span class="acts">${acts}</span></div>`
     + `<div class="l2">${target}${next ? '<span class="sep">·</span>' : ''}${next}</div>`
-    + `<div class="l3">${status || last}${status && r.last ? `<span class="sep">·</span>${last}` : ''}</div>${ro ? `<div class="l3">${ro}</div>` : ''}${runs}</li>`;
+    + `<div class="l3">${status || last}${status && r.last ? `<span class="sep">·</span>${last}` : ''}</div>${ro ? `<div class="l3">${ro}</div>` : ''}${decide}${runs}</li>`;
 }
 
 function body(m) {
@@ -271,7 +278,8 @@ a.target:hover{text-decoration:underline}span.target{color:inherit}
 .run.unseen .when::before{content:'';display:inline-block;width:6px;height:6px;margin-right:4px;border-radius:50%;vertical-align:.1em;background:var(--vscode-badge-background)}
 .run .summary{flex-basis:100%;opacity:.85;white-space:pre-wrap;overflow-wrap:anywhere}
 .tag{font-weight:normal;font-size:.85em;opacity:.8;border:1px solid currentColor;border-radius:2px;padding:0 3px;margin-left:2px}
-.empty{opacity:.75}`;
+.empty{opacity:.75}
+.decide{gap:6px;margin-top:3px}.decide button{font-size:.92em;padding:1px 8px}`;
 
 function shell(content, nonce, cspSource) {
   return `<!DOCTYPE html><html><head><meta charset="utf-8">

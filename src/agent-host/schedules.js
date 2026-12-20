@@ -48,7 +48,7 @@
  * conversations of its agent and not it; with no conversation of that agent listed, or LIST_CUT_AT or more of them (a
  * list that long may have been cut short, as Codex's is), that cannot be told and the run goes on.
  *
- * The module returns { holdsHost(), onHoldsHost(fn), setDispatch(fn), targetGone(task), scheduler, dispose() }: holdsHost() is true
+ * The module returns { holdsHost(), onHoldsHost(fn), setDispatch(fn), targetGone(task), scheduler, requests, dispose() }: holdsHost() is true
  * while the switch is on and a task of this machine is active, approved and set to run with VS Code closed, or a run
  * is waiting or under way, for host.js not to end as idle then; fn(holding) hears each change of it.
  *
@@ -62,15 +62,28 @@
  * nothing once no editor keeps a copy of Agent Tower (launcher.js kept()): its uninstall hook did not run, and
  * holdsHost() is false then, so the host ends as idle.
  *
+ * The models' requests: the scheduled-task tools of the conversations (schedule_* in Codex and OpenCode,
+ * schedule-task.py in Claude Code) write theirs into <base>/schedules/requests/, which schedule-requests.js takes, the
+ * calls behind them confirmed from the conversations' own events (checks.js createScheduleChecks()). What the host knows
+ * of the conversation that asks fills the task's target and the user's fields: its folder and title from the host's
+ * record of it (moduleApi record(), else the session table), its folder's trust from what the windows recorded
+ * (trust.js trustOf(): untrusted refuses, unknown is kept as not trusted), and its permission mode from
+ * opts.permissionOf(key), by default the mode the host's record of it gives, '' when the conversation is not open
+ * in the host (the first run then records it, as for a task a window made).
+ *
  * opts: base (dirs.js folder), dirs, info ({ build, version, installed } of this host, for the writer stamps), dispatch,
- * deliver (true, or schedule-dispatch.js's opts), autostart, uninstalled (true, or launcher.js kept()'s opts), log, and
- * for the checks now, timers, machine, machineLabel, alive, limits, trustOf.
+ * deliver (true, or schedule-dispatch.js's opts), autostart, uninstalled (true, or launcher.js kept()'s opts), log,
+ * permissionOf(key) (by default the mode moduleApi record() gives), and for the checks now, timers, machine,
+ * machineLabel, alive, limits, confirmMs, pollMs, requestPollMs, trustOf.
  *
  * No editor API here.
  */
+const path = require('path');
 const { createStore } = require('../schedules/store');
 const { createScheduler } = require('../schedules/scheduler');
 const dirsOf = require('./dirs');
+const { createScheduleChecks } = require('./checks');
+const { createScheduleRequests } = require('./schedule-requests');
 
 const LIST_CUT_AT = 100;
 
@@ -222,6 +235,39 @@ function create(opts = {}) {
         return entryOut() || { state: 'absent', reason: 'off: this host makes no entry', wanted: false, needed: false, consent: null };
       }),
     ];
+    /* What the host knows of the conversation behind a model's request. */
+    const trustOf = opts.trustOf || ((p) => require('./trust').trustOf(p, { base: path.dirname(store.root) }));
+    function conversationOf(key) {
+      let rec = null;
+      try { rec = typeof api.record === 'function' ? api.record(key) : null; } catch (_) { rec = null; }
+      let row = null;
+      if (!rec) { try { row = (api.sessions() || []).find((r) => r && typeof api.hostKeyOf === 'function' && api.hostKeyOf(r.sourceId, r.sessionId) === key) || null; } catch (_) { row = null; } }
+      const cwd = String((rec && rec.cwd) || (row && row.cwd) || '');
+      const title = String((rec && rec.title) || (row && row.title) || '');
+      let permission = '';
+      try { permission = typeof opts.permissionOf === 'function' ? String(opts.permissionOf(key) || '') : String((rec && rec.permission && rec.permission.mode) || ''); } catch (_) { permission = ''; }
+      let t = { state: 'unknown', of: '' };
+      try { if (cwd && path.isAbsolute(cwd)) t = trustOf(cwd); } catch (_) { t = { state: 'unknown', of: '' }; }
+      const trust = { trusted: t.state === 'trusted', realPath: String(t.of || ''), at: (opts.now || Date.now)() };
+      return { cwd: path.isAbsolute(cwd) ? cwd : '', title, permission, trust, trusted: t.state === 'untrusted' ? false : t.state === 'trusted' ? true : null };
+    }
+    const checks = createScheduleChecks(api, { confirmMs: opts.confirmMs, pollMs: opts.pollMs, log: say });
+    const requests = createScheduleRequests({
+      dir: path.join(store.root, 'requests'),
+      scheduler,
+      confirm: (key, op, call, details) => {
+        const i = key.indexOf(':');
+        return checks.madeRequest(key.slice(i + 1), key.slice(0, i), op, call, details);
+      },
+      conversationOf,
+      enabled: () => store.enabled().enabled === true,
+      now: opts.now,
+      log: say,
+      pollMs: opts.requestPollMs,
+      onSweep: () => checks.forget(),
+    });
+    requests.start();
+
     /* The folders are made by the first task; one a window made for its switch is checked now. */
     const why = require('fs').existsSync(store.root) ? store.ready() : '';
     if (why) say(`scheduled tasks: ${store.root} cannot be used: ${why}`);
@@ -231,6 +277,7 @@ function create(opts = {}) {
 
     return {
       scheduler,
+      requests,
       targetGone,
       entry: () => entryNow(),
       blocked,
@@ -240,6 +287,8 @@ function create(opts = {}) {
       dispose() {
         for (const s of subs) s.dispose();
         holders.clear();
+        requests.dispose();
+        checks.dispose();
         scheduler.stop();
       },
     };

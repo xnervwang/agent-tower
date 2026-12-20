@@ -18,6 +18,8 @@
  *   remove(id)                    { deleted: true }
  *   pause(id), resume(id)         the task's new state
  *   runNow(id)                    { runId }, refused for a task that waits for approval
+ *   approve(id, revision), reject(id, revision)   the task's new state, or { conflict: the revision now } when it
+ *                                 changed since `revision` was read
  *   pauseAll()                    { paused: n }
  *   markSeen(id, runIds)          {}
  *   entry()                       the host's entry that starts it while VS Code is closed, made again now
@@ -54,6 +56,8 @@ function createClient({ link, log = () => {} }) {
     pause: byId('pause'),
     resume: byId('resume'),
     runNow: byId('runNow'),
+    approve: (id, revision) => (idOk(id) && Number.isInteger(revision) ? ask('approve', { id, revision }) : Promise.resolve({ failed: 'no task was named' })),
+    reject: (id, revision) => (idOk(id) && Number.isInteger(revision) ? ask('reject', { id, revision }) : Promise.resolve({ failed: 'no task was named' })),
     pauseAll: () => ask('pauseAll', {}),
     entry: () => ask('entry', {}),
     markSeen: (id, runIds) => (idOk(id) && Array.isArray(runIds) && runIds.length
