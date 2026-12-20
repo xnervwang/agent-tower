@@ -58,6 +58,7 @@ const os = require('os');
 const path = require('path');
 const { privateDir, writeAtomic } = require('./files');
 const { EDITORS, liveCopies } = require('../../chat/src/shared/installed-copies');
+const win = require('./launcher-win');
 
 const FORMAT = 1;
 const NAME = 'start-host';
@@ -66,7 +67,9 @@ const LOG = 'launcher.log';
 
 const NODE_FILE = 'host-node';
 
-const pathOf = (d) => path.join(d.base, 'bin', NAME);
+/* The launcher of the system `platform`: the sh script, or on Windows launcher-win.js's, with start-host.json beside it. */
+const pathOf = (d, platform = process.platform) => path.join(d.base, 'bin', platform === 'win32' ? win.NAME : NAME);
+const configFileOf = (d) => path.join(d.base, 'bin', win.CONFIG);
 const dirsFileOf = (d) => path.join(d.base, 'bin', DIRS_FILE);
 const nodeFileOf = (d) => path.join(d.run, NODE_FILE);
 const logOf = (d) => path.join(d.run, LOG);
@@ -505,19 +508,30 @@ function noteNode(d, node) {
   return true;
 }
 
+/* Writes `text` to `file` unless it holds it; whether it changed. */
+const writeIfOther = (file, text, mode) => {
+  let had = null;
+  try { had = fs.readFileSync(file, 'utf8'); } catch (_) { had = null; }
+  if (had === text) return false;
+  writeAtomic(file, text, mode);
+  return true;
+};
+
 /*
- * Writes the launcher for the folders `d` (dirs.js) unless it is there already, or one of a later format is.
- * `extensionDirs` are extensions folders a window ran from, added to bin/extension-dirs; `node` is the Node to note in
- * run/<host>/host-node (noteNode). Returns { file, changed, newer }; throws when it cannot be written.
+ * Writes the launcher of the system `platform` for the folders `d` (dirs.js) unless it is there already, or one of a
+ * later format is; on Windows with start-host.json beside it (launcher-win.js configOf(), for the user's profile folder
+ * `home`). `extensionDirs` are extensions folders a window ran from, added to bin/extension-dirs; `node` is the Node to
+ * note in run/<host>/host-node (noteNode). Returns { file, changed, newer }; throws when it cannot be written.
  */
-function install(d, { extensionDirs = [], text, node = null } = {}) {
-  const file = pathOf(d);
-  const want = text === undefined ? script() : text;
+function install(d, { extensionDirs = [], text, node = null, platform = process.platform, home = os.homedir() } = {}) {
+  const file = pathOf(d, platform);
+  const want = text === undefined ? (platform === 'win32' ? win.script() : script()) : text;
   let had = null;
   try { had = fs.readFileSync(file, 'utf8'); } catch (_) { had = null; }
   if (had !== null && formatOf(had) > formatOf(want)) return { file, changed: false, newer: true };
   privateDir(path.dirname(file));
   let changed = false;
+  if (platform === 'win32' && writeIfOther(configFileOf(d), `${JSON.stringify(win.configOf(d, { id: extensionId(), home }), null, 2)}\n`)) changed = true;
   if (had !== want) { writeAtomic(file, want, 0o700); changed = true; }
   if (noteDirs(d, extensionDirs)) changed = true;
   if (noteNode(d, node)) changed = true;
@@ -525,8 +539,8 @@ function install(d, { extensionDirs = [], text, node = null } = {}) {
 }
 
 /* Whether a launcher of a later format than this build's is there. */
-function newerThere(d) {
-  try { return formatOf(fs.readFileSync(pathOf(d), 'utf8')) > FORMAT; } catch (_) { return false; }
+function newerThere(d, platform = process.platform) {
+  try { return formatOf(fs.readFileSync(pathOf(d, platform), 'utf8')) > FORMAT; } catch (_) { return false; }
 }
 
 /*
@@ -549,15 +563,15 @@ function kept(d, { id = extensionId(), home = os.homedir(), env = process.env, e
   return false;
 }
 
-/* Removes the launcher, bin/extension-dirs and run/<host>/host-node, and bin/ when nothing else is in it; returns
-   whether anything went. */
-function remove(d) {
+/* Removes the launcher of the system `platform` (with start-host.json on Windows), bin/extension-dirs and
+   run/<host>/host-node, and bin/ when nothing else is in it; returns whether anything went. */
+function remove(d, platform = process.platform) {
   let changed = false;
-  for (const f of [pathOf(d), dirsFileOf(d), nodeFileOf(d)]) {
+  for (const f of [pathOf(d, platform), ...(platform === 'win32' ? [configFileOf(d)] : []), dirsFileOf(d), nodeFileOf(d)]) {
     try { fs.unlinkSync(f); changed = true; } catch (e) { if (!e || e.code !== 'ENOENT') throw e; }
   }
   try { fs.rmdirSync(path.dirname(pathOf(d))); } catch (_) { /* not empty, or not there */ }
   return changed;
 }
 
-module.exports = { script, install, remove, kept, newerThere, formatOf, noteNode, nodeText, pathOf, dirsFileOf, nodeFileOf, logOf, extensionId, FORMAT, NAME };
+module.exports = { script, install, remove, kept, newerThere, formatOf, noteNode, nodeText, pathOf, configFileOf, dirsFileOf, nodeFileOf, logOf, extensionId, FORMAT, NAME };
