@@ -34,6 +34,8 @@ const COPIED = Object.freeze([
   'src/old-extensions.js',
   'src/dependents.js',
   'chat/src/opencode',
+  /* The Antigravity engine (src/engines/antigravity), which runs on OpenCode's transport and event mapper above. */
+  'chat/src/antigravity',
   'chat/src/workplan',
   'chat/src/shared',
   'chat/src/paths.js',

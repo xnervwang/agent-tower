@@ -12,7 +12,8 @@
  * { binaryPath, env, permissions, disabledProviders, root, configs, config, scratch }. `configs` holds the inline
  * configuration for each OpenCode line ({ 1: ..., 2: ... }) where the window's `config` was a function of the line;
  * `scratch` says that a write in a conversation's own scratch folder (chat/src/workplan scratchDir) is allowed without
- * asking, which the window gives as its quietFolder function.
+ * asking, which the window gives as its quietFolder function. Antigravity's context has nothing of its own beyond its
+ * channels and storage folder: its engine (src/engines/antigravity) reads no settings object.
  *
  * A configure also carries the window's environment (windowEnv()), which the host keeps in memory only, with
  * SSH_AUTH_SOCK pointing at run/<host>/ssh-agent.sock, a link to the agent socket of the window that configured last,
@@ -33,7 +34,7 @@ const { AsyncLocalStorage } = require('async_hooks');
 const path = require('path');
 const { normalizeChannels } = require('../engines/channels');
 
-const LABELS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
+const LABELS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' });
 /* Variables of VS Code's extension host that describe the extension host itself, not the user's environment. */
 const OWN = /^(VSCODE_(IPC_HOOK|PID$|PARENT_PID|HANDLES_|NLS_CONFIG|AMD_ENTRYPOINT|ESM_ENTRYPOINT|CRASH_REPORTER|CODE_CACHE_PATH|EXTHOST_|RECONNECTION_)|ELECTRON_RUN_AS_NODE$|ELECTRON_NO_ATTACH_CONSOLE$)/;
 
@@ -59,7 +60,7 @@ function packOpenCode(o) {
   return out;
 }
 
-/* A window's engine contexts ({ opencode?, claude?, codex? }) as they cross the line. */
+/* A window's engine contexts ({ opencode?, claude?, codex?, antigravity? }) as they cross the line. */
 function pack(contexts) {
   const out = {};
   for (const [id, ctx] of Object.entries(contexts || {})) {

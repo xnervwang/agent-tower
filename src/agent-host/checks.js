@@ -22,7 +22,7 @@ const confirmRequest = require('../confirm-request');
 const sourceIds = require('../source-ids');
 const codexPlanOn = require('../codex-plan-on');
 
-const LABELS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
+const LABELS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' });
 
 /*
  * api: the host's moduleApi(); engines: the engine ids running in the host; confirmMs, pollMs (test seams), log(line);
