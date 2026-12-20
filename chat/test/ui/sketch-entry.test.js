@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Sketch's place on the pages (media/sketch.js): when the three kinds of page offer it, its rows in their "+", "@" and
- * "/" menus and what picking one does, the sidebar's home page without it, and how the page loads the editor's files.
+ * "/" menus and what picking one does, the sidebar's home page's rows, and how the page loads the editor's files.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -90,13 +90,19 @@ test('the "/" command is /sketch on every page, found by draw and drawing, title
   assert.match(read('media', 'codex-chrome.js'), /ultrafast: 'Ultrafast', sketch: 'Sketch' \}\);/);
 });
 
-test('the sidebar\'s home page has no Sketch: its "+" says so, not by leaving the switch unset', () => {
-  assert.ok(!HOME.plusRows({ plan: false, plugins: [] }).some((i) => i.id === 'sketch'));
-  assert.match(read('media', 'codex-home.js'), /adds: \{ files: true, goal: true, plan: true, planOn: plan, sketch: false \}/);
-  /* The home page loads composer.js for its keys but draws no "+" of a Claude Code or OpenCode page; asked with what
-     it has, the menu lists no Sketch either. */
-  assert.ok(!C.addMenu({ images: false, files: true, sketch: false }).some((i) => i.id === 'sketch'));
-  assert.doesNotMatch(read('src', 'host', 'chat-sidebar.js'), /sketch/i);
+test('the sidebar\'s home page has Sketch\'s row in Codex\'s "+" and "/" while it is offered, and loads the entry with the editor\'s files named', () => {
+  assert.ok(!HOME.plusRows({ plan: false, plugins: [] }).some((i) => i.id === 'sketch'), 'not offered, no row');
+  const plus = HOME.plusRows({ plan: false, plugins: [], sketch: S.plusRow() });
+  assert.deepEqual(plus.filter((i) => i.group === 'Add').map((i) => i.name), ['Files and folders', 'Goal', 'Plan mode', 'Sketch'], 'after Plan mode, as on a Codex page');
+  assert.equal(plus.find((i) => i.id === 'sketch').iconImage, S.MARK_URL);
+  assert.deepEqual(HOME.slashRows('', { sketch: S.plusRow() }).map((r) => r.name), ['Feedback', 'Goal', 'IDE context', 'MCP', 'Plan mode', 'Sketch', 'Status']);
+  assert.deepEqual(HOME.slashRows('draw', { sketch: S.plusRow() }).map((r) => r.id), ['sketch'], 'draw finds it, as Codex\'s search aliases');
+  assert.ok(!HOME.slashRows('', {}).some((r) => r.id === 'sketch'));
+  const sidebar = require('../../src/host/chat-sidebar.js');
+  const html = sidebar.emptyPage('n0nce', null, 1, undefined, { csp: 'vscode-resource:', files: 'https://x/a.css https://x/b.js' });
+  assert.match(html, /<script nonce="n0nce" data-sketch="https:\/\/x\/a\.css https:\/\/x\/b\.js">/, 'sketch.js reads the editor\'s files from its own tag');
+  assert.ok(html.includes('window.ChatSketch') && html.includes('window.HomeAttach'));
+  assert.doesNotMatch(sidebar.emptyPage('n0nce', null, 1), /data-sketch=/, 'without the chat pages\' folder, no files to load');
 });
 
 test('the page loads sketch.js before kit.js, and the editor\'s files only once Sketch opens', () => {
