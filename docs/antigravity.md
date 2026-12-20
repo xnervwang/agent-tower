@@ -8,7 +8,7 @@ A message you send during a turn [joins it](#messages-sent-while-a-turn-runs) in
 
 ## Start an Antigravity conversation
 
-The **New** bar at the top of the **Conversations** sidebar shows the agent for your next conversation. Click the agent's logo (`Choose the agent of a new conversation`) and pick **Antigravity**. Then click **New in tab** or **New in sidebar**. See [Start a conversation](chat.md#start-a-conversation).
+The **New** bar at the top of the **Conversations** sidebar shows the agent for your next conversation. Click the agent's logo (`Choose the agent of a new conversation`) and pick **Antigravity**. Then click **New in tab** or **New in sidebar**. See [Start a conversation](chat.md#start-a-conversation). To open an Antigravity conversation in an editor tab whatever the bar shows, run **New Antigravity Conversation** from the Command Palette.
 
 Set `agentTower.chat.engine` to `antigravity` to select Antigravity on the bar until you pick an agent there yourself. With `auto`, the default, the bar shows the first agent whose program Agent Tower finds, in this order: Claude Code, Codex, Antigravity, OpenCode.
 
@@ -153,6 +153,7 @@ In the **Command Palette**, each command title starts with `Agent Tower: `.
 
 | Command | What it does |
 | --- | --- |
+| **New Antigravity Conversation** | Starts an Antigravity conversation in an editor tab, whatever agent the **New** bar shows: [Start an Antigravity conversation](#start-an-antigravity-conversation) |
 | **Sign In to Claude Code or Codex** | Choose Antigravity to run `agy acp --login` in a terminal, for the channel you pick: [Sign in](#sign-in) |
 | **Agent Tower: Show Status** | Shows the `agy` Agent Tower found, whether `agy acp` runs in this window and whether `agy` asks for a sign-in: [Check that it works](#check-that-it-works) |
 
