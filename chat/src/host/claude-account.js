@@ -16,8 +16,8 @@
  *                                            has given its figures again where the engine can ask (refreshUsage), as
  *                                            Claude Code's dialog asks each time it opens; with `manageUrl`, the page of
  *                                            Manage usage on claude.ai, while the dialog links it. With
- *                                            { sessionId, waiting: true }, at once, what the dialog shows until then
- *                                            (ClaudeExtras.waitingUsageView)
+ *                                            { sessionId, waiting: true }, what the dialog shows until the figures
+ *                                            come, returned at once (ClaudeExtras.waitingUsageView)
  *   agentTower.chat.logOutOfClaude           Log out: `claude auth logout` with a channel's program, as Claude Code's
  *                                            Logout runs it, without asking first and with "Signing out of Claude…"
  *                                            while it runs ({ channel?, cwd?, stillSet? }, `cwd` the folder it runs in);
@@ -236,7 +236,7 @@ function createClaudeAccount({ vscode, log = () => {}, engines, engine = null, o
      accountInfo's `details`), as the chat page's dialog has them. null when there are none. Where the engine can ask
      the conversation's program for them again (refreshUsage), as Claude Code's dialog asks each time it opens, a
      Promise of that, with the figures of its answer. With `waiting` ({ sessionId, waiting: true }), what the dialog
-     shows until then, from the figures kept, at once. */
+     shows until the figures come, built from the figures kept and returned at once. */
   function detailsView(arg, now = Date.now()) {
     const sessionId = arg && typeof arg.sessionId === 'string' ? arg.sessionId : typeof arg === 'string' ? arg : '';
     const e = figuresEngine();

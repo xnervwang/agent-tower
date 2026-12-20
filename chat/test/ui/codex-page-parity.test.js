@@ -38,7 +38,7 @@ test("on a Codex page a notice's folded line keeps all its words, cut by the pag
   assert.match(rule('body[data-agent="Codex"] #log .sys-line > summary'), /white-space: nowrap;\s*overflow: hidden;\s*text-overflow: ellipsis;/);
 });
 
-test("an opened notice shows its whole text in place of its one line on every page, and on a Codex page a click on the text folds it again", () => {
+test("an opened notice replaces its one-line summary with the full text on every page; on a Codex page, clicking the text folds it again", () => {
   assert.match(rule('#log details.sys-line[open] > summary'), /display: none;/);
   assert.match(PAGE, /const sysText = AGENT === 'Codex' \? target\.closest\('details\.sys-line\[open\] > \.aside-text'\) : null;\n\s*if \(sysText && \(!window\.getSelection\(\) \|\| window\.getSelection\(\)\.isCollapsed\)\) \{\n\s*sysText\.parentElement\.open = false;/);
 });

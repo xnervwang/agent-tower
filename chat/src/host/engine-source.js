@@ -13,7 +13,9 @@
  *                  (src/host/chat-sidebar.js), rename, delete and Fork Conversation. The fields the Codex engine adds to its rows go on to
  *                  the Session: sub-agents and background runs with their parent, the branch and worktree, Codex's own
  *                  unread mark, the places it is open elsewhere (left out while it is open here), and its goal as a
- *                  badge with Pause, Resume and Clear Goal among the row's actions (changeGoal())
+ *                  badge with Pause, Resume and Clear Goal among the row's actions (changeGoal()). The Codex engine
+ *                  reads goals only for the rows the session list has on the screen (sessionsInView), so a row
+ *                  carries none until it has been in view
  *   read marks     Codex's: the list's read and unread marks are written back to it (noteSeen), and its archive,
  *                  sections and pins are imported once (importSessions)
  *   deletion       what deleting a Codex or Claude Code conversation removes, for the confirmation (describeDeletion):
@@ -85,7 +87,9 @@
  *                           [{ id, state, waitingFor, lastReplyAt, lastTurnByUser? }] (src/host/host-states.js hostConversations). A row
  *                           no page of this window shows takes its state from there: the engine's list says only whether
  *                           a turn runs, not that background work goes on after it
- *   open(id, where)         Promise<boolean>: opens the conversation in this window, `where` 'tab' or 'sidebar'
+ *   open(id, where, how)    Promise<boolean>: opens the conversation in this window, `where` 'tab' or 'sidebar'; `how`
+ *                           { background } for a tab behind the one in front, { unshown } for none, as Agent Tower opens
+ *                           one for a supervisor
  *   firstPlace()            optional: 'sidebar' while a row of the list that names no place, and was not open before,
  *                           opens in the sidebar (agentTower.chat.preferredLocation), else 'tab'
  *   fork(id)                optional Promise<boolean>: copies the whole conversation and opens the copy; whether it
@@ -207,6 +211,9 @@ const GOAL_ACTIONS = Object.freeze({
   clear: { method: 'clearGoal', done: 'cleared', from: ['active', 'paused', 'blocked', 'usageLimited', 'budgetLimited', 'complete'] },
 });
 const placeOf = (args) => (args && args.where === 'sidebar' ? 'sidebar' : 'tab');
+/* How Agent Tower has a supervisor's conversation open (a session action's or openHere's `args`): { background }, a tab
+   behind the one in front; { unshown }, no tab; undefined as the user opens it. */
+const shownAs = (args) => (args && args.unshown === true ? { unshown: true } : args && args.background === true ? { background: true } : undefined);
 /* Agent Tower waits ten seconds for a prefill and takes no answer as 'uncertain'; these answer a little before that. */
 const PREFILL_MS = 9500;
 const DRAFT_MS = 9500;
@@ -832,6 +839,19 @@ function createEngineSource(agent, deps) {
     }
     return out;
   }
+  /* The Codex rows the session list last had on the screen (sessionsInView), for the Codex engine to read their goals
+     (goalsOnScreen, src/engines/codex/goals.js): this window's own, named by its extension host's pid, as the
+     conversation host's engine serves every window. Told again after each listing, as a conversation host that started
+     again since knows none of them. */
+  let inViewIds = [];
+  const tellInView = () => {
+    if (agent.engine !== 'codex') return;
+    let e = null;
+    try { e = deps.backend && typeof deps.backend.engine === 'function' ? deps.backend.engine(agent.engine) : null; } catch (_) { e = null; }
+    if (!e || typeof e.goalsOnScreen !== 'function') return;
+    const ids = inViewIds;
+    Promise.resolve().then(() => e.goalsOnScreen(ids, String(process.pid))).catch((err) => log(`the goals of the rows on the screen: ${(err && err.message) || err}`));
+  };
   async function listSessions(args = {}) {
     const folders = Array.isArray(args.folders) && args.folders.length ? args.folders : (deps.folders ? deps.folders() : []);
     const checked = checkProgram();
@@ -842,6 +862,7 @@ function createEngineSource(agent, deps) {
     await checked;
     lastRows = (Array.isArray(rows) ? rows : []).filter((r) => r && SESSION_ID.test(String(r.id || '')) && (r.engine || deps.backend.engineOf(r.id)) === agent.engine);
     lastHosted = hosted;
+    if (inViewIds.length) tellInView();
     /* The conversations a tab of Codex's panel in this window holds (deps.officialThreads), which Codex's list names only
        as held by a Codex process. Claude Code's engine marks its panel's itself. */
     let heldHere = new Set();
@@ -917,8 +938,8 @@ function createEngineSource(agent, deps) {
      window: deps.open() resolves when the conversation has opened in its tab, which takes about a minute for one whose
      program elsewhere still holds it as it lets go, as Codex keeps its lock after the Agent Tower background process
      or another window let go of it. The tab says what becomes of it from then on. */
-  function openThere(id, where) {
-    const opening = Promise.resolve().then(() => deps.open(id, where));
+  function openThere(id, where, how) {
+    const opening = Promise.resolve().then(() => deps.open(id, where, how));
     if (where === 'sidebar') return opening.then((r) => r === true);
     return new Promise((resolve, reject) => {
       let over = false;
@@ -942,7 +963,9 @@ function createEngineSource(agent, deps) {
       if (action === 'open') {
         if (!mine(id)) return { sessionId: id, outcome: 'refused', reason: `this is not a ${agent.label} conversation` };
         const where = placeOf(args);
-        if ((await openThere(id, where)) === true) return { sessionId: id, outcome: 'done', reason: '' };
+        /* Agent Tower's for a supervisor: `background`, its tab opens behind the one in front; `unshown`, no tab. */
+        const how = shownAs(args);
+        if ((await (how && how.unshown ? Promise.resolve().then(() => deps.open(id, where, how)) : openThere(id, where, how))) === true) return { sessionId: id, outcome: 'done', reason: '' };
         return { sessionId: id, outcome: 'failed', reason: `${agent.label} could not open that conversation ${where === 'sidebar' ? 'in the sidebar' : 'in a tab'}` };
       }
       if (action === 'rename') {
@@ -1007,7 +1030,8 @@ function createEngineSource(agent, deps) {
       try {
         /* A temporary one asked for where this agent starts none opens in a tab. */
         const where = temporary && !temporaryPlaces(agent).includes(placeOf(args)) ? 'tab' : placeOf(args);
-        const id = await deps.create(agent.engine, where, temporary ? { temporary: true } : undefined);
+        const how = Object.assign(temporary ? { temporary: true } : {}, shownAs(args) || {});
+        const id = await deps.create(agent.engine, where, Object.keys(how).length ? how : undefined);
         if (temporary && typeof id === 'string' && id) temps().answered(id);
         return { results: [{ sessionId: typeof id === 'string' ? id : '', outcome: 'done', reason: '' }] };
       } catch (e) {
@@ -1134,7 +1158,9 @@ function createEngineSource(agent, deps) {
     openHere(sessionId, _row, how) {
       const asked = !!how && how.asked === true && SESSION_ID.test(String(sessionId || ''));
       if (!trusted() || (!mine(sessionId) && !asked)) return Promise.resolve(false);
-      return Promise.resolve().then(() => deps.open(sessionId)).then((r) => r === true, () => false);
+      /* For a supervisor: `background`, its tab opens behind the one in front, the focus left where it is; `unshown`, no
+         tab. */
+      return Promise.resolve().then(() => deps.open(sessionId, 'tab', shownAs(how))).then((r) => r === true, () => false);
     },
     canDeliver: (sessionId) => trusted() && mine(sessionId) && (deps.manager.has(sessionId) || restored(sessionId) || opensUnshown(sessionId)),
     deliverAnswer: (sessionId, text) => deliver(sessionId, text, { answer: true }).then(({ waiting, ...r }) => r),
@@ -1157,6 +1183,14 @@ function createEngineSource(agent, deps) {
         return by && typeof by.madeRequest === 'function' ? by.madeRequest(sessionId, kind, text, details) : false;
       })
       .then((r) => r === true, () => false);
+  }
+  /* The rows the session list has on the screen, for the Codex engine to read their goals (tellInView). Returns nothing
+     at once. */
+  if (agent.engine === 'codex' && deps.backend && typeof deps.backend.engine === 'function') {
+    source.sessionsInView = (sessionIds) => {
+      inViewIds = [...new Set((Array.isArray(sessionIds) ? sessionIds : []).filter((id) => typeof id === 'string' && mine(id)))].slice(0, 200);
+      tellInView();
+    };
   }
   /* Account & usage: the engine's own figures, when it gives them. The engine is looked up when asked, since the
      backend makes the engines only once a conversation needs one; a change of the conversations here asks again. */

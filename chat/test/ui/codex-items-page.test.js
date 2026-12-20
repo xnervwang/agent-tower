@@ -64,7 +64,7 @@ test('a command Codex read as reading, searching or listing files, and an MCP ca
   assert.deepEqual(O.callHead({ mcp: { server: 'x', tool: 'y', serverTitle: 'X' }, state: 'done' }), { name: 'X', summary: 'y' });
   assert.match(PAGE, /const named = own \|\| \(review && review\.head\) \|\| \(problems && problems\.head\) \|\| O\.callHead\(item\) \|\| \(viewed[^\n]*\n\s*entry\.name\.textContent = asking \? 'Question' : named \? named\.name : callName\(item\);/);
   assert.match(PAGE, /const said = inFolder\(\(plain \? plain\.words : named \? named\.summary : item\.summary\) \|\| ''\);/,
-    'the row\'s words come from the head that names it, or from plain, which only a Claude Code page has (rowPlainHead needs CALLHEAD)');
+    'the row text comes from the matching head, or from plain on a Claude Code page only (rowPlainHead needs CALLHEAD)');
   assert.match(PAGE, /function rowPlainHead\(item\) \{\n\s*if \(!CALLHEAD \|\| /);
   assert.match(PAGE, /const callName = \(item\) => \(AGENT === 'Codex' && Object\.prototype\.hasOwnProperty\.call\(CODEX_CALL_NAMES, item\.name\) \? CODEX_CALL_NAMES\[item\.name\]\n\s*: TN \? TN\.toolName\(item\.name\) : item\.name\);/,
     'a Codex call named by nothing else takes the name of its kind of call, or its tool\'s; a Claude Code page alone (TN) names a tool\'s older name by its present one');

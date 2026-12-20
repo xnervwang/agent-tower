@@ -8,11 +8,17 @@
  * message, for test/vscode/chat/run.js (step side-plus-official), so that Agent Tower's chat sidebar (lib/side-plus.js)
  * can be held against them. Each runs in a VS Code of its own with only that extension, its view in the secondary side
  * bar about 320px wide:
- *   Claude Code   anthropic.claude-code at CLAUDE (AGENT_TOWER_CHAT_CLAUDE_OFFICIAL names another), on the stand-in claude
+ *   Claude Code   anthropic.claude-code at CLAUDE (AGENT_TOWER_CHAT_CLAUDE_OFFICIAL names another; without it the package
+ *                 of this version beside the repository is taken, lib/official-package.js), on the stand-in claude
  *                 program through its process wrapper (lib/cc-compare.js writeWrapper()); the + in its view's title bar,
  *                 Claude Code: New Session from the Command Palette, its new conversation key (with
- *                 claudeCode.enableNewConversationShortcut on), and the + once the permission mode was moved on with
- *                 Shift+Tab and once another model was picked, each time noting the model and the mode its buttons show
+ *                 claudeCode.enableNewConversationShortcut on), the + once the permission mode was moved on with
+ *                 Shift+Tab, each of those three once the other model of the stand-in's two
+ *                 (helper/stand-in-profiles/side-plus-models.js) was picked with Switch model, and the + once more with
+ *                 no model picked; each time noting the model and the mode its buttons show, the model the new
+ *                 session's program was started with (--model), the ones it was asked to move to (set_model and the
+ *                 flag settings), the model of the user settings it read, and Claude Code's settings (claudeCode.*)
+ *                 before and after
  *   Codex         openai.chatgpt at the version the comparisons pin (lib/cx-compare.js official()), its codex given a model
  *                 provider that needs no sign-in (lib/cx-scope-official.js CONFIG); the New chat button on its page, and
  *                 Ctrl+N (Cmd+N on macOS), its New Chat key, with the keyboard in its box
@@ -29,7 +35,7 @@ const cc = require('./cc-compare');
 const { CONFIG } = require('./cx-scope-official');
 
 const CLAUDE = 'anthropic.claude-code@2.1.352';
-const claudeOfficial = () => (process.env.AGENT_TOWER_CHAT_CLAUDE_OFFICIAL || '').trim() || CLAUDE;
+const claudeOfficial = () => require('./official-package').pick(CLAUDE, 'AGENT_TOWER_CHAT_CLAUDE_OFFICIAL');
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const TRUST = path.join(__dirname, '..', '..', '..', '..', 'src', 'engines', 'claude', 'trust.js');
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
@@ -151,7 +157,8 @@ async function run(t) {
     const gates = path.join(cdir, 'gates');
     fs.mkdirSync(gates, { recursive: true });
     const calls = path.join(cdir, 'wrapper-calls.txt');
-    const made = cc.writeWrapper({ dir: cdir, calls, env: { T7_BG_GATES: gates, CLAUDE_STAND_IN_LOG: path.join(cdir, 'stand-in.jsonl'), CLAUDE_STAND_IN_PROFILE: 'claude-midturn' } });
+    const standInLog = path.join(cdir, 'stand-in.jsonl');
+    const made = cc.writeWrapper({ dir: cdir, calls, env: { T7_BG_GATES: gates, CLAUDE_STAND_IN_LOG: standInLog, CLAUDE_STAND_IN_PROFILE: 'side-plus-models' } });
     if (made.error) note(`side-plus-official: ${made.error}`);
     let trusted = null;
     try { trusted = require(TRUST).trustFolder(folder, { env }).trusted; } catch (e) { trusted = String(e.message); }
@@ -172,7 +179,26 @@ async function run(t) {
       return 'claude-vscode.sideBar.newSession';
     };
     const tabs = () => v.call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => /claudeVSCodePanel$/.test((x.input && x.input.viewType) || "")).length;').catch(() => -1);
-    const extra = async () => ({ sessionsStarted: sessions(), tabs: await tabs() });
+    /* The program started last, as the stand-in's log has it: its pid, the model its --model named ('' without one),
+       the models set_model and the flag settings (apply_flag_settings, null to hand it back) asked it for, in order, and
+       the model of the user settings as it read them last. */
+    const program = () => {
+      let lines = [];
+      try { lines = fs.readFileSync(standInLog, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch (_) { return null; } }).filter(Boolean); } catch (_) { return null; }
+      const starts = lines.filter((l) => Array.isArray(l.args) && l.args.includes('--input-format'));
+      const last = starts[starts.length - 1];
+      if (!last) return null;
+      const a = last.args;
+      const i = a.indexOf('--model');
+      const joined = a.find((x) => String(x).startsWith('--model='));
+      return { pid: last.pid, model: i >= 0 ? String(a[i + 1] || '') : joined ? joined.slice(8) : '',
+        setModel: lines.filter((l) => l.pid === last.pid && l.control === 'set_model').map((l) => l.model),
+        flagModel: lines.filter((l) => l.pid === last.pid && l.control === 'apply_flag_settings' && l.settings && 'model' in l.settings).map((l) => l.settings.model),
+        userModel: ([...lines].reverse().find((l) => l.pid === last.pid && typeof l.userModel === 'string') || {}).userModel };
+    };
+    const extra = async () => ({ sessionsStarted: sessions(), tabs: await tabs(), program: program() });
+    /* Claude Code's settings of the window (claudeCode.*), as they are now. */
+    const settingsNow = () => v.call('return JSON.parse(JSON.stringify(vscode.workspace.getConfiguration("claudeCode")));').catch((e) => ({ error: String(e.message).slice(0, 120) }));
     /* Claude Code: New Session from the Command Palette, as a user picks it there. */
     const palette = async () => {
       await v.page.keyboard.press(process.platform === 'darwin' ? 'Meta+Shift+p' : 'Control+Shift+p').catch(() => {});
@@ -192,22 +218,31 @@ async function run(t) {
       await sleep(600);
       return { mode: [was, (await f.evaluate(readPage, mark).catch(() => ({}))).mode] };
     };
-    const otherModel = async (f, mark) => {
+    /* Switch model opened and the row of `name` (the words it starts with) picked. */
+    const toModel = (name) => async (f, mark) => {
       const was = (await f.evaluate(readPage, mark).catch(() => ({}))).model;
-      await f.locator('button[title="Switch model"], button[aria-label="Switch model"]').first().click({ timeout: 8000 }).catch(() => {});
+      await f.locator('button[title="Switch model"], button[aria-label="Switch model"], [role="combobox"][title^="Switch model"]').first().click({ timeout: 8000 }).catch(() => {});
       await sleep(800);
-      const items = await f.evaluate(() => [...document.querySelectorAll('[role="option"], [role="menuitem"], [role="menuitemradio"]')].filter((e) => e.getClientRects().length)
-        .map((e) => (e.innerText || '').replace(/\s+/g, ' ').trim())).catch(() => []);
-      const pick = items.find((x) => x && !/^default/i.test(x) && !x.startsWith(was || '\u0000')) || '';
-      if (pick) await f.locator('[role="option"], [role="menuitem"], [role="menuitemradio"]').filter({ hasText: pick.slice(0, 20) }).first().click({ timeout: 8000 }).catch(() => {});
+      const seen = await f.evaluate((want) => {
+        const rows = [...document.querySelectorAll('[role="option"], [role="menuitem"], [role="menuitemradio"]')].filter((e) => e.getClientRects().length);
+        const words = (e) => (e.innerText || '').replace(/\s+/g, ' ').trim();
+        for (const e of document.querySelectorAll('[data-side-plus-model]')) e.removeAttribute('data-side-plus-model');
+        const row = rows.find((e) => words(e).startsWith(want));
+        if (row) row.setAttribute('data-side-plus-model', '');
+        return { items: rows.map(words), pick: row ? words(row) : '' };
+      }, name).catch(() => ({ items: [], pick: '' }));
+      if (seen.pick) await f.locator('[data-side-plus-model]').first().click({ timeout: 8000 }).catch(() => {});
       else await v.page.keyboard.press('Escape').catch(() => {});
       await sleep(800);
-      return { items, pick, model: [was, (await f.evaluate(readPage, mark).catch(() => ({}))).model] };
+      return { ...seen, model: [was, (await f.evaluate(readPage, mark).catch(() => ({}))).model] };
     };
-    for (const [n, typed, press, prep] of [[1, '', plus], [2, WORDS, plus], [3, WORDS, palette], [4, WORDS, newKey], [5, WORDS, plus, nextMode], [6, WORDS, plus, otherModel]]) {
+    const second = toModel('Stand-in 2');
+    for (const [n, typed, press, prep] of [[1, '', plus], [2, WORDS, plus], [3, WORDS, palette], [4, WORDS, newKey], [5, WORDS, plus, nextMode],
+      [6, WORDS, plus, second], [7, WORDS, palette, second], [8, WORDS, newKey, second], [9, WORDS, plus]]) {
+      const settingsBefore = await settingsNow();
       const r = await round(v, 'claude', 'anthropic.claude-code', n, typed, press, extra, prep || null);
       check(!!r, `side-plus-official: Claude Code's side bar shows a new conversation's page for round ${n}`, r ? undefined : 'no page with a message box in 60 s');
-      if (r) claude.rounds.push(r);
+      if (r) claude.rounds.push({ ...r, settings: { before: settingsBefore, after: await settingsNow() } });
       /* A round that opened Claude Code in a tab leaves it to the side bar again. */
       if (r && (await tabs()) > 0) {
         await v.call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("claude-vscode.sidebar.open"); return true;').catch(() => {});

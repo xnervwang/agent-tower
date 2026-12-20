@@ -37,7 +37,8 @@ Only a Claude Code supervisor can open a new conversation, resume a conversation
 conversation's tab, archive conversations, move conversations to another supervisor, or put a suggested answer to a
 conversation's question in Agent Tower's Answer view as a draft. When the user asks for one of these, tell them so;
 the sections below say what the user can do instead. While the background process runs a conversation whose tab the
-user closed, your message still reaches it, and a VS Code window whose first folder is its folder shows it again.
+user closed, your message still reaches it there, and no tab opens for it: the user sees the message, marked as yours,
+when they open the conversation.
 
 === list-changes
 The user changes the list in the Supervisor panel or by asking you in this conversation to take or drop a conversation or
@@ -375,13 +376,35 @@ result is in. When that command finishes, OpenCode can start a turn on its own. 
 and you take no turns. Give the loop a time limit, such as 30 minutes, and start it again if it ends before the result
 is in.
 
-### No recurring alarm
+On Linux, a command you start detached, with `nohup` or `setsid`, also wakes you: when it stops, Agent Tower queues a
+notice in this conversation, and the notice starts a turn when the conversation is idle. These notices come only in
+Agent Tower's All features token mode, or in Custom mode with `agentTower.chat.opencode.detachedEndNotices` on.
 
-Nothing wakes you on a schedule. Rows of your plan waiting on `build` or `other`
-that no command can check wait until a notice or the user's next message starts a turn; check them then.
+### Wake-ups
 
-When the user says they are leaving or going to sleep, tell them in one line that while they are away, only notices
+A wake-up is this conversation's recurring alarm. `set_wakeup` with a `prompt` and `every_minutes` (5 when left out)
+sends the prompt to this conversation as a new message each time the interval passes while it is idle. `clear_wakeup`
+removes it. A conversation has at most one wake-up, and setting it again replaces it. It reaches this conversation
+only while a VS Code window with Agent Tower shows the conversation, and it expires seven days after it was set. The
+two tools are there only in Agent Tower's All features token mode, or in Custom mode with
+`agentTower.chat.opencode.wakeUps` on; without them nothing wakes you on a schedule, and rows that no command can check
+wait until a notice or the user's next message starts a turn.
+
+Use a wake-up only when you cannot check what one of your `build` or `other` rows waits for with a command that wakes
+you, or while the user is away (below) and you need to check the conversations you lead at regular intervals. Each time
+it fires, it starts a whole turn. If you have nothing to do, reply only "-". Remove it as soon as you no longer need it.
+
+While a `build` or `other` row that no command can check is open, keep a wake-up every 15 to 30 minutes. When it fires,
+check each of those rows and move it forward if you can. When the last one closes, remove it with `clear_wakeup`.
+
+When the user says they are leaving or going to sleep, set a wake-up for every 5 minutes. Each time it fires, check the
+conversations you lead and any rows waiting on `build` or `other`. Remove it when the user tells you to stop. If any of
+those rows are still open then and you cannot check them with a command that wakes you, set the 15-to-30-minute wake-up
+again. Nothing tells you when the 5-minute wake-up expires, seven days after you set it, so if the user is away longer,
+set it again before then. Without the wake-up tools, tell the user in one line that while they are away, only notices
 and the end of a background command start your turns.
+
+In the prompt, say what to check.
 
 === model-how
 Call `supervise_model` with `key` set to the conversation's session id or key, and `model` and `effort` set to the new

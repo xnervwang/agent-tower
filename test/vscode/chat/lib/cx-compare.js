@@ -51,6 +51,7 @@ const shotPlace = require('./shot-place');
 const pixels = require('../../lib/pixels');
 const { until } = require('./window');
 const { ownTabsClosed } = require('./own-tabs');
+const officialPackage = require('./official-package');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const CASES = path.join(ROOT, 'test', 'vscode', 'chat', 'compare');
@@ -60,7 +61,8 @@ const STEP = 'cx-compare';
    turn run on the model stand-in. */
 const PARTS = Object.freeze({ [STEP]: (mod) => mod !== 'work-items', 'cx-compare-work-items': (mod) => mod === 'work-items' });
 /* The official Codex extension the comparisons run against; AGENT_TOWER_CHAT_CODEX_OFFICIAL names another (an
-   id@version, or a .vsix). */
+   id@version, or a .vsix); without it, lib/official-package.js pick() uses the package for this version that sits
+   beside the repository. */
 const OFFICIAL = 'openai.chatgpt@26.1215.22330';
 const EDITOR = '#workbench\\.parts\\.editor';
 const MODEL = 'gpt-5.5';
@@ -68,7 +70,7 @@ const PROVIDER = 'compare';
 /* How long a page may take to draw a conversation. */
 const OPEN_MS = 90000;
 
-const official = () => (process.env.AGENT_TOWER_CHAT_CODEX_OFFICIAL || '').trim() || OFFICIAL;
+const official = () => officialPackage.pick(OFFICIAL, 'AGENT_TOWER_CHAT_CODEX_OFFICIAL');
 /* Whether this run takes either step. */
 const wanted = (picked) => !!picked && Object.keys(PARTS).some((p) => picked.has(p));
 
@@ -261,8 +263,8 @@ function startModel() {
 
 /*
  * CODEX_HOME's config.toml, with the model stand-in at `url` as its provider. A config.toml already there (from a
- * corpus) keeps its other settings; its model, provider and effort at the top, a table for this provider, an
- * analytics table and the two keys turned off below give way to these.
+ * corpus) keeps its other settings. Its model, provider and effort at the top, any table for this provider, any
+ * analytics table and the two keys this function turns off are replaced by the values written here.
  */
 function writeConfig(file, url) {
   let kept = '';
@@ -634,7 +636,7 @@ async function movingIn(frame) {
   return found.map((b) => ({ x: dx + b.x - 2, y: dy + b.y - 2, width: b.width + 4, height: b.height + 4, what: b.what }));
 }
 const boxWords = (b) => `${Math.round(b.x)},${Math.round(b.y)} ${Math.round(b.width)}x${Math.round(b.height)}`;
-/* Joins the boxes of `holes` that share a `what` into the smallest box round them all. */
+/* Joins the boxes in `holes` that have the same `what` into the smallest box around them all. */
 function joined(holes) {
   const by = new Map();
   for (const h of holes) {
@@ -738,7 +740,7 @@ async function boxOf(frame, side) {
  *   { expect: { side, has, lacks, hasSelector, lacksSelector, whole, what } }   a check of the run (t.check), on `side`
  *                          ('official' or 'tower'; both when not given): the page shows each text of `has` and none of
  *                          `lacks` (a text or a list), and has an element of each selector of `hasSelector` and none of
- *                          `lacksSelector`, and each text of `whole` is all of a shown box's value and fits its
+ *                          `lacksSelector`, and each text of `whole` is the full value of a shown box and fits its
  *                          width, named "<module>/<case> <side>: <what>"; the waits before it are what makes it hold
  *   { gone: text }         waits until the page no longer shows `text`; { official, tower } as for wait
  *   { picture: name }      a picture named <side>-<name>.png once the page is at rest
@@ -991,4 +993,4 @@ async function run(t, part = STEP) {
   await shot('cx-compare-last', { features: ['codex compare'], part: EDITOR, expect: last });
 }
 
-module.exports = { run: ownTabsClosed(run, closeOfficial), prepare, wanted, official, towerId, casesOf, startModel, writeConfig, joinTables, openOfficial, openTower, scrollToText, picture, close, settled, dismissDialogs, areaOf, differ, MOVING, STEP, PARTS, OFFICIAL };
+module.exports = { run: ownTabsClosed(run, closeOfficial), closeOfficial, prepare, wanted, official, towerId, casesOf, startModel, writeConfig, joinTables, openOfficial, openTower, scrollToText, picture, close, settled, dismissDialogs, areaOf, differ, MOVING, STEP, PARTS, OFFICIAL };

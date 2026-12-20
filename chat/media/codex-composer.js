@@ -114,8 +114,9 @@
   /*
    * The "+" menu's rows, as Codex's composer has them: the Add group (Files and folders, where the conversation takes
    * files, else Images; Goal; Plan mode; Sketch), the Plugins group, and Files, whose row starts a search for files.
-   * `adds` says which of the Add group's the page offers: { files, goal, plan, planOn, sketch }, `sketch` being Sketch's
-   * row (media/sketch.js plusRow) where the page offers it now and false elsewhere, as on the sidebar's home page.
+   * `adds` says which of the Add group's rows the page offers: { files, goal, plan, planOn, sketch }. `sketch` is
+   * Sketch's row (media/sketch.js plusRow) on a page that offers it now, and false elsewhere, such as the sidebar's home
+   * page.
    */
   function plusItems({ images = false, plugins = [], adds = null } = {}) {
     const a = adds && typeof adds === 'object' ? adds : {};

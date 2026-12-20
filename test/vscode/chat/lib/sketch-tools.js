@@ -498,19 +498,23 @@ async function run(t) {
           const g = await settled((s) => !!s.inkBox && s.inkBox.r > b1.r + 10, null, 3000);
           const shape0 = (b1.r - b1.l) / (b1.b - b1.t), shape1 = g ? (g.inkBox.r - g.inkBox.l) / (g.inkBox.b - g.inkBox.t) : null;
           check(!!g && g.inkBox.l === b1.l && g.inkBox.t === b1.t && Math.abs(shape1 / shape0 - 1) < 0.05, say('its corner dragged out makes it larger from the other corner, in the same shape'), { before: b1, after: g && g.inkBox, shape0, shape1 });
-          /* The right arrow key held moves it a pixel a repeat, and one Undo puts the run back; Shift moves ten. */
-          const dpr = await chat.evaluate(() => window.devicePixelRatio || 1);
+          /* The right arrow key held moves it a pixel a repeat, and one Undo puts the run back; Shift moves ten. A pixel
+             is a CSS pixel of the page, read in the canvas's own pixels per CSS pixel: the canvas has at least one pixel
+             a unit, so in a window zoomed out (a devicePixelRatio below 1, as on a macOS runner) that is not the
+             devicePixelRatio. */
+          const px = await chat.evaluate(() => { const c = document.querySelector('.sketch-box canvas.sketch-base');
+            const w = c ? c.getBoundingClientRect().width : 0; return w > 0 ? c.width / w : null; });
           const n0 = (await now()).inkBox;
           await chat.focus('canvas.sketch-base').catch(() => {});
           for (let i = 0; i < 3; i++) await page.keyboard.down('ArrowRight');
           await page.keyboard.up('ArrowRight');
-          const n1 = await settled((s) => !!s.inkBox && s.inkBox.l >= n0.l + 3 * dpr - 1, null, 3000);
+          const n1 = await settled((s) => !!s.inkBox && s.inkBox.l >= n0.l + 3 * px - 1, null, 3000);
           await page.keyboard.press(`${MOD}+z`);
           const n2 = await settled((s) => !!s.inkBox && s.inkBox.l === n0.l, null, 3000);
-          check(!!n1 && Math.abs(n1.inkBox.l - n0.l - 3 * dpr) <= 1 && !!n2, say(`the right arrow key held moves it a pixel a repeat, and one ${MOD}+Z puts the run back`), { before: n0.l, held: n1 && n1.inkBox.l, undone: n2 && n2.inkBox.l, dpr });
+          check(!!px && !!n1 && Math.abs(n1.inkBox.l - n0.l - 3 * px) <= 1 && !!n2, say(`the right arrow key held moves it a pixel a repeat, and one ${MOD}+Z puts the run back`), { before: n0.l, held: n1 && n1.inkBox.l, undone: n2 && n2.inkBox.l, px });
           await page.keyboard.press('Shift+ArrowDown');
           const n3 = await settled((s) => !!s.inkBox && s.inkBox.t !== n0.t, null, 3000);
-          check(!!n3 && Math.abs(n3.inkBox.t - n0.t - 10 * dpr) <= 1, say('Shift with an arrow key moves it ten'), { before: n0.t, after: n3 && n3.inkBox.t });
+          check(!!px && !!n3 && Math.abs(n3.inkBox.t - n0.t - 10 * px) <= 1, say('Shift with an arrow key moves it ten'), { before: n0.t, after: n3 && n3.inkBox.t, px });
           /* Delete takes it away; Undo brings it back, picked. */
           const inkedB = (await now()).inked;
           await page.keyboard.press('Delete');

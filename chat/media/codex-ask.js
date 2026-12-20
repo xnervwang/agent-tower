@@ -23,14 +23,13 @@
  * ('codexAnswerFailed' { itemId }), and the answers can go again.
  *
  * While the card is open the message box keeps every control, as the Claude Code panel's message box does under its
- * question card. As the card of a question on Codex's page, the card takes the focus as it first comes in, unless a
- * field is being typed in (the message box too), is in the Tab order, and keeps it from a press on it where it has no
- * control; its number keys answer only while the focus is in it and not on its question's words. As on Codex's card, Up
- * and Down pick an option there without answering it and go into and out of the box for one's own answer, Left and
- * Right turn its questions, Enter on the card itself answers with the option picked, and Esc puts the card away with
- * what was picked or typed kept, the keyboard going nowhere (arrowKey, putAway); no key is the card's while something
- * is open over the page, and none reaches it from out of the card, as Codex's page turns its page keys off for this
- * card.
+ * question card. The card takes the focus when it first appears unless a field (the message box included) is being
+ * typed in, is in the Tab order, and keeps the focus when clicked where it has no control; its number keys answer only
+ * while the focus is on the card and not on the question's words. As on Codex's card, Up and Down pick an option
+ * without answering it and move into and out of the box for one's own answer, Left and Right switch between its
+ * questions, Enter on the card itself answers with the picked option, and Esc hides the card, keeping what was picked
+ * or typed, with the focus left nowhere (arrowKey, putAway). The card takes no keys while something is open over the
+ * page, and no key pressed outside the card reaches it, as Codex's page turns its page keys off for this card.
  *
  * The first part is logic only, no DOM: the tests require it. The page loads the file as window.CodexAsk before
  * codex-composer.js, which creates the page part (create) for a Codex page and paints it as the log changes.
@@ -44,9 +43,9 @@
     answer: 'Answer question', failed: 'Couldn’t send response', dismiss: 'Dismiss', prev: 'Previous question', nextPage: 'Next question' });
   const PICK_MS = 180;
   const MAX_OPTIONS = 9;
-  /* What takes typed text, which keeps the focus as a card comes in. */
+  /* Fields that take typed text: a card that appears does not take the focus from them. */
   const TYPED = 'input, textarea, [contenteditable]:not([contenteditable="false" i])';
-  /* The card's parts that take Enter themselves: its buttons, links and fields. */
+  /* Parts of the card that handle Enter themselves: its buttons, links and fields. */
   const CONTROLS = 'button, a[href], input, textarea, select, [role="button"], [role="link"]';
 
   const str = (v) => (v == null ? '' : String(v));
@@ -107,7 +106,7 @@
     const states = new Map();
     let card = null;
     let shown = null;
-    /* The questions whose card has come in once, for takeFocus. */
+    /* The ids of the cards that have appeared once, for takeFocus. */
     const cameIn = new Set();
     const stateOf = (id) => {
       if (!states.has(id)) states.set(id, { page: 0, drafts: [], sending: false, failed: false, dismissed: false, reopened: false, timer: null });
@@ -144,7 +143,7 @@
       const of = el('span', 'cx-ask-of');
       const next = arrow(WORDS.nextPage, 'chevron-right', 1);
       pages.append(prev, of, next);
-      /* Codex's card has Dismiss at its head, named for a screen reader only: it puts the card away as Esc does. */
+      /* Dismiss, as at the head of Codex's card: an aria-label and no tooltip. */
       const x = el('button', 'cx-ask-x');
       x.type = 'button';
       x.setAttribute('aria-label', WORDS.dismiss);
@@ -182,7 +181,7 @@
       box.append(head, title, options, foot, note);
       box.addEventListener('keydown', (e) => {
         if (e.isComposing) return;
-        /* No key is the card's while something is open over the page, as Codex's card takes none then. */
+        /* The card ignores keys while something is open over the page. */
         if (typeof deps.covered === 'function' && deps.covered(box)) return;
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); putAway(); return; }
         if (arrowKey(e)) return;
@@ -276,14 +275,15 @@
       card.own.value = '';
       paintCard();
     }
-    /* The arrows on the card, as Codex's card takes them (keydown `e` anywhere on it; true once the key is the card's).
-       Up and Down pick the option before or after the one with the focus, else the one picked, the focus going along
-       when an option had it and the option picked brought into sight when the card scrolls. With none picked Down goes
-       to the box for an answer of one's own and Up picks the last; Down from the last goes to that box too, and Up
-       from the first does nothing, with no going round. Up in the box picks the last option and puts the focus on the
-       card; the box keeps every other key, and so do the question's words. Left and Right show the question before or
-       after on a card of several, the focus on the card, nothing past the first or the last; on a card of one they are
-       not the card's. None with a modifier held, nor while the answers are on their way. */
+    /* Handles an arrow key pressed anywhere on the card (keydown `e`) the way Codex's card does; returns true when the
+       card took the key. Up and Down move from the focused option, or from the picked one when no option has the
+       focus. The focus moves with the pick when an option had it; otherwise the new pick is scrolled into view if the
+       card scrolls. With nothing picked, Down goes to the box for an answer of one's own and Up picks the last option.
+       Down from the last goes to that box too, and Up from the first does nothing, with no going round. Up in the
+       box picks the last option and moves the focus to the card; other keys in the box, and every key on the
+       question's words, are left alone. Left and Right show the previous or next question on a card with several and
+       move the focus to the card, stopping at the first and the last; a card with one question does not take them.
+       None of this happens with a modifier held or while the answers are being sent. */
     function arrowKey(e) {
       if (!card || !/^Arrow(Up|Down|Left|Right)$/.test(String(e.key)) || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return false;
       const st = stateOf(card.id);
@@ -323,9 +323,9 @@
       else intoView(card.optionRows[to]);
       return true;
     }
-    /* Brings option row `row` into sight when the card scrolls in the room it has, as Codex's card does on a page too
-       short for it. Only the part of the card that scrolls moves, by as little as brings the row in: scrollIntoView
-       would move the page too. */
+    /* Scrolls option row `row` into view inside the card's scrolling part, as Codex's card does on a page too short
+       for it. Only that part moves, and only as far as needed to show the row: scrollIntoView would scroll the page
+       too. */
     function intoView(row) {
       if (!row || typeof row.getBoundingClientRect !== 'function') return;
       const scrolls = (x) => x.scrollHeight > x.clientHeight + 1 && (typeof getComputedStyle !== 'function' || /^(auto|scroll)$/.test(getComputedStyle(x).overflowY));
@@ -339,10 +339,9 @@
         if (x === card.box) return;
       }
     }
-    /* Esc on the card, or its Dismiss, puts it away with what was picked or typed kept, as Codex's card goes on Esc and
-       Dismiss; Answer question in the log opens it again while the turn that asked runs. Not while the answers are on
-       their way. As on Codex's page the keyboard goes nowhere then: the focus leaves the card it was in, and the
-       message box does not get it. */
+    /* Esc on the card, or its Dismiss button, hides it and keeps what was picked or typed, as on Codex's card; Answer
+       question in the log opens it again. Does nothing while the answers are being sent. The focus leaves the card and
+       does not go to the message box. */
     function putAway() {
       if (!card) return;
       const st = stateOf(card.id);
@@ -438,8 +437,8 @@
       for (const e of lastEntries) if (e && e.ask && e.item) paintRow(e, docked, running);
     }
 
-    /* The card puts the focus on itself the first time it comes in for its questions, as the card of a question on
-       Codex's page does, while the page has the focus and no field that takes typed text has it. */
+    /* Focuses the card the first time it appears, as Codex's question card does, unless the page
+       does not have the focus or a text field has it. */
     function takeFocus() {
       if (!card || cameIn.has(card.id)) return;
       cameIn.add(card.id);

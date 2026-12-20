@@ -277,6 +277,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /* sourceId -> the session id of that source last in front in this window, for its Account & usage part. */
   const lastFront = new Map();
   let rows = new Map();
+  /* source -> the ids last given to its sessionsInView, one string, so that it is told only of a change. */
+  const toldInView = new WeakMap();
   /* What build() last found for Needs you: the rows its filter keeps, and the hidden rows it would keep if shown. */
   let needList = Object.freeze([]);
   let quietList = Object.freeze([]);
@@ -1285,7 +1287,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return { outcome: 'elsewhere', reason: `it is open in ${label}; close it there first, so that two programs do not write the same conversation` };
   }
 
-  async function opening(key, where, quiet) {
+  async function opening(key, where, quiet, how = null) {
+    const background = !!how && how.background === true, unshown = !!how && how.unshown === true;
     const r = rows.get(key);
     if (!r) return { outcome: 'gone', reason: 'it is not in this window\'s session list' };
     /* A conversation opened from the list counts as seen, even one marked unread while it was already in front. */
@@ -1294,6 +1297,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const e = entryOf(r.sourceId);
     if (!e) return { outcome: 'gone', reason: 'its agent is not registered in this window' };
     if (r.here) {
+      if (background || unshown) return { outcome: 'here', reason: '' };
       const shown = await sources.call(e.source, 'reveal', [r.sessionId, { title: r.title, cwd: r.cwd }], false);
       if (shown !== true) say(`session list: ${sources.labelOf(e.source)} did not bring "${r.title || r.sessionId}" to the front, which this window shows`);
       return { outcome: 'here', reason: '' };
@@ -1335,7 +1339,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       if (!quiet) warn(`${sources.labelOf(e.source)} cannot open conversations from this list.`);
       return { outcome: 'nowhere', reason: `${sources.labelOf(e.source)} cannot open conversations from the session list` };
     }
-    const [res] = await runAction(e, 'open', [r.sessionId], { where: at });
+    const [res] = await runAction(e, 'open', [r.sessionId], unshown ? { where: at, unshown: true } : background ? { where: at, background: true } : { where: at });
     /* Its source found another program has it before the list did, as in the first seconds of a run that goes on with
        it: said as of a row listed open there. */
     if (res.outcome === 'refused' && res.openIn) return heldOutside(r, res.openIn, quiet);
@@ -2108,6 +2112,19 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         if (ids.length && typeof fn === 'function') { try { fn.call(e.source, ids.slice(0, 200)); } catch (_) { /* the rows keep no dot */ } }
       }
     },
+    /* The rows inside the page's scrolled view now (`keys`, none while the page is hidden): each source with
+       sessionsInView is told its own, in no particular order, when they differ from what it was told last. */
+    inView(keys) {
+      for (const e of entries()) {
+        const fn = sources.get(e.source, 'sessionsInView');
+        if (typeof fn !== 'function') continue;
+        const ids = [...new Set(keys.map((k) => rows.get(k)).filter((r) => r && r.sourceId === e.id).map((r) => r.sessionId))].sort().slice(0, 200);
+        const sig = ids.join('\n');
+        if (toldInView.get(e.source) === sig) continue;
+        toldInView.set(e.source, sig);
+        try { fn.call(e.source, ids); } catch (_) { /* what it reads for those rows stays unread */ }
+      }
+    },
     /* The conversation closed last in a window of this project, or else in any other window, of those Recently closed
        can list. */
     reopenLast() {
@@ -2134,7 +2151,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       const r = rows.get(keyOf(sourceId, sessionId));
       return !!r && !r.elsewhere.some((x) => x.kind === 'vscode');
     },
-    openFor: (sourceId, sessionId) => opening(keyOf(sourceId, sessionId), undefined, true),
+    /* `how`, for a supervisor's resume: { background }, its tab opens behind the one in front, the focus left where it
+       is; { unshown }, it opens with no tab or page. */
+    openFor: (sourceId, sessionId, how) => opening(keyOf(sourceId, sessionId), undefined, true, how),
     listedElsewhere: (sourceId, sessionId) => {
       if (host.trusted && !host.trusted()) return [];
       const k = keyOf(sourceId, sessionId), others = shownElsewhere();

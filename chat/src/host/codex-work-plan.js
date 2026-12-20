@@ -28,6 +28,13 @@
  * it different after its look at Codex than before, keeps nothing, and the next pass looks again. The commands, a
  * trust and a change of the settings always go to Codex, and once they have, what was kept is dropped.
  *
+ * Every window shares Codex's copy, and the build of Agent Tower that staged it is noted beside the staged marketplace
+ * (src/engines/codex/plugin.js STAGED_BY). A window of an older build leaves a newer build's copy as it is. A build from
+ * before that note replaces any copy that is not its own as soon as its watch on config.toml sees the change. So when
+ * such a build replaces a copy staged by this window's build or a newer one, the window holds back (BACK_OFF_MS): it
+ * leaves that copy in place, says why once, keeps nothing a pass found meanwhile, and installs its own again when the
+ * wait is over.
+ *
  * Codex's config.toml can have Codex load the same plugin from another marketplace (agent-work-plan@<marketplace>,
  * plugin.js otherCopies). config.toml's entry for a copy that no installed extension keeps is removed first
  * (codex-strays.js), and so is the entry for a copy of an extension Agent Tower replaces (src/old-extensions.js),
@@ -46,7 +53,7 @@
  *                 Codex home), and answered with answerTrustAsk() (codex-trust-ask.js); it follows the list the
  *                 passes find, and goes once none waits
  *   checking()    whether a message is waiting on a pass (beforeTurn), as after an update the window's first pass
- *                 installs the new plugin; the message's page shows that it waits
+ *                 installs the new plugin; the page shows that wait
  *                 (codex-turn-gate.js createTrustWait)
  *   onDidChangeHooks
  *                 fires when the hooks waiting for trust, by key, hash and status, are not those the window last
@@ -73,6 +80,7 @@ const codexStrays = require('./codex-strays');
 const planStore = require('./codex-plan-store');
 const pythons = require('../claude-workplan/pythons');
 const names = require('../../../src/engines/codex/plugin-names');
+const { buildOrder, newerBuild } = require('../../../src/build-order');
 
 const KEYS = Object.freeze({ workPlan: 'agentTower.chat.workPlan', conversationBrief: 'agentTower.chat.conversationBrief',
   timeZone: 'agentTower.chat.tellCodexYourTimeZone' });
@@ -91,6 +99,12 @@ const EVERY_MS = 10 * 60 * 1000;
    extensions change, and how often the file is looked at. */
 const SOON_MS = 3000;
 const WATCH_MS = 5000;
+/* How long a window leaves Codex's copy alone after a build without the STAGED_BY note replaced a copy staged by this
+   build or a newer one (leftToOlder). Each time that build replaces this window's copy again within seconds, the next
+   wait in the list applies, and the last one repeats after that. Such a build replaces the copy within one watch
+   interval and one pass of its own, so each wait costs one install by this window and one by that build. A copy of
+   this window's that lasts as long as the last wait starts the list over. */
+const BACK_OFF_MS = Object.freeze([60e3, 2 * 60e3, 4 * 60e3, 8 * 60e3, 16 * 60e3, 30 * 60e3]);
 /* How long a message to a Codex conversation waits for a pass under way before its turn starts (beforeTurn). */
 const PASS_WAIT_MS = 15 * 1000;
 /* How many times the trust dialog asks again when the hooks waiting for trust change while it is open. */
@@ -99,8 +113,9 @@ const QUESTION = 'Trust the work plan hooks in Codex?';
 /* The title of the ask on the Codex pages (trustAsk()). Being on a Codex page, it leaves out the dialog's "in Codex";
    in a page 300 pixels wide it takes one line of the card, and the card's words take five. */
 const ASK_TITLE = 'Trust work plan hooks?';
-/* What the Trust command says when no hook waits for trust. All of them are trusted only if Codex lists some: it lists
-   no hook while its plugins feature is off, and none of the plugin's while the plugin is not loaded. */
+/* What the Trust command says when no hook waits for trust. That means all of them are trusted only if Codex lists
+   some: with its plugins feature off it lists no hooks at all, and while the plugin is not loaded it lists none of
+   the plugin's. */
 const ALL_TRUSTED = 'Every work plan hook in Codex is trusted already.';
 const PLUGINS_OFF = 'Codex has its plugins feature off (features.plugins is false in config.toml), so it loads no plugin and runs none of '
   + 'the work plan hooks. There is nothing to trust while it is off.';
@@ -267,9 +282,12 @@ function localOpener({ channels = () => [], env = process.env, storage = '', hom
  *                        (codex-config-reload.js)
  *   source               for tests: the plugin tree whose version and digest the kept findings go by, in place of the
  *                        one this extension carries
+ *   build, backOffMs     for tests: this build ({ version, installed }, src/build-order.js), which the engine's install
+ *                        reads for itself, and BACK_OFF_MS
  */
 function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '', channels = () => [], open, find = runtime.findPython,
-  download = runtime.download, env = process.env, home, onTrusted = () => {}, soonMs = SOON_MS, watchMs = WATCH_MS, everyMs = EVERY_MS, source, cacheStarts } = {}) {
+  download = runtime.download, env = process.env, home, onTrusted = () => {}, soonMs = SOON_MS, watchMs = WATCH_MS, everyMs = EVERY_MS, source, cacheStarts,
+  build = buildOrder(path.join(__dirname, '..', '..', '..')), backOffMs = BACK_OFF_MS } = {}) {
   const subs = [];
   const say = (line) => log(`Codex work plan: ${line}`);
   const opener = open || localOpener({ channels, env, storage, home, log, extension: () => codexSettings.extensionPathOf(vscode) });
@@ -328,6 +346,14 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   const store = planStore.createStore(storage);
   let faults = 0;
   const fault = (line) => { faults++; say(line); };
+  /* heldAt: when this window last found Codex's copy staged by this build or a newer one, or installed its own.
+     backOff: the current wait while the copy is left to an older build, { round, at, until, timer } (leftToOlder).
+     leftAlone: whether the pass under way left the copy alone; such a pass keeps none of its findings.
+     toldNewer: the newer build last named in the log. */
+  let heldAt = 0;
+  let backOff = null;
+  let leftAlone = false;
+  let toldNewer = '';
 
   const trusted = () => vscode.workspace.isTrusted !== false;
   const writable = () => trusted();
@@ -489,6 +515,39 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     if (r.takeError) fault(r.takeError);
   }
 
+  /*
+   * Whether this pass leaves Codex's copy to an older build, judging from what pluginStatus said (`st`). A copy staged
+   * by this build or a newer one counts as held (heldAt). If this window has held a copy since its last wait began and
+   * now finds one that is not its own, staged by an older build or with no note, that build put it back: the window
+   * waits (BACK_OFF_MS), and a pass then installs its copy again. If no held copy came before it, as at a window's
+   * first pass, the copy is replaced at once: the build that staged it may no longer be running anywhere.
+   */
+  function leftToOlder(st) {
+    const t = Date.now();
+    const by = st && st.stagedBy;
+    if (by && !newerBuild(build, by)) { heldAt = t; return false; }
+    if (st && st.installed && st.installed.current) return false;
+    if (backOff && t < backOff.until) { leftAlone = true; return true; }
+    if (!heldAt || (backOff && heldAt <= backOff.at)) return false;
+    const last = backOffMs.length - 1;
+    const round = backOff && t - heldAt < backOffMs[last] ? Math.min(backOff.round + 1, last) : 0;
+    const wait = backOffMs[round];
+    if (backOff) clearTimeout(backOff.timer);
+    const timer = setTimeout(() => { if (!disposed) sync(); }, wait);
+    if (timer.unref) timer.unref();
+    backOff = { round, at: t, until: t + wait, timer };
+    leftAlone = true;
+    say(`an older build of Agent Tower${by ? ` (${by.version})` : ''} put its copy of the plugin back ${Math.round((t - heldAt) / 1000)} s after this window `
+      + `last found its own build's copy, or a newer one's, in place; that copy is left there until ${new Date(t + wait).toISOString()} rather than replaced at once, which that build would undo within seconds`);
+    return true;
+  }
+  const tellNewer = (n) => {
+    const k = JSON.stringify(n);
+    if (k === toldNewer) return;
+    toldNewer = k;
+    say(`the copy a newer build of Agent Tower installed (${n.version || 'no version'}${n.installed ? `, installed ${new Date(n.installed).toISOString()}` : ''}) is left in place`);
+  };
+
   /* What a window does for the plugin. `load` goes to installPlugin; true is the Install command's, which installs
      whatever the work plan settings say. */
   async function keep(e, { load = 'keep' } = {}) {
@@ -515,15 +574,20 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
       }
       return;
     }
-    if (load === true || !st.installed || !st.installed.current) {
+    if (load !== true && leftToOlder(st)) problems.install = null;
+    else if (load === true || !st.installed || !st.installed.current) {
       try {
         const r = await e.installPlugin({ load, python });
         if (r && r.skipped) throw new Error(r.skipped);
-        say(`installed the plugin ${(r && r.version) || ''} (${(r && r.python) || ''}, ${r && r.loaded ? 'loaded' : 'not loaded'})`);
+        if (r && r.newer) tellNewer(r.newer);
+        else {
+          heldAt = Date.now();
+          say(`installed the plugin ${(r && r.version) || ''} (${(r && r.python) || ''}, ${r && r.loaded ? 'loaded' : 'not loaded'})`);
+          if (load !== true) fresh = true;
+        }
         besides(others, !!(r && r.loaded));
         sayTaken(r);
         problems.install = null;
-        if (load !== true) fresh = true;
       } catch (err) { problems.install = failedAt(INSTALL_STEP, err); say(`installing the plugin failed: ${msgOf(err)}`); }
     } else problems.install = null;
     problems.python = python ? null : noPython();
@@ -598,8 +662,9 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
       say(`looking at Codex: ${kept.why || 'the kept findings are not in a form this build reads'}`);
     }
     faults = 0;
+    leftAlone = false;
     await opener((e) => keep(e));
-    if (disposed || !before || faults || problems.install || !codexHome) return;
+    if (disposed || !before || faults || problems.install || !codexHome || leftAlone) return;
     const after = factsNow();
     if (after && JSON.stringify(after.facts) === JSON.stringify(before.facts) && require('../../../src/engines/codex/plugin').samePath(codexHome, after.home)) {
       const not = store.keep(after.facts, found());
@@ -752,7 +817,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   /*
    * Codex runs the plugin's hooks only once they are trusted, and asks again whenever the plugin's files change. The
    * user decides: this names how many wait in a dialog and writes the trust (answerTrustAsk). For the commands only,
-   * which the user runs: the Trust command, which lists the hooks first, sets `command`, and the Install command sets
+   * which the user runs, the Trust command sets `command` (it lists the hooks first) and the Install command sets
    * `installed`.
    */
   async function trustFlow({ command = false, installed = false, list = null } = {}) {
@@ -946,7 +1011,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     onDidChangeTrustAsk: askChanged.event,
     answerTrustAsk,
     /* Whether beforeTurn waits for a pass that had not listed the hooks when it was called, until that pass ends or for
-       PASS_WAIT_MS; onDidChangeChecking fires with the new value, true or false. */
+       PASS_WAIT_MS; onDidChangeChecking fires with the new value. */
     checking: () => checks > 0,
     onDidChangeChecking: checkingChanged.event,
     /* Fires when the hooks waiting for trust are not those last listed (the header above). */
@@ -990,11 +1055,12 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
       disposed = true;
       if (timer) clearInterval(timer);
       if (soon) clearTimeout(soon);
+      if (backOff) clearTimeout(backOff.timer);
       if (watched) fs.unwatchFile(watched, onConfig);
       for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } }
     },
   };
 }
 
-module.exports = { createCodexWorkPlan, localOpener, codexProgram, dataDirOf, KEYS, OWN_SWITCHES, COMMANDS, CONTEXT, EVERY_MS, SOON_MS, WATCH_MS, QUESTION, ASK_TITLE, PICKS,
+module.exports = { createCodexWorkPlan, localOpener, codexProgram, dataDirOf, KEYS, OWN_SWITCHES, COMMANDS, CONTEXT, EVERY_MS, SOON_MS, WATCH_MS, BACK_OFF_MS, QUESTION, ASK_TITLE, PICKS,
   ALL_TRUSTED, PLUGINS_OFF, NO_HOOKS };

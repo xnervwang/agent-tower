@@ -20,6 +20,8 @@ const APPLICATION = Object.freeze([
   'agentTower.chat.attachSelection',
   'agentTower.chat.contextUsageThreshold',
   'agentTower.chat.escapeStops',
+  'agentTower.chat.typingDelay',
+  'agentTower.chat.typingDelayLogAbove',
   'agentTower.chat.showFixActions',
   'agentTower.chat.todoList',
   'agentTower.chat.rememberModelPerConversation',
@@ -31,6 +33,8 @@ const APPLICATION = Object.freeze([
   'agentTower.chat.codex.wakeUps',
   'agentTower.chat.codex.detachedEndNotices',
   'agentTower.chat.claude.detachedEndNotices',
+  'agentTower.chat.opencode.wakeUps',
+  'agentTower.chat.opencode.detachedEndNotices',
   'agentTower.chat.workPlan',
   'agentTower.chat.replyImages',
   'agentTower.chat.focusView',
@@ -119,7 +123,7 @@ const WINDOW = Object.freeze([
   'agentTower.chat.promptSuggestions',
   'agentTower.chat.enableNewConversationShortcut',
   'agentTower.chat.reopenClosedSessionShortcut',
-  'agentTower.chat.codex.commentCodeLens',
+  'agentTower.chat.commentCodeLens',
 ]);
 const SCOPES = Object.freeze(Object.fromEntries([...APPLICATION.map((k) => [k, 'application']), ...MACHINE.map((k) => [k, 'machine']),
   ...WINDOW.map((k) => [k, 'window'])]));

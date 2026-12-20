@@ -12,11 +12,11 @@
  * the window load the plugin again by itself: nothing asks to trust its hooks then, in a dialog or a notification, nor
  * once a new Codex conversation opens, nor once the first one, its tab closed, is opened again by its id. A message sent
  * to the conversation as the window sends one (api.test.send) goes in and is answered at once, while over the message
- * box the page asks "Trust work plan hooks?" with how many hooks wait, Show the hooks, Not now and Trust them, taking
- * no focus. Trust them puts the card away and trusts the hooks, and the Review hooks button goes. Its tabs close by the
- * ids they are named by (lib/own-tabs.js), and the channel and the token mode go back to their defaults afterwards. On
- * a machine with no Python 3 the Install command first asks to download one, and without it the plugin goes into Codex
- * with no hooks, so nothing waits for trust: the step says so and stops there (installAsk).
+ * box the page asks "Trust work plan hooks?" with the number of hooks waiting and the buttons Show the hooks, Not now
+ * and Trust them, taking no focus. Trust them removes the card, trusts the hooks and removes the Review hooks button.
+ * Its tabs close by the ids they are named by (lib/own-tabs.js), and the channel and the token mode go back to their
+ * defaults afterwards. On a machine with no Python 3 the Install command first asks to download one, and without it the
+ * plugin goes into Codex with no hooks, so nothing waits for trust: the step says so and stops there (installAsk).
  */
 const fs = require('fs');
 const path = require('path');
@@ -212,7 +212,7 @@ async function run(t) {
     if (atOpen && (await dialogOf(page))) await press(page, 'Cancel');
 
     /* A message the window sends as a supervisor or another conversation would: it starts a turn, the first moment
-       the hooks would run. The page asks then, and the message goes in without waiting for the answer.
+       the hooks would run. The page asks then, and the message is sent without waiting for the answer.
        */
     const before = await chat.evaluate(readPage, REPLY);
     await ext('api.test.send(arg.id, arg.text); return true;', { id, text: WORDS });

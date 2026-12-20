@@ -40,7 +40,8 @@ test('Up and Down leave a box with words of its own alone', () => {
 
 test('the page wires Up and Down to the messages you sent, and resets on typing and on sending', () => {
   assert.match(PAGE, /return userEntries\.filter\(\(u\) => u\.item && !u\.item\.sender && !u\.item\.supervisor && !u\.item\.wakeup && !u\.item\.synthetic\)/, 'only your own messages');
-  assert.match(PAGE, /const step = C\.historyStep\(\{ history, at: recall\.at < 0 \? history\.length : recall\.at, text: input\.value, caret: input\.selectionStart, dir: e\.key === 'ArrowUp' \? -1 : 1, draft: recall\.draft \}\);/);
+  assert.match(PAGE, /const step = C\.historyStep\(\{ history, at: recall\.at < 0 \? history\.length : recall\.at, text: input\.value, caret: input\.selectionStart, dir, draft: recall\.draft \}\);/);
+  assert.match(PAGE, /if \(recallStep\(e\.key === 'ArrowUp' \? -1 : 1\)\) \{\n\s*e\.preventDefault\(\);/, 'Up goes back, Down forward');
   assert.match(PAGE, /&& input\.selectionStart === input\.selectionEnd\) \{/, 'not with text selected');
   assert.match(PAGE, /if \(recall\.at >= 0 && input\.value !== \(sentTexts\(\)\[recall\.at\] \|\| ''\)\) recall\.at = -1;/);
   assert.match(PAGE, /api\.postMessage\(msg\);\n\s*recall\.at = -1;/);

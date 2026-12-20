@@ -5,9 +5,9 @@
 'use strict';
 /*
  * How lib/cx-compare.js picture() decides that a page is at rest: two pictures of the editor area taken one after the
- * other are the same once the boxes of the elements that keep moving are left out (MOVING finds them, areaOf leaves
- * them out). Only those boxes are left out: a change anywhere else, even elsewhere in a running row, still counts.
- * When the pictures do not match, differ() gives the box around the pixels that changed, which the step's log names.
+ * other are the same once the boxes of moving elements are left out (MOVING finds them, areaOf leaves them out). A
+ * change anywhere else, including the rest of a running row, still counts. When the pictures do not match, differ()
+ * gives the box around the pixels that changed, which the step's log names.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -20,7 +20,7 @@ function picture(w, h, set = []) {
   return { width: w, height: h, data };
 }
 
-test('areaOf() ignores the pixels inside the boxes it leaves out', () => {
+test('areaOf() ignores the pixels inside the given boxes', () => {
   const box = { x: 0, y: 0, width: 20, height: 10 };
   const hole = { x: 14, y: 2, width: 4, height: 4 };
   const a = picture(20, 10), inHole = picture(20, 10, [[15, 3], [17, 5]]), outside = picture(20, 10, [[15, 3], [2, 8]]);

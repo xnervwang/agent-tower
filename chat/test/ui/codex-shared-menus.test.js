@@ -59,7 +59,7 @@ test("with no words the commands that do what the panel's actions do are under i
   assert.deepEqual(shown(''), ['Session:Export session', 'Customize:Instructions',
     'Codex:fork', 'Codex:review', 'Codex:compact', 'Codex:feedback', 'Codex:goal', 'Codex:ide', 'Codex:mcp', 'Codex:plan', 'Codex:reasoning', 'Codex:copy', 'Codex:settings',
     'Support:Status', 'Support:View help docs']);
-  assert.deepEqual(C.CODEX_SHARED, ['new', 'history', 'export', 'instructions', 'extension-settings', 'status', 'docs']);
+  assert.deepEqual(C.CODEX_SHARED, ['new', 'history', 'export', 'instructions', 'extension-settings', 'status', 'docs', 'terminal']);
   assert.equal(C.CODEX_SECTION, 'Codex');
   const items = C.slashItems(AGENT, PAGE, '', how);
   assert.ok(items.filter((c) => c.section !== 'Codex').every((c) => c.panel && c.page), "the panel's sections drawn as the panel's rows");

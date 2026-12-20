@@ -433,7 +433,10 @@ test('Update asks the host for that plugin and scope; one already up to date say
   menuOf(p, 'wp@cc');
   rowOf(p, 'wp@cc').querySelectorAll('.cl-menu-item').find((b) => b.textContent === 'Update').fire('click');
   assert.deepEqual(p.strip(p.ops().pop()), { kind: 'pluginUpdate', id: 'wp@cc', scope: 'user' });
-  assert.equal(byClass(rowOf(p, 'wp@cc'), 'cl-plugin-busy').textContent, 'Updating…');
+  const ring = byClass(rowOf(p, 'wp@cc'), 'cl-plugin-dot');
+  assert.equal(ring.getAttribute('data-busy'), '', 'the status dot after its name turns');
+  assert.equal(ring.getAttribute('aria-label'), 'Updating…');
+  assert.equal(byClass(rowOf(p, 'wp@cc'), 'cl-plugin-busy'), null);
   p.answer({ ok: true, data: { ...PLUGINS, reload: { told: 1, failed: 0 }, update: { needsRestart: false, updateOutcome: 'up_to_date' } } });
   await settle();
   p.answer({ ok: true, data: PLUGINS });

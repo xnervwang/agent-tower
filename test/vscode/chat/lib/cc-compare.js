@@ -69,6 +69,7 @@ const { until, sleep, CHAT, NEW_IN_SIDEBAR } = require('./window');
 const { LIVE } = require('../helper/stand-in-turns/cc-compare');
 const { widthTo } = require('./editor-room');
 const scroll = require('./cc-scroll');
+const officialPackage = require('./official-package');
 
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const WRAPPER_SOURCE = path.join(__dirname, '..', 'helper', 'claude-wrapper.cs');
@@ -76,9 +77,9 @@ const WRAPPER_SOURCE = path.join(__dirname, '..', 'helper', 'claude-wrapper.cs')
    program does, so that a message sent while a turn runs waits as queued until the turn takes it up. */
 const PROFILE = 'claude-midturn';
 /* Claude Code's extension the comparisons run against; AGENT_TOWER_CHAT_CLAUDE_OFFICIAL names another (id@version, or
-   a .vsix). */
+   a .vsix), and without it a package of it beside the repository is taken (lib/official-package.js pick()). */
 const OFFICIAL = 'anthropic.claude-code';
-const official = () => (process.env.AGENT_TOWER_CHAT_CLAUDE_OFFICIAL || '').trim() || OFFICIAL;
+const official = () => officialPackage.pick(OFFICIAL, 'AGENT_TOWER_CHAT_CLAUDE_OFFICIAL');
 const OFFICIAL_ID = 'anthropic.claude-code';
 
 const THEMES = Object.freeze({

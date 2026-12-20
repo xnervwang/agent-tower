@@ -33,17 +33,17 @@
  *                      watched, and once nothing else holds it, onDidChangeSessions gets { sessionId: id, released:
  *                      true }, for a tab showing it to open it now. Watched every 2 seconds for the first 2 minutes,
  *                      then every 15, for at most 8 hours, and at once when Codex removes or makes its lock file.
- *                      A holder that was named is followed by name: one in this machine's lock list, or, without a
- *                      lock list (off Linux), one a host record names, released once that window has let it go for
- *                      the minute Codex keeps the lock. One that was not, as Codex's own panel off Linux or a process
- *                      on another machine sharing CODEX_HOME, is followed by the conversation's lock file, which Codex
- *                      removes once it lets the conversation go: released when the file seen at a look is gone at a
- *                      later one. A conversation whose holder was not named and whose lock file is not there at the
- *                      first look cannot be followed, and is not watched.
- *                      While it is held, the holder writes the conversation's rollout as its turns run, and each look
- *                      that finds the rollout changed (its size or time) tells onDidChangeSessions { sessionId: id },
- *                      for a tab showing its history to read it again. The rollout's path comes from Codex, read
- *                      quietly (no app-server is started or kept for it).
+ *                      When this machine's lock list names the holder (off Linux, where there is no lock list, a host
+ *                      record does), the conversation is released once that window has let it go for the minute Codex
+ *                      keeps the lock. An unnamed holder, such as Codex's own panel off Linux or a process on another
+ *                      machine sharing CODEX_HOME, is tracked through the conversation's lock file, which Codex removes
+ *                      when it lets the conversation go: a lock file seen on one check and gone on a later one means the
+ *                      conversation was released. With an unnamed holder and no lock file on the first check, the
+ *                      conversation cannot be followed and is not watched.
+ *                      While the conversation is held, the holder writes its rollout as turns run. Each check that
+ *                      finds the rollout's size or time changed fires onDidChangeSessions { sessionId: id }, so that a
+ *                      tab showing its history reads it again. The rollout's path comes from Codex, read quietly (no
+ *                      app-server is started or kept for it).
  *   listed rows        each listed conversation another process holds gets `elsewhere`, a list of places { kind, label,
  *                      detail, running } (docs/protocol.md Session), one for each process that holds it, PLACES_MAX at
  *                      most, with `processes` and `procs` as Claude Code's engine gives them (processesOf). A holder
@@ -97,7 +97,7 @@ const WATCH_RETRY_MS = 10000;
 /* How late this window's beat may come and still count as on time. A busy process runs a timer a little late; one later
    than this was most likely not running, and taking it so costs only a beat before a window that has gone is told. */
 const BEAT_LATE_MS = 5000;
-/* How long after Codex gave no rollout path for a held conversation it is asked again. */
+/* How long to wait before asking Codex again for a held conversation's rollout path when it gave none. */
 const PATH_AGAIN_MS = 10000;
 /* What thread/read answers for a conversation Codex has no record of: one of its own app-server's, or of another. */
 const NOT_KEPT = /no rollout found|thread not loaded/i;
@@ -220,9 +220,9 @@ function create(api) {
     watchTimer = setTimeout(() => { watchTimer = null; watchTick().catch((e) => log(`watching held conversations: ${e.message}`)).then(watchAgain); }, ms);
     if (watchTimer.unref) watchTimer.unref();
   };
-  /* Whether the rollout of `id`, which another process holds and writes, changed since the last look of watch `w`: its
-     size and time, its path read once from Codex (again at most every PATH_AGAIN_MS while Codex gives none, as before a
-     conversation's first turn). The first look only notes them. */
+  /* Whether the rollout of `id`, which another process holds and writes, changed in size or time since watch `w` last
+     checked it. Its path is read from Codex once; while Codex gives none, as before a conversation's first turn, it is
+     asked again at most every PATH_AGAIN_MS. The first look only notes them. */
   async function changedThere(id, w) {
     if (!w.rollout) {
       if (Date.now() - (w.pathAt || 0) < PATH_AGAIN_MS) return false;
@@ -513,8 +513,9 @@ function create(api) {
       writeRecord();
       stopTimers();
     },
-    /* App-server `pid` was taken on from the host whose extension host is `hostPid`, with conversations `threads`: that
-       host's record no longer names them, and is removed once it names nothing; this host's names them. */
+    /* Another conversation host (extension host `hostPid`) handed app-server `pid` and its conversations `threads` over
+       to this one. They are dropped from that host's record, which is removed once it lists nothing, and added to this
+       host's. */
     adoptedHost({ hostPid: was, pid, threads = [] } = {}) {
       if (!hosts) return;
       const ids = new Set(threads.map((x) => String(x).toLowerCase()));

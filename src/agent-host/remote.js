@@ -14,7 +14,8 @@
  * come numbered; history() attaches with 0 and gets every event so far, and the events after it come as the
  * conversation's own. When the connection drops the window connects again every two seconds, starting the host again
  * if it is gone, and asks for the events after the last one it had. When the host can no longer give those (its ring
- * moved on, it reloaded the conversation, or it is a new host), the conversation is read again whole and
+ * moved on, it reloaded the conversation or drew its history again, or it is a new host), the conversation is read again
+ * whole and
  * onDidReset({ id, events }) hands the events to the pages, which draw it again from them.
  *
  * What a window reads without waiting comes along with the host's answers: a conversation's fields (its snap, host.js),
@@ -23,8 +24,11 @@
  * session list when the answer is yes.
  *
  * When the host runs an older build than this window's (handoff.js), the window claims its build and asks the host to
- * hand over once that cuts off nothing a conversation does; the status bar says so while it waits, and again once the
- * window reaches the host of its build. A host whose hello does not name 'queuedHandover' (one of an earlier release)
+ * hand over. A host whose hello names 'handsOverEach' hands its conversations over one by one: it lets go of its entry
+ * at once and tells its windows to go, which then reach the host of the newer build, and that host relays each
+ * conversation the older one still runs until its turn is over (relay.js). An older host hands over once that cuts off
+ * nothing a conversation does. The status bar says which while it waits, and again once the window reaches the host of
+ * its build. A host whose hello does not name 'queuedHandover' (one of an earlier release)
  * would hand over as soon as a turn ends in a conversation whose engine cannot leave its programs (Codex's), while its
  * program is starting the turn for a message queued behind it, and that message would be lost. Such a host lists that
  * conversation as stopped in that moment too, and once asked it keeps the request and leaves at the next such moment on
@@ -33,6 +37,13 @@
  * is stopping is sent again to the next host.
  *
  * Extra calls: usesHost (true), onDidReset(fn), conversations() and stop() of the host this window uses.
+ *
+ * With options.relay the connection is the next host's to an earlier host that hands its conversations over one by one
+ * (relay.js): it reaches that host's own entry (options.dirs with its socket), says `successor` in place of configure,
+ * never starts a host nor asks one to hand over, and leaves the mark of a user's stop alone. relay: { onNote(method,
+ * params), every notification as it comes; onSuccessor(answer), the answer to `successor` on each connection;
+ * reconnect(), whether to connect again after a drop }. Its conversations name the calls and fields their snap gives
+ * (remoteCalls, remoteFields), as an engine's conversation does, and hostRequest(method, params) sends any request.
  *
  * connectWindow() is the window's other link to the host, for what the host's modules need of a window
  * (src/supervisors/window.js): it takes the window actions it is given (window-actions.js) and asks the modules
@@ -106,7 +117,7 @@ function statusLine(text) {
 const HOST_ENGINES = Object.freeze(['opencode', 'claude', 'codex']);
 
 const CALLS = ['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindModes', 'rewindStage', 'rewindCheck', 'rewindCommit', 'rewindClear', 'userMessages',
-  'keepSupervisorChoice', 'listModels', 'defaultModel', 'refreshModels', 'modelErrors', 'bedrockStatus', 'detect', 'mcpList', 'dataPaths', 'credentials', 'sessionStore'];
+  'keepSupervisorChoice', 'listModels', 'defaultModel', 'refreshModels', 'modelErrors', 'bedrockStatus', 'detect', 'mcpList', 'savedData', 'dataPaths', 'credentials', 'sessionStore'];
 /* What the user does that starts a host again after the user stopped one: opening or starting a conversation,
    renaming, deleting, forking or rewinding one, a supervisor's choice, reloading the model list, restarting OpenCode
    (`call` ones by the call's name), and anything done on a conversation's page (live()). What the window asks by
@@ -192,8 +203,10 @@ function connectHost(options = {}) {
      engine: made at the first such listing, null for one that could not be made, and dropped once a host runs again. */
   const stoppedParts = new Map();
   const stoppedMakers = options.stoppedPlaces || STOPPED_PLACES;
+  /* The next host's connection to an earlier one (relay.js), or null. */
+  const relay = options.relay && typeof options.relay === 'object' ? options.relay : null;
   /* What the user does that needs a host: it may start one again, in this window and, with the mark gone, in others. */
-  const userActs = () => { stoppedByUser = false; stoppedMark.clear(d); };
+  const userActs = () => { if (relay) return; stoppedByUser = false; stoppedMark.clear(d); };
   /* How many hosts this window started. */
   let starts = 0;
   let disposed = false;
@@ -233,7 +246,18 @@ function connectHost(options = {}) {
 
   const configuration = () => ({ engines: pack(contexts), env: windowEnv(options.env || process.env) });
   const make = options.makeClient || createClient;
-  const client = make({
+  const client = make(relay ? {
+    d, version, log,
+    client: { build, loadedAt, installed, extensionDir: '', successor: true },
+    mayStart: () => false,
+    connectMs: options.connectMs, reconnectMs: options.reconnectMs,
+    shouldReconnect: () => !disposed && (typeof relay.reconnect !== 'function' || relay.reconnect() === true),
+    init: async (hello, direct) => {
+      if (hello && hello.meta) meta = hello.meta;
+      const answer = await direct('successor', { build, installed, version });
+      if (typeof relay.onSuccessor === 'function') relay.onSuccessor(answer);
+    },
+  } : {
     d, version, log,
     /* The extension folder this window runs from, by which the host sees the extension uninstalled (uninstalled.js). */
     client: { build, loadedAt, installed, extensionDir: typeof options.extensionDir === 'string' ? options.extensionDir : path.join(__dirname, '..', '..') },
@@ -272,13 +296,18 @@ function connectHost(options = {}) {
     if (!handoff.claim(d, { ...mine, main: copy.main })) return;
     askedOver = true;
     if (!canYield) { stopOldWhenIdle(); return; }
+    if (h.capabilities.includes('handsOverEach')) { askYield(direct, true); return; }
     if (!h.capabilities.includes('queuedHandover')) { yieldWhenStopped(); return; }
     askYield(direct);
   }
 
-  function askYield(request) {
-    request('yield', { build, loadedAt, installed, version }).then((r) => {
-      if (r && r.yielding) log('the conversation host hands over to this window\'s version now');
+  /* `each`: the host hands its conversations over one by one (host.js retire()). */
+  function askYield(request, each = false) {
+    request('yield', { build, loadedAt, installed, version, ...(each ? { each: true } : {}) }).then((r) => {
+      if (r && r.yielding && r.each) {
+        log('the conversation host hands its conversations over to this window\'s version one by one, each once its turn is over');
+        notice('Agent Tower: background conversations move to this version one by one, each once its turn is over.');
+      } else if (r && r.yielding) log('the conversation host hands over to this window\'s version now');
       else if (r && r.refused) log(`the conversation host did not hand over: ${r.refused}`);
       else { log('the conversation host hands over to this window\'s version once that stops nothing a conversation does'); notice('Agent Tower: background conversations move to this version once that stops nothing they are doing.'); }
     }, (e) => log(`asking the conversation host to hand over: ${(e && e.message) || e}`));
@@ -369,6 +398,8 @@ function connectHost(options = {}) {
   function fireSessions(e) { for (const fn of [...sessionListeners]) { try { fn(e); } catch (_) { /* the others still run */ } } }
 
   function onNote(c, method, params) {
+    if (relay && typeof relay.onNote === 'function') { try { relay.onNote(method, params || {}); } catch (e) { log(`a notification of the earlier host: ${(e && e.message) || e}`); } }
+    if (relay && method === 'stopping') { leaving = true; return; }
     if (method === 'meta') { meta = params; for (const v of accountViews.values()) v.changed(); return; }
     if (method === 'sessionsChanged') { fireSessions(params && params.sessionId ? { sessionId: params.sessionId, ...(params.released === true ? { released: true } : {}) } : {}); return; }
     if (method === 'engineEvent') {
@@ -552,10 +583,15 @@ function connectHost(options = {}) {
         note(params.ev);
         emit(params.ev);
       },
-      /* Asks for what came after the last event seen; `whole` reads everything again. */
+      /* Asks for what came after the last event seen; `whole` reads everything again. A whole reading asked while one
+         goes on follows it: the host started the conversation's events again (`reset`) after the one going on asked. */
       resync(whole = false) {
-        if (p.disposed || p.resyncing) return p.resyncing;
-        p.resyncing = attach(whole ? 0 : p.seq, true).catch((e) => { log(`catching up ${p.id}: ${(e && e.message) || e}`); }).finally(() => { p.resyncing = null; });
+        if (p.disposed) return p.resyncing;
+        if (p.resyncing) { if (whole) p.wholeNext = true; return p.resyncing; }
+        p.resyncing = attach(whole ? 0 : p.seq, true).catch((e) => { log(`catching up ${p.id}: ${(e && e.message) || e}`); }).finally(() => {
+          p.resyncing = null;
+          if (p.wholeNext && !p.disposed) { p.wholeNext = false; p.resync(true); }
+        });
         return p.resyncing;
       },
       closedByHost() { p.gone = true; p.attached = false; },
@@ -654,7 +690,7 @@ function connectHost(options = {}) {
         if (!p.outbox.has(op)) p.outbox.set(op, { op, text: words, extra: plain(ex), at: Date.now() });
         /* The page's first step (saving the edited files), run once the message is kept here. */
         if (how && typeof how.before === 'function') { try { await how.before(); } catch (e) { log(`before sending ${op} to ${p.id}: ${(e && e.message) || e}`); } }
-        const params = () => ({ key: p.key, text: words, extra: ex, op, ...(taken.has(op) ? { again: true } : {}) });
+        const params = () => ({ key: p.key, text: words, extra: ex, op, ...(taken.has(op) || (how && how.again === true) ? { again: true } : {}) });
         let counted = true;
         sendingPages.set(p, (sendingPages.get(p) || 0) + 1);
         /* No longer waiting for its turn (yieldWhenStopped). */
@@ -881,6 +917,11 @@ function connectHost(options = {}) {
       if (name in conv) continue;
       conv[name] = () => { const f = p.snap.fields || {}; return f[name] === undefined ? null : f[name]; };
     }
+    /* The next host's record of the conversation (relay.js) gives these on, as an engine's conversation gives them. */
+    if (relay) {
+      Object.defineProperty(conv, 'remoteCalls', { get: () => (Array.isArray(p.snap.calls) ? p.snap.calls.slice() : []), enumerable: true });
+      Object.defineProperty(conv, 'remoteFields', { get: () => Object.keys(p.snap.fields && typeof p.snap.fields === 'object' ? p.snap.fields : {}), enumerable: true });
+    }
     p.conv = conv;
     proxies.set(p.key, p);
     owner.set(p.id, p.engine);
@@ -1055,6 +1096,8 @@ function connectHost(options = {}) {
     stop: () => whenRunning('stop'),
     /* How many conversation hosts this window started. */
     hostStarts: () => starts,
+    /* Any request, for the next host's relay (options.relay). */
+    ...(relay ? { hostRequest: (method, params) => client.request(method, params), onDisconnect: (fn) => client.onDisconnect(fn), connect: () => client.ensure() } : {}),
     dispose: async () => {
       disposed = true;
       if (oldTimer) { clearTimeout(oldTimer); oldTimer = null; }

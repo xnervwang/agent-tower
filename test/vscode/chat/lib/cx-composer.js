@@ -31,7 +31,7 @@
  *                      in below.
  *   cx-composer-turn   a turn, in Codex's default mode, that asks to run three commands: Enter in the empty box answers
  *                      the first request with its first answer; a click on the second's card leaves the focus on its
- *                      Allow once, where Enter answers it; a click on the third's first button answers it; then
+ *                      Allow once, where Enter answers it; the third is answered by a click on its first button; then
  *                      Codex's suggestion of Approve for me in the message box's place with the draft kept under it, and
  *                      Keep manual approvals putting the box back; the Status card with the conversation's id; "/re"
  *                      listing /rename in the Claude Code panel's words, which Enter takes to name the thread in Codex;
@@ -351,7 +351,7 @@ async function menu(t) {
   const ownLeft = own.map((r) => r.name.left);
   check(own.length > 2 && own.every((r) => r.led) && own.filter((r) => /^(Compact|Init)$/.test(r.text)).every((r) => r.icon)
     && own.some((r) => /^Compact$/.test(r.text)) && ownLeft.every((x) => SP.near(x, ownLeft[0], px, 1)),
-  'in the "/" menu\'s Codex section every row, Compact and Init too, starts with an icon, so that every name starts at the same left edge',
+  'every row of the "/" menu\'s Codex section, Compact and Init included, starts with an icon',
     own.map((r) => ({ text: r.text, led: r.led, icon: r.icon, left: r.name.left })));
   check(!!words.menu && SP.near(words.menu.left, words.box.left, px, 1) && SP.near(words.menu.right, words.box.right, px, 1),
     `on a page ${words.page} pixels wide the "/" menu lines up with both edges of the message box`, { menu: words.menu, box: words.box });
@@ -813,7 +813,7 @@ async function pageStep(t) {
   const said = await refusals();
   check(took && !!picked && !!row && row.tiles.map((x) => x.name).join(', ') === 'notes.txt, notes.pdf' && samePath(row.tiles[0].title, notesPath) && !said.length
     && !row.chips.length && !row.others.length,
-  'a PDF dropped on a Codex page is added like a file picked with "+", with no toast, and the picked file dropped twice more is not added again', { took, picked, row: row || await readRow(), said });
+  'a PDF dropped on a Codex page is added like a file picked with "+", with no toast, and dropping the picked file two more times adds nothing', { took, picked, row: row || await readRow(), said });
   check(!!row && row.tiles.length === 2 && SP.near(row.tiles[0].w, row.tiles[1].w, px, 1) && SP.near(row.tiles[0].h, row.tiles[1].h, px, 1)
     && SP.near(row.tiles[0].bottom, row.tiles[1].bottom, px, 1) && SP.near(row.tiles[0].nameMid, row.tiles[1].nameMid, px, 1),
   'the dropped file is the same square as the picked one, bottoms in line and the two names on one line', row);
@@ -883,7 +883,7 @@ async function turn(t) {
   /* The request takes the message box's place as on Codex's own page, the box and its row of buttons out of the page
      while it waits, with the keyboard on its first answer: Enter answers it with that answer. */
   const onOne = await until(() => cards().then((r) => (r.focusText === 'Allow once' && !r.boxShown ? r : null)), 5000) || await cards();
-  check(onOne.focusText === 'Allow once' && !onOne.boxShown, 'the request takes the message box\'s place, and its Allow once has the focus', onOne);
+  check(onOne.focusText === 'Allow once' && !onOne.boxShown, 'the request card replaces the message box, and the focus is on its Allow once button', onOne);
   await page.keyboard.press('Enter');
   const two = await waitFor(2);
   check(!!two && two.users === one.users && two.input === '', 'Enter on it picks the waiting request\'s first answer and sends nothing', two || await cards());
@@ -899,7 +899,7 @@ async function turn(t) {
     'a click on the words of a request\'s card leaves the keyboard on its Allow once, where the request put it', focused);
   await page.keyboard.press('Enter');
   const three = await waitFor(3);
-  check(!!three && three.users === one.users && three.input === '', 'Enter on that card then answers it with Allow once, sending nothing', three || await cards());
+  check(!!three && three.users === one.users && three.input === '', 'Enter on the third card answers it with Allow once and sends no message', three || await cards());
   /* While the third waits and the box is hidden, the page's script puts a draft in it, as words typed before the
      request came stay there. */
   await chat.evaluate((d) => { const i = document.getElementById('input'); i.value = d; i.dispatchEvent(new Event('input', { bubbles: true })); }, DRAFT);
@@ -920,7 +920,7 @@ async function turn(t) {
   check(!!kept && kept.draft === DRAFT && kept.focus === 'input', 'Keep manual approvals puts the message box back with its draft and the focus in it', kept || await chat.evaluate(readNudge));
   if (typeof keptManual === 'boolean') {
     const left = await ext('return api.test.keepManualApprovals(arg);', keptManual).catch((e) => ({ error: e.message }));
-    check(left === keptManual, 'Keep manual approvals goes back to how the step found it', { found: keptManual, left });
+    check(left === keptManual, 'Keep manual approvals is restored', { found: keptManual, left });
   }
   await shot('cx-composer-nudge-kept', { features: ['codex approval suggestion'], part: EDITOR,
     expect: `The message box is back at the foot of the page holding "${DRAFT}", with the focus in it; the suggestion's card is gone. The log above ends with Codex's reply "The commands were accept, accept, accept."` });

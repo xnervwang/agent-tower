@@ -27,7 +27,7 @@
  * may be taken from there at all: not while picks of it are not kept per conversation (index.js setRemember).
  *
  * userSetting() writes one key of Claude Code's user settings, <config>/settings.json, as Claude Code's own /model does
- * for every conversation started after it.
+ * for every conversation started after it; userSettingOf() reads one.
  */
 const fs = require('fs');
 const path = require('path');
@@ -154,6 +154,19 @@ function createChoices({ dir = '', now = Date.now, log = () => {}, plus = plusFo
   };
 }
 
+/* Key `key` of Claude Code's user settings in the folder `config`: { value }, the value undefined when the key or the
+   file is not there; null when the file is there and is not a JSON object, which userSetting() leaves alone. A byte
+   order mark before the JSON is read past, as userSetting() reads it. */
+function userSettingOf(config, key) {
+  let d = {};
+  try {
+    const text = fs.readFileSync(path.join(config, 'settings.json'), 'utf8');
+    d = JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
+  } catch (e) { if (!e || e.code !== 'ENOENT') return null; d = {}; }
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
+  return { value: Object.prototype.hasOwnProperty.call(d, key) ? d[key] : undefined };
+}
+
 /* How many links userSetting() follows from the settings file to the file it writes. */
 const LINK_HOPS = 40;
 
@@ -197,4 +210,4 @@ function userSetting(config, key, value) {
   return true;
 }
 
-module.exports = { createChoices, userSetting, plusFolderOf, plusChoice, FILE, MAX, PLUS, PLUS_FILES };
+module.exports = { createChoices, userSetting, userSettingOf, plusFolderOf, plusChoice, FILE, MAX, PLUS, PLUS_FILES };

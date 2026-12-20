@@ -203,10 +203,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const t = setup('resumed');
     const at = Date.now();
     let n = 0;
-    const created = (id, input, result, text) => {
+    const created = (id, input, result, text, timestamp = new Date().toISOString()) => {
       const tu = `tu-r${++n}`;
-      t.rec({ type: 'assistant', message: { model: MODEL, id: `mr${n}`, role: 'assistant', content: [{ type: 'tool_use', id: tu, name: 'CronCreate', input }] } });
-      t.rec({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: tu, content: text }] }, toolUseResult: result });
+      t.rec({ type: 'assistant', timestamp, message: { model: MODEL, id: `mr${n}`, role: 'assistant', content: [{ type: 'tool_use', id: tu, name: 'CronCreate', input }] } });
+      t.rec({ type: 'user', timestamp, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: tu, content: text }] }, toolUseResult: result });
       return id;
     };
     created('aa000001', { cron: '0 9 * * *', prompt: 'Later once', recurring: false, durable: false },
@@ -217,8 +217,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       { id: 'aa000003', recurring: true, durable: false, nextFireAt: at + 900000, maxAgeMs: 30 * 86400000 }, 'Scheduled recurring job aa000003 (Every 40 minutes). Session-only (not written to disk, dies when Claude exits).');
     t.rec({ type: 'assistant', message: { model: MODEL, id: 'mrd', role: 'assistant', content: [{ type: 'tool_use', id: 'tu-del', name: 'CronDelete', input: { id: 'aa000003' } }] } });
     t.rec({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'tu-del', content: 'Cancelled job aa000003.' }] }, toolUseResult: { id: 'aa000003' } });
-    created('aa000004', { cron: '0 8 * * *', prompt: 'Already past', recurring: false, durable: false },
-      { id: 'aa000004', recurring: false, durable: false, nextFireAt: at - 600000 }, 'Scheduled one-shot task aa000004. Session-only (not written to disk, dies when Claude exits).');
+    /* Scheduled 20 minutes ago for 10 minutes ago. */
+    const past = new Date(at - 600000);
+    created('aa000004', { cron: `${past.getMinutes()} ${past.getHours()} ${past.getDate()} ${past.getMonth() + 1} *`, prompt: 'Already past', recurring: false, durable: false },
+      { id: 'aa000004', recurring: false, durable: false, nextFireAt: at - 600000 }, 'Scheduled one-shot task aa000004. Session-only (not written to disk, dies when Claude exits).',
+      new Date(at - 1200000).toISOString());
     const sent = t.conv.send('After a while.');
     const k = await until(() => t.prog.kids[0] && t.prog.kids[0].input.some((m) => m.type === 'user') && t.prog.kids[0]);
     await until(() => timers(t).length, 2000);

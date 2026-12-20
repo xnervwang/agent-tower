@@ -215,7 +215,7 @@ test('the host keeps Keep manual approvals for every conversation and tells each
 test('chat.js gives the part its own rows, and the extension gives the host its global state', () => {
   assert.match(PAGE, /if \(CX && CX\.ownsOther\(item\)\) \{ CX\.createOther\(entry, item\); return; \}/);
   assert.match(PAGE, /if \(entry\.cxOwn\) \{ CX\.fillOther\(entry, item\); return; \}/);
-  assert.match(fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8'), /onCommands: \(\) => chat\.postCommands\(\), memo \}\) : null;/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8'), /onCommands: \(\) => chat\.postCommands\(\), memo,\n[^]*?\}\) : null;/);
 });
 
 const CYBER = { id: 'cyberPolicy:t2', kind: 'other', otherKind: 'cyberPolicy', title: 'This content can’t be shown',

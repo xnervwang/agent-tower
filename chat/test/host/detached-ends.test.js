@@ -1,0 +1,212 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/* The notice that a command an OpenCode conversation left detached is no longer running (src/host/detached-ends.js):
+   from the lists the window's scan already makes, only for what ended while a page showed the conversation, only for
+   commands its own shell calls started, with a pid the system gave another process taken as an end, and one notice for
+   ends that come together, through the conversation's gate. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { createIdleTurns, SETTLE_MS } = require('../../src/host/idle-turns');
+const { createDetachedEnds, noticeText, namedBy, BATCH_QUIET_MS, RAN_BEFORE_MS } = require('../../src/host/detached-ends');
+const { NOTICE_HEAD } = require('../../src/opencode/tower-turns');
+const { NOTICE_END } = require('../../src/notices');
+const mapper = require('../../src/opencode/mapper');
+const vm = require('../../src/ui/view-model');
+
+const SID = 'ses_fakeDetachedConv0001';
+/* The fake machine booted at this second, and its clock ticks 100 times a second. */
+const BOOT = 1_799_990_000;
+
+function clock(start = 1_800_000_000_000) {
+  let t = start;
+  let seq = 0;
+  const due = new Map();
+  const timers = {
+    setTimeout: (fn, ms) => { const id = ++seq; due.set(id, { at: t + Math.max(0, ms), fn }); return id; },
+    clearTimeout: (id) => { due.delete(id); },
+  };
+  const advance = async (ms) => {
+    const end = t + ms;
+    for (;;) {
+      const next = [...due.entries()].sort((a, b) => a[1].at - b[1].at)[0];
+      if (!next || next[1].at > end) break;
+      due.delete(next[0]);
+      t = next[1].at;
+      next[1].fn();
+      await new Promise((r) => setImmediate(r));
+    }
+    t = end;
+    await new Promise((r) => setImmediate(r));
+  };
+  return { now: () => t, timers, advance, pending: () => due.size };
+}
+
+/* A /proc with a boot time and the processes the test puts in it. */
+function fakeProc() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-ends-proc-'));
+  fs.writeFileSync(path.join(dir, 'stat'), `cpu  1 2 3\nbtime ${BOOT}\n`);
+  const startTicks = (ms) => Math.round((ms / 1000 - BOOT) * 100);
+  return {
+    dir,
+    /* A process `pid` that started at epoch ms `startedAt`, in state `state`. */
+    run(pid, startedAt, state = 'S') {
+      fs.mkdirSync(path.join(dir, String(pid)), { recursive: true });
+      const rest = [state, '1', ...Array(17).fill('0'), String(startTicks(startedAt))];
+      fs.writeFileSync(path.join(dir, String(pid), 'stat'), `${pid} (cmd) ${rest.join(' ')} 0 0\n`);
+    },
+    end(pid) { fs.rmSync(path.join(dir, String(pid)), { recursive: true, force: true }); },
+  };
+}
+
+function conversation(id = SID, saved = []) {
+  const subs = new Set();
+  const conv = {
+    id, status: 'idle', sent: [], saved: { events: saved },
+    on(fn) { subs.add(fn); return () => subs.delete(fn); },
+    emit(ev) { for (const fn of [...subs]) fn(ev); },
+    send(text) {
+      conv.sent.push(text);
+      conv.status = 'working';
+      conv.emit({ type: 'turnStart' });
+      return new Promise((resolve) => { conv.finish = () => { conv.status = 'idle'; const end = { type: 'turnEnd', reason: 'endTurn' }; conv.emit(end); resolve(end); }; });
+    },
+  };
+  return conv;
+}
+
+const bash = (command, at) => ({ type: 'toolCall', id: `t${at}`, name: 'bash', input: { command }, at });
+
+function setup({ enabled = () => true, saved } = {}) {
+  const c = clock();
+  const proc = fakeProc();
+  const turns = createIdleTurns({ now: c.now, timers: c.timers });
+  const ends = createDetachedEnds({ turns, enabled, proc: proc.dir, now: c.now, timers: c.timers });
+  const started = c.now() - 60e3;
+  const conv = conversation(SID, saved || [bash('nohup python3 server.py > out.log 2>&1 &', started - 1000)]);
+  const page = turns.open(conv);
+  return { c, proc, turns, ends, conv, page, started };
+}
+
+test('a command the conversation started is told once it is gone, after the batch\'s quiet time and the gate', async () => {
+  const s = setup();
+  const cmd = { pid: 4242, command: 'python3 server.py', startedAt: s.started };
+  s.proc.run(4242, s.started);
+  assert.deepEqual(s.ends.saw(SID, [cmd]), [], 'the first list after the page opened only says what runs');
+  assert.deepEqual(s.ends.saw(SID, [cmd]), []);
+  s.proc.end(4242);
+  const ended = s.ends.saw(SID, []);
+  assert.deepEqual(ended.map((e) => e.pid), [4242]);
+  await s.c.advance(BATCH_QUIET_MS - 1);
+  assert.deepEqual(s.conv.sent, []);
+  await s.c.advance(SETTLE_MS);
+  assert.equal(s.conv.sent.length, 1);
+  const text = s.conv.sent[0];
+  assert.equal(text.startsWith(`${NOTICE_HEAD} A command this conversation left running detached is no longer running.`), true, text);
+  assert.equal(text.includes('`python3 server.py` (pid 4242'), true);
+  assert.equal(text.endsWith(NOTICE_END), true);
+  s.ends.saw(SID, []);
+  await s.c.advance(10 * BATCH_QUIET_MS);
+  assert.equal(s.conv.sent.length, 1, 'told once');
+});
+
+test('a list that misses a command still running is no news; a pid the system gave a new process is an end', async () => {
+  const s = setup();
+  const cmd = { pid: 5151, command: 'python3 server.py', startedAt: s.started };
+  s.proc.run(5151, s.started);
+  s.ends.saw(SID, [cmd]);
+  assert.deepEqual(s.ends.saw(SID, []), [], 'still in /proc with its start time');
+  assert.deepEqual(s.ends.saw(SID, [cmd]), []);
+  s.proc.run(5151, s.started + 120e3);
+  assert.deepEqual(s.ends.saw(SID, []).map((e) => e.pid), [5151], 'same pid, another start: the command ended');
+  s.proc.run(6161, s.started, 'Z');
+  s.ends.saw(SID, [{ pid: 6161, command: 'python3 server.py --port 2', startedAt: s.started }]);
+  assert.deepEqual(s.ends.saw(SID, []).map((e) => e.pid), [6161], 'a zombie has exited');
+});
+
+test('a command none of its shell calls named, or a tool\'s helper mode, is not told', async () => {
+  const s = setup();
+  const helper = { pid: 7001, command: 'uploader __otel-server', startedAt: s.started };
+  const other = { pid: 7002, command: 'gradle-daemon --foreground', startedAt: s.started };
+  s.ends.saw(SID, [helper, other]);
+  assert.deepEqual(s.ends.saw(SID, []), []);
+  await s.c.advance(10 * BATCH_QUIET_MS);
+  assert.deepEqual(s.conv.sent, []);
+  /* Named by a call that came while the page was open counts. */
+  s.conv.emit(bash('setsid ./watch-build.sh &', s.c.now()));
+  const own = { pid: 7003, command: '/bin/bash ./watch-build.sh', startedAt: s.c.now() + 1000 };
+  s.ends.saw(SID, [own]);
+  assert.deepEqual(s.ends.saw(SID, []).map((e) => e.pid), [7003]);
+});
+
+test('a call more than half an hour before the command started does not name it', () => {
+  const start = 1_800_000_000_000;
+  const entry = { command: 'python3 server.py', startedAt: start };
+  assert.equal(namedBy(entry, [{ text: 'python3 server.py &', at: start - RAN_BEFORE_MS - 1 }]), false);
+  assert.equal(namedBy(entry, [{ text: 'python3 server.py &', at: start - 1000 }]), true);
+  assert.equal(namedBy(entry, [{ text: 'python3 server.py &', at: 0 }]), true, 'a call with no time counts');
+});
+
+test('ends close together share one notice; nothing is told while the notices are off or once the page closed', async () => {
+  let on = true;
+  const s = setup({ enabled: () => on });
+  const a = { pid: 8001, command: 'python3 server.py', startedAt: s.started };
+  const b = { pid: 8002, command: 'python3 server.py --other', startedAt: s.started };
+  s.ends.saw(SID, [a, b]);
+  s.ends.saw(SID, [b]);
+  await s.c.advance(5000);
+  s.ends.saw(SID, []);
+  await s.c.advance(BATCH_QUIET_MS + SETTLE_MS);
+  assert.equal(s.conv.sent.length, 1);
+  assert.equal(s.conv.sent[0].includes('Commands this conversation left running detached are no longer running.'), true);
+  s.conv.finish();
+  on = false;
+  const c2 = { pid: 8003, command: 'python3 server.py --third', startedAt: s.started };
+  s.ends.saw(SID, [c2]);
+  assert.deepEqual(s.ends.saw(SID, []), [], 'off: not kept to be told either');
+  on = true;
+  const d = { pid: 8004, command: 'python3 server.py --fourth', startedAt: s.started };
+  s.ends.saw(SID, [d]);
+  s.ends.saw(SID, []);
+  s.page.release();
+  await s.c.advance(10 * BATCH_QUIET_MS);
+  assert.equal(s.conv.sent.length, 1, 'the page closed before it went');
+  assert.deepEqual(s.ends.saw(SID, []), [], 'a conversation no page shows hears nothing');
+});
+
+test('a busy conversation gets the notice after its turn, never in it', async () => {
+  const s = setup();
+  const a = { pid: 9001, command: 'python3 server.py', startedAt: s.started };
+  s.ends.saw(SID, [a]);
+  s.conv.status = 'working';
+  s.conv.emit({ type: 'turnStart' });
+  s.ends.saw(SID, []);
+  await s.c.advance(10 * BATCH_QUIET_MS);
+  assert.deepEqual(s.conv.sent, []);
+  s.conv.status = 'idle';
+  s.conv.emit({ type: 'turnEnd', reason: 'endTurn' });
+  await s.c.advance(SETTLE_MS);
+  assert.equal(s.conv.sent.length, 1);
+});
+
+test('the notice reaches the chat page as Agent Tower\'s, live and replayed, and is not the user\'s message', () => {
+  const text = noticeText([{ pid: 1, command: 'sleep 100', startedAt: 1_800_000_000_000, goneAt: 1_800_000_100_000 }]);
+  const m = mapper.createMapper({ now: () => 1_800_000_200_000 });
+  const [, msg] = m.begin('t1', text, 1_800_000_200_000);
+  assert.equal(msg.synthetic, true, 'the mapper marks it');
+  const drawn = (events) => vm.reduceAll(events, vm.initialState()).items.map((it) => [it.kind, it.label || '', it.system === true]);
+  assert.deepEqual(drawn(m.begin('t2', text, 1_800_000_200_000)), [['aside', 'Agent Tower notice', true]], 'drawn folded, as Agent Tower\'s');
+  /* Replayed from OpenCode's record of the conversation, as a reopened tab reads it. */
+  const r = mapper.createMapper({ now: () => 1_800_000_300_000 });
+  r.replayStart();
+  const replayed = r.update({ sessionUpdate: 'user_message_chunk', messageId: 'msg_1', content: { type: 'text', text } });
+  const user = replayed.concat(r.replayEnd()).find((e) => e.type === 'userMessage');
+  assert.equal(user && user.synthetic, true, 'replayed, it is marked too');
+  /* Before the change the page drew the same message as one the user typed. */
+  assert.deepEqual(drawn([{ type: 'turnStart', turnId: 't3', at: 1 }, { type: 'userMessage', text, at: 1 }])[0][0], 'user');
+});

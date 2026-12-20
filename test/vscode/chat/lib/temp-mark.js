@@ -21,11 +21,15 @@
  *             OpenCode's set_title tool) and of another one a supervisor renames (Agent Tower's rename with by
  *             'supervisor'); one conversation cannot take both, since one that renamed itself takes no other rename for
  *             a day
- *   restored  after VS Code quits and opens the folder again, each temporary conversation's tab that is back has the
- *             hourglass before its title: the one in front, the ones behind it whose pages are not made yet, and
- *             one VS Code dropped that the record of the window's chat tabs opened again; each is still temporary and
- *             still left out of the Conversations list
+ *   restored  after VS Code quits and opens the folder again, every temporary conversation's tab is back, for each
+ *             agent, with the hourglass before its title: the one in front, the ones behind it whose pages are not
+ *             made yet, and any VS Code dropped, which the record of the window's chat tabs opens again; each is
+ *             still temporary and still left out of the Conversations list. Back in its tab each is open: more than
+ *             a minute after the start none has a countdown, a countdown line or a notification. Once those tabs are
+ *             closed, each one's countdown of 10 minutes starts, with its line at the top of the Conversations list
  */
+const fs = require('fs');
+const path = require('path');
 const sessionList = require('./session-list');
 
 const CORE_ID = 'xnervwang.agent-tower';
@@ -225,31 +229,89 @@ async function run(t) {
       await sleep(1500);
       await w.close();
       w = await t.open();
+      const openedAt = Date.now();
       ({ page, call, ext } = w);
       h = sessionList.create({ page, call, until, sleep });
       await page.bringToFront().catch(() => {});
+      /* The window's chat tabs every half second for 10 seconds from when it answers: which ones VS Code brought back,
+         which the record of its chat tabs opened again, and which is in front, so that a tab missing or out of place
+         at the check below reads as one that never came or one read too early. Printed as they change. */
+      const tabsNow = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs.filter((x) => x.input instanceof vscode.TabInputCustom)'
+        + '.map((x) => ({ id: x.input.uri.path.split("/")[1], label: x.label, active: x.isActive, group: g.viewColumn })));').catch((e) => String((e && e.message) || e));
+      const opened = Date.now();
+      let was = '';
+      for (let i = 0; i <= 20; i++) {
+        const tabs = await tabsNow();
+        const now = JSON.stringify(Array.isArray(tabs) ? tabs.map((x) => ({ ...x, kept: ids.some(([, id]) => id === x.id) })) : tabs);
+        if (now !== was) console.log(`  note  temp-mark: the chat tabs ${Date.now() - opened} ms after the window opened again: ${now}`);
+        was = now;
+        if (i < 20) await sleep(500);
+      }
       /* VS Code may drop the tabs opened since it last saved the window's state; the record of the window's chat tabs
-         opens Claude Code's and Codex's again, behind the tab in front, and leaves OpenCode's temporary ones closed
-         (chat/index.js tabRecord skip). The step checks each tab that is back; there are enough of them for the one in
-         front and two behind it with no page. */
+         opens them again behind the tab in front, those of every agent (chat/index.js tabRecord). Every tab is back:
+         the one in front and the others behind it with no page. */
       await until(async () => ((await tabIds()).filter((x) => ids.some(([, id]) => id === x)).length >= ids.length ? true : null), 20000);
+      await ext('return api.test.startTabs();').catch(() => null);
+      const reopened = (await ext('return api.test.droppedTabs();').catch(() => null)) || [];
+      console.log(`  note  temp-mark: the record of the window's chat tabs opened again: ${JSON.stringify(reopened.map((id) => { const x = ids.find(([, y]) => y === id); return x ? `${x[0].label} ${id}` : id; }))}`);
       const backs = [];
       for (const [A, id] of ids) {
         const back = (await tabIds()).includes(id);
         const l = back ? await labelWhen(id, marked, 20000) : null;
         const temp = back ? await until(() => isTemp(A.src, id), 10000) : null;
-        console.log(`  note  temp-mark: ${A.label}: its tab after VS Code opened again: ${JSON.stringify({ id, back, label: l, temporary: temp })}`);
-        if (back) backs.push({ agent: A.label, id, label: l, temporary: temp === true });
+        console.log(`  note  temp-mark: ${A.label}: its tab after VS Code opened again: ${JSON.stringify({ id, back, label: l, temporary: temp, reopened: reopened.includes(id) })}`);
+        backs.push({ agent: A.label, id, back, label: l, temporary: temp === true });
       }
       const frontNow = await h.frontId().catch(() => '');
-      const behind = backs.filter((b) => b.id !== frontNow);
-      check(backs.length >= 3 && backs.every((b) => marked(b.label) && b.temporary) && backs.some((b) => b.id === frontNow) && behind.length >= 2,
-        'after VS Code quits and opens again, every temporary conversation\'s tab that is back is titled with the hourglass and still temporary: the one in front and the ones behind it with no page',
-        { backs, front: frontNow, of: ids.length });
-      check((await h.show()) && !(await h.rows().catch(() => [])).some((r) => ids.some(([, id]) => r.id === id)), 'and the list still leaves out every temporary conversation kept for the restart, its tab back or not');
+      const behind = backs.filter((b) => b.back && b.id !== frontNow);
+      check(backs.every((b) => b.back && marked(b.label) && b.temporary) && backs.some((b) => b.id === frontNow) && behind.length >= 2,
+        'after VS Code quits and opens again, the tab of every temporary conversation of each agent is back, titled with the hourglass and still temporary: the one in front and the ones behind it with no page',
+        { backs, front: frontNow, reopened });
+      check((await h.show()) && !(await h.rows().catch(() => [])).some((r) => ids.some(([, id]) => r.id === id)), 'and the list still leaves out every temporary conversation kept for the restart');
       await h.away();
       await shot('tm3-restored-tabs', { features: ['temporary conversation'], part: '#workbench\\.parts\\.editor',
-        expect: 'The editor area\'s tab bar after VS Code opened the folder again: "claude self title" in front and, behind it, other chat tabs among "codex self title", "opencode self title", "claude renamed outside" and "codex renamed outside", every title starting with an hourglass and a space (each perhaps cut short with an ellipsis). No chat tab without the hourglass. The ones behind the tab in front have not been clicked since.' });
+        expect: 'The editor area\'s tab bar after VS Code opened the folder again: "claude self title" in front and, behind it, the chat tabs "codex self title", "opencode self title", "claude renamed outside", "codex renamed outside" and "opencode renamed outside", every title starting with an hourglass and a space (each perhaps cut short with an ellipsis; tabs that do not fit may be scrolled out of sight). No chat tab without the hourglass. The ones behind the tab in front have not been clicked since.' });
+
+      /* Back in their tabs they are open: no countdown starts, also once the minute after the start in which the list
+         waits for restored tabs is over (src/session-list.js TEMP_SETTLE_MS). The store under the shared folder keeps
+         each one's closing and due times. */
+      const shared = await call(`const e = vscode.extensions.getExtension(${JSON.stringify(CORE_ID)}); return require(require("path").join(e.extensionPath, "src", "files.js")).sharedHome();`).catch(() => '');
+      const storeDir = shared ? path.join(shared, 'session-list') : '';
+      const tempRecord = (id) => {
+        try {
+          for (const n of fs.readdirSync(storeDir).filter((x) => x.endsWith('.json'))) {
+            const d = JSON.parse(fs.readFileSync(path.join(storeDir, n), 'utf8'));
+            for (const [k, r] of Object.entries((d && d.s) || {})) if (k.includes(id) && r && Array.isArray(r.t)) return r.t[0];
+          }
+        } catch (_) { /* not written yet */ }
+        return undefined;
+      };
+      const closedToasts = () => page.$$eval('.notifications-toasts .notification-toast', (els) => els.filter((e) => e.offsetParent)
+        .map((e) => e.textContent.trim()).filter((x) => /Temporary conversation .* was closed/.test(x))).catch(() => []);
+      const countdownLines = async () => ((await h.show()) ? (await h.notice().catch(() => [])).filter((n) => n.text.includes('will be deleted in')).map((n) => n.text) : []);
+      await sleep(Math.max(0, openedAt + 75000 - Date.now()));
+      const held = [];
+      for (const [A, id] of ids) held.push({ agent: A.label, id, rec: tempRecord(id), temporary: (await isTemp(A.src, id)) === true });
+      const linesOpen = await countdownLines();
+      const toastsOpen = await closedToasts();
+      await h.away();
+      console.log(`  note  temp-mark: 75 s after VS Code opened again: ${JSON.stringify({ held, lines: linesOpen, toasts: toastsOpen })}`);
+      check(held.every((x) => !!x.rec && x.rec.closedAt === 0 && x.rec.deleteAt === 0 && x.temporary) && !linesOpen.length && !toastsOpen.length,
+        'more than a minute after VS Code opened again, no countdown has started for any of them, whatever its agent: back in its tab, each is open and still temporary, with no countdown line and no notification',
+        { held, lines: linesOpen, toasts: toastsOpen, store: storeDir });
+
+      /* Closing those tabs starts each one's countdown, as closing any temporary conversation's tab does. */
+      for (const [, id] of ids) await h.close(id);
+      const recs = await until(() => { const r = ids.map(([, id]) => tempRecord(id)); return r.every((x) => x && x.closedAt > 0) ? r : null; }, 15000, 300)
+        || ids.map(([, id]) => tempRecord(id));
+      const titles = ids.map(([A, id]) => (id === kept[A.key] ? `${A.key} self title` : `${A.key} renamed outside`));
+      const linesClosed = (await until(async () => { const l = await countdownLines(); return titles.every((x) => l.some((y) => y.includes(`"${x}"`))) ? l : null; }, 15000, 300)) || await countdownLines();
+      await h.away();
+      console.log(`  note  temp-mark: once their tabs are closed: ${JSON.stringify({ recs, lines: linesClosed })}`);
+      check(recs.every((r) => !!r && r.closedAt > 0 && r.deleteAt - r.closedAt === 10 * 60e3)
+        && titles.every((x) => linesClosed.some((y) => y.includes(`"${x}"`) && /will be deleted in 10 minutes\./.test(y))),
+        'closing each of those tabs starts its countdown of 10 minutes, for every agent: its due time in the store and its line at the top of the Conversations list',
+        { recs, lines: linesClosed, titles });
     }
   } catch (e) {
     check(false, `the temp-mark step ran to its end: ${String((e && e.stack) || e).slice(0, 600)}`);

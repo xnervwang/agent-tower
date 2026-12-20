@@ -75,7 +75,7 @@ For OpenCode, Agent Tower deletes the conversation's session, which also deletes
 
 Agent Tower saves the deletion time on disk with the records for the project where the conversation became temporary. If that time passes while VS Code is closed, deletion happens the next time you open the same project in a trusted VS Code window. Changing the number of minutes affects only conversations you close afterward.
 
-If VS Code closes with a temporary conversation still open and its tab doesn't return when you reopen the project, the wait starts about a minute after the window starts. You won't get a notification, but you can choose **Keep** at the top of the **Conversations** list while the countdown runs. In Restricted Mode, you can't make a conversation temporary. The wait doesn't run either, so Agent Tower deletes nothing.
+If VS Code closes with a temporary conversation still open, its tab comes back when you reopen the project. This is the same for Claude Code, Codex and OpenCode: if VS Code doesn't restore the tab, Agent Tower reopens it, as [Chat tabs after you reopen a window](chat.md#chat-tabs-after-you-reopen-a-window) describes. The conversation is still open, so its countdown starts only when you close the tab. If its tab doesn't come back, for example because `agentTower.chat.reopenDroppedTabs` is off, the wait starts about a minute after the window starts. You won't get a notification, but you can choose **Keep** at the top of the **Conversations** list while the countdown runs. In Restricted Mode, you can't make a conversation temporary. The wait doesn't run either, so Agent Tower deletes nothing.
 
 ## Settings
 

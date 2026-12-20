@@ -8,6 +8,7 @@
  * of a Claude Code page that does not shift sideways while a turn runs (lib/claude-page-steady.js). The turn carries
  * out the lines the step appends to the file named by CLAUDE_PAGE_STEADY, one at a time:
  *   stream <id> <n>   an answer streamed as n text deltas DELTA_MS apart, followed by the whole answer
+ *   media <id> <n>    the same with an image and a Mermaid diagram before the n words (../media-reply.js)
  *   retry <ms>        the program retries a model call in <ms> milliseconds because the provider is overloaded
  *                     (api_retry), which the page's working line shows with a note under it until the retry starts
  *   line              an answer of one short line (LINE), its message left open
@@ -17,6 +18,7 @@
  * LONGEST_MS ends.
  */
 const fs = require('fs');
+const { mediaPieces } = require('../media-reply');
 
 /* The gap between an answer's text deltas, how often the file is read, and the longest a turn waits for a line. */
 const DELTA_MS = 40;
@@ -38,16 +40,16 @@ function play(ctx) {
   let open = null;
   async function act(line) {
     const [what, a, b] = line.split(' ');
-    if (what === 'stream') {
+    if (what === 'stream' || what === 'media') {
       const n = Math.max(1, Number(b) || 20);
+      const parts = what === 'media' ? mediaPieces(a, n) : Array.from({ length: n }, (_, i) => wordOf(a, i, n));
       const msgId = ctx.id('msg');
       const stream = (event) => ctx.out({ type: 'stream_event', event, parent_tool_use_id: null, api_message_id: msgId, ...ctx.base() });
       const message = (content) => ({ model: ctx.model, id: msgId, type: 'message', role: 'assistant', content });
       stream({ type: 'message_start', message: { ...message([]), usage: ctx.usage } });
       stream({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } });
       let text = '';
-      for (let i = 0; i < n; i++) {
-        const w = wordOf(a, i, n);
+      for (const w of parts) {
         text += w;
         stream({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: w } });
         await wait(DELTA_MS);

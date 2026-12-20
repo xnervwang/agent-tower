@@ -231,6 +231,7 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
     restart: (next) => ocCall('restart', undefined, next),
     info: () => ocCall('info', null),
     mcpList: () => ocCall('mcpList'),
+    savedData: (op, args) => { const e = loaded.get('opencode'); if (e && typeof e.savedData === 'function') return e.savedData(op, args); throw new EngineError('notFound', 'OpenCode is not available here'); },
     dataPaths: () => ocCall('dataPaths'),
     credentials: () => ocCall('credentials', null),
     sessionStore: () => ocCall('sessionStore', null),

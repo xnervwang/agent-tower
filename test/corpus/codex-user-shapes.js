@@ -23,8 +23,8 @@ const { cases } = require('../vscode/chat/compare/user-side');
 const CASE_IDS = /019b2a00-0000-/g;
 const OWN = '019b2a00-c0de-';
 
-/* Writes the lines of rollout `id` under `home` where Codex would: in the dated folder of its first line, with its last
-   line's time as the file's modified time. Returns the file's path. */
+/* Writes rollout `id`'s lines under `home` the way Codex lays out a rollout, in the dated folder of the first line and
+   with the last line's time as the file's modified time, and returns the file's path. */
 function writeRollout(home, id, lines) {
   const first = new Date(lines[0].timestamp);
   const day = path.join(home, 'sessions', String(first.getUTCFullYear()), String(first.getUTCMonth() + 1).padStart(2, '0'), String(first.getUTCDate()).padStart(2, '0'));

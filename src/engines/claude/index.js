@@ -76,14 +76,17 @@
  * back, its files staying. A copy rewinds its own files, from its own checkpoints, which hold only what its messages
  * changed.
  *
- * A conversation with nothing chosen for it keeps the model and effort its program first says it applies
- * (choices.js keepShown). With setRemember({ model: false }) the model is not kept per conversation, as with
- * agentTower.chat.rememberModelPerConversation off: the one the program first applies is not kept, the one kept for the
- * conversation before is not passed when it starts again, so that it starts with Claude Code's own default, and a model
- * picked in a chat page is that default, written to the user's settings.json as Claude Code's panel writes it; with
- * { effort: false } the same for the effort, except that Max is not written, as Claude Code does not keep it. A
- * `/model` message the user sends is the conversation's model from then on, and the default of the conversations
- * started after it, as Claude Code's own /model makes it.
+ * A model picked in a chat page becomes Claude Code's own default, the same as a pick in the model menu of Claude
+ * Code's panel. setModel writes it to the user's settings.json in the Claude Code folder of the conversation's channel,
+ * where that panel writes it too, so conversations started afterwards use it. A supervisor's change is not written
+ * there. A conversation with nothing chosen for it keeps the model and effort that its program first reports applying
+ * (choices.js keepShown). setRemember({ model: false }) stops keeping a model per conversation, like turning off
+ * agentTower.chat.rememberModelPerConversation: the one the program first applies is not kept, and the one kept for
+ * the conversation before is not passed when it starts again, so that it starts with Claude Code's own default. With
+ * { effort: false } the effort is not kept either. An effort picked in a chat page then becomes the default and is
+ * written to the user's settings.json, except Max, which Claude Code does not save. A `/model` message the user sends
+ * sets the conversation's model from then on, and the default for conversations started afterwards, as Claude Code's
+ * own /model does.
  *
  * A row's lastReplyAt is the end of the conversation's last turn: while a turn runs here, the transcript's last reply
  * and the replies of the turn so far do not count (sessions.js summarize), so a row is not unread before its turn
@@ -136,7 +139,7 @@ const pin = require('./channel-pin');
 const { EngineError } = require('../contract');
 const { createConversation, modelName, settingsMode, settingsModel, LIVE_FORMAT } = require('./conversation');
 const { modelRowOf, runsAuto } = require('./program-dialogs');
-const { findProgram, programAndPlace, givenExtension, atStart, sessionNamed, pythonActivated, SESSION_ID, EFFORTS, MODES, NOT_FOUND,
+const { findProgram, programAndPlace, givenExtension, atStart, sessionNamed, pythonActivated, SESSION_ID, EFFORTS, MODES, startingMode, NOT_FOUND,
   processWrapperOf, processWrapperSettingOf, withProcessWrapper } = require('./launch');
 const { createPythonEnvironments } = require('./python-env');
 const { withVersion, versionOf, statusLines } = require('./program');
@@ -152,7 +155,7 @@ const { createTowerHost } = require('./tower-host');
 const leftRunning = require('./left-running');
 const { createSentIds } = require('./sent-ids');
 const { createAccount } = require('./account');
-const { createChoices, userSetting, plusFolderOf } = require('./choices');
+const { createChoices, userSetting, userSettingOf, plusFolderOf } = require('./choices');
 const { mergeOnce, profileStorageDirs } = require('../data-dir');
 const { mergeEntries } = require('./data-merge');
 const retention = require('./retention');
@@ -214,8 +217,8 @@ const ALIASES = Object.freeze([
 /* `efforts`: the levels the model takes, as the conversation's Effort option offers them (conversation.js options()).
    `resolvedModel`: the model the program runs for the entry, as its initialize answer names it (its Default's).
    `promoListPrice`: the list price the program gives an entry offered for less, which the model menu strikes out.
-   `overflow` and `disabled`, where the program sets them on an entry: one the model menu folds into its More models
-   row, and one that does not count towards how many rows the menu keeps on each side of that fold. */
+   `overflow` and `disabled`, when the program sets them on an entry: the model menu puts an `overflow` entry inside its
+   More models row, and does not count a `disabled` one among the rows it shows on each side of that row. */
 function modelInfo(m, known) {
   const value = String(m.value);
   const levels = Array.isArray(m.supportedEffortLevels) ? m.supportedEffortLevels.filter((e) => EFFORTS.includes(e)) : [];
@@ -378,14 +381,15 @@ function createEngine(ctx = {}) {
     return lockedKept.get(channelName) || [];
   };
   const offeredOf = (list) => (Array.isArray(list) ? list.filter((m) => m && m.unavailable !== true) : []);
-  /* By channel name, the account the channel's program last listed models for (its initialize answer's `account` as
-     JSON, '' for none): listModels() gives it with each model (listedFor), so that a page's model list keeps the
-     row of a conversation's choice only while the list is for the account the choice was made under, as Claude Code's
-     panel does (chat/src/host/claude-own-model-row.js). Known for the lists this engine has had since it started. */
+  /* Maps each channel name to the account its program last listed models for (the `account` of its initialize answer,
+     as JSON, or '' for none). listModels() returns it with each model (listedFor). A page's model list then keeps the
+     row for a conversation's choice only while the list belongs to the account the choice was made under, as Claude
+     Code's panel does (chat/src/host/claude-own-model-row.js). Only lists received since this engine started have an
+     account here. */
   const listAccounts = new Map();
-  /* Keeps the models a channel's program listed, and after them the locked ones (`locked`, its unavailable_models),
-     marked `unavailable`, and the account it listed them for; true when that changes what listModels() returns or which
-     models the model menu draws locked. */
+  /* Keeps the models a channel's program listed, followed by the locked ones (`locked`, its unavailable_models) marked
+     `unavailable`, and the account it listed them for. Returns true when this changes what listModels() returns or
+     which models the model menu draws as locked. */
   const keepModels = (channelName, models, locked = [], account) => {
     listAccounts.set(channelName, account === undefined ? '' : JSON.stringify(account));
     if (!modelsFile) return false;
@@ -526,6 +530,8 @@ function createEngine(ctx = {}) {
       trust: () => folders.startOf(c),
       projectTrusted: () => folders.trustedNow(c.cwd, c.channel()),
       onApplied: (a) => choices.keepShown(c.id, { model: remember.model ? keptModel(a.model) : '', effort: remember.effort && EFFORTS.includes(a.effort) ? a.effort : '' }),
+      /* A pick its program undid afterwards is taken back from the user settings (setModel). */
+      onPickUndone: () => { const s = savedPicks.get(c); savedPicks.delete(c); if (s) s.undo(); },
       onModelCommand: (name, typed) => { choices.set(c.id, { model: keptModel(name) }); userDefault('model', (typed && typed !== 'default' ? typed : keptModel(name)) || undefined); },
       /* The level a `/effort` message left the conversation on is kept for it as one picked in the option is ('' for the
          program's own, after `/effort auto`); one CLAUDE_CODE_EFFORT_LEVEL fixes is the program's and is not kept. */
@@ -585,11 +591,22 @@ function createEngine(ctx = {}) {
     /* The information box says whether the engine was checked with the program's version (program.js). */
     c.info = async () => withVersion(await info(), typeof c.programInfo === 'function' ? c.programInfo() : null);
     c.options = () => effortEnv.shown(options(), fixedEffort(c.channel(), c.cwd));
-    c.setModel = async (m) => {
-      await setModel(m);
+    /* A model picked in a chat page is written to the user settings (pickSaved()) before the program is asked to
+       switch. It is taken back if the switch fails or if the program later undoes it (onPickUndone), as the panel takes
+       back a pick its program refuses or undoes. Picking the same model again keeps the undo of the first pick. With
+       rememberModelPerConversation on, the model is also kept for this conversation. A supervisor's change
+       (`how.forNew` false) applies to this conversation only and leaves the settings alone; the panel has no such
+       change. */
+    c.setModel = async (m, how) => {
+      const value = keptModel(m);
+      const saves = !!modelName(m) && !(how && how.forNew === false);
+      const undo = saves ? pickSaved(c, value) : null;
+      try { await setModel(m); } catch (e) { if (undo) undo(); throw e; }
       if (!modelName(m)) return;
-      if (remember.model) choices.set(c.id, { model: keptModel(m) });
-      else userDefault('model', keptModel(m) || undefined);
+      const held = savedPicks.get(c);
+      if (!saves) savedPicks.delete(c);
+      else if (!held || held.value !== value) savedPicks.set(c, { value, undo });
+      if (remember.model) choices.set(c.id, { model: value });
     };
     c.setOption = async (id, value) => {
       /* A level CLAUDE_CODE_EFFORT_LEVEL fixes is the program's: a pick is neither passed nor kept. */
@@ -601,18 +618,20 @@ function createEngine(ctx = {}) {
     };
     c.folderTrust = () => folders.engine.folderTrust(c.cwd, c.channel());
     c.trustFolder = () => folders.engine.trustFolder(c.cwd, c.channel());
-    /* switchNow: the page's Switch now over messages that wait for a stale program (conversation.js). */
-    c.remoteCalls = [...new Set([...(Array.isArray(c.remoteCalls) ? c.remoteCalls : []), ...folders.callNames, 'switchNow'])];
-    /* The locked models its program lists (its initialize answer's unavailable_models), which a Claude Code page's
-       model menu draws after the others; before the program answered, those its channel's program listed last. */
+    /* switchNow: the page's Switch now over messages that wait for a stale program; openHereAnyway: its Open here anyway
+       over messages that wait while another process has the conversation open (conversation.js). */
+    c.remoteCalls = [...new Set([...(Array.isArray(c.remoteCalls) ? c.remoteCalls : []), ...folders.callNames, 'switchNow', 'openHereAnyway'])];
+    /* The locked models its program lists (unavailable_models in its initialize answer). A Claude Code page's model
+       menu draws them after the others. Until the program answers, these are the ones its channel's program listed
+       last. */
     c.unavailableModels = () => {
       const info = typeof c.programInfo === 'function' ? c.programInfo() : null;
       const rows = info ? (Array.isArray(info.unavailable_models) ? info.unavailable_models : []) : lockedOf(c.channel());
       return rows.filter((m) => m && typeof m.value === 'string').map((m) => modelInfo(m, true));
     };
-    /* modelSelection, the model its list checks (conversation.js); savedModel, the one its settings name;
-       unavailableModels, the models the account cannot use; pickHeldBy, the run of the program its choice is held
-       on; and authStatus, the program's sign-in command. */
+    /* modelSelection is the entry the page's model list marks as chosen (conversation.js), and savedModel is the one
+       the settings name. unavailableModels are the models the account cannot use. pickHeldBy names the program run
+       that holds the conversation's choice, and authStatus is the state of the program's sign-in command. */
     c.remoteFields = [...new Set([...(Array.isArray(c.remoteFields) ? c.remoteFields : []), 'modelSelection', 'savedModel', 'unavailableModels', 'pickHeldBy', 'authStatus'])];
     /* A chat tab lets the conversation go with dispose(), which also drops the engine's own listeners; a tab that opens
        it again gets the same object back from conversationOf(), with them attached again. */
@@ -650,6 +669,26 @@ function createEngine(ctx = {}) {
     c.on((ev) => { if (ev && ev.type === 'background' && ev.kind === 'session' && typeof ev.id === 'string') launches.add(ev.id, c.id); });
   };
 
+  /* For each open conversation, the model its latest pick saved to the user settings, as { value, undo } (setModel). */
+  const savedPicks = new WeakMap();
+  /*
+   * Saves `model` as the `model` user setting in the Claude Code folder that conversation `c`'s program reads, which is
+   * its channel's folder. '' stands for Default and removes the key. Claude Code's panel saves a model picked in its
+   * menu the same way, in its own folder. If the settings file is not a JSON object, the pick fails, as it does in the
+   * panel. Returns a function that restores the earlier value, provided the file still holds the pick.
+   */
+  const pickSaved = (c, model) => {
+    const dir = sessions.homeOf({ ...env, ...(pick(channels(), c.channel()).env || {}) });
+    const value = model || undefined;
+    const was = userSettingOf(dir, 'model');
+    if (!was) throw new Error(`The model was not saved: ${path.join(dir, 'settings.json')} is not a JSON object.`);
+    userSetting(dir, 'model', value);
+    return () => {
+      const now = userSettingOf(dir, 'model');
+      if (!now || now.value !== value || was.value === value) return;
+      try { userSetting(dir, 'model', was.value); } catch (e) { log(`the model picked could not be taken back from ${dir}: ${e.message}`); }
+    };
+  };
   /* Writes `key` of the user settings in every Claude Code folder the channels use. */
   const userDefault = (key, value) => {
     for (const h of homes()) { try { userSetting(h.dir, key, value); } catch (e) { log(`${key} could not be written to ${h.dir}: ${e.message}`); } }
@@ -825,18 +864,14 @@ function createEngine(ctx = {}) {
     return elsewhereOf(id);
   };
   /*
-   * The permission mode a new conversation starts in, as Claude Code's own claudeCode.initialPermissionMode names it
-   * (ctx.claudeSettings().initialPermissionMode): 'manual' is the default mode, and Bypass permissions is the default
-   * mode too unless allowDangerouslySkipPermissions is on; '' when none is named, which leaves it to Claude Code's
-   * settings (defaultMode) or else to auto mode (autoByDefault()).
+   * The permission mode a new conversation starts in (launch.js startingMode() of ctx.claudeSettings()). It is '' when
+   * no mode is set, which leaves the choice to Claude Code's settings (defaultMode), or else to auto mode
+   * (autoByDefault()).
    */
   const initialMode = () => {
     let s = null;
     try { s = typeof ctx.claudeSettings === 'function' ? ctx.claudeSettings() : null; } catch (_) { s = null; }
-    const asked = s && typeof s.initialPermissionMode === 'string' ? s.initialPermissionMode : '';
-    const m = asked === 'manual' ? 'default' : asked;
-    if (!MODES.includes(m)) return '';
-    return m === 'bypassPermissions' && s.allowDangerouslySkipPermissions !== true ? 'default' : m;
+    return startingMode(s);
   };
   /* Where Claude Code's settings for a new conversation in folder `cwd` on channel `channelName` are read: the channel,
      its home, and the folder, '' while Claude Code does not trust the folder (its program does not read an untrusted
@@ -1597,7 +1632,7 @@ function createEngine(ctx = {}) {
     listModels: async () => {
       const kept = readModels();
       const ch = pick(channels(), '');
-      /* Not the locked models: only a Claude Code page's model menu lists them (unavailableModels). */
+      /* The locked models are left out, because only a Claude Code page's model menu lists them (unavailableModels). */
       const offered = offeredOf(kept[ch.name]);
       const list = offered.length ? offered : null;
       /* Each with the account its program listed it for, where this engine has had the list (listAccounts). */
@@ -1641,11 +1676,11 @@ function createEngine(ctx = {}) {
       if (settingsSub) { try { settingsSub.dispose(); } catch (_) { /* gone */ } settingsSub = null; }
       if (tableSub) tableSub.dispose();
       for (const c of open.values()) { try { c.dispose(); } catch (_) { /* gone */ } }
-      /* A program let go of while a permission prompt or an MCP server's form waited, in its turn or a background
-         subagent's, is killed once it has refused the call or given a call its result (conversation.js stopAsked()),
-         moments after, and one let go of with work going and no turn to finish, such as a subagent in the background,
-         once the wait for it to exit has passed: the engine waits for that, so that the window it goes with does not go
-         first and leave the program to go on without anyone to answer it or to see what it does. */
+      /* A program let go of while a permission prompt or an MCP server's form was waiting, in its own turn or in a
+         background subagent's, is killed shortly after it refuses the call or returns a result for it (conversation.js
+         stopAsked()). One with work still running and no turn to finish, such as a background subagent, is killed once
+         its wait to exit has passed. The engine waits for both. Otherwise the window it belongs to could close first
+         and leave the program running with no one to answer it or see what it does. */
       const ending = [...open.values()].map((c) => { try { return typeof c.stopping === 'function' ? c.stopping() : null; } catch (_) { return null; } });
       open.clear();
       listeners.clear();

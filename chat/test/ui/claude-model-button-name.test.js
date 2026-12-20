@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * How a Claude Code page names the model on its model button, in the button's tooltip and on the Agent map's card, as
- * the Claude Code panel does (media/claude-model-name.js buttonName and cardName, composer.js modelPillTip, chat.js
- * paintModelBtn and mapModelName). The page's code is taken from chat.js as it is and run on lists shaped as the chat
- * panel sends them. The ids are made up.
+ * How a Claude Code page names the model on the model button, in its tooltip and on the Agent map's card
+ * (media/claude-model-name.js buttonName and cardName, composer.js modelPillTip, chat.js paintModelBtn and
+ * mapModelName). The page's code is taken from chat.js as it is and run on lists shaped as the chat panel sends them.
+ * The ids are made up.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -34,8 +34,8 @@ function slice(from, to) {
 const PILL = slice('  function paintModelBtn(loading) {', '    const effort = loading').slice('  function paintModelBtn(loading) {'.length);
 const CARD = `${slice('  function mapModelName() {', '\n  }\n')}\n  }\n`;
 
-/* What a page of `agent` writes on the model button and the map's card when the conversation is on model `current`
-   with the model list `list`, and its newest reply came from model `served`. */
+/* What a page of `agent` writes on the model button and the map's card, given the conversation's model `current`,
+   the model list `list` and the model of the newest reply `served`. */
 function page({ agent = 'Claude Code', list, current, served = '', selection = '' }) {
   assert.ok(LISTED && SERVED, 'chat.js has listedName and servedNow');
   const ctx = {
@@ -68,10 +68,10 @@ test('a Default that resolves to a model of no known family is named "Default", 
   const gateway = [row('default', 'Default', 'corp-gateway/large'), row('opus', 'Opus', 'opus-gateway-large', 'Opus 4.8 \u00b7 Most capable for complex work')];
   assert.equal(page({ list: gateway, current: 'claude/corp-gateway/large' }).name, 'Default', "a gateway's own name for the model");
   assert.equal(page({ list: gateway, current: 'claude/opus' }).name, 'Opus',
-    "a family's row that resolves to a gateway's model is named by the row's name, not by the version in its description");
+    "a family row that resolves to a gateway model takes the row's name, not the version in its description");
 });
 
-test('Claude models are named after the model a row resolves to, or the model of the latest reply', () => {
+test('a Claude model is named by what its row resolves to, or by the model of the latest reply', () => {
   assert.equal(page({ list: REAL, current: 'claude/claude-opus-5-5' }).name, 'Opus 5.5');
   assert.equal(page({ list: REAL, current: 'claude/default' }).name, 'Opus 5.5');
   assert.equal(page({ list: REAL, current: 'claude/sonnet' }).name, 'Sonnet 5.5');
@@ -98,7 +98,7 @@ test('a model with no row in the list is named from its id with (1M) and Fast, e
   assert.equal(N.OTHER, 'Other model');
 });
 
-test("a Bedrock profile's ARN is named by the profile's id, or by the family on a family's row, with the ARN in the tooltip", () => {
+test("a Bedrock profile ARN shows as the profile id, or as the family on a family row", () => {
   const def = row('default', 'Default', 'claude-opus-5-5');
   const own = row(ARN, ARN, ARN, 'Custom model');
   const opus = row('opus', ARN, ARN, 'Custom model');
@@ -108,7 +108,7 @@ test("a Bedrock profile's ARN is named by the profile's id, or by the family on 
   assert.deepEqual(N.buttonName(opus, [def, opus], { model: 'claude-sonnet-5-5', on: opus.id, n: 1 }, opus.id), { name: 'abcd1234', address: ARN },
     'after a reply from another family');
   assert.equal(N.cardName(opus, [def, opus], null, opus.id), 'Opus');
-  assert.deepEqual(N.buttonName(def, [def, opus], null, 'claude/default'), { name: 'Opus 5.5', address: '' }, 'another row is named by its model');
+  assert.deepEqual(N.buttonName(def, [def, opus], null, 'claude/default'), { name: 'Opus 5.5', address: '' }, 'another row takes the name of its model');
   const got = page({ list: [def, own], current: own.id });
   assert.deepEqual([got.name, got.address, got.card], ['abcd1234', ARN, 'abcd1234']);
 });

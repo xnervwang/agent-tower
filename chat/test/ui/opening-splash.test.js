@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The block a chat page shows while it opens (src/ui/opening-splash.js): the agent's official logo, drawn from the files
- * its tab's icon is made from (src/host/logo.js logoFiles), its name with the conversation's title, and Opening…, in
+ * drawn beside its conversations (src/host/logo.js logoFiles), its name with the conversation's title, and Opening…, in
  * the theme's colours, with the logo slowly fading in and out, still where motion is reduced, and no spinner. The
  * chat page has it as the first thing in its body, shown while the body is hidden, and media/chat.js takes it away once
  * the page shows the conversation as a whole.
@@ -27,7 +27,7 @@ const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 /* The `d` attributes of an SVG file's paths. */
 const pathsOf = (svg) => [...String(svg).matchAll(/<path\b[^>]*\bd="([^"]+)"/g)].map((m) => m[1]);
 
-test("each agent's block draws the official logo files its tab icon uses, one for each theme where there are two", () => {
+test("each agent's block draws the official logo files drawn beside its conversations, one for each theme where there are two", () => {
   for (const engine of ['claude', 'codex', 'opencode']) {
     const files = logoFiles(ROOT, engine);
     const html = splash.markup({ engine });
@@ -157,4 +157,32 @@ test('the page removes the block when the whole conversation first shows', () =>
   assert.match(code, /onWhole\.push\(function dropSplash\(\) \{ splashEl\.remove\(\); \}\)/, 'and is removed from the page');
   const reset = PAGE.slice(PAGE.indexOf("if (m.type === 'reset') {"), PAGE.indexOf("} else if (m.type === 'update') {"));
   assert.match(reset, /log\.replaceChildren\(\);[\s\S]*?rowsDrawn\(\);/, 'in the task in which the rows go into the log');
+});
+
+test("a page keeps the block until its message box's row of buttons shows, so that the box is never seen without them", () => {
+  const p = openingBlock('tools');
+  let gone = 0;
+  p.onWhole.push(() => gone++);
+  p.rowsDrawn();
+  assert.equal(gone, 0, 'a page whose rows are drawn, a new conversation\'s empty page or one with messages, waits for the row of buttons');
+  p.opened('tools');
+  assert.equal(gone, 1, 'and shows with it');
+
+  const q = openingBlock('tools');
+  let qGone = 0;
+  q.onWhole.push(() => qGone++);
+  q.rowsDrawn();
+  q.timers[0].f();
+  assert.equal(qGone, 1, 'or once the parts are shown after a while, whatever came');
+
+  /* A page VS Code loads again from the HTML it was first given, a new conversation's that held back only the row
+     of buttons, and that is then sent the conversation's messages. */
+  const r = openingBlock('tools recent');
+  let rGone = 0;
+  r.onWhole.push(() => rGone++);
+  r.opened('recent');
+  r.rowsDrawn();
+  assert.equal(rGone, 0, 'a page whose HTML does not hold it back as a whole still waits for the row of buttons');
+  r.opened('tools');
+  assert.equal(rGone, 1, 'and shows the conversation with it');
 });

@@ -311,8 +311,8 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
   const modelsOf = (c) => { const info = typeof c.programInfo === 'function' ? c.programInfo() : null; return info && Array.isArray(info.models) ? info.models : []; };
   /* Waits for the user's answer to dialog event `ev` of `c`: resolves with what `answer(choice, content)` makes of the
      choice, or with `cancelled` when it is closed or the program withdraws it. While it is open the conversation waits
-     for the user to choose; for an MCP server's form, one the program takes as cancelled and goes on past once its input
-     closes (conversation.js stopAsked()), unlike Claude Code's own dialogs, for which it ends the turn. */
+     for the user to choose. An MCP server's form is different: when the program's input closes, it treats the form as
+     cancelled and carries on (conversation.js stopAsked()), whereas for Claude Code's own dialogs it ends the turn. */
   const openDialog = (c, ev, signal, answer, cancelled) => {
     const s = stateOf(c);
     const emit = emitOf(c);
@@ -525,8 +525,9 @@ function createExtras({ log = () => {}, storageDir = '', homeOf = () => '', chan
         d.done(choice || '', content);
         return true;
       };
-      /* The usage banner's offer to ask the organization's admin for more usage, sent as Claude Code's panel sends it
-         (program-notes.js adminAskRequest()), not waited on: the program's next rate_limit_event says how it stands. */
+      /* Asks the organization's admin for more usage, when the user takes the usage banner's offer. The request goes
+         out in the form Claude Code's panel uses (program-notes.js adminAskRequest()) and gets no reply; the
+         program's next rate_limit_event reports where it stands. */
       c.requestAdminLimitIncrease = () => {
         if (!s.proto || s.proto.closed || !s.proto.send(notes.adminAskRequest(`req_admin_${Date.now().toString(36)}_${++adminAsks}`))) {
           throw Object.assign(new Error('Claude Code is not running.'), { code: 'closed' });

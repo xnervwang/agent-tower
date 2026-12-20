@@ -108,11 +108,24 @@ const shots = [
         const last = tables[tables.length - 1];
         const wrap = last && (last.closest('.table-wrap, .md-table, figure') || last);
         const r = wrap && wrap.getBoundingClientRect();
-        return r ? { x: r.left, y: r.top, width: r.width, height: r.height } : null;
+        if (!r) return null;
+        /* The rail stands on the log's right edge, 8px beside the column a full-width table fills; where it shows
+           beside the table, the picture's left of the rail is all the room it has at that side. */
+        const rail = document.getElementById('rail');
+        const rr = rail && rail.getBoundingClientRect();
+        const cs = rail && getComputedStyle(rail);
+        const shows = !!rr && rr.width > 0 && cs.visibility !== 'hidden' && Number(cs.opacity) > 0
+          && rr.bottom > r.top - 14 && rr.top < r.bottom + 14;
+        return { x: r.left, y: r.top, width: r.width, height: r.height, railLeft: shows ? rr.left : null };
       });
       const el = await f.frameElement();
       const fb = el && await el.boundingBox();
-      const b = box && fb ? t.around({ x: fb.x + box.x, y: fb.y + box.y, width: box.width, height: box.height }, 14) : null;
+      /* The same room at both sides, so the table stays in the middle of the picture: 14px, or less when the rail is
+         nearer than that, so that none of its buttons is cut in half at the picture's right edge. */
+      const side = box && box.railLeft != null ? Math.max(1, Math.min(14, Math.floor(box.railLeft - (box.x + box.width)) - 2)) : 14;
+      if (side < 14) t.log(`claude-reply-table: ${side}px of room at the sides, to keep the rail out of the picture`);
+      const b0 = box && fb ? t.around({ x: fb.x + box.x, y: fb.y + box.y, width: box.width, height: box.height }, 14) : null;
+      const b = b0 && { ...b0, x: Math.max(0, fb.x + box.x - side), width: box.width + 2 * side };
       if (!b) return null;
       /* Edges that would cut the line over the table or under it in half go in, clear of it. */
       const top = Math.min(fb.y + box.y, await t.edgeClear(f, b.y, 'down'));
@@ -147,10 +160,14 @@ const shots = [
       const f = await t.open('claude');
       const btn = f && f.locator('#focusBtn').first();
       if (btn && await btn.count()) { await btn.click(); await t.sleep(1200); } else t.log('claude-focus-view: no Focus button');
+      /* The folded log is shorter: nothing half under the pinned copy of the message, the log ending up to 80 px past
+         its end for it. */
+      if (f) await t.unpin(f, true, { past: 80, into: 30 });
     },
     area: (t) => t.editor(),
     async restore(t) {
       const f = await t.open('claude');
+      if (f) await t.unpin(f, false);
       const btn = f && f.locator('#focusBtn[aria-pressed="true"]').first();
       if (btn && await btn.count()) { await btn.click(); await t.sleep(600); }
       await t.statusBar(true);

@@ -387,14 +387,30 @@
     if (tools.dataset.more === undefined || !paintMenu()) closeMenu(false);
   };
   const px = (v) => parseFloat(v) || 0;
-  /* The width of the words `text` in the font of `e`. */
-  let ctx = null;
+  /* The width of the words `text` in the font of `e`, as the page lays them out: a span with `e`'s font, out of sight
+     in a shadow root of its own at the end of the body, so that setting its words and font reaches none of the page's
+     mutation observers. Not a canvas's measure: a canvas measures words at their CSS size, while the page lays them
+     out at their size on the screen, and in a window zoomed out to 0.69 screen pixels a CSS pixel (zoom level -2, as
+     on a macOS runner) the mode's words read 0.02px to 0.14px wider on a canvas than the select laid out to fit them,
+     so that they counted as cut where nothing was, and the row took step after step for them. */
+  const FONT = ['fontFamily', 'fontSize', 'fontStyle', 'fontWeight', 'fontStretch', 'fontVariant', 'fontKerning', 'fontFeatureSettings',
+    'fontVariationSettings', 'letterSpacing', 'wordSpacing', 'textTransform', 'textRendering'];
+  let gauge = null;
   const wordsWidth = (e, text) => {
     try {
-      ctx = ctx || document.createElement('canvas').getContext('2d');
+      if (!gauge || !gauge.isConnected) {
+        const host = document.createElement('div');
+        host.setAttribute('aria-hidden', 'true');
+        host.style.cssText = 'position: fixed; left: 0; top: 0; width: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none;';
+        gauge = document.createElement('span');
+        gauge.style.cssText = 'position: absolute; left: 0; top: 0; white-space: pre; padding: 0; border: 0; margin: 0;';
+        host.attachShadow({ mode: 'open' }).append(gauge);
+        document.body.append(host);
+      }
       const s = getComputedStyle(e);
-      ctx.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
-      return ctx.measureText(text).width;
+      for (const k of FONT) if (gauge.style[k] !== s[k]) gauge.style[k] = s[k];
+      if (gauge.textContent !== text) gauge.textContent = text;
+      return gauge.getBoundingClientRect().width;
     } catch (_) { return 0; }
   };
   /* The pixels of `e`'s words cut short. */
@@ -620,9 +636,17 @@
   let linesAt = null;
   /* The width of the box when the row was last fitted. */
   let fittedAt = -1;
+  /* The same to a 64th of a pixel, as laid out (0 where it cannot be read). The whole-pixel clientWidth hides a change
+     of less than a pixel, which where a CSS pixel is not a whole number of the screen's (a window zoomed out, as a
+     macOS runner's at zoom level -2) can be the fraction of a pixel the mode's words lacked when the row was fitted:
+     the box widened by it would keep the steps it took for the narrower box, where working the row out afresh takes
+     none. */
+  let fittedExact = -1;
+  const exactWidth = () => { try { const w = composer.getBoundingClientRect().width; return Number.isFinite(w) ? Math.round(w * 64) / 64 : 0; } catch (_) { return 0; } };
   function fit() {
     queued = false;
     fittedAt = composer.clientWidth;
+    fittedExact = exactWidth();
     stageAt(0, []);
     if (composer.dataset.fit !== undefined) delete composer.dataset.fit;
     /* Reads the parts with no step taken, as for a wider box. */
@@ -725,6 +749,14 @@
     });
     widths.observe(composer);
     widths.observe(root);
+    /* A width the box took that differs from the one the row was fitted at by less than a pixel (fittedExact), which
+       the observer above does not see in clientWidth, is fitted on the next animation frame, as a width only the box
+       took is. */
+    new ResizeObserver(() => {
+      if (outOfPage() || missed || composer.clientWidth !== fittedAt || exactWidth() === fittedExact) return;
+      boxWait = true;
+      later();
+    }).observe(composer);
     sizes = new ResizeObserver(later);
   }
   /* When the page is resized (its tab or the side bar changed width), the row is fitted to the new width in the same

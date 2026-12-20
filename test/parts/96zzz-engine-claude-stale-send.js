@@ -132,8 +132,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     t.rec({ type: 'assistant', uuid: call.uuid, message: call.message });
     k.say(call);
     const res = { type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'tu-cron', content: 'Scheduled recurring job cr1 (Every 30 minutes). Session-only (not written to disk, dies when Claude exits).' }] }, uuid: crypto.randomUUID() };
-    t.rec(res);
-    k.say({ ...res, parent_tool_use_id: null, session_id: SID, tool_use_result: { id: 'cr1', humanSchedule: 'Every 30 minutes', recurring: true, durable: false, nextFireAt: Date.now() + 1800000 } });
+    const account = { id: 'cr1', humanSchedule: 'Every 30 minutes', recurring: true, durable: false, nextFireAt: Date.now() + 1800000, maxAgeMs: 30 * 86400000 };
+    /* The transcript keeps the program's account of the call (toolUseResult), as Claude Code writes it. */
+    t.rec({ ...res, toolUseResult: account });
+    k.say({ ...res, parent_tool_use_id: null, session_id: SID, tool_use_result: account });
     const done = t.assistant([{ type: 'text', text: 'Scheduled.' }]);
     t.rec({ type: 'assistant', uuid: done.uuid, message: done.message });
     k.say(done);

@@ -197,7 +197,7 @@ test('a supervisor\'s tab: the crown after the title and before the envelope of 
   }
 });
 
-test("tab icons: the logo in each theme's file, a green or red dot for working and waiting, a green ring for background work, written once", () => {
+test("tab icons: the Tower icon's blocks edged in each theme's grey, a green or red dot for working and waiting, a green ring for background work, written once", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-icons-'));
   try {
     const files = tabIcons(ROOT, dir);
@@ -207,9 +207,9 @@ test("tab icons: the logo in each theme's file, a green or red dot for working a
     assert.doesNotMatch(read(files.stopped.dark), /<circle/);
     assert.match(read(files.working.dark), new RegExp(`fill="${DOTS.working}"`));
     assert.match(read(files.waiting.light), new RegExp(`fill="${DOTS.waiting}"`));
-    /* OpenCode's logo has a file for each theme: near black in the light one, near white in the dark one. */
-    assert.match(read(files.waiting.light), /fill="#1F1F1F"/);
-    assert.match(read(files.waiting.dark), /fill="#EEEEEE"/);
+    /* The blocks' edge is dark grey in a light theme and light grey in a dark one. */
+    assert.match(read(files.waiting.light), /stroke="#3C424B"/);
+    assert.match(read(files.waiting.dark), /stroke="#C5C9CF"/);
     assert.doesNotMatch(read(files.working.dark), /currentColor/);
     for (const f of [files.stopped.light, files.working.dark]) assert.match(path.basename(f), /^tab-(stopped|working)-(light|dark)-[0-9a-f]{10}\.svg$/);
     const before = fs.statSync(files.working.dark).mtimeMs;

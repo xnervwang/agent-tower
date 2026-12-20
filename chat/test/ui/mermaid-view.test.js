@@ -418,8 +418,14 @@ test('without an address for mermaid the page leaves Mermaid blocks as code', ()
 
 test('chat.js hands each Mermaid code block it draws to the diagram, with its icons and a way to post', () => {
   const fn = PAGE.slice(PAGE.indexOf('function renderMarkdown('), PAGE.indexOf('function wrapTables('));
-  assert.match(fn, /if \(closed && closed\[1\]\.toLowerCase\(\) === 'mermaid' && window\.ChatMermaid\) window\.ChatMermaid\.decorate\(wrap, \{ icon, post: \(m\) => api\.postMessage\(m\), grew: \(\) => scheduleEnd\(\) \}\);/,
+  assert.match(fn, /if \(closed && closed\[1\]\.toLowerCase\(\) === 'mermaid' && window\.ChatMermaid\) \{[\s\S]*?window\.ChatMermaid\.decorate\(wrap, \{ icon, post: \(m\) => api\.postMessage\(m\), grew: \(\) => scheduleEnd\(\) \}\);/,
     'a log scrolled to its end stays there as the block grows');
+  /* A reply drawn again as it streams keeps the blocks of the diagrams it drew before, and its images, rather than
+     making their pictures anew (drawnMedia). */
+  assert.match(fn, /const drawn = drawnMedia\(target\);\n\s*target\.innerHTML = /, 'what the reply shows is noted before its text is drawn again');
+  assert.match(fn, /const was = drawn\.diagram\(pre\.textContent\.replace\(\/\\n\$\/, ''\)\);\n\s*if \(was\) \{ wrap\.replaceWith\(was\); continue; \}\n\s*window\.ChatMermaid\.decorate/,
+    'a diagram of the same code keeps its block, by the code the diagram reads (mermaid-view.js decorate)');
+  assert.match(fn, /drawn\.images\(target\);/, 'and an image of the same source and words is put back');
   assert.ok(fn.indexOf('window.ChatMermaid.decorate') > fn.indexOf("el('span', 'code-lang', langName)"), 'after the block has its copy button and its language');
   assert.match(fn, /const closed = code && \/\(\?:\^\|\\s\)language-/, 'an open block, whose language is only on its <code>, is not drawn as a diagram yet');
   assert.match(PAGE, /function markdownHtml\(md, src, plainOpen\)[\s\S]*?tokens\[i\]\.info = ''/, 'a block still open has no language, so it is not drawn');

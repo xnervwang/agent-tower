@@ -202,7 +202,8 @@ function emitter() {
  *   logo()             { light, dark } Uris, or null
  *   reveal(sessionId)  Promise<boolean>: bring its tab, or the sidebar showing it, in this window to the front, also a
  *                      chat tab that has no page of it yet
- *   openHere(sessionId)  Promise<boolean>: open it in this window
+ *   openHere(sessionId, how)  Promise<boolean>: open it in this window; with `how` { background } its tab behind the one
+ *                      in front, the focus left where it is, with { unshown } no tab
  *   shownIn(sessionId) optional: 'sidebar' for the conversation the sidebar shows (src/host/chat-sidebar.js), else 'tab'
  *   restored(sessionId), load(sessionId)  optional: whether a chat tab of this window holds the conversation without
  *                      having shown it since VS Code restored it behind another, and Promise<boolean>: bring that tab to
@@ -433,9 +434,12 @@ function createAgentTowerSource(deps) {
       try { return deps.shownIn ? deps.shownIn(sessionId) : 'tab'; } catch (_) { return ''; }
     },
 
-    openHere(sessionId) {
+    /* `how`, for a supervisor: { background }, its tab opens behind the one in front, the focus left where it is;
+       { unshown }, it opens with no tab. */
+    openHere(sessionId, _row, how) {
       if (!trusted() || !sessionOfUri(uriOf(String(sessionId || '')))) return Promise.resolve(false);
-      return Promise.resolve().then(() => deps.openHere(sessionId)).then((r) => r === true, () => false);
+      const place = how && how.unshown === true ? { unshown: true } : how && how.background === true ? { background: true } : undefined;
+      return Promise.resolve().then(() => deps.openHere(sessionId, place)).then((r) => r === true, () => false);
     },
 
     canDeliver(sessionId) { return trusted() && (deps.manager.has(sessionId) || (ownsId(sessionId) && (restored(sessionId) || opensUnshown(sessionId)))); },

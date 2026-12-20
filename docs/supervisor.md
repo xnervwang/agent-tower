@@ -200,7 +200,7 @@ When you ask to archive conversations, Agent Tower skips any that are working, w
 
 ### Model and effort changes
 
-For a Claude Code conversation, turn on `agentTower.chat.rememberModelPerConversation` to allow a supervisor to change its model, or `agentTower.chat.rememberEffortPerConversation` to allow an effort change. Agent Tower refuses the change while its setting is off, because a choice for one conversation would then be saved as Claude Code's default in its user settings and apply to every conversation.
+When you ask a supervisor to change a Claude Code conversation's model or effort, Agent Tower refuses the model change if `agentTower.chat.rememberModelPerConversation` is off and the effort change if `agentTower.chat.rememberEffortPerConversation` is off. A supervisor's model change applies only to that conversation, so it leaves Claude Code's user settings and the starting model for new conversations unchanged. With `agentTower.chat.rememberModelPerConversation` off, the conversation would lose the supervisor's model choice when its `claude` program starts again. With `agentTower.chat.rememberEffortPerConversation` off, Agent Tower would save the effort choice in Claude Code's user settings as the default effort for every conversation.
 
 When a supervisor changes the model of a conversation shown in a window, the model picker shows the new model and effort. The window says `Supervisor "<supervisor>" changed the model of "<conversation>" to <model>, effort <effort>, as you asked.` If no window shows the conversation, the change applies from its next message, and the next window to show it tells you.
 
@@ -220,11 +220,20 @@ You can still use the **Supervisor** panel while the background process handles 
 
 ### What needs an open window
 
-To start a conversation through a supervisor, you need an open VS Code window on this machine with the requested folder as its first folder. That window shows the new conversation and marks it temporary only if the supervisor asked for that. Without a matching window, the background process refuses the request and tells the supervisor to ask you to open the folder in VS Code first.
+To start a conversation through a supervisor, you need an open VS Code window on this machine with the requested folder as its first folder. The new conversation belongs to that window: it opens there with no tab unless the supervisor asks for one (see [Tabs a supervisor opens](#tabs-a-supervisor-opens)), and it is temporary only if the supervisor asked for that. Without a matching window, the background process refuses the request and tells the supervisor to ask you to open the folder in VS Code first.
 
 Closing a tab, putting a suggested answer on a plan row and archiving a conversation also need an open VS Code window; without one, the background process skips the request and tells the supervisor why.
 
-A supervisor can send a message to a conversation after you close its tab. A window with the conversation's folder as its first folder reopens the tab before delivery. A request to resume a conversation opens it the same way.
+A supervisor can send a message to a conversation after you close its tab, while its agent goes on in the background process. The message goes to the conversation there as your message, and no tab opens for it: you closed the tab because you didn't want to watch it. When you open the conversation, the message is drawn as one the supervisor passed on: your message's box with a purple bar, and `Sent by <supervisor>` under it. A request to resume a conversation, or to start one, opens no tab either.
+
+### Tabs a supervisor opens
+
+A conversation a supervisor starts with `--open`, resumes with `--resume` or passes a message to gets no tab by default. It runs in the background process, or with no page in the VS Code window whose first folder is its folder, takes the message as yours, and the supervisor peeks it and gets its notices as for any other conversation. You see it once you open it, from the session list or a link. This holds for a conversation that wasn't running at all, too: `--resume` starts it again in the background process (or with no page in the window that lists it, while the background process is off), it runs its turn on the message, and the tab you open later takes up that same conversation, without starting its program a second time.
+
+The supervisor opens a tab only when it adds one of two options to `--open` or `--resume`:
+
+- `--tab` opens the tab in the background, in a window with the conversation's folder as its first folder: behind the tab in front of its editor group, with your keyboard focus, the window in front and the tab you're looking at left as they are. A notification in the window you're in, the one with the system's focus, says which conversation the supervisor opened and in which window. Its **Show** button switches to it. When no VS Code window has the focus, the window that opened the tab shows the notification.
+- `--show` opens the tab in front and brings its window to the front. A supervisor uses it only when you said you want to go and look at that conversation.
 
 If a window already shows the conversation, the reply to a resume request names that window and refuses the request because a plain message reaches the conversation there. While the conversation waits for your approval or answer, messages from the supervisor aren't delivered, and the supervisor is told why.
 

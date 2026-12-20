@@ -32,6 +32,10 @@ const SIDE_SUFFIXES = Object.freeze(['.json', '.turn', '.nudged', '.settled', '.
    supervisor (src/host/steward.js), its title records (src/host/title-record.js) and its model
    (src/host/model-file.js). */
 const OWN_SUFFIXES = Object.freeze(['.reply.json', '.steward.json', '.title.json', '.titling.json', '.model.json']);
+/* A conversation's wake-up, which the plugin's set_wakeup writes, when this extension last sent it, and the folder a
+   send is claimed with (src/host/wakeups.js). */
+const WAKE_SUFFIXES = Object.freeze(['.wakeup', '.woke']);
+const WAKE_CLAIM = '.waking';
 /* The plugin's records in stewards-told/: <session id>.json holds the lead supervisor it last named to the
    conversation, as steward.py (shared/plugin/claude/) keeps its own, and <session id>.supervisor.json the version of the
    supervisor skill a conversation that supervises was given. */
@@ -212,13 +216,18 @@ function planPath(sessionId) {
 }
 
 /*
- * Removes a deleted conversation's plan, the files the hooks and this extension keep beside it, any handoff to its steward
+ * Removes a deleted conversation's plan, the files the hooks and this extension keep beside it (its wake-up too), any handoff to its steward
  * left behind, its rows moved to closed/ and the plugin's record in stewards-told/. Agent Tower only reads the plans folder, so nothing else clears them. Only
  * names built from a session id of OpenCode's shape are touched. Returns the names removed, relative to `dir`.
  */
 function removePlan(sessionId, dir = planDir()) {
   if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId)) return [];
-  return removeFiles(sessionId, dir, []);
+  const removed = removeFiles(sessionId, dir, WAKE_SUFFIXES);
+  try {
+    const claim = path.join(dir, `${sessionId}${WAKE_CLAIM}`);
+    if (fs.existsSync(claim)) { fs.rmSync(claim, { recursive: true, force: true }); removed.push(`${sessionId}${WAKE_CLAIM}`); }
+  } catch (_) { /* in use */ }
+  return removed;
 }
 
 /*
@@ -306,5 +315,6 @@ module.exports = {
   removeScratch,
   SIDE_SUFFIXES,
   OWN_SUFFIXES,
+  WAKE_SUFFIXES,
   THREAD_SUFFIXES,
 };

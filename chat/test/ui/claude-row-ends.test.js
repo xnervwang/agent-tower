@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The word at the end of a Claude Code call's row, and what the row's box says, when something other than the user's
+ * The word that ends a Claude Code call's row, and the text in the row's box, when something other than the user's
  * answer ended the call. The Claude Code panel's new look picks these words from what the program reports about the
  * call (media/claude-end-words.js, media/claude-refusal-words.js, media/claude-extras.js blockOf, wired in
  * media/chat.js; the engine's fields carried by src/ui/view-model.js). None of it on a Codex or an OpenCode page. The
@@ -55,7 +55,7 @@ test('a call ended by something other than the user\'s answer shows the engine\'
   assert.match(PAGE, /const ended = !!P\.outcomeOf\(AGENT, it\) \|\| \(typeof CEW !== 'undefined' && !!CEW && !!CEW\.heldWord\(it\)\);/, 'its result not drawn in a failing command\'s style');
 });
 
-test('a failed PowerShell or TaskOutput call shows the exit code from its first line, or Failed; nothing when its result is only text meant for the model', () => {
+test('a failed PowerShell or TaskOutput call shows the exit code named on the first line of its result, else Failed, and no word when the result is only text meant for the model', () => {
   assert.deepEqual(['Bash', 'PowerShell', 'TaskOutput', 'Read'].map((n) => CEW.leadCode(n, 'Exit code 1\nx')), [1, 1, 1, null]);
   const failed = (over) => CEW.shellFailed(tool(over), CEW.leadCode(over.name || 'Bash', over.result), EFAIL.ownError);
   assert.deepEqual([failed({ name: 'PowerShell', result: 'Get-Item: Cannot find path' }), failed({ name: 'TaskOutput', result: 'No task found with ID: b7' })], ['Failed', 'Failed']);
@@ -69,7 +69,7 @@ test('a failed PowerShell or TaskOutput call shows the exit code from its first 
   assert.match(PAGE, /const shown = killedByStop \? null : code != null && given == null && CEW \? lead : code != null \? code : lead;/, 'a PowerShell\'s code, which the page reads nowhere else');
 });
 
-test('a Bash command whose output is only its exit code says how it ended, and one the user\'s stop killed says Stopped', () => {
+test('a Bash command whose output is only its exit code says how it ended, and one killed by the user\'s Stop says Stopped', () => {
   const word = (code, result, command = 'make', over = {}) => CEW.exitWord(tool({ result, ...over }), code, command);
   assert.deepEqual([137, 139, 143, 144].map((c) => word(c, `Exit code ${c}`).word), ['Killed \u00b7 exit 137', 'Crashed \u00b7 exit 139', 'Terminated \u00b7 exit 143', 'Terminated \u00b7 exit 144']);
   assert.deepEqual([word(124, 'Exit code 124', 'timeout 30 make'), word(124, 'Exit code 124', 'FOO=1 sudo /usr/bin/gtimeout 5 make'), word(124, 'Exit code 124', 'make')],
@@ -88,7 +88,7 @@ test('a Bash command whose output is only its exit code says how it ended, and o
   assert.match(PAGE, /if \(exitAs && shown != null\) \{ put\(entry\.exit, exitAs\.word\); if \(HD\) HD\.beside\(entry\.lead, exitAs\.word\); \}/, 'in place of "Exit code 137"');
 });
 
-test('a Bash command whose call succeeded says Failed or Tests failed when the program reports a failure, and what its exit code means when it printed nothing', () => {
+test('a Bash call that succeeded still ends in Failed or Tests failed when the program reports a failure, and a command with no output ends in what its exit code means', () => {
   const done = (over) => tool({ state: 'done', result: '(Bash completed with no output)', ...over });
   assert.deepEqual([CEW.doneWord(done({ runFailure: 'tests' })), CEW.doneWord(done({ runFailure: 'exit' })), CEW.doneWord(done({})), CEW.doneWord(done({ runFailure: 'tests', name: 'PowerShell' }))],
     ['Tests failed', 'Failed', '', '']);
@@ -132,7 +132,7 @@ test('when the settings, a hook or a mode turned a call down, its box says so in
   assert.deepEqual([long.folds, long.text], [false, `Deny rule: Permission to use Bash with command ${'x'.repeat(900)} has been denied.`], 'words too long to fold are shown in full after the label');
 });
 
-test('a call auto mode refused shows its reason in the panel\'s wording, with the permission rule that would let it run under it', () => {
+test('a call auto mode refused shows its reason in the panel\'s wording, with the permission rule that would allow the call shown below the reason', () => {
   const HEAD = 'Permission for this action was denied by the Claude Code auto mode classifier. Reason: ';
   const RULE = ' To allow this type of action in the future, the user can add a permission rule for Bash to their settings.';
   const item = tool({ refusedBy: 'auto_mode', ruleTool: 'Bash', result: `${HEAD}[Data Exfiltration] Sends the notes to a site.${RULE}` });
@@ -185,7 +185,7 @@ function node(tag, cls = '') {
   return n;
 }
 
-test('the sentence is drawn with its label in bold and a footer line under it; where it folds, a press opens the program\'s words under it', () => {
+test('the sentence has a bold label and a footer line below it; when the sentence is folded, pressing it opens the program\'s own words below', () => {
   const DOC = { createElement: (tag) => node(tag) };
   const pre = node('pre');
   const box = node('div', 'tool-row tool-out');

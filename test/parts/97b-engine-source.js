@@ -461,7 +461,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     eq([logoOf(claudeAgent, undefined), logoOf(claudeAgent, () => { throw new Error('no file'); })], [null, null], 'none without a logo to give');
     const tabs = ['opencode', 'claude', 'codex'].map((e) => tabIcons(chatRoot, store, e));
     eq([tabs.every(Boolean), new Set(tabs.map((t) => fs.readFileSync(t.working.light, 'utf8'))).size], [true, 3],
-      'each agent\'s chat tabs get icons of their own drawing, read from the chat pages\' own folder');
+      'each agent\'s chat tabs get icons of their own colour, drawn from Agent Tower\'s icon beside the chat pages\' own folder');
   }
 
   /* ── a stopped conversation with a plan is listed for the Conversations view ── */

@@ -41,11 +41,12 @@
  * which the agent map has to tell how long it ran.
  *
  * And `progress`, what its task_progress messages said, as Claude Code's panel keeps it for the subagent
- * (handleTaskProgress): { step, tool, summary, toolUses }, each only once known. `step` comes from the latest message
- * without a summary that gives one: its description where that differs from the task's own, else its last_tool_name;
- * `tool` is that message's last_tool_name; `summary` the latest summary any message gave; `toolUses` the latest count.
- * Bidirectional control characters in them are escaped as \uXXXX, as the panel does. A page writes them
- * out (chat/media/claude-subagent-progress.js).
+ * (handleTaskProgress): { step, tool, summary, toolUses }, each present only once it is known. `step` comes from the
+ * latest message that has no summary but does give a step. It is the message's description when that differs
+ * from the task's own description, and otherwise its last_tool_name. `tool` is that message's last_tool_name.
+ * `summary` and `toolUses` hold the latest summary and the latest tool-use count from any message. Bidirectional
+ * control characters in these fields are escaped as \uXXXX, as in the panel. A page renders them
+ * (chat/media/claude-subagent-progress.js).
  */
 const path = require('path');
 
@@ -55,11 +56,12 @@ const MAX_KEPT = 500;
 
 const count = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
-/* How many characters of a progress message's words are kept; a page shows only their first line, cut far shorter. */
+/* How many characters of a progress message's text are kept. A page shows only its first line, cut much shorter. */
 const MAX_WORDS = 2000;
 /* The bidirectional control characters the panel escapes (its We()). */
 const BIDI = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
-/* A progress message's text as the panel stores it: the string as it came, cut to MAX_WORDS; '' for anything else. */
+/* A progress message's text as the panel stores it: the string untrimmed, with bidirectional controls escaped, and cut
+   to MAX_WORDS; '' for anything that is not a string. */
 const said = (v) => (typeof v === 'string' ? v.replace(BIDI, (c) => `\\u${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`).slice(0, MAX_WORDS) : '');
 
 /* What a model call took in and gave out, from its usage; 0 without one. */
@@ -93,11 +95,10 @@ function progressOf(p) {
   return Object.keys(out).length ? out : null;
 }
 
-/* Takes in the duration_ms of usage `u` of one of the program's messages for subagent `s` (a task_progress, or the
-   task_notification of its end) as its progress's `durationMs`, besides the fields the head of this file names: how
-   long the program says the subagent has run, which Claude Code's panel writes as the time a subagent took. The panel
-   keeps the latest usage given, so a message without one leaves it as it was, and progressOf() gives none while the
-   latest says 0. */
+/* Sets `durationMs` in the progress of subagent `s` from usage `u` of a task_progress or of the task_notification that
+   ends the subagent. Claude Code's panel shows its duration_ms as the subagent's duration. The panel keeps the latest
+   usage it was given, so a message without usage leaves the value unchanged, and progressOf() omits the duration
+   while the latest value is 0. */
 function timed(s, u) {
   if (!u || typeof u !== 'object' || typeof u.duration_ms !== 'number' || !Number.isFinite(u.duration_ms)) return;
   const p = s.progress || (s.progress = { step: '', tool: '', summary: '', toolUses: 0, durationMs: 0 });
@@ -120,8 +121,8 @@ function fieldsOf(s) {
   return out;
 }
 
-/* Takes in task_progress message `msg` for subagent `s`. `s.described` is the task's own description, from
-   task_started, which the program sends before any progress, else from its Agent call. */
+/* Applies task_progress message `msg` to subagent `s`. `s.described` is the task's own description, taken from
+   task_started (which the program sends before any progress) or else from its Agent call. */
 function progressed(s, msg) {
   const p = s.progress || (s.progress = { step: '', tool: '', summary: '', toolUses: 0, durationMs: 0 });
   const description = said(msg.description);

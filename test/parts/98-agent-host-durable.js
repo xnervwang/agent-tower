@@ -66,11 +66,20 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
   const base = tmp('durable');
   const d = dirs(base);
   let fake = createFakeEngine();
+  /* Each host's own engine over the one fake, as each host process has its own: closing it closes the conversations
+     that host opened, and leaves those another host opened since, as two hosts run side by side while one hands its
+     conversations over one at a time (host.js retire()). */
+  const engineOf = (e) => {
+    const mine = new Set();
+    const keep = (c) => { mine.add(c); return c; };
+    return { ...e, createSession: async (...a) => keep(await e.createSession(...a)), session: async (...a) => keep(await e.session(...a)),
+      dispose: async () => { for (const c of mine) { try { c.dispose(); } catch (_) { /* gone */ } } } };
+  };
   const logs = [];
   const hosts = [];
   const makeHost = (over = {}) => {
     const h = createHost({ d, version: 't', log: (l) => logs.push(l), idleConversationMs: 600000, idleHostMs: 600000,
-      makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => fake.engine }) }),
+      makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => engineOf(fake.engine) }) }),
       onExit: () => { h.exited = true; }, ...over });
     hosts.push(h);
     return h;
@@ -179,6 +188,8 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const wn = window('b7', 700);
     let got = null;
     try { const again = await wn.session(cq.id); got = await again.history(); } catch (e) { got = e; }
+    /* The quiet host lets go of the conversation a few seconds after its turn ended (host.js movesNow()), then exits. */
+    await until(() => hq.exited, 15000);
     eq([Array.isArray(got) && got.some((e) => e.type === 'turnEnd'), hq.exited === true], [true, true],
       `a conversation the newer window opens while the host hands over reads whole on the next host${got instanceof Error ? `: ${got.message}` : ''}`);
     await wq.dispose(); await wn.dispose();

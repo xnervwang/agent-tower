@@ -11,10 +11,10 @@
  * (a long prompt) goes into the transcript just after the program says it fired, under the command's id; the second's
  * (a short one, of a ScheduleWakeup) just before, under an id of its own; the third has none.
  *
- * Each answer of a fired prompt is printed under the uuid its transcript record then has, and the record is written
- * after what the turn printed, as the program writes its transcript in batches after its output. A record written
- * before the conversation has read that output, under a uuid it never heard, would be one another process added
- * (conversation.js catchUp()): the conversation would stop the program before the next prompt fires.
+ * Each fired prompt's answer is printed with the uuid that its transcript record will have, and the record is written
+ * only after the turn's output, since the program writes its transcript in batches after printing. A record written
+ * before the conversation has read that output, with a uuid it has never seen, would look like one added by another
+ * process (conversation.js catchUp()), and the conversation would stop the program before the next prompt fires.
  */
 const LINES = Object.freeze({
   done: 'Noted.',

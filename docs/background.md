@@ -20,11 +20,15 @@ A Claude Code conversation's session-only scheduled prompts stay on its [Agent m
 
 ## After you update Agent Tower
 
-Reload the window to let the background process hand its conversations over to the new version of Agent Tower. The status bar tells you whether the conversations now run on this version or will move to it once none of them is busy. Until they move, your chat tabs work as usual through the earlier background process.
+After you update Agent Tower, reload the window. The new version's background process starts, your windows connect to it, and new conversations start there. The earlier background process runs until its conversations have moved, then exits. The status bar says "Agent Tower: background conversations move to this version one by one, each once its turn is over." If the earlier version cannot move conversations one by one, it moves them together once none is busy. The status bar tells you when this applies.
+
+A conversation with no turn in progress moves at once. If a turn is in progress, even if it's waiting for your approval or your answer to a question, it finishes in the earlier background process. Messages queued behind that turn are answered there too. You can keep using your chat tabs. A message you send while a conversation moves reaches it once. When the conversation moves, its open tab redraws it.
+
+If a turn ends with a command, subagent or scheduled prompt still running in the background, the conversation stays in the earlier background process. Once all the conversations left there are in that state, the earlier background process moves them together with their background work still running, then exits.
+
+Codex keeps a conversation locked for about a minute after it closes. If a Codex conversation moves while the earlier background process still runs other Codex conversations, it can take up to about a minute to open. While both background processes run, each runs its own OpenCode program for its OpenCode conversations. An OpenCode conversation with a command running in the background stays in the earlier background process until the command ends.
 
 If a conversation takes more than 3 seconds to open, you can see what the tab is waiting for below **Opening…**. The **Agent Tower Chat** log gives the same reason and names the conversation. See [While a conversation opens](chat.md#while-a-conversation-opens).
-
-Agent Tower postpones the move while an OpenCode conversation has a message queued behind its turn and OpenCode hasn't started on that message yet.
 
 To restart the background process at once, run **Agent Tower: Restart Background Host**. The command asks you to confirm only if the restart would stop work in progress, such as a queued OpenCode message. Open chat tabs reconnect within seconds, and Claude Code, Codex and OpenCode turns keep running.
 

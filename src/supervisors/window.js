@@ -219,26 +219,19 @@ function create(deps) {
   };
   const no = (reason) => ({ outcome: 'notReceived', reason });
 
-  /* A supervisor's message to a conversation whose agent goes on in the conversation host with no window showing it
-     opens its tab here first, so that the user sees the message and its answer, as the host has a window show it
-     (src/agent-host/host-supervisors.js). The other windows' entries are read afresh and this window's own is left
-     out, as for a link (src/views.js aliveUnshown): a tab this window closed a moment ago is no other window showing it. */
-  const showFirst = async (k) => {
-    const p = parse(k);
-    if (!p || deps.showsHere(p.sourceId, p.sessionId) === true) return;
-    let alone = false;
-    try {
-      const elsewhere = typeof host.shownElsewhereNow === 'function' ? host.shownElsewhereNow(p.sourceId, p.sessionId)
-        : typeof host.shownAnywhere === 'function' && host.shownAnywhere(p.sourceId, p.sessionId);
-      alone = typeof host.hostAlive === 'function' && host.hostAlive(p.sourceId, p.sessionId) === true && !elsewhere;
-    } catch (_) { alone = false; }
-    const source = alone ? host.registry.get(p.sourceId) : null;
-    if (!source || !sources.supports(source, 'openHere')) return;
-    const c = svc ? svc.sessions().find((x) => x.key === k) || {} : {};
-    await Promise.race([Promise.resolve(sources.call(source, 'openHere', [p.sessionId, { title: c.title || '', cwd: c.cwd || '' }], false)).catch(() => false), sleep(ACTION_MS)]);
+  /* What the window that opened a conversation's tab for a supervisor does next (deps.opened, src/views.js afterOpen):
+     with `open` 'tab' tells the user where its tab opened behind, with 'show' comes to the front; 'none' opened no tab. */
+  const opened = (sourceId, sessionId, o = {}) => {
+    if (o.open !== 'tab' && o.open !== 'show') return;
+    try { if (typeof deps.opened === 'function') deps.opened({ sourceId, sessionId, title: String(o.title || ''), by: String(o.by || ''), show: o.open === 'show' }); }
+    catch (e) { say(`supervisors: after opening ${sessionId}: ${(e && e.message) || e}`); }
   };
-  /* A new conversation of supervisor `asker`'s own agent, in this window, when its first folder is `folder`. */
-  const open = async (asker, folder, text, { temp = false } = {}) => {
+  /* The session action's arguments for `open` (src/supervisors/relay.js openOf): 'none' opens the conversation with no
+     page, 'tab' behind the tab in front, 'show' in front. */
+  const placeArgs = (open) => (open === 'show' ? { where: 'tab' } : open === 'tab' ? { where: 'tab', background: true } : { where: 'tab', unshown: true });
+  /* A new conversation of supervisor `asker`'s own agent, in this window, when its first folder is `folder`: with no tab
+     unless `open` asks for one. */
+  const open = async (asker, folder, text, { temp = false, open: place = 'none', by = '' } = {}) => {
     const p = parse(asker);
     const first = folders()[0];
     if (!first || foldCase(realPath(first)) !== foldCase(realPath(folder))) {
@@ -248,7 +241,7 @@ function create(deps) {
     if (!source || !sources.supports(source, 'sessions')) return no(`${keys.labelOf(asker) || 'its agent'} cannot start a conversation in this window`);
     let r = null;
     try {
-      r = await Promise.race([Promise.resolve(sources.call(source, 'runSessionAction', ['create', [], { where: 'tab' }], null)), sleep(ACTION_MS).then(() => null)]);
+      r = await Promise.race([Promise.resolve(sources.call(source, 'runSessionAction', ['create', [], placeArgs(place)], null)), sleep(ACTION_MS).then(() => null)]);
     } catch (_) { r = null; }
     const made = r && Array.isArray(r.results) ? r.results[0] : null;
     const sid = made && typeof made.sessionId === 'string' ? made.sessionId : '';
@@ -257,6 +250,7 @@ function create(deps) {
     const until = now() + READY_MS;
     while (now() < until && sources.call(source, 'canDeliver', [sid], false) !== true) await sleep(250);
     const d = await call('deliver', { sourceId: p.sourceId, sessionId: sid, text }, no('nothing in this window delivers it'));
+    opened(p.sourceId, sid, { by, open: place });
     const out = { outcome: d.outcome, reason: d.reason || '', sessionId: sid, sessionKey: keys.keyOf(p.sourceId, sid) };
     if (temp) {
       let t = null;
@@ -289,15 +283,15 @@ function create(deps) {
       lastTyped: (k) => typedLast.of(k), latestOf: (k, before) => typedLast.latest(k, before), typedAt: (k, at) => typedLast.typedAt(k, at), knows: (k, at) => typedLast.knows(k, at),
       arrivedAt: (k) => typedLast.arrivedAt(k), arrivedFrom: (k) => typedLast.arrivedFrom(k),
       limits: () => require('../messages').limitNotices(shared),
-      deliver: async (k, text, o) => {
-        if (o && o.show === true) await showFirst(k);
-        return call('deliver', Object.assign({}, target(k), { text }), no('nothing in this window delivers it'));
-      },
+      deliver: (k, text) => call('deliver', Object.assign({}, target(k), { text }), no('nothing in this window delivers it')),
       rename: (k, title, by) => call('rename', Object.assign({}, target(k), { title, by: by.by, steward: by.steward }), { outcome: 'refused', reason: 'this window cannot rename it' }),
       close: (k, confirmed) => call('closeConversation', Object.assign({}, target(k), { confirmed }), { outcome: 'refused', reason: 'this window cannot close it' }),
-      resume: (k, text) => {
+      /* With no tab unless `open` asks for one; the window that opens a tab tells the user, or comes to the front
+         (src/views.js resumeConversation). */
+      resume: (k, text, o = {}) => {
         const c = svc.sessions().find((x) => x.key === k) || {};
-        return call('resumeConversation', Object.assign({}, target(k), { text, title: c.title || '', cwd: c.cwd || '' }), { outcome: 'refused', reason: 'this window cannot open it', opened: false });
+        const how = { open: ['tab', 'show'].includes(o.open) ? o.open : 'none', by: String(o.by || '') };
+        return call('resumeConversation', Object.assign({}, target(k), { text, title: c.title || '', cwd: c.cwd || '' }, how), { outcome: 'refused', reason: 'this window cannot open it', opened: false });
       },
       open, archive,
       setModel: (k, a) => call('setModel', Object.assign({}, target(k), a), { outcome: 'refused', reason: 'this window cannot change its model' }),
@@ -396,21 +390,25 @@ function create(deps) {
       const shown = source ? await Promise.resolve(sources.call(source, 'reveal', [sessionId], false)).catch(() => false) : false;
       return shown === true ? { outcome: 'shown', reason: '' } : notHere('it could not be brought to the front');
     },
-    openHere: async ({ sourceId, sessionId, folder }) => {
+    /* A tab the host asks for, behind the one in front unless `open` is 'show'; this window then tells the user, or comes
+       to the front (opened()). */
+    openHere: async ({ sourceId, sessionId, folder, open: place = 'tab', by = '', title = '' }) => {
       if (!firstIs(folder)) return notHere('another folder is this window\'s first');
       if (shownHere(sourceId, sessionId)) return { outcome: 'shown', reason: '' };
       const source = host.registry.get(sourceId);
       if (!source) return notHere('this window could not open it');
-      const openIt = () => Promise.resolve(sources.call(source, 'openHere', [sessionId], false)).catch(() => false);
+      const openIt = () => Promise.resolve(sources.call(source, 'openHere', place === 'show' ? [sessionId] : [sessionId, { title: '', cwd: '' }, { background: true }], false)).catch(() => false);
       /* A source takes only a conversation it has listed, and one the host has just started is not in its list yet: the
          list is read again before each further try. */
-      let opened = await openIt();
-      for (let i = 0; opened !== true && i < OPEN_TRIES; i++) {
+      let ok = await openIt();
+      for (let i = 0; ok !== true && i < OPEN_TRIES; i++) {
         if (i) await sleep(OPEN_RETRY_MS);
         await Promise.resolve(sources.call(source, 'listSessions', [{ folders: folders(), cursor: null, limit: 200 }], null)).catch(() => null);
-        opened = await openIt();
+        ok = await openIt();
       }
-      return opened === true ? { outcome: 'opened', reason: '' } : notHere('this window could not open it');
+      if (ok !== true) return notHere('this window could not open it');
+      opened(sourceId, sessionId, { by, open: place === 'show' ? 'show' : 'tab', title });
+      return { outcome: 'opened', reason: '' };
     },
     draft: ({ sourceId, sessionId, row, text, from }) => call('answerDraft', { sourceId, sessionId, row, text, from }, no('this window has no Answer view')),
     deliver: ({ sourceId, sessionId, text }) => (shownHere(sourceId, sessionId) ? call('deliver', { sourceId, sessionId, text }, no('nothing in this window delivers it')) : notHere('this window does not show it')),

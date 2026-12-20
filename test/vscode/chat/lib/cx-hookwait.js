@@ -53,7 +53,7 @@ async function run(t) {
     return until(async () => { const r = await chat.evaluate(readPage, REPLY); return r.users.length > before.users.length && r.idle && r.replies > before.replies ? r : null; }, 30000);
   };
   const tabs = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).map((b) => b.label);').then((x) => x || [], () => []);
-  /* The window's chat tabs before the step; at its end only a tab not among them is closed. */
+  /* Chat tabs already open when the step starts; the step does not close these at the end. */
   const had = await chatTabs(call);
   /* A channel of its own: the engine goes on using an app-server an earlier step started under the same name. */
   await setting('agentTower.chat.codex.channels', [{ name: 'Hooks wait stand-in', program: process.execPath, args: [FAKE],
@@ -79,7 +79,7 @@ async function run(t) {
     check(await until(async () => !(await dialogOf(page)), 10000), 'that dialog closes unanswered');
     const early = await until(async () => { const r = await chat.evaluate(readPage, REPLY); return r.shield || null; }, 15000);
     const n = Number((/· (\d+) needs? approval$/.exec(early || '') || [])[1] || 0);
-    check(n > 0 && !(await chat.evaluate(readPage, REPLY)).card, 'before any message, the page already open shows Review hooks and no card', { shield: early });
+    check(n > 0 && !(await chat.evaluate(readPage, REPLY)).card, 'before any message, the open page shows Review hooks and no card', { shield: early });
 
     const declined = await sendFromBox(chat, SECOND);
     check(!!declined && declined.users[declined.users.length - 1].includes(SECOND), 'the page\'s second message and its answer show in the log',

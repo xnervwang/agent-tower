@@ -66,8 +66,8 @@ test('the page draws Codex\'s queue at the end of the log as your message\'s box
   assert.match(paint, /time\.textContent = it\.at \? stamp\(it\.at\) : '';/, 'with its time');
   assert.match(paint, /row\.append\(box, el\('span', 'queued-state', W\.label\), acts\);/, 'and Queued at its top right');
   assert.match(paint, /act\('edit', 'edit', W\.edit, \(\) => api\.postMessage\(\{ type: 'queueAction', action: 'edit', id: it\.id \}\)\)/,
-    'Edit message asks the host to move the message from the queue into the message box, as Codex\'s own page does');
-  assert.ok(!/chip-edit|queueEditing/.test(paint), 'no editing inside the queue, since a queued message goes out when the turn ends');
+    'Edit message asks the host to move the queued text into the message box, as Codex\'s own page does');
+  assert.ok(!/chip-edit|queueEditing/.test(paint), 'no editing in the queue itself: a queued message is sent when the turn ends');
   assert.match(PAGE, /agentQueueNow = caps\.queue && h\.agentQueue \? h\.agentQueue : null;/);
   assert.match(PAGE, /if \(caps\.queue && head && head\.status !== 'idle' && agentQueueNow && agentQueueNow\.items\.length && !agentQueueNow\.paused\) api\.postMessage\(\{ type: 'queueAction', action: 'steer' \}\);/);
   assert.match(CSS, /\.chip-act \{[^}]*border-radius: 6px;/);

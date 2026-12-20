@@ -235,6 +235,50 @@ async function toEnd(t, f) {
   await f.evaluate(() => { const l = document.getElementById('log'); if (l) l.scrollTop = l.scrollHeight; });
   await t.sleep(700);
 }
+/* How far t.unpin may move the log: a reply's line of times and model under it makes the end of the log that much
+   taller than the demo's own. */
+const LOOSE = { past: 40, into: 30 };
+/* The log moved down until no line of its text shows half over the top edge of `sel` (a menu over the page): the line
+   that would goes under it whole. */
+async function underTop(t, f, sel) {
+  const moved = await f.evaluate((s) => {
+    const m = document.querySelector(s);
+    const log = document.getElementById('log');
+    if (!m || !log) return 0;
+    const top = m.getBoundingClientRect().top;
+    let need = 0;
+    const walk = document.createTreeWalker(log, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      if (!n.textContent.trim()) continue;
+      const r = document.createRange();
+      r.selectNodeContents(n);
+      for (const b of r.getClientRects()) if (b.height && b.top < top && b.bottom > top) need = Math.max(need, top - b.top + 2);
+    }
+    if (need) log.scrollTop = Math.max(0, log.scrollTop - Math.ceil(need));
+    return Math.ceil(need);
+  }, sel);
+  if (moved) { t.log(`underTop: moved the log ${moved} px down under ${sel}`); await t.sleep(500); }
+}
+/* Box `box` with its top edge moved down under a picture of the log that it would cut, while that leaves the edge above
+   the top of `sel`. */
+async function offPicture(t, f, box, sel) {
+  const o = await t.box(f, 'body');
+  if (!o) return box;
+  const to = await f.evaluate(([y, s]) => {
+    const m = document.querySelector(s);
+    const top = m ? m.getBoundingClientRect().top : Infinity;
+    let at = null;
+    for (const i of document.querySelectorAll('#log img')) {
+      const b = i.getBoundingClientRect();
+      if (b.top < y && b.bottom > y && b.bottom + 6 < top) at = Math.max(at || 0, b.bottom + 6);
+    }
+    return at;
+  }, [box.y - o.y, sel]);
+  if (to === null) return box;
+  const y = o.y + to;
+  t.log(`offPicture: moved the top edge ${Math.round(y - box.y)} px down off a picture`);
+  return { ...box, y, height: box.y + box.height - y };
+}
 const post = (f, m) => f.evaluate((x) => window.postMessage({ ...x, now: Date.now() }, '*'), m);
 const closeTabs = (t) => t.call('const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom || x.input instanceof vscode.TabInputWebview); if (tabs.length) await vscode.window.tabGroups.close(tabs); return tabs.length;').catch(() => 0);
 const setting = (t, key, value) => t.call('await vscode.workspace.getConfiguration().update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key, value });
@@ -397,9 +441,10 @@ const shots = [
       makeRepo(t.demo.folder, t.demo.home);
       await closeTabs(t);
       const f = await page(t);
-      await toEnd(t, f);
+      await t.unpin(f, true, LOOSE);
     },
     area: (t) => pageBox(t),
+    restore: async (t) => { await t.unpin(await t.chat(t.demo.codex[0]), false); },
   },
   {
     /* The card of the last turn that changed files: Undo and View changes, which a project in git has. */
@@ -430,7 +475,7 @@ const shots = [
     name: 'codex-header-menus',
     async arrange(t) {
       const f = await page(t);
-      await toEnd(t, f);
+      await t.unpin(f, true, LOOSE);
       await sayTwice(t, { answers: chatgpt(), notes: [SIGNED_IN] });
       /* The menu's first row is the email once Codex has said who is signed in. */
       const told = await t.until(async () => {
@@ -444,7 +489,7 @@ const shots = [
       if (!told) t.log('codex-header-menus: the Settings menu does not name the account');
     },
     area: async (t) => { const f = await t.chat(t.demo.codex[0]); return upTo(t, f, ['.cx-pop'], 40); },
-    restore: async (t) => { unsay(t, [BACK_TO_KEY]); await t.sleep(1500); },
+    restore: async (t) => { unsay(t, [BACK_TO_KEY]); await t.unpin(await t.chat(t.demo.codex[0]), false); await t.sleep(1500); },
   },
   {
     /* A reply's More actions, its turn's auto-review having let its commands run. */
@@ -496,12 +541,14 @@ const shots = [
     name: 'codex-context-ring',
     async arrange(t) {
       const f = await page(t);
-      await toEnd(t, f);
+      await t.unpin(f, true, LOOSE);
       await t.page.mouse.move(2, 2);
       await f.hover('#ring', { timeout: 8000 });
       await t.sleep(1200);
     },
-    area: async (t) => { const f = await t.chat(t.demo.codex[0]); return from(t, f, ['#ctxBox'], 40); },
+    /* 24 px over the box: the edge falls between two rows of the chart behind it. */
+    area: async (t) => { const f = await t.chat(t.demo.codex[0]); return from(t, f, ['#ctxBox'], 24); },
+    restore: async (t) => { await t.unpin(await t.chat(t.demo.codex[0]), false); },
   },
   {
     name: 'codex-model-list',
@@ -571,6 +618,10 @@ const shots = [
       ];
       await addTurn(t, f, working, 'shot-plan');
       await t.sleep(2500);
+      await t.unpin(f, true, LOOSE);
+      /* The pointer off Work locally, whose hover would cover the plan bar. */
+      await t.away();
+      await t.sleep(1200);
     },
     area: (t) => pageBox(t),
     async restore(t) {
@@ -627,6 +678,8 @@ const shots = [
       const f = await page(t);
       await toEnd(t, f);
       await t.until(() => f.evaluate(() => { const g = document.querySelector('.goal-bar'); return g && !g.hidden ? true : null; }), 15000);
+      await t.sleep(600);
+      await t.unpin(f, true, LOOSE);
       await f.evaluate(() => { const b = [...document.querySelectorAll('.goal-bar button')].find((x) => (x.title || x.getAttribute('aria-label')) === 'Edit goal'); if (b) b.click(); });
       await t.sleep(900);
     },
@@ -651,7 +704,8 @@ const shots = [
       ], 'shot-wake');
       await t.sleep(2500);
     },
-    area: async (t) => { const f = await t.chat(t.demo.codex[0]); await mark(f, '#log .msg.user', 'user'); return from(t, f, ['[data-shot="user"]'], 40); },
+    /* From just above the wake-up's one-line row, which leaves the reply before it out. */
+    area: async (t) => { const f = await t.chat(t.demo.codex[0]); await mark(f, '#log .msg.user', 'user'); return from(t, f, ['[data-shot="user"]'], 16); },
     async restore(t) {
       fs.rmSync(wakeupFile(t), { force: true });
       await closeTabs(t);
@@ -704,13 +758,15 @@ const shots = [
     name: 'codex-skills',
     async arrange(t) {
       const f = await page(t);
+      await toEnd(t, f);
       await f.fill('#input', '');
       await f.click('#input');
       await f.type('#input', '$');
       await t.sleep(1500);
+      await underTop(t, f, '#menu');
     },
-    area: async (t) => { const f = await t.chat(t.demo.codex[0]); return from(t, f, ['#menu'], 40); },
-    restore: async (t) => emptyBox(t, await t.chat(t.demo.codex[0]), 'codex-skills'),
+    area: async (t) => { const f = await t.chat(t.demo.codex[0]); return offPicture(t, f, await from(t, f, ['#menu'], 40), '#menu'); },
+    restore: async (t) => { const f = await t.chat(t.demo.codex[0]); await emptyBox(t, f, 'codex-skills'); if (f) await toEnd(t, f); },
   },
   {
     /* Two channels: the conversation's under its message box. */
@@ -742,12 +798,24 @@ const shots = [
     async arrange(t) {
       await t.exec('agentTower.chat.closeSidebarConversation').catch(() => {});
       t.engineWas = await settingNow(t, 'agentTower.chat.engine');
-      await setting(t, 'agentTower.chat.engine', 'codex');
+      /* Codex signed out first: once New Conversation starts Codex, the empty view makes a Codex conversation for its
+         page unless Codex wants a sign-in as it makes it, and that page stays after a later sign-out. */
       await sayTwice(t, { answers: { 'account/read': { account: null, requiresOpenaiAuth: true } }, notes: [{ method: 'account/updated', params: { authMode: null, planType: null } }] });
+      await setting(t, 'agentTower.chat.engine', 'codex');
       await t.sleep(1500);
       await t.exec('agentTower.chat.sidebarSecondary.focus').catch(() => t.exec('agentTower.chat.sidebar.focus')).catch((e) => t.log(`codex-signin: ${e.message}`));
       await t.sleep(4000);
-      const f = await t.frame(() => !!document.querySelector('#cxSignIn:not([hidden])'), 20000);
+      const shown = () => !!document.querySelector('#cxSignIn:not([hidden])');
+      let f = await t.frame(shown, 20000);
+      if (!f) {
+        /* Away from Codex and back, which draws the empty view again. */
+        t.log('codex-signin: no sign-in page yet; New Conversation set to OpenCode and back to Codex');
+        await setting(t, 'agentTower.chat.engine', 'opencode');
+        await t.sleep(2500);
+        await setting(t, 'agentTower.chat.engine', 'codex');
+        await t.sleep(4000);
+        f = await t.frame(shown, 20000);
+      }
       if (!f) t.log('codex-signin: the chat sidebar shows no sign-in page');
     },
     async area(t) {

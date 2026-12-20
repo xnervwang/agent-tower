@@ -79,7 +79,7 @@ async function run(t) {
   // (claude-side-head.js): its Bookmarks opens the Bookmarks panel, which lists a reply bookmarked there.
   const headed = await until(() => f.evaluate(() => {
     const h = document.getElementById('pageHead');
-    return !!h && h.hasAttribute('data-side-bar') && getComputedStyle(h).display !== 'none' && !!document.getElementById('headMarks') ? h.textContent : null;
+    return !!h && h.hasAttribute('data-side-bar') && getComputedStyle(h).display !== 'none' && getComputedStyle(h).visibility === 'visible' && !!document.getElementById('headMarks') ? h.textContent : null;
   }), 20000);
   check(!!headed, "once the conversation has a title the sidebar's page draws its header, with Bookmarks", headed);
   const mark = () => f.evaluate(() => {

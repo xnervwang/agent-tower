@@ -169,7 +169,7 @@ async function run(t) {
   fs.writeFileSync(path.join(dir, 'hold-read.js'), HOLD_MODULE);
   const hold = (on) => fs.writeFileSync(path.join(dir, 'hold'), on ? '1' : '0');
   hold(false);
-  /* The window's chat tabs before the step; at its end only a tab not among them is closed. */
+  /* The window's chat tabs before the step; at its end only tabs opened since then are closed. */
   const had = await chatTabs(call);
   await setting('agentTower.chat.codex.channels', [{ name: 'Stand-in', program: process.execPath, args: [FAKE_SERVER],
     env: { FAKE_CODEX_EXTRA: [path.join(dir, 'hold-read.js'), FAKE_ACCOUNT].join(path.delimiter) } }]);

@@ -407,7 +407,10 @@ function createModuleApi(inner) {
       if (!found) return out('refused', require('../../chat/src/host/set-model').notOffered(rec.engine, want, mine), { from });
       label = String(found.name || found.id);
       if (found.id === from.model && (!level || level === from.effort)) return out('unchanged', '', { model: from.model, effort: from.effort, label, from });
-      if (found.id !== from.model) { try { await conv.setModel(found); } catch (e) { return out('failed', String((e && e.message) || e).slice(0, 200), { from }); } }
+      /* A Claude Code conversation's change is for it alone: the user settings, which a model picked in its page goes
+         to (src/engines/claude/index.js setModel), are left as they are. */
+      const how = rec.engine === 'claude' ? { forNew: false } : undefined;
+      if (found.id !== from.model) { try { await (how ? conv.setModel(found, how) : conv.setModel(found)); } catch (e) { return out('failed', String((e && e.message) || e).slice(0, 200), { from }); } }
     } else if (level === from.effort) {
       return out('unchanged', '', { model: from.model, effort: from.effort, from });
     }

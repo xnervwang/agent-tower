@@ -954,11 +954,6 @@ button.cl-skill-state:hover:not(:disabled) {
 .cl-plugin-name.off {
   color: var(--muted);
 }
-.cl-plugin-busy {
-  margin-left: 8px;
-  font-size: var(--small);
-  color: var(--muted);
-}
 .cl-scope-step {
   display: flex;
   flex-direction: column;

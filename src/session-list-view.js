@@ -78,9 +78,10 @@ class SessionListView {
     view.webview.options = { enableScripts: true, localResourceRoots: [dir] };
     const subs = [
       view.webview.onDidReceiveMessage((msg) => { this.receive(msg || {}).catch((e) => this.say(`session list: ${(e && e.message) || e}`)); }),
-      view.onDidChangeVisibility(() => { if (view.visible) { this.posted = ''; this.post(); this.list.schedule(); } }),
+      /* Hidden, the page shows no rows: the page says again which it shows once it is back. */
+      view.onDidChangeVisibility(() => { if (view.visible) { this.posted = ''; this.post(); this.list.schedule(); } else this.inView([]); }),
     ];
-    view.onDidDispose(() => { for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } } if (this.view === view) { this.view = null; this.ready = false; } });
+    view.onDidDispose(() => { for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } } if (this.view === view) { this.view = null; this.ready = false; this.inView([]); } });
     this.list.schedule();
   }
 
@@ -104,6 +105,12 @@ class SessionListView {
     this.posted = json;
     Promise.resolve(this.view.webview.postMessage({ type: 'model', model })).catch(() => { this.posted = ''; });
     return true;
+  }
+
+  /* The rows the page has inside its scrolled view, for the sources (src/session-list.js inView). */
+  inView(keys) {
+    if (typeof this.list.inView !== 'function') return undefined;
+    try { return this.list.inView(keys); } catch (e) { this.say(`session list: ${(e && e.message) || e}`); return undefined; }
   }
 
   /* Messages other than the model, such as { type: 'search' } and { type: 'startRenameGroup', groupId }. */
@@ -151,6 +158,7 @@ class SessionListView {
       /* The hourglass beside the New bar, turned on or off on the page; `seq` numbers the page's clicks. */
       case 'tempNext': return list.armTemp(msg.on === true, Number.isInteger(msg.seq) ? msg.seq : 0);
       case 'wantDetail': return list.wantDetail(keys);
+      case 'inView': return this.inView(keys.slice(0, 200));
       case 'noDelete': return list.noteNoDelete(Array.isArray(msg.rows) ? msg.rows.slice(0, 50) : []);
       case 'accountLink': {
         /* A dialog the list draws in place (Account and usage of a Claude Code conversation): opened at once with what

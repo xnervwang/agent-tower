@@ -400,7 +400,8 @@ const shots = [
       await t.sleep(800);
       await t.page.keyboard.type('refund', { delay: 60 });
       await t.sleep(1200);
-      await t.unpin(f, true, LOOSE);
+      /* The find bar over the page leaves the log less room: it may end a little further past its end. */
+      await t.unpin(f, true, { ...LOOSE, past: 50 });
     },
     area: (t) => t.editor(),
     async restore(t) { await t.page.keyboard.press('Escape'); await t.unpin(await t.chat(t.demo.opencode[0]), false); },

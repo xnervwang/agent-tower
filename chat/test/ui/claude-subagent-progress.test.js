@@ -7,13 +7,13 @@
  * On a Claude Code page, a running subagent's words come from the program's progress messages, as Claude Code's panel
  * takes them (media/claude-subagent-progress.js, the agent map's `progress` of the subagent):
  *
- *   - the subagent's row in the agent map's list shows its summary, or else its latest step in the panel's words
+ *   - in the agent map's list, the subagent's row shows its summary, or else its latest step as the panel words it
  *     ("Bash · …" for a command), never a listed subagent's description, with a path after a verb in a bdi (chat.js
  *     subStep, subStepNode);
- *   - the right of its Agent call's row says that step, a verb then a file's name alone, or nothing before any step
- *     came; and it says nothing for a subagent in the foreground, running or ended (claude-running-rows.js agentEnd
+ *   - its Agent call's row shows that step at its right, a verb and then just the file's name, or nothing before the
+ *     first step; a subagent in the foreground shows nothing there, running or ended (claude-running-rows.js agentEnd
  *     with `step` and `fore`);
- *   - its details say Last only once every call the progress has counted has come, and with no call to name
+ *   - its details say Last only after every call the progress counted has arrived, and with no call to name
  *     they say its latest step (chat.js subActivity);
  *   - the agent map lists the subagent's calls, each headed without its folder (chat.js subDetail).
  *
@@ -60,7 +60,7 @@ test('a step is worded as the panel keeps it among a subagent\'s recent tools', 
   assert.equal(SP.recent(null, TN), '');
 });
 
-test('the agent map\'s list row says the summary or the latest step, its first line only, with a path after a verb set apart', () => {
+test('the agent map\'s list row shows the first line of the summary or of the latest step, with a path after a verb set apart', () => {
   assert.deepEqual(SP.listStep(p('Reading src/a.js', 'Read'), ['Survey the sources'], TN), { text: 'Reading src/a.js', verb: 'Reading ', path: 'src/a.js' });
   assert.deepEqual(SP.listStep(p('Running Run the tests', 'Bash'), [], TN), { text: 'Bash \u00b7 Run the tests', verb: 'Bash \u00b7 Run the tests', path: '' });
   assert.deepEqual(SP.listStep(p('Reading src/a.js', 'Read', { summary: 'Listing the files' }), [], TN).text, 'Listing the files', 'its summary first');
@@ -94,8 +94,8 @@ test('the right of the Agent call\'s row says the step, a verb then a file\'s na
   const step = { verb: 'Reading ', words: 'a.js', tip: 'Reading src/a.js' };
   assert.equal(CLR.agentEnd(running, false, false, '', step, true), null, 'nothing for a subagent in the foreground while it runs');
   assert.equal(CLR.agentEnd(running, true, false, '', step, true), null, 'not even Needs input, as the panel\'s row says nothing at its right then');
-  assert.equal(CLR.agentEnd({ status: 'done', since: 1000, ended: 6000 }, false, false, '', step, true), null, 'nor once it ended: the panel words only a background subagent');
-  assert.equal(CLR.agentEnd({ status: 'done', since: 1000, ended: 6000 }, false, false, '', step).words, '5s', 'one in the background, once it ended, how long it took');
+  assert.equal(CLR.agentEnd({ status: 'done', since: 1000, ended: 6000 }, false, false, '', step, true), null, 'nor once it ended: the panel shows a step there only for a background subagent');
+  assert.equal(CLR.agentEnd({ status: 'done', since: 1000, ended: 6000 }, false, false, '', step).words, '5s', 'a background subagent that ended shows how long it took');
 });
 
 /* chat.js callHeadInto and subActivity on a Claude Code page. */
@@ -121,7 +121,7 @@ function activityOf() {
   return (e, child) => { const line = ctx.subActivity(e, child); return line ? line.textContent : null; };
 }
 
-test('the details say Last only once every call the progress counted has come, and otherwise the progress\'s latest step', () => {
+test('the details show Last and a call only after all the calls the progress counted have arrived, and before that the latest step', () => {
   const at = activityOf();
   const read = { kind: 'tool', id: 'r', name: 'Read', state: 'done', result: '', head: { file_path: '/w/proj/src/a.js' } };
   const plain = { kind: 'tool', id: 'b', name: 'Bash', state: 'done', result: '', head: { command: 'git status' } };

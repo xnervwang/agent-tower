@@ -6,8 +6,8 @@
 /*
  * Stand-ins for the Codex engine's work plan methods (src/engines/codex/plugin.js create), for the checks of
  * src/host/codex-work-plan.js: `st` is what Codex holds, `others` the copies of the plugin from other marketplaces it
- * loads beside Agent Tower's copy (none of them keeps Agent Tower's copy from being installed or loaded), and every
- * call is recorded with its argument. `open` counts its calls in `opens`, as each would start an app-server.
+ * loads beside Agent Tower's copy (none of them keeps Agent Tower's copy from being installed or loaded), `stagedBy` the
+ * build the last install was given (plugin.js STAGED_BY), and every call is recorded with its argument. `open` counts its calls in `opens`, as each would start an app-server.
  * Nothing is written to disk.
  */
 const PY = { launcher: ['python3'], executable: '/usr/bin/python3', version: '3.7' };
@@ -29,12 +29,12 @@ function fakeEngine(codexHome) {
       if (st.statusFails) throw st.statusFails;
       return { home: st.home || codexHome, installed: { current: st.current && (o.python === undefined || o.python === st.python), why: st.current ? 'python differs' : 'not installed',
         versions: st.current ? ['1.0.0'] : [] },
-        load: st.current ? (st.loaded ? 'loaded' : 'not loaded') : 'no entry', unloadedByTokenMode: false, others: st.others.slice() };
+        load: st.current ? (st.loaded ? 'loaded' : 'not loaded') : 'no entry', unloadedByTokenMode: false, others: st.others.slice(), stagedBy: st.stagedBy || null };
     },
     installPlugin: async (o) => {
       rec('installPlugin', o);
       if (st.installFails) throw (st.installFails instanceof Error ? st.installFails : new Error(st.installFails));
-      st.current = true; st.python = o.python; st.loaded = o.load !== false;
+      st.current = true; st.python = o.python; st.loaded = o.load !== false; st.stagedBy = o.build || null;
       return { version: '1.0.0', stage: '/stage', python: o.python ? 'python3' : 'no python', loaded: st.loaded, home: codexHome };
     },
     pluginHooks: async (o) => { rec('pluginHooks', o); return { total: 3, review: st.loaded ? st.review.slice() : [] }; },

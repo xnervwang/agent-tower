@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * On a Claude Code page a scheduled prompt that fired looks as it does in Claude Code's panel: a box headed by a
+ * On a Claude Code page a scheduled prompt that fired gets the box Claude Code's panel draws for it, headed by a
  * clock and what fired it ("Scheduled task started", "Loop woke up"), the prompt's words under the head, folded
  * under Show more when long, and no badge. Its words, read back from the transcript once the prompt has fired, take
  * the place of the prompt's empty message.
@@ -25,7 +25,7 @@ const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 
 const WOKE = { kind: 'user', wakeup: true, fired: 'Scheduled task started', text: 'Post the count of passing tests.' };
 
-test('on a Claude Code page a scheduled prompt with words keeps its box; the other pages fold it to a line', () => {
+test('a scheduled prompt that has text keeps its box on a Claude Code page and is folded to a line on the other pages', () => {
   assert.equal(LM.lineOf(WOKE, false, true), null, 'a Claude Code page (`mark`) draws its box');
   assert.equal(LM.lineOf(WOKE, true, true), null, 'in Chinese badges too');
   assert.equal(LM.lineOf({ ...WOKE, fired: 'Loop woke up' }, false, true), null, 'a wake-up set by ScheduleWakeup too');
@@ -62,7 +62,7 @@ test('its box is the panel\'s box for a scheduled prompt: the page\'s colour ins
   assert.match(rule('body.vscode-high-contrast[data-agent="Claude Code"] #log .msg.user.fired .user-box'), /border-width: 1px;/);
 });
 
-test('its words fold 60px below its head, as the panel folds a scheduled prompt, not after the number of lines a sent message folds at', () => {
+test('its text folds 60px below the head, as in the panel, and not at the line count of a sent message', () => {
   assert.match(PAGE, /const FIRED_WORDS = 60;\n\s*function firedRoom\(entry\) \{\n\s*if \(AGENT !== 'Claude Code' \|\| !entry\.el\.classList\.contains\('fired'\)\) return 0;/,
     'only a Claude Code page\'s scheduled prompt');
   assert.match(PAGE, /return entry\.meta\.getBoundingClientRect\(\)\.height \+ \(parseFloat\(cs\.marginTop\) \|\| 0\) \+ \(parseFloat\(cs\.marginBottom\) \|\| 0\);/, 'its head, with its margins');
@@ -72,7 +72,7 @@ test('its words fold 60px below its head, as the panel folds a scheduled prompt,
 const claude = (engine, events) => VM.reduceAll([{ type: 'ui.agent', engine }, ...events], null, 1000);
 const fire = (text, more = {}) => ({ type: 'userMessage', text, at: 2000, synthetic: true, origin: 'scheduled', wakeup: 'schedule_wakeup', messageId: 'fire-1', ...more });
 
-test('the text a Claude Code prompt\'s record gives later fills its empty message, which keeps its turn and time', () => {
+test('the text a Claude Code prompt\'s record gives later fills its empty message, in the same turn and at the same time', () => {
   const s = claude('claude', [
     { type: 'userMessage', text: 'Fix the loader.', at: 1000, messageId: 'u1' },
     { type: 'turnStart', turnId: 't2', at: 2000, unsolicited: true, origin: 'scheduled' },
@@ -87,7 +87,7 @@ test('the text a Claude Code prompt\'s record gives later fills its empty messag
   assert.equal(again.items.filter((it) => it.kind === 'user' && it.wakeup).length, 2, 'a prompt under another id is a row of its own');
 });
 
-test('/rewind lists the typed messages that have words, and Edit prompt and retry takes the last of them, as in the panel\'s list', () => {
+test('/rewind lists the typed messages that have text, and Edit prompt and retry takes the last of them, as in the panel\'s list', () => {
   const list = [
     { id: 'a', text: 'Fix the loader.', at: 1 },
     { id: 'b', text: 'Run the tests.', at: 2 },

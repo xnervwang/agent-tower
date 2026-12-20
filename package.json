@@ -253,7 +253,7 @@
       },
       {
         "command": "agentTower.chat.implementTodo",
-        "title": "Implement with Codex",
+        "title": "Implement TODO Comment",
         "category": "Agent Tower"
       },
       {
@@ -494,6 +494,11 @@
         "category": "Agent Tower"
       },
       {
+        "command": "agentTower.chat.showTypingDelay",
+        "title": "Show Typing Delay",
+        "category": "Agent Tower"
+      },
+      {
         "command": "agentTower.chat.stopBackgroundConversations",
         "title": "Stop Background Conversations",
         "category": "Agent Tower"
@@ -551,6 +556,16 @@
       {
         "command": "agentTower.chat.openClaudeInTerminal",
         "title": "Open Claude Code in Terminal",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.openOpenCodeInTerminal",
+        "title": "Open a New opencode Session in Terminal",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.openCodexInTerminal",
+        "title": "Open a New Codex Session in Terminal",
         "category": "Agent Tower"
       },
       {
@@ -1166,6 +1181,10 @@
           "when": "isWorkspaceTrusted"
         },
         {
+          "command": "agentTower.chat.showTypingDelay",
+          "when": "isWorkspaceTrusted"
+        },
+        {
           "command": "agentTower.chat.stopBackgroundConversations",
           "when": "isWorkspaceTrusted"
         },
@@ -1275,6 +1294,14 @@
         },
         {
           "command": "agentTower.chat.openClaudeInTerminal",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.openOpenCodeInTerminal",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "agentTower.chat.openCodexInTerminal",
           "when": "isWorkspaceTrusted"
         },
         {
@@ -1890,7 +1917,7 @@
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "When on (the default), a model you pick in a Claude Code conversation is kept for that conversation and used when it opens again. When off, the pick is saved as Claude Code's default model in its user settings instead, as Claude Code's own panel does. Set it in your user settings: one value applies to every VS Code window on this machine and to the conversations that run in the background."
+          "markdownDescription": "Whether this setting is on or off, picking a model in a Claude Code conversation saves it in Claude Code's user settings as the default for new conversations, as Claude Code's own panel does. With the setting on (the default), the conversation also keeps your choice and uses it when you reopen it. With the setting off, the conversation reopens with Claude Code's default model. Set it in your user settings: one value applies to every VS Code window on this machine and to the conversations that run in the background."
         },
         "agentTower.chat.rememberEffortPerConversation": {
           "type": "boolean",
@@ -2057,6 +2084,18 @@
           "scope": "application",
           "markdownDescription": "Tell a Claude Code conversation open in this window, in a turn of its own, when a command it left running detached (with `nohup` or `setsid`, or a `claude -p` worker) is no longer running, and when a `claude --bg` session it started ends or waits for an answer. Only what happens while the conversation is open is told, once: opening a conversation never starts a turn. Detached commands are found on Linux only. Used only while `#agentTower.tokenMode#` is Custom."
         },
+        "agentTower.chat.opencode.wakeUps": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "In an OpenCode conversation, the model can use the work plan's `set_wakeup` tool to set a prompt and a repeat interval of 1 to 1440 minutes. The default is 5 minutes. When this setting is on, Agent Tower sends the prompt each time it is due, once the conversation is idle and a VS Code window shows it in a chat tab or the chat sidebar. It waits 10 seconds after a turn ends before sending. If no window shows the conversation, wake-ups pause. When a window shows it again, Agent Tower sends one message for all missed intervals. If you stop a turn, the wake-up pauses until another turn starts in that conversation. Each wake-up expires seven days after the model sets it. The conversation's Agent map shows when the wake-up is next due. Click **Remove** to cancel it. Used only while `#agentTower.tokenMode#` is Custom."
+        },
+        "agentTower.chat.opencode.detachedEndNotices": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Linux only: when Agent Tower finds that a command an OpenCode conversation left running with `nohup` or `setsid` has ended, it notifies the conversation in a separate turn. One of the conversation's own shell commands must have named the program. A helper that a tool starts on its own gets no notice. Agent Tower reports a command's end once, and only if it ends while a VS Code window shows the conversation. Opening the conversation does not start a turn. Commands that end within 15 seconds of each other share one notice. Agent Tower waits up to a minute after the first command ends to group the notices and sends the notice once the conversation is idle. On macOS and Windows, Agent Tower cannot list detached commands, so this setting has no effect. Used only while `#agentTower.tokenMode#` is Custom."
+        },
         "agentTower.chat.workPlan": {
           "type": "boolean",
           "default": true,
@@ -2165,7 +2204,7 @@
         "agentTower.chat.infoButton": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "The information button in the message box's toolbar, which shows the conversation's session id, process id, the directory it started in, where its transcripts are kept, their size, and the token mode; in an OpenCode conversation, also the version of OpenCode running it. An OpenCode conversation's box also has Copy all, which copies every row at once. Turning this setting off hides the information button on chat pages and on Codex's home page. When new conversations start with Codex, the chat sidebar shows Codex's home page whenever no conversation is open in the sidebar. On that home page, the information button and the note button stay together inside the message box and move to their own line below the toolbar row if they do not fit. Changes take effect at once."
+          "markdownDescription": "The information button in the message box's toolbar, which shows the conversation's session id, process id, the directory it started in, where its transcripts are kept and their size; in an OpenCode conversation, also the version of OpenCode running it. An OpenCode conversation's box also has Copy all, which copies every row at once. Turning this setting off hides the information button on chat pages and on Codex's home page. When new conversations start with Codex, the chat sidebar shows Codex's home page whenever no conversation is open in the sidebar. On that home page, the information button and the note button stay together inside the message box and move to their own line below the toolbar row if they do not fit. Changes take effect at once."
         },
         "agentTower.chat.contextMeter": {
           "type": "boolean",
@@ -2238,6 +2277,20 @@
           "scope": "application",
           "markdownDescription": "Scroll the chat page to its end when you send a message. Off, the page stays where you are reading. Changes take effect at once."
         },
+        "agentTower.chat.typingDelay": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Time each key you type into a chat page's message box, from the key going down to the end of the frame that shows it. A key slower than `#agentTower.chat.typingDelayLogAbove#` goes into the Agent Tower Chat log with its conversation, how many rows the page's log has and the kind of key, never what you typed; **Show Typing Delay** shows the figures of the latest 300 keys. Off, no key is timed. Changes take effect at once."
+        },
+        "agentTower.chat.typingDelayLogAbove": {
+          "type": "number",
+          "default": 50,
+          "minimum": 1,
+          "maximum": 10000,
+          "scope": "application",
+          "markdownDescription": "How many milliseconds a key may take to show before it goes into the Agent Tower Chat log, while `#agentTower.chat.typingDelay#` is on. Changes take effect at once."
+        },
         "agentTower.chat.lowContextOutline": {
           "type": "boolean",
           "default": true,
@@ -2281,7 +2334,7 @@
         "agentTower.chat.reopenDroppedTabs": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Reopen the chat tabs that were open when the window closed but that VS Code did not restore, as can happen after the window lost its remote connection; the status bar says how many for ten seconds. Tabs you closed stay closed."
+          "markdownDescription": "Reopen the chat tabs that were open when the window closed but that VS Code did not restore, as can happen after the window lost its remote connection; the status bar says how many for ten seconds. Tabs you closed stay closed: one that VS Code brings back because it quit without saving its tabs is closed again."
         },
         "agentTower.chat.promptSuggestions": {
           "type": "boolean",
@@ -2298,10 +2351,22 @@
           "default": true,
           "markdownDescription": "Ctrl+Shift+T (Cmd+Shift+T on macOS) reopens the conversation closed last, of any agent, while the last thing closed in the window was a conversation. Off, the key is VS Code's Reopen Closed Editor everywhere."
         },
-        "agentTower.chat.codex.commentCodeLens": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "Show **Implement with Codex** above each TODO comment in a file, while Codex's program is found: it starts a Codex conversation in the chat sidebar that implements the comment and removes it."
+        "agentTower.chat.commentCodeLens": {
+          "type": "string",
+          "enum": [
+            "off",
+            "claude",
+            "codex",
+            "opencode"
+          ],
+          "enumDescriptions": [
+            "No link above TODO comments, and no file is read for them.",
+            "Implement with Claude Code, while Agent Tower finds Claude Code's program.",
+            "Implement with Codex, while Agent Tower finds Codex's program.",
+            "Implement with OpenCode, while Agent Tower finds OpenCode's program."
+          ],
+          "default": "codex",
+          "markdownDescription": "Choose which agent's **Implement with ...** link appears above each TODO comment; selecting the link starts a conversation with that agent in **Agent Tower Chat** in the sidebar. The default is `codex`; use `off` to hide the link and stop Agent Tower from reading files to look for TODO comments."
         },
         "agentTower.chat.pinPrompt": {
           "type": "boolean",
