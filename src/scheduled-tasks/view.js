@@ -14,6 +14,11 @@
  * skipped or whose end is not known, or a task the scheduler paused by itself, is drawn in the theme's warning or error
  * colour.
  *
+ * A task that starts a new conversation each time names the folder and the agent in place of a conversation, and each of
+ * its runs that started one has Open Conversation, which opens that one (its record's conversationKey). While the host
+ * says those tasks are off (schedules.list newConversations, agentTower.chat.scheduledNewConversations) such a task is
+ * shown only, and can be deleted.
+ *
  * Above the list, while agentTower.chat.runInBackground is off, the view says that no task runs. While no host answers
  * it says so, and why when it knows: the user stopped the background conversations, or the host runs a build with no
  * scheduler; the tasks it listed last stay on the page with their buttons greyed out. While a task is set to run with
@@ -74,7 +79,8 @@ function dueOf(item, now) {
  * `entry` the line about it ({ tone, text, act, label }) or null.
  * A row: { id, name, revision, target: { title, sourceId, sessionId }, next: { text, zone }, last: { text, tone, why, ago }
  * or null, status: { text, tone, auto }, unseen, attention, readOnly, can: { run, pause, resume, edit, remove, approve, reject }, open,
- * runs: [{ runId, when, text, tone, why, summary, catchUp, unseen }] }.
+ * runs: [{ runId, when, text, tone, why, summary, catchUp, unseen, conversation }] }, `conversation` { sourceId, sessionId } of
+ * the conversation a run of a task that starts new ones started, else null.
  */
 /* The line about the system's entry that starts the host while VS Code is closed, for a task that wants it. */
 /* When the system starts the background host, on each system (src/agent-host/autostart.js). */
@@ -113,6 +119,15 @@ function model(list, ctx = {}) {
   const open = ctx.open instanceof Set ? ctx.open : new Set(ctx.open || []);
   const titleOf = typeof ctx.titleOf === 'function' ? ctx.titleOf : () => ({ title: '', sourceId: '', sessionId: '' });
   const live = host.state === 'ok' && out.trusted;
+  /* Whether the tasks that start a new conversation run. */
+  const newOn = !!list && list.newConversations === true;
+  const registry = require('../engines/registry');
+  /* A host key's conversation, as the view opens it. */
+  const conversationOf = (key) => {
+    const k = String(key || ''), i = k.indexOf(':');
+    const sourceId = i > 0 ? registry.sourceIdOf(k.slice(0, i)) : '';
+    return sourceId ? { sourceId, sessionId: k.slice(i + 1) } : null;
+  };
   const groups = new Map();
   for (const item of items) {
     const task = item.task, state = item.state || {};
@@ -122,16 +137,20 @@ function model(list, ctx = {}) {
     const status = words.statusOf(task, state, here);
     const newer = item.readOnly === 'format-newer' || Number(task.format) > FORMAT || String(state.pausedReason || '').split(':')[0] === 'format-newer';
     const elsewhere = item.readOnly === 'machine-other' || !!(task.machine && here && task.machine !== here);
+    /* Of an agent this build does not know (src/engines/registry.js), which no other agent runs in its place. */
+    const unknown = item.readOnly === 'agent-unknown' || (!!target.engine && !require('../engines/registry').isEngine(target.engine));
     const readOnly = newer ? 'A newer Agent Tower made this task; update Agent Tower to change it'
       : elsewhere ? `It runs on ${task.machineLabel || 'another machine'}, which keeps its schedule`
-        : target.kind && target.kind !== 'conversation' ? 'It starts a new conversation each time, which this version of Agent Tower shows but does not run' : '';
+        : unknown ? 'Its agent is not one this version of Agent Tower knows; update Agent Tower to run or change it'
+          : target.kind === 'new' && !newOn ? 'It starts a new conversation each time, which runs only while agentTower.chat.scheduledNewConversations is on'
+            : target.kind && target.kind !== 'conversation' && target.kind !== 'new' ? 'It starts a new conversation each time, which this version of Agent Tower shows but does not run' : '';
     const st = String(state.status || 'active');
     const can = {
       run: live && !readOnly && (st === 'active' || (st === 'paused' && String(state.pausedReason || 'user').split(':')[0] === 'user')),
       pause: live && !readOnly && st === 'active',
       resume: live && !readOnly && st === 'paused',
       edit: live && !readOnly,
-      remove: live && !newer && !elsewhere,
+      remove: live && !newer && !elsewhere && !unknown,
       approve: live && !readOnly && st === 'pending',
       reject: live && !readOnly && st === 'pending',
     };
@@ -145,8 +164,10 @@ function model(list, ctx = {}) {
     if (attention) out.attention++;
     const row = {
       id: task.id, name: String(task.name || '').trim() || 'Untitled task', revision: Number(task.revision) || 0,
-      target: { title: String(named.title || target.title || '').trim() || (target.sessionId ? `Conversation ${String(target.sessionId).slice(0, 8)}` : 'No conversation'),
-        sourceId: String(named.sourceId || ''), sessionId: String(named.sessionId || target.sessionId || '') },
+      target: target.kind === 'new'
+        ? { title: `New conversation in ${path.basename(String(target.cwd || '')) || String(target.cwd || '') || 'no folder'} — ${registry.labelOf(String(target.engine || '')) || String(target.engine || 'an agent')}`, sourceId: '', sessionId: '' }
+        : { title: String(named.title || target.title || '').trim() || (target.sessionId ? `Conversation ${String(target.sessionId).slice(0, 8)}` : 'No conversation'),
+          sourceId: String(named.sourceId || ''), sessionId: String(named.sessionId || target.sessionId || '') },
       next: { text: due ? words.timeText(due, task.tz, now) : '', zone: String(task.tz || '') },
       last: lastOut ? { ...lastOut, ago: agoOf(now - Number(last.endedAt || last.at || last.dispatchedAt || last.claimedAt || 0), Number(last.endedAt || last.at || last.dispatchedAt || last.claimedAt || 0)) } : null,
       status, unseen, attention, readOnly, can, open: open.has(task.id), due,
@@ -154,7 +175,8 @@ function model(list, ctx = {}) {
         const o = words.outcomeOf(r);
         const at = Number(r.dispatchedAt || r.claimedAt || r.endedAt || 0);
         return { runId: String(r.runId || ''), when: words.timeText(at, task.tz, now), text: o.text, tone: o.tone, why: o.why,
-          summary: String(r.summary || '').slice(0, 300), catchUp: r.catchUp === true, unseen: r.seen === false };
+          summary: String(r.summary || '').slice(0, 300), catchUp: r.catchUp === true, unseen: r.seen === false,
+          conversation: target.kind === 'new' ? conversationOf(r.conversationKey) : null };
       }),
     };
     const folder = String(target.cwd || '');
@@ -233,6 +255,7 @@ function row(m, r) {
     .map((a) => `<button class="${a === 'approve' ? 'primary' : ''}" data-act="${a}" data-id="${esc(r.id)}">${DECIDE[a]}</button>`).join('')}</div>` : '';
   const runs = r.open ? (r.runs.length ? `<ol class="runs">${r.runs.map((x) => `<li class="run${x.unseen ? ' unseen' : ''}"><span class="when">${esc(x.when || '—')}</span>`
     + `<span class="what ${x.tone}">${esc(x.text)}${x.catchUp ? ' <span class="tag">caught up</span>' : ''}</span>${x.why ? `<span class="why">${esc(x.why)}</span>` : ''}`
+    + `${x.conversation ? `<a href="#" class="open-run" data-run="${esc(x.runId)}" data-id="${esc(r.id)}" title="Open the conversation this run started">Open Conversation</a>` : ''}`
     + `${x.summary ? `<div class="summary">${esc(x.summary)}</div>` : ''}</li>`).join('')}</ol>` : '<p class="runs none">No runs yet.</p>') : '';
   return `<li class="task${r.attention ? ' attention' : ''}${r.unseen ? ' unseen' : ''}" data-task="${esc(r.id)}">`
     + `<div class="l1"><button class="twist${r.open ? ' open' : ''}" data-toggle="${esc(r.id)}" aria-expanded="${r.open}" title="${r.open ? 'Hide' : 'Show'} the latest runs">${icon('arrow')}</button>`
@@ -299,6 +322,7 @@ a.target:hover{text-decoration:underline}span.target{color:inherit}
 .run{display:flex;flex-wrap:wrap;gap:0 6px;padding:2px 0;font-size:.92em}.run .when{opacity:.8;white-space:nowrap}.run .what{font-weight:600}
 .run.unseen .when::before{content:'';display:inline-block;width:6px;height:6px;margin-right:4px;border-radius:50%;vertical-align:.1em;background:var(--vscode-badge-background)}
 .run .summary{flex-basis:100%;opacity:.85;white-space:pre-wrap;overflow-wrap:anywhere}
+.open-run{color:var(--vscode-textLink-foreground);text-decoration:none;white-space:nowrap}.open-run:hover{text-decoration:underline}
 .tag{font-weight:normal;font-size:.85em;opacity:.8;border:1px solid currentColor;border-radius:2px;padding:0 3px;margin-left:2px}
 .empty{opacity:.75}
 .decide{gap:6px;margin-top:3px}.decide button{font-size:.92em;padding:1px 8px}`;
@@ -313,6 +337,8 @@ window.addEventListener('message', (e) => { if (e.data && e.data.type === 'body'
 document.addEventListener('click', (e) => {
   const a = e.target.closest('a[data-open]');
   if (a) { e.preventDefault(); vscode.postMessage({ type: 'open', id: a.dataset.open }); return; }
+  const o = e.target.closest('a[data-run]');
+  if (o) { e.preventDefault(); vscode.postMessage({ type: 'openRun', id: o.dataset.id, runId: o.dataset.run }); return; }
   const t = e.target.closest('button');
   if (!t || t.disabled) return;
   if (t.dataset.toggle) vscode.postMessage({ type: 'toggle', id: t.dataset.toggle });

@@ -32,7 +32,19 @@
  *                          channel it runs on ('' when its engine does not say), `permission` its permission mode as
  *                          src/schedules/permission.js reads it for its engine ({ mode, rank }, null when that cannot be
  *                          read)
- *   create(cwd, opts)      a new conversation, open in the host: { key, id, engine, epoch, seq, snap }
+ *   create(cwd, opts)      a new conversation, open in the host: { key, id, engine, epoch, seq, snap }; `opts` as the
+ *                          router's createSession() takes them ({ engine, model, effort, channel, permissionMode }, each
+ *                          engine taking those it knows). It needs no window: the host's engines start it, and its tab
+ *                          opens only when something asks a window for one
+ *   options(hostKey)       the settings the conversation offers now, as its options() gives them: [{ id, name, value,
+ *                          values: [{ value, name, disabledBy? }] }], [] when the host does not have it open
+ *   setOption(hostKey, id, value)
+ *                          changes one of them from the next turn on, as its page's menu does: { outcome: 'set' }, or
+ *                          'refused' with the reason
+ *   models(engine)         the models the host's engines list for `engine`: [{ id, name }], `id` without the engine's
+ *                          prefix as createSession() takes it
+ *   runsUnasked(engine)    whether the engine's conversations run tools without asking by a setting of the engine's
+ *                          own (OpenCode's permission prompts off), null when that cannot be told
  *   deliver(hostKey, text, extra)
  *                          hands `text` to the conversation as the user's next message without waiting for the turn:
  *                          { outcome: 'submitted' } once the conversation took it or keeps it for its next turn
@@ -40,9 +52,10 @@
  *                          for an approval or an answer (`waiting` true), or it did not take it (its program stopped as
  *                          it came, the host let go of it or is stopping), with the reason, and `elsewhere` true when
  *                          another process has it open; 'uncertain' when that is not known. `extra`, optional, goes
- *                          with the message to the conversation's send() over what the engine adds itself, as a
- *                          scheduled task's turnTrigger for Codex (src/engines/codex/conversation.js send); it does
- *                          not reach a Claude Code conversation through the window that shows it. A Codex conversation takes it into the turn
+ *                          with the message to the conversation's send() over what the engine adds itself
+ *                          (codex-deliver.js extra(), which gives a scheduled task's message to Codex with its
+ *                          turnTrigger); it does not reach a Claude Code conversation through the window that shows
+ *                          it. A Codex conversation takes it into the turn
  *                          that runs, in the words of codex-deliver.js for a refusal, and takes no message from another
  *                          conversation before its first message (codex-deliver.js unstarted). A message from another conversation
  *                          (src/message-line.js) to one that runs tools without asking goes into its
@@ -356,7 +369,7 @@ function createModuleApi(inner) {
     }
     /* The conversation's own receipt (src/delivery-receipt.js) says whether it took the message: one whose program
        stopped as it came, or that the host let go of meanwhile, did not, and the answer says why. */
-    const more = Object.assign({}, codexDeliver.extra(rec.engine) || {}, extra && typeof extra === 'object' && !Array.isArray(extra) ? extra : {});
+    const more = Object.assign({}, codexDeliver.extra(rec.engine, body) || {}, extra && typeof extra === 'object' && !Array.isArray(extra) ? extra : {});
     const sendExtra = Object.keys(more).length ? more : undefined;
     if (typeof inner.hand === 'function') {
       const got = inner.hand(rec.key, body, sendExtra);
@@ -479,6 +492,33 @@ function createModuleApi(inner) {
     return { epoch: rec.epoch, seq: rec.ring.seq, full: !tail, events: tail || rec.ring.all() };
   }
 
+  /* The settings conversation `hostKey` offers, plain. */
+  function options(hostKey) {
+    const rec = inner.records.get(String(hostKey || ''));
+    if (!rec) return [];
+    let list = [];
+    try { list = typeof rec.conv.options === 'function' ? rec.conv.options() : []; } catch (_) { list = []; }
+    return (Array.isArray(list) ? list : []).filter((o) => o && typeof o.id === 'string').map((o) => ({ id: o.id, name: String(o.name || o.id), value: String(o.value == null ? '' : o.value),
+      values: (Array.isArray(o.values) ? o.values : []).filter((v) => v && typeof v.value === 'string')
+        .map((v) => Object.assign({ value: v.value, name: String(v.name || v.value) }, v.disabledBy ? { disabledBy: String(v.disabledBy) } : {})) }));
+  }
+  async function setOption(hostKey, id, value) {
+    const rec = inner.records.get(String(hostKey || ''));
+    if (!rec) return { outcome: 'refused', reason: 'it is not running in the conversation host' };
+    if (typeof rec.conv.setOption !== 'function') return { outcome: 'refused', reason: 'its agent offers no settings' };
+    try { await rec.conv.setOption(String(id || ''), String(value == null ? '' : value)); } catch (e) { return { outcome: 'refused', reason: String((e && e.message) || e).slice(0, 200) }; }
+    return { outcome: 'set' };
+  }
+  async function models(engine) {
+    const b = inner.backend();
+    if (!b || typeof b.listModels !== 'function') return [];
+    let list = [];
+    try { list = await b.listModels(); } catch (e) { log(`the models for ${engine}: ${(e && e.message) || e}`); list = []; }
+    return (Array.isArray(list) ? list : []).filter((m) => m && typeof m.id === 'string' && engineRegistry.ofModel(m) === engine)
+      .map((m) => ({ id: engineRegistry.bareModel(m), name: String(m.name || m.id) })).slice(0, 500);
+  }
+  const runsUnasked = (engine) => { try { return inner.runsUnasked ? inner.runsUnasked(String(engine || '')) : null; } catch (_) { return null; } };
+
   const api = {
     sessions,
     hostKeyOf,
@@ -487,6 +527,10 @@ function createModuleApi(inner) {
     engineOfSource,
     record,
     create: async (cwd, opts) => inner.recordOut(await inner.create(String(cwd || ''), opts || {})),
+    options,
+    setOption,
+    models,
+    runsUnasked,
     deliver,
     setModel,
     rename,

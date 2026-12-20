@@ -9,7 +9,7 @@
  *
  * - In the first window, a one-time task, set to run with VS Code closed, about two minutes from now, for an OpenCode
  *   conversation on the run's fake backend whose prompt has the backend fail the turn; Allow answers the question about
- *   the system's entry (a stand-in table of the run's root here). The window then closes.
+ *   the system's entry (a stand-in table of the run's root here). VS Code then quits, as when the user closes it.
  * - With no window open, the conversation host runs it at its time: its record ends failed, not seen.
  * - The next window opens on the same profile: a notification says what ran while the user was away, one run that did
  *   not succeed, with Show Scheduled Tasks. Another window opened beside it says nothing of the same run: the windows of
@@ -17,7 +17,7 @@
  * - Show Scheduled Tasks opens the view with the task's runs shown, the failed one with its reason, and marks it seen.
  */
 const path = require('path');
-const { windowFor, storeOf, kit, SIDEBAR, NOTICES, ROOT } = require('./scheduled-kit');
+const { windowFor, storeOf, kit, quit, SIDEBAR, NOTICES, ROOT } = require('./scheduled-kit');
 
 const NAME = 'scheduled-summary';
 const TASK = 'Away check';
@@ -55,8 +55,10 @@ async function run(t) {
     if (await k.notice(ask, 30000)) await k.pressNotice(ask, ALLOW);
     await until(() => ((store.enabled() || {}).autostart === true ? true : null), 10000);
     await c.close();
-    await w.close();
+    /* Quit as the user quits VS Code, so that the conversation host the window started goes on (scheduled-kit quit). */
+    const quitted = await quit(w, until);
     w = null;
+    check(quitted, `${NAME}: VS Code quits, as when the user closes its window`);
     const closedAt = Date.now();
     if (!check(closedAt < due, `${NAME}: the first window closed before the task was due`, { closedAt, due })) return;
 

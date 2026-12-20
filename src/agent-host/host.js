@@ -1280,22 +1280,31 @@ function createHost(deps) {
 
   /* `folders` are the opening window's: where a conversation whose own folder is gone goes on (the Codex engine's
      src/engines/codex/missing-cwd.js). One open here already is offered them while its folder is gone. */
-  async function openRecord(id, cwd, folders) {
+  /* `only`, an engine id: the conversation is opened with that engine alone. One the router would give another engine
+     (its default, for an id no engine says is its own) is not opened, and the caller hears notFound. */
+  async function openRecord(id, cwd, folders, only = '') {
     const sid = String(id || '');
     const given = Array.isArray(folders) ? folders.map(String).filter(Boolean) : null;
+    const notOnly = (engine) => {
+      log(`opening ${sid}: it is not ${only}'s here${engine ? `, the router gives it to ${engine}` : ''}`);
+      return new EngineError('notFound', `No ${require('../engines/registry').labelOf(only) || only} conversation ${sid} is in the conversation host.`);
+    };
+    const theOne = (rec) => { if (only && rec && rec.engine !== only) throw notOnly(rec.engine); return rec; };
     for (const rec of records.values()) {
       if (rec.id !== sid) continue;
+      theOne(rec);
       if (given && given.length && folderGone(rec.conv.cwd)) {
         await Promise.resolve().then(() => backendOrThrow().session(sid, { folders: given })).catch((e) => log(`the folders of ${sid}: ${(e && e.message) || e}`));
       }
       return rec;
     }
-    if (opening.has(sid)) return opening.get(sid);
+    if (opening.has(sid)) return opening.get(sid).then(theOne);
     /* A host that hands its conversations over one at a time opens none it does not have: the newer host does. */
     if (retiring) throw new HostError('moved', 'The conversation is in the conversation host of a newer build.');
     const p = (async () => {
       const b = backendOrThrow();
       const engine = String((typeof b.ownerOf === 'function' ? await b.ownerOf(sid) : b.engineOf(sid)) || '');
+      if (only && engine !== only) throw notOnly(engine);
       /* No engine to open it with: none is loaded here, or none says it is its own. */
       if (!engine) {
         log(`opening ${sid}: no engine here owns it`);
@@ -2309,7 +2318,8 @@ function createHost(deps) {
     return Object.assign({}, parts().api, {
       log,
       conversations: () => handlers.conversations(),
-      open: async (id) => recordOut(await openRecord(id, '')),
+      /* opts.engine: open it with that engine alone (openRecord `only`), as a scheduled task opens its conversation. */
+      open: async (id, opts) => recordOut(await openRecord(id, '', undefined, opts && typeof opts.engine === 'string' ? opts.engine : '')),
       send: (key, text) => handlers.send({ key, text }),
       onEvent(fn) { eventListeners.add(fn); return { dispose: () => eventListeners.delete(fn) }; },
       windows: () => authed().length,

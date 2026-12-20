@@ -11,17 +11,28 @@
  *   Scheduled Task, Show Scheduled Tasks and Pause All Scheduled Tasks, no schedules/enabled.json is written, and Show
  *   Scheduled Tasks run through the API says the tasks are off.
  * - On: the container shows the Scheduled tasks view, the palette lists the three, and the window writes enabled.json
- *   with enabled and runInBackground true. Before any conversation runs, no conversation host runs, and the view says so
- *   with Try Again; once a conversation has started the host, Try Again reads the list, and the view says it has no task
+ *   with enabled and runInBackground true.
+ * - No host: the window starts with a file where the folder of the host's copies goes (scheduled-kit.js blockHost), so
+ *   that each start of a host fails and none runs; the user did not stop the background conversations. This stands for
+ *   a host that went away without that stop (one that crashed, or was ended from outside), which a window with a
+ *   session list starts again only at that list's next reading of the conversations, up to a minute or so later, and
+ *   for one that cannot start. The window starts a host as soon as its session list first lists the conversations, as
+ *   the extension activates, so with nothing in the way the view never sees this. The view says the host is not
+ *   running, with Try Again, and Pause All greyed out; the picture's words name the session list's notes as it shows
+ *   them then (an agent that did not list its conversations in time, as no host answers its listing).
+ * - The file goes. Once a conversation has started the host, Try Again reads the list, and the view says it has no task
  *   yet, New Task to make one and Pause All greyed out. Nothing in it is cut off or overlaps.
  * - Off again: the view and the commands go, and enabled.json says enabled false.
  */
 const path = require('path');
-const { windowFor, storeOf, kit, SIDEBAR, ROOT } = require('./scheduled-kit');
+const { windowFor, storeOf, blockHost, kit, SIDEBAR, ROOT } = require('./scheduled-kit');
+const sessionList = require('./session-list');
 
 const NAME = 'scheduled-view';
 const OFF_WORDS = 'Scheduled tasks are off. Turn on agentTower.chat.scheduledTasks to use them.';
 const GONE_WORDS = 'The background host is not running, so no task runs and the list cannot be read.';
+/* The session list's note for a source that gave no list (src/session-list.js listOne). */
+const UNLISTED = /did not list its conversations in time$/;
 
 /* t: the step context of run.js ({ check, shot, until, sleep, ownWindow, root }) */
 async function run(t) {
@@ -32,6 +43,15 @@ async function run(t) {
   const { dirs } = require(path.join(ROOT, 'src', 'agent-host', 'dirs.js'));
   const { askHost } = require(path.join(ROOT, 'src', 'agent-host', 'remote.js'));
   const hostUp = async () => (await askHost('conversations', { d: dirs(prof.base) }).catch(() => null)) !== null;
+  /* The session list's warning notes, for the picture's words: once one of them says a source gave no list, or what
+     there is after 15 s. */
+  const listNotes = async (win) => {
+    const fr = await sessionList.create({ page: win.page, call: win.call, until, sleep: t.sleep }).frame();
+    if (!fr) return [];
+    const read = () => fr.evaluate(() => [...document.querySelectorAll('.sl-notes .sl-note.sl-warn')].map((n) => n.textContent.trim())).catch(() => []);
+    return (await until(async () => { const got = await read(); return got.some((x) => UNLISTED.test(x)) ? got : null; }, 15000, 500)) || read();
+  };
+  const blocked = blockHost(prof.base);
   let w = null;
   try {
     w = await prof.start();
@@ -43,10 +63,13 @@ async function run(t) {
     const offRows = await k.palette('Scheduled Task');
     check(!!offRows && k.listed(offRows).length === 0, `${NAME}: and the command palette lists none of its three commands`, offRows);
     check(store.enabled() === null, `${NAME}: and no schedules/enabled.json is written for a setting that was never on`, store.enabled());
-    await k.exec('agentTower.showScheduledTasks');
+    /* With the setting off the command answers with its notification's promise (window.js offNotice), which VS Code
+       settles only once the notification closes: it is started here and waited for after Clear All closes it. */
+    const offShow = k.exec('agentTower.showScheduledTasks').then(() => true, () => false);
     const told = await k.notice(OFF_WORDS, 10000);
     check(!!told, `${NAME}: Show Scheduled Tasks run while the setting is off says the tasks are off`, await k.notices());
     await k.exec('notifications.clearAll');
+    check(await offShow, `${NAME}: and the command is done once its notification is closed`);
 
     // V2. On.
     await k.setting('agentTower.chat.scheduledTasks', true);
@@ -58,24 +81,26 @@ async function run(t) {
     check(!!written && written.runInBackground === true && Number.isInteger(written.format) && !!written.writer,
       `${NAME}: and the window writes schedules/enabled.json with enabled and runInBackground true, its format and its writer`, store.enabled());
 
-    // V3. No host yet.
-    const before = await hostUp();
+    // V3. No host: none can start while the file is in the way.
+    check(blocked.ok, `${NAME}: a file stands where the folder of the host's copies goes, so that no window starts a host`, blocked.why || blocked.at);
+    check(!await hostUp(), `${NAME}: and no conversation host runs, though the session list asked for one as the extension activated`);
     const f = await k.view();
     if (!check(!!f, `${NAME}: Show Scheduled Tasks shows the view's page`)) return;
-    if (before) console.log(`  note  ${NAME}: a conversation host ran before any conversation did; the view's word for no host is not checked`);
-    else {
-      const gone = await k.until(f, (r) => r.banners.some((b) => b.text.includes(GONE_WORDS)), 45000);
-      const b = gone && gone.banners.find((x) => x.text.includes(GONE_WORDS));
-      check(!!b && b.tone === 'warn' && b.buttons.map((x) => x.text).join() === 'Try Again' && !gone.groups.length,
-        `${NAME}: with no conversation, no host runs, and the view says so, with Try Again`, gone || await k.read(f));
-      check(!!gone && gone.top.find((x) => x.act === 'pauseAll').disabled, `${NAME}: and Pause All is greyed out`, gone && gone.top);
-      await k.away();
-      check((await k.look(f)).length === 0, `${NAME}: nothing of the view's page is cut off, overlaps or reaches past its edge while no host answers`, await k.look(f));
-      await shot('scheduled-view-00-no-host', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: SIDEBAR,
-        expect: 'The side bar with the Agent Tower - Conversations container: the session list, and under it a SCHEDULED TASKS view with New Task (filled) and a greyed '
-          + 'Pause All, then a yellow-edged box "The background host is not running, so no task runs and the list cannot be read. It starts when a conversation opens." '
-          + 'with a Try Again button. Nothing is cut off or overlaps.' });
-    }
+    const gone = await k.until(f, (r) => r.banners.some((b) => b.text.includes(GONE_WORDS)), 45000);
+    const b = gone && gone.banners.find((x) => x.text.includes(GONE_WORDS));
+    check(!!b && b.tone === 'warn' && b.buttons.map((x) => x.text).join() === 'Try Again' && !gone.groups.length,
+      `${NAME}: with no host running, and none stopped by the user, the view says the host is not running, with Try Again`, gone || await k.read(f));
+    check(!!gone && gone.top.find((x) => x.act === 'pauseAll').disabled, `${NAME}: and Pause All is greyed out`, gone && gone.top);
+    const notes = await listNotes(w);
+    await k.away();
+    check((await k.look(f)).length === 0, `${NAME}: nothing of the view's page is cut off, overlaps or reaches past its edge while no host answers`, await k.look(f));
+    const said = notes.length ? ` and the yellow note${notes.length === 1 ? '' : 's'} ${notes.map((x) => `"${x}"`).join(', ')}` : '';
+    await shot('scheduled-view-00-no-host', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: SIDEBAR,
+      expect: `The side bar with the Agent Tower - Conversations container: the session list with no conversation${said}, `
+        + 'and under it a SCHEDULED TASKS view with New Task (filled) and a greyed '
+        + 'Pause All, then a yellow-edged box "The background host is not running, so no task runs and the list cannot be read. It starts when a conversation opens." '
+        + 'with a Try Again button. Nothing is cut off or overlaps.' });
+    check(blocked.release(), `${NAME}: the file goes, so that the next request that needs a host starts one`, blocked.at);
 
     // V4. A conversation starts the host; Try Again reads the list.
     const c = await k.conversation();
@@ -110,6 +135,7 @@ async function run(t) {
     const off = await until(() => { const e = store.enabled(); return e && e.enabled === false ? e : null; }, 10000);
     check(!!off, `${NAME}: and schedules/enabled.json says enabled false`, store.enabled());
   } finally {
+    blocked.release();
     if (w) await w.close().catch(() => {});
     prof.logs();
   }

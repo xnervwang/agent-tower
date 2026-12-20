@@ -84,11 +84,11 @@ module.exports = async ({ ok, eq, tmp, root, note }) => {
   const file = path.join(b2, 'schedules', 'enabled.json');
   const v = JSON.parse(fs.readFileSync(file, 'utf8'));
   eq([v.format, v.enabled, v.runInBackground, v.writer.at, v.writer.pid, v.writer.machine === require(path.join(root, 'src', 'schedules', 'machine.js')).machineId(), enabled.read(b2)],
-    [1, true, true, 42, process.pid, true, { enabled: true, runInBackground: true }], 'with its format, the two settings and this window\'s writer stamp, as the scheduler stamps its files');
+    [1, true, true, 42, process.pid, true, { enabled: true, runInBackground: true, newConversations: false }], 'with its format, the settings and this window\'s writer stamp, as the scheduler stamps its files');
   if (process.platform === 'win32') note('file modes are not checked on Windows');
   else eq([(fs.statSync(path.dirname(file)).mode & 0o777).toString(8), (fs.statSync(file).mode & 0o777).toString(8)], ['700', '600'], 'the folder is 0700 and the file 0600');
   enabled.write(false, { base: b2, runInBackground: false });
-  eq([enabled.read(b2), fs.readdirSync(path.dirname(file))], [{ enabled: false, runInBackground: false }, ['enabled.json']], 'a change replaces it and leaves no temporary file');
+  eq([enabled.read(b2), fs.readdirSync(path.dirname(file))], [{ enabled: false, runInBackground: false, newConversations: false }, ['enabled.json']], 'a change replaces it and leaves no temporary file');
   const kept = require(path.join(root, 'src', 'schedules', 'store.js')).createStore({ base: b2 });
   const runs = () => { const e = kept.enabled(); return e.enabled && e.runInBackground; };
   enabled.write(true, { base: b2, runInBackground: false });

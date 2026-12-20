@@ -14,8 +14,13 @@
  *                              of the run's root (src/agent-host/autostart.js TABLE_FILE), unless opts.realEntry
  *   kit(w, t, prof)            the helpers bound to window `w` (its handles, as start() gives them) of profile `prof`
  *                              (windowFor) and the step's context `t` with the step's `name`; below
+ *   quit(w, until)             VS Code of window `w` quit as the user quits it, for a step whose conversation host is to
+ *                              go on with no window: true once its process has ended; only the DevTools connection is
+ *                              closed after. w.close() is not that: on Windows it ends VS Code's whole process tree
+ *                              (lib/window.js stop), the host the extension started included.
  *   storeOf(base)              the files the host keeps: read them, and put a task there as a model's request would
  *                              leave it (put()), which only a model's tools make otherwise
+ *   blockHost(base)            no window starts a conversation host for `base` until release(): below
  *   problems(spec)             run in a page: what looks rough in it, as lines (cut words, things that overlap or reach
  *                              past the page's edge); `spec` { cut, inside, apart }, lists of selectors
  *
@@ -74,6 +79,15 @@ function windowFor(t, name, { realEntry = false, settings = {} } = {}) {
     env: { AGENT_TOWER_AUTOSTART_TABLE: realEntry ? '' : table } }), { table: realEntry ? '' : table });
 }
 
+/* VS Code's Quit command in window `w`, as the user quits it, and its process waited for (60 s); then the DevTools
+   connection alone goes, as lib/host-detach.js leaves its window. */
+async function quit(w, until) {
+  await w.call('setTimeout(() => vscode.commands.executeCommand("workbench.action.quit"), 200); return true;').catch(() => {});
+  const gone = await until(() => (w.proc.exitCode !== null || w.proc.signalCode !== null ? true : null), 60000, 500);
+  try { await w.browser.close(); } catch (_) { /* gone */ }
+  return !!gone;
+}
+
 /* The files of the conversation host's scheduled tasks under `base`. */
 function storeOf(base) {
   const root = path.join(base, 'schedules');
@@ -111,6 +125,30 @@ function storeOf(base) {
     },
   };
   return s;
+}
+
+/* Keeps any window from starting a conversation host for `base` (a step window's <home>/.agent-tower): a file where
+   the folder of the host's copies goes (src/agent-host/dirs.js host), which install.js makes before it copies the
+   host's scripts into it, so that each start of a host fails there and none runs. A window starts a host as soon as its
+   session list first lists the conversations, which it does as the extension activates, so without this a step never
+   sees a window with no host; the user's Stop Background Conversations is another state (stopped.js), with words of its
+   own. Call it before the window starts. Gives { at, ok, why, release() }: `ok` false, with `why`, when something is at
+   `at` already; release() takes the file away, so that the next request that needs a host starts one, and says whether
+   nothing is left there. */
+function blockHost(base) {
+  const { dirs } = require(path.join(ROOT, 'src', 'agent-host', 'dirs.js'));
+  const at = dirs(base).host;
+  let ok = false, why = '';
+  try {
+    fs.mkdirSync(path.dirname(at), { recursive: true, mode: 0o700 });
+    fs.writeFileSync(at, '', { flag: 'wx', mode: 0o600 });
+    ok = true;
+  } catch (e) { why = e.message; }
+  const release = () => {
+    if (ok) { try { if (fs.lstatSync(at).isFile()) fs.rmSync(at); } catch (_) { /* gone */ } }
+    return !fs.existsSync(at);
+  };
+  return { at, ok, why, release };
 }
 
 /* In the view's page: what it shows. */
@@ -369,4 +407,4 @@ function kit(w, t, prof) {
   return k;
 }
 
-module.exports = { windowFor, storeOf, kit, readView, problems, VIEW, COMMANDS, TITLES, SIDEBAR, EDITOR, NOTICES, VIEW_PAGE, VIEW_LOOK, FORM_LOOK, ROOT };
+module.exports = { windowFor, storeOf, blockHost, kit, quit, readView, problems, VIEW, COMMANDS, TITLES, SIDEBAR, EDITOR, NOTICES, VIEW_PAGE, VIEW_LOOK, FORM_LOOK, ROOT };

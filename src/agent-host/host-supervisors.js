@@ -24,7 +24,11 @@
  *                      the chat page attached, so that the page holds it while Claude Code does not trust the folder.
  *                      Refused only while a window shows it, naming that window
  *   open               a new conversation of the supervisor's agent in `folder`, started in the host and given its first
- *                      message the same way, only while a window has `folder` as its first folder
+ *                      message the same way, only while a window has `folder` as its first folder: a supervisor's new
+ *                      conversation is one the user is to see. The new conversation a scheduled task starts each run
+ *                      does not come here and needs no window (src/agent-host/schedule-dispatch.js, the host's
+ *                      create()); the user finds it in the session list and from the task's run in the Scheduled
+ *                      tasks view
  *   model              a window that shows the conversation changes it as its chat tab does, and tells the user there;
  *                      with none, the host changes the conversation's own model and effort
  *   draft, archive     a window does them; with none open they are not received
@@ -178,7 +182,7 @@ function createHostSupervisors(api, deps) {
     let isDir = false;
     try { isDir = fs.statSync(folder).isDirectory(); } catch (_) { isDir = false; }
     if (!isDir) return { outcome: 'refused', reason: `${folder} is not a folder on this machine` };
-    /* A conversation is opened only where a window can show it. */
+    /* A supervisor's new conversation is opened only where a window can show it; a scheduled task's does not pass here. */
     if (!entries().some((e) => Array.isArray(e.folders) && sameFolder(e.folders[0], folder))) {
       return { outcome: 'refused', reason: `no VS Code window has ${folder} as its first folder, so no window would show the new conversation; the user opens that folder in VS Code first` };
     }

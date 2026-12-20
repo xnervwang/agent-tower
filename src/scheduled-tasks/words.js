@@ -15,9 +15,15 @@
  *   unsuccessful(run)     whether a run's outcome is one the summary counts as not succeeded
  *   timeText(ms, tz, now) "Mon, Dec 21, 09:03 PST" in zone `tz`, with the year when it is not `now`'s; '' for no time
  *   reasonText(reason)    a reason "<word>: <detail>" in words
+ *   closedText(engine, kind)
+ *                         why a task of that agent cannot run while VS Code is closed, as the form says it by its
+ *                         Run while VS Code is closed box: the host cannot continue the agent's conversations with no
+ *                         window (src/engines/registry.js resumesWithoutWindow), or, for kind 'new', start a new one
+ *                         (startsWithoutWindow); '' for an agent whose it can
  *
  * No editor API here.
  */
+const registry = require('../engines/registry');
 
 /* What the scheduler's fixed words for a reason mean (SPEC: the run record's `reason`, the state's `pausedReason`). */
 const REASONS = Object.freeze({
@@ -34,6 +40,8 @@ const REASONS = Object.freeze({
   'approval-needed': 'it waits for your approval',
   'format-newer': 'a newer Agent Tower made it',
   'machine-other': 'it runs on another machine',
+  'agent-unknown': 'its agent is not one this version of Agent Tower knows',
+  'closed-unsupported': 'its agent cannot continue a conversation while no VS Code window is open',
   'dispatch-stub': 'the scheduler recorded it without sending it',
   'dispatch-error': 'sending it failed',
   'host-stopped': 'the background host stopped before it ran',
@@ -45,6 +53,7 @@ const REASONS = Object.freeze({
   /* What a run that sends its prompt says (src/agent-host/schedule-dispatch.js). */
   'env-incomplete': 'with no VS Code window, the agent lacks part of its settings',
   'engines-not-loaded': 'the background host had no agents loaded',
+  'no-window': 'no VS Code window was open, and its agent cannot continue a conversation without one',
   'target-busy-elsewhere': 'the conversation is open in another program',
   'waiting-approval': 'the conversation was waiting for you to approve or answer something',
   drafted: 'the message waits in the conversation\'s message box in VS Code',
@@ -56,6 +65,12 @@ const REASONS = Object.freeze({
   aborted: 'the turn was stopped',
   uninstalled: 'Agent Tower is not installed',
   model: 'its conversation asked to stop it',
+  /* What a task that starts a new conversation says (src/agent-host/schedule-dispatch.js, schedules.js). */
+  'new-off': 'tasks that start a new conversation are turned off',
+  'previous-running': 'the conversation its last run started was still running',
+  'settings-refused': 'the new conversation does not offer the effort or mode the task names',
+  'start-failed': 'the new conversation could not be started',
+  'unasked-unconfirmed': 'its new conversations would run every tool without asking, which you have not confirmed',
 });
 
 function reasonText(reason) {
@@ -121,6 +136,13 @@ function formatOf(tz, year) {
   return f;
 }
 
+function closedText(engine, kind = 'conversation') {
+  const d = registry.byId(engine);
+  const starts = kind === 'new';
+  if (d && (starts ? d.startsWithoutWindow : d.resumesWithoutWindow)) return '';
+  return `${(d && d.label) || 'Its agent'} cannot ${starts ? 'start' : 'continue'} a conversation while no VS Code window is open, so this task runs only while VS Code is open.`;
+}
+
 function timeText(ms, tz, now = Date.now()) {
   if (!(Number(ms) > 0)) return '';
   const yearOf = (t) => { const f = formatOf(tz, true); return f ? (f.formatToParts(new Date(t)).find((p) => p.type === 'year') || {}).value : ''; };
@@ -128,4 +150,4 @@ function timeText(ms, tz, now = Date.now()) {
   return f.format(new Date(ms));
 }
 
-module.exports = { outcomeOf, statusOf, unsuccessful, timeText, reasonText, REASONS };
+module.exports = { outcomeOf, statusOf, unsuccessful, timeText, reasonText, closedText, REASONS };

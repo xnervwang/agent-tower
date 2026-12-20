@@ -2482,6 +2482,12 @@
           "scope": "application",
           "markdownDescription": "Show the Scheduled tasks view beside the session list, with the commands **Agent Tower: New Scheduled Task**, **Agent Tower: Show Scheduled Tasks** and **Agent Tower: Pause All Scheduled Tasks**. A scheduled task sends a prompt to one of your conversations at the times you choose, through Agent Tower's background host, so `#agentTower.chat.runInBackground#` must be on."
         },
+        "agentTower.chat.scheduledNewConversations": {
+          "type": "boolean",
+          "default": false,
+          "scope": "application",
+          "markdownDescription": "Let a scheduled task start a new conversation each time it runs, in a folder you choose, with the agent, model, effort and mode you choose, in place of sending its prompt to an existing conversation. Used only while `#agentTower.chat.scheduledTasks#` is on. While this is off, such tasks are shown in the Scheduled tasks view and do not run."
+        },
         "agentTower.chat.reopenDroppedTabs": {
           "type": "boolean",
           "default": true,

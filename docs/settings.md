@@ -110,6 +110,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.commentCodeLens` | `codex` | User or Workspace | [Chat pages](chat.md#start-a-conversation) |
 | `agentTower.chat.runInBackground` | `true` | User or Workspace | [Conversations in the background](background.md#settings) |
 | `agentTower.chat.scheduledTasks` | `false` | User | [Scheduled tasks](scheduled-tasks.md#turn-on-scheduled-tasks) |
+| `agentTower.chat.scheduledNewConversations` | `false` | User | [Scheduled tasks](scheduled-tasks.md#tasks-that-start-a-new-conversation) |
 | `agentTower.chat.pinPrompt` | `true` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.transcriptWidth` | `wide` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.conversationBrief` | `true` | User | [Chat pages](chat.md#settings) |

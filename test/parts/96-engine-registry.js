@@ -155,6 +155,15 @@ module.exports = async ({ eq, ok, bad, note, root, tmp }) => {
     fails((l) => { l.find((d) => d.page !== d.id).look = 'codex'; }, 'nor an engine drawn on another engine\'s page in a look of its own', /is drawn on the page of "opencode", whose look is "panel", in the look "codex"/);
     fails((l) => { l[1].settingsDeclared = false; }, 'nor an engine the link over TODO comments offers whose settings package.json does not declare',
       /the link over TODO comments offers engine codex, whose settings package.json does not declare/);
+    fails((l) => { l[3].midTurnMessage = 'merge'; }, 'nor what a conversation does with a message during a turn other than steer or queue', /the midTurnMessage of engine opencode is neither "steer" nor "queue"/);
+    fails((l) => { l[0].resumesWithoutWindow = 'yes'; }, 'nor whether the host continues a conversation with no window as anything but true or false', /resumesWithoutWindow of engine claude is not a boolean/);
+    eq(Object.fromEntries(ENGINES.map((d) => [d.id, [d.resumesWithoutWindow, d.midTurnMessage]])),
+      { claude: [true, 'steer'], codex: [true, 'steer'], antigravity: [false, 'steer'], opencode: [true, 'queue'] },
+      'with no window the host continues a conversation of Claude Code, Codex and OpenCode, and not yet one of Antigravity; Claude Code, Codex and Antigravity take a message into the turn that runs, OpenCode keeps it for the next');
+    fails((l) => { l[1].startsWithoutWindow = 1; }, 'nor whether the host starts a new conversation with no window as anything but true or false', /startsWithoutWindow of engine codex is not a boolean/);
+    fails((l) => { delete l[3].startsWithoutWindow; }, 'nor a description that does not say it', /engine opencode has no startsWithoutWindow/);
+    eq(Object.fromEntries(ENGINES.map((d) => [d.id, d.startsWithoutWindow])), { claude: true, codex: true, antigravity: false, opencode: true },
+      'with no window the host starts a new conversation of Claude Code, Codex and OpenCode, and not yet one of Antigravity');
     eq(Object.fromEntries(ENGINES.map((d) => [d.id, d.look])), Object.fromEntries(ENGINES.map((d) => [d.id, d.page === 'codex' ? 'codex' : 'panel'])),
       'Codex\'s page is drawn in its own look, the others in the Claude Code panel\'s, and an engine drawn on another\'s page in that page\'s look');
     eq([registry.defaultEngine().id, registry.engineOfRecord({}), registry.engineOfRecord({ engine: 'codex' }), registry.labelOf('nope'), registry.engineOfSource('nope'), registry.sourceIdOf('nope')],
