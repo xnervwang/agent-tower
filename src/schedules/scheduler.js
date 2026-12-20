@@ -9,8 +9,16 @@
  * store.js's and the times time.js's; what a run does is the `dispatch` it is given.
  *
  * A pass looks at every task of this machine that this build understands (format.js) and whose target is an existing
- * conversation; tasks of another machine, of a newer format, or that would open a new conversation are shown and left
- * alone. A pass runs at each task's next run time and at least every LIMITS.tickMs, and after every request.
+ * conversation of an agent this build knows (src/engines/registry.js); tasks of another machine, of a newer format, of
+ * an agent not known here, or that would open a new conversation are shown and left alone: never run, changed or
+ * removed here, and never handed to another agent in its place. A request that names an agent not known here is
+ * refused. A pass runs at each task's next run time and at least every LIMITS.tickMs, and after every request.
+ *
+ * Whether a task runs while VS Code is closed (`whenClosed`) follows what its agent can do (registry.js
+ * resumesWithoutWindow): a new task runs so unless told otherwise where the host can continue the agent's
+ * conversations with no window, and not where it cannot; a request that asks for it there is refused
+ * (closed-unsupported), and a task whose target changes to such an agent's conversation is set not to. A task of such
+ * an agent set to run so all the same (one kept from before) neither holds the host nor wants the system's entry.
  *
  * Slots and runs. Each time a task's schedule names is a slot (time.js); its run is due at the slot plus the task's
  * offset, and is known by `<id>-<slot>`, so that a slot is run once: one that already has a record is not run again,
@@ -55,7 +63,8 @@
  * delete stops the task (paused, pausedReason `model`), which the user may resume or delete.
  *
  * The system's entry that starts the host while no window is open is wanted (wantsEntry(), onWant) while the windows'
- * switch is on and a task of this machine is active, approved and set to run with VS Code closed. Nothing runs while
+ * switch is on and a task of this machine is active, approved and set to run with VS Code closed, of an agent the host
+ * can continue with no window. Nothing runs while
  * blocked() names a reason (the extension uninstalled, src/agent-host/schedules.js), as while the switch is off.
  * notePermission(id, revision, mode) keeps the permission mode a run found for a task made while it could not be read.
  *
@@ -70,6 +79,13 @@ const crypto = require('crypto');
 const path = require('path');
 const time = require('./time');
 const { tooNew } = require('./format');
+const registry = require('../engines/registry');
+
+/* Whether `engine` is an agent this build knows, and whether the host can continue its conversations with no window. */
+const knownAgent = (engine) => registry.isEngine(engine);
+const closedOk = (engine) => !!registry.byId(engine) && registry.byId(engine).resumesWithoutWindow === true;
+/* Why a task of `engine` cannot run while VS Code is closed. */
+const closedWhy = (engine) => `closed-unsupported: ${registry.labelOf(engine) || 'its agent'} cannot continue a conversation while no VS Code window is open, so its tasks run only while VS Code is open`;
 
 const LIMITS = Object.freeze({
   concurrent: 3,
@@ -185,6 +201,7 @@ function createScheduler(deps = {}) {
   const readOnlyOf = (task, state) => {
     if (tooNew(task) || tooNew(state)) return 'format-newer';
     if (String((task && task.machine) || '') !== machine) return 'machine-other';
+    if (!knownAgent(String((task && task.target && task.target.engine) || ''))) return 'agent-unknown';
     return null;
   };
   const blankState = (id, status = 'active', pausedReason = null) => ({ status, pausedReason, nextDueAt: 0, offsetMs: time.offsetOf(id), lastRun: null, failures: { class: null, count: 0 } });
@@ -373,7 +390,7 @@ function createScheduler(deps = {}) {
       const task = store.task(id);
       const s = store.state(id);
       if (!task || !s || readOnlyOf(task, s) || !executable(task) || s.status !== 'active' || !approvedNow(task)) continue;
-      if (task.whenClosed !== false) hold = true;
+      if (task.whenClosed !== false && closedOk(task.target.engine)) hold = true;
       const at = Number(s.nextDueAt) > 0 ? Number(s.nextDueAt) + (Number(s.offsetMs) || 0) : 0;
       if (at && (!next || at < next)) next = at;
     }
@@ -594,7 +611,11 @@ function createScheduler(deps = {}) {
     const out = {};
     if ('name' in src) { out.name = text(src.name, NAME_MAX * 2).trim(); if (!out.name || out.name.length > NAME_MAX) return refuse(`a name is 1 to ${NAME_MAX} characters`); }
     if ('prompt' in src) { out.prompt = typeof src.prompt === 'string' ? src.prompt : ''; if (!out.prompt.trim() || out.prompt.length > PROMPT_MAX) return refuse(`a prompt is 1 to ${PROMPT_MAX} characters`); }
-    if ('target' in src) { out.target = cleanTarget(src.target); if (!out.target) return refuse('the target is neither an existing conversation (key, engine, sessionId) nor a new one in a folder'); }
+    if ('target' in src) {
+      out.target = cleanTarget(src.target);
+      if (!out.target) return refuse('the target is neither an existing conversation (key, engine, sessionId) nor a new one in a folder');
+      if (!knownAgent(out.target.engine)) return refuse(`agent-unknown: ${JSON.stringify(out.target.engine)} is no agent this version of Agent Tower knows`);
+    }
     if ('schedule' in src) out.schedule = cleanSchedule(src.schedule, before && before.schedule);
     if ('tz' in src) out.tz = text(src.tz, 64);
     if ('catchUp' in src) { if (typeof src.catchUp !== 'boolean') return refuse('catchUp is true or false'); out.catchUp = src.catchUp; }
@@ -692,10 +713,13 @@ function createScheduler(deps = {}) {
     }
     /* A model's task keeps what the host found of its conversation, in the user's fields. */
     const found = model ? Object.assign({ permission: { recorded: text(by.permission, 200) } }, by.trust && typeof by.trust === 'object' ? { trust: by.trust } : {}) : {};
-    const fields = cleanFields(Object.assign({ catchUp: true, whenClosed: true, maxRunMinutes: DEFAULT_RUN_MINUTES, expiresAt: model ? now() + MODEL_EXPIRY_MS : null,
+    /* It runs while VS Code is closed unless told otherwise, where its agent's conversations can be continued then. */
+    const engine = src.target && typeof src.target === 'object' ? String(src.target.engine || '') : '';
+    const fields = cleanFields(Object.assign({ catchUp: true, whenClosed: closedOk(engine), maxRunMinutes: DEFAULT_RUN_MINUTES, expiresAt: model ? now() + MODEL_EXPIRY_MS : null,
       permission: { recorded: '' } }, src, found));
     if (fields.refused) return fields;
     for (const k of ['name', 'prompt', 'target', 'schedule', 'tz']) if (!(k in fields)) return refuse(`a task needs its ${k}`);
+    if (fields.whenClosed === true && !closedOk(fields.target.engine)) return refuse(closedWhy(fields.target.engine));
     const bad = time.checkSchedule(fields.schedule, fields.tz);
     if (bad) return refuse(bad);
     if (model) {
@@ -747,6 +771,11 @@ function createScheduler(deps = {}) {
     delete task.format; delete task.writer;
     const bad = time.checkSchedule(task.schedule, task.tz);
     if (bad) return refuse(bad);
+    /* Running while VS Code is closed is asked for only of an agent whose conversations can be continued then; a task
+       whose target changes to another agent's conversation follows what that one can do. */
+    const engine = String((task.target && task.target.engine) || '');
+    if (fields.whenClosed === true && !closedOk(engine)) return refuse(closedWhy(engine));
+    if ('target' in fields && !('whenClosed' in fields) && task.whenClosed !== false && !closedOk(engine)) task.whenClosed = false;
     if (model) {
       const why = ('target' in fields ? targetFault(fields.target, by) : '') || ('schedule' in fields ? gapFault(task.schedule, task.tz) : '');
       if (why) return refuse(why);

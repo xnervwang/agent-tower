@@ -88,6 +88,65 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     m.sched.stop();
   }
 
+  /* ── A task of an agent this build does not know ── */
+  {
+    const m = make();
+    const id = 'bbbbbbbbbbb1';
+    /* As a newer build that knows the agent writes it: of this build's format, this machine's. */
+    m.store.putTask({ id, revision: 1, name: 'Elsewhere', machine: 'test-machine', machineLabel: 'test', prompt: 'Look at the queue.',
+      target: { kind: 'conversation', key: 'gemini:abc', engine: 'gemini', sessionId: 'abc', cwd: '/work/project' }, schedule: { type: 'every', minutes: 10, from: START }, tz: 'UTC',
+      catchUp: true, whenClosed: true, maxRunMinutes: 120, expiresAt: null, permission: { recorded: '' }, trust: null, createdBy: { kind: 'user' },
+      approval: { state: 'approved', revision: 1, at: START }, createdAt: START, updatedAt: START });
+    m.store.putState(id, { status: 'active', pausedReason: null, nextDueAt: START + 10 * 60e3, offsetMs: 0, lastRun: null, failures: { class: null, count: 0 } });
+    m.sched.start();
+    await flush();
+    await m.clock.advance(11 * 60e3);
+    const item = m.sched.list({}).tasks.find((x) => x.task.id === id);
+    const why = (r) => String((r && r.refused) || '').split(':')[0];
+    eq([item && item.readOnly, m.calls, m.sched.holdsHost(), m.sched.wantsEntry(), why(m.sched.runNow({ id })), why(m.sched.pause({ id })),
+      why(m.sched.update({ id, revision: 1, patch: { name: 'Renamed' } })), why(m.sched.remove({ id })), !!m.store.task(id)],
+    ['agent-unknown', [], false, false, 'agent-unknown', 'agent-unknown', 'agent-unknown', 'agent-unknown', true],
+    'a task of an agent this build does not know is shown read-only: never run, nor run by another agent, changed or removed, and it keeps no host');
+    eq(why(m.sched.create({ task: spec('gemini', { target: { kind: 'conversation', key: 'gemini:abc', engine: 'gemini', sessionId: 'abc', cwd: '/work/project' } }) }, { kind: 'user' })),
+      'agent-unknown', 'a request for a task of an agent this build does not know is refused');
+    m.sched.stop();
+  }
+
+  /* ── An agent whose conversations the host cannot continue with no window ── */
+  {
+    const m = make();
+    m.sched.start();
+    await flush();
+    const why = (r) => String((r && r.refused) || '').split(':')[0];
+    const made = m.sched.create({ task: spec('antigravity') }, { kind: 'user' });
+    eq([m.store.task(made.id).whenClosed, m.sched.holdsHost(), m.sched.wantsEntry()], [false, false, false],
+      'a task of an agent the host cannot continue with no window runs only while VS Code is open unless told otherwise, and keeps no host nor wants the entry');
+    eq(why(m.sched.create({ task: spec('antigravity', { whenClosed: true }) }, { kind: 'user' })), 'closed-unsupported', 'asked to run while VS Code is closed, it is refused');
+    const byModel = { kind: 'model', key: target('antigravity').key, permission: '', trust: { trusted: true, realPath: '/work/project', at: START } };
+    const asked = m.sched.create({ task: spec('antigravity', { name: 'Asked for' }) }, byModel);
+    eq(m.store.task(asked.id).whenClosed, false, 'a model\'s task of such an agent is made to run only while VS Code is open');
+    const mine = m.sched.create({ task: spec('claude') }, { kind: 'user' });
+    const moved = m.sched.update({ id: mine.id, revision: 1, patch: { target: target('antigravity') } }, { kind: 'user' });
+    eq([moved.revision, m.store.task(mine.id).whenClosed], [2, false], 'a task whose conversation changes to such an agent\'s is set to run only while VS Code is open, as a new revision');
+    eq(why(m.sched.update({ id: made.id, revision: 1, patch: { whenClosed: true } }, { kind: 'user' })), 'closed-unsupported', 'and a change that asks it to run while VS Code is closed is refused');
+    m.sched.stop();
+  }
+  {
+    const m = make();
+    const id = 'bbbbbbbbbbb2';
+    /* A task of such an agent set to run while VS Code is closed, kept from a build that let it. */
+    m.store.putTask({ id, revision: 1, name: 'Kept', machine: 'test-machine', machineLabel: 'test', prompt: 'Look at the queue.', target: target('antigravity'),
+      schedule: { type: 'every', minutes: 10, from: START }, tz: 'UTC', catchUp: true, whenClosed: true, maxRunMinutes: 120, expiresAt: null, permission: { recorded: '' }, trust: null,
+      createdBy: { kind: 'user' }, approval: { state: 'approved', revision: 1, at: START }, createdAt: START, updatedAt: START });
+    m.store.putState(id, { status: 'active', pausedReason: null, nextDueAt: START + 10 * 60e3, offsetMs: 0, lastRun: null, failures: { class: null, count: 0 } });
+    m.sched.start();
+    await flush();
+    eq([m.sched.holdsHost(), m.sched.wantsEntry()], [false, false], 'one kept from before set to run while VS Code is closed keeps no host and wants no entry');
+    await m.clock.advance(11 * 60e3);
+    eq(m.calls, ['antigravity'], 'its slot is handed to the run all the same, which decides by the windows open then');
+    m.sched.stop();
+  }
+
   /* ── The Codex part of the host's delivery ── */
   eq([codexDeliver.extra('codex'), codexDeliver.extra('claude'), codexDeliver.extra('opencode')], [{ followUp: 'steer' }, undefined, undefined],
     'a Codex conversation takes a message the host hands it into the turn that runs; the other engines\' take it as they do');
