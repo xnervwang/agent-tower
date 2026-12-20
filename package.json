@@ -1882,7 +1882,7 @@
             "OpenCode, with the models of its connected providers."
           ],
           "default": "auto",
-          "markdownDescription": "Until you pick an agent, the **New** bar in the **Conversations** sidebar shows the agent this setting selects. With `auto`, Agent Tower selects the first agent whose program it finds on your machine, in this order: Claude Code, Codex, Antigravity, OpenCode. If it finds none, it picks OpenCode. If you set it to `claude`, `codex`, `antigravity` or `opencode`, the bar switches to that agent, as if you had picked it there; switching back to `auto` keeps your selection. `#agentTower.chat.model#` sets the model for new conversations of the agent it names. **New Claude Code Conversation**, **New Codex Conversation in a Tab** and **New OpenCode Conversation** each start their named agent regardless of this setting."
+          "markdownDescription": "Until you pick an agent, the **New** bar in the **Conversations** sidebar shows the agent this setting selects. With `auto`, Agent Tower selects the first agent whose program it finds on your machine, in this order: Claude Code, Codex, Antigravity, OpenCode. If it finds none, it picks OpenCode. If you set it to `claude`, `codex`, `antigravity` or `opencode`, the bar switches to that agent, as if you had picked it there; switching back to `auto` keeps your selection. `#agentTower.chat.model#` sets the model for new conversations of the agent it names. **New Claude Code Conversation**, **New Codex Conversation in a Tab**, **New Antigravity Conversation** and **New OpenCode Conversation** each start their named agent regardless of this setting."
         },
         "agentTower.chat.claude.channels": {
           "type": "array",
