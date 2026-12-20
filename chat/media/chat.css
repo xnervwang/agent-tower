@@ -4,7 +4,8 @@
 
 /* Colors use the theme's --vscode-* variables. The layout follows the Claude Code panel: a header with the
    conversation's title (#pageHead, in a tab), a timeline of the conversation and a message box with its buttons,
-   centred under it. */
+   centred under it. Its rules from its first section head on are in the sheets cut from it there, which a page loads
+   right after it in its order (chat-log.css to chat-look.css, src/ui/page-files.js). */
 
 :root {
   --page-bg: var(--vscode-sideBar-background, var(--vscode-editor-background));
