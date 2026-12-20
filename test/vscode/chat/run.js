@@ -4009,6 +4009,13 @@ async function main() {
        before or as the tab closes or the window reloads, holds no message back (lib/send-keep.js). A window of its own. */
     if (!real && step('cx-send-keep')) await require('./lib/send-keep').run({ check, shot, until, sleep, frameWith, second, root, home: p.home, folder: p.folder, out: OUT }, 'codex');
     if (!real && step('send-keep')) await require('./lib/send-keep').run({ check, shot, until, sleep, frameWith, second, root, home: p.home, folder: p.folder, out: OUT }, 'opencode');
+    /* A message sent with a pasted picture while a turn runs: its queued row draws the picture as the message it becomes
+       shows it, on a Claude Code, an OpenCode and a Codex page (Codex's small before its words), after its tab is closed
+       and opened again and after a reload, until the agent takes it up with the picture (lib/queued-pictures.js). A
+       window of its own each, its conversations in the conversation host. */
+    if (!real && step('queued-pictures')) await require('./lib/queued-pictures').run({ check, shot, until, sleep, frameWith, second, root, home: p.home, folder: p.folder, out: OUT }, 'claude');
+    if (!real && step('queued-pictures-opencode')) await require('./lib/queued-pictures').run({ check, shot, until, sleep, frameWith, second, root, home: p.home, folder: p.folder, out: OUT }, 'opencode');
+    if (!real && step('cx-queued-pictures')) await require('./lib/queued-pictures').run({ check, shot, until, sleep, frameWith, second, root, home: p.home, folder: p.folder, out: OUT }, 'codex');
     if (!real && step('host-behind')) await require('./lib/host-behind').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatUris, front });
     if (!real && step('host-alive')) await require('./lib/host-alive').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatHome: p.agentHome, chatUris });
     if (!real && step('host-supervisor')) await require('./lib/host-supervisor').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, front, folder: p.folder, home: p.agentHome, standIns: withStandIns });
