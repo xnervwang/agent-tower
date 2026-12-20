@@ -21,7 +21,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const fake = path.join(root, 'test', 'fake-codex-app-server.js');
   const extra = path.join(root, 'test', 'fake-codex', 'leftovers.js');
   const goalsExtra = path.join(root, 'test', 'fake-codex', 'goals.js');
-  const { CHILD, EPHEMERAL, UNARCHIVED } = require(extra);
+  const { CHILD, EPHEMERAL, UNARCHIVED, THEN_READ } = require(extra);
   const { createEngine } = require(path.join(dir, 'index.js'));
   const log = path.join(tmp('codex-leftovers-log'), 'requests.jsonl');
   const requests = () => readJsonLines(log);
@@ -92,6 +92,42 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq([conv.getModel(), conv.options().find((o) => o.id === 'effort').value, evs.filter((e) => e.type === 'options').length > before],
         ['codex/gpt-mini', 'low', true], 'a model and effort another client sets become the conversation\'s, and its options are sent again');
       conv.dispose();
+    });
+
+    await section('an answer read together with the lines after it', async () => {
+      /* The stand-in writes a thread/settings/update's answer, the settings another client sets right after it and
+         the name THEN_READ in one write, and with FAKE_CODEX_ONE_WRITE a turn's answer and all of its turn in one
+         write, so that the engine reads each in one chunk, as it does when it is slow to read. */
+      const oneLog = path.join(tmp('codex-one-read-log'), 'requests.jsonl');
+      const oneSent = (method) => readJsonLines(oneLog).filter((r) => r.method === method).map((r) => r.params);
+      const then = JSON.stringify({ model: 'gpt-test', effort: 'high' });
+      const effortOf = (conv) => conv.options().find((o) => o.id === 'effort').value;
+      const allRead = (evs) => until(() => evs.some((e) => e.type === 'title' && e.title === THEN_READ));
+      const took = createEngine({ channels: () => [channel({ FAKE_CODEX_LOG: oneLog, FAKE_CODEX_SETTINGS_THEN: then })], env: process.env });
+      try {
+        const conv = await took.createSession('/w');
+        const evs = watch(conv);
+        await conv.setModel('codex/gpt-mini');
+        await allRead(evs);
+        eq([conv.getModel(), effortOf(conv)], ['codex/gpt-test', 'high'],
+          'a model and effort another client sets right after Codex took the ones picked here become the conversation\'s, read in the same chunk as that answer');
+        conv.dispose();
+      } finally { await took.dispose(); }
+      const refused = createEngine({ channels: () => [channel({ FAKE_CODEX_LOG: oneLog, FAKE_CODEX_SETTINGS_THEN: then, FAKE_CODEX_SETTINGS_REFUSE: '1', FAKE_CODEX_ONE_WRITE: '1' })],
+        env: process.env });
+      try {
+        const conv = await refused.createSession('/w');
+        const evs = watch(conv);
+        await conv.setModel('codex/gpt-mini');
+        await allRead(evs);
+        eq([conv.getModel(), effortOf(conv)], ['codex/gpt-mini', 'medium'],
+          'a pick Codex refused to keep is not taken as kept: what another client sets after the refusal does not undo it');
+        await conv.send('settings-elsewhere');
+        eq([oneSent('turn/start').filter((p) => p.threadId === conv.id).map((p) => [p.model, p.effort]), conv.getModel(), effortOf(conv)],
+          [[['gpt-mini', 'medium']], 'codex/gpt-mini', 'low'],
+          'the next message carries that pick, and the settings another client sets after Codex took the message become the conversation\'s, read in the same chunk as its answer');
+        conv.dispose();
+      } finally { await refused.dispose(); }
     });
 
     await section('a file change\'s answers', async () => {
