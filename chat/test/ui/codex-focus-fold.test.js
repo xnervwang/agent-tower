@@ -18,7 +18,7 @@ const vm = require('../../src/ui/view-model.js');
 const P = require('../../media/chat.js');
 const FV = require('../../media/focus-view.js');
 const CT = require('../../media/codex-timeline.js');
-const { fakeEl, fakeDocument, el } = require('./codex-fake-page');
+const { fakeEl, fakeDocument, el, icon } = require('./codex-fake-page');
 /* The log's rows as the page walks them (media/chat.js LB). */
 const { logRows } = require('./log-rows');
 
@@ -286,6 +286,28 @@ test("a reply's time line goes over its words on a Codex page, its buttons under
   assert.deepEqual(reply.children.map((c) => c.className), ['meta', 'md', 'reply-acts'], 'and the lines drawn down the log keep it there');
   marker([el('div', 'msg user'), reply])();
   assert.deepEqual(reply.children.map((c) => c.className), ['meta', 'md', 'reply-acts'], 'each time they are drawn');
+});
+
+test("a Codex reply's time line stays over the heading only a screen reader reads, and that heading right before its words, however often either is put back", () => {
+  /* The stand-in's elements, with the parentElement codex-messages.js reads. */
+  const pel = (...a) => Object.defineProperty(el(...a), 'parentElement', { get() { return this.parent; } });
+  const CM = require('../../media/codex-messages.js').create({ el: pel, icon });
+  const reply = pel('div', 'msg reply tl');
+  const words = pel('div', 'md', 'Line 1 of the answer.');
+  /* Words with no links and no review comments: the stand-in knows no attribute selectors. */
+  words.querySelectorAll = () => [];
+  reply.append(pel('div', 'meta'), words, pel('div', 'reply-acts'));
+  const find = reply.querySelector.bind(reply);
+  reply.querySelector = (sel) => { const m = /^:scope > \.([\w-]+)$/.exec(sel); return m ? reply.children.find((c) => c.classList.contains(m[1])) || null : find(sel); };
+  const order = () => reply.children.map((c) => c.className);
+  const want = ['meta', 'cx-role-heading', 'md', 'reply-acts'];
+  CM.fileLinks(words);
+  assert.deepEqual(order(), want, 'the heading goes in right before the words');
+  marker([el('div', 'msg user'), reply])();
+  assert.deepEqual(order(), want, 'the lines drawn down the log leave both where they are');
+  CM.fileLinks(words);
+  marker([el('div', 'msg user'), reply])();
+  assert.deepEqual(order(), want, 'and so each time the reply and the lines are drawn again');
 });
 
 test('in Focus view a Codex turn keeps one time line, its last reply\'s; the steps and the replies before it show none', () => {
