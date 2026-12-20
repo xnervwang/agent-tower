@@ -104,6 +104,32 @@ test('the global state is written once for twenty messages sent in a row, after 
   assert.equal(memo.m.get(R.KEYS.claude).slice(-1)[0].text, 'message 1');
 });
 
+test('for SENT_MS after a write, a list read while the global state is given back as it was before still has the messages written, and then the state as it is', async () => {
+  const memo = memoOf();
+  let clock = 1000;
+  const r = R.createPromptRecall({ memo, file: '', timers: timersOf(), now: () => clock });
+  r.record('codex', 'first here', '');
+  r.record('codex', 'second here', '');
+  await r.flush();
+  assert.deepEqual(memo.m.get(R.KEYS.codex), ['first here', 'second here']);
+  /* VS Code hands the window its global state as it was before the write. */
+  memo.m.delete(R.KEYS.codex);
+  assert.deepEqual(await r.list('codex', ''), ['first here', 'second here'], 'the messages written stay in the list');
+  /* The state as written, with what another window wrote after it: taken as it is, the other window's message last. */
+  memo.m.set(R.KEYS.codex, ['first here', 'second here', 'from window B']);
+  assert.deepEqual(await r.list('codex', ''), ['first here', 'second here', 'from window B']);
+  memo.m.delete(R.KEYS.codex);
+  assert.deepEqual(await r.list('codex', ''), [], 'once the state has held them, they are not put back');
+  /* A write the state never comes to hold: put back for SENT_MS, then the state as it is. */
+  r.record('codex', 'third here', '');
+  await r.flush();
+  memo.m.set(R.KEYS.codex, ['from window B']);
+  clock += R.SENT_MS;
+  assert.deepEqual(await r.list('codex', ''), ['from window B', 'third here']);
+  clock += 1;
+  assert.deepEqual(await r.list('codex', ''), ['from window B']);
+});
+
 test("an OpenCode page also gets the prompts of OpenCode's own prompt history, before the ones typed here, read when it asks and again only once the file changed", async () => {
   const dir = tmp();
   const file = path.join(dir, 'prompt-history.jsonl');
