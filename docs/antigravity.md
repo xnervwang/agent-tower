@@ -68,7 +68,7 @@ Sign in to `agy` before you use Antigravity conversations. Until you sign in, tr
 
 If you have more than one channel, **Sign In to Claude Code or Codex** asks which one to sign in to. Your conversations use the first one ([Channels](#channels)).
 
-The command opens a terminal named `Antigravity: Sign In (<channel>)` and runs `agy acp --login` with the channel's program, arguments and environment variables. Open the address that `agy` prints in a browser on your own computer and sign in there. Paste the code from your browser into the terminal. `agy` signs you in and exits.
+The command opens a terminal named `Antigravity: Sign In (<channel>)` and runs `agy acp --login` with the channel's program, arguments and environment variables. Open the address that `agy` prints in a browser on your own computer and sign in there. Paste the code from your browser, or the full URL of the page you land on, into the terminal. `agy` signs you in and exits.
 
 This works over SSH. In a Remote-SSH window, the terminal runs on the remote machine and `agy` saves the sign-in there. Agent Tower never sees the sign-in tokens.
 

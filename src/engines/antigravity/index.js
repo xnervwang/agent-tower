@@ -50,6 +50,9 @@ function createEngine(ctx = {}) {
     /* One agy runs every conversation of a host, and a host that runs one of its own cannot take another on (adopt()),
        as with OpenCode (src/agent-host/host.js leavesNow()). */
     sharedProgram: true,
+    /* The engine's own call a window reaches through the conversation host (src/engines/contract.js): Show Status's
+       lines about agy (src/engine-status.js). */
+    remoteCalls: ['statusRows'],
     loginArgs: ['acp', '--login'],
     program: async () => {
       try { const found = ag.programFound(); return (found && found.path) || ''; } catch (_) { return ''; }
