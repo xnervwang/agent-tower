@@ -126,6 +126,27 @@ async function edges(widths) {
   return out;
 }
 
+/* The words the box may write with the page's middle `middle` pixels wide at a chat font size of `size`, one screen
+   pixel being `px` page pixels: "Enter to send" over 35em, else "Enter". The page reads 35em from the box's own text
+   area (claude-look.css cc-deny). A window zoomed out (px over 1) draws the card's and the box's 1px edges a screen
+   pixel each and places the box on whole screen pixels, so that text area is narrower against the middle by more
+   than a page pixel than at level 0, and the words change a little past 35em. There either is right within a screen
+   pixel of 35em. */
+function sendWords(middle, size, px = 1) {
+  const e = 35 * size;
+  if (px > 1 && Math.abs(middle - e) <= px + 1e-6) return [ENTER(false), ENTER(true)];
+  return [ENTER(middle > e)];
+}
+
+/* Whether each reading of edges() in `xs` is as edgeCases() expects, one screen pixel being `px` page pixels: the
+   words sendWords() allows, the words typed clear of them, more room kept where the box writes "Enter to send" than
+   where it writes "Enter", and the text area as much narrower than the page's middle as at the first width. */
+function edgeVerdicts(xs, px = 1) {
+  const plain = Math.max(0, ...xs.filter((x) => x.content === ENTER(false)).map((x) => x.padRight));
+  return xs.map((x) => !!(x.focused && x.rowSize === x.size && x.less > 0 && SP.near(x.less, xs[0].less, px) && sendWords(x.middle, x.size, px).includes(x.content)
+    && x.width > 0 && x.padRight >= x.width + x.right - (px > 1 ? Math.max(0.5, px) : 0.5) && (x.content !== ENTER(true) || x.padRight > plain)));
+}
+
 /* The chat font sizes at which edgeCases() checks the box with the page as wide as the editor makes it (EDGE_SIZES),
    and those it checks on a page NARROW_PAGE wide (NARROW_SIZES). That page is under 400px, the width from which the
    card's sides get wider (claude-look.css), and at these sizes 35em is narrower than it. */
@@ -137,12 +158,12 @@ const NARROW_SIZES = Object.freeze([10]);
  * Checks the box, holding words and with the focus, at each chat font size in EDGE_SIZES and NARROW_SIZES
  * (chat.fontSize), with the page's body set a pixel narrower than 35em at that size, exactly 35em, and half a pixel
  * and a pixel wider (edges()). The box shows "Enter to send" exactly when the page's middle is wider than 35em at the
- * page's font size, and otherwise "Enter", as it did when the page's middle was the measured container; either way the
- * words typed keep clear of it, and the box keeps more room for "Enter to send" than for "Enter". The box has the page's
- * font size, and its text area is inside the page's middle and as much narrower than it at each of the four widths,
- * within a screen pixel in a zoomed-out window (lib/screen-px.js). EDGE_SIZES are checked with the page as wide as the
- * editor lays it out, and NARROW_SIZES at NARROW_PAGE, with the chat's editor group resized to give that width
- * (lib/editor-room.js).
+ * page's font size, and otherwise "Enter", as it did when the page's middle was the measured container; in a zoomed-out
+ * window either within a screen pixel of 35em (sendWords()). Either way the words typed keep clear of it, and the box
+ * keeps more room for "Enter to send" than for "Enter". The box has the page's font size, and its text area is inside
+ * the page's middle and as much narrower than it at each of the four widths, within a screen pixel in a zoomed-out
+ * window (lib/screen-px.js). EDGE_SIZES are checked with the page as wide as the editor lays it out, and NARROW_SIZES
+ * at NARROW_PAGE, with the chat's editor group resized to give that width (lib/editor-room.js).
  */
 async function edgeCases(t, c, box) {
   const { call, check, until } = t;
@@ -159,11 +180,13 @@ async function edgeCases(t, c, box) {
     await until(async () => ((await c.f.evaluate(() => document.activeElement && document.activeElement.classList.contains('perm-deny') && document.hasFocus())) ? true : null), 5000, 100);
     const e = 35 * n;
     const xs = await c.f.evaluate(edges, [e - 1, e, e + 0.5, e + 1]);
-    const plain = Math.max(0, ...xs.filter((x) => !x.wide).map((x) => x.padRight));
-    for (const x of xs) {
-      check(x.focused && x.rowSize === x.size && x.less > 0 && SP.near(x.less, xs[0].less, PX) && x.content === ENTER(x.wide)
-        && x.width > 0 && x.padRight >= x.width + x.right - tol(0.5) && (!x.wide || x.padRight > plain),
-        `${where}, at a chat font size of ${n}px with the page's middle ${x.middle}px wide (${x.wide ? 'over' : 'not over'} 35em): the box shows "${x.wide ? 'Enter to send' : 'Enter'}" with its words clear of it${x.wide ? ', more room kept than for "Enter"' : ''}, its text area inside the page's middle and as much narrower than it as at ${xs[0].px}px`,
+    const plain = Math.max(0, ...xs.filter((x) => x.content === ENTER(false)).map((x) => x.padRight));
+    const ok = edgeVerdicts(xs, PX);
+    for (const [i, x] of xs.entries()) {
+      const either = sendWords(x.middle, n, PX).length > 1;
+      const said = either ? '"Enter" or "Enter to send", a screen pixel or less from 35em,' : `"${x.wide ? 'Enter to send' : 'Enter'}"`;
+      check(ok[i],
+        `${where}, at a chat font size of ${n}px with the page's middle ${x.middle}px wide (${x.wide ? 'over' : 'not over'} 35em): the box shows ${said} with its words clear of it${x.wide && !either ? ', more room kept than for "Enter"' : ''}, its text area inside the page's middle and as much narrower than it as at ${xs[0].px}px`,
         { ...x, lessAtFirst: xs[0].less, roomForEnter: plain });
     }
   };
@@ -381,4 +404,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readCard };
+module.exports = { run, readCard, edgeVerdicts, sendWords };
