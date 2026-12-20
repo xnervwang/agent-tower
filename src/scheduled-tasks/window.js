@@ -78,6 +78,12 @@ const ASK_TEXTS = Object.freeze({
 });
 const askTextOf = (platform) => ASK_TEXTS[platform] || ASK_TEXT;
 
+/* Whether a task of this machine in `list` (schedules.list's answer) wants the entry, as the host's core judges it
+   (src/schedules/scheduler.js reckon). */
+const entryNeeded = (list) => !!list && list.on === true && Array.isArray(list.tasks) && list.tasks.some((x) => x && x.task && !x.readOnly && x.state
+  && x.task.target && x.task.target.kind === 'conversation' && x.state.status === 'active' && x.task.whenClosed !== false
+  && x.task.approval && x.task.approval.state === 'approved' && x.task.approval.revision === x.task.revision);
+
 function create(deps) {
   const { vscode } = deps;
   const say = (l) => { try { deps.say(l); } catch (_) { /* not logged */ } };
@@ -121,10 +127,7 @@ function create(deps) {
     const r = sourceId ? allRows().find((x) => x && x.sourceId === sourceId && x.sessionId === t.sessionId) : null;
     return { title: r ? withoutMarks(String(r.title || '')).trim() : '', sourceId, sessionId: String(t.sessionId || '') };
   };
-  /* Whether a task of this machine wants the entry, as the host's core judges it (src/schedules/scheduler.js reckon). */
-  const needed = () => !!list && list.on === true && Array.isArray(list.tasks) && list.tasks.some((x) => x && x.task && !x.readOnly && x.state
-    && x.task.target && x.task.target.kind === 'conversation' && x.state.status === 'active' && x.task.whenClosed !== false
-    && x.task.approval && x.task.approval.state === 'approved' && x.task.approval.revision === x.task.revision);
+  const needed = () => entryNeeded(list);
   const entryShown = () => {
     const e = entry || (list && list.autostart) || null;
     return e ? Object.assign({}, e, { needed: needed(), consent: consentOf() }) : (needed() ? { state: 'absent', reason: null, needed: true, consent: consentOf() } : null);
@@ -395,4 +398,4 @@ function readerZoneOf({ file = path.join(require('../../chat/src/paths').plansDi
   try { const z = memo && memo.get(key, ''); return typeof z === 'string' ? z : ''; } catch (_) { return ''; }
 }
 
-module.exports = { create, readerZoneOf, askTextOf, SETTING, POLL_MS, CONSENT_KEY, LAUNCHER_SEEN_KEY, ALLOW, ONLY_OPEN, ASK_TEXT, ASK_TEXTS };
+module.exports = { create, readerZoneOf, askTextOf, entryNeeded, SETTING, POLL_MS, CONSENT_KEY, LAUNCHER_SEEN_KEY, ALLOW, ONLY_OPEN, ASK_TEXT, ASK_TEXTS };
