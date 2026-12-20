@@ -4526,7 +4526,11 @@ function start(context, log, gate, channel, core) {
   /* The chat pages draw auto mode's Continue / Stop card: the Claude Code engine is told so, for the programs it starts. */
   subs.push(require('./src/host/claude-extras').announceDialogs({ engine: () => backend.engine('claude'), log }));
   running = { manager, backend, registration: null, sourcesOff, recall, idleTurns };
-  log(`activated ${context.extension ? context.extension.packageJSON.version : ''}`.trim());
+  /* With the package's build id after the version, which tells apart two packages of the same version
+     (src/build-id.js). */
+  const version = context.extension ? context.extension.packageJSON.version : '';
+  const built = require('../src/build-id').id();
+  log(`activated${version ? ` ${version}` : ''}${built ? `, build ${built}` : ''}`);
   if (process.env.AGENT_TOWER_CHAT_TEST_CONTROL) {
     return { agentTower, registered, conversations: () => manager.list(), sessions: () => backend.listSessions().then((rows) => rows.map((r) => { const here = manager.snapshot(r.id); return { ...r, title: (here && here.title) || r.title }; })), isChild: (id) => backend.isChild(id),
       source: link.source, locks: () => locks.held(), settings: () => settings.options(), ready: settings.ready, windowFile: windows.file,

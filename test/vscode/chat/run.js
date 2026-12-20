@@ -4004,6 +4004,11 @@ async function main() {
        build of its own: the idle one goes to the newer host at once, the busy one once its turn and the message queued
        behind it are over, each message read once, and the earlier host then exits (lib/host-handover-each.js). */
     if (!real && step('host-handover-each')) await require('./lib/host-handover-each').run({ check, shot, until, sleep, frameWith, second, root, folder: p.folder, home: p.home, vsix, code, env, out: OUT });
+    /* The released package in a window left as it is and the package under test in a window opened beside it, in one
+       VS Code: neither writes the user's files, the plugin's copies or the other shared files over and over
+       (lib/version-side-by-side.js). It runs only when AGENT_TOWER_CHAT_UI_STEPS names it, before a release: it
+       watches for about 20 minutes. */
+    if (!real && picked && picked.has('version-side-by-side') && step('version-side-by-side')) await require('./lib/version-side-by-side').run({ check, shot, until, sleep, frameWith, second, root, folder: p.folder, home: p.home, agentHome: p.agentHome, codexHome: p.codexHome, vsix, code, env, out: OUT });
     /* The window's side of sending on a Codex page and an OpenCode page in the conversation host: a message queued
        behind a turn is kept when its tab closes and when the window reloads, and is answered once; a save that hangs,
        before or as the tab closes or the window reloads, holds no message back (lib/send-keep.js). A window of its own. */
