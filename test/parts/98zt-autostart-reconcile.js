@@ -160,6 +160,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const off = await A.reconcile({ wanted: false, backend: b, d, platform: 'darwin' });
     eq([off, fs.existsSync(plist), loaded.size, fs.existsSync(L.pathOf(d, 'darwin')), fs.existsSync(L.nodeFileOf(d))], [{ state: 'absent', reason: null, changed: true }, false, 0, false, false],
       'not wanted: the agent is unloaded and its file goes, then the launcher and the noted Node');
+    eq(fs.existsSync(path.dirname(L.pathOf(d, 'darwin'))), false, 'and bin/ with them: nothing the entry wrote there is left');
   }
 
   {
