@@ -21,6 +21,12 @@
  * temporary name, renames it into place and releases the lock. A lock older than LOCK_STALE_MS was left by a window
  * that died while writing, and is taken over. While the window may not write, as in Restricted Mode, its entries wait
  * in memory and are read with the file's.
+ *
+ * Windows of several builds share the file. One whose `format` is above FORMAT, as a later build would write it, is left
+ * as it is: nothing here writes it, deletes it or writes this build's format over it, and none of its entries are taken
+ * up; the window's own entries wait in memory as in Restricted Mode. Builds before this one take a file of any other
+ * format as empty and write theirs over it, so a later format is to be written to a file of another name, leaving this
+ * one to the format it has.
  */
 const fs = require('fs');
 const path = require('path');
@@ -60,18 +66,21 @@ function merged(newer, older) {
   return out.sort((a, b) => (b.at - a.at) || (place.get(a) - place.get(b))).slice(0, KEEP);
 }
 
-function readFile(file) {
+/* The entries in `file`, and whether it is of a later format than FORMAT (`newer`), whose entries are not taken up. */
+function load(file) {
   try {
     const d = JSON.parse(fs.readFileSync(file, 'utf8'));
-    if (d && d.format === FORMAT && Array.isArray(d.closed)) return merged(d.closed, []);
+    if (d && typeof d === 'object' && typeof d.format === 'number' && d.format > FORMAT) return { list: [], newer: true };
+    if (d && d.format === FORMAT && Array.isArray(d.closed)) return { list: merged(d.closed, []), newer: false };
   } catch (_) { /* none yet, or unreadable: start empty */ }
-  return [];
+  return { list: [], newer: false };
 }
+const readFile = (file) => load(file).list;
 
 function createClosedHistory({ dir, now = Date.now, log = () => {}, writable = () => true } = {}) {
   const file = path.join(dir, FILE);
   const lock = `${file}.lock`;
-  let cache = [], sig = '', pending = [], view = null, timer = null, closed = false;
+  let cache = [], sig = '', pending = [], view = null, timer = null, closed = false, saidNewer = false;
 
   /* A write puts a new file in place, so a changed inode shows a new version even when the clock's tick has not moved
      the modification time. */
@@ -101,7 +110,13 @@ function createClosedHistory({ dir, now = Date.now, log = () => {}, writable = (
     if (!writable()) return false;
     if (!takeLock()) { if (!closed) timer = setTimeout(flush, RETRY_MS); return false; }
     try {
-      const out = merged(pending, readFile(file));
+      const got = load(file);
+      /* Kept by a later build: the entries wait here, and the next closing tries again. */
+      if (got.newer) {
+        if (!saidNewer) { saidNewer = true; log(`session list: ${file} is kept by a later build in a newer format; this window leaves it as it is and keeps its closings here`); }
+        return false;
+      }
+      const out = merged(pending, got.list);
       writeAtomic(file, `${JSON.stringify({ format: FORMAT, closed: out })}\n`);
       pending = [];
       sig = '';
@@ -124,8 +139,9 @@ function createClosedHistory({ dir, now = Date.now, log = () => {}, writable = (
     add(entries) {
       const add = (Array.isArray(entries) ? entries : []).map(entryOf).filter(Boolean);
       if (!add.length) return;
-      /* The latest first, in the order given. */
-      pending = add.concat(pending);
+      /* The latest first, in the order given; one entry for each conversation, so that entries waiting to be written
+         stay at most KEEP however often they are added. */
+      pending = merged(add, pending);
       view = null;
       if (!timer && !closed) timer = setTimeout(flush, 0);
     },
