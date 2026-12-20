@@ -114,6 +114,17 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(MODES.map((m) => tm.unloadsPlugin(m)), [true, false, false, false], 'only Interface features takes the work plan plugin out of the agent');
     eq(tm.SWITCHES.map((s) => s.key).sort(), [...CHAT_KEYS].sort(), 'an earlier install is checked for the ten settings of the chat pages');
     eq(tm.SWITCHES.every((s) => s.default === true), true, 'each of them on by default');
+    /* The core window test (test/vscode/ui.js token-mode-custom) lists the settings Custom opens, and the token chapter
+       counts them, so both have to follow a setting added here. */
+    const uiText = fs.readFileSync(path.join(root, 'test', 'vscode', 'ui.js'), 'utf8');
+    const listed = /^const CHAT_SWITCHES = \[([\s\S]*?)\];$/m.exec(uiText);
+    eq([listed ? [...listed[1].matchAll(/'([^']+)'/g)].map((m) => m[1]) : null, choice.settingsQuery()],
+      [tm.SWITCHES.map((sw) => sw.key), `@id:${tm.SWITCHES.map((sw) => sw.key).join(',')}`],
+      'the window test of Custom expects the Settings editor on these settings, in this order, as Custom opens it');
+    const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen'];
+    const counted = new RegExp(`\\b(?:(${words.join('|')}) per-feature settings|all (${words.join('|')}) settings off)\\b`, 'g');
+    eq([...costs.matchAll(counted)].map((m) => m[1] || m[2]), [words[tm.SWITCHES.length], words[tm.SWITCHES.length]],
+      'and the token chapter counts them right where it says how many per-feature settings Custom opens and turns off');
     const chatSwitches = tm.SWITCHES.filter((s) => s.extension === 'xnervwang.agent-tower');
     eq([...new Set(chatSwitches.map((s) => s.feature))], tm.FEATURES.map((f) => f.id), 'the chat pages have a setting for every feature');
     eq(chatSwitches.map((s) => { const p = pkg.contributes.configuration.properties[s.key] || {};

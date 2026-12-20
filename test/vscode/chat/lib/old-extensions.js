@@ -14,8 +14,9 @@
  * gallery uses) and Open VSX (its REST API) for the newest version of each id that is not a pre-release, and takes the
  * higher of the two. For either, AGENT_TOWER_OLD_VERSIONS (id@version, comma-separated) gives the versions instead,
  * for a run that has to repeat another. `code --install-extension id@version` fetches a version from the Visual Studio
- * Marketplace with the official extensions it depends on; fetchVsix() downloads the same version from Open VSX instead,
- * for a version or a machine the first does not serve.
+ * Marketplace with the official extensions it depends on; fetchVsix() downloads the same version as a .vsix instead, for a
+ * version or a machine the first does not serve: from the Visual Studio Marketplace, which keeps every release, or else
+ * from Open VSX, which keeps only the latest few.
  */
 const fs = require('fs');
 const https = require('https');
@@ -106,15 +107,34 @@ async function latest(env = process.env) {
   return { versions, markets, from: 'the marketplaces', errors };
 }
 
-/* Downloads `id`'s version `version` from Open VSX into `dir`; resolves with the .vsix's path. */
-async function fetchVsix(id, version, dir) {
+/* The download URLs of `id`'s version `version`, in the order fetchVsix() tries them. */
+function vsixUrls(id, version) {
   const [ns, name] = id.split('.');
-  const file = path.join(dir, `${id}-${version}.vsix`);
-  if (!fs.existsSync(file)) {
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(file, await request(`https://open-vsx.org/api/${ns}/${name}/${version}/file/${ns}.${name}-${version}.vsix`));
-  }
-  return file;
+  return [
+    `https://marketplace.visualstudio.com/_apis/public/gallery/publishers/${ns}/vsextensions/${name}/${version}/vspackage`,
+    `https://open-vsx.org/api/${ns}/${name}/${version}/file/${ns}.${name}-${version}.vsix`,
+  ];
 }
 
-module.exports = { IDS, OFFICIAL, FULL, full, latest, fetchVsix, newer };
+/* Downloads `id`'s version `version` into `dir`, from the first of vsixUrls() that gives a .vsix; resolves with its
+   path. fetch() undoes the gzip the Visual Studio Marketplace sends the package in. */
+async function fetchVsix(id, version, dir) {
+  const file = path.join(dir, `${id}-${version}.vsix`);
+  if (fs.existsSync(file)) return file;
+  fs.mkdirSync(dir, { recursive: true });
+  const failed = [];
+  for (const url of vsixUrls(id, version)) {
+    const r = await fetch(url, { redirect: 'follow', headers: { 'User-Agent': 'agent-tower-window-test' }, signal: AbortSignal.timeout(4 * TIMEOUT_MS) })
+      .catch((e) => ({ ok: false, status: e.message }));
+    const body = r.ok ? Buffer.from(await r.arrayBuffer().catch(() => new ArrayBuffer(0))) : null;
+    if (body && body.subarray(0, 2).toString() === 'PK') {
+      fs.writeFileSync(`${file}.part`, body);
+      fs.renameSync(`${file}.part`, file);
+      return file;
+    }
+    failed.push(`${url}: ${body ? 'not a .vsix' : `HTTP ${r.status}`}`);
+  }
+  throw new Error(`downloading ${id} ${version}: ${failed.join('; ')}`);
+}
+
+module.exports = { IDS, OFFICIAL, FULL, full, latest, fetchVsix, vsixUrls, newer };

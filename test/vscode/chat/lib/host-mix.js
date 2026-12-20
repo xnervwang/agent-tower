@@ -21,8 +21,8 @@
  * test once more, at the same version, makes each page load its files at addresses that differ from the first install's
  * and carry the new install's stamp.
  *
- * The released package is AGENT_TOWER_OLD_VSIX when that names a file, else Agent Tower OLD_VERSION from Open VSX (a
- * release whose host keeps its work going after a newer build claims it), downloaded into the run's folder.
+ * The released package is AGENT_TOWER_OLD_VSIX when that names a file, else Agent Tower OLD_VERSION (a release whose
+ * host keeps its work going after a newer build claims it), downloaded into the run's folder (oldPackage()).
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -87,6 +87,20 @@ async function loaded() {
   const log = document.getElementById('log');
   return { status: document.body.dataset.status || '', agent: document.body.dataset.agent || '', input: !!document.getElementById('input'),
     rows: log ? log.children.length : -1, text: (document.body.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 400), files };
+}
+
+/* In a chat page, for frame.evaluate(idleCount, text): how many times `text` is in the page once it is idle, -1 while it
+   is not. The page skips drawing the log's rows out of sight (chat.css content-visibility: auto), and a skipped row has
+   no innerText, so each row is drawn while the page is read and then gets its own content-visibility back: a reply that
+   scrolled out of sight is counted as one in sight is. */
+function idleCount(text) {
+  if (document.body.dataset.status !== 'idle') return -1;
+  const log = document.getElementById('log');
+  const kept = log ? [...log.children].map((r) => [r, r.style.contentVisibility]) : [];
+  for (const [r] of kept) r.style.contentVisibility = 'visible';
+  const all = document.body.innerText || '';
+  for (const [r, v] of kept) r.style.contentVisibility = v;
+  return all.split(text).length - 1;
 }
 
 /* The addresses each page loaded its files from after the two installs of the package under test, into
@@ -154,7 +168,7 @@ async function run(t) {
   };
   const answered = (id, text, times = 1, ms = 60000) => until(async () => {
     const f = await t.frameWith(w.page, '#input', 2000, id);
-    const n = f ? await f.evaluate((x) => (document.body.dataset.status === 'idle' ? (document.body.innerText.split(x).length - 1) : -1), text).catch(() => -1) : -1;
+    const n = f ? await f.evaluate(idleCount, text).catch(() => -1) : -1;
     return n >= times ? n : null;
   }, ms);
   const fileOf = (dir, u) => {
@@ -278,4 +292,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, oldPackage, OLD_VERSION };
+module.exports = { run, oldPackage, OLD_VERSION, idleCount };
