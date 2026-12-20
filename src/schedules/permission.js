@@ -27,6 +27,16 @@
  *   wider(engine, now, recorded)         whether mode `now` lets more run unasked than `recorded`; with no `recorded`
  *                                        (a task made while the mode could not be read), whether `now` runs every tool
  *                                        without asking (UNASKED_STEP of each part)
+ *   startsUnasked(engine, mode, { runsUnasked })
+ *                                        whether a new conversation started with `mode`, the value of its mode option
+ *                                        as a task that starts one keeps it (target.settings.permissionMode), runs every
+ *                                        tool without asking: Claude Code's mode is its permission mode itself; Codex's
+ *                                        is one of its composer's modes, whose approval settings are Codex's own
+ *                                        (src/engines/codex/conversation.js MODE_SETTINGS), read only when asked; for
+ *                                        OpenCode, whose mode option is not about asking, runsUnasked() says whether
+ *                                        its permission prompts are off. '' or a mode that names no steps is false: a
+ *                                        run reads the mode its conversation is in, and pauses the task when that runs
+ *                                        every tool unasked unconfirmed
  *
  * No editor API here.
  */
@@ -96,4 +106,19 @@ function wider(engine, now, recorded) {
   return n.some((x, i) => x > (r[i] === undefined ? 0 : r[i]));
 }
 
-module.exports = { read, rankOf, wider, READERS, CLAUDE, CODEX_APPROVAL, CODEX_SANDBOX, OPENCODE };
+function startsUnasked(engine, mode, opts = {}) {
+  const m = String(mode || '');
+  if (engine === 'opencode') { try { return !!opts.runsUnasked && opts.runsUnasked() === true; } catch (_) { return false; } }
+  if (!m) return false;
+  if (engine === 'claude') return wider('claude', m, '');
+  if (engine === 'codex') {
+    let settings = null;
+    try { settings = require('../engines/codex/conversation').MODE_SETTINGS[m] || null; } catch (_) { settings = null; }
+    if (!settings) return false;
+    const sandbox = CODEX_PROFILE[settings.permissions] || '';
+    return wider('codex', `approval=${settings.approvalPolicy} sandbox=${sandbox} reviewer=${settings.approvalsReviewer || 'user'}`, '');
+  }
+  return false;
+}
+
+module.exports = { read, rankOf, wider, startsUnasked, READERS, CLAUDE, CODEX_APPROVAL, CODEX_SANDBOX, OPENCODE };
