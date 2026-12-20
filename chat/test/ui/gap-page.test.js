@@ -593,9 +593,9 @@ test('the pin of a Claude Code or OpenCode page stands 10px below the top of the
   assert.ok(at('claude-pin-place.css') > at('chat.css'), 'its sheet loads after chat.css, whose place for the pin it replaces');
   assert.match(CSS, /#pinned \{\s*position: absolute;\s*top: 8px;/, 'a Codex page keeps its pin 8px below the top');
   assert.match(PAGE, /pinTop = parseFloat\(css\.top\) \|\| 0;\s*below = parseFloat\(css\.getPropertyValue\('--pin-below'\)\) \|\| 0;\s*place = P\.pinPlace\(rects, height, pinTop, below\);/);
-  assert.match(PAGE, /const at = AGENT === 'Codex' \? 8 : entry\.item && entry\.item\.kind === 'user' \? parseFloat\(getComputedStyle\(pinEl\)\.top\) \|\| 8 : clearOfPin\(entry\.el\);\n\s*scrollLogTo\(entry\.el, false, at\);/,
-    'a jump to your message puts it where the pin would stand, so it is not pinned over itself; a jump to another row puts that row clear of the pin');
-  assert.match(PAGE, /scrollLogTo\(entry\.el, false, at\);\n\s*const own = AGENT !== 'Codex' && !!entry\.item && entry\.item\.kind === 'user';\n\s*if \(own\) landClear\(entry, at\);\n\s*holdAt\(entry\.el, at, own \? \(\) => landClear\(entry, at\) : null\);/,
+  assert.match(PAGE, /const at = AGENT === 'Codex' \? 8 : entry\.item && entry\.item\.kind === 'user' && !entry\.lineHead \? parseFloat\(getComputedStyle\(pinEl\)\.top\) \|\| 8 : clearOfPin\(entry\.el\);\n\s*scrollLogTo\(entry\.el, false, at\);/,
+    'a jump to your message puts it where the pin would stand, so it is not pinned over itself; a jump to another row, a message folded to one line among them, puts that row clear of the pin');
+  assert.match(PAGE, /scrollLogTo\(entry\.el, false, at\);\n\s*const own = AGENT !== 'Codex' && !!entry\.item && entry\.item\.kind === 'user' && !entry\.lineHead;\n\s*if \(own\) landClear\(entry, at\);\n\s*holdAt\(entry\.el, at, own \? \(\) => landClear\(entry, at\) : null\);/,
     'a jump to your message, and the hold that keeps it there, leave its box no higher than where the pin stands');
   const land = /function landClear\(entry, at\) \{([\s\S]*?)\n  \}/.exec(PAGE)[1];
   assert.match(land, /for \(let i = 0; i < 3 && over\(\) > 0\.05; i\+\+\) log\.scrollTop -= over\(\) \+ i \* q;/, 'scrolls back by the overlap, adding a screen pixel each time that is not enough');

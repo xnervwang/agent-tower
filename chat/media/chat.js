@@ -1299,6 +1299,25 @@
     return up < top + room ? { index: at, up } : null;
   }
 
+  /* Whether the pin takes user entry `entry` (the page's { el, box, lineHead }) as one of your messages: one shown in the
+     log, unless it is folded to one line (media/line-msg.js), as a message that did not come from you is. The Claude Code
+     panel draws a message another conversation or a subagent sent as such a line; there it begins no turn, and the
+     panel pins only a prompt you typed. Like the program's other lines, the line is not pinned, and the message pinned
+     over the turn it comes in stays pinned past it, on every agent's page. */
+  function pinTakes(entry) {
+    return !!entry && !entry.lineHead && entry.el.getClientRects().length > 0;
+  }
+  /* User entry `entry`'s message box as pinIndex() and pinPlace() are given it, { top, bottom, head }, from `top`, the
+     top of the log, `head` the top of its row; null for one the pin does not take (pinTakes). A box that takes no room,
+     as while the message is edited in its place, is measured by its row: it would measure as at the top of the window,
+     which reads as scrolled out above the log. */
+  function pinRect(entry, top) {
+    if (!pinTakes(entry)) return null;
+    const box = entry.box && entry.box.getClientRects().length > 0 ? entry.box : entry.el;
+    const r = box.getBoundingClientRect();
+    return { top: r.top - top, bottom: r.bottom - top, head: entry.el.getBoundingClientRect().top - top };
+  }
+
   /* Whether your message has the room to be pinned, as the Claude Code panel's new look decides it on every agent's page:
      `closed` is the pin's height closed, `room` the height the log shows above the message box and `font` the size of
      the log's type. With less room, in a short window or over a tall message box, the message is not pinned and
@@ -3676,7 +3695,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, runWords, TOWER_NOTICE, TOWER_CARD, noticeTitle, noticeAllWords, noticeCard, noticeLong, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, queuedCards, codexQueueWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, LOG_BLOCK, blockCuts, logBlocks, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, endedOut, resultShown, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtsShown, thoughtShownOpen, thoughtsAfterKey, thoughtsAfterClick, thoughtsShifted, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX, focusSubCalls, numberInCard, CARD_WORDS, pageCardKey, layerShown, REPLY_STREAMING, replyStreamingOf, LINE_HOLD_MS, LONG_BLOCK_CHARS, LONG_BLOCK_MS, replyShown, asItWillLook, upToArrivingItem, paragraphShown, paragraphSettled, replyHold };
+  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, runWords, TOWER_NOTICE, TOWER_CARD, noticeTitle, noticeAllWords, noticeCard, noticeLong, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinTakes, pinRect, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, queuedCards, codexQueueWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, LOG_BLOCK, blockCuts, logBlocks, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, endedOut, resultShown, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtsShown, thoughtShownOpen, thoughtsAfterKey, thoughtsAfterClick, thoughtsShifted, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX, focusSubCalls, numberInCard, CARD_WORDS, pageCardKey, layerShown, REPLY_STREAMING, replyStreamingOf, LINE_HOLD_MS, LONG_BLOCK_CHARS, LONG_BLOCK_MS, replyShown, asItWillLook, upToArrivingItem, paragraphShown, paragraphSettled, replyHold };
 }));
 
 (function () {
@@ -13169,8 +13188,9 @@
   function updatePin() {
     const users = view.pin ? userEntries : [];
     const top = log.getBoundingClientRect().top;
-    const shownAt = (k) => users[k].el.getClientRects().length > 0;
-    /* Message k's turn ends at the bottom of the last visible row before the next visible message, less its bottom
+    /* A message folded to one line is passed over, as the program's lines are (P.pinTakes). */
+    const shownAt = (k) => P.pinTakes(users[k]);
+    /* Message k's turn ends at the bottom of the last visible row before the next message the pin takes, less its bottom
        padding, through which the line down the reply runs on below the text. */
     const endOf = (k) => {
       let j = k + 1;
@@ -13183,11 +13203,7 @@
     };
     const rects = {
       length: users.length,
-      at: (k) => {
-        if (!shownAt(k)) return null;
-        const r = (users[k].box || users[k].el).getBoundingClientRect();
-        return { top: r.top - top, bottom: r.bottom - top, head: users[k].el.getBoundingClientRect().top - top };
-      },
+      at: (k) => P.pinRect(users[k], top),
       end: endOf,
     };
     /* Each scroll step measures the pin again, so what it shows already is not written again: a write before the
@@ -13291,10 +13307,11 @@
     }
     /* On a Claude Code or OpenCode page your message lands where the pin would show it, as the Claude Code panel's
        Previous Prompt leaves a message at the top of its turn, so that it is not pinned over itself; another row, a
-       call's card or a reply, lands clear of the message pinned over its turn (clearOfPin). */
-    const at = AGENT === 'Codex' ? 8 : entry.item && entry.item.kind === 'user' ? parseFloat(getComputedStyle(pinEl).top) || 8 : clearOfPin(entry.el);
+       call's card, a reply or a message folded to one line, which the pin passes over (P.pinTakes), lands clear of the
+       message pinned over its turn (clearOfPin). */
+    const at = AGENT === 'Codex' ? 8 : entry.item && entry.item.kind === 'user' && !entry.lineHead ? parseFloat(getComputedStyle(pinEl).top) || 8 : clearOfPin(entry.el);
     scrollLogTo(entry.el, false, at);
-    const own = AGENT !== 'Codex' && !!entry.item && entry.item.kind === 'user';
+    const own = AGENT !== 'Codex' && !!entry.item && entry.item.kind === 'user' && !entry.lineHead;
     if (own) landClear(entry, at);
     holdAt(entry.el, at, own ? () => landClear(entry, at) : null);
     entry.el.classList.add('flash');
@@ -13316,8 +13333,7 @@
      the box a fraction of a pixel above the place asked for; the log then goes back by that much, and by a screen pixel
      more where that is not enough. */
   function landClear(entry, at) {
-    const box = entry.box || entry.el;
-    const over = () => at - (box.getBoundingClientRect().top - log.getBoundingClientRect().top);
+    const over = () => { const r = P.pinRect(entry, log.getBoundingClientRect().top); return r ? at - r.top : 0; };
     const q = 1 / (window.devicePixelRatio || 1);
     for (let i = 0; i < 3 && over() > 0.05; i++) log.scrollTop -= over() + i * q;
   }
