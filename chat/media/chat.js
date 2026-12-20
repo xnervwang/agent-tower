@@ -3167,8 +3167,9 @@
   /* The agent's name, which the host writes on the page's body. */
   const AGENT = document.body.dataset.agent || 'OpenCode';
   /* Whether a reply's time line goes over its words, a line of its own before them, with Copy and Bookmark on their
-     row under the words (a Claude Code page); elsewhere it is under the words, on the row of those buttons. */
-  const META_OVER = AGENT === 'Claude Code';
+     row under the words (a Claude Code or OpenCode page); on a Codex page it is under the words, on the row of those
+     buttons. */
+  const META_OVER = AGENT === 'Claude Code' || AGENT === 'OpenCode';
   /* An OpenCode page's Implement this plan?, about a turn run in plan mode (opencode-plan.js). */
   const OP = AGENT === 'OpenCode' && window.OpenCodePlan ? window.OpenCodePlan : null;
   /* The messages sent while a turn runs wait at the end of the log, under its last row, as the Claude Code panel keeps
@@ -4736,10 +4737,11 @@
       const remark = row && remarks.has(n);
       if (n.classList.contains('reply')) n.classList.toggle('remark', remark);
       /* A remark keeps its time line before its words, as over each row of a turn's work; a reply has it there too on
-         a Claude Code page (META_OVER), and elsewhere under its words, on the line of its Copy and Bookmark. */
+         a Claude Code or OpenCode page (META_OVER), and elsewhere under its words, on the line of its Copy and
+         Bookmark. */
       const words = n.classList.contains('reply') ? n.querySelector(':scope > .md') : null;
       const stampLine = words && n.querySelector(':scope > .meta');
-      const over = remark || AGENT === 'Claude Code';
+      const over = remark || AGENT === 'Claude Code' || AGENT === 'OpenCode';
       if (stampLine && (stampLine.nextElementSibling === words) !== over) { if (over) words.before(stampLine); else words.after(stampLine); }
       if (row && !n.classList.contains('reply')) steps.push(n);
       else if (remark) steps.push(n);
@@ -8385,7 +8387,8 @@
         entry.stamp = stamp || null;
         entry.body = el('div', 'md');
         /* The time line goes under the words, so that they start at the column's edge; Copy and Bookmark share its
-           line (replyActions, claude-reply-room.css). On a Claude Code page it goes over them (META_OVER). */
+           line (replyActions, claude-reply-room.css). On a Claude Code or OpenCode page it goes over them
+           (META_OVER). */
         if (META_OVER) entry.el.append(meta, entry.body);
         else entry.el.append(entry.body, meta);
         break;

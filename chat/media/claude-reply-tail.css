@@ -4,8 +4,8 @@
 
 /* A reply's image, its Copy and Bookmark, and the space between your message and a reply right after it on a Claude
    Code page, as the Claude Code panel's new look draws them; after chat.css and claude-reply-room.css, whose rules for
-   these parts it replaces there. A Codex page keeps chat.css's, as Codex draws them; an OpenCode page shares the image
-   and the buttons. */
+   these parts it replaces there. A Codex page keeps chat.css's, as Codex draws them; an OpenCode page shares the image,
+   the buttons and the place of the time line. */
 
 /* An image in a reply has the panel's small corner. */
 body:not([data-agent="Codex"]) .md img.reply-image {
@@ -50,16 +50,17 @@ body[data-agent="Claude Code"] .msg.user + .msg.reply.tl {
   padding-top: calc(10px + 4.5px);
 }
 
-/* A reply's time line is over its words (chat.js META_OVER): a line of its own, 20px high, 3px above them and at their
-   left edge, the room above the reply (chat.css, the rule above) above it. Copy and Bookmark keep their row under the
+/* A reply's time line is over its words on a Claude Code or OpenCode page (chat.js META_OVER): a line of its own,
+   20px high, 3px above them and at their left edge, the room above the reply (chat.css, and on a Claude Code page the
+   rule above) above it. Copy and Bookmark keep their row under the
    words, at its right end, in the place and with the height and room claude-reply-room.css gives that row: the line no
    longer shares it, so it leaves no room for them at its end and has the row's whole width. The class .tl named twice
    outweighs claude-reply-room.css's rules for the row, also those of its narrow log. */
-body[data-agent="Claude Code"] .msg.reply.tl.tl:not(.remark) > .meta {
+body:not([data-agent="Codex"]) .msg.reply.tl.tl:not(.remark) > .meta {
   height: 20px;
   margin: 0 0 3px;
   line-height: 20px;
 }
-body[data-agent="Claude Code"] .msg.reply.tl.tl:not(.remark) > .reply-acts {
+body:not([data-agent="Codex"]) .msg.reply.tl.tl:not(.remark) > .reply-acts {
   margin: var(--acts-gap, 3px) 0 calc(var(--acts-below) + var(--line-room, 0px)) auto;
 }

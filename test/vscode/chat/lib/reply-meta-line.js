@@ -5,20 +5,20 @@
 'use strict';
 /*
  * A reply's time line sits under its words, on the row of its Copy and Bookmark, on a Codex page (the stand-in
- * app-server of lib/cx-timeline-rows.js) and an OpenCode page, and over its words, a line of its own before them, with
- * Copy and Bookmark on their row under the words, on a Claude Code page (the stand-in claude of
- * lib/t3-replies-common.js), for test/vscode/chat/run.js. Each page is given a turn as the view model builds it: your
+ * app-server of lib/cx-timeline-rows.js), and over its words, a line of its own before them, with Copy and Bookmark on
+ * their row under the words, on a Claude Code page (the stand-in claude of lib/t3-replies-common.js) and an OpenCode
+ * page, for test/vscode/chat/run.js. Each page is given a turn as the view model builds it: your
  * message, an Agent call whose subagent has ended, a command, and a reply of several paragraphs with the turn's figures
  * (its time, the context's share, the cost and the model).
  *   wide      the reply's first line of words starts where your message's row and the command's row start (the
  *             column's left edge), and its time line is under its words, on one line with Copy and Bookmark: the
- *             middles of the three are level, within a page pixel (on a Claude Code page the time line is over the
- *             words and the buttons are under them, at the row's right end); no call's row has a line of times over its name,
+ *             middles of the three are level, within a page pixel (on a Claude Code and an OpenCode page the time
+ *             line is over the words and the buttons are under them, at the row's right end); no call's row has a line of times over its name,
  *             as the Claude Code panel's new look draws a call, and an Agent row whose subagent has ended shows no
  *             line of its start and end times under it, so that its time shows at most once
  *   headings  a reply that starts with a heading of each level, h1 to h6: its time line is still under its words (over
- *             them on a Claude Code page), in the reading ink without the heading's letter spacing, clear of the words
- *             and level with Copy and Bookmark (on a Claude Code page the buttons under the words); and on a Claude Code and an OpenCode page a remark (a one-line reply before the call it
+ *             them on a Claude Code and an OpenCode page), in the reading ink without the heading's letter spacing,
+ *             clear of the words and level with Copy and Bookmark (there the buttons under the words); and on a Claude Code and an OpenCode page a remark (a one-line reply before the call it
  *             tells of, which never starts with a heading) has its time line before its words, in the reading ink
  *             with no letter spacing
  *   compact   a turn that holds nothing but your /compact, its compaction drawn after it outside the turn, as a
@@ -290,8 +290,8 @@ async function run(t) {
     const drawn = async () => until(async () => { const r = await chat.evaluate(readLine).catch(() => null); return r && r.figures && r.buttons.length === 2 && r.words.endsWith('test file.') ? r : null; }, 15000, 300);
 
     /* Wide: the reply's words at the column's edge, its time line under them on one line with Copy and Bookmark; on a
-       Claude Code page the line over them and the buttons under them. */
-    const over = p.engine === 'claude';
+       Claude Code and an OpenCode page the line over them and the buttons under them. */
+    const over = p.engine !== 'codex';
     await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), whole);
     let r = await drawn();
     if (!check(!!r, `the ${p.agent} page draws the turn with its reply, its figures, Copy and Bookmark`, r || await chat.evaluate(readLine).catch(() => null))) { await opened.done(); continue; }
