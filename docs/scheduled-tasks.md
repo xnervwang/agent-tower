@@ -218,10 +218,11 @@ Choose **Allow** to add the entry, or **Only While VS Code Is Open** to leave it
 
 At the top of the **Scheduled tasks** view, you can check whether tasks can run while VS Code is closed:
 
-- If you chose **Allow** and Agent Tower added the entry, Linux shows `Tasks run while VS Code is closed too: the system starts the background host at boot and every minute.` On macOS and Windows, the message says tasks can run once you have logged in or signed in and tells you how often the system starts the host.
+- If you chose **Allow** and Agent Tower added the entry, Linux shows `Tasks run while VS Code is closed too: the system starts the background host at boot and every minute.` On macOS and Windows, the message says tasks can run once you have logged in or signed in and tells you how often the system starts the host. Choose **Only While Open** to change your answer: Agent Tower removes the entry.
 - If you chose **Only While VS Code Is Open**, you see `Tasks run only while VS Code is open, as you chose.` Choose **Run While Closed** to change your answer.
 - If you have not answered, you see `Tasks run only while VS Code is open until you allow Agent Tower to start its background host by itself.` Choose **Allow** to add the entry.
 - If Agent Tower could not add the entry, you see `Tasks run only while VS Code is open: the entry that starts the background host could not be written` followed by the reason. After you address the problem, choose **Try Again**.
+- If you turned the entry off in **Login Items** on macOS or in **Task Scheduler** on Windows, you see `Tasks run only while VS Code is open:` followed by which entry is off. Agent Tower leaves it off. To run tasks while VS Code is closed again, turn it back on there and choose **Try Again**.
 
 ### With no window open
 
@@ -263,7 +264,7 @@ The launcher records what it does in `~/.agent-tower/run/<machine name>/launcher
 
 ### Turn it off
 
-Choose **Only While VS Code Is Open** when asked, or turn off **Run while VS Code is closed** for each task. Agent Tower removes the entry as soon as you pause or delete the last task that needs it, turn off that task's option, or turn off `agentTower.chat.scheduledTasks`. On Linux, Agent Tower changes only its own two lines in your crontab.
+Choose **Only While VS Code Is Open** when asked or **Only While Open** at the top of the **Scheduled tasks** view, or turn off **Run while VS Code is closed** for each task. Agent Tower removes the entry as soon as you pause or delete the last task that needs it, turn off that task's option, or turn off `agentTower.chat.scheduledTasks`. On Linux, Agent Tower changes only its own two lines in your crontab.
 
 You can also turn off the entry in **System Settings > General > Login Items** on macOS or disable the task in **Task Scheduler** on Windows. The line at the top of the **Scheduled tasks** view turns red and says that tasks run only while VS Code is open because the entry is off. Agent Tower leaves it off.
 

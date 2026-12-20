@@ -295,6 +295,7 @@ function create(deps) {
     if (a === 'openBackground') { await Promise.resolve(vscode.commands.executeCommand('workbench.action.openSettings', 'agentTower.chat.runInBackground')).catch(() => {}); return; }
     if (a === 'restartHost') { await Promise.resolve(vscode.commands.executeCommand('agentTower.chat.restartBackgroundHost')).catch(() => {}); await refresh(); return; }
     if (a === 'allowClosed' && trusted()) { await answer(true); await reviewEntry(); return; }
+    if (a === 'onlyOpen' && trusted()) { await answer(false); await reviewEntry(); return; }
     if (a === 'entryRetry' && trusted()) { await reviewEntry(); return; }
     if (!item || !trusted()) return;
     const name = String(item.task.name || 'Untitled task');
