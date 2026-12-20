@@ -9,7 +9,8 @@
  * (test/fake-codex-app-server.js) and carries its build's plugin tree. An older build leaves a newer build's copy
  * alone, and two builds that cannot be put in order leave each other's. A build from before the STAGED_BY note
  * reinstalls its own copy whenever it finds another one; a newer window then waits before installing its own again, so
- * the two do not swap copies on every pass, and says once in a notification which older Agent Tower does it.
+ * the two do not swap copies on every pass, and says once in a notification which older Agent Tower does it. Windows of
+ * two editors whose token modes differ leave whether Codex loads the plugin to the editor that chose its mode last.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -58,8 +59,10 @@ function room() {
 /* A window of `build` carrying `tree`. `tree` and `build` go to every engine method, as each build would have its own
    engine. Passes run only when the test calls sync(), in place of the watch on config.toml; the watch and the
    ten-minute pass are set an hour out. */
-function windowOf(r, { tree = plugin.SOURCE, build, backOffMs, olderBuilds } = {}) {
+function windowOf(r, { tree = plugin.SOURCE, build, backOffMs, olderBuilds, editor, mode } = {}) {
   const { vscode, control } = fake.create();
+  if (editor) vscode.env.machineId = editor;
+  if (mode) control.state.config['agentTower.tokenMode'] = mode;
   const lines = [];
   const base = localOpener({ channels: r.channels, env: process.env, storage: r.storage, home: r.home });
   const open = (fn) => base((e) => fn(Object.fromEntries(Object.entries(e).map(([k, m]) => [k, (o = {}) => m({ ...o, source: tree, build })]))));
@@ -219,4 +222,38 @@ test('the versions the notification names: copies of this extension in any edito
   fs.writeFileSync(path.join(home, '.vscode-server', 'extensions', '.obsolete'), JSON.stringify({ 'xnervwang.agent-tower-1.1.0': true }));
   assert.deepEqual(olderInstalled({ version: '1.5.0', installed: 5000 }, { home }), ['1.1.0', '1.3.0']);
   assert.deepEqual(olderInstalled({ version: '1.1.0', installed: 900 }, { home }), []);
+});
+
+/* Whether config.toml has Codex load the plugin: 'true', 'false' or 'none'. */
+const loadedIn = (r) => {
+  let text = '';
+  try { text = fs.readFileSync(path.join(r.codexHome, 'config.toml'), 'utf8'); } catch (_) { text = ''; }
+  const m = /\[plugins\."agent-work-plan@agent-tower"\][^[]*?enabled = (true|false)/.exec(text);
+  return m ? m[1] : 'none';
+};
+
+test('windows of two editors, one in Interface features: twenty passes each in turn leave Codex loading the plugin as the editor that chose last has it, and a mode picked later in the other editor then decides', async () => {
+  const r = room();
+  const all = windowOf(r, { build: NEW, editor: 'editor-all', mode: 'all' });
+  const none = windowOf(r, { build: NEW, editor: 'editor-interface', mode: 'interface' });
+  await all.plan.sync();
+  await none.plan.sync();
+  const first = loadedIn(r);
+  const seen = [];
+  for (let i = 0; i < ROUNDS; i++) {
+    await all.plan.sync(); seen.push(loadedIn(r));
+    await none.plan.sync(); seen.push(loadedIn(r));
+  }
+  assert.deepEqual([first, [...new Set(seen)]], ['false', ['false']], 'the Interface features editor opened its window last, and its choice stays');
+  all.control.setConfig('agentTower.tokenMode', 'essential');
+  await all.plan.whenIdle();
+  const picked = loadedIn(r);
+  const after = [];
+  for (let i = 0; i < ROUNDS; i++) {
+    await none.plan.sync(); after.push(loadedIn(r));
+    await all.plan.sync(); after.push(loadedIn(r));
+  }
+  assert.deepEqual([picked, [...new Set(after)]], ['true', ['true']], 'the mode picked later in the other editor loads it, and it stays loaded');
+  all.plan.dispose();
+  none.plan.dispose();
 });

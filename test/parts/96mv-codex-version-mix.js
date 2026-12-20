@@ -16,6 +16,8 @@
  *   skills     two engines (the host and a window, or two hosts during a handover) apply the skill settings to one
  *              Codex home at the same time, each reading the record of what it wrote before the other has saved: every
  *              skill Codex has off from them stays in the record, so that each can be turned on again
+ *   token mode two editors whose token modes differ, one Interface features, share one Codex home: the latest choice
+ *              decides whether Codex loads the plugin, and their windows' passes and reloads change nothing after it
  */
 const fs = require('fs');
 const path = require('path');
@@ -158,5 +160,49 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     await ea.skillSettings.apply(serverOf());
     eq([lost, [...codex.off], codex.budget, record()], [[], [], 0, null],
       'two engines applying other skill settings to one Codex home at once, twenty rounds: no skill they turned off drops out of the record, and with the settings cleared every one is on again and the budget taken out');
+  });
+
+  /* ── token mode ── */
+  await section('token mode', async () => {
+    const r = room('vm-mode');
+    const tree = treeOf('vm-mode-tree', '# mode');
+    try {
+      await r.engine.installPlugin({ source: tree, python: S });
+      const load = () => { const m = /\[plugins\."agent-work-plan@agent-tower"\][^[]*?enabled = (true|false)/.exec(r.config()); return m ? m[1] : 'none'; };
+      const inA = (o) => r.engine.pluginTokenMode({ unload: true, source: tree, client: 'editor-a', mode: 'interface', ...o });
+      const inB = (o) => r.engine.pluginTokenMode({ unload: false, source: tree, python: S, client: 'editor-b', mode: 'all', ...o });
+      let t = 1000;
+      const opened = [await inA({ chosen: true, now: t++ }), load(), await inB({ chosen: true, now: t++ }), load()];
+      const writes = r.count('config/batchWrite');
+      const seen = [];
+      for (let i = 0; i < ROUNDS; i++) {
+        seen.push(await inA({ now: t++ }), load(), await inB({ now: t++ }), load());
+        seen.push(await inA({ chosen: true, now: t++ }), load(), await inB({ chosen: true, now: t++ }), load());
+      }
+      eq([opened, r.count('config/batchWrite') - writes, [...new Set(seen.filter((x) => x === 'true' || x === 'false'))]],
+        [['unloaded', 'false', 'loaded', 'true'], 0, ['true']],
+        'an Interface features editor, then another editor, open a window each; twenty rounds of passes and reloads in both: the later choice keeps the plugin loaded and nothing writes to config.toml');
+      /* The first editor's user picks a mode again: All features, then Interface features. */
+      const changed = [await inA({ unload: false, python: S, mode: 'all', picked: true, now: t++ }), await inA({ picked: true, now: t++ }), load()];
+      const after = r.count('config/batchWrite');
+      for (let i = 0; i < ROUNDS; i++) { await inB({ now: t++ }); await inB({ chosen: true, now: t++ }); }
+      eq([changed, r.count('config/batchWrite') - after, load()], [['left', 'unloaded', 'false'], 0, 'false'],
+        'a mode picked later in the first editor decides: the plugin is unloaded, and the other editor\'s passes and reloads leave it so');
+      /* The other editor's window opens with Essential features, picked while it was closed: a choice of its own. */
+      const essential = [await inB({ mode: 'essential', chosen: true, now: t++ }), load()];
+      eq(essential, ['loaded', 'true'], 'a window that opens with another mode than the one recorded for its editor counts that mode as chosen then');
+      /* The first editor's mode unloads the plugin again, then the user has Codex stop loading it: a mode picked
+         afterwards in the other editor leaves it unloaded. */
+      await inA({ picked: true, now: t++ });
+      await r.engine.setPluginLoaded({ enabled: false });
+      const stopped = [fs.existsSync(path.join(names.planDir(r.home), plugin.UNLOADED_MARKER)), await inB({ picked: true, now: t++ }), load()];
+      eq(stopped, [false, 'left', 'false'], 'Stop Loading makes the plugin one the user stopped: no token mode picked later loads it again');
+      await r.engine.installPlugin({ source: tree, python: S, load: true });
+      /* A newer build's window makes a choice; this build's windows leave whether Codex loads the plugin to it. */
+      await inB({ picked: true, now: t++, build: { version: '999.0.0', installed: 0 } });
+      const byNewer = r.count('config/batchWrite');
+      const held = [await inA({ unload: false, python: S, mode: 'all', picked: true, now: t++ }), await inA({ picked: true, now: t++ })];
+      eq([held, r.count('config/batchWrite') - byNewer], [['held', 'held'], 0], 'once a newer build has written the choice, this build\'s choices change nothing in Codex');
+    } finally { await r.engine.dispose(); }
   });
 };

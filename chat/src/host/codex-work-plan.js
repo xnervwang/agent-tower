@@ -14,7 +14,10 @@
  * and runs the turn without them, and its own panel only shows Review hooks by the message box. The trust is asked
  * once a turn is about to run the hooks, over the message boxes of the window's Codex pages (trustAsk(), below), and
  * the message does not wait for the answer: a trust given then takes effect in the conversations from their next turn
- * (onTrusted). With nothing left to trust after an install the window made by itself, the status bar says so for a
+ * (onTrusted). Whether Codex loads the plugin for the token mode is one setting for every editor sharing Codex's home,
+ * so the window tells the engine its editor (vscode.env.machineId) and whether a choice is being made: the mode found at
+ * the window's first look, a mode picked in it, the Install command; the latest choice made in any editor decides, and
+ * a pass that makes none changes nothing (src/engines/codex/plugin.js followTokenMode). With nothing left to trust after an install the window made by itself, the status bar says so for a
  * moment. While the work plan does not run (Interface features, or Custom with
  * agentTower.chat.workPlan off), the pass at activation neither installs the plugin nor asks about its hooks; a change of
  * the token mode that has it run makes the pass again. A change of the settings config.json follows writes it again. In
@@ -485,11 +488,18 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     if (others.length) sayOnce(`Codex loads ${others.join(', ')}${oursLoaded ? ' beside this copy' : ', and not this copy'}`);
   }
 
-  /* Resolves to the engine's answer: 'unloaded', 'loaded', 'left', or 'failed'. */
-  async function followMode(e) {
+  /* Whether this window has told the engine its token mode as a choice (followMode). */
+  let choseMode = false;
+  const editorId = () => String((vscode.env && vscode.env.machineId) || '') || 'unknown-editor';
+  /* Resolves to the engine's answer: 'unloaded', 'loaded', 'left', 'held' (another editor's later choice, or a newer
+     build, decides) or 'failed'. `picked` for a change of the mode and the Install command; the window's first call
+     tells the mode as found (chosen). */
+  async function followMode(e, { picked = false } = {}) {
     try {
-      const r = await e.pluginTokenMode({ unload: interfaceMode(), python });
-      if (r !== 'left') say(`the token mode is ${tokenMode.labelOf(tokenMode.modeNow(vscode))}: ${typeof r === 'string' ? r : JSON.stringify(r)}`);
+      const r = await e.pluginTokenMode({ unload: interfaceMode(), python, client: editorId(), mode: tokenMode.modeNow(vscode), chosen: !choseMode, picked });
+      if (r !== 'failed') choseMode = true;
+      if (r === 'held') sayOnce('whether Codex loads the plugin follows a token mode chosen later in another editor, or by a newer build of Agent Tower, so this window leaves it');
+      else if (r !== 'left') say(`the token mode is ${tokenMode.labelOf(tokenMode.modeNow(vscode))}: ${typeof r === 'string' ? r : JSON.stringify(r)}`);
       if (r === 'failed') faults++;
       if (r === 'unloaded' || r === 'loaded') besides(others, r === 'loaded');
       return r;
@@ -606,7 +616,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
       problems.trust = null;
       review = [];
       sayOnce(`the work plan does not run (${tokenMode.labelOf(tokenMode.modeNow(vscode))}), so the plugin is not installed and its hooks are not offered for trust`);
-      for (const step of [followMode, writeSettingsIn, (en) => writeZoneIn(en, zone())]) {
+      for (const step of [(en) => followMode(en, { picked: load === true }), writeSettingsIn, (en) => writeZoneIn(en, zone())]) {
         if (disposed) return;
         await step(e);
       }
@@ -629,7 +639,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
       } catch (err) { problems.install = failedAt(INSTALL_STEP, err); say(`installing the plugin failed: ${msgOf(err)}`); }
     } else problems.install = null;
     problems.python = python ? null : noPython();
-    for (const step of [followMode, listFresh, writeSettingsIn, (en) => writeZoneIn(en, zone())]) {
+    for (const step of [(en) => followMode(en, { picked: load === true }), listFresh, writeSettingsIn, (en) => writeZoneIn(en, zone())]) {
       if (disposed) return;
       await step(e);
     }
@@ -1027,7 +1037,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
         let again = false;
         if (mode) {
           if (!interfaceMode()) await locate();
-          const r = await followMode(en);
+          const r = await followMode(en, { picked: true });
           if (r === 'loaded') { fresh = true; await listFresh(en); } else if (r === 'left' && heldOff && workPlanRuns()) again = true;
         }
         await writeSettingsIn(en);

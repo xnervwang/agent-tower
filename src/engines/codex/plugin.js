@@ -80,6 +80,8 @@ const strayCopies = require('./plugin-strays');
 const { buildOrder, newerBuild } = require('../../build-order');
 /* When a process started, to tell the one that staged a copy from a later process given its pid. */
 const procStart = require('../../supervisors/proc-start');
+/* The lock on a file every window writes (TOKEN_CHOICE). */
+const { withLock, writeLocked, readWhole } = require('../../supervisors/lock');
 
 const { MARKETPLACE, PLUGIN, PLUGIN_ID, planDir, cacheDir } = names;
 const SOURCE = path.join(__dirname, '..', '..', '..', 'chat', 'codex-plugin');
@@ -95,6 +97,13 @@ const STAGED_BY = '.staged-by.json';
 const PYCACHE = 'pycache';
 /* Left beside the plans when the token mode, not the user, stopped Codex from loading the plugin. */
 const UNLOADED_MARKER = 'unloaded-by-token-mode';
+/* Beside it: the token mode's choice of each editor sharing this CODEX_HOME, which decides whether Codex loads the
+   plugin (followTokenMode). { format, clients: { [client]: { mode, unload, at } }, by: { version, installed } }: for each
+   editor (vscode.env.machineId) its mode, whether that unloads the plugin and when it was chosen, and the build that
+   wrote the file last. At most CHOICE_KEEP editors are kept, the latest choices. */
+const TOKEN_CHOICE = 'token-mode-choice.json';
+const CHOICE_FORMAT = 1;
+const CHOICE_KEEP = 16;
 /* The defaults of the plugin's own settings (its plan_common.py DEFAULTS). */
 const SETTING_DEFAULTS = Object.freeze({ offerMinTurns: 3, offerMinToolCalls: 25, quietWhenReplyMatches: '' });
 
@@ -588,11 +597,50 @@ async function install({ server, home, stage, source = SOURCE, python = SHIPPED_
 /*
  * Tells Codex to load the plugin or not, leaving it installed, its marketplace registered and its hooks' trust in place,
  * as "Stop Loading the Work Plan Plugin" does. Resolves to { enabled }. It is written for this copy alone, whatever
- * other copies Codex loads.
+ * other copies Codex loads. Once the user has stopped it, UNLOADED_MARKER in CODEX_HOME `home` goes: the plugin is then
+ * one the user stopped, which no later change of the token mode loads again (followTokenMode).
  */
-async function setLoaded({ server, enabled } = {}) {
+async function setLoaded({ server, enabled, home } = {}) {
   await writeConfig(server, enabledEdits(enabled));
+  if (!enabled && home) { try { fs.unlinkSync(path.join(planDir(home), UNLOADED_MARKER)); } catch (e) { if (!e || e.code !== 'ENOENT') throw e; } }
   return { enabled: !!enabled };
+}
+
+/*
+ * Which token mode choice decides whether Codex loads the plugin, from TOKEN_CHOICE in CODEX_HOME `home`, for an editor
+ * `client` whose mode `mode` unloads it or not (`unload`) and a window of build `build`. With `picked` (the user picked a
+ * mode in the window, or ran its Install command) the editor's choice is written as made at `now`; with `chosen` (the
+ * window's first look) only when it is not the one on record, since the mode may have been picked before. The file
+ * names `build` as its writer when it named an older one. Gives { follow, unload } when the window is to bring Codex
+ * in line with the choice: one was made, and its editor's is the latest (one made at the same moment as another
+ * editor's different choice is not); else { follow: false, why }. A file a newer build wrote, or one in a newer form,
+ * is left to that build.
+ */
+function tokenChoice(home, { client, mode = '', unload, chosen, picked, build, now = Date.now() }) {
+  const file = path.join(planDir(home), TOKEN_CHOICE);
+  fs.mkdirSync(planDir(home), { recursive: true });
+  return withLock(file, () => {
+    const v = readWhole(file);
+    const rec = v && typeof v === 'object' && !Array.isArray(v) ? v : null;
+    if (rec && Number.isFinite(rec.format) && rec.format > CHOICE_FORMAT) return { follow: false, why: 'a later build keeps the choice in a newer form' };
+    const by = rec && rec.by && typeof rec.by === 'object' ? rec.by : null;
+    if (by && newerBuild(by, build)) return { follow: false, why: `a newer build of Agent Tower (${by.version || 'no version'}) keeps the choice` };
+    const clients = {};
+    for (const [k, c] of Object.entries((rec && rec.clients && typeof rec.clients === 'object') ? rec.clients : {})) {
+      if (c && typeof c === 'object' && Number.isFinite(c.at)) clients[k] = { mode: typeof c.mode === 'string' ? c.mode : '', unload: c.unload === true, at: c.at };
+    }
+    if (!chosen && !picked) return { follow: false, why: 'no choice was made in this window' };
+    const mine = !!unload;
+    const fresh = !!picked || !clients[client] || clients[client].unload !== mine || clients[client].mode !== String(mode || '');
+    if (fresh || !by || newerBuild(build, by)) {
+      if (fresh) clients[client] = { mode: String(mode || ''), unload: mine, at: now };
+      const kept = Object.fromEntries(Object.entries(clients).sort((a, b) => b[1].at - a[1].at).slice(0, CHOICE_KEEP));
+      writeLocked(file, `${JSON.stringify({ format: CHOICE_FORMAT, clients: kept, by: { version: build.version, installed: build.installed } })}\n`);
+    }
+    const own = clients[client];
+    const later = Object.entries(clients).find(([k, c]) => k !== client && c.unload !== own.unload && c.at >= own.at);
+    return later ? { follow: false, why: 'another editor chose its token mode later' } : { follow: true, unload: own.unload };
+  });
 }
 
 /*
@@ -602,11 +650,22 @@ async function setLoaded({ server, enabled } = {}) {
  * now, so that a Python installed or removed while the mode had the plugin unloaded is the one its hooks start with)
  * and removes the marker. The marker tells a plugin the mode stopped from one the user stopped, which is left as it
  * is. It is written first, so a failed write to Codex leaves a marker rather than a plugin nothing will load.
- * Resolves to 'unloaded', 'loaded', 'failed' (`load` resolved to false; the marker stays) or 'left'.
+ *
+ * Whether Codex loads the plugin is one setting for every editor sharing the CODEX_HOME, and the editors' modes can
+ * differ (two computers on one remote machine, or a window still running with the settings it had when its computer
+ * slept). Given the window's editor (`client`) and its mode (`mode`), the latest choice made decides (tokenChoice), and Codex is changed only
+ * when a choice is made (`chosen`, `picked`): an editor whose choice was made earlier, or a window that made none,
+ * changes nothing, so two windows do not turn the plugin off and on in turn. Without `client` the mode given decides.
+ * Resolves to 'unloaded', 'loaded', 'failed' (`load` resolved to false; the marker stays), 'left', or 'held' when a
+ * choice made elsewhere, or a newer build, decides.
  */
 async function followTokenMode({ server, home, unload, load, agentTowerHome, source = SOURCE, python = SHIPPED_PYTHON, platform = process.platform,
-  machine = pythons.machineName(), build } = {}) {
+  machine = pythons.machineName(), build, client, mode, chosen = false, picked = false, now } = {}) {
   const where = homeOf(server, home);
+  if (client) {
+    const d = tokenChoice(where, { client: String(client), mode, unload, chosen, picked, build: build || ownBuild(), now });
+    if (!d.follow) return chosen || picked ? 'held' : 'left';
+  }
   const marker = path.join(planDir(where), UNLOADED_MARKER);
   if (unload) {
     if (!installedVersions(where).length || loadStateOf(await readConfig(server)) === 'not loaded') return fs.existsSync(marker) ? 'unloaded' : 'left';
@@ -834,9 +893,10 @@ function create(api) {
         load: o.load === undefined ? true : o.load, stage: o.stage, installed: o.installed || undefined, build: o.build || undefined, ...here(o) })),
       pluginHooks: (o = {}) => on(o, (server) => hookStatus({ server, cwds: o.cwds })),
       trustPluginHooks: (o = {}) => on(o, (server) => trustHooks({ server, cwds: o.cwds, shown: o.shown })),
-      setPluginLoaded: (o = {}) => on(o, (server) => setLoaded({ server, enabled: o.enabled })),
+      setPluginLoaded: (o = {}) => on(o, (server, home) => setLoaded({ server, enabled: o.enabled, home })),
       pluginTokenMode: (o = {}) => on(o, async (server, home) => followTokenMode({ server, home, unload: !!o.unload, agentTowerHome: aph(),
-        source: src(o), python: o.unload ? SHIPPED_PYTHON : await pythonOf(o), build: o.build || undefined, ...here(o) })),
+        source: src(o), python: o.unload ? SHIPPED_PYTHON : await pythonOf(o), build: o.build || undefined, client: o.client || '', mode: o.mode || '',
+        chosen: o.chosen === true, picked: o.picked === true, now: o.now, ...here(o) })),
       writePluginSettings: (o = {}) => on(o, async (server, home) => {
         const limit = (await readConfig(server)).compactLimit;
         return writeSettings(home, settingsValues({ ...(o.settings || {}), compactTokenLimit: limit }), { marker: o.marker });
@@ -851,7 +911,7 @@ function create(api) {
 }
 
 module.exports = {
-  create, SOURCE, MANIFEST, DIGEST_FILE, STAGED_BY, stagedBy, stagedStamp, stagerRuns, PYCACHE, UNLOADED_MARKER, SHIPPED, SHIPPED_PYTHON, SETTING_DEFAULTS,
+  create, SOURCE, MANIFEST, DIGEST_FILE, STAGED_BY, stagedBy, stagedStamp, stagerRuns, PYCACHE, UNLOADED_MARKER, TOKEN_CHOICE, tokenChoice, SHIPPED, SHIPPED_PYTHON, SETTING_DEFAULTS,
   RUN_PYTHON, RUN_PYTHON_HOOK, RUN_PYTHON_MCP, RUN_PYTHON_FIT, recordState, othersHavePython, keepRecord,
   pluginVersion, installedVersions, sourceDigest, fitOf, installedDigest, installedFit, installState, checkSource, fitHooks,
   stageMarketplace, stageLock, hookKeys, readConfig, loadStateOf, otherCopies, install, setLoaded, followTokenMode, hookStatus,
