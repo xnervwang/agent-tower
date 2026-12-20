@@ -15,7 +15,8 @@
  * list's rows, its New bar's agent button and that button's menu, which draw the agent's letter icon (logo.js
  * tabDrawings): a row of a conversation open in a tab and stopped, the white letter, C, X or O, on a square of the
  * agent's colour with no dot; the button and its menu, which name no conversation, the letter in a rounded frame, both
- * in the agent's colour. A Claude Code
+ * in the agent's colour. An agent whose program is not installed has its letter white on a grey square there instead
+ * (logo.js MISSING): Antigravity in this window, whose channel names no program and whose home has no agy. A Claude Code
  * page shows Claude Code's official wordmark, packed with them; the title bar's Codex button draws Codex's logo in one
  * colour, and the Agent Tower button draws Agent Tower's own icon. The agents go Claude Code, Codex, OpenCode wherever
  * they are named side by side: the New bar's agent menu, the title bar filter's menu, Account & usage, Choose Model for
@@ -36,7 +37,7 @@ const url = require('url');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const CHAT_ROOT = path.join(ROOT, 'chat');
-const { logoFiles, tabDrawings } = require(path.join(CHAT_ROOT, 'src', 'host', 'logo.js'));
+const { logoFiles, tabDrawings, missingDrawing } = require(path.join(CHAT_ROOT, 'src', 'host', 'logo.js'));
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const CODEX_STAND_IN = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 /* What the stand-in app-server adds for this step: the folder's threads in its list, and their names. */
@@ -94,6 +95,11 @@ const WANT_TAB = Object.fromEntries(AGENTS.map((a) => { const d = tabDrawings(CH
 /* And the framed icon of a conversation not started, as the New bar's agent button and its menu draw it. */
 const WANT_FRAME = Object.fromEntries(AGENTS.map((a) => { const d = tabDrawings(CHAT_ROOT, a).closed; return [a, { light: svgUri(d.light), dark: svgUri(d.dark) }]; }));
 const agentOf = (source) => AGENTS.find((a) => SOURCE[a].includes(source)) || '';
+/* Antigravity's icon while its program is not found, as the New bar's menu draws it, by theme; and whether an agy is on
+   this machine's PATH, which the window's home leaves it (chat/src/antigravity/program.js looks there first). */
+const WANT_AGY_MISSING = Object.fromEntries(['light', 'dark'].map((t) => [t, svgUri(missingDrawing('antigravity')[t])]));
+const agyOnPath = () => String(process.env.PATH || '').split(path.delimiter).filter(Boolean)
+  .some((d) => ['agy', 'agy.exe', 'agy.cmd'].some((n) => { try { return fs.statSync(path.join(d, n)).isFile(); } catch (_) { return false; } }));
 
 /* What the window's settings file holds for this step: the stand-ins as the agents' channels, and no Learn Claude Code
    on a Claude Code page's empty page, which would take the place of the latest conversations there. The Claude Code
@@ -489,12 +495,19 @@ async function run(t) {
       check(!!menu && AGENTS.every((a) => { const x = byAgent(a); return x && x.src === WANT_FRAME[a][which]; }),
         `logos, ${which} theme: the New bar's agent menu lists Claude Code, Codex and OpenCode each with its framed letter icon`,
         (menu || []).map((x) => ({ label: x.label, logo: AGENTS.find((a) => WANT_FRAME[a][which] === x.src) || (x.src ? 'another image' : 'none') })));
+      /* Antigravity, whose program this window does not have, is the agent not installed: its item is grey. */
+      const agy = (menu || []).find((x) => /^Antigravity/.test(x.label));
+      if (agyOnPath()) console.log(`  note  logos, ${which} theme: an agy is on this machine's PATH, so Antigravity is installed here and its grey icon is not looked for`);
+      else {
+        check(!!agy && agy.src === WANT_AGY_MISSING[which], `logos, ${which} theme: the New bar's agent menu draws Antigravity, whose program is not installed here, with its letter white on a grey square`,
+          agy && { label: agy.label, logo: agy.src === WANT_AGY_MISSING[which] ? 'grey' : agy.src ? 'another image' : 'none' });
+      }
       if (which === 'light') {
         await shot('agent-logos-03-new-menu-light', { on: page, part: SIDEBAR, features: ['agent logos'],
-          expect: 'The session list in a light theme with the New bar\'s agent menu open under its agent button: one item for each agent, each name after its letter frame: an orange C in an orange frame for Claude Code, a green X in a green one for Codex and a blue O in a blue one for OpenCode (it may be named after Agent Tower), all three the same size, none filled solid. The agent button itself starts with the letter frame of the agent it names.' });
+          expect: 'The session list in a light theme with the New bar\'s agent menu open under its agent button: one item for each agent, each name after its letter frame: an orange C in an orange frame for Claude Code, a green X in a green one for Codex and a blue O in a blue one for OpenCode (it may be named after Agent Tower), all three the same size, none filled solid. Antigravity, not installed here, has a white A on a square filled grey instead, the same size, plainly grey beside the three coloured frames. The agent button itself starts with the letter frame of the agent it names.' });
       } else {
         await shot('agent-logos-04-new-menu-dark', { on: page, part: SIDEBAR, features: ['agent logos'],
-          expect: 'The same menu in a dark theme: the orange C, green X and blue O, each in a frame of its colour and clear inside, each clear on the dark menu.' });
+          expect: 'The same menu in a dark theme: the orange C, green X and blue O, each in a frame of its colour and clear inside, each clear on the dark menu, and Antigravity\'s white A on a grey square, which reads as grey, not as a colour of its own.' });
       }
       for (let i = 0; i < 3 && await sl.evaluate(() => !!document.querySelector('.sl-ctx')); i++) await page.keyboard.press('Escape');
       await away();
