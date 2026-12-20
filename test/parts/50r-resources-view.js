@@ -8,7 +8,8 @@
  * part with its kind and size, or `missing`, and says when nothing is registered. Remove Now asks first, naming the other
  * conversations that hold the item, removes it and takes it out of each registration; it is not offered for an item
  * another machine made. Unregister changes only this conversation's registration. In Restricted Mode neither does
- * anything. The manifest puts it third in the Conversations panel, named Resources, 资源 in Chinese.
+ * anything. The manifest puts it third in the Conversations panel, named Resources, 资源 in Chinese, there only while
+ * some conversation on this machine has registered something.
  */
 const fs = require('fs');
 const path = require('path');
@@ -50,6 +51,13 @@ module.exports = async ({ eq, tmp, root }) => {
 
   const { vscode, control } = fake.create({ trusted: true });
   let trusted = true;
+  /* ── in the panel only while something is registered ── */
+  const emptyHome = path.join(base, 'empty-home');
+  fs.mkdirSync(emptyHome);
+  const bare = new V.ResourcesProvider(vscode, { resources: R.createResources({ home: () => emptyHome, hostname: () => ME, tmpdirs: () => [temp], uid: () => 'u' }), hostname: () => ME });
+  bare.setFront('claude-code', A);
+  await bare.refresh();
+  eq(control.state.context[V.SHOWN], false, 'with nothing registered on this machine the view keeps out of the panel');
   const resources = R.createResources({ home: () => home, hostname: () => ME, tmpdirs: () => [temp], uid: () => 'u' });
   const titles = { [A]: '“Conv A”', [B]: '“Conv B”' };
   const v = V.createResourcesView({ vscode, resources, trusted: () => trusted, hostname: () => ME, titleOf: (s, id) => titles[id] || `“${id}”` });
@@ -58,6 +66,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const p = v.provider;
   p.setFront('claude-code', A);
   await p.refresh();
+  eq(control.state.context[V.SHOWN], true, 'once a conversation has registered something it is in the panel');
   const drawn = () => p.getChildren().map((it) => { const t = p.getTreeItem(it); return [t.label, t.description, t.contextValue]; });
   eq(drawn(), [['big', 'dir · 3.9 KB', V.MINE], ['note.txt', 'file · 1 B', V.MINE], ['shared', 'dir · 0 B', V.MINE], ['far', 'dir · 0 B', V.THEIRS], ['gone', 'missing', V.THEIRS]],
     'each item is named by its last part and described by its kind and size, or missing; one another machine made has no Remove Now');
@@ -106,6 +115,8 @@ module.exports = async ({ eq, tmp, root }) => {
   const nls = JSON.parse(fs.readFileSync(path.join(root, 'package.nls.json'), 'utf8'));
   const zh = JSON.parse(fs.readFileSync(path.join(root, 'package.nls.zh-cn.json'), 'utf8'));
   const panel = pkg.contributes.views.agentTowerPanel.map((x) => x.id);
+  const when = (pkg.contributes.views.agentTowerPanel.find((x) => x.id === V.VIEW_ID) || {}).when || '';
+  eq(when.split(' && ').includes(V.SHOWN), true, 'and the manifest shows it only while its context key says so', when);
   const inline = pkg.contributes.menus['view/item/context'].filter((m) => /view == agentTower\.resources/.test(m.when)).map((m) => [m.command, m.group]);
   eq([panel, nls['agentTower.resources.name'], zh['agentTower.resources.name'], inline],
     [['agentTower.conversations', 'agentTower.answer', 'agentTower.resources'], 'Resources', '资源',

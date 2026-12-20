@@ -82,7 +82,7 @@ No list appears when a [temporary conversation](temporary-conversations.md#what-
 
 ## The Resources view
 
-**Resources** is the third view in the [**Conversations** tab](conversations-panel.md) of the bottom panel, after **Conversations** and **Answer**. It shows what the conversation in front has registered, and the **Work plan** view follows the same conversation. If your VS Code display language is Simplified Chinese, the Resources view is named **资源**.
+**Resources** is the third view in the [**Conversations** tab](conversations-panel.md) of the bottom panel, after **Conversations** and **Answer**. It shows what the conversation in front has registered, and the **Work plan** view follows the same conversation. If your VS Code display language is Simplified Chinese, the Resources view is named **资源**. The view appears only while a conversation on this machine has something registered.
 
 ### Read an item
 
