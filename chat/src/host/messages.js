@@ -13,6 +13,7 @@
  *   Codex        the same tool, from the work plan's MCP server (named work_plan, so the call is work_plan_<tool>)
  *   Claude Code  message.py send --to <key> with the message in a here-document, run from its Bash tool
  *                (src/host/shell-calls.js reads the command back)
+ *   Antigravity  the same command, run from agy's run_command (shell-calls.js shellCommand())
  *
  * This watches each conversation open here for those calls, as src/host/retitle.js watches set_title's, and
  * confirms a request to send only when that conversation's own events hold a call with the same `to` and the same
@@ -23,7 +24,7 @@
  *
  * No editor API here: the conversation host loads this file too.
  */
-const { messageSends } = require('./shell-calls');
+const { messageSends, asksByCommand, shellCommand } = require('./shell-calls');
 const approvedCalls = require('./approved-calls');
 
 /* The tool's name as the conversation reports the call; OpenCode may put a prefix before a plugin's tool. */
@@ -47,7 +48,7 @@ const KEPT = 16;
 /*
  * deps (all optional):
  *   isOpen(id)          whether the conversation is open in this window
- *   engineOf(id)        'opencode', 'claude' or 'codex'; another answer counts as 'opencode'
+ *   engineOf(id)        'opencode', 'claude', 'codex' or 'antigravity'; another answer counts as 'opencode'
  *   now(), confirmMs, pollMs, log(line)
  */
 function createMessageChecks(deps = {}) {
@@ -79,9 +80,10 @@ function createMessageChecks(deps = {}) {
       const name = String(ev.name || '');
       const input = ev.input && typeof ev.input === 'object' ? ev.input : {};
       const toolId = String(ev.id || '');
-      if (engine === 'claude') {
-        if (name !== 'Bash' || typeof input.command !== 'string') return;
-        for (const m of messageSends(input.command)) saw(id, { to: m.to.trim(), text: m.text, via: 'command', command: input.command, toolId });
+      if (asksByCommand(engine)) {
+        const command = shellCommand(engine, name, input);
+        if (command === null) return;
+        for (const m of messageSends(command)) saw(id, { to: m.to.trim(), text: m.text, via: 'command', command, toolId });
         return;
       }
       if (engine === 'codex' ? name !== CODEX_TOOL : !TOOL.test(name)) return;
@@ -107,8 +109,8 @@ function createMessageChecks(deps = {}) {
     /* A request without `via` comes from a plugin older than `via`, which had only the tool. */
     const via = details && details.via !== undefined ? details.via : 'tool';
     if (!to) return false;
-    /* A Claude Code conversation sends with a command, the others with a tool. */
-    if (via !== (engineOf(id) === 'claude' ? 'command' : 'tool')) { log(`message from ${id} to ${to}: via ${JSON.stringify(via)} is not how this conversation sends`); return false; }
+    /* A Claude Code or Antigravity conversation sends with a command, the others with a tool. */
+    if (via !== (asksByCommand(engineOf(id)) ? 'command' : 'tool')) { log(`message from ${id} to ${to}: via ${JSON.stringify(via)} is not how this conversation sends`); return false; }
     for (let waited = 0; !gone; waited += pollMs) {
       const i = find(id, to, text, at, via);
       if (i >= 0) {

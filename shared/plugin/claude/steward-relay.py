@@ -47,7 +47,11 @@
     python3 steward-relay.py --model <session id or key> <model or ''> [--effort <effort>] --said-at <time>
         [<plugin data directory>]
 
-Run from the steward conversation: its session id comes from CLAUDE_CODE_SESSION_ID. Agent Tower delivers the
+Run from the steward conversation: its session id comes from the variable its agent names in plan_agent.SELF_ENV,
+CLAUDE_CODE_SESSION_ID in Claude Code, and its requests name it by its key (caller()), a Claude Code session id or
+"<plan_agent.SOURCE_ID>:<session id>" for another agent's conversation, such as an Antigravity one's. A plugin data
+directory named on the command line is the folder of Claude Code's plans only when a Claude Code conversation runs
+this. Agent Tower delivers the
 message to that conversation, so it arrives as the user's own message, approvals included, after a first line naming
 this steward. Agent Tower first has the steward's own extension confirm that it ran this command, so give the message
 in a here-document as above.
@@ -297,10 +301,31 @@ windows = steward_table.open_windows
 SCRIPT = "steward-relay.py"
 
 
+def caller():
+    """The key of the conversation running this command (steward_table.py): the session id its agent names in
+    plan_agent.SELF_ENV, a Claude Code one in lower case and another agent's as "<plan_agent.SOURCE_ID>:<session id>";
+    "" when it names none."""
+    sid = os.environ.get(A.SELF_ENV, "") if A.SELF_ENV else ""
+    if not SESSION_NAME.match(sid):
+        return ""
+    return sid.lower() if A.SOURCE_ID == steward_table.CLAUDE else steward_table.managed_id("%s:%s" % (A.SOURCE_ID, sid))
+
+
+def not_run(supervisor=True):
+    """What is printed when caller() names no conversation: one run from the supervisor conversation, or with
+    `supervisor` false, from a conversation of this agent."""
+    if not A.SELF_ENV:
+        return "Not done: %s does not say which conversation runs a command; use its supervisor tools instead." % A.AGENT
+    where = "the supervisor conversation" if supervisor else "%s %s conversation" % ("an" if A.AGENT[:1] in "AEIOU" else "a", A.AGENT)
+    return "Not done: %s is not set, so this was not run from %s." % (A.SELF_ENV, where)
+
+
 def folders(given):
     """(the folder of Claude Code's plans, the folder of the supervisors' table, its relay folder and window entries).
-    `given` is the plugin data directory named on the command line, "" when none was."""
-    plans = given if given else steward_table.claude_plans()
+    `given` is the plugin data directory named on the command line, "" when none was. It is the folder of Claude Code's
+    plans only when a Claude Code conversation runs this; for another agent's, that folder is found as when none is
+    named, as the other agents' supervisor tools find it."""
+    plans = given if given and A.SOURCE_ID == steward_table.CLAUDE else steward_table.claude_plans()
     return plans, steward_table.supervisors_dir(plans)
 
 
@@ -415,8 +440,7 @@ def gone(args):
 
 def named_key(given, sup):
     """steward_table.key_for(given) over this steward's list in the table in `sup`: (key, why)."""
-    me = os.environ.get("CLAUDE_CODE_SESSION_ID", "").lower()
-    return steward_table.key_for(stewards_table(sup), me, given)
+    return steward_table.key_for(stewards_table(sup), caller(), given)
 
 
 def hinted(line, given, key):
@@ -454,12 +478,12 @@ def archive(args):
     if len(ids) > ARCHIVE_MAX:
         print("Not done: %d conversations were named; give at most %d at a time." % (len(ids), ARCHIVE_MAX))
         return 1
-    steward = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
-    if not SESSION_NAME.match(steward):
-        print("Not done: CLAUDE_CODE_SESSION_ID is not set, so this was not run from the supervisor conversation.")
+    me = caller()
+    if not me:
+        print(not_run())
         return 1
     table = stewards_table(sup)
-    refused = [(sid, not_lead(table, steward.lower(), sid)) for sid in ids]
+    refused = [(sid, not_lead(table, me, sid)) for sid in ids]
     for sid, why in refused:
         if why:
             t = steward_table.title_of(table, sid)
@@ -470,9 +494,9 @@ def archive(args):
     directory = os.path.join(sup, RELAY_DIR)
     rid = str(uuid.uuid4())
     request_file, result = write_request(directory, stamped({
-        "id": rid, "action": "archive", "to": ids[0], "ids": ids, "text": "", "steward": steward.lower(),
+        "id": rid, "action": "archive", "to": ids[0], "ids": ids, "text": "", "steward": me,
         "term": steward_table.term_of(table, ids[0]), "terms": {sid: steward_table.term_of(table, sid) for sid in ids},
-        "at": int(time.time() * 1000)}, steward.lower(), "", ids=" ".join(ids)))
+        "at": int(time.time() * 1000)}, me, "", ids=" ".join(ids)))
     deadline = time.time() + WAIT_SECONDS
     while time.time() < deadline:
         if os.path.exists(result):
@@ -501,7 +525,7 @@ def archive(args):
         time.sleep(0.25)
     try:
         os.remove(request_file)
-        print("Not done: nothing took the request. %s." % (steward_table.CARRIED_BY % "this supervisor") + old_build(sup, steward.lower()))
+        print("Not done: nothing took the request. %s." % (steward_table.CARRIED_BY % "this supervisor") + old_build(sup, me))
     except OSError:
         print("Unclear whether it was done: a window took the request but gave no answer in time.")
     return 1
@@ -553,11 +577,10 @@ def transfer(args):
         print("Not done: --auto needs a reason, in a here-document.")
         return 1
     names = rest[1:] or (read_input().split() if not sys.stdin.isatty() else [])
-    steward = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
-    if not SESSION_NAME.match(steward):
-        print("Not done: CLAUDE_CODE_SESSION_ID is not set, so this was not run from the supervisor conversation.")
+    me = caller()
+    if not me:
+        print(not_run())
         return 1
-    me = steward.lower()
     if target == me:
         print("Not done: the target is this supervisor itself.")
         return 1
@@ -674,9 +697,9 @@ def model(args):
             print('Not done: --said-at takes a time as steward-peek.py --said prints it, such as "2026-01-15 09:30:00 UTC", '
                   "or that time in epoch milliseconds.")
             return 2
-    steward = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
-    if not SESSION_NAME.match(steward):
-        print("Not done: CLAUDE_CODE_SESSION_ID is not set, so this was not run from the supervisor conversation.")
+    me = caller()
+    if not me:
+        print(not_run())
         return 1
     key, why = named_key(rest[0], sup)
     if why:
@@ -685,7 +708,7 @@ def model(args):
     key = key or rest[0]
     other = steward_table.is_other(steward_table.managed_id(key))
     wait = OTHER_WAIT_SECONDS if other else WAIT_SECONDS
-    got = supervising.request_model(steward.lower(), key, rest[1], given.get("--effort", ""), via="command", data=data,
+    got = supervising.request_model(me, key, rest[1], given.get("--effort", ""), via="command", data=data,
                                     wait=wait, claimed_wait=wait, said_at=at)
     print(hinted(supervising.describe(got, "model"), rest[0], key))
     return 0 if supervising.succeeded(got, "model") else 1
@@ -709,11 +732,10 @@ def suggest_title(args):
     if steward_table.is_other(key) and not steward_table.allowed(key):
         print("Not done: a supervisor cannot act on conversations of %s." % steward_table.label_of(key))
         return 1
-    steward = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
-    if not SESSION_NAME.match(steward):
-        print("Not done: CLAUDE_CODE_SESSION_ID is not set, so this was not run from the supervisor conversation.")
+    me = caller()
+    if not me:
+        print(not_run())
         return 1
-    me = steward.lower()
     table = stewards_table(sup)
     if not steward_table.manages(table, me, key):
         print('Not done: %s is not on your list.' % ('"%s" (%s)' % (title(table, key), key) if title(table, key) != key else key))
@@ -741,7 +763,8 @@ def suggest_title(args):
     if " ".join(was.split()) == new:
         print('Not noted: "%s" is the title already.' % new)
         return 1
-    mine = os.path.join(data, me + ".json")
+    # Where a rename through supervising.py keeps this steward's titling record too.
+    mine = supervising.titling_plan({"plans": data}, sup, me)
     soon = soon_note(mine)
     try:
         earlier = note_suggestion(mine, key, was, new, why)
@@ -835,13 +858,10 @@ def main(argv):
     if other and not steward_table.allowed(target):
         print("Not done: a supervisor cannot send to conversations of %s." % steward_table.label_of(target))
         return 1
-    steward = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
-    if not SESSION_NAME.match(steward):
-        print("Not done: CLAUDE_CODE_SESSION_ID is not set, so this was not run from a Claude Code conversation."
-              if action == "--handoff" else
-              "Not done: CLAUDE_CODE_SESSION_ID is not set, so this was not run from the supervisor conversation.")
+    me = caller()
+    if not me:
+        print(not_run(supervisor=action != "--handoff"))
         return 1
-    me = steward.lower()
     resuming = action == "--resume"
     text = ""
     # A resume's message is optional. Without a here-document or a pipe, the read would wait forever.

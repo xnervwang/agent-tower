@@ -60,6 +60,11 @@ function parse(key) {
 const isClaude = (key) => typeof key === 'string' && SESSION.test(key);
 const isOther = (key) => typeof key === 'string' && !SESSION.test(key) && KEY.test(key) && !key.startsWith(CLAUDE + ':');
 const allowed = (key) => isOther(key) && OTHER_SOURCES.includes(parse(key).sourceId);
+/* The other agents whose supervisors ask with steward-relay.py from a shell tool, as Claude Code's do, and have no
+   supervise_* tools. */
+const SCRIPT_SOURCES = Object.freeze(['antigravity']);
+/* Whether supervisor `key` asks with the supervise_* tools: another agent's, other than those of SCRIPT_SOURCES. */
+const usesTools = (key) => isOther(key) && !SCRIPT_SOURCES.includes(parse(key).sourceId);
 
 function managedId(x) {
   if (typeof x !== 'string') return '';
@@ -97,5 +102,5 @@ function fileNamesOf(key) {
   return [name, ...sourceIds.OPENCODE_IDS.filter((id) => id !== p.sourceId).map((id) => `${id}__${p.sessionId}`)];
 }
 
-module.exports = { CLAUDE, SESSION, KEY, OTHER_SOURCES, LABELS, keyOf, parse, isClaude, isOther, allowed, managedId, current, planFileOk,
-  labelOf, fileNameOf, fileNamesOf };
+module.exports = { CLAUDE, SESSION, KEY, OTHER_SOURCES, LABELS, SCRIPT_SOURCES, keyOf, parse, isClaude, isOther, allowed, usesTools, managedId,
+  current, planFileOk, labelOf, fileNameOf, fileNamesOf };
