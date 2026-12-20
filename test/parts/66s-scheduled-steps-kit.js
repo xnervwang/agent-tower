@@ -146,8 +146,12 @@ module.exports = async ({ eq, tmp, root }) => {
     const ctx = { name: 'probe', until: async (fn) => fn(), sleep: async () => {}, check: () => true };
     const withIt = tabsOf(['Problems', 'Conversations', 'Supervisor', `${title} (1)`]);
     const without = tabsOf(['Problems', 'Conversations', 'Supervisor']);
-    eq([await K.kit(withIt.w, ctx, {}).hasTab(), await K.kit(without.w, ctx, {}).hasTab(), /executeCommand\("workbench\.view\.extension\.agentTowerPanel"/.test(withIt.said[0] || '')],
+    eq([await K.kit(withIt.w, ctx, {}).hasTab(), await K.kit(without.w, ctx, {}).hasTab(), /executeCommand\("agentTower\.conversations\.focus"/.test(withIt.said[0] || '')],
       [true, false, true], 'hasTab() finds the Scheduled tasks tab by its title among the bottom panel\'s tabs, which it shows first');
+    /* A container's own command, workbench.view.extension.<id>, hides a panel container already in front: the kit shows
+       each container it reads by a view's focus command, which only shows it. */
+    eq(/exec\(\s*[`'"]workbench\.view\.extension\./.test(fs.readFileSync(path.join(LIB, 'scheduled-kit.js'), 'utf8')), false,
+      'and the kit shows the containers it reads by a view\'s focus command, never by the container\'s own, which hides a panel container in front');
     const steps = fs.readdirSync(LIB).filter((n) => /^scheduled-.*\.js$/.test(n) && n !== 'scheduled-kit.js');
     const parts = steps.flatMap((n) => [...fs.readFileSync(path.join(LIB, n), 'utf8').matchAll(/\bshot\('([\w-]+)', \{[^}]*?\bpart: (\w+)/g)].map((m) => [m[1], m[2]]));
     eq([parts.length >= 10, parts.filter(([, p]) => !['PANEL', 'EDITOR', 'NOTICES'].includes(p))], [true, []],

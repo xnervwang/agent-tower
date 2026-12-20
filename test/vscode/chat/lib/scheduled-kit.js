@@ -232,17 +232,19 @@ function kit(w, t, prof) {
   const { setting, exec } = helpers(call);
   const k = { setting, exec, page, call };
 
-  const headers = async (container, part) => {
-    await exec(`workbench.view.extension.${container}`);
+  /* Each container is shown by its first view's focus command, which only ever shows it: the container's own command
+     (workbench.view.extension.<id>) hides a panel container already in front, so a second read in a row saw nothing. */
+  const headers = async (focus, part) => {
+    await exec(focus);
     await sleep(400);
     return page.evaluate((s) => [...document.querySelectorAll(`${s} .pane-header`)].filter((h) => h.offsetParent)
       .map((h) => (h.querySelector('.title') || h).textContent.replace(/\s+/g, ' ').trim()), part).catch(() => []);
   };
-  k.panes = () => headers('agentTowerPanel', PANEL);
-  k.sidePanes = () => headers('agentTowerSessions', SIDEBAR);
+  k.panes = () => headers('agentTower.conversations.focus', PANEL);
+  k.sidePanes = () => headers('agentTower.sessions.focus', SIDEBAR);
   /* As test/vscode/ui.js reads them: a tab's label, or its aria-label, which can add a key or a badge after it. */
   k.panelTabs = async () => {
-    await exec('workbench.view.extension.agentTowerPanel');
+    await exec('agentTower.conversations.focus');
     await sleep(400);
     return page.evaluate(() => [...document.querySelectorAll('.part.panel .composite-bar .action-label')]
       .map((a) => (a.getAttribute('aria-label') || a.innerText || '').replace(/\s+/g, ' ').trim()).filter(Boolean)).catch(() => []);
