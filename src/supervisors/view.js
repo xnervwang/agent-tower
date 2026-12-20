@@ -355,10 +355,12 @@ const DASH = 'M5 8.5C5 8.22386 5.22386 8 5.5 8H10.5C10.7761 8 11 8.22386 11 8.5C
    wrap the title's last word. The crown takes no room of its own on the title's lines, so that it never wraps onto a
    line by itself: the title keeps room for it at its right (.name.sup), and the crown reaches into that room from the
    end of the last word. Where the panel is 420px or narrower, that and the row's questions and Lead it from here go on
-   a line of their own under the row, starting below its role, so that they get the panel's width less that indent:
+   a line of their own under the row, starting below its title: the indent is the box, the role (its 4.6em in its .85em
+   font), the dot and the gaps between them, so that they get the panel's width less that indent:
    beside the title they would be squeezed to a letter or two, or to nothing. The title then takes what its line leaves,
    wrapping, so that the row's time stays at the end of its first line. A row's dot is in the fixed colours of the chat
-   tabs' dots (chat/src/host/logo.js DOTS) and of the session list's, the same in every theme. */
+   tabs' dots (chat/src/host/logo.js DOTS) and of the session list's, the same in every theme, and at full strength in
+   an unticked row too. */
 const STYLE = `body{font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);color:var(--vscode-foreground);padding:4px 8px;container-type:inline-size}
 p{margin:.3em 0}ul{list-style:none;margin:0;padding:0}
 .head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-bottom:6px}
@@ -389,7 +391,7 @@ body.vscode-light .role.lead,body.vscode-high-contrast-light .role.lead{color:co
 .eyes .pop{display:none;position:absolute;right:0;top:100%;z-index:10;flex-direction:column;gap:2px;padding:6px 8px;border-radius:4px;width:max-content;max-width:calc(100cqw - 16px);white-space:normal;
 background:var(--vscode-editorHoverWidget-background,var(--vscode-editorWidget-background,#252526));border:1px solid var(--vscode-editorHoverWidget-border,var(--vscode-widget-border,#454545));color:var(--vscode-editorHoverWidget-foreground,var(--vscode-foreground,#ccc))}
 .eyes:hover .pop,.eyes:focus-within .pop{display:flex}.eyes .pop .tag{margin-left:6px;font-size:.85em;font-weight:600}.eyes .pop .popsub{margin-top:4px;opacity:.75;font-size:.85em}
-.row{display:flex;align-items:center;gap:6px;padding:2px 0;white-space:nowrap}.row:not(.managed)>:not(input):not(.box){opacity:.7}
+.row{display:flex;align-items:center;gap:6px;padding:2px 0;white-space:nowrap}.row:not(.managed)>:not(input):not(.box):not(.dot){opacity:.7}
 .name{color:var(--vscode-textLink-foreground);text-decoration:none;flex:0 100000 auto;min-width:4em;white-space:normal;overflow-wrap:anywhere}
 .name.sup{padding-right:19px}.name .crown{margin-right:-19px}
 .by{flex:1 1 0;min-width:4em;max-width:max-content;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.8}
@@ -400,7 +402,7 @@ background:var(--vscode-editorHoverWidget-background,var(--vscode-editorWidget-b
 .env{flex:0 0 auto;display:inline-flex;line-height:1}.env svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linejoin:round}.empty,.away,.stale,.full{opacity:.7}.away button,.stale button{margin-left:6px}
 .group{margin-bottom:6px}.ghead{display:flex;align-items:center;gap:6px;padding:2px 0;font-weight:600}.ghead .count{opacity:.6;font-weight:normal}.group ul{padding-left:18px}
 @container (max-width:420px){.row:has(.doing),.row:has(.by){flex-wrap:wrap;row-gap:2px}.row:has(.doing)::before,.row:has(.by)::before{content:'';order:1;flex-basis:100%;height:0}
-.row:has(.doing) .name,.row:has(.by) .name{flex:1 1 0}.row .doing,.row .by{order:2;flex:0 1 auto;margin-left:calc(18px + 6px)}.row .questions,.row .take{order:2}}`;
+.row:has(.doing) .name,.row:has(.by) .name{flex:1 1 0}.row .doing,.row .by{order:2;flex:0 1 auto;margin-left:calc(18px + 6px + 4.6em * .85 + 6px + 8px + 6px)}.row .questions,.row .take{order:2}}`;
 
 /* The page kit the chat page runs (chat/media/kit.js), whose labels() draws a hover label in the page for the
    explanations the panel puts on data-why. */
