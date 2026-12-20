@@ -11,6 +11,8 @@
  *
  *   ties       two builds of one version with no install time each carry another plugin: the copy in place stays
  *              while the build that staged it runs, and is replaced once it does not
+ *   AGENTS.md  two windows save Codex's instructions in turn while <CODEX_HOME>/AGENTS.md is a symbolic link to a file
+ *              of the user's: the link stays, and the file it points to holds what was saved last
  */
 const fs = require('fs');
 const path = require('path');
@@ -77,5 +79,46 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       eq([r.count('plugin/install') - before, plugin.installedDigest(r.home, '1.0.0') === plugin.sourceDigest(b)], [1, true],
         'once the process that staged a tied copy is no longer running, the other build replaces it once, and then keeps it');
     } finally { await r.engine.dispose(); }
+  });
+
+  /* ── AGENTS.md ── */
+  await section('AGENTS.md', async () => {
+    const one = room('vm-agents');
+    const env = { FAKE_CODEX_EXTRA: extra, CODEX_HOME: one.home };
+    const two = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fakeServer], env }], env: process.env, agentTowerHome: one.aph });
+    const repo = tmp('vm-agents-repo');
+    const target = path.join(repo, 'codex-AGENTS.md');
+    const link = path.join(one.home, 'AGENTS.md');
+    fs.writeFileSync(target, 'From the repository.\n');
+    fs.chmodSync(target, 0o640);
+    fs.symlinkSync(target, link);
+    const state = () => {
+      let isLink = false, to = '';
+      try { isLink = fs.lstatSync(link).isSymbolicLink(); to = isLink ? fs.readlinkSync(link) : ''; } catch (_) { /* gone */ }
+      let text = null;
+      try { text = fs.readFileSync(target, 'utf8'); } catch (_) { /* gone */ }
+      return { isLink, to, text };
+    };
+    const left = () => [...fs.readdirSync(one.home), ...fs.readdirSync(repo)].filter((n) => n.endsWith('.tmp'));
+    try {
+      const seen = [];
+      for (let i = 0; i < ROUNDS; i++) {
+        await one.engine.saveInstructions({ contents: `Round ${i}, first window.\n` });
+        seen.push(state());
+        await two.saveInstructions({ contents: `Round ${i}, second window.\n` });
+        seen.push(state());
+      }
+      const wrong = seen.filter((x, i) => !x.isLink || x.to !== target || x.text !== `Round ${Math.floor(i / 2)}, ${i % 2 ? 'second' : 'first'} window.\n`);
+      eq([wrong.length, left(), (fs.statSync(target).mode & 0o777).toString(8), (await one.engine.personalization()).instructions.contents],
+        [0, [], '640', `Round ${ROUNDS - 1}, second window.\n`],
+        'two windows saving AGENTS.md in turn, twenty rounds each: it stays a link to the file it pointed to, which holds each save as it lands and keeps its permissions');
+      /* A link given relative to its folder, whose file is not there yet. */
+      fs.unlinkSync(link);
+      fs.unlinkSync(target);
+      fs.symlinkSync(path.relative(one.home, target), link);
+      await two.saveInstructions({ contents: 'Written through a relative link.\n' });
+      eq([fs.lstatSync(link).isSymbolicLink(), fs.readlinkSync(link) === path.relative(one.home, target), fs.readFileSync(target, 'utf8')],
+        [true, true, 'Written through a relative link.\n'], 'a relative link whose file is missing stays a link, and the save creates the file it points to');
+    } finally { await one.engine.dispose(); await two.dispose(); }
   });
 };
