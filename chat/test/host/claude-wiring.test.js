@@ -34,6 +34,6 @@ test("the window's wrapper passes on the plan, spend tags, output styles and Rep
 
 test("after signing in or out, Claude Code's engine reads its account again, then Account & usage", () => {
   assert.match(INDEX, /if \(e && typeof e\.accountChanged === 'function'\) Promise\.resolve\(\)\.then\(\(\) => e\.accountChanged\(\)\)/);
-  assert.match(INDEX, /createSignIn\(\{ vscode, engines: \(\) => backend\.engines\(\), log, onClosed: \(engineId\) => \{ if \(engineId === 'claude'\) claudeAccountChanged\(\); else if \(engineId === 'codex'\) codexAccountChanged\(\); \} \}\)/);
+  assert.match(INDEX, /createSignIn\(\{ vscode, engines: \(\) => backend\.engines\(\), log, onClosed: \(engineId\) => \{\n\s*if \(engineId === 'claude'\) claudeAccountChanged\(\); else if \(engineId === 'codex'\) codexAccountChanged\(\); else if \(engineId === 'antigravity'\) antigravitySignedIn\(\);\n\s*\} \}\)/);
   assert.match(INDEX, /accountChanged: \(\) => claudeAccountChanged\(\) \}\);/);
 });

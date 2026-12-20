@@ -82,9 +82,9 @@ const { outcomeOf, sameText } = require('../delivery-receipt');
 const LIST_MS = 15000;
 /* How long a window that went away while it delivered a message may still take to have handed it on. */
 const HANDED_WAIT_MS = 300;
-const ENGINE_OF_SOURCE = Object.freeze({ 'claude-code': 'claude', codex: 'codex' });
-const SOURCE_OF_ENGINE = Object.freeze({ claude: 'claude-code', codex: 'codex' });
-const LABELS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
+const ENGINE_OF_SOURCE = Object.freeze({ 'claude-code': 'claude', codex: 'codex', antigravity: 'antigravity' });
+const SOURCE_OF_ENGINE = Object.freeze({ claude: 'claude-code', codex: 'codex', antigravity: 'antigravity' });
+const LABELS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' });
 
 const sourceIdOf = (engine) => (engine === 'opencode' ? sourceIds.opencodeId() : SOURCE_OF_ENGINE[engine] || '');
 const engineOfSource = (sourceId) => (sourceIds.isOpencode(sourceId) ? 'opencode' : ENGINE_OF_SOURCE[sourceId] || '');

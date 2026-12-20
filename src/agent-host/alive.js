@@ -27,8 +27,8 @@
  *                                `attached` is 0, and names it a new conversation while a window shows it
  *   The file is read again at most every `everyMs`.
  *
- *   sourceIdOf(engine)           the source id of an engine's conversations: 'claude-code', 'codex', or OpenCode's id
- *                                in use
+ *   sourceIdOf(engine)           the source id of an engine's conversations: 'claude-code', 'codex', 'antigravity', or
+ *                                OpenCode's id in use
  *
  * No editor API here.
  */
@@ -38,7 +38,7 @@ const { mergeEnded } = require('../supervisors/turn-ends');
 const EVERY_MS = 2000;
 /* What state.json says a conversation does (state.js); anything else reads as stopped. */
 const STATES = Object.freeze(['working', 'waiting', 'background', 'stopped']);
-const SOURCE_OF_ENGINE = Object.freeze({ claude: 'claude-code', codex: 'codex' });
+const SOURCE_OF_ENGINE = Object.freeze({ claude: 'claude-code', codex: 'codex', antigravity: 'antigravity' });
 
 const sourceIdOf = (engine) => (engine === 'opencode' ? sourceIds.opencodeId() : SOURCE_OF_ENGINE[engine] || '');
 
