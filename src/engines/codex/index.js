@@ -280,14 +280,16 @@ function modelInfoOf(m) {
  * and skillsListBudget and disabledSkills, written into Codex's config.toml (skill-settings.js); followUpQueueMode,
  * what a message sent while a turn runs does, and reviewDelivery, where /review runs (conversation.js); and timeZone,
  * the reader's time zone, which each message tells Codex (tellTimeZone is for the work plan plugin's own sentence,
- * plugin.js). For tests also spawn, proc (the /proc folder), hostPid (in place of this extension host's pid), home,
- * version, openWaitMs (in place of OPEN_WAIT_MS), leavingWaitMs (in place of LEAVING_WAIT_MS), moveWaitMs (in place of
- * MOVE_WAIT_MS), serverIdleMs (in place of SERVER_IDLE_MS), quietListMs (in place of QUIET_LIST_MS), initTimeoutMs
- * (how long an app-server has to answer initialize: app-server.js), outputSchedule(fn, ms) (in place of setTimeout for
- * the waits after which what a running command printed is passed on, returning a function that calls one off:
- * live-output.js), relaunchLookMs (in place of conversation.js RELAUNCH_LOOK_MS), alive(pid) (whether a process runs,
- * where there is no /proc to read), platform and arch (in place of process.platform and process.arch, for finding the
- * program; platform also for whether /proc is read for commands left running, src/engines/codex/background.js).
+ * plugin.js). In the conversation host also journalMark(id), its mark of its journal of conversation `id`, which each
+ * checkpoint keeps (checkpointOf). For tests also spawn, proc (the /proc folder), hostPid (in place of this extension
+ * host's pid), home, version, openWaitMs (in place of OPEN_WAIT_MS), leavingWaitMs (in place of LEAVING_WAIT_MS),
+ * moveWaitMs (in place of MOVE_WAIT_MS), serverIdleMs (in place of SERVER_IDLE_MS), quietListMs (in place of
+ * QUIET_LIST_MS), initTimeoutMs (how long an app-server has to answer initialize: app-server.js), outputSchedule(fn,
+ * ms) (in place of setTimeout for the waits after which what a running command printed is passed on, returning a
+ * function that calls one off: live-output.js), relaunchLookMs (in place of conversation.js RELAUNCH_LOOK_MS),
+ * alive(pid) (whether a process runs, where there is no /proc to read), platform and arch (in place of process.platform
+ * and process.arch, for finding the program; platform also for whether /proc is read for commands left running,
+ * src/engines/codex/background.js).
  */
 function createEngine(ctx = {}) {
   /* The window and the conversation host both name the engine at the start of each line it logs. */
@@ -388,14 +390,37 @@ function createEngine(ctx = {}) {
      (checkpoint.js), built from its open conversations (conversation.js durable()). */
   const savers = new WeakMap();
   const saverOf = (h) => (h && savers.get(h)) || null;
+  /* Whether a line of the output of `h`, or of any other app-server of this engine, is being taken now. */
+  const reading = (h) => (!!h && !!h.rpc && h.rpc.inLine) || [...servers.values()].some((e) => !!e.handle && !!e.handle.rpc && e.handle.rpc.inLine)
+    || [...retiring.keys()].some((x) => !!x.rpc && x.rpc.inLine);
+  /*
+   * The conversation host's mark of its journal of conversation `c` (ctx.journalMark), taken with the checkpoint's
+   * `offset`: every event of the output before that byte has been given, and none after it, so that a later host that
+   * takes the app-server on cuts the journal there and has what follows told again (adoptNow() resumesAt). None while
+   * `c` holds what a command printed for an event still to come (live-output.js), which comes from lines before
+   * `offset`; none from a host that keeps no journal, or has no record of the conversation.
+   */
+  function markOf(c) {
+    if (typeof ctx.journalMark !== 'function' || (typeof c._holdsOutput === 'function' && c._holdsOutput())) return null;
+    try {
+      const m = ctx.journalMark(c.id);
+      return m && typeof m === 'object' ? m : null;
+    } catch (e) { log(`the journal mark of ${c.id}: ${e.message}`); return null; }
+  }
   function checkpointOf(h) {
     const entry = entryOf.get(h);
     if (!entry || h.exited || !h.durable) return null;
+    /* While a line is being taken `offset` is already past it, and the events of that line may not all have been given:
+       the checkpoint then has no marks, and is written again once the line is handled. */
+    const mid = typeof ctx.journalMark === 'function' && reading(h);
+    if (mid) { const sv = saverOf(h); if (sv) sv.saveAfter(); }
     const threads = {};
     for (const c of open.values()) {
       if (c._server !== h || typeof c._durable !== 'function') continue;
       if ((typeof c.standsBy === 'function' && c.standsBy()) || (typeof c.sendBlocked === 'function' && c.sendBlocked())) continue;
-      threads[c.id] = c._durable();
+      const t = c._durable();
+      const mark = mid ? null : markOf(c);
+      threads[c.id] = mark ? { ...t, mark } : t;
     }
     return { engine: ID, format: checkpoint.FORMAT, channel: entry.channel.name, launch: launchKey(entry.channel), hostPid, suspended: false, info: h.info || {},
       offset: h.rpc ? h.rpc.offset : 0, nextId: h.rpc ? h.rpc.nextId : 1, threads };
@@ -1581,9 +1606,13 @@ function createEngine(ctx = {}) {
    * its channel's app-server again if the channel still starts Codex the same way and has no app-server yet. Otherwise
    * it takes no new turn (retiring), and its conversations move to the channel's current app-server as soon as none of
    * their work runs on the old one. Each conversation of its checkpoint comes back open, as the earlier host had it.
-   * Resolves { conversations: [{ conv, replaysTurn }], start() }: start() quietly re-sends the open requests that
-   * predate the replayed output, and replays each app-server's output from the earliest byte one of its conversations
-   * needs.
+   * Resolves { conversations: [{ conv, replaysTurn } or { conv, resumesAt }], start() }: replaysTurn names the turn its
+   * checkpoint has running, which is told again from its first event ('' for none); resumesAt, given instead to one
+   * with no turn running whose checkpoint has a mark of the conversation host's journal, where this host keeps one, is
+   * that mark: the host cuts the journal there, and what came after it is told again as the output is read on, the
+   * checkpoint having been written whether or not the earlier host handed over. start() quietly re-sends the open
+   * requests that predate the replayed output, and replays each app-server's output from the earliest byte one of its
+   * conversations needs.
    */
   async function adoptNow(children = []) {
     const list = Array.isArray(children) ? children : [];
@@ -1607,7 +1636,7 @@ function createEngine(ctx = {}) {
       const key = now ? now.name : String(kept.channel || pick().name);
       const same = !!now && launchKey(now) === kept.launch && !servers.has(key);
       const entry = { channel: now || { name: key, program: '', args: [], env: {} }, ready: null, handle: null, usedAt: Date.now() };
-      const a = { child, kept, threads, from, replayTo, entry, key, same, handle: null, convs: [], early: [], waits: [], caught: false };
+      const a = { child, kept, threads, from, replayTo, entry, key, same, handle: null, convs: [], early: [], waits: [], caught: false, marked: 0 };
       let handle = null;
       handle = adoptAppServer(child, { offset: from, nextId: (Number(kept.nextId) || 1) + checkpoint.ID_GAP, info: kept.info, log,
         onNotification: (method, p) => route(method, p, key, handle), onRequest: (method, p, id) => routeRequest(method, p, id, handle),
@@ -1629,13 +1658,17 @@ function createEngine(ctx = {}) {
         a.convs.push(conv);
         for (const ask of early) a.early.push({ conv, ask });
         for (const r of reqs) a.waits.push(waitFor(a, conv, r));
-        out.push({ conv, replaysTurn: t.turn && t.turn.turnId ? String(t.turn.turnId) : '' });
+        const turn = t.turn && t.turn.turnId ? String(t.turn.turnId) : '';
+        const mark = !turn && typeof ctx.journalMark === 'function' && t.mark && typeof t.mark === 'object' ? t.mark : null;
+        if (mark) a.marked += 1;
+        out.push(mark ? { conv, resumesAt: mark } : { conv, replaysTurn: turn });
       }
       if (!same) retiring.set(handle, entry);
       each('adoptedHost', { hostPid: Number(kept.hostPid) || 0, pid: child.pid, threads: a.convs.map((c) => c.id) });
       adopted.push(a);
       const unread = Number(child.outputSize) > replayTo ? `; it wrote ${Number(child.outputSize) - replayTo} byte(s) while no host read it` : '';
-      log(`took on the app-server ${child.pid} of channel ${key} an earlier host left${same ? '' : ', which takes no new turn here'}, with ${a.convs.length} conversation(s), reading its output again from byte ${from} (to ${replayTo})${unread}`);
+      const how = child.handedOver === true ? ' as it handed over' : child.handedOver === false ? ' without handing it over' : '';
+      log(`took on the app-server ${child.pid} of channel ${key} an earlier host left${how}${same ? '' : ', which takes no new turn here'}, with ${a.convs.length} conversation(s)${a.marked ? ` (${a.marked} back from their journal marks)` : ''}, reading its output again from byte ${from} (to ${replayTo})${unread}`);
     }
     if (adopted.length) watchIdle();
     return {

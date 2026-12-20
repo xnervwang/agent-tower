@@ -12,17 +12,25 @@
  * `channel` is the channel the app-server was started for and `launch` how that channel launched Codex at the time
  * (index.js launchKey), `hostPid` the host that wrote it, `suspended` whether that host handed over (the last one its
  * suspend() wrote), `info` the app-server's answer to initialize, `offset` the byte of its output just past the last
- * line read, and `nextId` the id of the next request. `threads` has an entry for each open conversation loaded in
- * it (conversation.js durable()): the thread without its turns, its current settings, its state when its running turn
+ * line read, and `nextId` the id of the next request. `threads` has an entry for each open conversation loaded in it
+ * (conversation.js durable()): the thread without its turns, its current settings, its state when its running turn
  * began and the output byte that turn began at (its current state and the byte past the last line read when no turn
  * runs, or when the start of the turn Codex has answered turn/start with is not read yet), the turn itself, the
- * requests the app-server has made of it, and the requests it sent that start or join a turn. Only byte offsets, ids, settings
- * and the conversation's own bookkeeping go in: no message text and nothing the app-server said.
+ * requests the app-server has made of it, and the requests it sent that start or join a turn; and `mark`, the
+ * conversation host's mark of its journal of the conversation (ctx.journalMark), taken with `offset`, which a later
+ * host cuts that journal at when no turn runs (index.js checkpointOf, adoptNow() resumesAt). Only byte offsets, ids,
+ * settings, journal marks and the conversation's own bookkeeping go in: no message text and nothing the app-server
+ * said.
  *
- * Written at once as a turn starts or ends, the app-server asks something, a conversation opens or closes, and before
- * a request that starts or joins a turn is written (save); after an answer has been written to the app-server
- * (saveAfter), so that if the host stops in between, the host that takes over still has the request and asks it again
- * instead of losing it; and within SOON_MS of what changes between turns (saveSoon).
+ * Written at once as a turn starts or ends, the app-server asks something, a conversation opens or closes, before a
+ * request that starts or joins a turn is written, and after an event that comes from no line of the output while no
+ * turn runs (save); after an answer has been written to the app-server (saveAfter), so that if the host stops in
+ * between, the host that takes over still has the request and asks it again instead of losing it; and within SOON_MS of
+ * what changes between turns (saveSoon). A conversation has no mark in one written while a line of the output is being
+ * taken, as the events of that line may not all have been given while `offset` is already past it (one written once the
+ * line is handled follows, saveAfter), nor while what a command printed is held for an event still to come
+ * (live-output.js). The format stays 1 with `mark`: a build that does not know it passes it over and tells the
+ * conversation again from `offset`, as before.
  */
 
 const FORMAT = 1;

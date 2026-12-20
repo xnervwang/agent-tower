@@ -24,6 +24,7 @@
  *   end(id)          the call has its result: what is held for it is dropped, and its wait called off
  *   clear()          the same for every call, as the conversation closes
  *   size             the calls it holds anything for or has passed anything on for
+ *   holding          whether it holds anything printed for an event still to come
  *
  * `schedule(fn, ms)`, in place of setTimeout, returns a function that calls the wait off; `now()` gives each event's
  * time. `interval`, `lateInterval`, `slowInterval`, `shown`, `lateMax` and `max` are there for checks.
@@ -102,6 +103,7 @@ function createLiveOutput({ emit, now = Date.now, schedule = null, interval = IN
     end,
     clear() { for (const key of [...calls.keys()]) end(key); },
     get size() { return calls.size; },
+    get holding() { for (const c of calls.values()) if (c.held) return true; return false; },
   };
 }
 
