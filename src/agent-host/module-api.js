@@ -40,9 +40,10 @@
  *                          for an approval or an answer (`waiting` true), or it did not take it (its program stopped as
  *                          it came, the host let go of it or is stopping), with the reason, and `elsewhere` true when
  *                          another process has it open; 'uncertain' when that is not known. `extra`, optional, goes
- *                          with the message to the conversation's send() over what the engine adds itself, as a
- *                          scheduled task's turnTrigger for Codex (src/engines/codex/conversation.js send); it does
- *                          not reach a Claude Code conversation through the window that shows it. A Codex conversation takes it into the turn
+ *                          with the message to the conversation's send() over what the engine adds itself
+ *                          (codex-deliver.js extra(), which gives a scheduled task's message to Codex with its
+ *                          turnTrigger); it does not reach a Claude Code conversation through the window that shows
+ *                          it. A Codex conversation takes it into the turn
  *                          that runs, in the words of codex-deliver.js for a refusal, and takes no message from another
  *                          conversation before its first message (codex-deliver.js unstarted). A message from another conversation
  *                          (src/message-line.js) to one that runs tools without asking goes into its
@@ -356,7 +357,7 @@ function createModuleApi(inner) {
     }
     /* The conversation's own receipt (src/delivery-receipt.js) says whether it took the message: one whose program
        stopped as it came, or that the host let go of meanwhile, did not, and the answer says why. */
-    const more = Object.assign({}, codexDeliver.extra(rec.engine) || {}, extra && typeof extra === 'object' && !Array.isArray(extra) ? extra : {});
+    const more = Object.assign({}, codexDeliver.extra(rec.engine, body) || {}, extra && typeof extra === 'object' && !Array.isArray(extra) ? extra : {});
     const sendExtra = Object.keys(more).length ? more : undefined;
     if (typeof inner.hand === 'function') {
       const got = inner.hand(rec.key, body, sendExtra);

@@ -150,29 +150,40 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   /* ── The Codex part of the host's delivery ── */
   eq([codexDeliver.extra('codex'), codexDeliver.extra('claude'), codexDeliver.extra('opencode')], [{ followUp: 'steer' }, undefined, undefined],
     'a Codex conversation takes a message the host hands it into the turn that runs; the other engines\' take it as they do');
+  {
+    const { WAKEUP_PREFIX } = require(path.join(root, 'chat', 'src', 'timer-line.js'));
+    const scheduled = `${scheduledPrefix('Morning triage')}Look at the queue.`;
+    eq([codexDeliver.extra('codex', scheduled), codexDeliver.extra('codex', 'Look at the queue.'), codexDeliver.extra('codex', `${WAKEUP_PREFIX}Look again.`),
+      codexDeliver.extra('claude', scheduled), codexDeliver.extra('opencode', scheduled)],
+    [{ followUp: 'steer', turnTrigger: 'agent_tower_schedule' }, { followUp: 'steer' }, { followUp: 'steer' }, undefined, undefined],
+    'a scheduled task\'s message starts a Codex turn named as Agent Tower\'s schedule\'s; no other message does, and no other engine is given it');
+  }
 
   /* ── A run on a stand-in of the module API ── */
-  /* The module API of a host that has no window and does not have the conversation open until open() is called; its
-     deliver() starts a turn that replies `reply`. `statuses` gives what record() says of the conversation's status, one
-     answer after the other, the last one kept. */
-  function fakeApi(engine, { windows = 0, statuses = ['idle'], reply = 'PONG' } = {}) {
+  /* The module API of a host that has `windows` windows and does not have the conversation open until open() is
+     called; its deliver() is answered by the events events(text) gives, by default a turn that replies `reply`.
+     `statuses` gives what record() says of the conversation's status, one answer after the other, the last one kept;
+     said.seen has each, and the deliveries the last one seen before each. */
+  function fakeApi(engine, { windows = 0, statuses = ['idle'], reply = 'PONG', events = null } = {}) {
     const id = IDS[engine], key = `${engine}:${id}`;
     const listeners = new Set();
-    const said = { opened: [], delivered: [], records: 0 };
+    const said = { opened: [], delivered: [], seen: [] };
     let open = false;
     const emit = (ev) => { for (const fn of [...listeners]) fn({ key, ev }); };
+    const turn = (text) => [{ type: 'turnStart' }, { type: 'userMessage', text }, { type: 'text', delta: reply }, { type: 'turnEnd', reason: 'endTurn' }];
     const api = {
       windows: () => windows,
       record: (k) => {
         if (!open || k !== key) return null;
-        const status = statuses[Math.min(said.records++, statuses.length - 1)];
+        const status = statuses[Math.min(said.seen.length, statuses.length - 1)];
+        said.seen.push(status);
         return { key, id, engine, cwd: '/work/project', status, permission: null };
       },
       open: async (...args) => { said.opened.push(args); open = true; },
       onEvent: (fn) => { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
       deliver: async (k, text, extra) => {
-        said.delivered.push({ key: k, text, extra });
-        setImmediate(() => { emit({ type: 'turnStart' }); emit({ type: 'userMessage', text }); emit({ type: 'text', delta: reply }); emit({ type: 'turnEnd', reason: 'endTurn' }); });
+        said.delivered.push({ key: k, text, extra, after: said.seen[said.seen.length - 1] });
+        setImmediate(() => { for (const ev of (events || turn)(text)) emit(ev); });
         return { outcome: 'submitted' };
       },
     };
@@ -187,6 +198,37 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([r.outcome, r.reason, r.conversationKey, r.summary, f.said.opened.map((a) => a[0]), f.said.delivered.length, String((f.said.delivered[0] || {}).text || '').startsWith(scheduledPrefix('Morning triage'))],
       ['done', null, f.key, 'PONG', [IDS[engine]], 1, true],
       `${engine}: a run opens the conversation the host does not have open, sends the prompt under the task's first line, and ends done with the reply`);
+    eq([f.said.opened[0] && f.said.opened[0][1], f.said.delivered[0] && f.said.delivered[0].extra], [{ engine }, undefined],
+      `${engine}: it opens the conversation with its task's engine alone, and adds nothing of an engine's own to the message`);
+  }
+
+  /* With no window, an agent the host cannot continue a conversation of without one. */
+  {
+    const f = fakeApi('antigravity');
+    const r = await dispatcher(f.api)(runOf('antigravity'), { prompt: 'Look at the queue.' });
+    eq([r.outcome, String(r.reason || '').split(':')[0], f.said.opened.length, f.said.delivered.length], ['skipped', 'no-window', 0, 0],
+      'with no VS Code window open, a run of an agent the host cannot continue a conversation of without one is skipped, no-window, touching nothing');
+    const g = fakeApi('antigravity', { windows: 1 });
+    const s = await dispatcher(g.api)(runOf('antigravity'), { prompt: 'Look at the queue.' });
+    eq([s.outcome, g.said.delivered.length], ['done', 1], 'with a window open it goes on');
+    const u = fakeApi('claude');
+    const x = await dispatcher(u.api)(runOf('claude', { target: { kind: 'conversation', key: 'gemini:abc', engine: 'gemini', sessionId: 'abc', cwd: '/work/project' } }), { prompt: 'Look.' });
+    eq([x.outcome, String(x.reason || '').split(':')[0], u.said.opened.length], ['skipped', 'agent-unknown', 0], 'a run of an agent the registry does not have opens nothing');
+  }
+
+  /* A turn begun as the run is about to send. */
+  {
+    /* What record() says: on opening, when the wait ends, as the run is about to send, and after. */
+    const f = fakeApi('claude', { statuses: ['idle', 'idle', 'working', 'idle'] });
+    const r = await dispatcher(f.api)(runOf('claude'), { prompt: 'Reply with the single word PONG.' });
+    eq([r.outcome, f.said.delivered.length, f.said.seen.indexOf('working') >= 0, f.said.delivered[0] && f.said.delivered[0].after], ['done', 1, true, 'idle'],
+      'to a conversation that takes a message into the turn that runs, a run that finds a turn begun waits for it, and sends once none runs');
+    const q = fakeApi('opencode', { statuses: ['idle', 'idle', 'working'], events: (text) => [
+      { type: 'userMessage', text, held: true }, { type: 'text', delta: 'The turn before.' }, { type: 'turnEnd', reason: 'endTurn' },
+      { type: 'turnStart' }, { type: 'userMessage', text }, { type: 'text', delta: 'PONG' }, { type: 'turnEnd', reason: 'endTurn' }] });
+    const s = await dispatcher(q.api)(runOf('opencode'), { prompt: 'Reply with the single word PONG.' });
+    eq([s.outcome, s.summary, q.said.delivered.length, q.said.delivered[0] && q.said.delivered[0].after], ['done', 'PONG', 1, 'working'],
+      'to one that keeps it for a turn of its own, the run sends it, and its turn is the one after the running one');
   }
 
   /* ── The host's open() ── */
@@ -211,6 +253,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       let code = '';
       try { await api.open(IDS.claude); } catch (e) { code = String((e && e.code) || ''); }
       eq([asked, code], [[IDS.claude], 'notFound'], 'the host\'s open() of an id with no engine asked opens it with the engine the router names');
+      code = '';
+      try { await api.open(IDS.claude, { engine: 'claude' }); } catch (e) { code = String((e && e.code) || ''); }
+      eq([asked, code], [[IDS.claude], 'notFound'], 'asked to open it with one engine, it does not when the router names another: no other engine is asked');
+      try { await api.open(IDS.claude, { engine: 'opencode' }); } catch (_) { /* the stand-in opens nothing */ }
+      eq(asked, [IDS.claude, IDS.claude], 'with the engine the router names, it opens it');
     } finally { await host.close({}).catch(() => {}); }
   }
   await wait(1);

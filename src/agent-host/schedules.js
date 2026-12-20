@@ -13,8 +13,9 @@
  *
  *   schedules.list { folder? }            { tasks: [{ task, state, lastRuns, unseen, readOnly, next, running, queued }],
  *                                         on, machine }: `lastRuns` the latest five records, newest first; `unseen`
- *                                         how many ended records the user has not seen; `readOnly` 'format-newer' or
- *                                         'machine-other' for a task this host shows and leaves alone, else null;
+ *                                         how many ended records the user has not seen; `readOnly` 'format-newer',
+ *                                         'machine-other' or 'agent-unknown' for a task this host shows and leaves
+ *                                         alone, else null;
  *                                         `next` the next three runs ({ slot, at }) of an active one; `folder` keeps
  *                                         those whose target is in that folder
  *   schedules.create { task }             { id } or { refused }
@@ -49,11 +50,12 @@
  * list that long may have been cut short, as Codex's is), that cannot be told and the run goes on.
  *
  * The module returns { holdsHost(), onHoldsHost(fn), setDispatch(fn), targetGone(task), scheduler, requests, dispose() }: holdsHost() is true
- * while the switch is on and a task of this machine is active, approved and set to run with VS Code closed, or a run
- * is waiting or under way, for host.js not to end as idle then; fn(holding) hears each change of it.
+ * while the switch is on and a task of this machine is active, approved and set to run with VS Code closed, of an agent
+ * whose conversations the host can continue with no window (src/engines/registry.js resumesWithoutWindow), or a run is
+ * waiting or under way, for host.js not to end as idle then; fn(holding) hears each change of it.
  *
  * The entry (autostart.js reconcile) is made to be there while the core wants it (wantsEntry(): the switch on and a
- * task of this machine active, approved and set to run with VS Code closed) and the user allowed it (enabled.json
+ * task of this machine active, approved and set to run with VS Code closed, of such an agent) and the user allowed it (enabled.json
  * `autostart` true, which a window writes once the user answers), and not there otherwise: when the module starts,
  * after each request that changes a task, and when the core's wish changes (a task that expires). Its result goes to
  * the host's log. opts.autostart ({ reconcile, backend? }, main.js gives autostart.js) turns this on.
@@ -193,7 +195,7 @@ function create(opts = {}) {
     /* The mode the conversation is in now, opened in the host for it when it is not; '' when it cannot be read. */
     async function modeNow(t) {
       let rec = safe(() => api.record(String(t.key || '')));
-      if (!rec) { try { await api.open(String(t.sessionId || '')); } catch (_) { /* not readable now */ } rec = safe(() => api.record(String(t.key || ''))); }
+      if (!rec) { try { await api.open(String(t.sessionId || ''), { engine: String(t.engine || '') }); } catch (_) { /* not readable now */ } rec = safe(() => api.record(String(t.key || ''))); }
       return (rec && rec.permission && rec.permission.mode) || '';
     }
     async function resumed(a) {

@@ -11,15 +11,22 @@
  * takes longer than the task's maxRunMinutes as a timeout; the answer here is { outcome, reason, conversationKey,
  * summary }, `reason` a fixed word, a colon and what happened, as the core keeps it.
  *
+ * What a run does by its conversation's engine it reads from the engine's description (src/engines/registry.js), never
+ * from the engine's name: whether the host can continue the conversation with no window (resumesWithoutWindow), and
+ * what the conversation does with a message that comes during a turn (midTurnMessage).
+ *
  * In order, a run:
+ *   0. Is skipped, no-window, when no VS Code window is open and the host cannot continue a conversation of its engine
+ *      without one; agent-unknown for an engine the registry does not have (the core leaves such a task alone already).
  *   1. Has the engines loaded. A host no window has configured loads them without one (host.js loadWithoutWindow()):
  *      a load that failed is failed, env-failed; one that loaded an engine or a channel short of what it needs
  *      (`incomplete`, engines-config.js loadable()) fails a run of a conversation of that engine or on that channel,
  *      env-incomplete, naming what it lacks.
- *   2. Has the conversation open in the host: one archived in a window's session list, or temporary with its tab
- *      closed and its deletion counting down (closed-temps.js), is gone (skipped, target-gone, which pauses the task);
- *      one another process has open (a terminal, Claude Code's own panel) is skipped, target-busy-elsewhere; with no
- *      engines it is failed, engines-not-loaded.
+ *   2. Has the conversation open in the host, opened with the task's engine alone (host.js open() `engine`), so that an
+ *      id the router would give another engine, its default among them, is not opened (open-failed): one archived in a
+ *      window's session list, or temporary with its tab closed and its deletion counting down (closed-temps.js), is
+ *      gone (skipped, target-gone, which pauses the task); one another process has open (a terminal, Claude Code's own
+ *      panel) is skipped, target-busy-elsewhere; with no engines it is failed, engines-not-loaded.
  *   3. Waits while a turn runs, and SETTLE_MS more once it ends, as a wake-up does (src/engines/codex/wakeup.js); one
  *      that waits for the user to approve or answer something is not sent to (waiting-approval).
  *   4. Looks at the folder and the permission mode: a folder whose real path is not there, or is not the one the task
@@ -29,9 +36,12 @@
  *      while the mode could not be read takes the mode the first run finds (onRecorded), unless that mode runs every
  *      tool unasked.
  *   5. Sends the prompt under the scheduled task's first line (chat/src/timer-line.js), which says the schedule sent it,
- *      not the user, answering nothing; to a Codex conversation with turnTrigger agent_tower_schedule
- *      (TURN_TRIGGER), Codex's field for what began a turn. A message the window keeps in its message box (`drafted`:
- *      Claude Code does not trust the folder there) is failed, drafted; one whose taking is not known is unknown.
+ *      not the user, answering nothing; what an engine adds to such a message is the host's delivery's (codex-deliver.js
+ *      extra(): Codex's turnTrigger agent_tower_schedule). A turn begun since the wait ended is waited for again where
+ *      the conversation would take the message into it (midTurnMessage 'steer'), up to TRIES times; where it keeps the
+ *      message for a turn of its own ('queue'), the message is sent and the run's turn is the one after the running
+ *      one. A message the window keeps in its message box (`drafted`: Claude Code does not trust the folder there) is
+ *      failed, drafted; one whose taking is not known is unknown.
  *   6. Waits for the turn to end: failed when it ended in an error, done otherwise, with the turn's reply as the summary
  *      (the core takes its first paragraph and leaves out what looks like a credential). A Claude Code conversation
  *      whose mode could not be read before the message read wider after it pauses the task (permission-widened).
@@ -45,11 +55,14 @@ const fs = require('fs');
 const path = require('path');
 const { scheduledPrefix } = require('../../chat/src/timer-line');
 const permissionModes = require('../schedules/permission');
+const registry = require('../engines/registry');
 const { SETTLE_MS } = require('../engines/codex/wakeup');
 
-/* Codex's turnTrigger for a scheduled task's turn: Agent Tower's own value, not Codex's automation_heartbeat_scheduled. */
-const TURN_TRIGGER = 'agent_tower_schedule';
 const POLL_MS = 5000;
+/* How many times a run waits again for a turn begun as it was about to send. */
+const TRIES = 20;
+/* send()'s answer when a turn began as it was about to send, to a conversation that would take the message into it. */
+const AGAIN = Symbol('again');
 
 /* A run's answer. */
 const out = (outcome, reason, more = {}) => Object.assign({ outcome, reason: reason || null }, more);
@@ -111,7 +124,7 @@ function create(opts = {}) {
     if (closedTemporary(t.engine, t.sessionId)) return out('skipped', 'target-gone: its conversation is temporary and waits to be deleted');
     let rec = api.record(t.key);
     if (rec) return rec;
-    try { await api.open(t.sessionId); } catch (e) {
+    try { await api.open(t.sessionId, { engine: t.engine }); } catch (e) {
       const code = e && e.code;
       if (code === 'elsewhere') return out('skipped', `target-busy-elsewhere: ${said(e)}`);
       if (code === 'notConfigured') return out('failed', 'engines-not-loaded: the conversation host has no engines loaded');
@@ -169,15 +182,22 @@ function create(opts = {}) {
     try { opts.onRecorded(task, rec.permission.mode); } catch (err) { say(`keeping the permission mode of task ${task.id}: ${said(err)}`); }
   }
 
-  /* 5 and 6. */
-  async function send(task, run, rec) {
+  /* 5 and 6. `desc` the engine's description. */
+  async function send(task, run, rec, desc) {
     const key = rec.key;
+    /* A turn begun since the wait ended: the message would go into it, or wait behind it. */
+    const now = api.record(key);
+    const behind = !!now && now.status === 'working';
+    if (behind && desc.midTurnMessage !== 'queue') return AGAIN;
     const text = `${scheduledPrefix(task.name)}${run.prompt}`;
     const parts = [];
     let mine = false;
     let gap = false;
+    /* The turn that runs as the message is sent is not the run's, whose turn comes once that one has ended. */
+    let ahead = behind;
     const ended = nextEvent(key, (ev) => {
       if (!ev) return null;
+      if (ahead) { if (ev.type === 'turnEnd') ahead = false; return null; }
       if (ev.type === 'userMessage' && typeof ev.text === 'string' && ev.text.replace(/\r\n/g, '\n').startsWith(text.slice(0, text.indexOf('\n') + 1))) { mine = true; return null; }
       if (ev.type === 'turnStart') { mine = true; return null; }
       if (!mine) return null;
@@ -192,9 +212,8 @@ function create(opts = {}) {
       if (ev.type === 'toolCall' || ev.type === 'toolResult' || ev.type === 'reasoning' || ev.type === 'textEnd') gap = true;
       return null;
     }, { gone: () => !api.record(key) });
-    const extra = rec.engine === 'codex' ? { turnTrigger: TURN_TRIGGER } : undefined;
     let got;
-    try { got = await api.deliver(key, text, extra); } catch (e) { got = { outcome: 'failed', reason: said(e) }; }
+    try { got = await api.deliver(key, text); } catch (e) { got = { outcome: 'failed', reason: said(e) }; }
     const r = got && typeof got === 'object' ? got : {};
     const base = { conversationKey: key };
     if (r.outcome !== 'submitted') {
@@ -223,8 +242,15 @@ function create(opts = {}) {
     return out('done', end.reason === 'aborted' ? 'aborted: the turn was stopped before it ended' : null, { ...base, summary: reply });
   }
 
+  /* How many VS Code windows the host has; none when it does not say. */
+  const windowsNow = () => { try { return typeof api.windows === 'function' ? Number(api.windows()) || 0 : 0; } catch (_) { return 0; } };
+
   return async function dispatch(task, run) {
     const t = task.target || {};
+    /* 0. */
+    const desc = registry.byId(t.engine);
+    if (!desc) return out('skipped', `agent-unknown: ${JSON.stringify(String(t.engine || ''))} is no agent this version of Agent Tower knows`);
+    if (!desc.resumesWithoutWindow && windowsNow() === 0) return out('skipped', `no-window: ${desc.label} cannot continue a conversation while no VS Code window is open`);
     const e = await engines(t.engine);
     if (e.why) return e.why;
     const o = await opened(t);
@@ -232,14 +258,18 @@ function create(opts = {}) {
     const key = o.key;
     const lacking = (e.channels || []).find((x) => x.channel && x.channel === o.channel);
     if (lacking) return out('failed', `env-incomplete: ${lackOf(lacking)}`, { conversationKey: key });
-    const w = await idle(key);
-    if (w.outcome) return Object.assign(w, { conversationKey: key });
-    const rec = w.rec;
-    const why = folderWhy(task, rec) || permissionWhy(task, rec);
-    if (why) return Object.assign(why, { conversationKey: key });
-    keep(task, rec);
-    return send(task, run, rec);
+    for (let i = 0; i < TRIES; i++) {
+      const w = await idle(key);
+      if (w.outcome) return Object.assign(w, { conversationKey: key });
+      const rec = w.rec;
+      const why = folderWhy(task, rec) || permissionWhy(task, rec);
+      if (why) return Object.assign(why, { conversationKey: key });
+      keep(task, rec);
+      const r = await send(task, run, rec, desc);
+      if (r !== AGAIN) return r;
+    }
+    return out('failed', 'not-received: the conversation never stopped its turns long enough', { conversationKey: key });
   };
 }
 
-module.exports = { create, TURN_TRIGGER, POLL_MS };
+module.exports = { create, POLL_MS, TRIES };
