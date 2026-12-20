@@ -5,8 +5,8 @@
 'use strict';
 /*
  * The uninstall hook (src/uninstall.js): package.json names it and the package carries it; it loads in plain Node; and it
- * removes Agent Tower's work plan plugin from Codex and from Claude Code only from the last copy on the machine, and only
- * from an agent that holds the plugin, saying where the plans went or why nothing was removed.
+ * removes Agent Tower's work plan plugin from Codex, Claude Code and Antigravity only from the last copy on the machine,
+ * and only from an agent that holds the plugin, saying where the plans went or why nothing was removed.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -68,7 +68,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       const u = setUp('uninstall-last');
       const s = stand(['1.0.0'], { kept: '/backup/plans-x/codex' });
       const said = await run({ extensionPath: u.ext, env: u.env, home: u.home, agentTowerHome: u.agentTowerHome, ...s.opts });
-      eq([said, s.calls, s.lines], [{ codex: 'removed', claude: 'not installed' },
+      eq([said, s.calls, s.lines], [{ codex: 'removed', claude: 'not installed', antigravity: 'not installed' },
         [['installedVersions', u.env.CODEX_HOME], ['open', u.env.CODEX_HOME, u.agentTowerHome], ['uninstallPlugin']],
         [`removed the work plan plugin from ${u.env.CODEX_HOME}; its plans were copied to /backup/plans-x/codex`]],
       'the last copy removes the plugin from the CODEX_HOME it runs with, and says where the plans were copied');
@@ -78,7 +78,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       const u = setUp('uninstall-failed');
       const s = stand(['1.0.0'], new Error('config.toml still lists the agent-tower marketplace'));
       const said = await run({ extensionPath: u.ext, env: u.env, home: u.home, agentTowerHome: u.agentTowerHome, ...s.opts });
-      eq([said, s.lines], [{ codex: 'failed', claude: 'not installed' }, [`the work plan plugin was not removed from ${u.env.CODEX_HOME}: config.toml still lists the agent-tower marketplace`]],
+      eq([said, s.lines], [{ codex: 'failed', claude: 'not installed', antigravity: 'not installed' }, [`the work plan plugin was not removed from ${u.env.CODEX_HOME}: config.toml still lists the agent-tower marketplace`]],
         'a removal Codex refuses is said, not thrown');
     }
 
@@ -88,12 +88,39 @@ module.exports = async ({ eq, note, tmp, root }) => {
       const said = await run({ extensionPath: u.ext, env: u.env, home: u.home, agentTowerHome: u.agentTowerHome, ...s.opts });
       return [said, s.calls.some((c) => c[0] === 'open')];
     };
-    eq(await leftAlone('uninstall-other-editor', { otherEditor: true }), [{ codex: 'other copies', claude: 'other copies' }, false],
+    eq(await leftAlone('uninstall-other-editor', { otherEditor: true }), [{ codex: 'other copies', claude: 'other copies', antigravity: 'other copies' }, false],
       'another editor\'s copy keeps the plugin in both agents, and Codex is not started');
-    eq(await leftAlone('uninstall-update', { marked: false }), [{ codex: 'other copies', claude: 'other copies' }, false],
+    eq(await leftAlone('uninstall-update', { marked: false }), [{ codex: 'other copies', claude: 'other copies', antigravity: 'other copies' }, false],
       'a copy its editor has not marked for deletion, as after an update, keeps the plugin');
-    eq(await leftAlone('uninstall-gone', {}, []), [{ codex: 'not installed', claude: 'not installed' }, false],
+    eq(await leftAlone('uninstall-gone', {}, []), [{ codex: 'not installed', claude: 'not installed', antigravity: 'not installed' }, false],
       'a plugin Codex no longer holds is left alone without starting Codex');
+
+    /* Antigravity: the plugin's folder in ~/.gemini/config/plugins, put there as the window puts it, goes with its entry in
+       config.json, and the plans stay; another plugin's folder of the same name is left alone. */
+    {
+      const agy = require(path.join(root, 'src', 'engines', 'antigravity', 'plugin.js'));
+      const u = setUp('uninstall-antigravity');
+      const home = agy.homeIn(u.env, u.home);
+      await agy.install({ home, python: null, platform: 'linux', machine: 'm1' });
+      fs.writeFileSync(agy.configFile(home), JSON.stringify({ plugins: { 'agent-work-plan': { enabled: true } } }));
+      const plan = path.join(agy.planDir(home), 'c0ffee00-0000-4000-8000-0000000000e5.json');
+      fs.mkdirSync(path.dirname(plan), { recursive: true });
+      fs.writeFileSync(plan, '{"nodes":[]}');
+      const s = stand([], { kept: '' });
+      const said = await run({ extensionPath: u.ext, env: u.env, home: u.home, agentTowerHome: u.agentTowerHome, ...s.opts });
+      eq([said, fs.existsSync(agy.pluginDir(home)), fs.existsSync(plan), JSON.parse(fs.readFileSync(agy.configFile(home), 'utf8')), s.lines],
+        [{ codex: 'not installed', claude: 'not installed', antigravity: 'removed' }, false, true, { plugins: {} },
+          [`Antigravity: removed the work plan plugin from ${agy.pluginDir(home)} and its entry in ${agy.configFile(home)}; its plans stay in ${agy.planDir(home)}`]],
+        'the last copy removes the plugin from Antigravity and its entry in config.json, and says the plans stay where they are');
+      const v = setUp('uninstall-antigravity-foreign');
+      const vhome = agy.homeIn(v.env, v.home);
+      fs.mkdirSync(agy.pluginDir(vhome), { recursive: true });
+      fs.writeFileSync(path.join(agy.pluginDir(vhome), 'plugin.json'), '{"name":"agent-work-plan"}');
+      const t = stand([], { kept: '' });
+      const left = await run({ extensionPath: v.ext, env: v.env, home: v.home, agentTowerHome: v.agentTowerHome, ...t.opts });
+      eq([left.antigravity, fs.existsSync(path.join(agy.pluginDir(vhome), 'plugin.json')), t.lines.length], ['another plugin', true, 1],
+        'a folder of that name that Agent Tower did not put there is left in place, and the hook says so');
+    }
 
     /* deactivate starts the hook at once when its editor is taking this copy away, rather than leaving it until the folder
        is deleted, which in remote development is the remote server's next start. */
@@ -144,7 +171,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       const said = `agent-work-plan@agent-tower was taken out of ${config}; its plans were copied to /backup/plans-x/claude`;
       const s = claudeStand({ outcome: 'removed', kept: '/backup/plans-x/claude', said });
       const r = await run({ extensionPath: u.ext, env: u.env, home: u.home, agentTowerHome: u.agentTowerHome, ...s.opts });
-      eq([r, s.calls, s.lines], [{ codex: 'not installed', claude: 'removed' },
+      eq([r, s.calls, s.lines], [{ codex: 'not installed', claude: 'removed', antigravity: 'not installed' },
         [['find'], ['removeSync', '/bin/claude-here', config, u.agentTowerHome, STAMP]], [`Claude Code: ${said}`]],
       'the last copy takes the plugin out of the Claude Code folder of the home it runs with, through the claude program found, and logs where the plans went');
 
@@ -152,7 +179,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       const dir = path.join(other.home, 'elsewhere-claude');
       const t = claudeStand({ outcome: 'copy failed', kept: '', said: 'the plans could not be copied (no space)' });
       const failed = await run({ extensionPath: other.ext, env: { ...other.env, CLAUDE_CONFIG_DIR: dir }, home: other.home, ...t.opts });
-      eq([failed, t.calls[1].slice(2, 4), t.lines], [{ codex: 'not installed', claude: 'copy failed' }, [dir, path.join(other.home, '.agent-tower')],
+      eq([failed, t.calls[1].slice(2, 4), t.lines], [{ codex: 'not installed', claude: 'copy failed', antigravity: 'not installed' }, [dir, path.join(other.home, '.agent-tower')],
         ['Claude Code: the plans could not be copied (no space)']],
       'with CLAUDE_CONFIG_DIR set it is that folder, ~/.agent-tower is the default backup home, and a removal that did not happen is logged, not thrown');
 
@@ -168,7 +195,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
 
       const thrown = claudeStand(new Error('settings.json is not JSON'));
       const broke = await run({ extensionPath: u.ext, env: u.env, home: u.home, agentTowerHome: u.agentTowerHome, ...thrown.opts });
-      eq([broke, thrown.lines], [{ codex: 'not installed', claude: 'failed' }, [`Claude Code: the work plan plugin was not removed from ${config}: settings.json is not JSON`]],
+      eq([broke, thrown.lines], [{ codex: 'not installed', claude: 'failed', antigravity: 'not installed' }, [`Claude Code: the work plan plugin was not removed from ${config}: settings.json is not JSON`]],
         'a removal that throws is logged as failed, not thrown');
     }
 
