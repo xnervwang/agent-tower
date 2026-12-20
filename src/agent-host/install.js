@@ -73,6 +73,9 @@ const COPIED = Object.freeze([
   'src/confirm-request.js',
   'src/attention.js',
   'chat/src/host/messages.js',
+  /* The newest records of a conversation's transcript, which messages.js reads to confirm a request from a
+     conversation the host does not run. */
+  'chat/src/host/record-tail.js',
   'chat/src/host/supervise.js',
   'chat/src/host/shell-calls.js',
   'chat/src/host/approved-calls.js',
