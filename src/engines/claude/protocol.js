@@ -34,7 +34,7 @@
  * engine's running checkpoint, conversation.js) takes `position` only then, so that what it has heard is all that the
  * output before it says. `beforeLine()` is called before each line is handled once the output is no longer read again,
  * `onServed()` after a request's handler has been called, and `onDone(id)` once a request of the program's is done
- * with: answered or refused here, or withdrawn by the program.
+ * with: answered or refused here, withdrawn by the program, or forgotten (forget()) as answered elsewhere.
  *
  * MCP servers of the host's own (serveMcp) reach the program over the same channel, as the Agent SDK's in-process
  * servers do: the initialize request names them in sdkMcpServers, and the program sends each MCP message for one of
@@ -284,6 +284,18 @@ function createProtocol({ output, input, onMessage = () => {}, onNoise = () => {
     },
     /* The ids of the program's requests served and not answered yet. */
     openRequests: () => [...incoming.keys()].map(String),
+    /* Drops request `id` of the program's, served here, without answering it: the program had its answer from elsewhere
+       (a host before this one). Whether it was open. */
+    forget(id) {
+      for (const rid of incoming.keys()) {
+        if (String(rid) !== String(id)) continue;
+        incoming.delete(rid);
+        due.delete(rid);
+        hook(onDone, String(rid));
+        return true;
+      }
+      return false;
+    },
     /* The output read again is missing the bytes before `at` (the runner no longer keeps them). */
     skipTo(at) {
       const n = Number(at) || 0;

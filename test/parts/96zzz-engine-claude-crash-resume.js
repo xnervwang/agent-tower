@@ -15,7 +15,9 @@
  * moment, which the stand-in host gives as the count of events its listener had then; without journalMark the mark is
  * null. A runner that does not keep one is logged once and asked again the next time. A hand-over keeps format 1, with
  * the mark. A conversation that takes the program on from a checkpoint behind its output, as a host that stopped
- * without handing over leaves it, tells again what came after that checkpoint and nothing before it. The engine takes
+ * without handing over leaves it, tells again what came after that checkpoint and nothing before it; a permission
+ * that host answered after its checkpoint is taken as answered once the call's result comes, and not answered again.
+ * A running checkpoint keeps no content of the messages the program has taken up; a hand-over's does. The engine takes
  * on the programs of both formats and gives the conversation back with the checkpoint's mark (resumesAt), and leaves a
  * program of a later format to finish. The programs are stand-ins in this process; ids and words are made up.
  */
@@ -171,6 +173,9 @@ module.exports = async ({ eq, ok, tmp, root, wait }) => {
   const kAsk = lives(prog).filter((k) => k.state.open.includes('perm-1')).pop();
   eq(kAsk ? [kAsk.state.cut, has(before(A.events, kAsk), 'permission', (e) => e.requestId === 'perm-1')] : null, [askedTo, true],
     'the permission asked: a checkpoint read to the end of the request, which it lists open, with the permission event in its mark');
+  const takenIn = lives(prog).map((k) => (k.state.state && Array.isArray(k.state.state.inbox) ? k.state.state.inbox.find((x) => x.uuid === m1.uuid && x.taken) : null)).filter(Boolean);
+  eq(takenIn.length > 0 && takenIn.every((x) => Array.isArray(x.blocks) && x.blocks.length === 0 && typeof x.text === 'string' && x.text.length > 0), true,
+    'a running checkpoint keeps no content of a message the program has taken up, only its words as shown');
 
   const n0 = prog.kept.length;
   eq(a.respondPermission('perm-1', 'allowOnce'), true, 'the permission is answered');
@@ -284,6 +289,25 @@ module.exports = async ({ eq, ok, tmp, root, wait }) => {
       'the next conversation keeps the checkpoint up to date in its turn, with its own host\'s mark');
     B.c.dispose();
   }
+
+  /* ---------- a permission the host before answered after its last checkpoint ---------- */
+  eq(!!kAsk, true, 'there is a checkpoint with the first permission open');
+  if (kAsk) {
+    prog.crash();
+    const D = make(prog, { epoch: 'e3' });
+    const child = prog.taken({ kept: kAsk.state, handedOver: false });
+    const from = prog.input.length;
+    eq(await D.c.takeOver(child, child.kept), true, 'a next conversation takes the program on from the checkpoint with the permission open');
+    D.c.goOn();
+    /* Everything the program said after that checkpoint comes again, to the second turn's words and its end. */
+    await until(() => { const i = D.events.findIndex((e) => e.type === 'text' && /Part two/.test(e.delta || e.text || '')); return i >= 0 && D.events.slice(i).some((e) => e.type === 'turnEnd'); }, 'the rest told again', 10000);
+    await tick();
+    const answeredAgain = prog.input.slice(from).filter((m) => m.type === 'control_response' && m.response && m.response.request_id === 'perm-1').length;
+    eq([has(D.events, 'permissionSettled', (e) => e.requestId === 'perm-1' && e.decision === 'allowOnce'), answeredAgain, D.c.status],
+      [true, 0, 'idle'],
+      'once the call\'s result comes, the permission is settled as allowed, not answered a second time, and the conversation does not wait for it');
+    D.c.dispose();
+  }
   a.dispose();
 
   /* ---------- without journalMark, and a runner that does not keep one ---------- */
@@ -340,6 +364,8 @@ module.exports = async ({ eq, ok, tmp, root, wait }) => {
     const k = h.kept[h.kept.length - 1];
     eq([left, k.state.live, k.state.cut, k.state.open, k.state.mark, k.by.detached], [true, 1, h.bytes.length, ['perm-h'], { epoch: 'e1', seq: heardThen }, true],
       'handed over, the checkpoint is of format 1 and holds the host\'s mark taken with the byte read to');
+    const kin = (k.state.state.inbox || []).find((x) => x.uuid === m.uuid);
+    eq(kin ? [kin.taken, kin.blocks.length > 0] : null, [true, true], 'the hand-over\'s checkpoint keeps the content of the message taken up, as before');
     const n = h.kept.length;
     H.runTimers();
     t.assistant([{ type: 'text', text: 'After.' }]);

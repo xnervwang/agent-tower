@@ -4,112 +4,187 @@
 
 'use strict';
 /*
- * A Claude Code conversation whose conversation host is killed while its turn runs, for test/vscode/chat/run.js (step
- * claude-crash-resume) on the stand-in claude program (helper/claude-stand-in.js, its turn
- * stand-in-turns/claude-crash-resume.js, whose model writes numbered lines a moment apart). A window of its own on the
- * same home, with agentTower.chat.runInBackground on and its Claude Code channel the stand-in, sends the message that
- * plays that turn. Once the page shows KILL_AT of the lines, the step kills the host process outright (SIGKILL), so
- * that it hands nothing over and writes no last checkpoint. The window starts another host, which takes the program on
- * from the checkpoint the conversation kept while it ran (src/engines/claude/conversation.js), cuts its journal of the
- * conversation at that checkpoint's mark, and tells again what the program said after it. The program is the same
- * throughout: the stand-in's log names one process for the conversation. The turn goes on there to its end; the page
- * then shows each line once, in order, and the turn's last words once, and the new host's log names the program as
- * one an earlier host left running as it stopped without handing over.
+ * Claude Code conversations with work going as the conversation host is killed, for test/vscode/chat/run.js (step
+ * claude-crash-resume) on the stand-in claude program (helper/claude-stand-in.js), as the crash pass of
+ * host-handover-codex.js does it for Codex. A window of its own, with agentTower.chat.runInBackground on, runs four
+ * Claude Code conversations in its host: one runs a command that has not ended, one waits for a permission, one is idle
+ * (stand-in-turns/host-mix.js), and one has a turn whose model writes numbered lines a moment apart
+ * (stand-in-turns/claude-crash-resume.js). Once that page shows KILL_AT of the lines, the step kills the host process
+ * outright (SIGKILL), so that it hands nothing over and writes no last checkpoint, and the window starts the next host.
+ * That host takes each program on from the checkpoint its conversation kept while it ran
+ * (src/engines/claude/conversation.js), cuts its journal of the conversation at that checkpoint's mark, and has the
+ * conversation tell again what the program said after it. Each program is the same process throughout, as the
+ * stand-in's log names them, and the next host's log names each one taken on from a host that stopped without handing
+ * over. The lines' turn ends there with each line on its page once, in order; the command is released and its turn
+ * ends with its reply once; the permission still waits there, is answered, and its turn ends with its reply once; the
+ * idle conversation answers its next message through the same program.
  *
- * The step takes the picture cr1-after-crash of the page once the turn has ended, copies the host's log into the run's
- * folder, and stops the host at the end.
+ * It takes the picture cr1-after-crash of the lines' page once its turn has ended. The step prints a timeline of what it
+ * did and what the host logged, and copies the host's log and the stand-in's log into the run's folder.
  */
 const fs = require('fs');
 const path = require('path');
-const { hostProcesses } = require('./agent-host');
+const common = require('./t3-replies-common');
+const { hostProcesses, stopHostFirstOnWindows } = require('./agent-host');
 const { hostLines } = require('./host-handover');
+const { pointerAway } = require('./pointer-away');
+const { HOLD, ASK } = require('../helper/stand-in-turns/host-mix');
 const { LINES, lineOf } = require('../helper/stand-in-turns/claude-crash-resume');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
-const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
-const ASK = '[turn:claude-crash-resume] Write the lines.';
 const EDITOR = '#workbench\\.parts\\.editor';
-/* How many lines the page shows when the host is killed. */
+const TRANSCRIPT = { CLAUDE_STAND_IN_TRANSCRIPT: '1' };
+const ALLOW = '#log .permission:not(.settled) button[data-decision="allowOnce"]';
+const WRITE = '[turn:claude-crash-resume] Write the lines.';
+/* How many of the lines the page shows when the host is killed, and how long the next host may take to start. */
 const KILL_AT = 8;
-const TOOK_ON = /left running \S+ as it stopped without handing over, goes on here with its conversation/;
+const HOST_MS = 90000;
 
-const records = (file) => { try { return fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { return []; } };
-
-/* The count of each line on the page, from 1, and where the first of each is in the page's words; and how many times the
-   turn's last words show. */
-async function linesOn(f) {
-  return f.evaluate(({ count, done, words }) => {
-    const text = [...document.querySelectorAll('#log .msg.reply')].map((r) => r.textContent).join('\n');
-    const at = [];
-    const seen = [];
-    for (let n = 1; n <= count; n++) {
-      const w = words[n - 1];
-      seen.push(text.split(w).length - 1);
-      at.push(text.indexOf(w));
-    }
-    return { seen, at, done: text.split(done).length - 1 };
-  }, { count: LINES.count, done: LINES.done, words: Array.from({ length: LINES.count }, (_, i) => lineOf(i + 1)) });
-}
-
-/* t: { check, shot, until, sleep, frameWith, home, window(settings), out }: window(settings) gives { open() }, a window of
-   its own on the same home with `settings`, as lib/window.js open() returns it with ext() for the chat's handle. */
+/* t: { check, shot, until, sleep, frameWith, second, root, folder, home, out } */
 async function run(t) {
-  const { check, shot, until, frameWith, home, out } = t;
+  const { check, until, sleep } = t;
+  const label = 'claude-crash-resume';
   const { dirs } = require(path.join(ROOT, 'src', 'agent-host', 'dirs.js'));
   const { askHost } = require(path.join(ROOT, 'src', 'agent-host', 'remote.js'));
-  const base = path.join(home, '.agent-tower');
+  const base = path.join(t.home, '.agent-tower');
   const d = dirs(base);
   const hostLog = path.join(d.run, 'host.log');
+  /* No host of an earlier step on this home. */
+  await askHost('stop', { d }).catch(() => null);
+  await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
   let logFrom = 0;
   try { logFrom = fs.statSync(hostLog).size; } catch (_) { logFrom = 0; }
-  const standInLog = path.join(out, 'claude-crash-resume-stand-in.jsonl');
-  const other = t.window({ 'agentTower.chat.runInBackground': true,
-    'agentTower.chat.claude.channels': [{ name: 'Stand-in', program: process.execPath, args: [STAND_IN], env: { CLAUDE_STAND_IN_LOG: standInLog, CLAUDE_STAND_IN_TRANSCRIPT: '1' } }] });
-  let b = null;
+  const marks = [];
+  const mark = (what) => { marks.push({ at: Date.now(), what }); };
+  const name = 'cr';
+  const held = path.join(t.root, `${name}-hold`);
+  const standInLog = path.join(t.root, `t3-replies-${name}-stand-in.jsonl`);
+  const w = await t.second({ 'agentTower.chat.runInBackground': true }, name);
+  const tOf = { page: w.page, call: w.call, check, until, folder: t.folder, root: t.root };
+  /* The page of conversation `id`, its tab brought to the front first. */
+  const pageOf = async (id, ms = 20000) => {
+    await w.call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg);
+      if (t) await vscode.commands.executeCommand("vscode.openWith", t.input.uri, "agentTower.chat.chat", { viewColumn: t.group.viewColumn, preview: false }); return !!t;`, id).catch(() => {});
+    return t.frameWith(w.page, '#input', ms, id);
+  };
+  /* The page of `id` in front: its status, how many times each of `words` is in it and where the first of each is, and
+     whether a permission waits on it. The log's rows out of sight are drawn while the page is read, as
+     host-handover-codex.js reads them. */
+  const look = async (id, words = []) => {
+    const f = id ? await pageOf(id) : null;
+    return f ? f.evaluate((ws) => {
+      const log = document.getElementById('log');
+      const kept = log ? [...log.children].map((r) => [r, r.style.contentVisibility]) : [];
+      for (const [r] of kept) r.style.contentVisibility = 'visible';
+      const text = log ? log.innerText : '';
+      for (const [r, v] of kept) r.style.contentVisibility = v;
+      return { status: document.body.dataset.status || '', counts: ws.map((x) => text.split(x).length - 1), at: ws.map((x) => text.indexOf(x)),
+        asking: !!document.querySelector('#log .permission:not(.settled)') };
+    }, words).catch(() => null) : null;
+  };
+  const once = async (id, words, ms = 60000) => until(async () => { const s = await look(id, words); return s && s.status === 'idle' && s.counts.every((n) => n >= 1) ? s : null; }, ms, 300);
+  /* The stand-in processes started for conversation `id` (with --input-format: a probe such as claude --version has
+     none), by process id. */
+  const programsOf = (id) => {
+    let lines = [];
+    try { lines = fs.readFileSync(standInLog, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { lines = []; }
+    return [...new Set(lines.filter((l) => Array.isArray(l.args) && l.args.includes('--input-format') && l.args.includes(id)).map((l) => l.pid))];
+  };
+  const hostLogLines = () => hostLines(hostLog, logFrom);
+  const opened = [];
   try {
-    // CR1. A Claude Code conversation in the host, its turn writing line after line.
-    b = await other.open();
-    check(await b.ext('return api.test.usesHost();') === true, 'claude-crash-resume: a window with agentTower.chat.runInBackground on runs its conversations in the host');
-    await b.call('return vscode.commands.executeCommand("agentTower.chat.newClaudeConversation");').catch(() => {});
-    const f = await frameWith(b.page, '#input', 30000);
-    const id = f ? await until(async () => (await b.call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? t.input.uri.path.split("/")[1] : "";')) || null, 10000) : '';
-    check(!!id, 'claude-crash-resume: a new Claude Code conversation opens in a chat tab', id);
-    if (!f || !id) return;
-    await f.fill('#input', ASK);
-    await f.press('#input', 'Enter');
-    const shown = await until(async () => { const s = await linesOn(f).catch(() => null); return s && s.seen.slice(0, KILL_AT).every((n) => n >= 1) ? s : null; }, 60000, 50);
-    const hosts = hostProcesses(base);
-    check(!!shown && hosts.length === 1, `claude-crash-resume: the turn runs in the host and the page shows ${KILL_AT} of its lines`, { shown, hosts });
-    if (!shown || hosts.length !== 1) return;
+    check(await w.ext('return api.test.usesHost();') === true, `${label}: the window runs its conversations in the conversation host`);
+    // CR1. The work going: a command that has not ended, a permission waiting, an idle conversation, and a turn
+    //      writing its lines.
+    const busy = await common.open(tOf, name, TRANSCRIPT);
+    if (busy) { opened.push(busy); await busy.send(`[turn:host-mix] hold ${held}`); }
+    const running = !!busy && !!(await until(() => busy.f.evaluate(() => /Running a long command/.test(document.getElementById('log').textContent) || null).catch(() => null), 30000));
+    const ask = await common.open(tOf, name, TRANSCRIPT);
+    if (ask) { opened.push(ask); await ask.send('[turn:host-mix] ask'); }
+    const asking = !!ask && !!(await until(() => ask.f.$(ALLOW), 30000));
+    const idle = await common.open(tOf, name, TRANSCRIPT);
+    if (idle) { opened.push(idle); await idle.send('Say the single word idlebefore'); }
+    const quiet = !!idle && !!(await idle.ended('idlebefore'));
+    const lines = await common.open(tOf, name, TRANSCRIPT);
+    const words = Array.from({ length: LINES.count }, (_, i) => lineOf(i + 1));
+    if (lines) { opened.push(lines); await lines.send(WRITE); }
+    const writing = !!lines && !!(await until(() => lines.f.evaluate((ws) => {
+      const text = document.getElementById('log').textContent;
+      return ws.every((x) => text.includes(x)) || null;
+    }, words.slice(0, KILL_AT)).catch(() => null), 60000, 50));
+    const before = hostProcesses(base);
+    const hostPid = before.length === 1 ? before[0].pid : 0;
+    check(running && asking && quiet && writing && !!hostPid,
+      `${label}: in the host a Claude Code conversation runs a command, another waits for a permission, a third is idle, and a fourth's turn has written ${KILL_AT} of its lines`,
+      { running, asking, quiet, writing, hosts: before });
+    if (!running || !asking || !quiet || !writing || !hostPid) return null;
+    const programs = new Map(opened.map((c) => [c.id, programsOf(c.id)]));
+    check([...programs.values()].every((p) => p.length === 1), `${label}: one stand-in process runs each conversation`, Object.fromEntries(programs));
 
-    // CR2. The host is killed in the middle of the turn: it hands nothing over.
-    try { process.kill(hosts[0].pid, 'SIGKILL'); } catch (e) { check(false, 'claude-crash-resume: the host process can be killed', e.message); return; }
+    // CR2. The host is killed outright, and the window starts the next one, which takes each program on.
+    mark(`the work goes on in host ${hostPid}; killing it`);
+    try { process.kill(hostPid, 'SIGKILL'); } catch (e) { check(false, `${label}: the host process can be killed`, e.message); return null; }
     const next = await until(async () => {
-      const h = hostProcesses(base).filter((x) => x.pid !== hosts[0].pid);
-      if (h.length) return h;
-      /* A request through the host starts another once none answers (src/agent-host/client.js). */
-      await b.ext('return api.test.sessions();').catch(() => null);
+      const now = hostProcesses(base);
+      if (now.length === 1 && now[0].pid !== hostPid) return now;
+      /* A request through the host starts the next one once none answers (src/agent-host/client.js). */
+      await w.ext('return api.test.sessions();').catch(() => null);
       return null;
-    }, 60000, 500);
-    check(!!next && next.length === 1, 'claude-crash-resume: the window starts another host once the first one is gone', { before: hosts, after: hostProcesses(base) });
+    }, HOST_MS, 500);
+    const nextPid = next ? next[0].pid : 0;
+    mark(`the next host is ${nextPid || 'not there'}`);
+    check(!!next, `${label}: the window starts the next host`, { before, now: hostProcesses(base) });
+    const tookOn = (id) => hostLogLines().some((l) => l.pid === nextPid && l.text.includes(`left running ${id} as it stopped without handing over, goes on here with its conversation`));
+    const allOn = await until(() => opened.every((c) => tookOn(c.id)) || null, HOST_MS);
+    check(!!allOn, `${label}: the next host takes each program on from a host that stopped without handing over`,
+      { missing: opened.filter((c) => !tookOn(c.id)).map((c) => c.id), said: hostLogLines().filter((l) => /goes on here with its conversation|is not taken on here/.test(l.text)).map((l) => l.text) });
 
-    // CR3. The turn goes on under the new host, on the same program, to its end: each line once, in order.
-    const ended = await until(async () => { const s = await linesOn(f).catch(() => null); return s && s.done >= 1 ? s : null; }, 90000, 250);
-    const last = ended || await linesOn(f).catch(() => null);
-    const once = !!last && last.seen.every((n) => n === 1) && last.done === 1;
-    const inOrder = !!last && last.at.every((x, i) => i === 0 || x > last.at[i - 1]);
-    check(once && inOrder, 'claude-crash-resume: once the turn has ended under the new host, the page shows each line once, in order, and its last words once',
-      last ? { seen: last.seen, done: last.done, inOrder } : null);
-    const programs = [...new Set(records(standInLog).filter((l) => Array.isArray(l.args) && l.args.includes('--input-format') && l.args.includes(id)).map((l) => l.pid))];
-    check(programs.length === 1, 'claude-crash-resume: one program runs the conversation throughout, started before the host was killed and taken on after', programs);
-    const lines = hostLines(hostLog, logFrom);
-    check(lines.some((l) => TOOK_ON.test(l.text)), 'claude-crash-resume: the new host says it took the program on from a host that stopped without handing over',
-      lines.filter((l) => /goes on here with its conversation|is not taken on here/.test(l.text)).map((l) => l.text));
-    await shot('cr1-after-crash', { on: b.page, part: EDITOR, features: ['claude-crash-resume'],
-      expect: 'A Claude Code page whose reply lists Crash line 01 to Crash line 30 once each, in order, and ends with "Every line is written."; no line twice and no error card' });
+    // CR3. The work goes on there, each turn ending with its reply, once, and nothing on a page twice.
+    const ended = await until(async () => { const s = await look(lines.id, [LINES.done]); return s && s.status === 'idle' && s.counts[0] >= 1 ? s : null; }, 90000, 300);
+    const shown = await look(lines.id, [...words, LINES.done]);
+    const each = !!shown && shown.counts.every((n) => n === 1);
+    const inOrder = !!shown && shown.at.slice(0, LINES.count).every((x, i, a) => x >= 0 && (i === 0 || x > a[i - 1]));
+    check(!!ended && each && inOrder, `${label}: the lines' turn ends under the next host, its page showing each line once, in order, with none missing, and its last words once`,
+      shown ? { counts: shown.counts, inOrder } : null);
+    fs.writeFileSync(held, 'go');
+    const heldDone = await once(busy.id, [HOLD.done]);
+    const stillAsks = await look(ask.id);
+    const fa = await pageOf(ask.id);
+    const allow = fa ? await until(() => fa.$(ALLOW), 15000) : null;
+    if (allow) await allow.click().catch(() => {});
+    const allowed = await once(ask.id, [ASK.allowed]);
+    const fi = await pageOf(idle.id);
+    if (fi) { await fi.fill('#input', 'Say the single word idleafter').catch(() => {}); await fi.press('#input', 'Enter').catch(() => {}); }
+    const after = await once(idle.id, ['idleafter']);
+    await sleep(1500);
+    const counts = { held: ((await look(busy.id, [HOLD.done])) || { counts: [] }).counts[0], allowed: ((await look(ask.id, [ASK.allowed])) || { counts: [] }).counts[0],
+      idle: ((await look(idle.id, ['idleafter'])) || { counts: [] }).counts[0] };
+    mark(`replies ${JSON.stringify(counts)}`);
+    check(!!heldDone && counts.held === 1, `${label}: the command released, its turn ends with its reply, once`, counts);
+    check(!!stillAsks && stillAsks.asking && !!allow && !!allowed && counts.allowed === 1, `${label}: the permission still waits under the next host, and answered there, its turn ends with its reply, once`,
+      { stillAsks, allow: !!allow, counts });
+    check(!!after && counts.idle === 1, `${label}: the idle conversation answers its next message`, counts);
+    const now = new Map(opened.map((c) => [c.id, programsOf(c.id)]));
+    check(opened.every((c) => JSON.stringify(now.get(c.id)) === JSON.stringify(programs.get(c.id))), `${label}: each conversation's program is the same process before and after the host was killed`,
+      { before: Object.fromEntries(programs), after: Object.fromEntries(now) });
+    const fl = await pageOf(lines.id);
+    await pointerAway(w.page, fl, until);
+    await t.shot('cr1-after-crash', { on: w.page, part: EDITOR, features: ['claude-crash-resume'],
+      expect: `A Claude Code chat tab in front, after its conversation host was killed while its turn ran: its page has the message "${WRITE}", the lines "${lineOf(1)}" to "${lineOf(LINES.count)}" each once, in order, and "${LINES.done}" once; its message box at the foot is empty and idle. No blank page, no error notice, no note that the turn was stopped or interrupted.` });
+    return { counts };
   } finally {
-    try { fs.writeFileSync(path.join(out, 'claude-crash-resume-host.log'), fs.readFileSync(hostLog).subarray(logFrom)); } catch (_) { /* none */ }
-    if (b) await b.close().catch(() => {});
+    for (const l of hostLogLines().filter((x) => /found the runner|goes on here|is not taken on here|took on|listening on|could not|cut/.test(x.text))) {
+      marks.push({ at: l.at, what: `host ${l.pid}: ${l.text.replace(/ on \S+host\.sock/, '')}` });
+    }
+    const t0 = marks.length ? Math.min(...marks.map((m) => m.at)) : 0;
+    for (const m of marks.sort((a, b) => a.at - b.at)) console.log(`  note  ${label} ${new Date(m.at).toISOString().slice(11, 23)} (+${((m.at - t0) / 1000).toFixed(1)} s) ${m.what}`);
+    if (w && w.page) await w.page.screenshot({ path: path.join(t.out, `${name}-last.png`) }).catch(() => {});
+    try { fs.writeFileSync(path.join(t.out, `${name}-host.log`), fs.readFileSync(hostLog).subarray(logFrom)); } catch (_) { /* none */ }
+    try { fs.copyFileSync(standInLog, path.join(t.out, `${name}-stand-in.jsonl`)); } catch (_) { /* none */ }
+    try { fs.writeFileSync(held, 'go'); } catch (_) { /* gone */ }
+    for (const c of opened) await c.close().catch(() => {});
+    await stopHostFirstOnWindows({ askHost, d, base, until });
+    await w.close().catch(() => {});
     await askHost('stop', { d }).catch(() => null);
     await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
   }

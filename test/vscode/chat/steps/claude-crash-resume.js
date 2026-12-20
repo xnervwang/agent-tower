@@ -3,13 +3,13 @@
 // All rights reserved.
 
 'use strict';
-/* The conversation host killed while a Claude Code turn runs, with no hand-over: another host takes the program on
-   from the checkpoint the conversation kept as it ran, and the turn ends there with nothing on the page twice and
-   nothing missing (lib/claude-crash-resume.js). */
+/* The conversation host killed while Claude Code conversations have work going, with no hand-over: the next host takes
+   each program on from the checkpoint its conversation kept as it ran, and each turn ends there with nothing on its
+   page twice and nothing missing (lib/claude-crash-resume.js). */
 module.exports = {
   order: 1725,
   needs: [],
   runs: ['fake'],
-  run: ({ check, shot, until, sleep, frameWith, second, p, OUT }) => require('../lib/claude-crash-resume').run({ check, shot, until, sleep, frameWith,
-    window: (settings) => ({ open: () => second(settings, 'crash-resume') }), home: p.home, out: OUT }),
+  run: ({ check, shot, until, sleep, frameWith, second, root, p, OUT }) => require('../lib/claude-crash-resume').run({ check, shot, until, sleep, frameWith, second,
+    root, folder: p.folder, home: p.home, out: OUT }),
 };

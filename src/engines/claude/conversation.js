@@ -1175,7 +1175,7 @@ function createConversation(opts) {
     if (liveCancel) { liveCancel(); liveCancel = null; }
     const cut = proto.position;
     const mark = markNow();
-    const kept = { engine: conv.engine, sessionId: id, live: LIVE_RUNNING, cut, open: proto.openRequests(), mark, cwd, state: liveState(relaunch) };
+    const kept = { engine: conv.engine, sessionId: id, live: LIVE_RUNNING, cut, open: proto.openRequests(), mark, cwd, state: liveState(relaunch, true) };
     const done = proc.checkpoint(kept) === true;
     if (!done && !liveRefused) say(`claude (pid ${proc.pid}): its checkpoint as it runs, read to byte ${cut}, was not kept by its runner; it is written again at the next change`);
     liveRefused = !done;
@@ -1748,7 +1748,10 @@ function createConversation(opts) {
     if (wrote.size > WROTE_KEPT) wrote.delete(wrote.values().next().value);
     /* A paste goes as text that the message lists in inline_pastes, as Claude Code's panel sends one. */
     const { content, pastes } = wireContentOf(e.blocks);
-    return proto.send({ type: 'user', message: { role: 'user', content }, ...(pastes.length ? { inline_pastes: pastes } : {}), parent_tool_use_id: null, session_id: id, uuid: e.uuid });
+    const sent = proto.send({ type: 'user', message: { role: 'user', content }, ...(pastes.length ? { inline_pastes: pastes } : {}), parent_tool_use_id: null, session_id: id, uuid: e.uuid });
+    /* The checkpoint kept while the program runs has the message once it is written (saveLive()). */
+    if (sent) liveMust();
+    return sent;
   };
 
   const onExit = (code, signal) => {
@@ -1795,7 +1798,9 @@ function createConversation(opts) {
     const isPlan = req.tool_name === PLAN_TOOL;
     const settled = (decision, choice) => (isQuestion ? { type: 'questionSettled', requestId, action: decision }
       : { type: 'permissionSettled', requestId, decision, ...(choice ? { choice } : {}) });
-    pendingAsks.set(requestId, { req, resolve, settled, isQuestion, isPlan });
+    /* `again`: asked as the output is read again (takeOver()), a request the host before had not answered by its
+       checkpoint; it may have answered it after (answeredBefore()). */
+    pendingAsks.set(requestId, { req, resolve, settled, isQuestion, isPlan, again: muted });
     setStatus('waiting', isQuestion ? 'question' : isPlan ? 'plan' : 'permission', String(req.tool_name || ''), callSubject(req));
     signal.addEventListener('abort', () => {
       if (!pendingAsks.delete(requestId)) return;
@@ -1818,6 +1823,28 @@ function createConversation(opts) {
     emit({ type: 'permission', requestId, request: isPlan ? planRequest(req) : withFileChange(permissionOf(req), req, { cwd }), toolId });
   });
 
+  /*
+   * A prompt asked again as the output was read again (takeOver(): `again`) that the host before answered after its
+   * last checkpoint, which is behind what that host did when it stopped without handing over: the program gave the
+   * call its result, in `msg`, so it had the answer. The prompt is settled here as the result says (an error as a
+   * denial or a cancelled question), its request dropped unanswered (protocol.js forget()), so that the conversation
+   * does not wait for an answer the program no longer asks for.
+   */
+  const answeredBefore = (msg) => {
+    if (!msg || msg.type !== 'user' || msg.isReplay || !pendingAsks.size || !msg.message || !Array.isArray(msg.message.content)) return;
+    for (const b of msg.message.content) {
+      if (!b || b.type !== 'tool_result' || typeof b.tool_use_id !== 'string') continue;
+      for (const [rid, ask] of [...pendingAsks]) {
+        if (!ask.again || String((ask.req && ask.req.tool_use_id) || '') !== b.tool_use_id) continue;
+        pendingAsks.delete(rid);
+        if (proto) proto.forget(rid);
+        ask.resolve(undefined);
+        say(`${id}: the ${ask.isQuestion ? 'question' : 'permission request'} ${rid} was answered by the host before, after its last checkpoint; its call has its result`);
+        emit(ask.settled(b.is_error === true ? (ask.isQuestion ? 'cancel' : 'deny') : (ask.isQuestion ? 'accept' : 'allowOnce')));
+        stillWaiting();
+      }
+    }
+  };
   const settle = (requestId, decision, response, choice) => {
     const ask = pendingAsks.get(requestId);
     if (!ask) return false;
@@ -1953,6 +1980,7 @@ function createConversation(opts) {
           if (own) take(own);
         }
         noteForeground(msg);
+        answeredBefore(msg);
         const mine = msg.type === 'user' && msg.isReplay && !msg.isSynthetic ? replayed(msg) : null;
         const evs = mapper.feed(msg, { aside: ownResult(msg) }).map(savedModel);
         noteFast(msg);
@@ -3930,11 +3958,14 @@ function createConversation(opts) {
      (takeOver()): the turn in progress and the mapper's, the messages written that are not in a turn that ended, the
      program's answer to initialize and what it said it applies, the choices made here, and how the program was
      started. */
-  const liveState = (relaunching) => ({
+  /* `slim` for the checkpoint kept while the program runs, written again and again: the messages the program has taken
+     up keep no content, which nothing reads once taken (write(), replayed()) and which can hold images. */
+  const liveState = (relaunching, slim = false) => ({
     channel: (ranChannel || mine()).name, model, effort, mode, initMode, ultracodeWanted,
     turn: current ? { id: current.turnId, sent: current.sent !== false, aborting: !!current.aborting, begun: !!current.begun, opener: current.opener ? current.opener.uuid : '' } : null,
     mapperTurn: mapper.turnId, stopped: mapper.stopped,
-    inbox: [...inbox.values()].filter((e) => !e.withdrawn).map((e) => ({ uuid: e.uuid, blocks: e.blocks, text: e.text, attachments: e.attachments, taken: !!e.taken, shown: !!e.shown,
+    inbox: [...inbox.values()].filter((e) => !e.withdrawn).map((e) => ({ uuid: e.uuid, blocks: slim && e.taken ? [] : e.blocks, text: e.text,
+      attachments: slim && e.taken && e.shown ? [] : e.attachments, taken: !!e.taken, shown: !!e.shown,
       held: !!e.held, heldAt: e.heldAt || 0, notice: !!e.notice, effortCommand: e.effortCommand || '', lost: e.lost || 0, inTurn: !!current && e.turn === current })),
     queued: [...queuedIds],
     info, applied, appliedName, ranOn, queueKnown, canSendNow, fastState, reply, costHere, costAtStart,
