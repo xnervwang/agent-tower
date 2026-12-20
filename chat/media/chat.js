@@ -11910,10 +11910,12 @@
     if (m && m.type === 'runInBackground' && m.toolId) focusLineOf.answer(m.toolId, m.outcome);
   });
   /* A row drawn again keeps Focus view's mark, which its drawing may have taken off with its class names; a call or a
-     thought, which Focus view always hides, has it from its first drawing on. */
+     thought, which Focus view always hides, has it from its first drawing on, but for a narration with words, which
+     no page hides (FF.folded). */
   function markFocusOut(e) {
     if (!focusMarked || !e.item) return;
-    const hides = e.item.kind === 'tool' || (e.item.kind === 'reasoning' && ((!!FF && e.item.narration !== true) || !P.thoughtSaid(e.item))) || (!!focusOut && focusOut.has(e.item.id));
+    const hides = (e.item.kind === 'tool' || (e.item.kind === 'reasoning' && (!!FF || !P.thoughtSaid(e.item))) || (!!focusOut && focusOut.has(e.item.id)))
+      && !(e.item.narration === true && P.thoughtSaid(e.item));
     const out = hides && !focusOpen.has(focusRunKey(e));
     if (out !== e.el.classList.contains('focus-out')) e.el.classList.toggle('focus-out', out);
   }
