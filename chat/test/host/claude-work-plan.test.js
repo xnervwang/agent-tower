@@ -10,6 +10,8 @@ const os = require('os');
 const path = require('path');
 const fake = require('./fake-vscode');
 const cw = require('../../src/claude-workplan');
+const hookSettings = require('../../src/shared/hook-settings');
+const pythons = require('../../src/claude-workplan/pythons');
 const { createClaudeWorkPlan, KEYS, OWN_SWITCHES } = require('../../src/host/claude-work-plan');
 const { KEYS: WORK_PLAN_KEYS } = require('../../src/host/work-plan');
 
@@ -87,7 +89,7 @@ test('a pass registers the plugin and writes config.json and the time zone', asy
   assert.deepEqual(t.calls(), [`plugin marketplace add ${cw.marketDir(t.home)}`, `plugin install ${cw.REF}`]);
   const config = json(path.join(dir, 'config.json'));
   assert.deepEqual([config.enabled, config.brief, config.tellTimeZone, config.replyImages, config.skillSearch, config.extensionMarkers], [true, true, true, true, 'auto', [t.storage]]);
-  assert.deepEqual(json(path.join(dir, 'client-time-zone.json')), { timeZone: 'America/Los_Angeles' });
+  assert.deepEqual(json(hookSettings.zoneFile(dir, pythons.machineName())), { timeZone: 'America/Los_Angeles' }, 'the time zone is in this machine\'s file');
   await t.plan.sync();
   assert.equal(t.calls().length, 2, 'a later pass registers nothing again');
   t.plan.dispose();

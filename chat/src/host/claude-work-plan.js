@@ -64,6 +64,7 @@ const tokenMode = require('../shared/token-mode');
 const claudeSettings = require('./claude-settings');
 const planOffer = require('./plan-offer');
 const hookSettings = require('../shared/hook-settings');
+const pythons = require('../claude-workplan/pythons');
 const runtime = require('../shared/python-runtime');
 const noticeTime = require('../shared/notice-time');
 const { findProgram } = require('../../../src/engines/claude/launch');
@@ -180,7 +181,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
   /* The reader's zone for tell-time-zone.py. */
   function writeZone(zone) {
     if (!zone || !trusted()) return false;
-    try { return hookSettings.writeClientZone(plan.planDir(config), zone); } catch (e) { log(`writing the time zone for Claude Code failed: ${e.message}`); return false; }
+    try { return hookSettings.writeClientZone(plan.planDir(config), zone, { machine: pythons.machineName() }); } catch (e) { log(`writing the time zone for Claude Code failed: ${e.message}`); return false; }
   }
 
   const said = (what, r) => {
