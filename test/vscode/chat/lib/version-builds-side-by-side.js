@@ -63,7 +63,6 @@ const marked = (f) => { try { return fs.readFileSync(f, 'utf8').trimEnd().endsWi
 async function run(t) {
   const { check, until, sleep } = t;
   const shot = t.shot || (async () => {});
-  const showLogs = (w) => w.call('return vscode.commands.executeCommand("agentTower.chat.showLogs");').catch(() => {});
   const { dirs } = require(path.join(ROOT, 'src', 'agent-host', 'dirs.js'));
   const { askHost } = require(path.join(ROOT, 'src', 'agent-host', 'remote.js'));
   const { readClaim } = require(path.join(ROOT, 'src', 'agent-host', 'handoff.js'));
@@ -108,9 +107,8 @@ async function run(t) {
     check(!!builds.a.id && builds.b.id === made.id && builds.a.id !== builds.b.id && builds.a.version === builds.b.version && !!builds.a.version,
       'version-side-by-side-builds: A runs the package under test and B the second package: one version, two build ids', report.running);
     check(!!activated, 'version-side-by-side-builds: each window\'s chat log names its version and its build id as it activates', report.running);
-    await showLogs(b);
-    await shot('vsb1-second-build', { on: b.page, part: '#workbench\\.parts\\.panel', features: ['version side by side builds'],
-      expect: `Window B's Output panel at the bottom shows the channel "Agent Tower Chat" with a line "activated ${builds.b.version}, build ${builds.b.id}": the version of the package under test and the build id of the second package, not the package under test's ${builds.a.id}.` });
+    await vsbs.withLogFilter(b, `activated ${builds.b.version}, build`, () => shot('vsb1-second-build', { on: b.page, part: '#workbench\\.parts\\.panel', features: ['version side by side builds'],
+      expect: `Window B's Output panel at the bottom shows the channel "Agent Tower Chat", its filter box holding "activated ${builds.b.version}, build", and a line "activated ${builds.b.version}, build ${builds.b.id}": the version of the package under test and the build id of the second package, not the package under test's ${builds.a.id}.` }), sleep);
 
     // B3. Settle; every copy of the plugin holds B's files. Then 12 minutes of both windows running.
     const roots = vsbs.watchedRoots(homes, [user.a, user.b]);
@@ -169,9 +167,8 @@ async function run(t) {
     const reWrites = Object.entries(re).filter(([p, c]) => (copies.some((dir) => vsbs.under(p, dir)) || users.includes(p)) && vsbs.times(c) > 0).map(([p, c]) => [rel(p), c]);
     check(reWrites.length === 0, 'version-side-by-side-builds: once A has reloaded, neither the plugin\'s copies nor the user\'s configuration files are written', reWrites.slice(0, 40));
     check(!!leftLine && leftLine.includes(builds.b.id), 'version-side-by-side-builds: and A\'s log says it left the Antigravity copy, B\'s build, in place', leftLine || since(reloadAt));
-    await showLogs(a);
-    await shot('vsb2-older-left-copy', { on: a.page, part: '#workbench\\.parts\\.panel', features: ['version side by side builds'],
-      expect: `Window A's Output panel at the bottom shows the channel "Agent Tower Chat" with a line "Antigravity work plan: the copy a newer build of Agent Tower put in" a folder ending in config/plugins/agent-work-plan, naming build ${builds.b.id}, "is left in place".` });
+    await vsbs.withLogFilter(a, 'Antigravity work plan: the copy a newer build', () => shot('vsb2-older-left-copy', { on: a.page, part: '#workbench\\.parts\\.panel', features: ['version side by side builds'],
+      expect: `Window A's Output panel at the bottom shows the channel "Agent Tower Chat", its filter box holding "Antigravity work plan: the copy a newer build", and a line "Antigravity work plan: the copy a newer build of Agent Tower put in" a folder ending in config/plugins/agent-work-plan, naming build ${builds.b.id}, "is left in place".` }), sleep);
     const leftOthers = Object.values(since(reloadAt)).flat().filter((x) => /newer build of Agent Tower/.test(x));
     console.log(`  note  version-side-by-side-builds: after its reload window A said: ${JSON.stringify(leftOthers.slice(0, 6))}`);
 

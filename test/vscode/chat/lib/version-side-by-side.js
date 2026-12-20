@@ -190,6 +190,19 @@ function installedIn(exts) {
     return rel && fs.existsSync(path.join(exts, rel)) ? path.join(exts, rel) : '';
   } catch (_) { return ''; }
 }
+/*
+ * Window `w`'s Output panel on the chat pages' log with its filter box holding `words`, as the user would look for that
+ * line, while `take()` takes a picture of it: the host's lines the log takes in after a window starts push the line out
+ * of view otherwise. The filter box is emptied after.
+ */
+async function withLogFilter(w, words, take, sleep) {
+  await w.call('return vscode.commands.executeCommand("agentTower.chat.showLogs");').catch(() => {});
+  const filter = w.page.locator('#workbench\\.parts\\.panel input[placeholder^="Filter"]').first();
+  await filter.fill(words).catch(() => {});
+  await sleep(1000);
+  try { await take(); } finally { await filter.fill('').catch(() => {}); }
+}
+
 const versionIn = (dir) => { try { return String(JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).version || ''); } catch (_) { return ''; } };
 const buildIdIn = (dir) => { try { return String(JSON.parse(fs.readFileSync(path.join(dir, 'build-id.json'), 'utf8')).id || ''); } catch (_) { return ''; } };
 
@@ -275,9 +288,8 @@ async function run(t) {
       'version-side-by-side: A runs the released package and B the installed package under test, which holds its build id', report.running);
     check(ofA(hit).length > 0 && ofB(hit).length > 0 && ofA(hit)[0][0] !== ofB(hit)[0][0],
       'version-side-by-side: B\'s chat log names that build id as it activates, and A\'s names the released version and no build id', hit);
-    await b.call('return vscode.commands.executeCommand("agentTower.chat.showLogs");').catch(() => {});
-    await t.shot('vs1-new-window-build', { on: b.page, part: '#workbench\\.parts\\.panel', features: ['version side by side'],
-      expect: `Window B's Output panel at the bottom shows the channel "Agent Tower Chat" with a line "activated ${newVersion}, build ${built}": the version and the build id of the package under test.` });
+    await withLogFilter(b, `activated ${newVersion}, build`, () => t.shot('vs1-new-window-build', { on: b.page, part: '#workbench\\.parts\\.panel', features: ['version side by side'],
+      expect: `Window B's Output panel at the bottom shows the channel "Agent Tower Chat", its filter box holding "activated ${newVersion}, build", and a line "activated ${newVersion}, build ${built}": the version and the build id of the package under test.` }), sleep);
 
     // V3. Settle, then watch both windows for 12 minutes.
     const roots = watchedRoots(homes, [user]);
@@ -351,4 +363,4 @@ async function run(t) {
 }
 
 module.exports = { run, watcher, allowed, oldMarks, chatLogs, HEARTBEATS, userFiles, pluginCopies, watchedRoots, INSTALLED, times, under, installedIn, versionIn, buildIdIn,
-  SETTLE_MS, WATCH_MS, AFTER_MS };
+  withLogFilter, SETTLE_MS, WATCH_MS, AFTER_MS };
