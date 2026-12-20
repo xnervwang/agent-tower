@@ -305,10 +305,3 @@ def fixture_scratch_suffix(session_id):
 def fixture_session_meta(originator, cwd="/work/repo"):
     return ""
 
-
-"""Skill search (tell-skill-search.py), which run-event.py does not run in Antigravity and whose skill the plugin does
-not ship: agy loads skills by their descriptions itself, and the extension writes no skill list for its conversations.
-The names are here because every agent's plan_agent.py gives the names the shared hooks import."""
-SKILL_SEARCH_RUN = "with the run_command tool"
-SKILL_SEARCH_LOAD = "open its SKILL.md with read_file and follow it"
-SKILL_SEARCH_SKILL = "skill-search"
