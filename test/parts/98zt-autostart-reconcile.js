@@ -61,7 +61,7 @@ module.exports = async ({ eq, tmp, root }) => {
       'a table that cannot be read is a failure, and the launcher stays for the lines it may still run for');
     const lost = A.fake({ d, lost: true });
     const r2 = await A.reconcile({ wanted: true, backend: lost, d });
-    eq([r2.state, r2.reason], ['failed', 'readback: the table holds none of the lines after it was written'], 'a write that does not read back is a failure');
+    eq([r2.state, r2.reason], ['failed', 'readback: the system holds none of the entry after it was written'], 'a write that does not read back is a failure');
     const throwing = { kind: 'broken', state: async () => { throw new Error('it broke'); }, install: async () => ({ ok: true }), remove: async () => ({ ok: true }) };
     eq(await A.reconcile({ wanted: true, backend: throwing, d }), { state: 'failed', reason: 'crontab-failed: it broke', changed: false }, 'a backend that throws is a failure, not a throw');
     const blocked = folder('reconcile-no-launcher');
@@ -115,12 +115,12 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([(await A.reconcile({ wanted: false, d, env: { [A.TABLE_FILE]: file } })).state, fs.existsSync(file)], ['absent', false],
       'reconcile picks it from the environment it is given');
 
-    for (const platform of ['darwin', 'win32']) {
-      const none = A.backendFor({ d, env: {}, platform });
-      const off = await A.reconcile({ wanted: false, backend: none, d });
-      const on2 = await A.reconcile({ wanted: true, backend: none, d });
-      eq([off.state, on2.state, on2.reason.split(':')[0], fs.existsSync(L.pathOf(d))], ['absent', 'failed', 'unsupported', false],
-        `on ${platform} there is no entry yet: not wanted it is absent, wanted it fails as unsupported, and no launcher is written`);
+    for (const [platform, kind] of [['darwin', 'launchd'], ['win32', 'schtasks']]) {
+      const spied = [];
+      const real = A.backendFor({ d, env: process.env, platform, run: async (...a) => { spied.push(a); return { code: 0, stdout: '', stderr: '' }; } });
+      const r = await A.reconcile({ wanted: true, backend: real, d, platform, node: null });
+      eq([real.kind, r.state, r.reason.split(':')[0], spied.length], [kind, 'failed', 'guarded', 0],
+        `on ${platform} it is the user's ${kind === 'launchd' ? 'LaunchAgent' : 'scheduled task'}, which this suite's own environment is refused before ${kind === 'launchd' ? 'launchctl' : 'schtasks'} runs`);
     }
 
     const calls = [];
@@ -129,7 +129,73 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([linux.kind, r.state, r.reason.split(':')[0], calls.length], ['crontab', 'failed', 'guarded', 0],
       'on Linux it is the user\'s crontab, which this suite\'s own environment is refused before crontab runs');
     const unspied = await A.reconcile({ wanted: false, d: folder('reconcile-default') });
-    eq([unspied.state, unspied.reason && unspied.reason.split(':')[0]], process.platform === 'linux' ? ['failed', 'guarded'] : ['absent', null],
+    eq([unspied.state, unspied.reason && unspied.reason.split(':')[0]], ['failed', 'guarded'],
       'with nothing given, reconcile goes to the backend of this system and this process\'s environment, refused here as well');
+  }
+
+  {
+    /* The whole of it on macOS, launchctl a stand-in: the launcher and the LaunchAgent go in and out together. */
+    const LD = require(path.join(root, 'src', 'agent-host', 'launchd.js'));
+    const home = path.join(tmp('reconcile-mac'), 'home');
+    const d = dirsOf.dirs(path.join(home, '.agent-tower'));
+    const loaded = new Set();
+    const calls = [];
+    const run = async (command, args) => {
+      calls.push(args[0]);
+      if (args[0] === 'print') return args[1].split('/').length > 2 ? { code: loaded.has(args[1].split('/').pop()) ? 0 : 113, stdout: '', stderr: '' } : { code: 0, stdout: '', stderr: '' };
+      if (args[0] === 'print-disabled') return { code: 0, stdout: '', stderr: '' };
+      if (args[0] === 'bootstrap') { loaded.add(LD.labelOf(A.idOf(d))); return { code: 0, stdout: '', stderr: '' }; }
+      if (args[0] === 'bootout') { loaded.delete(args[1].split('/').pop()); return { code: 0, stdout: '', stderr: '' }; }
+      return { code: 64, stdout: '', stderr: '' };
+    };
+    const b = A.backendFor({ d, env: { HOME: home, [C.TEST_MACHINE]: '1' }, platform: 'darwin', run, home, uid: 501 });
+    const node = { command: '/Applications/Visual Studio Code.app/Contents/MacOS/Electron', env: { ELECTRON_RUN_AS_NODE: '1' } };
+    const on = await A.reconcile({ wanted: true, backend: b, d, platform: 'darwin', node });
+    const plist = path.join(home, 'Library', 'LaunchAgents', `${LD.labelOf(A.idOf(d))}.plist`);
+    eq([on, b.kind, fs.readFileSync(L.pathOf(d, 'darwin'), 'utf8') === L.script(), fs.readFileSync(plist, 'utf8') === b.plist(), [...loaded], fs.readFileSync(L.nodeFileOf(d), 'utf8')],
+      [{ state: 'installed', reason: null, changed: true }, 'launchd', true, true, [LD.labelOf(A.idOf(d))], L.nodeText(node)],
+      'on macOS, wanted: the sh launcher, the Node to start the host with, and the LaunchAgent that runs it, loaded and read back');
+    const again = await A.reconcile({ wanted: true, backend: b, d, platform: 'darwin', node });
+    eq([again.changed, calls.filter((c) => c === 'bootstrap').length], [false, 1], 'wanted again: nothing is loaded twice');
+    const off = await A.reconcile({ wanted: false, backend: b, d, platform: 'darwin' });
+    eq([off, fs.existsSync(plist), loaded.size, fs.existsSync(L.pathOf(d, 'darwin')), fs.existsSync(L.nodeFileOf(d))], [{ state: 'absent', reason: null, changed: true }, false, 0, false, false],
+      'not wanted: the agent is unloaded and its file goes, then the launcher and the noted Node');
+  }
+
+  {
+    /* The whole of it on Windows, schtasks, whoami and Windows PowerShell stand-ins. */
+    const LW = require(path.join(root, 'src', 'agent-host', 'launcher-win.js'));
+    const home = path.join(tmp('reconcile-win'), 'Someone');
+    const d = dirsOf.dirs(path.join(home, '.agent-tower'));
+    const tasks = new Map();
+    const run = async (command, args) => {
+      const exe = path.win32.basename(command);
+      if (exe === 'whoami.exe') return { code: 0, stdout: '"d\\someone","S-1-5-21-9-1001"\r\n', stderr: '' };
+      if (exe === 'powershell.exe') return { code: 0, stdout: fs.existsSync(args[args.indexOf('-File') + 1]) && fs.existsSync(L.configFileOf(d)) ? 'ok\r\n' : 'missing\r\n', stderr: '' };
+      const name = args[2];
+      if (args[0] === '/query') return tasks.has(name) ? { code: 0, stdout: tasks.get(name), stderr: '' } : { code: 1, stdout: '', stderr: 'ERROR: The system cannot find the file specified.\r\n' };
+      if (args[0] === '/create') { tasks.set(name, fs.readFileSync(args[4]).subarray(2).toString('utf16le')); return { code: 0, stdout: '', stderr: '' }; }
+      if (args[0] === '/delete') { tasks.delete(name); return { code: 0, stdout: '', stderr: '' }; }
+      return { code: 1, stdout: '', stderr: '' };
+    };
+    const b = A.backendFor({ d, env: { USERPROFILE: home, SystemRoot: 'C:\\Windows', [C.TEST_MACHINE]: '1' }, platform: 'win32', run, home });
+    const on = await A.reconcile({ wanted: true, backend: b, d, platform: 'win32', node: null });
+    const config = JSON.parse(fs.readFileSync(L.configFileOf(d), 'utf8'));
+    eq([on, b.kind, fs.readFileSync(L.pathOf(d, 'win32'), 'utf8') === LW.script(), path.basename(L.pathOf(d, 'win32')), config.task, [...tasks.keys()], fs.existsSync(L.pathOf(d, 'linux'))],
+      [{ state: 'installed', reason: null, changed: true }, 'schtasks', true, 'start-host.ps1', `AgentTower-autostart-${A.idOf(d)}`, [`AgentTower-autostart-${A.idOf(d)}`], false],
+      'on Windows, wanted: the PowerShell launcher and start-host.json beside it, then the scheduled task that runs it, read back; no sh launcher');
+    eq((await A.reconcile({ wanted: true, backend: b, d, platform: 'win32', node: null })).changed, false, 'wanted again: nothing changes');
+    const off = await A.reconcile({ wanted: false, backend: b, d, platform: 'win32' });
+    eq([off, tasks.size, fs.existsSync(L.pathOf(d, 'win32')), fs.existsSync(L.configFileOf(d))], [{ state: 'absent', reason: null, changed: true }, 0, false, false],
+      'not wanted: the task goes, then the launcher and start-host.json');
+    tasks.set(`AgentTower-autostart-${A.idOf(d)}`, b.xml('S-1-5-21-9-1001').replace('<Enabled>true</Enabled>\n    <Hidden>', '<Enabled>false</Enabled>\n    <Hidden>'));
+    const turnedOff = await A.reconcile({ wanted: true, backend: b, d, platform: 'win32', node: null });
+    eq([turnedOff.state, turnedOff.reason.split(':')[0]], ['failed', 'disabled'], 'a task the user turned off fails the entry as disabled, and stays off');
+  }
+
+  {
+    const picks = [];
+    const pick = (o) => { picks.push(o); return { command: '/usr/local/bin/node', env: {} }; };
+    eq([A.hostNode({ versions: { node: '22.0.0' }, pick }), picks.length], [null, 0], 'in a plain Node no Node is noted: its copy is under runtime/');
   }
 };

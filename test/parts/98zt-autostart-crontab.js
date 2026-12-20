@@ -192,6 +192,18 @@ module.exports = async ({ eq, note, tmp, root }) => {
       'on a test machine AGENT_TOWER_TEST_MACHINE=1 lets another HOME and folder through');
     eq(await tryWith({ env: { HOME, [C.TEST_MACHINE]: 'yes' }, base: '/tmp/a-test-base' }), [false, false, 'guarded', 0], 'the flag is 1, nothing else');
     {
+      /* The same judgement on Windows, which keeps a test off the user's scheduled tasks (schtasks.js). */
+      const WIN = 'C:\\Users\\Someone';
+      const win = (o) => C.refusal({ base: `${WIN}\\.agent-tower`, home: WIN, platform: 'win32', what: 'the task list', ...o }).split(':')[0];
+      eq([win({ env: { USERPROFILE: WIN } }), win({ env: { USERPROFILE: 'c:\\users\\someone\\' }, base: 'C:\\USERS\\SOMEONE\\.Agent-Tower' }),
+        win({ env: { HOME: WIN } }), win({ env: { USERPROFILE: 'C:\\Temp\\test-home' } }), win({ env: { USERPROFILE: WIN }, base: 'C:\\Temp\\base' }),
+        win({ env: { USERPROFILE: 'C:\\Temp\\test-home', [C.TEST_MACHINE]: '1' }, base: 'C:\\Temp\\base' }), win({ env: { USERPROFILE: WIN, NODE_TEST_CONTEXT: 'child-v8', [C.TEST_MACHINE]: '1' } })],
+      ['', '', 'guarded', 'guarded', 'guarded', '', 'guarded'],
+      'on Windows the home folder is USERPROFILE\'s, told apart without regard to case or a trailing separator; HOME does not stand for it, and the rest is as elsewhere');
+      eq(C.refusal({ base: `${WIN}\\.agent-tower`, home: WIN, platform: 'win32', what: 'the task list', env: { USERPROFILE: 'C:\\Temp\\x' } }),
+        'guarded: USERPROFILE is not the account\'s home folder; AGENT_TOWER_TEST_MACHINE=1 lets a test machine through', 'and says so');
+    }
+    {
       const top = tmp('crontab-linked-home');
       const real = path.join(top, 'real-home');
       fs.mkdirSync(path.join(real, '.agent-tower'), { recursive: true });

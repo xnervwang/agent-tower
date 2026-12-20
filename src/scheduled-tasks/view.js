@@ -57,6 +57,7 @@ const unseenOf = (item, runs) => (Number.isInteger(item.unseen) && item.unseen >
  *   host: { state, reason }, state one of 'ok', 'loading', 'gone', 'stopped', 'unsupported', 'failed'
  *   titleOf(target) -> { title, sourceId, sessionId } of the conversation a task sends to ('' title when not known)
  *   open: the ids of the tasks whose runs are shown
+ *   platform: the system the window runs on, which says when the host is started (entryLine)
  *   entry: the system's entry as it was last made ({ state, reason, needed, consent }: autostart.js reconcile's state and
  *          reason, whether a task wants it, the user's answer), or null
  * Returns { host, background, trusted, loaded, active, unseen, attention, entry, groups: [{ key, name, folder, here, rows }] },
@@ -66,21 +67,27 @@ const unseenOf = (item, runs) => (Number.isInteger(item.unseen) && item.unseen >
  * runs: [{ runId, when, text, tone, why, summary, catchUp, unseen }] }.
  */
 /* The line about the system's entry that starts the host while VS Code is closed, for a task that wants it. */
-function entryLine(e) {
+/* When the system starts the background host, on each system (src/agent-host/autostart.js). */
+const STARTS = Object.freeze({
+  darwin: 'Tasks run while VS Code is closed too, once you have logged in: the system starts the background host at login and every minute.',
+  win32: 'Tasks run while VS Code is closed too, once you have signed in: Windows starts the background host at sign-in and every 5 minutes.',
+});
+
+function entryLine(e, platform = process.platform) {
   if (!e || e.needed !== true) return null;
   const why = String(e.reason || '');
   const said = why.includes(':') ? why.slice(why.indexOf(':') + 1).trim() : why;
   if (e.state === 'failed') return { tone: 'bad', text: `Tasks run only while VS Code is open: the entry that starts the background host could not be written (${said || 'no reason given'}).`, act: 'entryRetry', label: 'Try Again' };
   if (e.consent === false) return { tone: 'warn', text: 'Tasks run only while VS Code is open, as you chose.', act: 'allowClosed', label: 'Run While Closed' };
   if (e.consent !== true) return { tone: 'warn', text: 'Tasks run only while VS Code is open until you allow Agent Tower to start its background host by itself.', act: 'allowClosed', label: 'Allow' };
-  if (e.state === 'installed') return { tone: '', text: 'Tasks run while VS Code is closed too: the system starts the background host at boot and every minute.', act: '', label: '' };
+  if (e.state === 'installed') return { tone: '', text: STARTS[platform] || 'Tasks run while VS Code is closed too: the system starts the background host at boot and every minute.', act: '', label: '' };
   return null;
 }
 
 function model(list, ctx = {}) {
   const now = Number.isFinite(ctx.now) ? ctx.now : Date.now();
   const host = ctx.host && ctx.host.state ? { state: ctx.host.state, reason: String(ctx.host.reason || '') } : { state: list ? 'ok' : 'loading', reason: '' };
-  const out = { host, background: ctx.background !== false, trusted: ctx.trusted !== false, loaded: !!list, active: 0, unseen: 0, attention: 0, entry: entryLine(ctx.entry), groups: [] };
+  const out = { host, background: ctx.background !== false, trusted: ctx.trusted !== false, loaded: !!list, active: 0, unseen: 0, attention: 0, entry: entryLine(ctx.entry, ctx.platform || process.platform), groups: [] };
   const items = list && Array.isArray(list.tasks) ? list.tasks.filter((x) => x && x.task && typeof x.task.id === 'string') : [];
   /* This machine as the scheduler names it, else as this window works it out. */
   const here = (list && typeof list.machine === 'string' && list.machine) || ctx.machine || '';

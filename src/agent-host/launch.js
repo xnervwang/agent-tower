@@ -58,4 +58,21 @@ function launch({ main, d, env = process.env, spawn = childProcess.spawn, node =
   }
 }
 
-module.exports = { launch, logOf };
+/*
+ * Run as a script, `<node> launch.js --start <main> <base>` starts `main` for the files under <base> with the Node that
+ * runs it (VS Code's program run as Node keeps ELECTRON_RUN_AS_NODE=1) and prints the host's pid, 0 when it did not
+ * start. The Windows launcher (launcher-win.js) starts the host so, from the host's own copy: Windows PowerShell cannot
+ * hand a process it leaves running a file to write its output to.
+ */
+function startFromArgs(argv, { out = (t) => process.stdout.write(t), start = launch } = {}) {
+  const [flag, main, base] = argv;
+  if (flag !== '--start' || !main || !base) { out('0'); return 64; }
+  const d = require('./dirs').dirs(path.resolve(base));
+  const node = { command: process.execPath, env: process.versions.electron ? { ELECTRON_RUN_AS_NODE: '1' } : {} };
+  out(String(start({ main, d, node }) || 0));
+  return 0;
+}
+
+if (require.main === module) process.exitCode = startFromArgs(process.argv.slice(2));
+
+module.exports = { launch, logOf, startFromArgs };
