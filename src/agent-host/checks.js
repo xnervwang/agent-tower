@@ -82,12 +82,14 @@ function createChecks(api, { engines = ['opencode'], confirmMs, pollMs, log = ()
   /* The sources, by the source id each engine's conversations have; OpenCode's under either of its ids. */
   const sourceOf = new Map();
   /* A Codex conversation supervises while the work plan runs in Codex: the plugin is installed and the settings a
-     window wrote for its hooks keep the plan on. */
+     window wrote for its hooks keep the plan on. In Antigravity no work plan runs, so its conversations make no
+     supervisor's requests (chat/index.js planOn, as a window has it). */
   const codexPlan = codexPlanOn.createCodexPlanOn(codexHome ? { home: codexHome } : {});
   const homeOfCodex = codexHome || (() => require('../engines/codex/plugin-names').codexHomeIn(process.env));
   const BOTH = Object.freeze(['messages', 'supervise']);
   const MESSAGES = Object.freeze(['messages']);
-  const featuresOf = (engine) => (engine !== 'codex' || (codexPlan.on(codexPlanOn.valuesIn(homeOfCodex())) && codexPlan.loaded()) ? BOTH : MESSAGES);
+  const NO_PLAN = Object.freeze(['antigravity']);
+  const featuresOf = (engine) => (!NO_PLAN.includes(engine) && (engine !== 'codex' || (codexPlan.on(codexPlanOn.valuesIn(homeOfCodex())) && codexPlan.loaded())) ? BOTH : MESSAGES);
   const sourceFor = (engine) => {
     if (sourceOf.has(engine)) return sourceOf.get(engine);
     const id = api.sourceIdOf(engine);
