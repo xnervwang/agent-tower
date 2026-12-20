@@ -47,7 +47,8 @@ const { readJson, writeJson } = require('../schedules/store');
 
 const FORMAT = 1;
 const OPS = Object.freeze(['create', 'list', 'update', 'delete']);
-const ENGINES = Object.freeze(['claude', 'codex', 'opencode', 'antigravity']);
+/* The engines a request's caller can be one of (src/engines/registry.js). */
+const ENGINES = require('../engines/registry').ENGINE_IDS;
 const REQUEST = /^([0-9a-f][0-9a-f-]{7,63})\.json$/;
 const TAKEN = '.taken';
 const RESULT = '.result.json';

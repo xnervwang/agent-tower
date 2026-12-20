@@ -31,6 +31,7 @@ const KEPT = Object.freeze({
   'chat/src/host/prompt-recall.js pending': "the typed messages of each agent's list not written yet",
   'chat/src/ui/chat-panel.js DENY_MESSAGE_ENGINES': "what an engine's denial of a request can carry: a capability of its program, not a fact of who it is",
   'chat/src/ui/view-model.js OWN_TURN_NOTES': "each agent's own words for a turn it starts by itself",
+  'src/schedules/permission.js UNASKED_STEP': "the steps of each agent's permission modes at which its program runs every tool without asking: what its modes mean, not who it is",
 });
 
 /* The text with its comments blanked out, the strings and template literals kept, each line where it was. */

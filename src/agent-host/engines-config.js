@@ -73,7 +73,10 @@ const STRUCTURAL_ENV = Object.freeze([
 /* A name that is never kept with its value, on STRUCTURAL_ENV or not. */
 const NEVER_ENV = /KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH/i;
 const keepsValue = (name) => STRUCTURAL_ENV.includes(name) && !NEVER_ENV.test(name);
-const ENGINES = Object.freeze(['opencode', 'claude', 'codex']);
+/* The engines whose settings a window carries: those package.json declares, in the order the windows load them
+   (src/engines/registry.js settingsDeclared, chat/index.js). */
+const registry = require('../engines/registry');
+const ENGINES = Object.freeze(registry.ENGINE_IDS.filter((id) => registry.byId(id).settingsDeclared));
 
 /* The forms of a credential. */
 const SECRET_FORMS = Object.freeze([

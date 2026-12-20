@@ -20,12 +20,10 @@
  */
 const { createStore } = require('./store');
 const { tooNew } = require('./format');
-const sourceIds = require('../source-ids');
 
 const CACHE_MS = 5000;
 /* The engine of a source id, as the conversation host names it in its keys (src/agent-host/module-api.js). */
-const ENGINES = Object.freeze({ 'claude-code': 'claude', codex: 'codex', antigravity: 'antigravity' });
-const engineOf = (sourceId) => (sourceIds.isOpencode(sourceId) ? 'opencode' : ENGINES[sourceId] || '');
+const engineOf = (sourceId) => require('../engines/registry').engineOfSource(sourceId);
 
 /* deps: base (the host's folder, src/agent-host/dirs.js home()), machine (src/schedules/machine.js machineId() when
    left out), now(), cacheMs. */
