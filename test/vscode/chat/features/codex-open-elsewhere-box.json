@@ -1,0 +1,15 @@
+{
+  "id": "codex-open-elsewhere-box",
+  "what": "A Codex conversation open in another app shows a notice in place of the message box, as on Codex's page: a box with equal left and right margins, the lock, \"This is open in another app\" over \"Close it there to continue here.\", both lines fully visible and followed by Retry without overlap; the message box and Work locally out of sight until it opens here (held by the unit check chat/test/ui/codex-panel-cx101shared.test.js)",
+  "steps": [
+    "cx-cx101shared"
+  ],
+  "looks": [
+    "cxs6-lock"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

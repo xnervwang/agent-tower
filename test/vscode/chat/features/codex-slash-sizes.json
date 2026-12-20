@@ -1,0 +1,13 @@
+{
+  "id": "codex-slash-sizes",
+  "what": "A Codex page's \"/\" menu, shared by all the pages, laid out with no rough edge: its section names and its rows' names whole, the words beside a row's name following the name on the same line without overlap and cut only with an ellipsis, the names of the rows led by an icon in one column; Codex's own commands keep their place in the menu",
+  "steps": [
+    "cx-composer-menu"
+  ],
+  "looks": [
+    "cx-composer-slash"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

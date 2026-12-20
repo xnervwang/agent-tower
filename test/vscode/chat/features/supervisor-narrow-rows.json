@@ -1,0 +1,14 @@
+{
+  "id": "supervisor-narrow-rows",
+  "what": "The Supervisor panel's rows at 300 and 500 pixels: each row fits within the panel's right edge. A ticked row shows its full state, such as 'finished, not read yet' or 'working'. A supervisor's 'a supervisor' label is shown in full unless it is cut beside a title that fits on one line. Where the panel is 420 pixels or narrower, the state or label is on a line of its own under the row; at every width from 280 to 640 pixels, a supervisor's crown stays after the last word of its title and no title breaks within a word. Above 420 pixels, a supervisor's title wraps only once its 'a supervisor' label has shrunk to 4em. If the list fits only without a scroll bar, no scroll bar appears; the Supervisor box names a conversation with no message yet 'New conversation (Claude Code)', as its row is named, with no option that is only an id",
+  "steps": [
+    "supervisor-narrow"
+  ],
+  "looks": [
+    "supervisor-narrow-300",
+    "supervisor-narrow-500"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

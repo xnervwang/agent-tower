@@ -1,0 +1,12 @@
+{
+  "id": "claude-terminal",
+  "what": "Open Claude Code in Terminal, as Claude Code's panel has it: the command, and Open Claude in Terminal in a Claude Code conversation's command menu (/terminal), start a new claude with no arguments in a terminal, from the menu in the panel's terminal in the conversation's folder and channel",
+  "steps": [],
+  "looks": [],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.openClaudeInTerminal"
+  ],
+  "views": [],
+  "notInWindow": "Open Claude in Terminal in the command menu is walked in t1-menu-session (claude-menu-session); no window step runs the command from the command palette, which asks for a channel first when there are more than one. chat/test/host/claude-terminal.test.js covers the channel, program, arguments, folder and place of the terminal and the page command's call; chat/test/ui/claude-command-menu.test.js the menu's row."
+}

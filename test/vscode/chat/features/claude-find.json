@@ -1,0 +1,15 @@
+{
+  "id": "claude-find",
+  "what": "Ctrl+F (Cmd+F on macOS) in a Claude Code chat tab opens the page's own Find in session bar, as on the Claude Code panel, and not VS Code's find box: with the keyboard in the page, and with it on the tab's title through Find in Conversation; the words typed count their matches and Esc closes the bar",
+  "steps": [
+    "claude-find"
+  ],
+  "looks": [
+    "claude-find-01-bar"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.findInConversation"
+  ],
+  "views": []
+}

@@ -1,0 +1,21 @@
+{
+  "id": "claude-reply-text",
+  "what": "A Claude Code reply as the Claude Code panel's new look draws it, in Dark Modern, Light Modern, Default High Contrast and Default High Contrast Light: a link to a web page ends in the panel's arrow out of a box, a 12px mask 2px after the word rather than a codicon; code in a line keeps its spaces, so its fill runs under the space where it breaks, and in a high contrast theme has the theme's preformatted colours (a 15% grey where the theme has no background); a code block's plain words are in the panel's text colour; a table wider than the reply fades out over 36px at its right; the first paragraph is 20px narrower than the reply; Copy's icon is the code block's two squares, under the pointer on the hover fill, with a dashed frame 1px in in the theme's focus colour in a high contrast theme; Copy and Bookmark are 24px wide, side by side at the reply's right end, and on a page 346px wide, under the panel's 380px size step, 20px wide; in place of a .png that is no picture, a 9 MB .png and a .txt named as an image, the page says 'The file is not a PNG, JPEG, GIF, WebP or SVG image.', 'The file is 9.0 MB; images up to 8 MB are shown.' and 'This is not a PNG, JPEG, GIF, WebP or SVG image file.' (the scroll bar's own shape is held by the unit checks chat/test/ui/claude-reply-body.test.js, the words on the other pages by chat/test/host/reply-image-words.test.js)",
+  "steps": [
+    "claude-reply-text"
+  ],
+  "looks": [
+    "claude-reply-text-dark",
+    "claude-reply-text-light",
+    "claude-reply-text-hc",
+    "claude-reply-text-hcl",
+    "claude-reply-text-narrow"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

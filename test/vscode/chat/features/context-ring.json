@@ -1,0 +1,14 @@
+{
+  "id": "context-ring",
+  "what": "The context ring under the message box: outlined when little context is left, a gap before its start when nearly full, no arc when nothing is used; hovered, a box with what is left and the count, its first line saying how much is left until OpenCode compacts the conversation on its own where the engine gives that point and how much of the window is left where it does not, closed by Esc",
+  "steps": [
+    "fake-chat"
+  ],
+  "looks": [
+    "04y2-ring-low",
+    "04y3-ring-box"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

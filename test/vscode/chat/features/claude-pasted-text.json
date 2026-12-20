@@ -1,0 +1,19 @@
+{
+  "id": "claude-pasted-text",
+  "what": "A paste of more than 50,000 characters in a Claude Code conversation's box becomes a Pasted text card over it, as on the Claude Code panel, and opens the whole text in an editor; sent, the message shows its words and the card, the program reads the paste as words of the message, and the card on the sent message opens the whole text too, from a click and from Enter",
+  "steps": [
+    "t3-replies-paste"
+  ],
+  "looks": [
+    "t3-paste-card",
+    "t3-paste-opened",
+    "t3-paste-sent"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

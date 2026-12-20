@@ -1,0 +1,14 @@
+{
+  "id": "claude-output-controls",
+  "what": "The controls of a Claude Code call row as the Claude Code panel's new look draws them: a folded command output pressed open is drawn whole, as tall as its lines and not scrolling, under a Show less floating at the right of its first line that folds it again; the count of more lines in the text's colour under the pointer with nothing drawn behind it; an MCP row's Request pressed in a block 24px tall, in the text's colour under the pointer",
+  "steps": [
+    "claude-out-fold",
+    "t3-replies-rows"
+  ],
+  "looks": [
+    "claude-output-controls-01-whole"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

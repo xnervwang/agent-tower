@@ -1,0 +1,23 @@
+{
+  "id": "narrow-side-bar-message-box",
+  "what": "In a side bar 289 pixels wide the row under a Claude Code or OpenCode page's message box takes two lines, as in the Claude Code panel's side bar: the model's name, the context ring (and the cache's watch once it is cold) and the selection's pill \"3 lines\" on the upper one, the pill cut short before the model's name is; the buttons with + and the / button first, the mode and the send button at their end on the lower one. The mode keeps its words whole at every width, while a turn runs too: where the panel's own steps leave it cut, the page's own information, Focus view, sound and history buttons go up after the model's name one at a time, the leftmost first, so that the buttons keep their order; 240 and 262 pixels wide more of them go up, onto a line over the model's name where it has no room; 346 pixels wide an OpenCode page's ring after the model's name where its mode's words would be cut with it on the buttons' line, as the panel's footer does for a mode that long; the subagent filter's pill on the model's line, last there, so that it moves no button as it comes; and no prompt cache minutes, which stay in the model's tooltip",
+  "steps": [
+    "narrow-sidebar"
+  ],
+  "looks": [
+    "ns1-claude-side-dark",
+    "ns2-claude-side-selection-dark",
+    "ns3-claude-side-selection-light",
+    "ns4-claude-side-light",
+    "ns8-claude-side-cold-selection-dark",
+    "ns5-claude-narrower-dark",
+    "ns9-claude-narrower-nosel-dark",
+    "ns6-opencode-side-selection-dark",
+    "ns11-opencode-side-346-dark",
+    "ns12-opencode-side-262-dark",
+    "ns16-opencode-side-subagent-dark"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

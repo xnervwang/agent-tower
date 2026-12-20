@@ -1,0 +1,13 @@
+{
+  "id": "codex-full-access-shift-tab",
+  "what": "Shift+Tab in a Codex conversation's message box, moving the approval mode on to Full access, asks in the page's own Turn on Full Access? dialog, as the approval menu's Full access does, not in a VS Code dialog; Esc there leaves the mode as it was and the message box with the focus",
+  "steps": [
+    "cx-cards"
+  ],
+  "looks": [
+    "cx-cards-full-access"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

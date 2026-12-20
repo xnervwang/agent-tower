@@ -1,0 +1,17 @@
+{
+  "id": "claude-reply-mermaid",
+  "what": "A Mermaid block in a Claude Code reply drawn as its diagram, with Show source, which shows its code and turns into Show diagram, and Open diagram in editor, which opens the diagram in a tab named after its kind",
+  "steps": [
+    "t3-replies-markdown"
+  ],
+  "looks": [
+    "t3-tables-diagram"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

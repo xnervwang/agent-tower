@@ -1,0 +1,14 @@
+{
+  "id": "codex-goals",
+  "what": "A Codex conversation's goal: a badge on its row in the session list, and Pause Goal, Resume Goal and Clear Goal in the row's menu and the Command Palette",
+  "steps": [],
+  "looks": [],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.pauseGoal",
+    "agentTower.chat.resumeGoal",
+    "agentTower.chat.clearGoal"
+  ],
+  "views": [],
+  "notInWindow": "No window step covers it yet (the Codex steps open Codex pages on a stand-in app-server, test/fake-codex-app-server.js). test/parts/97d-engine-source-codex-rows.js checks the badge, the row's actions and the commands against a stand-in engine, and chat/test/host/extension-goal-commands.test.js the commands in the extension."
+}

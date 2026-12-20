@@ -20,6 +20,8 @@ const fs = require('fs');
 const path = require('path');
 const P = require('../../media/chat.js');
 const { el } = require('./codex-fake-page');
+/* The log's rows as the page walks them (media/chat.js LB). */
+const { logRows } = require('./log-rows');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
@@ -51,8 +53,8 @@ function marker(agent, rows, { status, queued, off = '' } = {}) {
   }
   const document = { body: el('body', '') };
   if (off) document.body.dataset.off = off;
-  const fn = new Function('document', 'log', 'earlierEl', 'statusEl', 'queuedEl', 'AGENT', 'P', 'cardRows', 'remarkRows',
-    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${body}\nreturn markLines;`)(document, log, null, statusEl, queuedEl, agent, P, new WeakMap(), () => new Set());
+  const fn = new Function('document', 'log', 'earlierEl', 'statusEl', 'queuedEl', 'AGENT', 'P', 'cardRows', 'remarkRows', 'LB',
+    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${body}\nreturn markLines;`)(document, log, null, statusEl, queuedEl, agent, P, new WeakMap(), () => new Set(), logRows(log));
   return { mark: fn, log, statusEl, queuedEl };
 }
 const row = (cls, id) => { const r = el('div', cls); r.dataset.id = id; return r; };

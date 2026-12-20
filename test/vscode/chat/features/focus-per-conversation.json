@@ -1,0 +1,18 @@
+{
+  "id": "focus-per-conversation",
+  "what": "Each conversation keeps its own Focus view, on OpenCode and Claude Code pages: the Focus button or Ctrl+Alt+F in one conversation turns it there alone, the others staying as they were; after a reload each shows its own again; a new conversation starts as agentTower.chat.focusView says and follows it, while the conversations already turned keep theirs; a conversation's tab closed and opened again shows its Focus view and its bookmark as they were, the bookmark once",
+  "steps": [
+    "focus-per-conversation"
+  ],
+  "looks": [
+    "focus-each-01-opencode",
+    "focus-each-01-claude"
+  ],
+  "settings": [
+    "agentTower.chat.focusView"
+  ],
+  "commands": [
+    "agentTower.chat.toggleFocusView"
+  ],
+  "views": []
+}

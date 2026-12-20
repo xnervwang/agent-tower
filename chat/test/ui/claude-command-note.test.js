@@ -134,7 +134,7 @@ test('a note\'s time and Copy are in a 24px row 3px under its words, the time at
   assert.match(css, /\.notice\.said-note:is\(:hover, :focus-within, \.last-reply\) > \.time,\nbody\[data-look="panel"\] \.notice\.said-note:is\(:hover, :focus-within, \.last-reply\) > \.reply-acts > \.reply-act \{\n {2}opacity: 1;\n\}/);
   const tail = fs.readFileSync(path.join(ROOT, 'media', 'claude-reply-tail.css'), 'utf8');
   assert.match(tail, /body\[data-look="panel"\] :is\(\.msg\.reply, \.notice\.said-note\) > \.reply-acts > \.reply-copy > \.codicon-copy::before \{/, 'the reply\'s Copy button and icon');
-  assert.match(PAGE, /const said = \(c\) => \(c\.contains\('msg'\) && c\.contains\('reply'\)\) \|\| c\.contains\('said-note'\);/, 'a note is a reply to markLines');
+  assert.match(PAGE, /const said = \(c\) => \(c\.contains\('msg'\) && c\.contains\('reply'\) && !c\.contains\('narration'\)\) \|\| c\.contains\('said-note'\);/, 'a note is a reply to markLines');
   assert.match(PAGE, /act\.title = act\.dataset\.words \|\| REPLY_COPY; act\.setAttribute\('aria-label', act\.dataset\.name \|\| REPLY_COPY_NAME\);/, 'Copy message gets its words back after it copied');
 });
 

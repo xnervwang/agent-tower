@@ -1,0 +1,10 @@
+{
+  "id": "opencode-adopted-restart",
+  "what": "An OpenCode program a new conversation host took on, restarted for a changed setting such as agentTower.chat.todoList, shows its answers in the page as they come, and they are there again when the tab is opened again",
+  "steps": [],
+  "looks": [],
+  "settings": [],
+  "commands": [],
+  "views": [],
+  "notInWindow": "The window test's fake backend stands in for Agent Tower's whole OpenCode module (src/engines/opencode/index.js loads AGENT_TOWER_CHAT_TEST_BACKEND in its place), whose taking on and restart are what this is about; its restart() does nothing. test/parts/98-agent-host-durable.js runs a real conversation host, its runner and the real OpenCode module on a stand-in OpenCode program, restarts the host, changes the setting from the window and checks that the window gets the answer and reads it again from the host's history; chat/test/opencode/adopt-restart.test.js covers the module's part."
+}

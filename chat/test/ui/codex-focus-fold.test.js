@@ -19,6 +19,8 @@ const P = require('../../media/chat.js');
 const FV = require('../../media/focus-view.js');
 const CT = require('../../media/codex-timeline.js');
 const { fakeEl, fakeDocument, el } = require('./codex-fake-page');
+/* The log's rows as the page walks them (media/chat.js LB). */
+const { logRows } = require('./log-rows');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
@@ -239,8 +241,8 @@ function marker(rows) {
     r.hasAttribute = (k) => Object.prototype.hasOwnProperty.call(r.attrs, k);
     r.toggleAttribute = (k, on) => { if (on) r.attrs[k] = ''; else delete r.attrs[k]; return !!on; };
   }
-  return new Function('document', 'log', 'earlierEl', 'statusEl', 'queuedEl', 'AGENT', 'P', 'cardRows', 'remarkRows',
-    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${body}\nreturn markLines;`)({ body: el('body', 'cx-tl') }, log, null, null, null, 'Codex', P, new WeakMap(), () => new Set());
+  return new Function('document', 'log', 'earlierEl', 'statusEl', 'queuedEl', 'AGENT', 'P', 'cardRows', 'remarkRows', 'LB',
+    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${body}\nreturn markLines;`)({ body: el('body', 'cx-tl') }, log, null, null, null, 'Codex', P, new WeakMap(), () => new Set(), logRows(log));
 }
 
 test("a reply's time line goes over its words on a Codex page, its buttons under them", () => {

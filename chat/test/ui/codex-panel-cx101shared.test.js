@@ -31,6 +31,8 @@ const { toolCallOf } = require('../../../src/engines/codex/mapper.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+/* The log's rows as the page walks them (media/chat.js LB). */
+const { logRows } = require('./log-rows');
 const { el, findAll } = require('./codex-fake-page');
 
 const ROOT = path.join(__dirname, '..', '..');
@@ -225,8 +227,8 @@ function marker(agent, rows, bodyClasses = []) {
   }
   const bodyEl = el('body', bodyClasses.join(' '));
   const document = { body: bodyEl };
-  const fn = new Function('document', 'log', 'earlierEl', 'statusEl', 'queuedEl', 'AGENT', 'P', 'cardRows', 'remarkRows',
-    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${body}\nreturn markLines;`)(document, log, null, null, null, agent, P, new WeakMap(), () => new Set());
+  const fn = new Function('document', 'log', 'earlierEl', 'statusEl', 'queuedEl', 'AGENT', 'P', 'cardRows', 'remarkRows', 'LB',
+    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${body}\nreturn markLines;`)(document, log, null, null, null, agent, P, new WeakMap(), () => new Set(), logRows(log));
   return fn;
 }
 const reply = (id) => { const r = el('div', 'msg reply tl'); r.dataset.id = id; r.append(el('div', 'reply-acts')); return r; };

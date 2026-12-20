@@ -1,0 +1,19 @@
+{
+  "id": "claude-channel-pin",
+  "what": "A Claude Code conversation that names no channel keeps the one it started on: with another channel put first in agentTower.chat.claude.channels, one that has no sign-in and a Claude Code folder of its own, its page puts up no sign-in page and the next message goes to the program it started on, which answers it; a new conversation opened then starts on the first channel, whose missing sign-in puts up the sign-in page",
+  "steps": [
+    "claude-channel-pin"
+  ],
+  "looks": [
+    "claude-channel-pin-01-reordered",
+    "claude-channel-pin-02-answered",
+    "claude-channel-pin-03-new-on-first"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

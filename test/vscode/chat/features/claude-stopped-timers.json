@@ -1,0 +1,21 @@
+{
+  "id": "claude-stopped-timers",
+  "what": "A Claude Code conversation in the conversation host that scheduled a session-only prompt and a durable one, more than 8 MB before the end of its transcript: once its claude has exited by itself, the open page's Agent map keeps the session-only prompt, grey and not to be delivered, until a message starts a claude that takes it up from the transcript; once Stop Background Conversations has stopped the host, the map has both as not to be delivered, the session-only one until the conversation's next claude takes it up again; after a reload with no claude running, the map has the session-only prompt again from the transcript; and a message sent then starts a claude that takes it up; and after Rewind session to here on a message that deleted one session-only prompt and scheduled another, the copy the conversation goes on in has on its map the prompt scheduled before that message only, as its next claude takes it up from the copy; and once a claude lists the prompts of its session in its answer to initialize, the map has those it lists, not the transcript's, and adds one that claude schedules",
+  "steps": [
+    "claude-stopped-timers"
+  ],
+  "looks": [
+    "cst1-stopped-timers",
+    "cst2-rewound-timers",
+    "cst3-listed-timers"
+  ],
+  "settings": [
+    "agentTower.chat.runInBackground",
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.stopBackgroundConversations",
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

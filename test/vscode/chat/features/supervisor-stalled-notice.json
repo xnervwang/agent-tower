@@ -1,0 +1,13 @@
+{
+  "id": "supervisor-stalled-notice",
+  "what": "A managed conversation stopped with a row of its plan in progress is reported to its lead as stopped once 20 minutes have gone by since it was last active, also when it was stopped before it was ticked; while the lead waits at a permission request the notice waits too, and reaches it once the request is answered",
+  "steps": [
+    "supervisors"
+  ],
+  "looks": [
+    "sv10-stalled-notice"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

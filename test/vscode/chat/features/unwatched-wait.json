@@ -1,0 +1,18 @@
+{
+  "id": "unwatched-wait",
+  "what": "A conversation with a supervisor and a row waiting on the build: the lead told after half an hour idle and an hour later, not while background work runs nor for a row waiting on the user; the plan bar naming the lead, in English, Chinese and narrow",
+  "steps": [
+    "unwatched-wait"
+  ],
+  "looks": [
+    "uw1-plan-bar-supervisor",
+    "uw1b-plan-bar-supervisor-light",
+    "uw2-plan-bar-supervisor-chinese",
+    "uw3-plan-bar-supervisor-narrow"
+  ],
+  "settings": [
+    "agentTower.chat.supervisorBadgeLanguage"
+  ],
+  "commands": [],
+  "views": []
+}

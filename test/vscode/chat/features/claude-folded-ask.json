@@ -1,0 +1,21 @@
+{
+  "id": "claude-folded-ask",
+  "what": "A Claude Code question's card folded to its row of headers, as Claude Code's panel folds it in its new look: 4px above and below the row, which is then the headers' own height with nothing over or under them, so the card is 38.4px high with its border, for one question and for two; one question's header in the strong ink while folded, the panel's formula for it from the theme's text colour, and in the card's quiet ink with 10px above and below while open; in Dark 2026, Light 2026, Default High Contrast and Default High Contrast Light",
+  "steps": [
+    "claude-folded-ask"
+  ],
+  "looks": [
+    "claude-folded-ask-01-dark",
+    "claude-folded-ask-02-light",
+    "claude-folded-ask-03-high-contrast",
+    "claude-folded-ask-04-high-contrast-light",
+    "claude-folded-ask-05-two"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

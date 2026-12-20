@@ -1,0 +1,22 @@
+{
+  "id": "claude-focus-agent-rows",
+  "what": "The subagents of a Claude Code turn as the Claude Code panel's new look draws them: in Focus view a row for each that runs under its run's folded row, before Run in background, with what it is at, its tokens and calls once counted and how long it has run, past four the first three and a row counting the rest, open or folded, the run's dot a ring while a subagent of its runs on after its calls are done; with Focus view off, a subagent in the foreground with nothing at its call row's right, no icon and the dot of a call, the one in the background keeping its ring, its words and its icon",
+  "steps": [
+    "claude-focus-agents"
+  ],
+  "looks": [
+    "claude-focus-agents-01-folded",
+    "claude-focus-agents-02-open",
+    "claude-focus-agents-03-rows",
+    "claude-focus-agents-04-after-turn"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels",
+    "agentTower.chat.focusView"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.toggleFocusView"
+  ],
+  "views": []
+}

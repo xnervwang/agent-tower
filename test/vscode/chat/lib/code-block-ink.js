@@ -255,7 +255,7 @@ const boxFill = (b) => !!b && sameColour(b.bg, b.want);
 const footerBreak = (brk, px = 1) => SP.near(parseFloat(brk), 4, px, 0);
 
 /* The checks of readShapes() on page `f` (`who` names it), in Dark 2026, its theme picked already. `pics` takes its three
-   pictures, each named in full where it is called so that chat/ui-features.json's check finds the name. */
+   pictures, each named in full where it is called so that the feature check of test/parts/77-ui-features.js finds the name. */
 async function checkShapes(t, f, who, pics) {
   const { check, until, sleep, call } = t;
   await f.evaluate(() => { const b = [...document.querySelectorAll('#log .msg.reply pre')][0]; if (b) b.scrollIntoView({ block: 'center' }); });

@@ -1,0 +1,13 @@
+{
+  "id": "claude-supervisor-untitled-front",
+  "what": "The Supervisor panel with a new Claude Code conversation in front that has no message yet names it 'Managed by this new conversation: 0', not 'Managed by New conversation', and its Supervisor box, when shown, names it 'New conversation (Claude Code)' as the conversation list does, never by its id alone",
+  "steps": [
+    "claude-supervisor-untitled"
+  ],
+  "looks": [
+    "claude-supervisor-untitled-01"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

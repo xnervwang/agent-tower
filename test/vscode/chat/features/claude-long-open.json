@@ -1,0 +1,17 @@
+{
+  "id": "claude-long-open",
+  "what": "Of three 300-turn Claude Code conversations, each opened for the first time in a tab of its own, the quickest shows its last reply within 2 s of the command that opens it (2.5 s on Windows, where the test machine is slower), as Claude Code's panel shows one about a second after it is asked for",
+  "steps": [
+    "claude-long-open"
+  ],
+  "looks": [
+    "claude-long-open-01-shown"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.openConversation"
+  ],
+  "views": []
+}

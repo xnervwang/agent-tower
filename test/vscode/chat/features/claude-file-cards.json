@@ -1,0 +1,18 @@
+{
+  "id": "claude-file-cards",
+  "what": "Claude Code's request card for a file, as its panel's new look has it: a Write of a file that exists asks \"Allow write to <file>?\", the file's name in a bold monospace font, then its folder and \"Overwrites the file. +N −N\", its change keeping one line with text beside each change, the unchanged lines between two changes folded to \"N unchanged lines\", a long line kept on one row cut off with an ellipsis and a removed line marked with −; an Edit asks \"Make this edit to <file>?\" with its folder and the lines it adds and removes, its change only the removed and added lines with no line numbers",
+  "steps": [
+    "cards-file"
+  ],
+  "looks": [
+    "cards-file-01-write",
+    "cards-file-04-edit"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

@@ -1,0 +1,13 @@
+{
+  "id": "claude-side-page-kept",
+  "what": "A Claude Code conversation that New Conversation in Side Bar starts while the secondary side bar is already shown, as a step before may leave it: the side bar names that conversation once the command is done, its page is the one the step works on, not a page the side bar showed before it, and the side bar keeps that page while the conversation's turn runs rather than building it again",
+  "steps": [
+    "claude-shell-frame"
+  ],
+  "looks": [
+    "claude-shell-frame-09-side-light"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

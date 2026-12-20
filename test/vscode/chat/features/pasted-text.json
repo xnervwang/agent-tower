@@ -1,0 +1,14 @@
+{
+  "id": "pasted-text",
+  "what": "A paste of more than 50,000 characters on a Claude Code or OpenCode page becomes a Pasted text card above the box, not words in it, as on the Claude Code panel: a button a screen reader is told of, which opens its words in a read-only editor named Attachment on a click or Enter and goes with the message as a text file, and whose card on the sent message opens them too when the engine gives them; a short paste stays the box's, and one past the message's limit for the model's context window adds nothing and the banner says why",
+  "steps": [
+    "shared-page"
+  ],
+  "looks": [
+    "pt02-pasted-cards",
+    "pt03-sent-paste-opened"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

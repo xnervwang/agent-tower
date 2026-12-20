@@ -1,0 +1,15 @@
+{
+  "id": "diff-one-change",
+  "what": "A Claude Code request's diff reviewed one change at a time, as in Claude Code: a bar under each change with Accept this change and Reject this change, Accept and Reject Change at Cursor in the editor's context menu; a rejected change shows the file's lines again and an allow then makes only what is left",
+  "steps": [],
+  "looks": [],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.acceptChangeAtCursor",
+    "agentTower.chat.rejectChangeAtCursor",
+    "agentTower.chat.acceptChange",
+    "agentTower.chat.rejectChange"
+  ],
+  "views": [],
+  "notInWindow": "The window test's conversations are OpenCode's, on its fake backend, and only a Claude Code conversation reviews its diffs one change at a time. chat/test/ui/change-review.test.js covers the changes, the bars and marks, both commands of each kind and what an allow then passes."
+}

@@ -9,7 +9,8 @@
  * Shift+Enter go round the matches, Esc closes it; matches in what the page folds (Focus view's folded calls, a call's
  * box not open, the rest of a long output, a plan card folded or cut short) are counted and opened when gone to, all but
  * an MCP call's input folded under Request, which the panel does not draw, and what the page never shows is not. An
- * OpenCode and a Codex page have the same bar. The page here is a small stand-in; the ids are made up.
+ * OpenCode and a Codex page have the same bar. A long conversation's rows kept in blocks are looked in as the same rows
+ * laid flat, each match gone to in its own row. The page here is a small stand-in; the ids are made up.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -72,6 +73,7 @@ function page({ mac = false } = {}) {
     get nextSibling() { return sib(this, 1); }
     get children() { return this.childNodes.filter((c) => c.nodeType === 1); }
     get firstElementChild() { return this.children[0] || null; }
+    get lastElementChild() { const c = this.children; return c[c.length - 1] || null; }
     get nextElementSibling() { let n = this.nextSibling; while (n && n.nodeType !== 1) n = n.nextSibling; return n; }
     get previousElementSibling() { let n = sib(this, -1); while (n && n.nodeType !== 1) n = sib(n, -1); return n; }
     get isConnected() { return connected(this); }
@@ -117,8 +119,9 @@ function page({ mac = false } = {}) {
     getBoundingClientRect() {
       if (!this.checkVisibility()) return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 };
       if (this === doc.getElementById('log')) return { top: 50, bottom: 800, left: 0, right: 800, width: 800, height: 750 };
+      /* Where its row is: a child of the log, or of a block of the log's rows. */
       let row = this;
-      while (row.parentNode && row.parentNode.id !== 'log') row = row.parentNode;
+      while (row.parentNode && row.parentNode.id !== 'log' && !row.parentNode._cls.has('log-block')) row = row.parentNode;
       const top = row.top - (doc.getElementById('log').scrollTop || 0);
       return { top, bottom: top + 20, left: 20, right: 600, width: 580, height: 20 };
     }
@@ -554,7 +557,195 @@ test('a page that cannot light words keeps VS Code\'s find box: no bar and the k
   assert.equal(key(p, c.input, { key: 'f', code: 'KeyF', ctrlKey: true }).defaultPrevented, false);
 });
 
+/* ---------- a long conversation's rows in blocks ---------- */
+
+/* The rows of a log some of whose rows are in blocks, as a long conversation's page keeps them: `rows` in order, a
+   block's in its place; `rowOf` the row a node is in; `prev` the row before one, across blocks. The page's own
+   (chat.js ChatPage.logBlocks) where it has them, else a stand-in that does as they do. */
+const PAGE_API = require('../../media/chat.js');
+function blockRows(log) {
+  if (typeof PAGE_API.logBlocks === 'function') {
+    const lb = PAGE_API.logBlocks(log);
+    return { rows: () => lb.kids(), rowOf: (n) => lb.rowOf(n), prev: (n) => lb.prev(n) };
+  }
+  const isBlock = (n) => !!n && n.nodeType === 1 && n.parentNode === log && n.classList.contains('log-block');
+  const rows = () => log.children.flatMap((c) => (isBlock(c) ? c.children : [c]));
+  const rowOf = (node) => {
+    for (let a = node; a && a !== log; a = a.parentNode) if (a.parentNode === log ? !isBlock(a) : isBlock(a.parentNode)) return a;
+    return null;
+  };
+  const last = (s) => { while (s && isBlock(s)) { if (s.lastElementChild) return s.lastElementChild; s = s.previousElementSibling; } return s || null; };
+  const prev = (n) => {
+    if (!n) return null;
+    const s = n.previousElementSibling;
+    if (n.parentNode === log) return last(s);
+    if (s) return s;
+    return isBlock(n.parentNode) ? last(n.parentNode.previousElementSibling) : null;
+  };
+  return { rows, rowOf, prev };
+}
+
+/* A long conversation's page: its earlier rows in two blocks, its latest the log's own. The first block holds a reply,
+   two messages folded to their first lines (the second with a quince past its fold) with a reply between, and the line
+   of a turn whose call Focus view folds, that call being the second block's first row; the second block, a reply and
+   the line of a turn whose folded call is the first of the log's own rows; then a call whose box is not open and a
+   reply. `flat` has the same rows all the log's own. */
+function longConversation(p, { flat = false } = {}) {
+  const { doc, el } = p;
+  const middle = el('div');
+  middle.id = 'middle';
+  const log = el('main');
+  log.id = 'log';
+  middle.append(log);
+  const input = el('textarea');
+  input.id = 'input';
+  doc.body.append(middle, input);
+  doc.body.classList.add('focus-view');
+  let n = 0;
+  const row = (e) => { e.top = 100 + n++ * 30; return e; };
+  const reply = (words) => row(el('div', 'msg reply', el('p', '', words)));
+  /* A message folded to its first lines: the words past them are below its clip's bottom. */
+  const folded = (words) => {
+    const clip = el('div', 'fold-clip folded', el('div', 'bubble', el('p', '', words)));
+    const more = el('button', 'fold-more', 'Show more');
+    more.addEventListener('click', () => { clip.classList.remove('folded'); more.hidden = true; });
+    const r = row(el('div', 'msg user', el('div', 'user-box', el('div', 'fold', clip, more))));
+    clip.getBoundingClientRect = () => ({ top: r.top, bottom: r.top + 5, left: 20, right: 600, width: 580, height: 5 });
+    return { row: r, clip, more };
+  };
+  const turn = (words) => row(el('div', 'focus-line tl', el('label', 'focus-words', words)));
+  const under = (line, words) => {
+    const r = row(el('div', 'msg reply focus-out', el('p', '', words)));
+    line.addEventListener('click', () => { line.classList.add('open'); r.classList.remove('focus-out'); });
+    return r;
+  };
+  const first = reply('An apple a day');
+  const one = folded('A first long message, folded');
+  const between = reply('Some words between them');
+  const two = folded('A second long message, with a quince past its fold');
+  const line1 = turn('Ran 2 commands');
+  const hidden1 = under(line1, 'A hidden apple');
+  const inBlock = reply('An apple in a block');
+  const line2 = turn('Ran a command');
+  const hidden2 = under(line2, 'A hidden apple in the latest rows');
+  const tool = row(el('div', 'tool tl'));
+  tool.dataset.id = 'i7';
+  const head = el('div', 'tool-head', el('span', 'tool-name', 'Bash'), el('span', 'tool-summary', 'Run the tests'));
+  const body = el('div', 'tool-body');
+  tool.append(head, body);
+  const end = reply('The last apple');
+  const items = { i7: { kind: 'tool', name: 'Bash', input: 'npm test apple', result: 'apple pie\nok' } };
+  log.addEventListener('click', (e) => {
+    if (e.target !== head || tool.classList.contains('open')) return;
+    tool.classList.add('open');
+    body.append(el('div', 'tool-row tool-in', el('div', 'tool-row-label', 'IN'), el('pre', '', items.i7.input)),
+      el('div', 'tool-row tool-out', el('div', 'tool-row-label', 'OUT'), el('pre', '', items.i7.result)));
+  });
+  const blocks = [[first, one.row, between, two.row, line1], [hidden1, inBlock, line2]];
+  const own = [hidden2, tool, end];
+  if (flat) log.append(...blocks.flat(), ...own);
+  else log.append(...blocks.map((rows) => el('div', 'log-block', ...rows)), ...own);
+  input.focus();
+  return { log, input, one, two, line1, line2, hidden1, hidden2, inBlock, tool, head, items };
+}
+
+/* The bar over a long conversation, given the page's rows (blockRows) unless `given` is false. */
+function longMount({ flat = false, given = true } = {}) {
+  const p = page();
+  const c = longConversation(p, { flat });
+  const bar = F.create({ log: c.log, item: (id) => c.items[id] || null, back: () => c.input.focus(), doc: p.doc, win: p.win, ...(given ? blockRows(c.log) : {}) });
+  const field = bar.bar.firstElementChild.children.find((e) => e.tagName === 'INPUT');
+  const count = bar.bar.firstElementChild.children.find((e) => e.className === 'cf-count');
+  return { p, c, bar, find: { field, count } };
+}
+/* The words of the current match. */
+const nowWords = (p) => { const h = p.lights.get('claude-found-now'); return h && h.ranges[0] ? h.ranges[0].startContainer.data : null; };
+/* `words` looked for, and gone round once with Enter: the count and the current match's words at each, then how often
+   each turn's line and the call's head were clicked. */
+function goRound(m, words, times) {
+  key(m.p, m.c.input, { key: 'f', code: 'KeyF', ctrlKey: true });
+  typeIn(m.p, m.find, words);
+  const seen = [[m.find.count.textContent, nowWords(m.p)]];
+  for (let i = 0; i < times; i++) {
+    key(m.p, m.find.field, { key: 'Enter' });
+    seen.push([m.find.count.textContent, nowWords(m.p)]);
+  }
+  seen.push([m.c.line1.clicks, m.c.line2.clicks, m.c.head.clicks]);
+  return seen;
+}
+const APPLES = ['An apple a day', 'A hidden apple', 'An apple in a block', 'A hidden apple in the latest rows', 'npm test apple', 'apple pie\nok', 'The last apple'];
+
+test('rows in blocks are looked in as the same rows laid flat: the same matches in the same order, each gone to as it is there', () => {
+  const kept = longMount();
+  assert.deepEqual(kept.c.log.children.map((e) => e.className), ['log-block', 'log-block', 'msg reply focus-out', 'tool tl', 'msg reply'], 'the earlier rows are in blocks');
+  const flat = goRound(longMount({ flat: true }), 'apple', 7);
+  const blocks = goRound(kept, 'apple', 7);
+  assert.deepEqual(blocks, flat);
+  assert.deepEqual(blocks.slice(0, 8).map((s) => s[0]), [1, 2, 3, 4, 5, 6, 7, 1].map((k) => `${k} of 7`),
+    'the call Focus view folds at the top of a block is counted, as the same call is in a flat log');
+  assert.deepEqual(blocks.slice(0, 7).map((s) => s[1]), APPLES);
+  assert.deepEqual(blocks[8], [1, 1, 1], 'each turn\'s line opened once, and the call\'s box');
+});
+
+test('a call Focus view folds is opened by its turn\'s line across a block\'s edge: the line ending one block, the call starting the next or the log\'s own rows', () => {
+  const m = longMount();
+  const { c } = m;
+  assert.notEqual(c.line1.parentNode, c.hidden1.parentNode);
+  assert.equal(c.line2.parentNode.className, 'log-block');
+  assert.equal(c.hidden2.parentNode, c.log);
+  key(m.p, c.input, { key: 'f', code: 'KeyF', ctrlKey: true });
+  typeIn(m.p, m.find, 'hidden apple');
+  assert.equal(m.find.count.textContent, '1 of 2');
+  assert.deepEqual([c.line1.clicks, c.hidden1.classList.contains('focus-out'), nowWords(m.p)], [1, false, 'A hidden apple'],
+    'the line at the end of the block before is found and opened');
+  key(m.p, m.find.field, { key: 'Enter' });
+  assert.deepEqual([m.find.count.textContent, c.line2.clicks, c.hidden2.classList.contains('focus-out'), nowWords(m.p)], ['2 of 2', 1, false, 'A hidden apple in the latest rows'],
+    'the line at the end of the last block, over the log\'s own row');
+  key(m.p, m.find.field, { key: 'Enter' });
+  assert.deepEqual([m.find.count.textContent, c.line1.clicks, c.line2.clicks], ['1 of 2', 1, 1], 'an open line is not clicked again');
+});
+
+test('a match in a row of a block is gone to in that row: a message folded to its first lines shows its own rest, not another\'s in the block', () => {
+  const m = longMount();
+  const { c } = m;
+  assert.equal(c.one.row.parentNode, c.two.row.parentNode, 'both messages in one block');
+  key(m.p, c.input, { key: 'f', code: 'KeyF', ctrlKey: true });
+  typeIn(m.p, m.find, 'quince');
+  assert.equal(m.find.count.textContent, '1 of 1');
+  assert.deepEqual([c.two.more.clicks, c.two.clip.classList.contains('folded')], [1, false], 'the message the match is in shows the rest');
+  assert.deepEqual([c.one.more.clicks, c.one.clip.classList.contains('folded')], [0, true], 'the other message in the block stays folded');
+});
+
+test('a row of a block that changes while the bar is open is read again, and the count follows it', () => {
+  const m = longMount();
+  key(m.p, m.c.input, { key: 'f', code: 'KeyF', ctrlKey: true });
+  typeIn(m.p, m.find, 'apple');
+  while (m.p.timers.length) m.p.timers.shift()();
+  assert.equal(m.find.count.textContent, '1 of 7');
+  m.c.inBlock.firstElementChild.firstChild.data = 'An apple and an apple in a block';
+  m.p.flush();
+  assert.equal(m.p.timers.length, 1, 'searched again once things settle');
+  m.p.timers.shift()();
+  assert.equal(m.find.count.textContent, '1 of 8');
+});
+
+test('without the page\'s rows the bar takes the log\'s own children for its rows, as it did; given them over a log with no blocks it does just the same', () => {
+  assert.deepEqual(goRound(longMount({ flat: true }), 'apple', 7), goRound(longMount({ flat: true, given: false }), 'apple', 7));
+  const m = longMount({ given: false });
+  key(m.p, m.c.input, { key: 'f', code: 'KeyF', ctrlKey: true });
+  typeIn(m.p, m.find, 'apple');
+  assert.equal(m.find.count.textContent, '1 of 6', 'a block is one row to it: the call Focus view folds at the top of a block is not its row\'s, and out of sight');
+});
+
 /* ---------- the wiring ---------- */
+
+/* The names create() takes, read from its signature. */
+const FIND_SRC = fs.readFileSync(path.join(ROOT, 'media', 'claude-find.js'), 'utf8');
+function createTakes() {
+  const m = /\n {2}function create\(\{([\s\S]*?)\} = \{\}\) \{\n/.exec(FIND_SRC);
+  assert.ok(m, 'create\'s signature');
+  return m[1].split(',').map((s) => s.trim().split(/\s*=/)[0]).filter(Boolean);
+}
 
 /* Whether the page's line that turns the bar on does so on `agent`'s page, and what it gives the bar. */
 function turnsOn(agent) {
@@ -571,6 +762,13 @@ test('every agent\'s page turns the bar on; the page loads it before chat.js, wi
     const made = turnsOn(agent);
     assert.equal(made.length, 1, `${agent}: the bar is made`);
     assert.deepEqual([made[0].log, made[0].item('r-1'), made[0].item('gone')], [{ id: 'log' }, { id: 'r-1', kind: 'tool' }, null], `${agent}: over the log, with the items of its rows`);
+    /* What the page gives is all the bar's to take, so that none of it, such as the rows of a log kept in blocks, goes unheard. */
+    const takes = createTakes();
+    for (const k of Object.keys(made[0])) assert.ok(takes.includes(k), `${agent}: create takes ${k}`);
+    const lb = ['rows', 'rowOf', 'prev'].filter((k) => k in made[0]);
+    assert.ok(lb.length === 0 || lb.length === 3, `${agent}: the page's rows, the row a node is in and the row before one, given together or not at all`);
+    /* A page that gives them keeps rows in blocks: the checks of rows in blocks above go through its own. */
+    if (lb.length) assert.equal(typeof PAGE_API.logBlocks, 'function', `${agent}: the page's blocks of rows`);
   }
   assert.equal((PAGE.match(/ClaudeFind\.create\(/g) || []).length, 1);
   /* Closing the bar puts the focus back in the message box. */

@@ -1,0 +1,14 @@
+{
+  "id": "slow-reload",
+  "what": "A chat tab that a reload brings back while the extension host is too busy to resolve it at first keeps its page, the chat not closing it and opening it again, and after each such reload a message typed into it is answered; a message typed into a page whose conversation the window let go of is kept by the window until the conversation host has it, and once the conversation's tab opens again its page has the message once, answered",
+  "steps": [
+    "slow-reload"
+  ],
+  "looks": [
+    "slow-reload-01-answered",
+    "slow-reload-02-kept"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

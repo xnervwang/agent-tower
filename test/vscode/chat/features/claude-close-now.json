@@ -1,0 +1,15 @@
+{
+  "id": "claude-close-now",
+  "what": "Report a problem on a Claude Code page closes as soon as Send feedback is pressed, as the Claude Code panel's box does, before the program has answered and with no Sending… in it; a report the program refuses is said in an error notification in the panel's words and its words come back the next time the box opens, and a report taken is thanked in a notification with its id (held by the unit checks chat/test/ui/claude-close-now.test.js and chat/test/host/claude-feedback-notice.test.js)",
+  "steps": [
+    "claude-close-now"
+  ],
+  "looks": [
+    "claude-close-now-01-box",
+    "claude-close-now-02-closed",
+    "claude-close-now-03-refused"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

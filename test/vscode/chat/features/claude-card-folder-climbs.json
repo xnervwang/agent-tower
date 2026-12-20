@@ -1,0 +1,17 @@
+{
+  "id": "claude-card-folder-climbs",
+  "what": "The folder a Claude Code Write's request card names for a path with a '..' name past the conversation's folder, as the Claude Code panel's new look names it: taken to be outside the folder and named in full, the conversation's folder first and the '..' kept, its hover the path as asked",
+  "steps": [
+    "claude-card-folder-climbs"
+  ],
+  "looks": [
+    "claude-card-folder-climbs-01-dark"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

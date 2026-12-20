@@ -1,0 +1,18 @@
+{
+  "id": "opencode-saved-data",
+  "what": "An OpenCode page's MCP servers, Instructions and Permissions under Customize and /skills: the rules Allow in this project saved for the project, removed after a modal naming it; the configured MCP servers with their files and Add server…, no state; the skills by where they come from; the instruction files OpenCode reads, a folder's CLAUDE.md where it has no AGENTS.md, opened without making an AGENTS.md",
+  "steps": [
+    "opencode-store"
+  ],
+  "looks": [
+    "oc-store-1-menu",
+    "oc-store-2-permissions",
+    "oc-store-3-remove-ask",
+    "oc-store-4-mcp",
+    "oc-store-5-skills",
+    "oc-store-6-instructions"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

@@ -1,0 +1,13 @@
+{
+  "id": "supervisor-quiet-turn-notice",
+  "what": "A turn of a managed conversation that its supervisor's message started and whose whole reply is [[quiet]], which its page does not show, still ends with a notice to the supervisor that it finished its turn, drawn on the supervisor's page as a line of the program's, though the turn starts and ends between two passes of the supervisors service",
+  "steps": [
+    "supervisors"
+  ],
+  "looks": [
+    "sv9-quiet-turn-notice"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

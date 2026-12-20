@@ -1,0 +1,20 @@
+{
+  "id": "claude-done-dot",
+  "what": "The dot of a Claude Code page's row that ended well, as the Claude Code panel's new look draws it, in Dark 2026, Light 2026 and the two high contrast themes: a command that ran without asking, one allowed from its card, the answered question and, in Focus view, the lines the turn's calls fold into each have Claude's green, a filled 7px circle with no ring, lighter in a dark and the dark high contrast theme, darker in a light one and darker still in the light high contrast one, where the page drew the theme's green for a passed test before",
+  "steps": [
+    "claude-done-dot"
+  ],
+  "looks": [
+    "claude-done-dot-01-dark",
+    "claude-done-dot-02-light",
+    "claude-done-dot-03-high-contrast",
+    "claude-done-dot-04-high-contrast-light",
+    "claude-done-dot-05-focus-dark"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels",
+    "agentTower.chat.focusView"
+  ],
+  "commands": [],
+  "views": []
+}

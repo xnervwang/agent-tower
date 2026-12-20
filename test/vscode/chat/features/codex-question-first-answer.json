@@ -1,0 +1,15 @@
+{
+  "id": "codex-question-first-answer",
+  "what": "Codex's question (request_user_input) on a Codex conversation's page, which Codex answers itself if nobody does, says so with no countdown when Codex gives no time; while it waits it takes the message box's place, the box and its row out of the page with the words typed and the caret kept, and it takes the keyboard on its card, from the message box too, as Codex's own card does, so that Enter answers it with its first answer and Up and Down there pick its answers; as Codex's page has its card's arrows as keys of the whole page, Up and Down pick its answers with the keyboard on the log too; once it is answered the box is back with the keyboard in it, and with no turn running Esc with the keyboard on the log gives the box the keyboard",
+  "steps": [
+    "cx-cards"
+  ],
+  "looks": [
+    "cx-cards-ask"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

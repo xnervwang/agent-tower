@@ -1,0 +1,18 @@
+{
+  "id": "claude-agent-declined",
+  "what": "A subagent whose Agent call the user declined, on a Claude Code page, counted as in the Claude Code panel: with one Agent call that failed on its own and one the user declined, the pill under the message box says '1 agent failed' with its red dot, not '2 agents failed'; the failed call's row says Failed at its right; the declined call's row says only Declined there, in full, with no Failed beside it, and shows no box of a subagent when opened; the stopped call's row has nothing at its right; none of the three, all in the foreground, has the icon that opens a transcript; the agent map lists the failed subagent as failed and the declined one as stopped; the same once the tab is closed and opened again from the transcript (held by the unit checks test/parts/96zzz-engine-claude-agent-declined.js and chat/test/ui/claude-agent-declined.test.js)",
+  "steps": [
+    "claude-agent-declined"
+  ],
+  "looks": [
+    "claude-agent-declined-01-live",
+    "claude-agent-declined-02-reopened"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

@@ -1,0 +1,21 @@
+{
+  "id": "idle-cpu",
+  "what": "Agent Tower takes little CPU while nobody uses it: with conversations running in the background, a Codex, a Claude Code and an OpenCode page open in tabs and nothing typed or clicked, the background process and the window's extension host each stay under a ceiling of a few percent of one core, on average over three minutes, and the Codex program is asked for its list of conversations no more than about once every two seconds",
+  "steps": [
+    "idle-cpu"
+  ],
+  "looks": [
+    "idle-cpu-01-idle"
+  ],
+  "settings": [
+    "agentTower.chat.runInBackground",
+    "agentTower.chat.codex.channels",
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newCodexConversation",
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.newConversation"
+  ],
+  "views": []
+}

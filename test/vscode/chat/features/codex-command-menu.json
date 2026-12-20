@@ -1,0 +1,12 @@
+{
+  "id": "codex-command-menu",
+  "what": "Open Codex Command Menu, as Codex's command of that name: in the Command Palette while a Codex program is found, it opens VS Code's Command Palette",
+  "steps": [],
+  "looks": [],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.openCodexCommandMenu"
+  ],
+  "views": [],
+  "notInWindow": "The window test reads no Command Palette it opens. chat/test/host/codex-cmds.test.js covers the command's registration and what it runs, chat/test/host/extension-trust.test.js its condition in the Command Palette."
+}

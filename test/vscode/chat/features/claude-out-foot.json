@@ -1,0 +1,15 @@
+{
+  "id": "claude-out-foot",
+  "what": "On a Claude Code page, a Bash row lays out the bottom of a long command output and the rows of its command, as in the Claude Code panel's new look: the caret after a count of more lines or Show less a 12px shape in the button's colour, 3px after the label with its bottom edge 3px below the text baseline, pointing up on Show less, in Dark Modern, Light Modern and High Contrast; the count's button extends 4px above and below the Open in editor line and sits 8px before the lines; in a narrow box Open in editor on the next line at the lines' right, straight under the count, in the fold row too; Show less under an unfolded output as tall as the count, 8px over Open in editor; a wrapped command's rows under its first words with the arrow 2.25ch before them, level with the row, each word with a hyphen kept on one row in pieces of at most 12 characters either side of a hyphen and a row breaking after a path's slash with three characters either side of it; a command of two lines with its second under the first one's words; for a turn posted to an OpenCode page, the bottom of the listing matches the bottom of the Claude Code command output, and the script's fold row matches the Claude Code fold row.",
+  "steps": [
+    "claude-out-foot"
+  ],
+  "looks": [
+    "claude-out-foot-01-dark",
+    "claude-out-foot-02-narrow",
+    "claude-out-foot-03-rows"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

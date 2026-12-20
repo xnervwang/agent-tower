@@ -1,0 +1,13 @@
+{
+  "id": "claude-remember",
+  "what": "Whether a model and an effort picked in a Claude Code conversation stay with it (agentTower.chat.rememberModelPerConversation, agentTower.chat.rememberEffortPerConversation), or become Claude Code's own defaults, as the Claude Code engine is told",
+  "steps": [],
+  "looks": [],
+  "settings": [
+    "agentTower.chat.rememberModelPerConversation",
+    "agentTower.chat.rememberEffortPerConversation"
+  ],
+  "commands": [],
+  "views": [],
+  "notInWindow": "The window test's only claude program is a stand-in that plays one turn of three calls (claude-tool-rows), so no pick is made and kept. chat/test/host/claude-remember.test.js covers when the engine is told, test/parts/96k-engine-claude-sessions.js what the engine keeps and writes for each."
+}

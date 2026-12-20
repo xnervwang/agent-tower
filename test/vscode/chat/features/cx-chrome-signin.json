@@ -1,0 +1,18 @@
+{
+  "id": "cx-chrome-signin",
+  "what": "The chat sidebar's home page while new conversations are Codex's and Codex has no credentials: the sign-in page laid out as the Claude Code panel's new look lays out its own, the Codex wordmark read as Sign in to Codex, the question, Sign in with ChatGPT a card in the primary colour over Use API Key and Use device code, each with the line that says what it does; the API key step with Continue and Back; a sign-in that fails says why in the page",
+  "steps": [
+    "cx-chrome-signin"
+  ],
+  "looks": [
+    "cxs1-codex-signin",
+    "cxs1b-codex-signin-tab",
+    "cxs2-codex-signin-key",
+    "cxs3-codex-signin-failed",
+    "cxs4-codex-logged-out",
+    "cxs5-codex-auth-row"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

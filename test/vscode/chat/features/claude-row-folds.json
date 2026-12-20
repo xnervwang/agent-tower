@@ -1,0 +1,14 @@
+{
+  "id": "claude-row-folds",
+  "what": "A Claude Code Edit's and Write's row while its own permission request waits with its card folded to its title, as the Claude Code panel's new look draws it: the row opens by itself on its change, its head a button in the tab order with aria-expanded true, the change's count at its right ('+1 −1'; a new file's '2 lines', its lines numbered from 1) and 3px after it the new look's caret pointing down, its right edge 2px past the row's column, in the ink of the caret of a row whose change went through, the count and the caret one button named '1 line added, 1 removed, diff' ('2 lines, diff'); Enter on the head shuts the row and Space opens it, the request still waiting; the card unfolded holds the row again, its change not drawn; a row the user shut stays shut once the card is folded again; the Edit in a dark theme, the Write in a light one",
+  "steps": [
+    "claude-row-folds"
+  ],
+  "looks": [
+    "claude-row-folds-01-edit-dark",
+    "claude-row-folds-02-write-light"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

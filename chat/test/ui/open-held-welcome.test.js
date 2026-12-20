@@ -24,6 +24,8 @@ const { ChatPanel } = require('../../src/ui/chat-panel');
 const { historyFor, hasMessages } = require('../../src/host/history');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+/* The log's rows as the page walks them (media/chat.js LB). */
+const { logRows } = require('./log-rows');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
@@ -108,7 +110,7 @@ function emptyPage(welcome) {
   const statusEl = el('status');
   const queuedEl = el('queued');
   log.append(statusEl, queuedEl);
-  const sandbox = { welcomeEl: welcome, log, statusEl, queuedEl, AGENT: 'OpenCode', LOOK: 'panel', window: {}, $: () => null, Math, Array, Set };
+  const sandbox = { welcomeEl: welcome, log, statusEl, queuedEl, AGENT: 'OpenCode', LOOK: 'panel', window: {}, $: () => null, Math, Array, Set, LB: logRows(log) };
   vm.runInNewContext(`${PAGE.slice(start, end)}\nthis.paintWelcome = paintWelcome; this.letWelcomeShow = letWelcomeShow;`, sandbox);
   const row = () => { const r = el(); log.children.splice(log.children.indexOf(statusEl), 0, r); r.parent = log; return r; };
   const shown = () => !welcome.hidden && !welcome.classList.contains('log-has-rows');

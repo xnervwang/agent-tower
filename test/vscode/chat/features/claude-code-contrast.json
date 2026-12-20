@@ -1,0 +1,15 @@
+{
+  "id": "claude-code-contrast",
+  "what": "The colours of code on a Claude Code or OpenCode page weighed against the page's background under its well before they are set, as Claude Code's panel weighs them: a colour that stands out 4.5 times or more as the theme gives it, one from 1.5 up taken towards black or white until it does, one under 1.5 the colour of the text around it, and the text of code the same; the request card, the call row and a reply's code block take the colours so set, in a light, a dark and the two high contrast themes",
+  "steps": [
+    "claude-code-contrast"
+  ],
+  "looks": [
+    "code-contrast-01-light-card",
+    "code-contrast-02-light-block",
+    "code-contrast-03-high-contrast"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

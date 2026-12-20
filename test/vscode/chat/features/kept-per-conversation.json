@@ -1,0 +1,14 @@
+{
+  "id": "kept-per-conversation",
+  "what": "What the chat pages keep for each conversation: the list of the user's messages left open in the sidebar's conversation does not open in the next one the sidebar shows and is open again back in the first, and words not sent in a tab and in the sidebar are still in their boxes after the extension host alone restarts, the tab opened again with a new page",
+  "steps": [
+    "kept-state"
+  ],
+  "looks": [
+    "kept-01-sidebar-next",
+    "kept-02-after-restart"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

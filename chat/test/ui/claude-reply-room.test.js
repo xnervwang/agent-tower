@@ -134,7 +134,7 @@ test('claude-reply-room.css gives the rooms, on a Claude Code or OpenCode page o
   assert.ok(dayTop, 'chat.css\'s room over the date line');
   assert.equal(dayUser + Number(dayTop[1]), 8, 'a new day: its date line 8px under the row, as the panel puts the date between the turns');
   const switchTop = px(v(`${ROOMED}[data-acts-line]`, '--line-room'));
-  assert.match(PAGE, /const line = !!rooms\[i\] && !!n\.nextElementSibling && n\.nextElementSibling\.classList\.contains\('switch-line'\);/, 'marked where the switch line comes right after it');
+  assert.match(PAGE, /const line = !!rooms\[i\] && !!kids\[i \+ 1\] && kids\[i \+ 1\]\.classList\.contains\('switch-line'\);/, 'marked where the switch line comes right after it, in a block or not');
   assert.equal(-3 + 20 + 3 + switchTop, 22, 'in-turn: the switch line 22px under the words, as on the panel');
   assert.equal(3 + 24 + 5 + switchTop, 34, 'last-later: the switch line 34px under the words, as on the panel');
 

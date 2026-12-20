@@ -1,0 +1,16 @@
+{
+  "id": "codex-narrow-approval-icon",
+  "what": "The approval mode on a Codex page displays its full label or just its icon, in a row a little narrower and a little wider than 440px, about where the Codex composer footer hides the permissions label; its hover says Change permissions at every width. A new Codex conversation in a side bar 289 and 240 pixels wide has the row's controls inside the box without overlap, with the controls aligned on each line and no button on a line of its own, + first and the approval mode just before the final send button. The hand icon is centred in the approval mode button with space around it. The send button fits entirely inside the box.",
+  "steps": [
+    "cx-tl-plan"
+  ],
+  "looks": [
+    "cx-tl-plan-mode-icon",
+    "cx-tl-plan-mode-words",
+    "cx-tl-plan-side-289",
+    "cx-tl-plan-side-240"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

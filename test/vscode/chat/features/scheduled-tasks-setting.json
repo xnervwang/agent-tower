@@ -1,0 +1,12 @@
+{
+  "id": "scheduled-tasks-setting",
+  "what": "agentTower.chat.scheduledTasks, which shows the Scheduled tasks view and its commands and tells the conversation host, in schedules/enabled.json, whether to run the tasks",
+  "steps": [],
+  "looks": [],
+  "settings": [
+    "agentTower.chat.scheduledTasks"
+  ],
+  "commands": [],
+  "views": [],
+  "notInWindow": "Off by default, and the view it shows has no window step yet (the scheduled-tasks feature of test/vscode/ui-features.json). test/parts/66f-scheduled-window.js covers what turning it on and off does, test/parts/66c-scheduled-client.js the file it writes."
+}

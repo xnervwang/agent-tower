@@ -3361,7 +3361,7 @@
       else if (m.type === 'cxChromeRecent') showRecent(m);
     }
     /*
-     * The Full access dialog, in the Share feedback dialog's box (codex-composer.css) over the dimmed page; a Cyber
+     * The Full access dialog, in the Share feedback dialog's box (codex-feedback-dialog.css) over the dimmed page; a Cyber
      * model's has its own title and a red line. The host's 'cxChromeFullAccess' opens it. Confirm answers yes
      * ('fullAccessAnswer'); Cancel, Esc and a click beside it answer no, and the focus goes back to the approval mode.
      */

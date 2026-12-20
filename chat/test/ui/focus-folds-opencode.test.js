@@ -116,6 +116,7 @@ function page(agent, s, { seen = {} } = {}) {
   const placing = cut('  function placeFocusLines(out) {', "  /* On a Claude Code page, Focus view's rows of the subagents");
   const agents = cut('  function paintFocusAgents(lines, on) {', '  /* Which run each hidden row is in');
   const runs = cut('  function focusRuns(lines) {', '  function fillOutline(rows) {');
+  const said = cut('  const narrationSaid = ', '\n');
   const doc = fakeDocument();
   doc.createElement = (tag) => make(doc, tag);
   const log = make(doc, 'div');
@@ -139,7 +140,7 @@ function page(agent, s, { seen = {} } = {}) {
     stampIn: (target, item, shown) => { target.textContent = shown || `at ${item.at}`; },
     stamp: (ms) => `${ms}`, clock: (ms) => `${ms}`, partsOff: () => [],
   };
-  vmod.runInNewContext(`${focus}\n${placing}\n${agents}\n${runs}\nfunction renderSide() {\n  const entries = ordered;\n${marks}}\n`
+  vmod.runInNewContext(`${said}\n${focus}\n${placing}\n${agents}\n${runs}\nfunction renderSide() {\n  const entries = ordered;\n${marks}}\n`
     + 'this.renderSide = renderSide; this.folds = () => focusLinesNow;', ctx);
   ctx.renderSide();
   const rows = () => log.children.filter((c) => /^focus-line\b/.test(c.className));

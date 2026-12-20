@@ -1,0 +1,18 @@
+{
+  "id": "claude-menu-model",
+  "what": "The Model section of a Claude Code conversation's command menu, as Claude Code's panel's new look has it: Switch model with the model's name alone at its right, then Effort with the level in use in brackets and the levels as a slider at its right; a level of the slider clicked is taken and the row clicked moves to the next level, the menu staying open with the keyboard in the box",
+  "steps": [
+    "t1-menu-picks"
+  ],
+  "looks": [
+    "t1-menu-01-panel",
+    "t1-menu-02-effort-high"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

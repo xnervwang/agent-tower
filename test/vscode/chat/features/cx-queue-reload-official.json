@@ -1,0 +1,18 @@
+{
+  "id": "cx-queue-reload-official",
+  "what": "A follow-up message queued while a Codex turn runs, through a window reload, on Codex's own page and on Agent Tower's Codex page, both on the codex of Codex's extension: Agent Tower does after the reload what Codex's own page does, sending the follow-up as often or leaving it waiting, and one left waiting shows in its queued row, whose Steer sends it once",
+  "steps": [
+    "cx-queue-reload-official"
+  ],
+  "looks": [
+    "cx-queue-reload-official-01-official",
+    "cx-queue-reload-official-02-tower"
+  ],
+  "settings": [
+    "agentTower.chat.codex.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

@@ -1,0 +1,18 @@
+{
+  "id": "claude-reload-left-turn",
+  "what": "A Claude Code turn that goes on across a reload of the window while agentTower.chat.runInBackground is off: the program the window before started is not stopped, the reopened tab shows the turn in progress (its call running, the box's Queue another message… and stop button), draws what the program writes to its transcript afterwards, the call's result and the last reply, and ends the turn once the program exits; on Windows the program stops with the window, and the reopened tab shows the turn stopped",
+  "steps": [
+    "t7-bg-ring"
+  ],
+  "looks": [
+    "t7-bg-reload-01-running",
+    "t7-bg-reload-02-ended"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

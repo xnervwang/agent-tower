@@ -1,0 +1,13 @@
+{
+  "id": "codex-thinking-time",
+  "what": "On a Codex page, a thinking row whose words Codex streams a few seconds after the row started has the time it started, not the time its words came",
+  "steps": [
+    "cx-tl-thinking"
+  ],
+  "looks": [
+    "cx-tl-thinking"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

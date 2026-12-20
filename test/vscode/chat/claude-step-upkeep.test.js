@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Tests that some Claude Code window steps of test/vscode/chat/run.js, and what ui-features.json says of them, hold as
+ * Tests that some Claude Code window steps of test/vscode/chat/run.js, and what features/ says of them, hold as
  * the page and the stand-in claude program are now:
  *   the pointer taken away   lib/pointer-away.js moves the pointer onto the page's left margin, on a point with only
  *                            the log or the body under it, and waits until the page has it there; no Claude Code step
@@ -31,7 +31,7 @@ const turn = require('./helper/stand-in-turns/claude-command-end');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const LIB = path.join(__dirname, 'lib');
-const FEATURES = JSON.parse(fs.readFileSync(path.join(__dirname, 'ui-features.json'), 'utf8'));
+const FEATURES = require('./lib/features').load();
 const feature = (id) => FEATURES.find((f) => f.id === id) || {};
 const source = (name) => fs.readFileSync(path.join(LIB, name), 'utf8');
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;

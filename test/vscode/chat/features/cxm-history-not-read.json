@@ -1,0 +1,14 @@
+{
+  "id": "cxm-history-not-read",
+  "what": "A conversation whose earlier messages could not be read says so in a warning line at the top of its log, as the Claude Code panel's new look says it, with Retry as a link after its words; the line stays at the top when the log is drawn again and goes once the messages are read",
+  "steps": [
+    "cx-messages-chat"
+  ],
+  "looks": [
+    "cxm7-history-failed",
+    "cxm7b-history-failed-redrawn"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

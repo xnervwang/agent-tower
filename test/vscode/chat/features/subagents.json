@@ -1,0 +1,15 @@
+{
+  "id": "subagents",
+  "what": "A subagent's box under its call, running and then finished with its steps, its session left out of the lists, and the turn OpenCode starts by itself once it ends",
+  "steps": [
+    "subagent"
+  ],
+  "looks": [
+    "04f0-subagent-running",
+    "04f-subagent",
+    "04f2-subagent-reply"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}
