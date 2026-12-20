@@ -151,6 +151,7 @@ function toConversation(s, steward = false) {
   /* As engine-source.js toConversation gives it. */
   if (s.quietAt > 0) out.quietAt = s.quietAt;
   if (s.lastTurnByUser === false) out.lastTurnByUser = false;
+  if (s.lastTurnBySupervisor === true) out.lastTurnBySupervisor = true;
   if (steward) out.steward = true;
   if (out.activity === 'waiting') {
     out.waitingFor = reasonOf(s.waitingFor) || { kind: 'permission' };

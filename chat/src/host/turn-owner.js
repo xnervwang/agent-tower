@@ -10,6 +10,9 @@
  * session sent; a turn that had such a message and none from the user is not the user's. Claude Code's word to the
  * model that a background task ended leaves the turn the user's. A message that comes before its turnStart, as Codex
  * sends it, counts in the turn that starts next.
+ *
+ * A message a supervisor sends for the user is the user's, but a turn whose only messages of the user's are such
+ * messages is also the supervisor's (lastTurnBySupervisor): the notifications do not tell the user of its reply.
  */
 const { supervisorOf, senderOf, taskNoticeOf } = require('../ui/view-model');
 const { isNotice } = require('../notices');
@@ -33,31 +36,40 @@ function messageOwner(ev) {
 
 /* event(ev, { stopped }) takes each event and returns messageOwner's answer for a userMessage ('' for the rest);
    `stopped`, when given, says whether no turn runs, which it otherwise tells from turnStart and turnEnd. byUser() says
-   whether the latest turn is the user's; answered() makes it the user's, as a question card the user answered does. */
+   whether the latest turn is the user's; answered() makes it the user's, as a question card the user answered does.
+   bySupervisor() says whether a supervisor's message for the user is in the latest turn and nothing the user typed or
+   answered is. */
 function createTurnOwner() {
   let user = false;
   let other = false;
+  let relayed = false;
+  let typed = false;
   let early = false;
   let running = false;
+  const fresh = () => { user = false; other = false; relayed = false; typed = false; };
   return {
     event(ev, { stopped } = {}) {
       if (!ev || typeof ev !== 'object') return '';
       if (ev.type === 'turnStart') {
         running = true;
-        if (early) early = false; else { user = false; other = false; }
+        if (early) early = false; else fresh();
         return '';
       }
       if (ev.type === 'turnEnd') { running = false; early = false; return ''; }
       /* A message held behind the running turn is in no turn yet: the one that takes it up says so. */
       if (ev.type !== 'userMessage' || ev.held === true) return '';
       const owner = messageOwner(ev);
-      if (ev.synthetic !== true && (stopped === undefined ? !running : stopped) && !early) { early = true; user = false; other = false; }
+      if (ev.synthetic !== true && (stopped === undefined ? !running : stopped) && !early) { early = true; fresh(); }
       if (owner === 'other') other = true;
-      else if (owner === 'user') user = true;
+      else if (owner === 'user') {
+        user = true;
+        if (supervisorOf(ev.text)) relayed = true; else typed = true;
+      }
       return owner;
     },
-    answered: () => { user = true; },
+    answered: () => { user = true; typed = true; },
     byUser: () => !(other && !user),
+    bySupervisor: () => relayed && !typed,
   };
 }
 

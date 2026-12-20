@@ -24,10 +24,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
   const settings = { enabled: true, finished: true, waiting: true };
   const windows = {};
-  const make = (name, { focused = false, looking = () => false } = {}) => {
+  /* `shows`: the window shows the conversations it lists, in tabs behind others; a stop is announced only for a
+     conversation some window shows. */
+  const make = (name, { focused = false, looking = () => false, shows = false } = {}) => {
     const w = { name, focused, shown: [], painted: [] };
     w.att = at.createAttention({ dir, windowId: `${name}-0000000${Object.keys(windows).length}`, now: () => clock, focused: () => w.focused,
-      lookedAt: looking, settings: () => settings, warmupMs: 0, batchMs: 10,
+      lookedAt: looking, shownHere: () => shows, settings: () => settings, warmupMs: 0, batchMs: 10,
       show: (text, item) => { w.shown.push({ text, id: item.sessionId }); },
       paint: (items) => { w.painted = items.map((it) => `${it.sessionId}:${it.kind}`); } });
     windows[name] = w;
@@ -37,7 +39,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   /* The notifications a window has shown since the last call. */
   const fresh = (w) => w.shown.splice(0).map((n) => n.text);
 
-  const a = make('a'), b = make('b', { focused: true });
+  const a = make('a', { shows: true }), b = make('b', { focused: true });
   a.att.publish(lists(conv('x', 'working'), conv('y', 'idle')));
   a.att.refresh(); b.att.refresh();
   eq([fs.readdirSync(dir).length, b.painted], [1, []], 'a window writes a file of its own; nothing needs the user yet');
