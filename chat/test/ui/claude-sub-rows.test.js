@@ -22,10 +22,11 @@ const path = require('path');
 const AP = require('../../media/claude-agent-prompt.js');
 const C = require('../../media/composer.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
-const PAGE = read('chat.js');
+const PAGE = chatText.script();
 const CSS = read('claude-sub-rows.css');
 const MAP = read('claude-map-states.css');
 const flat = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
@@ -157,7 +158,7 @@ test('a row\'s second line in the agent map stays on one line, cut with an ellip
 
 test('on a Claude Code or OpenCode page the filter\'s button has no margin of its own and is spaced from its neighbours by the row\'s gap', () => {
   assert.equal(rule(CSS, 'body[data-look="panel"] #tools #subBtn'), 'margin: 0;');
-  assert.match(flat(read('chat.css')), /\.pill \{[^}]*margin: 0 2px;/, 'the pill rule every page shares still gives a Codex page its margin');
+  assert.match(flat(chatText.style()), /\.pill \{[^}]*margin: 0 2px;/, 'the pill rule every page shares still gives a Codex page its margin');
 });
 
 test('in a Claude Code or OpenCode agent map, a subagent or task row is two lines: the title and its time, then the second line and the tokens', () => {
@@ -182,5 +183,5 @@ test('in the agent map a card that runs has the tree\'s green, and the conversat
     /border: 0;.*box-shadow: inset 0 0 0 calc\(3px \/ 1\.71429\) #22c55e;.*scale: 1\.71429;/, 'a shadow, because unlike a border it is not rounded to whole pixels before the scale');
   /* chat.css's rule for every agent's page keeps var(--ok): OpenCode's and Codex's pages have green marks of their
      own. */
-  assert.match(flat(read('chat.css')), /\.map-dot\.dot-working \{ background: var\(--ok\); \}/);
+  assert.match(flat(chatText.style()), /\.map-dot\.dot-working \{ background: var\(--ok\); \}/);
 });

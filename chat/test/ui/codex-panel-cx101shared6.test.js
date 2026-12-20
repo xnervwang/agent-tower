@@ -25,6 +25,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const SRC = path.join(__dirname, '..', '..', 'src');
@@ -147,7 +148,7 @@ test('a Codex page\'s request card has the tokens the answers are drawn with', (
   const all = tokens.map((r) => r.body).join(';');
   for (const t of ['--cc-quiet', '--cc-control-border']) assert.ok(new RegExp(`${t}\\s*:`).test(all), t);
   /* The ink, fills and accent come from the page (chat.css), the main button's on a Codex page in Codex's colours. */
-  const chat = read('chat.css');
+  const chat = chatText.style();
   for (const t of ['--at-ink-read', '--at-fill-hover', '--at-accent', '--at-hairline-strong', '--at-main-button-fill']) assert.ok(new RegExp(`${t}\\s*:`).test(chat), t);
   assert.ok(rules(chat).some((r) => r.sels.includes('body[data-look="codex"]:not(.vscode-high-contrast)') && decl(r.body, '--at-main-button-fill')));
 });
@@ -170,7 +171,7 @@ test('the parts a Codex card never has keep rules for the other pages only, and 
   const kept = rules(css).flatMap((r) => r.sels).filter((s) => (/\.permission\b/.test(s) && /\.perm-words|\.perm-place|\.perm-more|\.perm-deny-row/.test(s)) || /^body[^ ]* \.cc-place-(menu|item|check)/.test(s));
   assert.ok(kept.length >= 30, `${kept.length}`);
   for (const s of kept) assert.ok(s.includes(NOT_CODEX) || s.includes('[data-agent="Claude Code"]'), s);
-  const js = read('chat.js');
+  const js = chatText.script();
   /* Only the three common answers get these, not an agent's own answers. */
   assert.match(js, /if \(!entry\.choiceKey\) \{\s*entry\.places = /);
   assert.match(js, /const more = places\.length > 1 && RC \? el\('span', 'perm-more opens-places'\)/);
@@ -183,6 +184,6 @@ test('the parts a Codex card never has keep rules for the other pages only, and 
 });
 
 test('a Codex card\'s Deny shows Esc at its right, drawn by the shared rule', () => {
-  const js = read('chat.js');
+  const js = chatText.script();
   assert.match(js, /\|\| \(AGENT === 'Codex' \? \(entry\.decide \|\| \[\]\)\.find\(\(b\) => b\.dataset\.decision === 'decline'\) : null\);\s*if \(no && \(NEW_LOOK \|\| LOOK === 'codex'\)\) no\.dataset\.esc = 'Esc';/);
 });

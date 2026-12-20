@@ -16,9 +16,10 @@ const fs = require('fs');
 const path = require('path');
 const RS = require('../../media/claude-row-sides.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 const EDIT = Object.freeze({ kind: 'edit', path: '/w/a.js', added: 1, removed: 1, more: 0,
   rows: [{ k: ' ', t: 'a' }, { k: '-', t: 'b = 1' }, { k: '+', t: 'b = 2' }] });

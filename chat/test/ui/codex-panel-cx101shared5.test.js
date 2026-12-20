@@ -23,6 +23,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (name) => fs.readFileSync(path.join(MEDIA, name), 'utf8');
@@ -107,7 +108,7 @@ test('the odd characters of a Codex page\'s command are boxed, and the words on 
 });
 
 test('chat.js fills a command\'s lines, caps its box and draws a failed command\'s output a line at a time on every page', () => {
-  const js = read('chat.js');
+  const js = chatText.script();
   assert.match(js, /else if \(lines\.mono && window\.CommandLines\) window\.CommandLines\.fill\(entry\.what, inFolder\(lines\.what\)\);/);
   assert.match(js, /\n\s*if \(window\.ClaudeCommandCap\) window\.ClaudeCommandCap\.paint\(entry\.el, entry\.what, document\);/);
   /* ClaudeFailedOut (FO) draws it on the other pages, and is null on a Codex page. */

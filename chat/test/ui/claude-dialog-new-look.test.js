@@ -13,6 +13,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (f) => fs.readFileSync(path.join(MEDIA, f), 'utf8');
@@ -130,7 +131,7 @@ test('the look of the box over the ring and its breakdown', () => {
 });
 
 test('the box over the ring starts at the message box in a view under 520px and ends where the panel\'s box would', () => {
-  const src = read('chat.js');
+  const src = chatText.script();
   const at = src.indexOf('function placeCtxBox()');
   const body = src.slice(at, src.indexOf('\n  }\n', at));
   assert.match(body, /window\.innerWidth < 520 \? c\.left : r\.left/);

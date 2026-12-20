@@ -29,6 +29,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const chatFonts = require('../ui/chat-fonts');
+const pageFiles = require('../ui/page-files');
 const { pageUri } = require('../../../src/page-mark');
 
 const VIEW_TYPE = 'agentTower.chat.planPreview';
@@ -229,7 +230,7 @@ class PlanPreview {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${src} data:; style-src ${src} 'unsafe-inline'; font-src ${src}; script-src ${src} 'nonce-${nonce}';">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 ${icons ? `<link rel="stylesheet" href="${icons}">\n` : ''}<link rel="stylesheet" href="${media('palette.css')}">
-<link rel="stylesheet" href="${media('chat.css')}">
+${pageFiles.chatParts('style').map((e) => `<link rel="stylesheet" href="${media(e[1])}">`).join('\n')}
 <link rel="stylesheet" href="${media('plan-preview.css')}">
 ${look.fonts}</head>
 <body class="plan-preview" data-look="panel"${look.body}>

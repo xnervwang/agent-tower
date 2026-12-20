@@ -20,6 +20,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const css = require('./css-rules');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const sheet = (f) => css.rulesOf(fs.readFileSync(path.join(MEDIA, f), 'utf8'));
@@ -28,7 +29,7 @@ const ROOM = sheet('claude-reply-room.css');
 const GAPS = sheet('claude-log-gaps.css');
 const NOTE = sheet('retry-note.css');
 const HINT = sheet('claude-stop-hint.css');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const NOT_CODEX = 'body[data-look="panel"]';
 const LINE = 'body #log > #status';
 const UNDER = `${NOT_CODEX} #log > .msg.reply:not(.remark) + #status`;

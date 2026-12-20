@@ -15,9 +15,10 @@ const fs = require('fs');
 const path = require('path');
 const X = require('../../media/page-extras.js');
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-sent-command.css'), 'utf8');
 const agent = [{ name: 'compact' }, { name: 'rename' }, { name: 'plugin:skill' }];
 const page = [{ name: 'fork' }, { name: 'goal' }];

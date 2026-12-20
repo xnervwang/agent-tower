@@ -15,8 +15,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const EF = require('../../media/claude-ended-fold.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const NEW = Object.freeze({ kind: 'write', path: '/w/notes.txt', added: 3, removed: 0, rows: Object.freeze([{ k: '+', t: 'alpha' }, { k: '+', t: 'beta' }, { k: '+', t: 'gamma' }]) });
 
 test("a write's count of its lines folds its change while no request waits, as while its folded card frees the row", () => {

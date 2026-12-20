@@ -16,10 +16,11 @@ const O = require('../../media/agent-own.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { colour, resolve } = require('./palette');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 const BLOCKED = 'UserPromptSubmit operation blocked by hook:\n  [~/.claude/hooks/no-secrets.sh]: The message names a key\n\nOriginal prompt: deploy with key AKIA';
 

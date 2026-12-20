@@ -17,7 +17,8 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..');
 const RC = require(path.join(ROOT, 'media', 'claude-request-card.js'));
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const chatText = require('./page-text');
+const PAGE = chatText.script();
 const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
 const FOLDED = fs.readFileSync(path.join(ROOT, 'media', 'claude-folded-dot.css'), 'utf8');
 

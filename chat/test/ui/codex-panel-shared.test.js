@@ -17,11 +17,12 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { colour, resolve } = require('./palette');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
-const PAGE = read('media', 'chat.js');
-const CSS = read('media', 'chat.css');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const REAUTH_CSS = read('media', 'codex-mcp-reauth.css');
 
 /* The part of chat.js between `from` and `to`, which must both be there. */

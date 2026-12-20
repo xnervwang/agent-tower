@@ -21,6 +21,7 @@ const U = require('../../media/context-usage.js');
 const R = require('../../media/claude-chrome.js');
 const E = require('../../media/claude-export.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (name) => fs.readFileSync(path.join(ROOT, 'media', name), 'utf8');
@@ -311,7 +312,7 @@ test('a mark is the panel\'s icon size, stroked 1.25 of its 16 units with round 
 });
 
 test('the dialogs that draw it are on a Claude Code or OpenCode page only, and a Codex page\'s own dialogs keep theirs', () => {
-  const chat = read('chat.js');
+  const chat = chatText.script();
   assert.match(chat, /const CL = AGENT === 'Claude Code' && window\.ClaudeExtras \? window\.ClaudeExtras\.create\(/);
   assert.match(chat, /const CR = AGENT === 'Claude Code' && window\.ClaudeChrome \? window\.ClaudeChrome\.create\(/);
   assert.match(chat, /const EX = AGENT === 'Claude Code' && window\.ClaudeExport \? window\.ClaudeExport\.create\(/);

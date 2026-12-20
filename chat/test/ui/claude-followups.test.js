@@ -32,10 +32,11 @@ const C = require('../../media/composer');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const FV = require('../../media/focus-view.js');
 const { fakeEl, fakeDocument } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const SID = '7d1c0000-0000-4000-8000-00000000a0b1';
 const dirs = [];
 test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });

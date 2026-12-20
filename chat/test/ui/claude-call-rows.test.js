@@ -17,9 +17,10 @@ const vm = require('../../src/ui/view-model.js');
 const P = require('../../media/chat.js');
 const FL = require('../../media/claude-file-name-link.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-call-parts.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 const T = 1700000000000;
 const rule = (sel) => { const i = SHEET.indexOf(`${sel} {`); assert.ok(i >= 0, sel); return SHEET.slice(i, SHEET.indexOf('}', i)); };
@@ -73,6 +74,6 @@ test('Open diff shows while the pointer is anywhere on a Claude Code row, and ev
   assert.match(edge, /border-color: var\(--cc-well-border\);/);
   const look = fs.readFileSync(path.join(ROOT, 'media', 'claude-row-look.css'), 'utf8');
   assert.match(look, /body\[data-look="panel"\]\.vscode-light \{\n\s*--cc-well-border: var\(--at-hairline\);/, 'a light theme\'s well edge is the hairline');
-  const chat = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+  const chat = chatText.style();
   assert.match(chat, /--at-hairline: color-mix\(in srgb, var\(--at-fg\) 11%, transparent\);/, 'the text colour at 11%');
 });

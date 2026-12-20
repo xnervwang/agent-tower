@@ -17,12 +17,13 @@ const fs = require('fs');
 const path = require('path');
 const CD = require('../../media/claude-card-diff.js');
 const { fakeEl } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-card-diff.css'), 'utf8');
 const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CHAT_CSS = chatText.style();
 
 /* The custom properties the block of `css` for selector `sel` declares. */
 function declared(css, sel) {

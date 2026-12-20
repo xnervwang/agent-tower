@@ -17,9 +17,10 @@ const path = require('path');
 const DCP = require('../../media/claude-diff-copy.js');
 const WF = require('../../media/claude-whole-file.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const SRC = fs.readFileSync(path.join(MEDIA, 'claude-diff-copy.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(MEDIA, 'claude-diff-copy.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 

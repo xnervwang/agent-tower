@@ -20,9 +20,10 @@ const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
 const order = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 test('a Read, an Edit and a Write name their file as a link before it is known to be there, on a Claude Code or OpenCode page only', () => {
   for (const agent of ['Claude Code', 'OpenCode']) {
@@ -57,7 +58,7 @@ test('on hover the link keeps the link colour and is underlined; in a high contr
     { sel: 'body[data-look="panel"] .tool-head .tool-summary.file-link:focus-visible', decls: 'padding-inline: 2px; margin-inline: -2px;' },
   ]);
   assert.ok(order.at('claude-file-name-link.css') > order.at('chat.css'), 'after chat.css, whose rules for the link it replaces');
-  const chat = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+  const chat = chatText.style();
   assert.match(chat, /\.md a\.file-link:hover, \.tool-summary\.file-link:hover, \.plan-link:hover \{\n\s*color: var\(--vscode-textLink-activeForeground\);\n\s*text-decoration: underline;/,
     'the rule it replaces underlines it already');
 });

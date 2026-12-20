@@ -17,9 +17,10 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const pageFiles = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const HC_RULE = 'body.vscode-high-contrast[data-agent] .permission:not(.settled, .cx-link) .perm-actions';
 
 /* The parts of `text` between the commas (or, with `sep` ' ' or '>', the combinators) outside brackets and quotes. */

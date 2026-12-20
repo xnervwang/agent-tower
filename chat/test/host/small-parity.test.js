@@ -13,10 +13,11 @@ const fs = require('fs');
 const path = require('path');
 const { TAKEN } = require('../../src/host/plus-settings');
 const pack = require('../../../shared/build/pack-vsix');
+const chatText = require('../ui/page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CSS = chatText.style();
 const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 
 test("Claude Code Plus's reopenDroppedTabs is taken over", () => {

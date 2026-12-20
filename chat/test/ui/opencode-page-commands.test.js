@@ -16,8 +16,9 @@ const fs = require('fs');
 const path = require('path');
 const C = require('../../media/composer.js');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 /* The block of the page's OpenCode commands. */
 const BLOCK = (() => {
   const i = PAGE.indexOf("    if (AGENT === 'OpenCode') {\n      if (!modelSel.hidden && !modelSel.disabled && effortNow()) {");

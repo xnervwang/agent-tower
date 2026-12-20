@@ -18,9 +18,10 @@ const fs = require('fs');
 const path = require('path');
 const { topLevel, rulesOf, specificity, compare } = require('./css-rules');
 const pageFiles = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CHAT_CSS = chatText.style();
 
 /* The page's own style sheets in the order it loads them, their rules in order: { selector, decl, at, sheet }. */
 const SHEETS = pageFiles.STYLES.filter(([folder]) => pageFiles.OWN.has(folder)).map(([folder, file]) => {
@@ -223,7 +224,7 @@ test('the rule reaches a Claude Code or OpenCode page, not a Codex one, and only
 
 test("an OpenCode page's request card has the box for other words for the rule to ring, as a Claude Code page's has", () => {
   const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
-  const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const PAGE = chatText.script();
   assert.match(PANEL, /const DENY_MESSAGE_ENGINES = new Set\(\['claude', 'opencode', 'codex'\]\);/, 'Claude Code, OpenCode and Codex take words with a denial');
   assert.match(PAGE, /entry\.denyBox\.hidden = !open \|\| !caps\.denyMessage;\n\s*entry\.denyBox\.disabled = !open \|\| !!entry\.sent;\n\s*if \(entry\.denyRow\) entry\.denyRow\.hidden = entry\.denyBox\.hidden;/, 'the row goes with the box');
 });
@@ -232,5 +233,5 @@ test("an OpenCode page's question card, without the new look's tabs, is not reac
   const ring = RULES.filter((r) => /\.q-other:focus$/.test(r.selector) && /vscode-high-contrast/.test(r.selector) && r.decl['outline-width'] === '2px');
   assert.ok(ring.length >= 1, "a high contrast rule rings Other's box");
   for (const r of ring) assert.ok(r.selector.includes('.cc-tabs'), `only the new look's card, which only a Claude Code page has (${r.selector})`);
-  assert.match(fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8'), /entry\.ccTabs = AGENT === 'Claude Code' && NEW_LOOK;/);
+  assert.match(chatText.script(), /entry\.ccTabs = AGENT === 'Claude Code' && NEW_LOOK;/);
 });

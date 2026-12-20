@@ -786,6 +786,24 @@ const SCRIPTS = Object.freeze([
   ['media', 'working-room.js'],
 ].map(Object.freeze));
 
+/*
+ * What chat.css and chat.js hold is cut into style sheets and scripts of their own, each listed in STYLES or SCRIPTS at
+ * its place: the parts every page shares are named chat-<part>.css and chat-<part>.js, and one page's parts after the
+ * page, claude-chat.css, codex-chat.css and opencode-chat.css (or <page>-chat-<part>.css), the same for scripts. No
+ * other file of the page has such a name. chatParts('style') gives the entries of STYLES that hold what chat.css held,
+ * in the order the page loads them, and chatParts('script') those of SCRIPTS for chat.js. The plan's tab
+ * (src/host/plan-preview.js) loads the style sheets among them as a chat page does, and the checks read each kind as one
+ * text (test/ui/page-text.js).
+ */
+const PARTS = Object.freeze({
+  style: /^(?:chat|chat-[a-z0-9]+(?:-[a-z0-9]+)*|(?:claude|codex|opencode)-chat(?:-[a-z0-9]+)*)\.css$/,
+  script: /^(?:chat|chat-[a-z0-9]+(?:-[a-z0-9]+)*|(?:claude|codex|opencode)-chat(?:-[a-z0-9]+)*)\.js$/,
+});
+function chatParts(kind) {
+  if (!Object.prototype.hasOwnProperty.call(PARTS, kind)) throw new Error(`chatParts: no such kind ${kind}`);
+  return (kind === 'style' ? STYLES : SCRIPTS).filter((e) => e[0] === 'media' && PARTS[kind].test(e[1]));
+}
+
 /* The two files the package makes of them, in FOLDERS.bundle. */
 const BUNDLE = Object.freeze({ style: 'page.css', script: 'page.js' });
 
@@ -898,4 +916,5 @@ function place(chatDir, at) {
   return placed(startsOf.get(file), at);
 }
 
-module.exports = { FOLDERS, OWN, STYLES, SCRIPTS, BUNDLE, SKETCH, sketchFiles, bundled, roots, tags, inExtension, starts, placeIn, place };
+module.exports = { FOLDERS, OWN, STYLES, SCRIPTS, PARTS, chatParts, BUNDLE, SKETCH, sketchFiles, bundled, roots, tags, inExtension, starts, placeIn,
+  place };

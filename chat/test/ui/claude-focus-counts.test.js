@@ -16,11 +16,12 @@ const path = require('path');
 const FV = require('../../media/focus-view.js');
 const { fakeEl, fakeDocument } = require('./codex-fake-page');
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const strip = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
-const CHAT_CSS = strip(read('chat.css'));
+const CHAT_CSS = strip(chatText.style());
 const LOOK_CSS = strip(read('claude-look.css'));
 const CSS = strip(read('claude-diff-colors.css'));
 

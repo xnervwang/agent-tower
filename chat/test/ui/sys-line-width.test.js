@@ -14,9 +14,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const CSS = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
+const CSS = chatText.style();
 const CX = fs.readFileSync(path.join(MEDIA, 'codex-timeline.css'), 'utf8');
 const rule = (css, sel) => { const i = css.indexOf(`\n${sel} {`); assert.ok(i >= 0, sel); return css.slice(i, css.indexOf('}', i)); };
 

@@ -19,9 +19,10 @@ const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
 /* The log's rows as the page walks them (media/chat.js LB). */
 const { logRows } = require('./log-rows');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* An element of the fake page, with the few DOM calls the rows' code makes beyond codex-fake-page's. */
 function node(tag = 'div', cls = '', text) {

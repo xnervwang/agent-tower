@@ -16,9 +16,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '../../media');
-const JS = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const JS = chatText.script();
 const CSS = fs.readFileSync(path.join(MEDIA, 'switch-line.css'), 'utf8');
 const ruleOf = (sel, from = 0) => {
   const at = CSS.indexOf(`${sel} {`, from);

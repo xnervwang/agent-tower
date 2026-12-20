@@ -18,9 +18,10 @@ const P = require('../../media/chat.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const settle = (ms = 60) => new Promise((r) => setTimeout(r, ms));
 /* Waits for `ok()` for up to two seconds, so that a loaded machine does not fail the check. */
 async function until(ok) {

@@ -19,9 +19,10 @@ const path = require('path');
 const F = require('../../media/claude-find.js');
 /* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
 const { at: pageAt } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CODEX = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-find.css'), 'utf8');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));

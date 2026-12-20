@@ -31,9 +31,10 @@ const { fakeEl } = require('./codex-fake-page');
 const M = require('../../../src/engines/claude/mapper.js');
 const vmod = require('../../src/ui/view-model.js');
 const TURN = require('../../../test/vscode/chat/helper/stand-in-turns/claude-narration-words.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const PROSE = fs.readFileSync(path.join(ROOT, 'media', 'claude-reply-prose.css'), 'utf8');
 
 function slice(from, to) {

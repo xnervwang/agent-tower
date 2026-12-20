@@ -16,14 +16,15 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
-const PAGE = read('chat.js');
+const PAGE = chatText.script();
 const DOTS = rulesOf(read('claude-folded-dot.css'));
 const WAITS = rulesOf(read('claude-row-waits.css'));
 const LOOK = rulesOf(read('claude-look.css'));
-const CHAT = rulesOf(read('chat.css'));
+const CHAT = rulesOf(chatText.style());
 
 const CC = 'body[data-agent="Claude Code"]';
 

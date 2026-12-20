@@ -15,8 +15,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { fakeEl, fire } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const PAGER = (PAGE.match(/ {2}function pageQuestions\(entry, boxes, labels, isAnswered\) \{[\s\S]*?\n {2}\}\n/) || [''])[0];
 const ANSWER = (PAGE.match(/ {2}function answerAsk\(entry, accepting, opts\) \{[\s\S]*?\n {2}\}\n/) || [''])[0];
 

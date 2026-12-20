@@ -14,6 +14,7 @@ const path = require('path');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const C = require('../../media/composer');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
@@ -429,7 +430,7 @@ test('the conversation\'s opencode runs reach the page with their sessions and a
 });
 
 test("an opencode run's card in the agent map does not open its session; its hover text says to open it from the Conversations list once the run is over", () => {
-  const PAGE = require('fs').readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const PAGE = chatText.script();
   assert.match(PAGE, /Session \$\{e\.sessionId\}\. Once the run is over, open it from the Conversations list\./);
   assert.match(PAGE, /if \(e\.kind === 'run' && !e\.sessionId\) c\.classList\.add\('bg-unknown'\);/);
   assert.doesNotMatch(PAGE, /c\.dataset\.session = e\.sessionId/, 'a card with data-session opens that conversation when clicked');

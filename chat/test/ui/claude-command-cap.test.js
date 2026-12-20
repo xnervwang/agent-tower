@@ -22,6 +22,7 @@ const path = require('path');
 const C = require('../../media/claude-command-cap.js');
 const pageFiles = require('../../src/ui/page-files');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const P = 'body[data-agent]';
@@ -305,7 +306,7 @@ test('the row\'s sheet loads after claude-look.css and its script before chat.js
   assert.equal(at('claude-command-cap.css'), at('claude-look.css') + 1);
   assert.ok(at('claude-command-cap.js') > 0 && at('claude-command-cap.js') < at('chat.js'));
   assert.equal(pageFiles.STYLES.filter((s) => s[1] === 'claude-command-cap.css').length, 1);
-  const page = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+  const page = chatText.script();
   assert.match(page, /if \(window\.ClaudeCommandCap\) window\.ClaudeCommandCap\.paint\(entry\.el, entry\.what, document\);/);
   const fill = page.indexOf('const lines = P.requestLines(req, decided);');
   const cls = page.indexOf('entry.el.className = `permission${decided', fill);

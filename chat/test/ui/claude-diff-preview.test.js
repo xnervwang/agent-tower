@@ -17,7 +17,8 @@ const { at } = require('./page-order');
 
 const ROOT = path.join(__dirname, '..', '..');
 const DPV = require(path.join(ROOT, 'media', 'claude-diff-preview.js'));
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const chatText = require('./page-text');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-diff-preview.css'), 'utf8');
 
 /* A document of elements enough for the dialog: a tree with focus, listeners, attributes and the selectors it uses. */

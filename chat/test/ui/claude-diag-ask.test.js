@@ -12,10 +12,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const O = require('../../media/agent-own.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const TOOL = 'mcp__claude-vscode__getDiagnostics';
 
 test('the row of a call on claude-vscode is "Claude-vscode MCP", and other servers keep their names', () => {

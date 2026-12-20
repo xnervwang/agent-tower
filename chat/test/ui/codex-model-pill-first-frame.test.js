@@ -15,6 +15,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const OWN = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'codex-chrome.js'), 'utf8');
 const PANEL = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'chat-panel.js'), 'utf8');
@@ -26,7 +27,7 @@ test('the page\'s HTML has words in the model pill, and a Codex page turns them 
   const at = OWN.indexOf("if (!$('model').querySelector('.model-name') || $('model').textContent.trim() === MODEL_LOADING_WORDS) modelPillState($('model'), modelsState);");
   assert.ok(at > 0, 'the pill drawn in its state at once where chat.js has not drawn a model\'s name in it');
   assert.ok(at > OWN.indexOf("let modelsState = 'loading';"), 'after the state is known');
-  const CHAT = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  const CHAT = chatText.script();
   assert.match(CHAT, /const name = loading \? 'Loading models…' :/, 'chat.js shows those words in the pill while the models load');
 });
 

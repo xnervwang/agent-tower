@@ -17,9 +17,10 @@ const { createLocks } = require('../../src/host/locks');
 const { createSessionManager } = require('../../src/host/session-manager');
 const { mapOf } = require('../../src/host/agent-map');
 const { fakePid } = require('../../../test/lib/fake-pids');
+const chatText = require('../ui/page-text');
 
 const A = '3f2b6c1e-0000-4000-8000-0000000000a1';
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 function fakeConversation() {
   const listeners = new Set();

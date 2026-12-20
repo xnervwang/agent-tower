@@ -17,6 +17,7 @@ const vm = require('../../src/ui/view-model');
 const C = require('../../media/composer.js');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation, demoTurns } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const MODEL = { id: 'us.xai.grok-4.7', name: 'Grok 4.7', vendor: 'xAI', contextWindow: 200000 };
@@ -408,6 +409,6 @@ test("the page loads Agent Tower's kit for the chimes before its own script, and
   const kit = require('../../media/kit.js');
   assert.deepEqual(Object.keys(kit.TONES).sort(), ['approval', 'done', 'permission', 'question']);
   assert.equal(typeof kit.chime, 'function');
-  const page = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const page = chatText.script();
   assert.match(page, /addEventListener\('keydown'[\s\S]{0,200}Escape/, 'Esc is listened for on the page');
 });

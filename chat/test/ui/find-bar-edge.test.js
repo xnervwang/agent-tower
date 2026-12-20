@@ -14,11 +14,12 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const css = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (name) => css.rulesOf(fs.readFileSync(path.join(ROOT, 'media', name), 'utf8'));
 const FIND = read('claude-find.css');
-const CHAT = read('chat.css');
+const CHAT = css.rulesOf(chatText.style());
 const ROW = read('claude-row-look.css');
 const P = 'body[data-look="panel"]';
 

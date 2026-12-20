@@ -18,9 +18,10 @@ const fs = require('fs');
 const path = require('path');
 const RC = require('../../media/claude-request-card.js');
 const { el, fakeEl, fire, fakeDocument } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 /* Any character a path shows by its code, left as it is. */
 const RAW = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2028\u2029]/u;
 

@@ -13,10 +13,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const css = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-composer-footer.css'), 'utf8');
-const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const CHAT_CSS = chatText.style();
 const RULES = css.rulesOf(SHEET);
 const P = 'body[data-look="panel"]';
 
@@ -41,7 +42,7 @@ test('the Focus view button itself is not dimmed', () => {
     }
   }
   /* The glyphs are the button's svg children (chat.js foldGlyph). */
-  const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+  const PAGE = chatText.script();
   assert.match(PAGE, /const svg = document\.createElementNS\(NS, 'svg'\);[\s\S]{0,600}?svg\.setAttribute\('class', folded \? 'fold-in' : 'fold-out'\);/);
   assert.match(PAGE, /focusBtn\.append\(foldGlyph\(true\), foldGlyph\(false\)\);/);
 });

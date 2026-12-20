@@ -21,11 +21,12 @@ const path = require('path');
 const P = require('../../media/chat.js');
 const { Doc } = require('./home-dom');
 const { topLevel } = require('./css-rules');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const CHAT_JS = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const CHAT_JS = chatText.script();
 const strip = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
-const CHAT_CSS = strip(fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8'));
+const CHAT_CSS = strip(chatText.style());
 const SHEETS = fs.readdirSync(MEDIA).filter((f) => f.endsWith('.css')).sort()
   .map((f) => ({ file: f, css: strip(fs.readFileSync(path.join(MEDIA, f), 'utf8')) }));
 

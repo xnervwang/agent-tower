@@ -15,9 +15,10 @@ const fs = require('fs');
 const path = require('path');
 const P = require('../../media/chat.js');
 const VS = require('../../media/view-state.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 /* The palette in its order, as chat.css gives it. */
 const palette = () => Array.from({ length: P.PEER_SLOTS }, (_, i) => (new RegExp(`\\[data-peer-slot="${i}"\\] \\{ --peer-bar: (#[0-9a-f]{6}); \\}`).exec(CSS) || [])[1]);

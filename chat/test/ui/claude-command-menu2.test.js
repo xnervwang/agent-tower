@@ -23,10 +23,11 @@ const HX = require('../../src/host/claude-extras');
 const sidebarMod = require('../../src/host/chat-sidebar');
 const { createFakeVscode } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE_JS = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE_JS = chatText.script();
+const CSS = chatText.style();
 const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
 const how = { agentName: 'Claude Code' };

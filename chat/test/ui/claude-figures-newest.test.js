@@ -13,6 +13,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('../../src/ui/view-model');
+const chatText = require('./page-text');
 
 const calls = (s) => s.items.filter((it) => it.kind === 'tool').map((it) => [it.input && it.input.file_path, it.callFigures]);
 const turn = (engine, names) => [
@@ -39,13 +40,13 @@ test("another agent's page keeps the cost on each of the newest reply's calls", 
 });
 
 test("a setting's change writes an answered question's figures from its call, not from the question", () => {
-  const src = fs.readFileSync(path.join(__dirname, '../../media/chat.js'), 'utf8');
+  const src = chatText.script();
   assert.match(src, /asked\.figuresFrom = item; callFiguresInto\(asked, item\)/, 'the question row records the call it shows');
   assert.match(src, /if \(e\.callFigures\) callFiguresInto\(e, e\.figuresFrom \|\| e\.item\)/, 'the parts message writes from it');
 });
 
 test("a call's time line on a Claude Code page breaks only after a \"·\", so that no wrapped line begins with one", () => {
-  const css = fs.readFileSync(path.join(__dirname, '../../media/chat.css'), 'utf8');
+  const css = chatText.style();
   const rule = (sel) => { const i = css.indexOf(`\n${sel} {`); assert.ok(i >= 0, sel); return css.slice(i, css.indexOf('}', i)); };
   const page = 'body[data-look="panel"]';
   assert.match(rule(`${page} .meta > .call-figures`), /white-space: nowrap;/, 'no break between the parts and the dots');

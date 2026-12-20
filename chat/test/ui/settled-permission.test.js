@@ -13,8 +13,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
-const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+const CSS = chatText.style();
 
 test("an answered request cuts its strip at the row's own left padding on every agent's page", () => {
   const rule = /\n\.permission\.settled \{([^}]*)\}/.exec(CSS)[1];

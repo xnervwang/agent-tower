@@ -20,10 +20,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const CH = require('../../media/codex-chrome.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
-const CSS = read('media', 'chat.css');
+const CSS = chatText.style();
 const CHROME = read('media', 'codex-chrome.css');
 const OWN = read('media', 'codex-chrome.js');
 

@@ -14,8 +14,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const X = require('../../media/page-extras');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 test("the 'commands' message names the sent commands drawn before it and leaves the ones already named alone", () => {
   const at = PAGE.indexOf("} else if (m.type === 'commands') {");

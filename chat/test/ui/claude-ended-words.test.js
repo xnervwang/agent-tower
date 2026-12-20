@@ -21,8 +21,9 @@ const P = require('../../media/chat.js');
 const vm = require('../../src/ui/view-model');
 const M = require('../../../src/engines/claude/mapper');
 const { SCRIPTS } = require('../../src/ui/page-files');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const REFUSED = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file).";
 const DECLINED = `${REFUSED} STOP what you are doing and wait for the user to tell you how to proceed.`;
 /* What the program writes for a call stopped while it ran. */

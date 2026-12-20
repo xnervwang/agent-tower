@@ -21,6 +21,7 @@ const fs = require('fs');
 const path = require('path');
 const { at } = require('./page-order');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
@@ -85,7 +86,7 @@ test('under a shell call\'s box the foot sits on one baseline 3px below the box,
   assert.equal(of(ROWS, 'body[data-agent] .tool.cc-shell .out-open')['margin-top'], '3px');
   assert.ok(wins(`${FOOT} > :is(.out-more, .out-less)`, at('claude-out-fold.css'), `${PAGES} .tool.cc-shell .out-more`, at('claude-row-look.css')), 'and over the shell box\'s rule for the count');
   assert.ok(wins(`${FOOT} > :is(.out-more, .out-less)`, at('claude-out-fold.css'), 'body[data-agent="Claude Code"] .tool-out .out-less', at('claude-out-tail.css')), 'and over Show less\'s own padding');
-  assert.equal(of(rulesOf(read('chat.css')), '.out-open').margin, '0 4px 0 auto', 'Open in editor keeps its auto margin at the left');
+  assert.equal(of(rulesOf(chatText.style()), '.out-open').margin, '0 4px 0 auto', 'Open in editor keeps its auto margin at the left');
 });
 
 test('the fold row\'s Open in editor stays at the right when it goes onto a line of its own', () => {
@@ -98,7 +99,7 @@ test('in a command of a few lines the lines after the first start under the firs
   const pre = of(MARKS, 'body[data-agent] .tool.cc-shell .tool-in:not(.cmd-lines) pre');
   assert.equal(pre['padding-left'], 'calc(4px + 2ch)');
   assert.equal(pre['text-indent'], '-2ch', 'the "$ " hangs in the 2ch before the words on the first line only');
-  assert.equal(of(rulesOf(read('chat.css')), '.tool.cc-shell .tool-in pre::before').content, "'$ '");
+  assert.equal(of(rulesOf(chatText.style()), '.tool.cc-shell .tool-in pre::before').content, "'$ '");
   const mark = of(MARKS, 'body[data-agent] .tool.cc-shell .tool-in.one-line pre::after');
   assert.deepEqual([mark.top, mark.bottom, mark.left, mark.width], ['1lh', '0', 'calc(4px - .25ch)', '1.5ch'], 'from 2.25ch before the words, on the rows after the first');
   assert.equal(of(ROWS, 'body[data-agent] .tool.cc-shell .tool-row pre').padding, '0 4px', 'the pre has nothing over its first row');
@@ -158,7 +159,7 @@ test('paint() puts a command\'s hyphenated words in spans that do not break and 
    media/claude-command-fold.js), as the panel shows it: a one-line command is held to one row, with Show more under it
    when two or more rows are hidden; a single hidden row is shown instead. */
 const CF = require('../../media/claude-command-fold.js');
-const PAGE = read('chat.js');
+const PAGE = chatText.script();
 
 test('a command of one line over its request\'s folded card shows one row, with Show more under it', () => {
   const row = (classes, held) => ({ el: { classList: { contains: (c) => classes.includes(c) } }, held });

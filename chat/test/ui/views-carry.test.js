@@ -16,9 +16,10 @@ const path = require('path');
 const carry = require('../../src/ui/views-carry');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 const conversation = (id) => ({ id, engine: 'claude', cwd: '/w/app', on() { return () => {}; }, send() {}, abort() {}, setModel: async () => {} });
 const open = (id) => {

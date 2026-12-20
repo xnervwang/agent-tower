@@ -16,8 +16,9 @@ const fs = require('fs');
 const path = require('path');
 const B = require('../../media/claude-box-cap.js');
 const { openContent } = require('../../src/host/open-content.js');
+const chatText = require('./page-text');
 
-const SRC = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const SRC = chatText.script();
 const HOST = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'chat-panel.js'), 'utf8');
 const CALL = 'window.ClaudeBoxCap.lines(entry.el, file ? shown : null, { doc: document, open: ';
 

@@ -15,9 +15,10 @@ const fs = require('fs');
 const path = require('path');
 const FR = require('../../media/tool-file-row.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'tool-file-row.css'), 'utf8');
 
 /* Just enough of a document for the module: elements that move between parents, with text, a title and attributes. */

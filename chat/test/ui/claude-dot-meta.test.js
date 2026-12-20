@@ -16,8 +16,9 @@ const fs = require('fs');
 const path = require('path');
 const DM = require('../../media/claude-dot-meta.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
-const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+const CSS = chatText.style();
 
 /* A window with `agent`'s page, CSS with or without anchor-scope support, and observers that record what they are
    given. */

@@ -18,10 +18,11 @@ const M = require('../../../src/engines/claude/mapper.js');
 const vm = require('../../src/ui/view-model');
 const RN = require('../../media/retry-note.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '../../media');
 const CSS = fs.readFileSync(path.join(MEDIA, 'retry-note.css'), 'utf8');
-const CHAT = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const CHAT = chatText.script();
 const T = '2026-03-04T05:06:07.000Z';
 const AT = Date.parse(T);
 
@@ -171,7 +172,7 @@ test('the page paints its working line with it on a Claude Code or OpenCode page
   assert.match(CHAT, /RN\.lapsed\(head\.retry, now\)/);
   assert.match(CHAT, /paintFocusClock\(right\);\n[^\n]*\n\s*if \(RN\) RN\.paint\(statusEl, r, now\);/, 'after the line\'s own words');
   assert.doesNotMatch(CHAT, /Retrying, attempt/);
-  assert.doesNotMatch(fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8'), /#status\.retry\b/);
+  assert.doesNotMatch(chatText.style(), /#status\.retry\b/);
 });
 
 const ruleOf = (sel) => {
@@ -185,7 +186,7 @@ test('the note is in the quiet ink at 12/13 of the chat\'s size, lined up with t
   const note = ruleOf('body[data-look="panel"] #status > .st-note');
   for (const d of ['flex: 0 0 100%;', 'padding-left: 20px;', 'color: var(--cc-quiet);', 'font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);',
     'font-variant-numeric: tabular-nums;']) assert.ok(note.includes(d), d);
-  const dots = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
+  const dots = chatText.style();
   assert.match(dots, /#status \.st-dots \{[^}]*width: 13px;[^}]*margin-right: 7px;/, 'the dots and the room after them make the 20px');
 });
 

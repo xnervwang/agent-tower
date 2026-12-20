@@ -13,6 +13,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
@@ -28,7 +29,7 @@ test('the model button\'s focus ring on a Codex page: 2px', () => {
   assert.ok(ring, 'a rule of its own for this button');
   assert.equal(value(ring, 'outline'), '2px solid var(--at-theme-accent, var(--vscode-focusBorder))', 'in the theme\'s accent, like the page\'s other rings');
   assert.equal(value(ring, 'outline-offset'), '-2px');
-  const chat = read('chat.css');
+  const chat = chatText.style();
   assert.equal(value(rule(chat, 'body[data-agent] #tools .model-pill'), 'overflow'), 'hidden');
   assert.equal(value(rule(chat, 'button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-visible'), 'outline-offset'), '1px');
 });

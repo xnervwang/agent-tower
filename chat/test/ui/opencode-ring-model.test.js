@@ -15,11 +15,12 @@ const fs = require('fs');
 const path = require('path');
 const { rulesOf, of } = require('./css-rules');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (f) => fs.readFileSync(path.join(MEDIA, f), 'utf8');
 const FOOTER = rulesOf(read('claude-composer-footer.css'));
-const BASE = rulesOf(read('chat.css'));
+const BASE = rulesOf(chatText.style());
 const OC = 'body[data-agent="OpenCode"] #ctxBox .ctx-model';
 
 test('on an OpenCode page the model name in the box over the ring wraps instead of being cut short', () => {

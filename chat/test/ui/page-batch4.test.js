@@ -17,11 +17,12 @@ const C = require('../../media/composer.js');
 const kit = require('../../media/kit.js');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const MODEL = { id: 'us.xai.grok-4.7', name: 'Grok 4.7', vendor: 'xAI', contextWindow: 200000 };
 const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 test('the outline lists the user\'s messages, numbered, and the compaction points, in order', () => {
   const rows = C.outlineRows([
@@ -158,7 +159,7 @@ test('the page links conversations as it renders a reply, opens one through the 
   assert.match(PAGE, /closest\('a\.conv-link'\)[\s\S]{0,200}type: 'openConversation', sourceId/);
   assert.match(PAGE, /keep\(\{ outline: outlineOpen \}\)/);
   assert.match(PAGE, /api\.postMessage\(\{ type: 'setSubView', view: v \}\)/);
-  const css = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+  const css = chatText.style();
   assert.match(css, /body\.hide-subagents \.sub-hide \{\s*display: none;/);
   assert.match(css, /body\.hide-subagents \.sub-fold \.child \{\s*display: none;/);
   /* scrollIntoView moves the page too, by the few pixels it is taller than its frame; only the log may scroll. */

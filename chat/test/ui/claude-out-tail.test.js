@@ -19,6 +19,7 @@ const T = require('../../media/claude-out-tail.js');
 const OL = require('../../media/claude-out-lines.js');
 const pageFiles = require('../../src/ui/page-files');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const C = 'body[data-look="panel"]';
@@ -124,7 +125,7 @@ test('an output that does not fold is left to the page, with Show less once its 
 });
 
 test('on a Claude Code or OpenCode page the pressed fold of any command but a listing one is drawn this way', () => {
-  const page = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+  const page = chatText.script();
   assert.ok(page.includes('const TF = CF && window.ClaudeOutTail ? window.ClaudeOutTail : null;'), 'chat.js uses ClaudeOutTail on a Claude Code or OpenCode page');
   assert.ok(page.includes('const tailed = !!TF && !OL.listsOnly(command, true, ps ? CF.linesOf(result) : undefined);'));
   assert.ok(page.includes('if (tailed && TF.show(entry, result, command, again)) return;'));

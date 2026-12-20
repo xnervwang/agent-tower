@@ -25,9 +25,10 @@ const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
 const { fileChange } = require('../../../src/engines/claude/edit-preview.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 const NOW = 'BASE = 1\nLEVEL = 3  # was 2\n';
 /* An edit whose new text is in the file as it is now, inside the text it replaces: the file before the edit cannot be

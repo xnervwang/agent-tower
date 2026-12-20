@@ -18,9 +18,10 @@ const path = require('path');
 const CG = require('../../media/claude-card-groups.js');
 const { fakeEl } = require('./codex-fake-page');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-card-groups.css'), 'utf8');
 
 const doc = { createElement: (tag) => fakeEl(tag) };
@@ -187,7 +188,7 @@ test('the details group draws nothing and stays on a folded card, after chat.css
   assert.ok(rule, 'the sheet has the rule for the group');
   for (const d of ['display: block;', 'position: absolute;', 'width: 0;', 'height: 0;', 'overflow: hidden;']) assert.ok(rule[1].includes(d), d);
   /* Its five classes, attributes and pseudo-classes outweigh the four of the rule that hides a folded card's parts. */
-  assert.match(fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8'), /\.permission\.folded:not\(\.settled\) > :not\(\.perm-title\) \{\n  display: none;\n\}/);
+  assert.match(chatText.style(), /\.permission\.folded:not\(\.settled\) > :not\(\.perm-title\) \{\n  display: none;\n\}/);
   assert.ok(at('claude-card-groups.css') > at('chat.css'));
 });
 

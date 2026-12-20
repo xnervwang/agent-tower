@@ -23,11 +23,12 @@ const RC = require('../../media/claude-request-card.js');
 const C = require('../../media/composer.js');
 const { fakeEl } = require('./codex-fake-page');
 const { topLevel } = require('./css-rules');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
-const BASE = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const BASE = chatText.style();
 
 function slice(from, to) {
   const a = PAGE.indexOf(from);

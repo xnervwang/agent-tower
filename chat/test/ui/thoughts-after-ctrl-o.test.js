@@ -16,8 +16,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const row = (id, at = 1) => ({ id, at });
 
 test('a row is folded until Ctrl+O opens the rows; one drawn after a Ctrl+O is open or folded as the key left the rows', () => {

@@ -15,10 +15,11 @@ const path = require('path');
 const vm = require('../../src/ui/view-model.js');
 const O = require('../../media/agent-own.js');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 
 const T = 1700000000000;
 function codex(events) {
@@ -145,8 +146,8 @@ test('once its turn has ended, a turn\'s change card goes in the turn\'s last re
 });
 
 test('a turn\'s change card lists three files, each its folder then its name, 36px high, and a click opens the turn\'s diff', () => {
-  const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-  const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+  const PAGE = chatText.script();
+  const CSS = chatText.style();
   assert.equal(O.FILES_SHOWN, 3);
   const c = O.changesCard({ files: ['src/a/x.js', 'y.md', 'b.py', 'c.py', 'd.py'].map((p) => ({ path: p, added: 1, removed: 0 })) }, false);
   assert.deepEqual([c.rows.length, c.more], [3, 2], 'three, and Show 2 more files');

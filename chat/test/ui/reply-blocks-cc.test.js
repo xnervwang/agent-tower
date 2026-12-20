@@ -14,10 +14,11 @@ const fs = require('fs');
 const path = require('path');
 const { PALETTE, resolve } = require('./palette');
 const P = require('../../media/chat.js');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 /* chat.css with each palette.css colour it takes written out, and a rule's start and its declarations in it. */
 const SHOWN = resolve(CSS);
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');

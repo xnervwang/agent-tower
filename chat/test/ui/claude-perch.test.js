@@ -20,6 +20,7 @@ const { colour, resolve } = require('./palette');
 const P = require('../../media/claude-perch.js');
 const C = require('../../media/claude-command-cap.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const CSS = fs.readFileSync(path.join(MEDIA, 'claude-perch.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -135,7 +136,7 @@ test('the page loads the figure after the command\'s measures and before chat.js
   assert.ok(at('claude-perch.js') > at('claude-command-cap.js'));
   assert.ok(at('claude-perch.js') < at('chat.js'));
   assert.ok(at('claude-perch.css') > at('chat.css'));
-  const chat = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+  const chat = chatText.script();
   assert.match(chat, /const PERCH = AGENT === 'Claude Code' && window\.ClaudePerch \? window\.ClaudePerch : null;/);
   assert.equal((chat.match(/PERCH\.paint\(entry\.el, \{ on: NEW_LOOK && !decided && !entry\.el\.hidden,/g) || []).length, 2, 'a request card and a question card');
 });

@@ -17,10 +17,11 @@ const path = require('path');
 const { createTrustGate } = require('../../src/host/claude-folder-trust');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 const DIALOG = { title: 'Trust this folder in Claude Code?', detail: '/w/app\n\nClaude Code reads the folder’s .claude/settings.json and .mcp.json before each session.',
   trust: 'Trust folder', dontTrust: 'Don’t trust' };

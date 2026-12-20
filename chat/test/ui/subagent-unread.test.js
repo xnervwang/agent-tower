@@ -17,8 +17,9 @@ const SU = require('../../media/subagent-unread.js');
 const C = require('../../media/composer.js');
 /* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
 const { at: pageAt } = require('./page-order');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const chatText = require('./page-text');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 
 const owner = C.subagentOwner;

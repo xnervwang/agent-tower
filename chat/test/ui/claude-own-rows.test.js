@@ -25,8 +25,9 @@ const P = require('../../media/chat.js');
 const FV = require('../../media/focus-view.js');
 const CS = require('../../media/claude-call-says.js');
 const X = require('../../media/claude-extras.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const SID = 'c0c0c0c0-1111-4222-8333-444444444444';
 const at = (s) => new Date(Date.UTC(2026, 11, 10, 9, 0, 0) + s * 1000).toISOString();
 let n = 0;

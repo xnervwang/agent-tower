@@ -17,9 +17,10 @@ const fs = require('fs');
 const path = require('path');
 const C = require('../../media/composer');
 const { fakeEl } = require('./codex-fake-page');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const NOT_NOW = 'Not delivered while no Claude Code process runs this conversation: its next process takes it up again.';
 const NOT_DELIVERED = 'Will not be delivered: no Claude Code runs in this project to deliver it.';
 

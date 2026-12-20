@@ -18,8 +18,9 @@ const path = require('path');
 const vmod = require('vm');
 const vm = require('../../src/ui/view-model');
 const KIT = require('../../media/kit.js');
+const chatText = require('./page-text');
 
-const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 
 /* A stand-in for the nodes of a row's time line: its text, the node after it, and its classes. */
 function node(cls = '') {

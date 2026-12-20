@@ -17,6 +17,7 @@ const path = require('path');
 const F = require('../../media/claude-diff-fold.js');
 const pageFiles = require('../../src/ui/page-files');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const P = 'body[data-look="panel"]';
@@ -271,7 +272,7 @@ test('the button under the lines presses the row once it would count none, and a
 /* ---------- the page's wiring and style sheet ---------- */
 
 test('drawChange draws a row in place of removed lines as the fold\'s row', () => {
-  const src = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+  const src = chatText.script();
   assert.match(src, /if \(r\.k === 'r'\) \{ rows\.push\(DF\.foldRow\(box, r\)\); continue; \}/);
 });
 

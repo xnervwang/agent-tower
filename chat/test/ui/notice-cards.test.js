@@ -28,10 +28,11 @@ const table = require('../../../src/supervisors/table.js');
 const relay = require('../../../src/supervisors/relay.js');
 const exportPage = require('../../media/session-export.js');
 const { Doc } = require('./home-dom');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const PAGE = chatText.script();
+const CSS = chatText.style();
 const T = 1700000000000;
 
 const K1 = '00000000-0000-4000-8000-0000000000c1';

@@ -17,12 +17,13 @@ const fs = require('fs');
 const path = require('path');
 const P = require('../../media/chat.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const strip = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 const INKS = strip(read('claude-page-inks.css'));
-const PAGE = read('chat.js');
+const PAGE = chatText.script();
 
 /* The declarations of the rule in `css` whose selector list is exactly `selector`, or null if there is none. */
 function decl(css, selector) {

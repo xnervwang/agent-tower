@@ -23,6 +23,7 @@ process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'f
 process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
 const sidebarMod = require('../../src/host/chat-sidebar');
 const { createTrustGate } = require('../../src/host/trust-gate');
+const chatText = require('../ui/page-text');
 
 const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 const until = async (fn, ms = 10000) => {
@@ -323,7 +324,7 @@ test('a narrow view: below NARROW_BELOW pixels, by the width its page reports, i
   assert.deepStrictEqual(close.map((m) => [m.group, m.when.endsWith('&& agentTower.chat.sidebarShows && !agentTower.chat.sidebarNarrow')]), [['navigation@2', true]]);
   assert.strictEqual(pkg.contributes.menus.commandPalette.find((m) => m.command === 'agentTower.chat.closeSidebarConversation').when, 'agentTower.chat.sidebarShows && isWorkspaceTrusted', 'the command stays in the Command Palette');
   /* The side bar's page reports its width once, and again on each change. */
-  const page = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  const page = chatText.script();
   assert.match(page, /if \(document\.documentElement\.dataset\.place === 'sidebar'\) \{[\s\S]{0,400}api\.postMessage\(\{ type: 'sideWidth', width \}\);[\s\S]{0,120}sayWidth\(\);\n\s*window\.addEventListener\('resize', sayWidth\);/);
   const handbook = fs.readFileSync(path.join(ROOT, '..', 'docs', 'chat.md'), 'utf8');
   assert.match(handbook, /When the view is narrower than 400 pixels, the title bar shows only the history and \*\*\+\*\* buttons/, 'the handbook says so');

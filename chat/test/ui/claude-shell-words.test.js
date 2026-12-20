@@ -16,9 +16,10 @@ const fs = require('fs');
 const path = require('path');
 const SW = require('../../media/claude-shell-words.js');
 const { at } = require('./page-order');
+const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-call-parts.css'), 'utf8');
 const ch = (cp) => String.fromCharCode(cp);
 const RLO = ch(0x202e);

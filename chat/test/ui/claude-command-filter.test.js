@@ -17,8 +17,9 @@ const fs = require('fs');
 const path = require('path');
 
 const CF = require('../../media/claude-command-filter.js');
+const chatText = require('./page-text');
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const PAGE = chatText.script();
 const CSS = fs.readFileSync(path.join(MEDIA, 'claude-command-filter.css'), 'utf8');
 const { at } = require('./page-order');
 
