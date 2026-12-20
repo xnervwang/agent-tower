@@ -63,7 +63,7 @@ function card(agent = 'Claude Code') {
   entry.el.append(entry.askHead, form, entry.actions);
   const inputs = (n) => boxes[n].children.map((r) => r.children[0]);
   const answered = (n) => inputs(n).some((i) => i.checked);
-  const pageQuestions = new Function('el', 'put', 'setTimeout', 'clearTimeout', 'AGENT', `${PAGER}\nreturn pageQuestions;`)(
+  const pageQuestions = new Function('el', 'put', 'setTimeout', 'clearTimeout', 'AGENT', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${PAGER}\nreturn pageQuestions;`)(
     mk, (node, text) => { node.textContent = text; }, () => 0, () => {}, agent);
   pageQuestions(entry, boxes, QUESTIONS.map(([h]) => h), answered);
   const tabs = (entry.ccTabs ? entry.askHead : form).children[0].children;
@@ -78,7 +78,7 @@ function card(agent = 'Claude Code') {
 }
 
 test('the pager is read from the page, its headers moving the focus', () => {
-  assert.ok(PAGER.includes("if (AGENT !== 'Codex' && entry.qPage !== from) focusAnswer(entry.qPage);"), PAGER.slice(0, 200));
+  assert.ok(PAGER.includes("if (LOOK === 'panel' && entry.qPage !== from) focusAnswer(entry.qPage);"), PAGER.slice(0, 200));
 });
 
 test('a click on another question\'s header puts the focus on its first answer while none is picked, not on Other\'s box', () => {

@@ -82,31 +82,31 @@ function fakeButton() {
 test("a Write's row that shows its whole text opens it in an editor: while its request waits, declined, failed, and for a file it made", () => {
   const { waiting } = asked('claude', 'Write', write);
   assert.ok(WF.wholeFile(waiting.change), 'the row shows the text it writes');
-  assert.equal(WO.opensText(waiting, 'Claude Code', WF), true);
+  assert.equal(WO.opensText(waiting, 'panel', WF), true);
   const declined = asked('claude', 'Write', write, { result: declinedResult }).done;
   assert.equal(declined.state, 'error');
-  assert.equal(WO.opensText(declined, 'Claude Code', WF), true, 'declined');
+  assert.equal(WO.opensText(declined, 'panel', WF), true, 'declined');
   assert.equal(P.opensDiff(declined, 'Claude Code'), false, 'which Open diff is not there for');
   const failed = asked('claude', 'Write', write, { result: { content: 'File has not been read yet.', isError: true } }).done;
-  assert.equal(WO.opensText(failed, 'Claude Code', WF), true, 'failed');
+  assert.equal(WO.opensText(failed, 'panel', WF), true, 'failed');
   const made = asked('claude', 'Write', write, { before: '', result: { content: `File created successfully at: ${FILE}`, isError: false } }).done;
   assert.equal(made.state, 'done');
-  assert.equal(WO.opensText(made, 'Claude Code', WF), true, 'a file it made');
+  assert.equal(WO.opensText(made, 'panel', WF), true, 'a file it made');
   const opencode = asked('opencode', 'write', { filePath: FILE, content: AFTER }, { before: '' }).waiting;
-  assert.equal(WO.opensText(opencode, 'OpenCode', WF), true, "an OpenCode page's new file, as the page it shares");
+  assert.equal(WO.opensText(opencode, 'panel', WF), true, "an OpenCode page's new file, as the page it shares");
 });
 
 test("a Write's row with the lines it changed, an Edit's, and Codex's page keep Open diff", () => {
   const patch = patchOf('Write', { type: 'update', filePath: FILE, content: AFTER, originalFile: BEFORE, structuredPatch: HUNK });
   const ran = asked('claude', 'Write', write, { result: { content: 'The file has been updated.', isError: false, display: { patch } } }).done;
   assert.equal(WF.wholeFile(ran.change), null);
-  assert.equal(WO.opensText(ran, 'Claude Code', WF), false, 'once its result gives the lines it changed');
+  assert.equal(WO.opensText(ran, 'panel', WF), false, 'once its result gives the lines it changed');
   const edit = asked('claude', 'Edit', { file_path: FILE, old_string: 'item number 10', new_string: 'item number ten' }).waiting;
-  assert.equal(WO.opensText(edit, 'Claude Code', WF), false, 'an Edit');
+  assert.equal(WO.opensText(edit, 'panel', WF), false, 'an Edit');
   const { waiting } = asked('claude', 'Write', write);
-  assert.equal(WO.opensText(waiting, 'Codex', WF), false, "Codex's page");
-  assert.equal(WO.opensText(waiting, 'Claude Code', null), false, 'nor without the whole-file drawing');
-  assert.equal(WO.opensText(null, 'Claude Code', WF), false);
+  assert.equal(WO.opensText(waiting, 'codex', WF), false, "Codex's page");
+  assert.equal(WO.opensText(waiting, 'panel', null), false, 'nor without the whole-file drawing');
+  assert.equal(WO.opensText(null, 'panel', WF), false);
 });
 
 test('paint() names the button, adds its icon once, shows it for a call that ended in an error, and gives a row back Open diff', () => {
@@ -141,8 +141,8 @@ test('paint() names the button, adds its icon once, shows it for a call that end
 });
 
 test('the page sets the button after the rule that shows Open diff, and a click on Open in editor asks for openToolText', () => {
-  assert.match(PAGE, /const WO = AGENT !== 'Codex' && window\.ClaudeWriteOpen \? window\.ClaudeWriteOpen : null;/);
-  assert.match(PAGE, /if \(entry\.diffAct\) entry\.diffAct\.hidden = !P\.opensDiff\(item, AGENT\) && !\(HR && HR\.opensDiff\(item, card, AGENT\)\);\n\s*if \(entry\.diffAct && WO\) WO\.paint\(entry\.diffAct, item, \{ agent: AGENT, wf: WF \}\);/);
+  assert.match(PAGE, /const WO = LOOK === 'panel' && window\.ClaudeWriteOpen \? window\.ClaudeWriteOpen : null;/);
+  assert.match(PAGE, /if \(entry\.diffAct\) entry\.diffAct\.hidden = !P\.opensDiff\(item, AGENT\) && !\(HR && HR\.opensDiff\(item, card, LOOK\)\);\n\s*if \(entry\.diffAct && WO\) WO\.paint\(entry\.diffAct, item, \{ look: LOOK, wf: WF \}\);/);
   assert.match(PAGE, /if \(WO && entry\.item && entry\.item\.id && entry\.diffAct\.classList\.contains\(WO\.OPENS_TEXT\)\) \{ api\.postMessage\(\{ type: 'openToolText', itemId: entry\.item\.id \}\); return; \}\n\s*if \(entry\.item && entry\.item\.id\) api\.postMessage\(\{ type: 'openToolDiff', itemId: entry\.item\.id \}\);/);
   assert.equal(at('claude-write-open.js'), at('claude-whole-file.js') + 1, 'loaded after the whole-file drawing it reads');
   assert.ok(at('claude-write-open.js') < at('chat.js'));
@@ -150,7 +150,7 @@ test('the page sets the button after the rule that shows Open diff, and a click 
 });
 
 test("the sheet shows Open in editor's icon on a row that opens its text, and Open diff's on any other", () => {
-  const rule = /body:not\(\[data-agent="Codex"\]\) \.tool-head > \.tool-open-diff\.opens-text > :not\(\.open-text-icon\),\nbody:not\(\[data-agent="Codex"\]\) \.tool-head > \.tool-open-diff:not\(\.opens-text\) > \.open-text-icon \{\n\s*display: none;\n\}/;
+  const rule = /body\[data-look="panel"\] \.tool-head > \.tool-open-diff\.opens-text > :not\(\.open-text-icon\),\nbody\[data-look="panel"\] \.tool-head > \.tool-open-diff:not\(\.opens-text\) > \.open-text-icon \{\n\s*display: none;\n\}/;
   assert.match(CSS, rule);
 });
 

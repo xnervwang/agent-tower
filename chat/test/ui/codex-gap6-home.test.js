@@ -111,8 +111,8 @@ test('the home toolbar\'s buttons are Codex\'s: 28px high and round, with no roo
 
 test('a Codex page takes the background of where it is: the editor\'s in a tab, the side bar\'s in the sidebar', () => {
   const css = read('media', 'codex-chrome.css');
-  assert.match(css, /body\[data-agent="Codex"\] \{\n\s+background: transparent;\n\}/);
-  assert.match(css, /body\[data-agent="Codex"\]\[data-cx-place="tab"\] \{\n\s+--page-bg: var\(--vscode-editor-background, var\(--vscode-sideBar-background\)\);\n\}/);
+  assert.match(css, /body\[data-look="codex"\] \{\n\s+background: transparent;\n\}/);
+  assert.match(css, /body\[data-look="codex"\]\[data-cx-place="tab"\] \{\n\s+--page-bg: var\(--vscode-editor-background, var\(--vscode-sideBar-background\)\);\n\}/);
   assert.deepEqual([CMDS.placeOf('sidebar'), CMDS.placeOf('tab'), CMDS.placeOf(undefined)], ['sidebar', 'tab', 'tab']);
   assert.match(read('media', 'codex-cmds.js'), /if \(m && m\.type === 'codexPlace' && typeof document === 'object' && document && document\.body\) document\.body\.dataset\.cxPlace = placeOf\(m\.where\);/);
   assert.ok(!/data-cx-place/.test(read('media', 'chat.css')), 'Claude\'s and OpenCode\'s pages keep theirs');

@@ -100,7 +100,7 @@ function el(tag, cls, text) {
 const listed = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
 function page({ agent = 'Claude Code', head = null, model = 'Opus 5.5' } = {}) {
   const ctx = {
-    AGENT: agent, KIT, head, el,
+    AGENT: agent, LOOK: agent === 'Codex' ? 'codex' : 'panel', KIT, head, el,
     icon: (name) => el('i', `codicon codicon-${name}`),
     hoverOn: (node, text) => { node.title = text || ''; },
     cardTitle: () => '', fillMeta: () => {},
@@ -194,8 +194,8 @@ test('a Codex conversation keeps a map of its own: its row under its heading, no
   assert.deepEqual(partsOf(c.querySelector('.map-meta')), ['gpt-5.5']);
   assert.equal(c.querySelector('.map-go'), null);
   assert.equal(c.dataset.detail, undefined);
-  assert.match(PAGE, /if \(AGENT === 'Codex'\) \{\n\s+body\.append\(mapSection\('map-me', 'This conversation', null, '', \[meItem\(m\)\]\)\);\n\s+if \(subs\.length\) body\.append\(mapSection\('map-agents', SUBS_LABEL, subs\.length, SUBS_NOTE, subs\.map\(subItem\)\)\);\n\s+\} else body\.append\(\.\.\.mapTree\(m, subs\)\);/);
-  assert.match(PAGE, /if \(AGENT !== 'Codex' && mapDetail === ME_KEY\) \{[\s\S]{0,700}?body\.append\(meDetail\(m\)\);/, 'only the other two pages show this conversation\'s details');
+  assert.match(PAGE, /if \(LOOK === 'codex'\) \{\n\s+body\.append\(mapSection\('map-me', 'This conversation', null, '', \[meItem\(m\)\]\)\);\n\s+if \(subs\.length\) body\.append\(mapSection\('map-agents', SUBS_LABEL, subs\.length, SUBS_NOTE, subs\.map\(subItem\)\)\);\n\s+\} else body\.append\(\.\.\.mapTree\(m, subs\)\);/);
+  assert.match(PAGE, /if \(LOOK === 'panel' && mapDetail === ME_KEY\) \{[\s\S]{0,700}?body\.append\(meDetail\(m\)\);/, 'only the other two pages show this conversation\'s details');
 });
 
 /* The declarations of the rule in agent-map-detail.css whose selector is `sel` exactly, by property; `indent` for one
@@ -206,8 +206,8 @@ function rule(sel, indent = '') {
   const body = CSS.slice(CSS.indexOf('{', at) + 1, CSS.indexOf('}', at));
   return Object.fromEntries(body.split(';').map((d) => d.trim()).filter(Boolean).map((d) => [d.slice(0, d.indexOf(':')).trim(), d.slice(d.indexOf(':') + 1).trim()]));
 }
-const NOT_CODEX = 'body:not([data-agent="Codex"])';
-const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
+const NOT_CODEX = 'body[data-look="panel"]';
+const HC = 'body.vscode-high-contrast[data-look="panel"]';
 const SMALL = 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)';
 
 test("the dialog near the top of the page, 520px wide, its title in 15px, as the panel's new look has its Agent map", () => {
@@ -230,13 +230,13 @@ test("the line under the title and the rows' second lines are in the dialog's qu
   assert.equal(rule(`${NOT_CODEX} .map-main .map-dot.dot-stopped,\n${NOT_CODEX} .map-top > .map-dot.dot-stopped`).background, 'var(--cc-dialog-quiet)', 'a grey dot while it is idle');
   assert.deepEqual([rule(`${NOT_CODEX} .map-main > .map-go`).position, rule(`${NOT_CODEX} .map-main > .map-go`).right], ['absolute', '7px']);
   assert.equal(rule(`${NOT_CODEX} .map-tasks > .map-head.map-plain`).color, 'var(--cc-dialog-quiet)');
-  assert.match(LOOK, /body:not\(\[data-agent="Codex"\]\) \{[\s\S]*?--cc-dialog-quiet: /, 'claude-look.css gives the quiet ink to both pages');
+  assert.match(LOOK, /body\[data-look="panel"\] \{[\s\S]*?--cc-dialog-quiet: /, 'claude-look.css gives the quiet ink to both pages');
 });
 
 test("on an OpenCode page, the background tasks under Work left running line up with this conversation's row", () => {
   /* The page draws them as rows (taskRow) in a section of its own with its heading, which the Claude Code page's line
      (plainHead, map-tasks) does not replace. */
-  assert.match(PAGE, /if \(e\.kind === 'command' && MX && AGENT !== 'Codex'\) return taskRow\(e, title, notes\);/);
+  assert.match(PAGE, /if \(e\.kind === 'command' && MX && LOOK === 'panel'\) return taskRow\(e, title, notes\);/);
   assert.match(PAGE, /if \(work\.length\) body\.append\(mapSection\('map-work', 'Work left running', work\.length, WORK_NOTE, work\.map\(workItem\)\)\);/);
   const ITEM = '.map-work:not(.map-tasks) > .map-item:has(> .map-card.map-row)';
   assert.deepEqual(rule(`${NOT_CODEX} ${ITEM}`), { 'align-self': 'stretch', 'align-items': 'stretch', 'max-width': 'none', margin: '0 -8px' });
@@ -280,6 +280,6 @@ test('every rule of that part of the sheet leaves a Codex page alone', () => {
   const selectors = [...part.matchAll(/^([^\s@/}][^{]*)\{$/gm)].flatMap((m) => selectorsOf(m[1]));
   assert.ok(selectors.length > 30, 'the rules are found');
   const CLAUDE = /^body(\.vscode-high-contrast(-light)?)?\[data-agent="(Claude Code|OpenCode)"\](:not\(\.vscode-high-contrast\))? /;
-  assert.deepEqual(selectors.filter((s) => !s.startsWith(NOT_CODEX) && !s.startsWith(HC) && !s.startsWith('body:not(.vscode-high-contrast):not([data-agent="Codex"])')
+  assert.deepEqual(selectors.filter((s) => !s.startsWith(NOT_CODEX) && !s.startsWith(HC) && !s.startsWith('body:not(.vscode-high-contrast)[data-look="panel"]')
     && !CLAUDE.test(s)), []);
 });

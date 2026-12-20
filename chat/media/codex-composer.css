@@ -1386,40 +1386,40 @@ body.focus-view .cx-worked {
    view is off; and the model button a box 26px high with 6px at its sides, the whole of the pill round it. The box
    still grows to a quarter of the page in whole lines (chat.css), past the 22px the padding now takes over and under
    the words. */
-body[data-agent="Codex"] #input {
+body[data-look="codex"] #input {
   max-height: calc(min(25vh, max(1lh, round(down, 25vh, 1lh))) + 22px);
   padding: 12px 3px 10px 11px;
   scrollbar-gutter: stable;
   scrollbar-color: auto;
 }
-body[data-agent="Codex"] #input::-webkit-scrollbar {
+body[data-look="codex"] #input::-webkit-scrollbar {
   width: 8px;
 }
-body[data-agent="Codex"] #input::-webkit-scrollbar-track {
+body[data-look="codex"] #input::-webkit-scrollbar-track {
   margin-block: 10px;
 }
-body[data-agent="Codex"] #input::-webkit-scrollbar-thumb {
+body[data-look="codex"] #input::-webkit-scrollbar-thumb {
   min-height: clamp(16px, 7vh, 24px);
   border: 2px solid transparent;
   border-radius: 4px;
   background-clip: padding-box;
 }
-body[data-agent="Codex"] .input-marks {
+body[data-look="codex"] .input-marks {
   padding: 12px calc(3px + var(--bar, 0px)) 10px 11px;
 }
-body[data-agent="Codex"] #input::placeholder {
+body[data-look="codex"] #input::placeholder {
   color: var(--at-ink-quiet);
 }
-body[data-agent="Codex"] #focusBtn:not([aria-pressed="true"]) {
+body[data-look="codex"] #focusBtn:not([aria-pressed="true"]) {
   opacity: 0.6;
 }
-body[data-agent="Codex"] #tools .model-pill {
+body[data-look="codex"] #tools .model-pill {
   height: 26px;
   margin: 0;
   padding: 0;
   border-radius: 6px;
 }
-body[data-agent="Codex"] #tools .model-pill #model {
+body[data-look="codex"] #tools .model-pill #model {
   height: 26px;
   padding: 0 6px;
   line-height: 26px;
@@ -1428,24 +1428,24 @@ body[data-agent="Codex"] #tools .model-pill #model {
 /* The model button's keyboard focus ring, 2px as Codex's own, drawn inside the button: the pill around the button hides
    what is drawn outside the pill (chat.css #tools .model-pill), so the ring other buttons draw 1px outside would not
    show. */
-body[data-agent="Codex"] #tools .model-pill #model:focus-visible {
+body[data-look="codex"] #tools .model-pill #model:focus-visible {
   outline: 2px solid var(--at-theme-accent, var(--vscode-focusBorder));
   outline-offset: -2px;
 }
 
 /* The slash menu is as wide as the message box, like Codex's own command list: the 44em that every agent's page keeps
    it to (chat.css #menu[data-kind="slash"]) would leave it short of the box's right edge on a wide page. */
-body[data-agent="Codex"] #menu[data-kind="slash"] {
+body[data-look="codex"] #menu[data-kind="slash"] {
   max-width: 100%;
 }
 /* While a new conversation's page holds its first message back (codex-composer.js setHold), the send button is Codex's
    spinner in place of its arrow, and a message sent then waits in the box. */
-body[data-agent="Codex"] #send[data-cx-reading] {
+body[data-look="codex"] #send[data-cx-reading] {
   cursor: default;
 }
-body[data-agent="Codex"] #send[data-cx-reading] > :not(.cx-send-reading) {
+body[data-look="codex"] #send[data-cx-reading] > :not(.cx-send-reading) {
   display: none;
 }
-body[data-agent="Codex"] #send > .cx-send-reading {
+body[data-look="codex"] #send > .cx-send-reading {
   font-size: 14px;
 }

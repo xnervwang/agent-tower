@@ -8,10 +8,10 @@
 
 /* A line's text: the rows it wraps onto 2 columns past its indent (--hang, which the page sets on each line); a whole
    number of columns wide and half a column more, which may reach into the 8px after it; a tab two columns wide. */
-body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-rows {
+body[data-look="panel"] .tool-diff.cc-row > .diff-rows {
   tab-size: 2;
 }
-body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-text {
+body[data-look="panel"] .tool-diff.cc-row .diff-text {
   flex: none;
   box-sizing: border-box;
   width: calc(round(down, 100% - (var(--digits) + 3) * 1ch, 1ch) + .5ch);
@@ -20,25 +20,25 @@ body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-text {
 }
 /* The indent the lines drawn share takes no room, nor does the indent of a line drawn as room instead, whose first row
    then starts where that indent ends and the rows it wraps onto 2 columns past it (claude-line-cut.js indentOf). */
-body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-indent {
+body[data-look="panel"] .tool-diff.cc-row .diff-indent {
   tab-size: 0;
   white-space: pre;
   font-size: 0;
 }
-body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-text.diff-padded {
+body[data-look="panel"] .tool-diff.cc-row .diff-text.diff-padded {
   text-indent: -2ch;
 }
 /* An arrow, or a flag's dashes with the character after them, in a long word is never broken; such a word longer
    than a row breaks at the <wbr> after its punctuation before anywhere else (claude-line-cut.js joinsOf, breaksOf). */
-body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-whole {
+body[data-look="panel"] .tool-diff.cc-row .diff-whole {
   white-space: pre;
 }
 /* A whole file's place of a sign is one and a half columns (claude-whole-file.css). */
-body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-rows.whole-file .diff-text {
+body[data-look="panel"] .tool-diff.cc-row > .diff-rows.whole-file .diff-text {
   width: calc(round(down, 100% - (var(--digits) + 1.5) * 1ch, 1ch) + .5ch);
 }
 /* An unchanged line of an edit stays on one row, cut with an ellipsis. */
-body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-rows:not(.whole-file) .d-ctx > .diff-text {
+body[data-look="panel"] .tool-diff.cc-row > .diff-rows:not(.whole-file) .d-ctx > .diff-text {
   overflow: hidden;
   white-space: pre;
   text-overflow: ellipsis;
@@ -47,14 +47,14 @@ body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-rows:not(.whole-file) .
 /* What a long line has cut off its start and its end, in the chat's font at the meta size and the quiet ink, never
    broken; the end's words go on a row of their own when they do not fit after the line, and a click on them opens the
    change (claude-diff-fold.js opens). */
-body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-cut {
+body[data-look="panel"] .tool-diff.cc-row .diff-cut {
   color: var(--cc-quiet);
   font-family: var(--vscode-chat-font-family, var(--vscode-font-family));
   font-size: calc(var(--vscode-chat-font-size, 13px) * .85);
   white-space: nowrap;
   user-select: none;
 }
-body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-cut-end {
+body[data-look="panel"] .tool-diff.cc-row .diff-cut-end {
   display: inline-block;
   text-indent: 0;
   white-space: normal;
@@ -65,7 +65,7 @@ body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-cut-end {
    2px under the words, the read ink under the pointer or while the box has the focus from the keyboard; in a high
    contrast theme in the read ink, underlined in it. They are words the box acts on (claude-diff-fold.js opens), not a
    control of their own. The row's own Open diff does not show while they do. */
-body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-foot > .diff-foot-open {
+body[data-look="panel"] .tool-diff.cc-row > .diff-foot > .diff-foot-open {
   margin-left: auto;
   padding: 3px 7px;
   border: 1px solid transparent;
@@ -81,15 +81,15 @@ body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-foot > .diff-foot-open 
   user-select: none;
   cursor: pointer;
 }
-body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-foot > .diff-foot-open:hover,
-body:not([data-agent="Codex"]) .tool-diff.cc-row:focus-visible > .diff-foot > .diff-foot-open {
+body[data-look="panel"] .tool-diff.cc-row > .diff-foot > .diff-foot-open:hover,
+body[data-look="panel"] .tool-diff.cc-row:focus-visible > .diff-foot > .diff-foot-open {
   color: var(--cc-primary);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-foot > .diff-foot-open {
+body.vscode-high-contrast[data-look="panel"] .tool-diff.cc-row > .diff-foot > .diff-foot-open {
   color: var(--cc-primary);
   text-decoration-color: currentColor;
 }
-body:not([data-agent="Codex"]) .tool:has(> .tool-body > .tool-diff > .diff-foot > .diff-foot-open) > .tool-head > .tool-act.tool-open-diff {
+body[data-look="panel"] .tool:has(> .tool-body > .tool-diff > .diff-foot > .diff-foot-open) > .tool-head > .tool-act.tool-open-diff {
   display: none;
 }
 
@@ -98,23 +98,23 @@ body:not([data-agent="Codex"]) .tool:has(> .tool-body > .tool-diff > .diff-foot 
    shown as it is while the row is pointed at, unless the words under the lines stand in for it. In a high contrast
    theme the box's edge, which is its row's body's, is dashed under the pointer, and in the focus colour unless the
    call failed, whose box keeps its error edge. */
-body:not([data-agent="Codex"]) .tool-diff.cc-row[tabindex] {
+body[data-look="panel"] .tool-diff.cc-row[tabindex] {
   cursor: pointer;
 }
-body:not([data-agent="Codex"]) .tool-diff.cc-row:focus-visible {
+body[data-look="panel"] .tool-diff.cc-row:focus-visible {
   outline: 1px solid var(--at-accent);
   outline-offset: -2px;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .tool-diff.cc-row:focus-visible {
+body.vscode-high-contrast[data-look="panel"] .tool-diff.cc-row:focus-visible {
   outline-width: 2px;
 }
-body:not([data-agent="Codex"]) .tool:has(> .tool-body > .tool-diff.cc-row:focus-visible) > .tool-head > .tool-act.tool-open-diff:not([hidden]) {
+body[data-look="panel"] .tool:has(> .tool-body > .tool-diff.cc-row:focus-visible) > .tool-head > .tool-act.tool-open-diff:not([hidden]) {
   opacity: 1;
   pointer-events: auto;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .tool > .tool-body:has(> .tool-diff.cc-row[tabindex]:hover:not(:focus-visible)) {
+body.vscode-high-contrast[data-look="panel"] .tool > .tool-body:has(> .tool-diff.cc-row[tabindex]:hover:not(:focus-visible)) {
   border-style: dashed;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .tool:not(.ef-failed) > .tool-body:has(> .tool-diff.cc-row[tabindex]:hover:not(:focus-visible)) {
+body.vscode-high-contrast[data-look="panel"] .tool:not(.ef-failed) > .tool-body:has(> .tool-diff.cc-row[tabindex]:hover:not(:focus-visible)) {
   border-color: var(--at-accent);
 }

@@ -155,7 +155,7 @@ test('a queued Codex message has Delete, Edit message and Steer among the box\'s
   assert.ok(!PAGE.includes('queueButton('), 'no row of chips of its own');
   assert.ok(!PAGE.includes('queue-menu-edit'), 'Edit message is the box\'s own button, not a row of the … as well');
   assert.match(PAGE, /mode\.querySelector\('\.menu-name'\)\.textContent = steering \? T\.QUEUE_WORDS\.turnOn \|\| 'Turn on queueing' : T\.QUEUE_WORDS\.turnOff;/);
-  assert.match(PAGE, /if \(AGENT === 'Codex' && caps\.queue\) sendBtn\.setAttribute\('aria-label', busy && typed \? \(composerSet\.followUp === 'steer' \? 'Steer' : 'Queue'\) : 'Send'\);/, 'its name, not its hover');
+  assert.match(PAGE, /if \(LOOK === 'codex' && caps\.queue\) sendBtn\.setAttribute\('aria-label', busy && typed \? \(composerSet\.followUp === 'steer' \? 'Steer' : 'Queue'\) : 'Send'\);/, 'its name, not its hover');
   assert.match(PAGE, /followUp: m\.followUp === 'steer' \? 'steer' : 'queue' \};/);
   assert.match(CSS, /\.queued-act \{[^}]*width: 24px;[^}]*height: 24px;/);
   assert.ok(!CSS.includes('.chip-queue'));

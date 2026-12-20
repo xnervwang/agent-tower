@@ -120,9 +120,9 @@ module.exports = async ({ eq, root }) => {
   }
 
   /* ---------- the page ---------- */
-  eq(/if \(AGENT !== 'Codex'\) P\.figuresInto\(entry\.rowModel, \{ text, durationMs: 0 \}, partsOff\(\)\);\n\s*else put\(entry\.rowModel, text\);/.test(PAGE), true,
+  eq(/if \(LOOK === 'panel'\) P\.figuresInto\(entry\.rowModel, \{ text, durationMs: 0 \}, partsOff\(\)\);\n\s*else put\(entry\.rowModel, text\);/.test(PAGE), true,
     'a Claude Code or OpenCode page writes a thinking row\'s figures part by part, without those a setting turns off, as a call\'s; a Codex page writes the model as it was');
-  eq(PAGE.includes("if (AGENT !== 'Codex') for (const e of nodes.values()) if (e.rowModel && e.item && e.item.kind === 'reasoning') thoughtModelInto(e, e.item);"), true,
+  eq(PAGE.includes("if (LOOK === 'panel') for (const e of nodes.values()) if (e.rowModel && e.item && e.item.kind === 'reasoning') thoughtModelInto(e, e.item);"), true,
     'and writes them again when a setting turns a part off or on');
   eq(/\ndetails\.reasoning:not\(\.aside\) > summary > \.call-figures > \.fig-sep::after \{\n\s*content: '\\200b';\n\s*white-space: normal;\n\}/.test(CSS), true,
     'a thinking row whose figures are written part by part may break after the dot that follows each of them');

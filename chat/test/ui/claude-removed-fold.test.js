@@ -19,7 +19,7 @@ const pageFiles = require('../../src/ui/page-files');
 const { at } = require('./page-order');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 const ROW = `${P} .tool-diff.cc-row`;
 
 /* Rows of kind `k`, `n` of them, numbered from `from`. */

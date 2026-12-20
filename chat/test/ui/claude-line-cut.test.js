@@ -21,8 +21,8 @@ const pageFiles = require('../../src/ui/page-files');
 const { at } = require('./page-order');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const P = 'body:not([data-agent="Codex"])';
-const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
+const HC = 'body.vscode-high-contrast[data-look="panel"]';
 const ROW = `${P} .tool-diff.cc-row`;
 
 /* The panel's edit of one line 125 characters long, with the line across 126, and its rows' characters a row in a box

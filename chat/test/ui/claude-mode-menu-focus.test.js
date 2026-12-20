@@ -30,8 +30,8 @@ const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const PILL_CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-model-pill.css'), 'utf8');
 const RULES = css.rulesOf(PILL_CSS);
 const of = (selector) => css.of(RULES, selector);
-const P = 'body:not([data-agent="Codex"])';
-const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
+const HC = 'body.vscode-high-contrast[data-look="panel"]';
 const PICK = `${P} #tools .mode-pick`;
 
 /* The part of chat.js from `from` up to `to`, which must both be there. */
@@ -93,7 +93,7 @@ test('the menu opens with the keys on the mode button, with no ring of the keys 
   assert.match(open, /modePick\.setAttribute\('aria-expanded', 'true'\);/, 'the button says its menu is open, which its look goes by');
   assert.match(PAGE, /if \(modeMenu\.hidden\) openModeMenu\(true\); else closeModeMenu\(true\);/, 'a press of the button opens it as by the pointer');
   /* MF is the file's on any page but Codex's, declared before the mode menu. */
-  assert.ok(PAGE.indexOf("const MF = AGENT !== 'Codex' && window.ModelMenuFocus ? window.ModelMenuFocus : null;") < PAGE.indexOf('function openModeMenu('));
+  assert.ok(PAGE.indexOf("const MF = LOOK === 'panel' && window.ModelMenuFocus ? window.ModelMenuFocus : null;") < PAGE.indexOf('function openModeMenu('));
   assert.ok(at('model-menu-focus.js') < at('chat.js'), 'the file before chat.js');
 });
 

@@ -3,43 +3,43 @@
    All rights reserved. */
 
 /* What a Codex conversation's page draws as Codex's own panel does (media/codex-messages.js), over chat.css: only
-   under body[data-agent="Codex"], so the other agents' pages keep theirs. */
+   under body[data-look="codex"], so the other agents' pages keep theirs. */
 
 /* A reply's link to a file shows the file's icon, then the link text and the file's location. The icon never wraps
    away from the start of the text; the text itself wraps normally. */
-body[data-agent="Codex"] .md a.cx-file {
+body[data-look="codex"] .md a.cx-file {
   text-decoration: none;
   white-space: nowrap;
 }
-body[data-agent="Codex"] .md a.cx-file .cx-file-name {
+body[data-look="codex"] .md a.cx-file .cx-file-name {
   white-space: normal;
 }
-body[data-agent="Codex"] .md a.cx-file .codicon {
+body[data-look="codex"] .md a.cx-file .codicon {
   font-size: 14px;
   vertical-align: -2px;
   margin-right: 3px;
 }
-body[data-agent="Codex"] .md a.cx-file:hover .cx-file-name {
+body[data-look="codex"] .md a.cx-file:hover .cx-file-name {
   text-decoration: underline;
 }
 
 /* A nested list that ends its item gets no space under it (chat.css gives every list 8px under it), so the gap before
    the next item of the outer list is the usual gap between items, as on Codex's page. An item that goes on after its nested list keeps the 8px above what follows. */
-body[data-agent="Codex"] .md li > :is(ul, ol):last-child {
+body[data-look="codex"] .md li > :is(ul, ol):last-child {
   margin-bottom: 0;
 }
 
 /* The larger view of an image: over an almost black cover, with round buttons, the alt text and the zoom in pills. */
-body[data-agent="Codex"] #imageView {
+body[data-look="codex"] #imageView {
   background: rgba(0, 0, 0, 0.88);
 }
-body[data-agent="Codex"] #imageView .image-view-img {
+body[data-look="codex"] #imageView .image-view-img {
   border: 0;
   border-radius: 6px;
   background: transparent;
   box-shadow: none;
 }
-body[data-agent="Codex"] #imageView button.iv-ctl {
+body[data-look="codex"] #imageView button.iv-ctl {
   width: 36px;
   height: 36px;
   border: 0;
@@ -47,50 +47,50 @@ body[data-agent="Codex"] #imageView button.iv-ctl {
   background: rgba(48, 48, 48, 0.92);
   color: #fff;
 }
-body[data-agent="Codex"] #imageView button.iv-ctl:hover:not(:disabled) {
+body[data-look="codex"] #imageView button.iv-ctl:hover:not(:disabled) {
   background: rgba(72, 72, 72, 0.95);
 }
-body[data-agent="Codex"] #imageView .iv-tools {
+body[data-look="codex"] #imageView .iv-tools {
   top: 12px;
   right: 12px;
   gap: 8px;
 }
-body[data-agent="Codex"] #imageView .iv-prev {
+body[data-look="codex"] #imageView .iv-prev {
   left: 12px;
 }
-body[data-agent="Codex"] #imageView .iv-next {
+body[data-look="codex"] #imageView .iv-next {
   right: 12px;
 }
-body[data-agent="Codex"] #imageView.paged .iv-stage {
+body[data-look="codex"] #imageView.paged .iv-stage {
   margin: 0 56px;
 }
-body[data-agent="Codex"] #imageView .iv-alt {
+body[data-look="codex"] #imageView .iv-alt {
   padding: 4px 12px;
   border-radius: 999px;
   background: rgba(48, 48, 48, 0.92);
   color: #fff;
 }
-body[data-agent="Codex"] #imageView .iv-alt:empty {
+body[data-look="codex"] #imageView .iv-alt:empty {
   display: none;
 }
-body[data-agent="Codex"] #imageView .iv-zoom {
+body[data-look="codex"] #imageView .iv-zoom {
   gap: 6px;
   padding: 4px;
   border-radius: 999px;
   background: rgba(48, 48, 48, 0.92);
 }
-body[data-agent="Codex"] #imageView .iv-zoom button.iv-ctl {
+body[data-look="codex"] #imageView .iv-zoom button.iv-ctl {
   width: 36px;
   height: 36px;
   background: rgba(72, 72, 72, 0.9);
 }
-body[data-agent="Codex"] #imageView .iv-pct {
+body[data-look="codex"] #imageView .iv-pct {
   min-width: 64px;
   color: #fff;
 }
 
 /* Parent chat among what went with a sub-agent's first message: a pill with its icon and its words. */
-body[data-agent="Codex"] .msg.user .att-card.cx-pill {
+body[data-look="codex"] .msg.user .att-card.cx-pill {
   gap: 4px;
   padding: 6px 8px;
   font-size: 12px;
@@ -100,18 +100,18 @@ body[data-agent="Codex"] .msg.user .att-card.cx-pill {
   background: color-mix(in srgb, var(--vscode-foreground) 10%, var(--vscode-editor-background, var(--page-bg)));
   color: var(--vscode-foreground);
 }
-body[data-agent="Codex"] .msg.user .att-card.cx-pill .codicon {
+body[data-look="codex"] .msg.user .att-card.cx-pill .codicon {
   font-size: 14px;
   color: var(--vscode-descriptionForeground, var(--muted));
 }
-body[data-agent="Codex"] .cx-pill-words {
+body[data-look="codex"] .cx-pill-words {
   display: flex;
   align-items: center;
   gap: 4px;
   min-width: 0;
   padding-right: 4px;
 }
-body[data-agent="Codex"] .cx-pill-name {
+body[data-look="codex"] .cx-pill-name {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -124,12 +124,12 @@ body[data-agent="Codex"] .cx-pill-name {
    each card's × is Codex's cross, shown only while the card is hovered and letting clicks through until then; on a
    device that cannot hover it always shows. A picture and a selection the editor added are the page's own chips, as
    on the other agents' pages. */
-body[data-agent="Codex"] #attachments {
+body[data-look="codex"] #attachments {
   align-items: flex-end;
   gap: 8px;
   padding: 12px 12px 4px;
 }
-body[data-agent="Codex"] #attachments .att-card.cx-res {
+body[data-look="codex"] #attachments .att-card.cx-res {
   position: relative;
   gap: 10px;
   cursor: pointer;
@@ -141,7 +141,7 @@ body[data-agent="Codex"] #attachments .att-card.cx-res {
   border-radius: 10px;
   background: color-mix(in oklab, var(--vscode-foreground) 6%, transparent);
 }
-body[data-agent="Codex"] .cx-res-icon {
+body[data-look="codex"] .cx-res-icon {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
@@ -151,23 +151,23 @@ body[data-agent="Codex"] .cx-res-icon {
   border-radius: 10px;
   background: color-mix(in srgb, var(--vscode-editor-background, var(--page-bg)) 92%, #000);
 }
-body[data-agent="Codex"] #attachments .cx-res-icon .codicon {
+body[data-look="codex"] #attachments .cx-res-icon .codicon {
   font-size: 24px;
   color: var(--vscode-descriptionForeground, var(--muted));
 }
-body[data-agent="Codex"] .cx-res-words {
+body[data-look="codex"] .cx-res-words {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
-body[data-agent="Codex"] .cx-res-name {
+body[data-look="codex"] .cx-res-name {
   max-width: 144px;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
   font-weight: 500;
 }
-body[data-agent="Codex"] .cx-res-sub {
+body[data-look="codex"] .cx-res-sub {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -175,7 +175,7 @@ body[data-agent="Codex"] .cx-res-sub {
   line-height: 18px;
   color: var(--vscode-descriptionForeground, var(--muted));
 }
-body[data-agent="Codex"] #attachments .cx-res-remove {
+body[data-look="codex"] #attachments .cx-res-remove {
   position: absolute;
   display: flex;
   align-items: center;
@@ -193,31 +193,31 @@ body[data-agent="Codex"] #attachments .cx-res-remove {
   pointer-events: none;
   cursor: pointer;
 }
-body[data-agent="Codex"] #attachments .cx-res-remove {
+body[data-look="codex"] #attachments .cx-res-remove {
   top: 5px;
   right: 5px;
 }
 /* The remove icon on the file range cards and on a long paste's card (below) is Codex's 12px cross (codex-messages.js
    REMOVE_SVG), in the colour of the editor's drop-downs on a disc in the colour of descriptions. */
-body[data-agent="Codex"] #attachments .cx-res-remove svg,
-body[data-agent="Codex"] #attachments .att-paste .att-remove svg {
+body[data-look="codex"] #attachments .cx-res-remove svg,
+body[data-look="codex"] #attachments .att-paste .att-remove svg {
   display: block;
   width: 12px;
   height: 12px;
 }
 /* A file range's card (above) opens its lines on a click. Its hover shade is Codex's: the list's hover colour at 30%
    over the card's fill, as on a long paste's card. */
-body[data-agent="Codex"] #attachments .att-card.cx-res:hover {
+body[data-look="codex"] #attachments .att-card.cx-res:hover {
   background: linear-gradient(color-mix(in oklab, var(--vscode-list-hoverBackground) 30%, transparent), color-mix(in oklab, var(--vscode-list-hoverBackground) 30%, transparent)),
     color-mix(in oklab, var(--vscode-foreground) 6%, transparent);
 }
-body[data-agent="Codex"] #attachments .att-card.cx-res:hover .cx-res-remove,
-body[data-agent="Codex"] #attachments .cx-res-remove:focus-visible {
+body[data-look="codex"] #attachments .att-card.cx-res:hover .cx-res-remove,
+body[data-look="codex"] #attachments .cx-res-remove:focus-visible {
   opacity: 1;
   pointer-events: auto;
 }
 @media (hover: none) {
-  body[data-agent="Codex"] #attachments .cx-res-remove {
+  body[data-look="codex"] #attachments .cx-res-remove {
     opacity: 1;
     pointer-events: auto;
   }
@@ -225,7 +225,7 @@ body[data-agent="Codex"] #attachments .cx-res-remove:focus-visible {
 /* A whole file the editor added: a 122px square as Codex's panel draws a context file, in the colours of a picture's
    square, the file's glyph in its upper 90px and a 32px bar along its foot with the file's icon and its name in 11px
    type, a 1px line inside its edge. */
-body[data-agent="Codex"] #attachments .att-card.cx-file-tile {
+body[data-look="codex"] #attachments .att-card.cx-file-tile {
   position: relative;
   flex: 0 0 auto;
   flex-direction: column;
@@ -242,7 +242,7 @@ body[data-agent="Codex"] #attachments .att-card.cx-file-tile {
   background: color-mix(in srgb, var(--vscode-editor-background, var(--page-bg)) 78%, #000);
   cursor: pointer;
 }
-body[data-agent="Codex"] #attachments .att-card.cx-file-tile::after {
+body[data-look="codex"] #attachments .att-card.cx-file-tile::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -250,17 +250,17 @@ body[data-agent="Codex"] #attachments .att-card.cx-file-tile::after {
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--vscode-foreground) 8%, transparent);
   pointer-events: none;
 }
-body[data-agent="Codex"] .cx-tile-top {
+body[data-look="codex"] .cx-tile-top {
   display: flex;
   flex: 0 0 90px;
   align-items: center;
   justify-content: center;
 }
-body[data-agent="Codex"] #attachments .cx-tile-top .codicon {
+body[data-look="codex"] #attachments .cx-tile-top .codicon {
   font-size: 24px;
   color: var(--vscode-descriptionForeground, var(--muted));
 }
-body[data-agent="Codex"] .cx-tile-bar {
+body[data-look="codex"] .cx-tile-bar {
   display: flex;
   flex: 0 0 32px;
   align-items: center;
@@ -269,53 +269,53 @@ body[data-agent="Codex"] .cx-tile-bar {
   padding: 0 8px;
   background: var(--vscode-editor-background, var(--page-bg));
 }
-body[data-agent="Codex"] #attachments .cx-tile-bar .codicon {
+body[data-look="codex"] #attachments .cx-tile-bar .codicon {
   flex: none;
   font-size: 16px;
 }
-body[data-agent="Codex"] .cx-tile-name {
+body[data-look="codex"] .cx-tile-name {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-body[data-agent="Codex"] #attachments .att-card.cx-file-tile:hover .cx-res-remove {
+body[data-look="codex"] #attachments .att-card.cx-file-tile:hover .cx-res-remove {
   opacity: 1;
   pointer-events: auto;
 }
 /* A whole file's square opens the file on a click and takes Codex's tint on hover: the text colour at 5% over the whole
    square, with its inner line going from 8% to 12%. The × stays above the tint. */
-body[data-agent="Codex"] #attachments .att-card.cx-file-tile:hover::after {
+body[data-look="codex"] #attachments .att-card.cx-file-tile:hover::after {
   background: color-mix(in oklab, var(--vscode-foreground) 5%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--vscode-foreground) 12%, transparent);
 }
-body[data-agent="Codex"] #attachments .att-card.cx-file-tile .cx-res-remove {
+body[data-look="codex"] #attachments .att-card.cx-file-tile .cx-res-remove {
   z-index: 1;
 }
 /* A file dropped or pasted shows as the same square (chat.js renderAttachments), but a click on it opens nothing, so
    the pointer stays an arrow over it. */
-body[data-agent="Codex"] #attachments .att-card.cx-file-tile.cx-tile-still {
+body[data-look="codex"] #attachments .att-card.cx-file-tile.cx-tile-still {
   cursor: default;
 }
 /* The page's own 24px chips (a picture, or a text that an editor command attached) in a row with a file's square sit
    4px higher, half the difference from the square's 32px bar, so that their text lines up with the square's name. */
-body[data-agent="Codex"] #attachments:has(> .cx-file-tile) > .att-chip {
+body[data-look="codex"] #attachments:has(> .cx-file-tile) > .att-chip {
   margin-bottom: 4px;
 }
-body[data-agent="Codex"] .msg.user .att-card.att-image .att-name,
-body[data-agent="Codex"] .msg.user .att-card.att-image .att-type {
+body[data-look="codex"] .msg.user .att-card.att-image .att-name,
+body[data-look="codex"] .msg.user .att-card.att-image .att-type {
   display: none;
 }
 
 /* A long paste's card in the message box: the first words of the paste, with Show in text field under them
    (codex-messages.js pasteCard). */
-body[data-agent="Codex"] .att-paste .cx-paste-words {
+body[data-look="codex"] .att-paste .cx-paste-words {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
-body[data-agent="Codex"] .att-paste .cx-paste-show,
-body[data-agent="Codex"] .att-paste .cx-paste-sub {
+body[data-look="codex"] .att-paste .cx-paste-show,
+body[data-look="codex"] .att-paste .cx-paste-sub {
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -329,16 +329,16 @@ body[data-agent="Codex"] .att-paste .cx-paste-sub {
   text-underline-offset: 2px;
   cursor: pointer;
 }
-body[data-agent="Codex"] .att-paste .cx-paste-sub {
+body[data-look="codex"] .att-paste .cx-paste-sub {
   text-decoration: none;
   cursor: default;
 }
-body[data-agent="Codex"] .att-paste .cx-paste-show .codicon {
+body[data-look="codex"] .att-paste .cx-paste-show .codicon {
   font-size: 10px;
 }
 /* The paste's card over the message box takes the look of Codex's panel's attachment card, as a selection's card
    does. Once the long paste has been saved as a file a click opens it, and on hover the card turns a shade lighter. */
-body[data-agent="Codex"] #attachments .att-card.att-paste {
+body[data-look="codex"] #attachments .att-card.att-paste {
   position: relative;
   gap: 10px;
   max-width: 256px;
@@ -350,7 +350,7 @@ body[data-agent="Codex"] #attachments .att-card.att-paste {
   border-radius: 10px;
   background: color-mix(in oklab, var(--vscode-foreground) 6%, transparent);
 }
-body[data-agent="Codex"] #attachments .att-card.att-paste > .codicon {
+body[data-look="codex"] #attachments .att-card.att-paste > .codicon {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -363,7 +363,7 @@ body[data-agent="Codex"] #attachments .att-card.att-paste > .codicon {
 }
 /* Codex's pasted-text mark, two lines inside four rounded corners, replaces the card's codicon; the mark's 20px viewBox
    is drawn at 24px. */
-body[data-agent="Codex"] #attachments .att-card.att-paste > .codicon-note::before {
+body[data-look="codex"] #attachments .att-card.att-paste > .codicon-note::before {
   content: '';
   display: block;
   width: 24px;
@@ -372,23 +372,23 @@ body[data-agent="Codex"] #attachments .att-card.att-paste > .codicon-note::befor
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M2.66803 6.66694C2.66803 7.03421 2.9658 7.33198 3.33307 7.33198C3.70034 7.33198 3.99811 7.03421 3.99811 6.66694C3.99811 5.84915 4.00379 5.57038 4.06061 5.35834L4.09576 5.24116C4.29229 4.66455 4.76489 4.22052 5.35846 4.06147L5.53717 4.02729C5.74323 4.00174 6.05312 3.99897 6.66607 3.99897C7.03323 3.99897 7.33094 3.70105 7.33111 3.33393C7.33111 2.96666 7.03334 2.66889 6.66607 2.66889C6.02574 2.66889 5.56566 2.66429 5.17682 2.7392L5.01373 2.77631C3.98983 3.05071 3.17582 3.81772 2.83697 4.81244L2.77545 5.01459C2.66196 5.43834 2.66803 5.93492 2.66803 6.66694ZM16.001 6.66694C16.001 7.0341 16.299 7.3318 16.6661 7.33198C17.0333 7.33198 17.3311 7.03421 17.3311 6.66694C17.3311 6.02609 17.3359 5.56574 17.2608 5.1767L17.2237 5.01459C16.9493 3.99067 16.1823 3.17672 15.1876 2.83784L14.9854 2.77631C14.6677 2.6912 14.309 2.67359 13.8409 2.66987L13.3331 2.66889L13.1993 2.68256C12.8962 2.74452 12.668 3.01252 12.668 3.33393C12.6682 3.70105 12.9659 3.99897 13.3331 3.99897L13.8526 3.99994C14.2859 4.00421 14.4826 4.01886 14.6417 4.06147L14.7588 4.09662C15.3353 4.29313 15.7794 4.76499 15.9385 5.35834L15.9727 5.53705C15.9983 5.74315 16.001 6.05313 16.001 6.66694ZM10.8331 8.99897L10.9669 8.9853C11.2699 8.92341 11.498 8.65524 11.4981 8.33393C11.4981 8.01252 11.27 7.74452 10.9669 7.68256L10.8331 7.66889L7.50006 7.66889C7.13279 7.66889 6.83502 7.96666 6.83502 8.33393C6.8352 8.70105 7.1329 8.99897 7.50006 8.99897L10.8331 8.99897ZM12.5001 12.332L12.6338 12.3183C12.9368 12.2563 13.1651 11.9883 13.1651 11.6669C13.1651 11.3456 12.9368 11.0776 12.6338 11.0156L12.5001 11.0019H7.50006C7.13279 11.0019 6.83502 11.2997 6.83502 11.6669C6.83502 12.0342 7.13279 12.332 7.50006 12.332H12.5001ZM2.66803 13.3339C2.66803 14.0659 2.66191 14.5625 2.77545 14.9863L2.83697 15.1884C3.17589 16.183 3.98989 16.9502 5.01373 17.2246L5.17682 17.2617C5.56565 17.3366 6.02577 17.332 6.66607 17.332C7.03334 17.332 7.33111 17.0342 7.33111 16.6669C7.33111 16.2997 7.03334 16.0019 6.66607 16.0019C6.05316 16.0019 5.74323 15.9991 5.53717 15.9736L5.35846 15.9394C4.76469 15.7803 4.29217 15.3356 4.09576 14.7587L4.06061 14.6415C4.00387 14.4296 3.99811 14.1511 3.99811 13.3339C3.99811 12.9667 3.70034 12.6689 3.33307 12.6689C2.9658 12.6689 2.66803 12.9667 2.66803 13.3339ZM16.001 13.3339C16.001 13.9469 15.9983 14.2568 15.9727 14.4628L15.9385 14.6415C15.7795 15.2351 15.3354 15.7077 14.7588 15.9042L14.6417 15.9394C14.4826 15.982 14.2859 15.9957 13.8526 15.9999L13.3331 16.0019L13.1993 16.0156C12.8961 16.0775 12.668 16.3455 12.668 16.6669C12.668 17.0342 12.9658 17.332 13.3331 17.332L13.8409 17.331C14.309 17.3273 14.6677 17.3096 14.9854 17.2246L15.1876 17.163C16.1823 16.8242 16.9493 16.0102 17.2237 14.9863L17.2608 14.8232C17.3357 14.4343 17.3311 13.9743 17.3311 13.3339C17.3311 12.9667 17.0333 12.6689 16.6661 12.6689C16.299 12.6691 16.001 12.9668 16.001 13.3339Z'/%3E%3C/svg%3E") center / 24px 24px no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M2.66803 6.66694C2.66803 7.03421 2.9658 7.33198 3.33307 7.33198C3.70034 7.33198 3.99811 7.03421 3.99811 6.66694C3.99811 5.84915 4.00379 5.57038 4.06061 5.35834L4.09576 5.24116C4.29229 4.66455 4.76489 4.22052 5.35846 4.06147L5.53717 4.02729C5.74323 4.00174 6.05312 3.99897 6.66607 3.99897C7.03323 3.99897 7.33094 3.70105 7.33111 3.33393C7.33111 2.96666 7.03334 2.66889 6.66607 2.66889C6.02574 2.66889 5.56566 2.66429 5.17682 2.7392L5.01373 2.77631C3.98983 3.05071 3.17582 3.81772 2.83697 4.81244L2.77545 5.01459C2.66196 5.43834 2.66803 5.93492 2.66803 6.66694ZM16.001 6.66694C16.001 7.0341 16.299 7.3318 16.6661 7.33198C17.0333 7.33198 17.3311 7.03421 17.3311 6.66694C17.3311 6.02609 17.3359 5.56574 17.2608 5.1767L17.2237 5.01459C16.9493 3.99067 16.1823 3.17672 15.1876 2.83784L14.9854 2.77631C14.6677 2.6912 14.309 2.67359 13.8409 2.66987L13.3331 2.66889L13.1993 2.68256C12.8962 2.74452 12.668 3.01252 12.668 3.33393C12.6682 3.70105 12.9659 3.99897 13.3331 3.99897L13.8526 3.99994C14.2859 4.00421 14.4826 4.01886 14.6417 4.06147L14.7588 4.09662C15.3353 4.29313 15.7794 4.76499 15.9385 5.35834L15.9727 5.53705C15.9983 5.74315 16.001 6.05313 16.001 6.66694ZM10.8331 8.99897L10.9669 8.9853C11.2699 8.92341 11.498 8.65524 11.4981 8.33393C11.4981 8.01252 11.27 7.74452 10.9669 7.68256L10.8331 7.66889L7.50006 7.66889C7.13279 7.66889 6.83502 7.96666 6.83502 8.33393C6.8352 8.70105 7.1329 8.99897 7.50006 8.99897L10.8331 8.99897ZM12.5001 12.332L12.6338 12.3183C12.9368 12.2563 13.1651 11.9883 13.1651 11.6669C13.1651 11.3456 12.9368 11.0776 12.6338 11.0156L12.5001 11.0019H7.50006C7.13279 11.0019 6.83502 11.2997 6.83502 11.6669C6.83502 12.0342 7.13279 12.332 7.50006 12.332H12.5001ZM2.66803 13.3339C2.66803 14.0659 2.66191 14.5625 2.77545 14.9863L2.83697 15.1884C3.17589 16.183 3.98989 16.9502 5.01373 17.2246L5.17682 17.2617C5.56565 17.3366 6.02577 17.332 6.66607 17.332C7.03334 17.332 7.33111 17.0342 7.33111 16.6669C7.33111 16.2997 7.03334 16.0019 6.66607 16.0019C6.05316 16.0019 5.74323 15.9991 5.53717 15.9736L5.35846 15.9394C4.76469 15.7803 4.29217 15.3356 4.09576 14.7587L4.06061 14.6415C4.00387 14.4296 3.99811 14.1511 3.99811 13.3339C3.99811 12.9667 3.70034 12.6689 3.33307 12.6689C2.9658 12.6689 2.66803 12.9667 2.66803 13.3339ZM16.001 13.3339C16.001 13.9469 15.9983 14.2568 15.9727 14.4628L15.9385 14.6415C15.7795 15.2351 15.3354 15.7077 14.7588 15.9042L14.6417 15.9394C14.4826 15.982 14.2859 15.9957 13.8526 15.9999L13.3331 16.0019L13.1993 16.0156C12.8961 16.0775 12.668 16.3455 12.668 16.6669C12.668 17.0342 12.9658 17.332 13.3331 17.332L13.8409 17.331C14.309 17.3273 14.6677 17.3096 14.9854 17.2246L15.1876 17.163C16.1823 16.8242 16.9493 16.0102 17.2237 14.9863L17.2608 14.8232C17.3357 14.4343 17.3311 13.9743 17.3311 13.3339C17.3311 12.9667 17.0333 12.6689 16.6661 12.6689C16.299 12.6691 16.001 12.9668 16.001 13.3339Z'/%3E%3C/svg%3E") center / 24px 24px no-repeat;
 }
-body[data-agent="Codex"] #attachments .att-card.att-paste.opens:hover {
+body[data-look="codex"] #attachments .att-card.att-paste.opens:hover {
   background: linear-gradient(color-mix(in oklab, var(--vscode-list-hoverBackground) 30%, transparent), color-mix(in oklab, var(--vscode-list-hoverBackground) 30%, transparent)),
     color-mix(in oklab, var(--vscode-foreground) 6%, transparent);
 }
-body[data-agent="Codex"] #attachments .att-paste .att-name {
+body[data-look="codex"] #attachments .att-paste .att-name {
   max-width: 144px;
   font-size: inherit;
   font-weight: 500;
   color: var(--vscode-foreground);
 }
-body[data-agent="Codex"] #attachments .att-paste .cx-paste-show,
-body[data-agent="Codex"] #attachments .att-paste .cx-paste-sub {
+body[data-look="codex"] #attachments .att-paste .cx-paste-show,
+body[data-look="codex"] #attachments .att-paste .cx-paste-sub {
   font-size: 12px;
   line-height: 18px;
   color: var(--vscode-descriptionForeground, var(--muted));
 }
-body[data-agent="Codex"] #attachments .att-paste .att-remove {
+body[data-look="codex"] #attachments .att-paste .att-remove {
   position: absolute;
   top: 4px;
   right: 4px;
@@ -408,13 +408,13 @@ body[data-agent="Codex"] #attachments .att-paste .att-remove {
   pointer-events: none;
   cursor: pointer;
 }
-body[data-agent="Codex"] #attachments .att-card.att-paste:hover .att-remove,
-body[data-agent="Codex"] #attachments .att-card.att-paste:focus-within .att-remove {
+body[data-look="codex"] #attachments .att-card.att-paste:hover .att-remove,
+body[data-look="codex"] #attachments .att-card.att-paste:focus-within .att-remove {
   opacity: 1;
   pointer-events: auto;
 }
 @media (hover: none) {
-  body[data-agent="Codex"] #attachments .att-paste .att-remove {
+  body[data-look="codex"] #attachments .att-paste .att-remove {
     opacity: 1;
     pointer-events: auto;
   }
@@ -428,7 +428,7 @@ body[data-agent="Codex"] #attachments .att-card.att-paste:focus-within .att-remo
    keeps its words on one line: where the row has no room for them, Fork from here and Rewind to here are cut short
    with an ellipsis, and in a log narrower than 28em they show their icons alone, their names in their tooltips
    (chat.js create). */
-body[data-agent="Codex"] .msg.user > .user-actions {
+body[data-look="codex"] .msg.user > .user-actions {
   position: static;
   justify-content: flex-end;
   align-items: center;
@@ -437,40 +437,40 @@ body[data-agent="Codex"] .msg.user > .user-actions {
 }
 /* Under another conversation's message, whose box is only as wide as its words, and while the list of your messages
    is open over the log's right side, the row starts at the message's left. */
-body[data-agent="Codex"] .msg.user.peer > .user-actions,
-body.outline-open[data-agent="Codex"] .msg.user > .user-actions {
+body[data-look="codex"] .msg.user.peer > .user-actions,
+body.outline-open[data-look="codex"] .msg.user > .user-actions {
   justify-content: flex-start;
 }
-body[data-agent="Codex"] .msg.user > .user-actions > :is(button, .cx-user-time) {
+body[data-look="codex"] .msg.user > .user-actions > :is(button, .cx-user-time) {
   flex: none;
   white-space: nowrap;
 }
-body[data-agent="Codex"] .msg.user > .user-actions > button:has(> span) {
+body[data-look="codex"] .msg.user > .user-actions > button:has(> span) {
   flex: 0 1 auto;
   min-width: 0;
 }
-body[data-agent="Codex"] .msg.user > .user-actions > button > .codicon {
+body[data-look="codex"] .msg.user > .user-actions > button > .codicon {
   flex: none;
 }
-body[data-agent="Codex"] .msg.user > .user-actions > button > span {
+body[data-look="codex"] .msg.user > .user-actions > button > span {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 @container (max-width: 28em) {
-  body[data-agent="Codex"] .msg.user > .user-actions > button > span {
+  body[data-look="codex"] .msg.user > .user-actions > button > span {
     display: none;
   }
 }
 /* A message that carries out a changed plan (codex-messages.js implementsChangedPlan) offers no Edit message, as on
    Codex's panel. */
-body[data-agent="Codex"] .msg.user.cx-implement .edit-msg {
+body[data-look="codex"] .msg.user.cx-implement .edit-msg {
   display: none !important;
 }
 /* A wake-up's badge on a line of its own at the top of the message, its time at the start of the line under it
    (codex-messages.js wakeTime), as far from the box's top and from that line as the Claude Code panel's badge over a
    scheduled prompt (chat.css .msg.user.fired .meta). */
-body[data-agent="Codex"] .msg.user .bubble > .wake-badge {
+body[data-look="codex"] .msg.user .bubble > .wake-badge {
   display: block;
   width: fit-content;
   margin: 1px 0 8px;
@@ -478,15 +478,15 @@ body[data-agent="Codex"] .msg.user .bubble > .wake-badge {
 /* Codex reports no time for turns written by an older Codex, and a message with no time keeps no space for one: its
    first line starts where the lines under it do, as on Codex's panel, in the log and pinned at the top (chat.css keeps
    6px after the time, .msg.user .meta and #pinned .pinned-text). */
-body[data-agent="Codex"] #log .msg.user .meta:has(> .time:empty):not(:has(> :not(.time))) {
+body[data-look="codex"] #log .msg.user .meta:has(> .time:empty):not(:has(> :not(.time))) {
   margin-right: 0;
 }
-body[data-agent="Codex"] #pinned:not(.peer) .pinned-text[data-time=""]::before {
+body[data-look="codex"] #pinned:not(.peer) .pinned-text[data-time=""]::before {
   margin-right: 0;
 }
 /* Code in your words in the colour of the words, as Codex's panel draws it, rather than the colour VS Code gives code
    in a web view. */
-body[data-agent="Codex"] .msg.user .bubble code {
+body[data-look="codex"] .msg.user .bubble code {
   color: inherit;
 }
 
@@ -494,33 +494,33 @@ body[data-agent="Codex"] .msg.user .bubble code {
 
 /* A link to another conversation: the link colour, underlined only while the pointer is on it; its hover label is the
    page's own (codex-messages.js fileLinks). */
-body[data-agent="Codex"] .md a.conv-link {
+body[data-look="codex"] .md a.conv-link {
   color: var(--vscode-textLink-foreground);
   text-decoration: none;
   cursor: pointer;
 }
-body[data-agent="Codex"] .md a.conv-link:hover {
+body[data-look="codex"] .md a.conv-link:hover {
   color: var(--vscode-textLink-foreground);
   text-decoration: underline;
 }
 /* The card of the review comments a reply leaves (codex-messages.js commentsCard): "N comments" by a comment's icon in
    a square, then a 36px row each with its priority, its title and where it is at the right; Show N more comments and
    Collapse comments in rows of their own. */
-body[data-agent="Codex"] .cx-comments {
+body[data-look="codex"] .cx-comments {
   margin: 0 0 12px;
   overflow: hidden;
   border: 1px solid var(--vscode-widget-border, var(--rule));
   border-radius: 12px;
   background: var(--vscode-editor-background, var(--page-bg));
 }
-body[data-agent="Codex"] .cx-comments-head {
+body[data-look="codex"] .cx-comments-head {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 10px 16px;
   font-weight: 500;
 }
-body[data-agent="Codex"] .cx-comments-icon {
+body[data-look="codex"] .cx-comments-icon {
   display: flex;
   flex: none;
   align-items: center;
@@ -531,13 +531,13 @@ body[data-agent="Codex"] .cx-comments-icon {
   color: var(--vscode-descriptionForeground);
   background: color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
 }
-body[data-agent="Codex"] .cx-comments-rows {
+body[data-look="codex"] .cx-comments-rows {
   display: flex;
   flex-direction: column;
   border-top: 1px solid var(--vscode-widget-border, var(--rule));
 }
-body[data-agent="Codex"] button.cx-comment,
-body[data-agent="Codex"] button.cx-comments-more {
+body[data-look="codex"] button.cx-comment,
+body[data-look="codex"] button.cx-comments-more {
   display: flex;
   align-items: center;
   width: 100%;
@@ -551,22 +551,22 @@ body[data-agent="Codex"] button.cx-comments-more {
   background: transparent;
   cursor: pointer;
 }
-body[data-agent="Codex"] button.cx-comments-more {
+body[data-look="codex"] button.cx-comments-more {
   gap: 8px;
   padding: 0 16px;
 }
-body[data-agent="Codex"] button.cx-comment + button.cx-comment,
-body[data-agent="Codex"] button.cx-comment + button.cx-comments-more {
+body[data-look="codex"] button.cx-comment + button.cx-comment,
+body[data-look="codex"] button.cx-comment + button.cx-comments-more {
   border-top: 1px solid var(--vscode-widget-border, var(--rule));
 }
-body[data-agent="Codex"] button.cx-comment:hover,
-body[data-agent="Codex"] button.cx-comments-more:hover {
+body[data-look="codex"] button.cx-comment:hover,
+body[data-look="codex"] button.cx-comments-more:hover {
   background: color-mix(in srgb, var(--vscode-list-hoverBackground, var(--pill)) 30%, transparent);
 }
-body[data-agent="Codex"] button.cx-comments-more[aria-expanded="true"] .codicon {
+body[data-look="codex"] button.cx-comments-more[aria-expanded="true"] .codicon {
   transform: rotate(180deg);
 }
-body[data-agent="Codex"] .cx-comment-pri {
+body[data-look="codex"] .cx-comment-pri {
   display: flex;
   flex: none;
   align-items: center;
@@ -574,7 +574,7 @@ body[data-agent="Codex"] .cx-comment-pri {
   width: 32px;
   margin-left: 16px;
 }
-body[data-agent="Codex"] .cx-comment-badge {
+body[data-look="codex"] .cx-comment-badge {
   padding: 0 6px;
   font-size: var(--small);
   font-weight: 500;
@@ -582,7 +582,7 @@ body[data-agent="Codex"] .cx-comment-badge {
   border: 1px solid var(--vscode-widget-border, var(--rule));
   border-radius: 4px;
 }
-body[data-agent="Codex"] .cx-comment-title {
+body[data-look="codex"] .cx-comment-title {
   flex: 0 1 auto;
   min-width: 0;
   margin-left: 10px;
@@ -591,7 +591,7 @@ body[data-agent="Codex"] .cx-comment-title {
   text-overflow: ellipsis;
   font-weight: 500;
 }
-body[data-agent="Codex"] .cx-comment-where {
+body[data-look="codex"] .cx-comment-where {
   flex: 1 1 auto;
   min-width: 6rem;
   margin-left: 10px;
@@ -602,13 +602,13 @@ body[data-agent="Codex"] .cx-comment-where {
   direction: rtl;
   color: var(--vscode-descriptionForeground);
 }
-body[data-agent="Codex"] .cx-comment-path {
+body[data-look="codex"] .cx-comment-path {
   direction: ltr;
   unicode-bidi: isolate;
 }
 /* The card a comment's row shows on hover (codex-messages.js showHover), as Codex's page draws it over the row: its
    priority and where it is over a line, then its title and its words; on the page's body, placed by the script. */
-body[data-agent="Codex"] .cx-comment-hover {
+body[data-look="codex"] .cx-comment-hover {
   position: fixed;
   z-index: 60;
   box-sizing: border-box;
@@ -623,17 +623,17 @@ body[data-agent="Codex"] .cx-comment-hover {
   line-height: 1.45;
   pointer-events: none;
 }
-body[data-agent="Codex"] .cx-comment-hover[hidden] {
+body[data-look="codex"] .cx-comment-hover[hidden] {
   display: none;
 }
-body[data-agent="Codex"] .cx-comment-hover-head {
+body[data-look="codex"] .cx-comment-hover-head {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 10px 16px;
   border-bottom: 1px solid var(--vscode-widget-border, var(--rule));
 }
-body[data-agent="Codex"] .cx-comment-hover-head .cx-comment-badge {
+body[data-look="codex"] .cx-comment-hover-head .cx-comment-badge {
   padding: 0 6px;
   font-size: var(--small);
   font-weight: 500;
@@ -641,16 +641,16 @@ body[data-agent="Codex"] .cx-comment-hover-head .cx-comment-badge {
   border: 1px solid var(--vscode-widget-border, var(--rule));
   border-radius: 4px;
 }
-body[data-agent="Codex"] .cx-comment-hover-where {
+body[data-look="codex"] .cx-comment-hover-where {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-body[data-agent="Codex"] .cx-comment-hover-title {
+body[data-look="codex"] .cx-comment-hover-title {
   padding: 12px 16px 4px;
 }
-body[data-agent="Codex"] .cx-comment-hover-body {
+body[data-look="codex"] .cx-comment-hover-body {
   padding: 4px 16px 14px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -660,20 +660,20 @@ body[data-agent="Codex"] .cx-comment-hover-body {
 
 /* 11px words, 5px corners and 5px above and below, a filter box of 11px words with 3px corners, and rows 10px in from
    the sides. */
-body[data-agent="Codex"] #outline {
+body[data-look="codex"] #outline {
   padding: 5px 0;
   font-size: 11px;
   line-height: 1.4;
   border-radius: 5px;
 }
-body[data-agent="Codex"] #outline .outline-filter {
+body[data-look="codex"] #outline .outline-filter {
   margin: 3px 8px 6px;
   padding: 3px 6px;
   font-size: 11px;
   border-radius: 3px;
 }
-body[data-agent="Codex"] #outline .outline-row,
-body[data-agent="Codex"] #outline .outline-none {
+body[data-look="codex"] #outline .outline-row,
+body[data-look="codex"] #outline .outline-none {
   padding: 4px 10px;
 }
 
@@ -696,35 +696,35 @@ body[data-agent="Codex"] #outline .outline-none {
 
 /* A plugin a message names (codex-messages.js pluginMention): the plugin's mark and its name in the link colour, in
    the line of the words, as Codex's page draws it. */
-body[data-agent="Codex"] .msg.user .cx-plugin-mention {
+body[data-look="codex"] .msg.user .cx-plugin-mention {
   display: inline-flex;
   align-items: baseline;
   gap: 3px;
   color: var(--vscode-textLink-foreground);
   cursor: pointer;
 }
-body[data-agent="Codex"] .msg.user .cx-plugin-mention .codicon {
+body[data-look="codex"] .msg.user .cx-plugin-mention .codicon {
   align-self: center;
   font-size: 13px;
   color: var(--vscode-descriptionForeground, var(--muted));
 }
-body[data-agent="Codex"] .msg.user .cx-plugin-mention:hover .cx-plugin-name {
+body[data-look="codex"] .msg.user .cx-plugin-mention:hover .cx-plugin-name {
   text-decoration: underline;
 }
-body[data-agent="Codex"] .msg.user .cx-plugin-mention:focus-visible {
+body[data-look="codex"] .msg.user .cx-plugin-mention:focus-visible {
   outline: 1px solid var(--at-theme-accent, var(--vscode-focusBorder));
   outline-offset: 1px;
   border-radius: 2px;
 }
 
 /* A message that answers the model's questions: each question's line in the quieter colour Codex's page gives it. */
-body[data-agent="Codex"] .msg.user .cx-reply-q {
+body[data-look="codex"] .msg.user .cx-reply-q {
   color: var(--vscode-descriptionForeground, var(--muted));
 }
 
 /* Replies' tables follow Codex's page (its Markdown table wrapper and table): at least as wide as the reply, a wider
    one scrolling in its box (chat.js wrapTables). */
-body[data-agent="Codex"] .md .md-table > .table-scroll > table {
+body[data-look="codex"] .md .md-table > .table-scroll > table {
   display: table;
   width: fit-content;
   min-width: 100%;
@@ -736,20 +736,20 @@ body[data-agent="Codex"] .md .md-table > .table-scroll > table {
   border-spacing: 0;
   background: none;
 }
-body[data-agent="Codex"] .md .md-table > .table-scroll :is(th, td) {
+body[data-look="codex"] .md .md-table > .table-scroll :is(th, td) {
   padding: 0.625em 1.5em 0.625em 0;
   border: none;
   vertical-align: top;
 }
-body[data-agent="Codex"] .md .md-table > .table-scroll th {
+body[data-look="codex"] .md .md-table > .table-scroll th {
   padding-block: 0.5em;
   border-bottom: 1px solid var(--at-hairline-strong);
   font-size: inherit;
   line-height: 1;
 }
-body[data-agent="Codex"] .md .md-table > .table-scroll tr:not(:last-child) > td {
+body[data-look="codex"] .md .md-table > .table-scroll tr:not(:last-child) > td {
   border-bottom: 1px solid var(--at-box-border);
 }
-body[data-agent="Codex"] .md .md-table > .table-scroll tbody > tr:last-child > td {
+body[data-look="codex"] .md .md-table > .table-scroll tbody > tr:last-child > td {
   padding-bottom: 1.5em;
 }

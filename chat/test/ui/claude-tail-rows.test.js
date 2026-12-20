@@ -47,18 +47,18 @@ test("a subagent's row has one caret, in its title", () => {
 });
 
 test("a call row's words are never wider than the row", () => {
-  const ROWS = 'body:not([data-agent="Codex"]) .tool:not(.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, .asking, [data-tool="ExitPlanMode"])';
-  const wraps = of(CHAT, `body:not([data-agent="Codex"]) :is(${ROWS.replace('body:not([data-agent="Codex"]) ', '')}, .tool.mcp-call) > .tool-head:not(:has(> .tool-dir:not([hidden])))`);
+  const ROWS = 'body[data-look="panel"] .tool:not(.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, .asking, [data-tool="ExitPlanMode"])';
+  const wraps = of(CHAT, `body[data-look="panel"] :is(${ROWS.replace('body[data-look="panel"] ', '')}, .tool.mcp-call) > .tool-head:not(:has(> .tool-dir:not([hidden])))`);
   assert.equal(wraps['flex-wrap'], 'wrap', "chat.css lets such a head wrap its parts onto a second line");
   const lead = of(FILE_ROW, `${ROWS} > .tool-head:not(:has(> .tool-dir:not([hidden]))) > .tool-lead`);
   assert.equal(lead['max-width'], '100%', "the words of such a row get max-width 100%");
   assert.equal(lead['min-width'], '0');
-  assert.equal(of(FILE_ROW, 'body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir:not([hidden])) > .tool-lead')['max-width'], '100%', "as on a file's row that shows its folder");
-  const run = of(CALL_HEADS, 'body:not([data-agent="Codex"]) :where(.tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])), .tool.mcp-call > .tool-head) > .tool-lead');
+  assert.equal(of(FILE_ROW, 'body[data-look="panel"] .tool-head:has(> .tool-dir:not([hidden])) > .tool-lead')['max-width'], '100%', "as on a file's row that shows its folder");
+  const run = of(CALL_HEADS, 'body[data-look="panel"] :where(.tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])), .tool.mcp-call > .tool-head) > .tool-lead');
   assert.equal(run['max-width'], '100%', "the same for a failed command and an MCP call");
   const gap = parseFloat(of(CHAT, '.tool-head').gap);
-  const chev = of(LOOK, 'body:not([data-agent="Codex"]) .tool-head > .chev');
-  const state = of(LOOK, 'body:not([data-agent="Codex"]) .tool-head > .tool-state:empty');
+  const chev = of(LOOK, 'body[data-look="panel"] .tool-head > .chev');
+  const state = of(LOOK, 'body[data-look="panel"] .tool-head > .tool-state:empty');
   assert.equal(chev.width, '0');
   assert.equal(gap + parseFloat(chev['margin-left']), 0, 'the arrow takes no room on the line, its gap included');
   assert.equal(gap + parseFloat(state['margin-right']), 0, 'nor an empty state');

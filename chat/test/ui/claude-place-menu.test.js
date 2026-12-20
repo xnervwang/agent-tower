@@ -174,14 +174,14 @@ test('while the menu is open, the arrow is lit as under the pointer, whichever o
     assert.ok(i >= 0, `the sheet has ${head}`);
     return text.slice(text.indexOf('{', i) + 1, text.indexOf('}', i)).trim();
   };
-  const CARD = 'body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]';
+  const CARD = 'body[data-look="panel"] .permission:not(.settled) .perm-actions > button[data-decision]';
   const lit = rule(`${CARD} > .perm-more[data-open],\n${CARD}:has(.perm-place-at[data-open]) > .perm-more {`);
   const hover = /> \.perm-more:hover[^{]*\{([^}]*)\}/.exec(LOOK.replace(/\/\*[\s\S]*?\*\//g, ''));
   assert.ok(!!hover, 'claude-look.css lights the arrow under the pointer');
   const bg = (decl) => (/background:\s*([^;]+);/.exec(decl) || [])[1];
   assert.equal(bg(lit), 'color-mix(in srgb, currentColor 12%, transparent)');
   assert.equal(bg(lit), bg(hover[1]), 'the same fill as under the pointer');
-  assert.equal(rule('body:not([data-agent="Codex"]) .perm-actions button .perm-place-at[data-open] > .perm-place {'), 'text-decoration-style: solid;');
+  assert.equal(rule('body[data-look="panel"] .perm-actions button .perm-place-at[data-open] > .perm-place {'), 'text-decoration-style: solid;');
   const heads = text.split('{').slice(0, -1).map((h) => h.split('}').pop().trim()).flatMap((h) => h.split(/,\n/).map((s) => s.trim()));
-  assert.deepEqual(heads.filter((h) => !h.startsWith('body:not([data-agent="Codex"])')), [], 'no rule reaches a Codex page');
+  assert.deepEqual(heads.filter((h) => !h.startsWith('body[data-look="panel"]')), [], 'no rule reaches a Codex page');
 });

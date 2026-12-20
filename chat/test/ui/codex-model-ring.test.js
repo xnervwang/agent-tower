@@ -24,7 +24,7 @@ function rule(css, sel) {
 const value = (body, prop) => { const m = body ? new RegExp(`(?:^|\\s)${quoted(prop)}:\\s*([^;\\n]+);`).exec(body) : null; return m ? m[1].trim() : null; };
 
 test('the model button\'s focus ring on a Codex page: 2px', () => {
-  const ring = rule(read('codex-composer.css'), 'body[data-agent="Codex"] #tools .model-pill #model:focus-visible');
+  const ring = rule(read('codex-composer.css'), 'body[data-look="codex"] #tools .model-pill #model:focus-visible');
   assert.ok(ring, 'a rule of its own for this button');
   assert.equal(value(ring, 'outline'), '2px solid var(--at-theme-accent, var(--vscode-focusBorder))', 'in the theme\'s accent, like the page\'s other rings');
   assert.equal(value(ring, 'outline-offset'), '-2px');

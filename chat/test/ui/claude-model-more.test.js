@@ -110,7 +110,7 @@ ${grab('  function renderModelMenu() {', '  /* On a Claude Code or OpenCode page
 function rows() { return modelList.kids.flatMap((g) => g.kids).map((k) => (k.classList.contains('model-more') ? k : k.kids[0])); }`;
 function page(list, current, { selection = 'claude/default', saved = 'claude/default' } = {}) {
   const modelList = new El('div');
-  const ctx = { AGENT: 'Claude Code', C, MN, MM, CH: null, caps: {}, models: { list, selection, saved, error: '', free: false }, modelSel: { dataset: { current } }, modelOpen: new Set(),
+  const ctx = { AGENT: 'Claude Code', LOOK: 'panel', C, MN, MM, CH: null, caps: {}, models: { list, selection, saved, error: '', free: false }, modelSel: { dataset: { current } }, modelOpen: new Set(),
     modelFilter: { value: '', hidden: true }, modelActions: new El('div'), modelMenu: { hidden: false }, modelList, titled: (r) => r,
     renderEffort: () => {}, renderSwitches: () => {}, markModel: () => {},
     el: (tag, cls, text) => { const e = new El(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; },
@@ -173,7 +173,7 @@ test('the page loads the module and its style sheet, which gives the More models
   assert.match(SHEET, /\.menu-item\.model-more:not\(\.active\) \{\n\s*color: var\(--cc-menu-quiet\);/);
   assert.match(SHEET, /\.menu-item\.model-more\[data-more-models="open"\]::after \{\n\s*rotate: -90deg;/);
   assert.match(SHEET, /\.model-locked :is\(\.menu-name, \.menu-desc > \[data-head\], \.model-lock, \.model-check\) \{\n\s*color: var\(--locked-ink, var\(--cc-menu-quiet\)\);/);
-  assert.ok(SHEET.split('\n').every((l) => !/^body:not\(\[data-agent="Codex"\]\)/.test(l)), 'every rule a Claude Code page\'s alone');
+  assert.ok(SHEET.split('\n').every((l) => !/^body\[data-look="panel"\]/.test(l)), 'every rule a Claude Code page\'s alone');
 });
 
 /* The host's list for the page: a stand-in for the panel with the fields postModels() reads. */

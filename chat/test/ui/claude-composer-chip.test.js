@@ -23,7 +23,7 @@ const CHAT_CSS = read('media', 'chat.css');
 const RULES = css.rulesOf(CSS);
 const CHAT_RULES = css.rulesOf(CHAT_CSS);
 const of = (selector) => css.of(RULES, selector);
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 const PILL = `${P} #ctxPill`;
 /* The panel's marks, as its webview draws them in a 16 by 16 box: Lines, File and X. */
 const LINES = 'M3 3.25h10M3 12.75h6M3.5 6.25h9a1 1 0 0 1 1 1v1.5a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-1.5a1 1 0 0 1 1-1z';
@@ -42,7 +42,7 @@ test('the pill is a fill 20px high with corners of 6px on the row\'s 26px, the c
   assert.equal(p.margin, '0 0 0 2px');
   assert.deepEqual(of(`${PILL}::before`), { content: '""', position: 'absolute', 'z-index': '-1', inset: '3px 0', border: '1px solid transparent', 'border-radius': '6px',
     background: 'var(--at-fill-control)', 'pointer-events': 'none' });
-  assert.deepEqual(of('body.vscode-high-contrast:not([data-agent="Codex"]) #ctxPill::before'), { 'border-color': 'var(--vscode-contrastBorder)' });
+  assert.deepEqual(of('body.vscode-high-contrast[data-look="panel"] #ctxPill::before'), { 'border-color': 'var(--vscode-contrastBorder)' });
   assert.deepEqual(of(`${PILL}:not(.on)::before`), { 'border-color': 'var(--at-hairline-strong)', background: 'none' });
   /* chat.css's round pill and its lit fill give way to these. */
   assert.equal(css.of(CHAT_RULES, '.pill')['border-radius'], '9999px');
@@ -74,7 +74,7 @@ test("the × is a 24px button with corners of 7px by 8px holding the panel's cro
   assert.deepEqual(mark(c.mask.replace(/ center \/ contain no-repeat$/, '')).paths, [CROSS]);
   assert.deepEqual([c.width, c.height, c.background], ['var(--chip-icon)', 'var(--chip-icon)', 'currentColor']);
   assert.deepEqual(of(`${PILL} .ctx-drop:hover`), { 'background-color': 'var(--at-fill-hover)', color: 'var(--cc-primary)' });
-  assert.deepEqual(of('body.vscode-high-contrast:not([data-agent="Codex"]) #ctxPill .ctx-drop:hover:not(:focus-visible)'), { outline: '1px dashed var(--at-accent)', 'outline-offset': '-4px' });
+  assert.deepEqual(of('body.vscode-high-contrast[data-look="panel"] #ctxPill .ctx-drop:hover:not(:focus-visible)'), { outline: '1px dashed var(--at-accent)', 'outline-offset': '-4px' });
   assert.ok(css.compare(css.specificity(`${PILL} .ctx-drop`), css.specificity('.ctx-drop')) > 0);
   assert.match(CHAT_CSS, /\[hidden\] \{\n\s*display: none !important;/, 'a hidden × stays hidden though the rule makes the button a flex box');
 });

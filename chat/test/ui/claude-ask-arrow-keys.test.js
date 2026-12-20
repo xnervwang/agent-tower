@@ -91,7 +91,7 @@ function page(agent) {
   const nodes = new Map();
   const deps = {
     el: mk, icon: (n) => mk('span', `codicon codicon-${n}`), put: (node, text) => { if (node.textContent !== text) node.textContent = text; },
-    AGENT: agent, NEW_LOOK: true, dock, form: composer, nodes, api: { postMessage: (m) => posted.push(m) }, noteAsks: () => {}, P: require('../../media/chat.js'),
+    AGENT: agent, LOOK: agent === 'Codex' ? 'codex' : 'panel', NEW_LOOK: true, dock, form: composer, nodes, api: { postMessage: (m) => posted.push(m) }, noteAsks: () => {}, P: require('../../media/chat.js'),
     A: { approvalChoices: () => null, selfAnswered: () => '', answeredInput: () => ({}) }, DECISION_WORDS: { answered: 'Answered', cancelled: 'Cancelled' },
     CG: null, PERCH: null, CX: null, stampIn: () => {}, stamp: () => '10:00:00', clock: () => '10:00:05', fromSubagent: () => {}, answerText: () => 'picked', paintSelfAnswer: () => {},
     fillApproval: () => {}, metaRow: () => { const meta = mk('div', 'meta'); const time = mk('span', 'time'); meta.append(time); return { meta, time }; },
@@ -276,7 +276,7 @@ test('the answer the keys moved the focus to is ringed in the accent, one clicke
     assert.ok(at >= 0, `claude-look.css has ${sel}`);
     return LOOK.slice(at, LOOK.indexOf('}', at));
   };
-  const on = 'body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option';
+  const on = 'body[data-look="panel"] .question.cc-ask.cc-tabs:not(.settled) .q-field .q-option';
   assert.match(rule(`${on}:has(> input:not(.q-other):focus)`), /outline: 1px solid var\(--cc-quiet\);\n\s*outline-offset: -1px;/);
   assert.match(rule(`${on}:has(> input:not(.q-other):focus-visible)`), /outline-color: var\(--at-accent\);/);
 });

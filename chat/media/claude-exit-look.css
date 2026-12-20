@@ -11,85 +11,85 @@
    line; the words 8px after it. The × sits in a 24px button 6px in from the box's right edge and 6px after the words,
    its top half a line of the panel's 12/13 text, less 4px, below the box's edge (4.4px at a 13px chat font), as the
    panel's dismiss button sits. */
-body:not([data-agent="Codex"]) .exit-box {
+body[data-look="panel"] .exit-box {
   padding-right: 6px;
   padding-left: 11px;
 }
-body:not([data-agent="Codex"]) .exit-box > .codicon-error {
+body[data-look="panel"] .exit-box > .codicon-error {
   margin-top: 0;
   font-size: 16px;
 }
-body:not([data-agent="Codex"]) .exit-close {
+body[data-look="panel"] .exit-close {
   margin: calc(0.7 * var(--vscode-chat-font-size, 13px) * 12 / 13 - 12px) 0 0 -2px;
 }
 
 /* The error mark in the colour the panel gives an error's mark, worked out from the page's error colour
    (claude-error-ink.css) with a lightness and chroma range for each kind of theme; in a high contrast light theme, the
    colour of the error's words. */
-body:not([data-agent="Codex"]) .exit-box > .codicon-error {
+body[data-look="panel"] .exit-box > .codicon-error {
   color: oklch(from var(--cc-error) clamp(.7, l, .78) max(c, .14) h / 1);
 }
-body.vscode-dark:not([data-agent="Codex"]) .exit-box > .codicon-error {
+body.vscode-dark[data-look="panel"] .exit-box > .codicon-error {
   color: oklch(from var(--cc-error) clamp(.65, l, .68) max(c, .19) h / 1);
 }
-body.vscode-light:not([data-agent="Codex"]) .exit-box > .codicon-error {
+body.vscode-light[data-look="panel"] .exit-box > .codicon-error {
   color: oklab(from var(--cc-error) min(l, .55) a b / 1);
 }
-body.vscode-high-contrast-light:not([data-agent="Codex"]) .exit-box > .codicon-error {
+body.vscode-high-contrast-light[data-look="panel"] .exit-box > .codicon-error {
   color: var(--cc-error-text);
 }
 
 /* × under the pointer in the page's primary ink on a faint fill of that ink, as the panel's icon buttons are. A high
    contrast theme keeps the page's hover fill, which is no fill in the dark theme and the list's hover fill in the light
    one, and draws a dashed line of the focus colour inside the button's edge unless the button has keyboard focus. */
-body:not([data-agent="Codex"]) .exit-close:hover {
+body[data-look="panel"] .exit-close:hover {
   color: var(--cc-primary, var(--vscode-foreground));
   background: color-mix(in srgb, var(--cc-primary, var(--vscode-foreground)) 14%, transparent);
 }
-body.vscode-light:not([data-agent="Codex"]) .exit-close:hover {
+body.vscode-light[data-look="panel"] .exit-close:hover {
   background: color-mix(in srgb, var(--cc-primary, var(--vscode-foreground)) 11%, transparent);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .exit-close:hover {
+body.vscode-high-contrast[data-look="panel"] .exit-close:hover {
   background: var(--at-fill-hover);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .exit-close:hover:not(:focus-visible) {
+body.vscode-high-contrast[data-look="panel"] .exit-close:hover:not(:focus-visible) {
   outline: 1px dashed var(--at-accent);
   outline-offset: -1px;
 }
 
 /* Details sits right below the text above it, at the panel's secondary size, 12/13 of the chat's text. */
-body:not([data-agent="Codex"]) .exit-fold {
+body[data-look="panel"] .exit-fold {
   margin-top: 0;
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
 }
 
 /* The line of links is a line of their own size, 1.4 of it high, as the panel's: 3px under Details while its output is
    folded, 7px under an open output. */
-body:not([data-agent="Codex"]) .exit-acts {
+body[data-look="panel"] .exit-acts {
   margin-top: 3px;
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
 }
-body:not([data-agent="Codex"]) .exit-detail {
+body[data-look="panel"] .exit-detail {
   margin-bottom: 7px;
 }
 /* In a light theme the output sits on the page's own well colour (claude-look.css --cc-well), as on the panel, where it
    depends on where the page is: 3% black in an editor tab, the editor's background in the side bar. A dark theme keeps
    chat.css's well for an error's output, and a high contrast theme keeps its own. */
-body.vscode-light:not(.vscode-high-contrast):not([data-agent="Codex"]) .exit-detail {
+body.vscode-light:not(.vscode-high-contrast)[data-look="panel"] .exit-detail {
   --at-well: var(--cc-well);
 }
 
 /* Show logs and Troubleshooting in the panel's secondary size and the quiet ink it uses on a notice. */
-body:not([data-agent="Codex"]) .exit-acts > :is(.exit-logs, .exit-help) {
+body[data-look="panel"] .exit-acts > :is(.exit-logs, .exit-help) {
   color: color-mix(in srgb, var(--cc-quiet, var(--at-ink-quiet)) 65%, var(--cc-ink-read, var(--at-ink-read)));
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
   text-decoration-color: color-mix(in srgb, currentColor 75%, transparent);
   text-underline-offset: 2px;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .exit-acts > :is(.exit-logs, .exit-help) {
+body.vscode-high-contrast[data-look="panel"] .exit-acts > :is(.exit-logs, .exit-help) {
   text-decoration-color: currentColor;
 }
-body:not([data-agent="Codex"]) .exit-acts > :is(.exit-logs, .exit-help):hover {
+body[data-look="panel"] .exit-acts > :is(.exit-logs, .exit-help):hover {
   color: var(--cc-ink-strong, var(--at-ink-strong, var(--vscode-foreground)));
   text-decoration-color: currentColor;
 }

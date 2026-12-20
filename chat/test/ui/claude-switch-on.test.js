@@ -166,7 +166,7 @@ function valueOf(e, prop, word) {
 function pageWith(agent, kind, place = 'sidebar') {
   const themes = { dark: ['vscode-dark'], light: ['vscode-light'], hc: ['vscode-high-contrast'], hcLight: ['vscode-high-contrast', 'vscode-high-contrast-light'] }[kind];
   const html = node('html', { attrs: { 'data-place': place } });
-  const body = node('body', { classes: themes, attrs: { 'data-agent': agent } }, html);
+  const body = node('body', { classes: themes, attrs: { 'data-agent': agent, 'data-look': agent === 'Codex' ? 'codex' : 'panel' } }, html);
   const menu = node('div', { id: 'modelMenu', classes: ['model-menu'] }, body);
   const effortBox = node('div', { classes: ['model-effort-box'] }, menu);
   const slider = node('div', { classes: ['model-effort-steps'], attrs: { role: 'slider' } }, effortBox);

@@ -53,8 +53,8 @@ function value(sel, prop, query = null) {
   const m = r && new RegExp(`(?:^|;|\\n)\\s*${prop}: ([^;]+);`).exec(r[1]);
   return m ? m[1].trim() : null;
 }
-const NOT_CX = 'body:not([data-agent="Codex"])';
-const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
+const NOT_CX = 'body[data-look="panel"]';
+const HC = 'body.vscode-high-contrast[data-look="panel"]';
 const LINK = `${NOT_CX} .md a:is([href^="http://" i], [href^="https://" i]):not(.image-link, .conv-link)::after`;
 
 test('the sheet loads after the sheets whose rules for these parts it replaces', () => {
@@ -66,7 +66,7 @@ test('the sheet loads after the sheets whose rules for these parts it replaces',
 test('every rule is for a Claude Code page, or for any page but a Codex one', () => {
   for (const [sel] of ALL) {
     for (const one of sel.split(/,(?![^()]*\))/)) {
-      assert.match(one.trim(), /^body(\.vscode-high-contrast)?(:not\(\[data-agent="Codex"\]\)|\[data-agent="Claude Code"\]) /, one);
+      assert.match(one.trim(), /^body(\.vscode-high-contrast)?(\[data-look="panel"\]|\[data-agent="Claude Code"\]) /, one);
     }
   }
 });
@@ -157,5 +157,5 @@ test("on a Claude Code or OpenCode page a table's box is measured again for its 
   const m = /function wrapTables\(target\) \{([\s\S]*?)\n  \}\n/.exec(CHAT_JS);
   assert.ok(m, 'chat.js wraps a reply\'s tables');
   assert.match(m[1], /requestAnimationFrame\(fade\);/);
-  assert.match(m[1], /if \(AGENT !== 'Codex' && typeof ResizeObserver === 'function'\) new ResizeObserver\(fade\)\.observe\(scroll\);/);
+  assert.match(m[1], /if \(LOOK === 'panel' && typeof ResizeObserver === 'function'\) new ResizeObserver\(fade\)\.observe\(scroll\);/);
 });

@@ -28,7 +28,7 @@ function px(body, prop) {
   return Number(m[1]);
 }
 
-const PAGE = 'body:not([data-agent="Codex"])';
+const PAGE = 'body[data-look="panel"]';
 const OPEN_CALL = ':is(.tool.open:not(.has-prompt), .tool.has-prompt:not(:has(> .child:not([hidden]))),\n'
   + '  body.hide-subagents .tool.has-prompt.sub-fold, .question.settled)[data-next="row"]';
 

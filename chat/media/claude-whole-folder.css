@@ -14,10 +14,10 @@
    (anchor-scope), with the names claude-row-look.css keeps to the row, which this rule's list replaces. Where
    anchor-scope is not supported none of this applies, and the folder stays on lines of its own under the name. */
 @supports (anchor-scope: all) {
-  body:not([data-agent="Codex"]) .tool-head {
+  body[data-look="panel"] .tool-head {
     anchor-scope: --row-end, --row-name, --row-folder, --whole-folder;
   }
-  body:not([data-agent="Codex"]) .tool-head > .tool-dir[data-whole]:not([hidden]) {
+  body[data-look="panel"] .tool-head > .tool-dir[data-whole]:not([hidden]) {
     order: 0;
     flex: 1000 1 auto;
     max-width: calc(100% - 1px);
@@ -26,14 +26,14 @@
   /* Within 6em of filling the row, the name takes the row and the folder goes under it, as for a folder in the
      conversation's folders (tool-file-row.css). */
   @supports (flex-basis: calc-size(max-content, size)) {
-    body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir[data-whole]:not([hidden])) > .tool-lead {
+    body[data-look="panel"] .tool-head:has(> .tool-dir[data-whole]:not([hidden])) > .tool-lead {
       flex-basis: calc-size(max-content, max(size, (size - 100% + 6em) * 999));
     }
   }
   /* The room at the end of the folder's first line, which counts in its width when the row decides whether it fits
      after the name. */
-  body:not([data-agent="Codex"]) .tool[data-tool="Read" i] > .tool-head > .tool-dir[data-whole]:not([hidden]) bdi::before,
-  body:not([data-agent="Codex"]) .tool-head:has(> .tool-state:not(:empty)) > .tool-dir[data-whole]:not([hidden]) bdi::before {
+  body[data-look="panel"] .tool[data-tool="Read" i] > .tool-head > .tool-dir[data-whole]:not([hidden]) bdi::before,
+  body[data-look="panel"] .tool-head:has(> .tool-state:not(:empty)) > .tool-dir[data-whole]:not([hidden]) bdi::before {
     content: "";
     float: right;
     width: var(--status-room, 6em);
@@ -43,7 +43,7 @@
      arrow after them), their middle on the middle of its first line: the folder's lines are 1.5 times the size both are
      in. Their own box stays as wide as they are, so that a pill, an underline, a focus ring and the arrow before them
      on pointing keep their places round the words. */
-  body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir[data-whole]:not([hidden])) > .tool-state:not(:empty) {
+  body[data-look="panel"] .tool-head:has(> .tool-dir[data-whole]:not([hidden])) > .tool-state:not(:empty) {
     position: absolute;
     position-anchor: --whole-folder;
     top: anchor(top);
@@ -53,17 +53,17 @@
   /* An arrow the row draws in its flow after those words (a change's counts that fold no lines, Failed over a change's
      lines) keeps its place 3px after them, its right edge at the folder's, as the panel ends the words and their arrow
      where the folder ends, and takes no room in the row; the words stand in by its room: 3px and its 12px. */
-  body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir[data-whole]:not([hidden])):has(> .tool-state > :is(.n-add, .n-del)) > .chev:not([hidden]),
-  body:not([data-agent="Codex"]) .tool:has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> .tool-dir[data-whole]:not([hidden])):has(> .tool-state.ef-word) > .chev:not([hidden]) {
+  body[data-look="panel"] .tool-head:has(> .tool-dir[data-whole]:not([hidden])):has(> .tool-state > :is(.n-add, .n-del)) > .chev:not([hidden]),
+  body[data-look="panel"] .tool:has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> .tool-dir[data-whole]:not([hidden])):has(> .tool-state.ef-word) > .chev:not([hidden]) {
     margin: 0 0 0 -18px;
   }
-  body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir[data-whole]:not([hidden])):has(> .chev:not([hidden])) > .tool-state:not(.ended-fold):has(> :is(.n-add, .n-del)),
-  body:not([data-agent="Codex"]) .tool:has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> .tool-dir[data-whole]:not([hidden])):has(> .chev:not([hidden])) > .tool-state.ef-word {
+  body[data-look="panel"] .tool-head:has(> .tool-dir[data-whole]:not([hidden])):has(> .chev:not([hidden])) > .tool-state:not(.ended-fold):has(> :is(.n-add, .n-del)),
+  body[data-look="panel"] .tool:has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> .tool-dir[data-whole]:not([hidden])):has(> .chev:not([hidden])) > .tool-state.ef-word {
     margin-right: 15px;
   }
   /* A change's count that folds its lines, the arrow in its button (claude-ended-fold.css): its arrow tucked no further
      than the folder's right edge, so the count stands 3px and the arrow's width in from it. */
-  body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir[data-whole]:not([hidden])) > .tool-state.ended-fold {
+  body[data-look="panel"] .tool-head:has(> .tool-dir[data-whole]:not([hidden])) > .tool-state.ended-fold {
     --cc-fold-tuck: 0px;
   }
 }

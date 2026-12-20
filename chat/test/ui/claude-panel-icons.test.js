@@ -21,7 +21,7 @@ const { at } = require('./page-order');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 
 /* Each of the panel's 16-unit drawings from its icon table, with the stroke width the panel uses where the page shows
    that icon. */
@@ -154,7 +154,7 @@ test('a question card\'s fold and cancel buttons: the panel\'s carets and cross 
   /* The glyph comes from the icon font's own rule (`.codicon-chevron-down:before`), and the rule that hides it is far
      more specific. */
   assert.ok(css.compare(css.specificity(`${Q} :is(.q-card-fold, .q-card-close) > .codicon::before`), css.specificity('.codicon-chevron-down::before')) > 0);
-  assert.match(look, /@media \(forced-colors: active\) \{\s*body:not\(\[data-agent="Codex"\]\) \.question\.cc-ask\.cc-tabs :is\(\.q-card-fold, \.q-card-close\) > \.codicon \{\s*forced-color-adjust: none;\s*background: ButtonText;/);
+  assert.match(look, /@media \(forced-colors: active\) \{\s*body\[data-look="panel"\] \.question\.cc-ask\.cc-tabs :is\(\.q-card-fold, \.q-card-close\) > \.codicon \{\s*forced-color-adjust: none;\s*background: ButtonText;/);
 });
 
 /* ---------- warnings ---------- */
@@ -170,7 +170,7 @@ test('the untrusted folder\'s line has the panel\'s warning sign at the size use
   for (const k of ['mask', '-webkit-mask']) assert.equal(a[k], 'var(--cc-sign-warning) center / 100% 100% no-repeat', k);
   assert.equal(css.of(rules, `${I}::before`).content, 'none', 'the glyph is not drawn');
   assert.equal(a['font-size'], undefined);
-  assert.match(sheet, /@media \(forced-colors: active\) \{\s*body:not\(\[data-agent="Codex"\]\) #dock > \.trust-line > \.codicon \{\s*forced-color-adjust: none;\s*background: CanvasText;/);
+  assert.match(sheet, /@media \(forced-colors: active\) \{\s*body\[data-look="panel"\] #dock > \.trust-line > \.codicon \{\s*forced-color-adjust: none;\s*background: CanvasText;/);
   /* chat.js gives the line the icon font's warning, and a Codex page keeps it. */
   assert.match(fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8'), /trustLine\.append\(icon\('warning'\), text, acts\);/);
 });

@@ -209,7 +209,7 @@ test("on a Codex page every slash row starts with an icon or an icon-wide blank,
 
 test("codex-composer.css: the slash menu on a Codex page is as wide as the message box, as in Codex", () => {
   const css = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'codex-composer.css'), 'utf8');
-  assert.equal(value(rule(css, 'body[data-agent="Codex"] #menu[data-kind="slash"]'), 'max-width'), '100%');
+  assert.equal(value(rule(css, 'body[data-look="codex"] #menu[data-kind="slash"]'), 'max-width'), '100%');
 });
 
 test("the slash menu's Reasoning row starts with Codex's brain in place of the codicon; other rows keep their codicons", () => withPage({}, (p) => {

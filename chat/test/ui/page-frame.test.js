@@ -39,7 +39,7 @@ test('a Claude Code or OpenCode page takes the background of where it is: the ed
     }
   }
   assert.match(CSS, /:root \{\n {2}--page-bg: var\(--vscode-sideBar-background, var\(--vscode-editor-background\)\);/, 'the side bar\'s by default');
-  assert.match(CSS, /\n:root\[data-place="tab"\]:has\(> body:not\(\[data-agent="Codex"\]\)\) \{\n {2}--page-bg: var\(--vscode-editor-background, var\(--vscode-sideBar-background\)\);\n\}/,
+  assert.match(CSS, /\n:root\[data-place="tab"\]:has\(> body\[data-look="panel"\]\) \{\n {2}--page-bg: var\(--vscode-editor-background, var\(--vscode-sideBar-background\)\);\n\}/,
     'the editor\'s in a tab, set on the root so that the colours worked out from it follow');
   assert.match(CSS, /\n {2}--at-bg: var\(--page-bg\);/, 'such as the surface of menus and dialogs');
   assert.match(CSS, /:root\[data-place="tab"\] \{\n {2}--tab-well: rgb\(255 255 255 \/ 0\.043\);\n\}\n:root\[data-place="tab"\]:has\(> body\.vscode-light\) \{\n {2}--tab-well: rgb\(0 0 0 \/ 0\.031\);\n\}/,
@@ -123,7 +123,7 @@ test('the button back to the end shows once the log leaves its end, round over t
 });
 
 test('the rail of a Claude Code or OpenCode page is in the middle of the whole panel, clear of the bottom bar and the log\'s top', () => {
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #rail \{\n {2}top: max\(calc\(var\(--rail-h\) \/ 2 \+ 4px\), min\(calc\(50% - var\(--mid-top, 0px\) \/ 2\),\n {4}calc\(100% - var\(--float-h, var\(--fade\)\) \+ var\(--fade\) - 4px - var\(--rail-h\) \/ 2\)\)\);\n\}/);
+  assert.match(CSS, /body\[data-look="panel"\] #rail \{\n {2}top: max\(calc\(var\(--rail-h\) \/ 2 \+ 4px\), min\(calc\(50% - var\(--mid-top, 0px\) \/ 2\),\n {4}calc\(100% - var\(--float-h, var\(--fade\)\) \+ var\(--fade\) - 4px - var\(--rail-h\) \/ 2\)\)\);\n\}/);
   for (const words of ["const midTop = mid ? `${mid.offsetTop}px` : '';", "if (midTop) putVar(e, '--mid-top', midTop);",
     "const floatParts = [welcomeEl, $('rail'), $('outline'), toBottom].filter(Boolean);"]) {
     assert.ok(PAGE.includes(words), `how far under the page's top the log's part starts, on the rail itself: ${words}`);

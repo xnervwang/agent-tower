@@ -54,7 +54,7 @@ module.exports = async ({ eq, root }) => {
   /* ── dialogs ── */
   {
     const look = fs.readFileSync(path.join(root, 'chat', 'media', 'claude-look.css'), 'utf8');
-    const SEL = 'body[data-agent="Claude Code"]:not([data-agent="Codex"]) [role="dialog"] [data-working]';
+    const SEL = 'body[data-agent="Claude Code"][data-look="panel"] [role="dialog"] [data-working]';
     const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const block = (sel) => (new RegExp(`\\n${esc(sel)} \\{([^}]*)\\}`).exec(look) || ['', ''])[1];
     const own = block(SEL), ring = block(`${SEL}::before`);

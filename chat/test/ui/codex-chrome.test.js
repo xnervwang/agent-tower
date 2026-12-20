@@ -63,7 +63,7 @@ test('a click on the meter compacts while no turn runs, and says why not while o
   assert.match(OWN, /function ringClick\(e\) \{\n\s*if \(deps\.caps\(\)\.compact !== true\) return false;/, 'only where the conversation compacts');
   assert.match(PAGE, /ring\.addEventListener\('click', \(e\) => \{\n\s*if \(CH && CH\.ringClick\(e\)\) return;/, 'chat.js hands a Codex page\'s click to it first');
   assert.match(PAGE, /function fillCtxBox\(\) \{\n\s*if \(CH && CH\.fillCtxBox\(ctxBox, meterPlan\)\) return;/, 'and the box over the meter');
-  assert.match(PAGE, /const CH = AGENT === 'Codex' && window\.CodexChrome \?/, 'only a Codex page has it: the others keep the ring as it was');
+  assert.match(PAGE, /const CH = LOOK === 'codex' && window\.CodexChrome \?/, 'only a Codex page has it: the others keep the ring as it was');
 });
 
 test('a reply\'s … menu holds Branch in new chat and Hook stats; the copies are the header\'s', () => {

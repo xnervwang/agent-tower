@@ -43,7 +43,7 @@ test("the caret is the panel's: a right-pointing chevron in a 16-unit box, drawn
 });
 
 test('only a Claude Code or OpenCode page draws it after the words; a Codex page keeps its own arrow', () => {
-  assert.match(PAGE, /summary\.append\(entry\.time, entry\.label\);\n\s*if \(AGENT !== 'Codex'\) summary\.append\(thoughtCaret\(\)\);/);
+  assert.match(PAGE, /summary\.append\(entry\.time, entry\.label\);\n\s*if \(LOOK === 'panel'\) summary\.append\(thoughtCaret\(\)\);/);
   assert.match(rule('details.reasoning > summary:has(> .thought-caret) .label::after'), /content: none;/, 'not two arrows');
   assert.match(rule('details.reasoning > summary .label::after'), /content: ' \\eab6';/, "the Codex page's arrow is still drawn");
 });

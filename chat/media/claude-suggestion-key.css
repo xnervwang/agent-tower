@@ -10,19 +10,19 @@
    the contrast border in a high contrast theme) and corners of 4px, on no fill and with no shadow. It shows only while
    the message box has the keyboard. The layer is hidden from a screen reader, which reads the suggestion as the box's
    placeholder. A Codex page draws no such layer. */
-body:not([data-agent="Codex"]) #input:placeholder-shown + .input-hint.has-suggestion {
+body[data-look="panel"] #input:placeholder-shown + .input-hint.has-suggestion {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-body:not([data-agent="Codex"]) .input-hint.has-suggestion > .input-hint-words {
+body[data-look="panel"] .input-hint.has-suggestion > .input-hint-words {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   padding-inline-end: 1px;
   font-style: italic;
 }
-body:not([data-agent="Codex"]) .input-hint.has-suggestion > .input-hint-tab {
+body[data-look="panel"] .input-hint.has-suggestion > .input-hint-tab {
   flex: none;
   padding: 0 4px;
   border: 1px solid var(--cc-control-border);
@@ -35,6 +35,6 @@ body:not([data-agent="Codex"]) .input-hint.has-suggestion > .input-hint-tab {
   font-weight: 500;
   line-height: 1.35;
 }
-body:not([data-agent="Codex"]) #input:not(:focus) + .input-hint.has-suggestion > .input-hint-tab {
+body[data-look="panel"] #input:not(:focus) + .input-hint.has-suggestion > .input-hint-tab {
   display: none;
 }

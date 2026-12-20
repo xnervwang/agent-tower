@@ -66,7 +66,7 @@ const LOOK_RULES = rulesOf(LOOK);
 const CHAT_RULES = rulesOf(CHAT);
 /* What the rules for `selector` set, the later over the earlier. */
 const of = (rules, selector) => Object.assign({}, ...rules.filter((r) => r.selector === selector && r.media === '').map((r) => r.decl));
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 const BOX = 'body[data-agent] .permission:not(.settled) .perm-diff';
 const HC_BOX = 'body.vscode-high-contrast[data-agent] .permission:not(.settled) .perm-diff';
 

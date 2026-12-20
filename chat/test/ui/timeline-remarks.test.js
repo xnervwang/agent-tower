@@ -48,8 +48,9 @@ test("remarkRows() would make a reply's text a remark once a call of its turn fo
   assert.match(fn, /return new Set\(P\.remarkPicks\(rows\)\.map\(\(i\) => list\[i\]\)\);/, 'picked as P.remarkPicks reads them');
   assert.deepEqual(P.remarkPicks([{ remark: true, turn: 't1' }, { call: true, turn: 't1' }]), [0], 'a call of its turn right after it');
   assert.deepEqual(P.remarkPicks([{ remark: true, turn: 't1' }, { call: true, turn: 't2' }]), [], 'a call of another turn');
-  assert.match(PAGE, /const remarks = AGENT === 'Codex' \|\| AGENT === 'OpenCode' \|\| AGENT === 'Claude Code' \? new Set\(\) : remarkRows\(shown\);/,
-    "a Codex page's timeline is its own, and a Claude Code or OpenCode page keeps its replies as replies, so a call that follows one does not move its text");
+  assert.match(PAGE, /const remarks = new Set\(\);/,
+    "no page makes a reply's text a remark, whatever its agent or look, so a call that follows one does not move its text");
+  assert.equal((PAGE.match(/remarkRows\(/g) || []).length, 1, 'remarkRows runs on no page: only its own definition names it');
   assert.match(PAGE, /if \(n\.classList\.contains\('reply'\)\) n\.classList\.toggle\('remark', remark\);/);
   assert.match(PAGE, /if \(row && !n\.classList\.contains\('reply'\)\) steps\.push\(n\);\n\s*else if \(remark\) steps\.push\(n\);\n\s*else \{ closeSteps\(\);/,
     'it joins the steps the line runs through, where any other reply ends them');
@@ -83,7 +84,7 @@ test("a row of text has the turn's model with its effort, the row right after th
 });
 
 test('the page writes it after the delay, except over the reply that carries the turn\'s figures, which name the model', () => {
-  assert.match(PAGE, /if \(\(item\.kind === 'text' \|\| entry\.narration === true\) && AGENT !== 'Codex'\) callFiguresInto\(entry, item\);/);
+  assert.match(PAGE, /if \(\(item\.kind === 'text' \|\| entry\.narration === true\) && LOOK === 'panel'\) callFiguresInto\(entry, item\);/);
   assert.match(PAGE, /const says = !!item && \(item\.kind === 'text' \|\| narrationSaid\(item\)\);\n\s*const text = String\(\(item && \(says \? item\.rowModel : item\.callFigures\)\) \|\| ''\);/);
   assert.match(rule('.with-figures > .call-figures'), /display: none;/);
 });

@@ -25,7 +25,7 @@ const CHAT_CSS = read('media', 'chat.css');
 const CSS = read('media', 'claude-composer-footer.css');
 const RULES = css.rulesOf(CSS);
 const of = (selector) => css.of(RULES, selector);
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 const FIT = `${P} #tools[data-fit="1"]`;
 
 /*
@@ -110,18 +110,18 @@ test("the page lays a squeezed row out as the panel's footer at fit stage 1, and
   assert.deepEqual([x.position, x.bottom, x.width, x['margin-inline-start'], x['margin-inline-end'], x['padding-inline']], ['sticky', 'var(--x-place, auto)', '18px', 'auto', '-5px', '0']);
   assert.equal(x['background-image'], 'linear-gradient(var(--at-fill-control) 0 0), linear-gradient(var(--box-raised) 0 0)', 'over the words on their fill');
   assert.deepEqual(of(`${FIT} #ctxPill:is(:hover, :focus-within)`), { '--x-place': '1px' }, 'in sight with the pointer or the focus on the pill');
-  assert.match(CSS, /@media \(hover: hover\) \{\n\s*body:not\(\[data-agent="Codex"\]\) #tools\[data-fit="1"\] #ctxPill \{\n\s*flex-wrap: wrap;\n\s*overflow: hidden;/, 'a × with no room goes out of sight');
+  assert.match(CSS, /@media \(hover: hover\) \{\n\s*body\[data-look="panel"\] #tools\[data-fit="1"\] #ctxPill \{\n\s*flex-wrap: wrap;\n\s*overflow: hidden;/, 'a × with no room goes out of sight');
   assert.deepEqual(of(`${FIT}[data-squeeze~="clock"] .cl-cache[data-cache-window="warm"] > .codicon`), { display: 'none' });
   assert.deepEqual(of(`${FIT}[data-squeeze~="countdown"] .cl-cache[data-cache-window="warm"]`), { display: 'none' });
   /* Over chat.css's wide pill, which takes the room left over. */
   assert.ok(css.compare(css.specificity(`${FIT} #ctxPill`), css.specificity('#tools .ctx-pill')) > 0);
   /* Both of chat.css's sets of rules for the narrow box answer to the box's mark, through --fit-lines. */
   assert.equal(CHAT_CSS.split('@container composer (max-width: 400px) or style(--fit-lines: 1) {').length - 1, 2);
-  assert.match(CHAT_CSS, /body:not\(\[data-agent="Codex"\]\) #composer\[data-fit="lines"\] \{\n\s*--fit-lines: 1;/);
+  assert.match(CHAT_CSS, /body\[data-look="panel"\] #composer\[data-fit="lines"\] \{\n\s*--fit-lines: 1;/);
 });
 
 test('the script fits a wider box\'s row from stage 0 each time, but on a Codex page, and marks the box only for the narrow box\'s lines', () => {
-  assert.match(SCRIPT, /const squeezes = document\.body\.dataset\.agent !== 'Codex';/);
+  assert.match(SCRIPT, /const squeezes = document\.body\.dataset\.look !== 'codex';/);
   assert.match(SCRIPT, /stageAt\(0, \[\]\);\n\s*if \(composer\.dataset\.fit !== undefined\) delete composer\.dataset\.fit;\n(\s*\/\*[^\n]*\*\/\n)?\s*if \(narrow\(\)\) \{ held = null; set\(\[\]\); linesAt = \{ width: composer\.clientWidth, parts: partsKey\(\) \}; set\(F\.lower\(look\)\); return; \}\n\s*set\(\[\]\);\n\s*if \(!squeezes\) return;/);
   assert.match(SCRIPT, /let got = F\.wide\(\(stage, squeeze\) => \{ stageAt\(stage, squeeze\); return lineFits\(stage\); \}, hasSqueeze\);\n\s*const key = rowKey\(\);\n\s*if \(held && held\.key === key && F\.tighter\(held\.got, got\)\) got = held\.got;\n\s*held = \{ key, got \};\n\s*const parts = partsKey\(\);\n\s*if \(got\.stage === 2\) linesAt = \{ width: composer\.clientWidth, parts \};\n\s*else if \(F\.stays\(linesAt, composer\.clientWidth, parts\)\) got = \{ stage: 2, squeeze: \[\] \};\n\s*else linesAt = null;\n\s*stageAt\(got\.stage, got\.squeeze\);\n\s*if \(got\.stage === 2\) \{\n\s*composer\.dataset\.fit = 'lines';\n\s*set\(F\.lower\(look\)\);/);
   /* The parts as they are laid out: the pill at stage 1 cut short down to its 52px whatever squeeze is left, the others
@@ -186,7 +186,7 @@ test("a file's pill keeps its name whole: a squeezed row does not cut it short, 
   const at = CHAT_CSS.lastIndexOf('@container composer (max-width: 400px) or style(--fit-lines: 1) {');
   const narrow = CHAT_CSS.slice(at, CHAT_CSS.indexOf('\n}\n', at) + 2);
   const RULE = `${P} #tools .ctx-pill:is(.ctx-file, .ctx-selection)`;
-  assert.match(narrow, /\n\s*body:not\(\[data-agent="Codex"\]\) #tools \.ctx-pill:is\(\.ctx-file, \.ctx-selection\) \{\n\s*flex: 0 1 auto;\n\s*\}/);
+  assert.match(narrow, /\n\s*body\[data-look="panel"\] #tools \.ctx-pill:is\(\.ctx-file, \.ctx-selection\) \{\n\s*flex: 0 1 auto;\n\s*\}/);
   assert.ok(css.compare(css.specificity(RULE), css.specificity('body[data-agent] #tools .ctx-pill')) > 0, "the pill's rule outranks the narrow box's pill rule");
   assert.ok(css.compare(css.specificity(`${FIT} #ctxPill`), css.specificity(RULE)) > 0, 'the squeezed row\'s own rule still wins');
 });

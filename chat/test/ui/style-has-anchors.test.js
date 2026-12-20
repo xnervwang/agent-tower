@@ -77,8 +77,8 @@ test('the helpers find a :has() on the log or the body that is not the subject, 
   assert.deepEqual(wholePageAnchors('#log:has(> :not(#status, #queued:empty)) ~ #welcome {\n  display: none;\n}'), ['#log:has(> :not(#status, #queued:empty)) ~ #welcome']);
   assert.deepEqual(wholePageAnchors('/* a */ body:has(> #pageHead) #tools #historyBtn { display: none; }'), ['body:has(> #pageHead) #tools #historyBtn']);
   assert.deepEqual(wholePageAnchors('@media (max-width: 10px) { main#log:has(.x) .y { color: red; } }'), ['main#log:has(.x) .y']);
-  assert.deepEqual(wholePageAnchors(':root[data-place="tab"]:has(> body:not([data-agent="Codex"])) { --x: 1; }'), [], 'the root as the subject');
-  assert.deepEqual(wholePageAnchors('body:not([data-agent="Codex"]) .code:has(> .code-lang) > pre { margin: 0; }'), [], 'a code block as the anchor');
+  assert.deepEqual(wholePageAnchors(':root[data-place="tab"]:has(> body[data-look="panel"]) { --x: 1; }'), [], 'the root as the subject');
+  assert.deepEqual(wholePageAnchors('body[data-look="panel"] .code:has(> .code-lang) > pre { margin: 0; }'), [], 'a code block as the anchor');
   assert.deepEqual(wholePageAnchors('#logo:has(.x) .y { margin: 0; }, .a { b: c; }'), [], 'another id that starts the same');
 });
 

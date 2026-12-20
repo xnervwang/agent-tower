@@ -86,7 +86,7 @@ test('a Claude Code or OpenCode page starts it, a Codex page does not, and the e
   const page = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
   const call = page.indexOf('window.ClaudeThumbColors.follow(');
   assert.ok(call > 0, 'chat.js starts ClaudeThumbColors');
-  assert.match(page.slice(page.lastIndexOf('\n', page.lastIndexOf('if (', call)), call), /if \(AGENT !== 'Codex' && window\.ClaudeThumbColors\)/);
+  assert.match(page.slice(page.lastIndexOf('\n', page.lastIndexOf('if (', call)), call), /if \(LOOK === 'panel' && window\.ClaudeThumbColors\)/);
   const panel = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
   assert.match(panel, /case 'thumbColors':\s*\n\s*require\('\.\.\/host\/claude-thumb-colors'\)\.answer\(this\.vscode, msg, \(m\) => this\.post\(m\)\);/);
   const { at } = require('./page-order');

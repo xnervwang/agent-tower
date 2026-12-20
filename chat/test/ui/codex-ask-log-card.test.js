@@ -60,7 +60,7 @@ const inputsOf = (node, out = []) => { for (const c of node.children) { if (c.ta
 function card(agent, item) {
   const posted = [];
   const make = new Function('el', 'A', 'api', 'AGENT', 'window', 'metaRow', 'stampIn', 'stamp', 'clock', 'restoreAnswer', 'answerText', 'paintAllOptions',
-    'askedWords', 'pageQuestions', 'put', `${FORM}\n${BOX}\n${ASK}\nreturn { createAsk, fillAsk, sendAsk };`);
+    'askedWords', 'pageQuestions', 'put', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${FORM}\n${BOX}\n${ASK}\nreturn { createAsk, fillAsk, sendAsk };`);
   const metaRow = () => { const meta = el('div', 'meta'); const time = el('span', 'time'); meta.appendChild(time); return { meta, time }; };
   const none = () => {};
   const pg = make(el, A, { postMessage: (m) => posted.push(m) }, agent, { CodexAsk: CA }, metaRow, none, () => '', () => '', none, () => '', none, () => ({}), none, none);

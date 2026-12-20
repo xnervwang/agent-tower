@@ -20,8 +20,8 @@ const path = require('path');
 module.exports = async ({ eq, root }) => {
   const look = fs.readFileSync(path.join(root, 'chat', 'media', 'claude-look.css'), 'utf8');
   const extras = fs.readFileSync(path.join(root, 'chat', 'media', 'claude-extras.js'), 'utf8');
-  const P = 'body[data-agent="Claude Code"]:not([data-agent="Codex"])';
-  const HC = 'body.vscode-high-contrast[data-agent="Claude Code"]:not([data-agent="Codex"])';
+  const P = 'body[data-agent="Claude Code"][data-look="panel"]';
+  const HC = 'body.vscode-high-contrast[data-agent="Claude Code"][data-look="panel"]';
   const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   /* The declarations of every rule whose last selector is `sel`. */
   const block = (sel) => [...look.matchAll(new RegExp(`\\n\\s*${esc(sel)} \\{([^}]*)\\}`, 'g'))].map((m) => m[1]).join('\n');
@@ -70,7 +70,7 @@ module.exports = async ({ eq, root }) => {
   {
     const text = look.replace(/\/\*[\s\S]*?\*\//g, '');
     const heads = [...text.matchAll(/(^|\})\s*([^{}@]+)\{/g)].map((m) => m[2].trim()).filter((h) => /cl-action:disabled|cl-loading|cl-plugin-dot\[data-busy\]|\[data-foot\]\[data-working\]|cu-message\[data-working\]/.test(h));
-    const loose = heads.flatMap((h) => h.split(/,\n/)).map((s) => s.trim()).filter((s) => !/^body(\.[a-z-]+)*\[data-agent="Claude Code"\]:not\(\[data-agent="Codex"\]\) /.test(s));
+    const loose = heads.flatMap((h) => h.split(/,\n/)).map((s) => s.trim()).filter((s) => !/^body(\.[a-z-]+)*\[data-agent="Claude Code"\]\[data-look="panel"\] /.test(s));
     eq(loose, [], 'page: every rule of these is a Claude Code page\'s');
   }
 };

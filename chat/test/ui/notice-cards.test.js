@@ -90,7 +90,7 @@ function page({ agent = 'Claude Code', lang = 'en' } = {}) {
     const queuedEl = document.createElement('div');
     const statusEl = document.createElement('div');
     log.append(queuedEl, statusEl);
-    const caps = { queue: AGENT === 'Codex' };
+    const caps = { queue: LOOK === 'codex' };
     let agentQueueNow = null;
     let queuedNow = [];
     const stamp = (at) => 'at ' + at;
@@ -126,7 +126,7 @@ function page({ agent = 'Claude Code', lang = 'en' } = {}) {
     function aside(item) { const entry = { item }; createAside(entry); fillAside(entry, item); return entry; }
     return { paintQueued, paintAgentQueue, aside, queuedEl, log, supKeys, titleBy };`;
   const QW = require('../../media/codex-turn.js').QUEUE_WORDS;
-  const make = new Function('document', 'P', 'C', 'api', 'AGENT', 'LANG', 'QW', 'asked', 'marked', body);
+  const make = new Function('document', 'P', 'C', 'api', 'AGENT', 'LANG', 'QW', 'asked', 'marked', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n` + body);
   return { ...make(doc, P, C, { postMessage: (m) => posted.push(m) }, agent, lang, QW, asked, marked), doc, posted, asked, marked };
 }
 const rowsOf = (p) => p.queuedEl.children.filter((r) => r.classList.contains('queued-msg'));

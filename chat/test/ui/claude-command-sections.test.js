@@ -33,7 +33,7 @@ const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const RULES = rulesOf(SHEET);
 const ROWS = rulesOf(ROWS_SHEET);
 
-const MENU = 'body:not([data-agent="Codex"]) #menu[data-kind="slash"]';
+const MENU = 'body[data-look="panel"] #menu[data-kind="slash"]';
 const ROW = `${MENU} .menu-item`;
 const HEAD = `${MENU} .model-group-label.panel-section`;
 const AFTER = `${HEAD}.after`;
@@ -74,7 +74,7 @@ test('the sheet loads after chat.css and claude-command-rows.css, and its rules 
   assert.ok(at('claude-command-sections.css') > at('chat.css'), 'after chat.css');
   assert.ok(at('claude-command-sections.css') > at('claude-command-rows.css'), 'after claude-command-rows.css, whose --inset and --row-end it uses');
   assert.ok(at('claude-command-sections.css') > at('claude-look.css'), 'after claude-look.css, whose inks it uses');
-  for (const [mine, theirs] of [[ROW, '.menu-item'], [HEAD, '.model-group-label'], [HEAD, 'body:not([data-agent="Codex"]) #menu .model-group-label.panel-section'],
+  for (const [mine, theirs] of [[ROW, '.menu-item'], [HEAD, '.model-group-label'], [HEAD, 'body[data-look="panel"] #menu .model-group-label.panel-section'],
     [AFTER, '.model-group-label.panel-section.after']]) {
     assert.ok(compare(specificity(mine), specificity(theirs)) > 0, `${mine} is more specific than ${theirs}`);
   }
@@ -84,7 +84,7 @@ test('every rule is for the command menu of a Claude Code or OpenCode page: none
   const heads = [...SHEET.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim());
   assert.ok(heads.length >= 8, heads.join('\n'));
   for (const h of heads) {
-    for (const sel of topLevel(h)) assert.ok(sel.trim().replace(/^body\.vscode-high-contrast:not/, 'body:not').startsWith(MENU), sel);
+    for (const sel of topLevel(h)) assert.ok(sel.trim().replace(/^body\.vscode-high-contrast(?=\[data-look="panel"\])/, 'body').startsWith(MENU), sel);
   }
   assert.doesNotMatch(SHEET, /data-kind="at"|#modelMenu/);
 });
@@ -101,7 +101,7 @@ test('a row\'s corners are 4px, the panel\'s --corner-radius-small, lit or not',
 test("a section's name: 12px in from the list's left, 4px over and 3px under its words on the menu's 18px line, 25px high", () => {
   const vars = varsOf(false);
   const h = of(RULES, HEAD);
-  const size = px(of(rulesOf(CHAT_CSS), 'body:not([data-agent="Codex"]) #menu .model-group-label.panel-section')['font-size']);
+  const size = px(of(rulesOf(CHAT_CSS), 'body[data-look="panel"] #menu .model-group-label.panel-section')['font-size']);
   assert.equal(size, 12, "chat.css's size of a section's name, 12/13 of the rows' text");
   const [top, right, bottom, left] = sides(h.padding).map((x) => px(x, vars));
   assert.deepEqual({ top, right, bottom, left }, { top: 4, right: 12, bottom: 3, left: 12 });
@@ -113,10 +113,10 @@ test("a section's name: 12px in from the list's left, 4px over and 3px under its
 
 test("a section's name is in the menu's quiet ink, the theme's description colour in a high contrast theme", () => {
   assert.equal(of(RULES, HEAD).color, 'var(--cc-menu-quiet)');
-  assert.equal(of(RULES, `body.vscode-high-contrast:not([data-agent="Codex"]) #menu[data-kind="slash"] .model-group-label.panel-section`).color, 'var(--cc-quiet)');
+  assert.equal(of(RULES, `body.vscode-high-contrast[data-look="panel"] #menu[data-kind="slash"] .model-group-label.panel-section`).color, 'var(--cc-quiet)');
   /* Those inks as claude-look.css works them out, the menu's being the one the model menu's quiet words have. */
-  assert.match(LOOK_CSS, /body:not\(\[data-agent="Codex"\]\) \{[^}]*--cc-menu-quiet: oklab\(from var\(--cc-quiet\) calc\(l \+ \.03\) a b\);/);
-  assert.match(LOOK_CSS, /body\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) \{[^}]*--cc-quiet: var\(--vscode-descriptionForeground\);/);
+  assert.match(LOOK_CSS, /body\[data-look="panel"\] \{[^}]*--cc-menu-quiet: oklab\(from var\(--cc-quiet\) calc\(l \+ \.03\) a b\);/);
+  assert.match(LOOK_CSS, /body\.vscode-high-contrast\[data-look="panel"\] \{[^}]*--cc-quiet: var\(--vscode-descriptionForeground\);/);
 });
 
 test('between two sections a line of its own, 4px under the last row and 4px over the next name, in the page\'s hairline', () => {
@@ -175,23 +175,23 @@ test('the version row\'s words are "v" and the version, for a version the progra
 });
 
 test('the version row is drawn for the command menu of a Claude Code or OpenCode page with nothing after the slash, once the version is known', () => {
-  const row = VR.rowFor({ kind: 'slash', query: '', agent: 'Claude Code', version: '2.1.347' }, el);
+  const row = VR.rowFor({ kind: 'slash', query: '', look: 'panel', version: '2.1.347' }, el);
   assert.equal(row.className, 'menu-version');
   assert.deepEqual(row.children.map((c) => [c.className, c.textContent]), [['menu-version-text', 'v2.1.347']]);
   assert.equal(row.textContent, 'v2.1.347', 'no Report a problem beside it, as in the panel\'s new look');
-  assert.ok(VR.rowFor({ kind: 'slash', query: '', agent: 'OpenCode', version: '1.14.25' }, el), 'an OpenCode page too, with its program\'s version');
-  for (const [why, args] of [['words after the slash', { query: 'm' }], ['a Codex page', { agent: 'Codex' }], ['the @ list', { kind: 'at' }],
+  assert.ok(VR.rowFor({ kind: 'slash', query: '', look: 'panel', version: '1.14.25' }, el), 'an OpenCode page too, with its program\'s version');
+  for (const [why, args] of [['words after the slash', { query: 'm' }], ['a Codex page', { look: 'codex' }], ['the @ list', { kind: 'at' }],
     ['no version yet', { version: '' }], ['no element maker', { el: null }]]) {
-    const o = { kind: 'slash', query: '', agent: 'Claude Code', version: '2.1.347', ...args };
+    const o = { kind: 'slash', query: '', look: 'panel', version: '2.1.347', ...args };
     assert.equal(VR.rowFor(o, 'el' in args ? args.el : el), null, why);
   }
 });
 
 test('the page keeps the version the commands message gives and puts the row after the menu\'s other rows', () => {
-  assert.match(PAGE, /let programVersion = '';\n\s*const VR = AGENT !== 'Codex' && window\.ClaudeVersionRow \? window\.ClaudeVersionRow : null;/);
+  assert.match(PAGE, /let programVersion = '';\n\s*const VR = LOOK === 'panel' && window\.ClaudeVersionRow \? window\.ClaudeVersionRow : null;/);
   assert.match(PAGE, /hostCommands = Array\.isArray\(m\.page\)[^\n]*\n\s*programVersion = typeof m\.version === 'string' \? m\.version : '';/);
   const render = PAGE.slice(PAGE.indexOf('  function renderMenu() {'), PAGE.indexOf('\n  function updateMenu() {'));
-  const foot = render.indexOf("const foot = menu.kind === 'slash' && VR ? VR.rowFor({ kind: menu.kind, query: menu.token.query, agent: AGENT, version: programVersion }, el) : null;");
+  const foot = render.indexOf("const foot = menu.kind === 'slash' && VR ? VR.rowFor({ kind: menu.kind, query: menu.token.query, look: LOOK, version: programVersion }, el) : null;");
   assert.ok(foot > 0, 'renderMenu draws the foot');
   assert.ok(foot > render.indexOf("rows.push(el('div', 'menu-empty', menu.token.query ? 'No matching commands' : 'No slash commands available'))"), 'after the rows and the words for no rows');
   assert.ok(foot < render.indexOf('menuEl.replaceChildren(...rows);'), 'before the rows go in the menu');

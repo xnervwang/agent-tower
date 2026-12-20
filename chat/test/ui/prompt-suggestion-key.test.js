@@ -26,7 +26,7 @@ const KEY = css.rulesOf(read('claude-suggestion-key.css'));
 const CHAT = css.rulesOf(read('chat.css'));
 const LOOK = css.rulesOf(read('claude-look.css'));
 
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 const SHOWN = `${P} #input:placeholder-shown + .input-hint`;
 const ROW = `${SHOWN}.has-suggestion`;
 const WORDS = `${P} .input-hint.has-suggestion > .input-hint-words`;

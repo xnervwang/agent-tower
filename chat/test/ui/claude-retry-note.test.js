@@ -167,7 +167,7 @@ test('paint marks the line and puts the note last, and takes them away with the 
 test('the page paints its working line with it on a Claude Code or OpenCode page, and no longer writes the old line', () => {
   assert.ok(at('retry-note.js') >= 0 && at('retry-note.js') < at('chat.js'), 'loaded before chat.js');
   assert.ok(at('retry-note.css') > at('chat.css') && at('retry-note.css') > at('claude-look.css') && at('retry-note.css') < at('claude-view-under.css'));
-  assert.match(CHAT, /const RN = AGENT !== 'Codex' && window\.ChatRetryNote \? window\.ChatRetryNote : null;/);
+  assert.match(CHAT, /const RN = LOOK === 'panel' && window\.ChatRetryNote \? window\.ChatRetryNote : null;/);
   assert.match(CHAT, /RN\.lapsed\(head\.retry, now\)/);
   assert.match(CHAT, /paintFocusClock\(right\);\n[^\n]*\n\s*if \(RN\) RN\.paint\(statusEl, r, now\);/, 'after the line\'s own words');
   assert.doesNotMatch(CHAT, /Retrying, attempt/);
@@ -181,8 +181,8 @@ const ruleOf = (sel) => {
 };
 
 test('the note is in the quiet ink at 12/13 of the chat\'s size, lined up with the row\'s words, on a line of its own', () => {
-  assert.match(ruleOf('body:not([data-agent="Codex"]) #status[data-retry-note]'), /flex-wrap: wrap;/);
-  const note = ruleOf('body:not([data-agent="Codex"]) #status > .st-note');
+  assert.match(ruleOf('body[data-look="panel"] #status[data-retry-note]'), /flex-wrap: wrap;/);
+  const note = ruleOf('body[data-look="panel"] #status > .st-note');
   for (const d of ['flex: 0 0 100%;', 'padding-left: 20px;', 'color: var(--cc-quiet);', 'font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);',
     'font-variant-numeric: tabular-nums;']) assert.ok(note.includes(d), d);
   const dots = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
@@ -190,8 +190,8 @@ test('the note is in the quiet ink at 12/13 of the chat\'s size, lined up with t
 });
 
 test('the row\'s dots take the quiet ink, or the warning colour with the words in the strong ink, and stand still', () => {
-  assert.match(ruleOf('body:not([data-agent="Codex"]) #status.working[data-retry]'), /--st-dots: var\(--cc-quiet\);/);
-  assert.match(ruleOf('body:not([data-agent="Codex"]) #status.working[data-retry="warns"]'), /--st-dots: var\(--cc-warning-mark\);/);
-  assert.match(ruleOf('body:not([data-agent="Codex"]) #status.working[data-retry="warns"] > .st-word'), /color: var\(--cc-ink-strong\);/);
-  assert.match(ruleOf('body:not([data-agent="Codex"]) #status[data-retry-still] .st-dots i'), /animation: none;/);
+  assert.match(ruleOf('body[data-look="panel"] #status.working[data-retry]'), /--st-dots: var\(--cc-quiet\);/);
+  assert.match(ruleOf('body[data-look="panel"] #status.working[data-retry="warns"]'), /--st-dots: var\(--cc-warning-mark\);/);
+  assert.match(ruleOf('body[data-look="panel"] #status.working[data-retry="warns"] > .st-word'), /color: var\(--cc-ink-strong\);/);
+  assert.match(ruleOf('body[data-look="panel"] #status[data-retry-still] .st-dots i'), /animation: none;/);
 });

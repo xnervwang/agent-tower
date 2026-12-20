@@ -89,6 +89,7 @@ function page(agent, theme, { reader = false } = {}) {
   doc.body.className = `vscode-${theme}${reader ? ' vscode-using-screen-reader' : ''}`;
   doc.body.classList = { contains: (c) => doc.body.className.split(/\s+/).includes(c) };
   doc.body.setAttribute('data-agent', agent);
+  doc.body.setAttribute('data-look', agent === 'Codex' ? 'codex' : 'panel');
   doc.documentElement.append(doc.body);
   const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const log = el('div');
@@ -198,9 +199,9 @@ const COMMAND = 'cd notes && grep --line-number alpha-beta file-one.txt | sort\n
 
 test("the sheet draws a card's command lines and boxes in a dark theme at the lightness and chroma the panel's new look holds them to", () => {
   assert.deepEqual(FILLS.map((r) => r.selector), [
-    'body.vscode-dark[data-agent="Codex"] .permission .perm-what.mono > .cmd-line',
-    'body.vscode-dark:not([data-agent="Codex"]) .permission .perm-what.mono > .cmd-line',
-    'body.vscode-dark:not([data-agent="Codex"]) .permission .perm-box-text',
+    'body.vscode-dark[data-look="codex"] .permission .perm-what.mono > .cmd-line',
+    'body.vscode-dark[data-look="panel"] .permission .perm-what.mono > .cmd-line',
+    'body.vscode-dark[data-look="panel"] .permission .perm-box-text',
   ]);
   for (const r of FILLS) {
     assert.equal(r.at, FILL, 'only where forced colours are off and a colour can be worked out from another');

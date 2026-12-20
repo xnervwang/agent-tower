@@ -56,14 +56,14 @@ test('plan mode\'s pill has its own drawn icon: the page from the panel\'s new l
 });
 
 test('a plan row\'s title wraps whole, and is underlined in a high contrast theme', () => {
-  const wrap = rule('body:not([data-agent="Codex"]) .tool > .tool-head .tool-summary.plan-link,\nbody:not([data-agent="Codex"]) .ask-plan-line > [role="link"]');
+  const wrap = rule('body[data-look="panel"] .tool > .tool-head .tool-summary.plan-link,\nbody[data-look="panel"] .ask-plan-line > [role="link"]');
   assert.match(wrap, /white-space: normal;/);
   assert.match(wrap, /overflow: visible;/);
-  assert.match(rule('body.vscode-high-contrast:not([data-agent="Codex"]) .tool > .tool-head .tool-summary.plan-link,\nbody.vscode-high-contrast:not([data-agent="Codex"]) .ask-plan-line > [role="link"]'), /text-decoration: underline;/);
+  assert.match(rule('body.vscode-high-contrast[data-look="panel"] .tool > .tool-head .tool-summary.plan-link,\nbody.vscode-high-contrast[data-look="panel"] .ask-plan-line > [role="link"]'), /text-decoration: underline;/);
 });
 
 test('a failed turn\'s error words are at weight 500 in the error ink', () => {
-  const head = rule('body:not([data-agent="Codex"]) .turn-error .error-head');
+  const head = rule('body[data-look="panel"] .turn-error .error-head');
   assert.match(head, /font-weight: 500;/);
   assert.match(head, /color: var\(--cc-error-text, var\(--vscode-errorForeground\)\);/);
 });

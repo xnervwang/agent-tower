@@ -72,7 +72,7 @@ test('Open diff shows while the pointer is anywhere on a Claude Code row, and ev
   const edge = rule('body[data-agent="Claude Code"]:not(.vscode-high-contrast) .tool > .tool-body');
   assert.match(edge, /border-color: var\(--cc-well-border\);/);
   const look = fs.readFileSync(path.join(ROOT, 'media', 'claude-row-look.css'), 'utf8');
-  assert.match(look, /body:not\(\[data-agent="Codex"\]\)\.vscode-light \{\n\s*--cc-well-border: var\(--at-hairline\);/, 'a light theme\'s well edge is the hairline');
+  assert.match(look, /body\[data-look="panel"\]\.vscode-light \{\n\s*--cc-well-border: var\(--at-hairline\);/, 'a light theme\'s well edge is the hairline');
   const chat = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
   assert.match(chat, /--at-hairline: color-mix\(in srgb, var\(--at-fg\) 11%, transparent\);/, 'the text colour at 11%');
 });

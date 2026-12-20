@@ -9,7 +9,7 @@
    reduced. It is a popover, over everything else on the page; the page places it. A Codex page keeps the browser's
    tooltip. */
 
-body:not([data-agent="Codex"]) .cc-page-tip {
+body[data-look="panel"] .cc-page-tip {
   position: fixed;
   z-index: 1000;
   inset: auto;
@@ -37,18 +37,18 @@ body:not([data-agent="Codex"]) .cc-page-tip {
   user-select: none;
   animation: cc-page-tip-in 0.12s cubic-bezier(0.165, 0.84, 0.44, 1);
 }
-body:not([data-agent="Codex"]) .cc-page-tip[data-wide] {
+body[data-look="panel"] .cc-page-tip[data-wide] {
   max-width: calc(100vw - 16px);
 }
-body:not([data-agent="Codex"]) .cc-page-tip[hidden],
-body[data-agent="Codex"] .cc-page-tip {
+body[data-look="panel"] .cc-page-tip[hidden],
+body[data-look="codex"] .cc-page-tip {
   display: none;
 }
-body.vscode-reduce-motion:not([data-agent="Codex"]) .cc-page-tip {
+body.vscode-reduce-motion[data-look="panel"] .cc-page-tip {
   animation: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  body:not([data-agent="Codex"]) .cc-page-tip {
+  body[data-look="panel"] .cc-page-tip {
     animation: none;
   }
 }

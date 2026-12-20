@@ -151,7 +151,7 @@ test('the host gives the page the file of a task\'s output and a subagent that w
 });
 
 test('the page draws a Claude Code or OpenCode conversation\'s subagents and background tasks as rows, and a task\'s details hold its Stop', () => {
-  assert.match(PAGE, /if \(e\.kind === 'command' && MX && AGENT !== 'Codex'\) return taskRow\(e, title, notes\);/, "a Codex conversation's keep Codex's card");
+  assert.match(PAGE, /if \(e\.kind === 'command' && MX && LOOK === 'panel'\) return taskRow\(e, title, notes\);/, "a Codex conversation's keep Codex's card");
   const ROW = PAGE.slice(PAGE.indexOf('  function taskRow(e, title, notes) {'), PAGE.indexOf('  function detailTask(m) {'));
   assert.match(ROW, /c\.dataset\.detail = e\.key;/);
   assert.doesNotMatch(ROW, /withStop|stopButton/, 'no Stop on the row');

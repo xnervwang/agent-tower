@@ -271,8 +271,15 @@ const HIGHLIGHT = ['..', 'node_modules', '@highlightjs', 'cdn-assets'];
    blocks stay code. */
 const MERMAID = ['..', 'node_modules', '@mermaid-js', 'tiny', 'dist'];
 const MAX_PATHS = 200;
-/* Agent names by engine id (src/engines/contract.js). */
-const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
+/* Each engine's page by engine id (src/engines/contract.js): its agent's name, and the look the page is drawn in, which
+   the page's body carries as data-look for media/chat.css and media/chat.js (LOOK): 'codex', drawn as Codex's own panel,
+   or 'panel', drawn as the Claude Code panel. */
+const ENGINE_PAGES = Object.freeze({
+  opencode: Object.freeze({ name: 'OpenCode', look: 'panel' }),
+  claude: Object.freeze({ name: 'Claude Code', look: 'panel' }),
+  codex: Object.freeze({ name: 'Codex', look: 'codex' }),
+});
+const AGENT_NAMES = Object.freeze(Object.fromEntries(Object.entries(ENGINE_PAGES).map(([id, p]) => [id, p.name])));
 /* The engines that tell the model the user's words when a request is denied with them, as the box for what to do
    instead on Claude Code's card does: Claude Code's can_use_tool answer carries a message, OpenCode's words go as the
    next message (DENY_NEXT_MESSAGE_ENGINES), and Codex's engine, whose answer is a decision word, sends them itself once
@@ -738,6 +745,11 @@ async function focusGroupOf(vscode, right) {
 
 /* The line under the mark of an empty page: a Claude Code or OpenCode page has the Claude Code panel's words, a Codex
    page a line of the same kind naming Codex. */
+/* The words of caps message `caps`'s fields that are on, in their order, as the page's body carries them (data-caps). */
+function capsWordsOf(caps) {
+  return Object.keys(caps || {}).filter((k) => caps[k] === true).join(' ');
+}
+
 function welcomeWords(engine, agent) {
   return engine === 'codex' ? `Ask ${agent} about this project, or tell it what to change.` : 'What to do first? Ask about this codebase or we can start writing code.';
 }
@@ -1214,6 +1226,10 @@ class ChatPanel {
     const nonce = crypto.randomBytes(16).toString('base64');
     const engine = this.conversation && AGENT_NAMES[this.conversation.engine] ? this.conversation.engine : 'opencode';
     const agent = AGENT_NAMES[engine];
+    /* The words of the abilities the page's first caps message turns on (capsOf), on its body as data-caps, which the
+       page writes again on each caps message (media/chat.js noteCaps). */
+    let capWords = '';
+    try { capWords = this.conversation ? capsWordsOf(this.capsOf()) : ''; } catch (_) { capWords = ''; }
     /* The conversation's folder and, when it goes through a symbolic link, its real path: programs print either. */
     const cwd = (this.conversation && this.conversation.cwd) || '';
     let real = '';
@@ -1316,7 +1332,7 @@ ${pageRebuild.watchScript(nonce, earlyKeys.inline() + chatFonts.inline())}
 ${files.styles}
 ${chatFonts.style(chatFonts.read(this.vscode))}
 </head>
-<body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}" data-opening="${opening}"${this.givenViews ? ` data-views="${attr(JSON.stringify(this.givenViews))}"` : ''}${cxWhere ? ` data-cx-where="${attr(JSON.stringify(cxWhere))}"` : ''}>
+<body data-agent="${agent}" data-look="${ENGINE_PAGES[engine].look}" data-caps="${attr(capWords)}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}" data-opening="${opening}"${this.givenViews ? ` data-views="${attr(JSON.stringify(this.givenViews))}"` : ''}${cxWhere ? ` data-cx-where="${attr(JSON.stringify(cxWhere))}"` : ''}>
 ${openingSplash.markup({ engine, title: splashTitle, pageLate: true })}${wholePage ? `<div id="cxOpening" aria-hidden="true">${AGENT_MARKS.codex}</div>` : ''}${pageHead}<div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
@@ -2593,8 +2609,15 @@ ${files.scripts}
   }
 
   postCaps() {
+    this.post({ type: 'caps', ...this.capsOf() });
+    this.postIdeContext();
+  }
+
+  /* What the page can offer for the conversation: the caps message's fields (media/chat.js caps), whose words of those
+     that are on the page's body also carries (html, data-caps). */
+  capsOf() {
     const a = this.read('attachments', {});
-    this.post({ type: 'caps', images: a.images === true, files: a.files === true && !!this.findFiles, selection: a.selection === true && !!this.selection,
+    return { images: a.images === true, files: a.files === true && !!this.findFiles, selection: a.selection === true && !!this.selection,
       pdf: a.pdf === true, text: a.text === true, anyFile: a.anyFile === true,
       rewind: !!this.rewind, info: !!this.info, replyImages: this.drawsImages(), connect: !!this.connectProvider, forkFrom: !!this.forkFrom,
       rewindModes: this.rewind ? this.rewindModes.slice() : [],
@@ -2609,8 +2632,7 @@ ${files.scripts}
       sideQuestion: typeof this.conversation.sideQuestion === 'function',
       sendBlock: sendBlocked.blockOf(this.conversation),
       /* The system this extension host runs on, which stops the agent map's work: the page words a worker's Stop by it. */
-      hostOs: process.platform });
-    this.postIdeContext();
+      hostOs: process.platform };
   }
 
   /* What a rewind of the conversation can take back (contract.js rewindModes), for the page's offers. */

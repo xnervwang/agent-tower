@@ -133,7 +133,7 @@ function page(agent, s, { seen = {} } = {}) {
   }
   const posted = [];
   const ctx = {
-    window: { FocusView: FV, FocusFolds: FF }, AGENT: agent, document: doc, P, nodes, ordered, head: { status: s.status },
+    window: { FocusView: FV, FocusFolds: FF }, AGENT: agent, LOOK: agent === 'Codex' ? 'codex' : 'panel', document: doc, P, nodes, ordered, head: { status: s.status },
     view: { focus: true }, subView: 'all', api: { postMessage: (m) => posted.push(JSON.parse(JSON.stringify(m))) },
     CFA: null, CL: null, O: { failedCode: () => null }, bgRefused: () => false, paintFocus() {},
     el: (tag, cls) => { const e = make(doc, tag); if (cls) e.className = cls; return e; },

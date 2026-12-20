@@ -20,7 +20,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const SHEET = rulesOf(read('claude-ended-fold.css'));
 const LOOK = rulesOf(read('claude-row-look.css'));
 
-const PG = 'body:not([data-agent="Codex"])';
+const PG = 'body[data-look="panel"]';
 const BUTTON = `${PG} .tool-head > .tool-state.ended-fold`;
 const COUNT = `${PG} .tool-head > .tool-state.count-fold`;
 const PRIMARY = 'var(--cc-primary, var(--vscode-foreground))';

@@ -95,7 +95,7 @@ function page() {
   const document = { ...doc, body: node('body') };
   document.body.root = true;
   const env = {
-    P, AGENT: 'Claude Code', META_OVER: true, NEW_LOOK: true, head, log, document, SVG_NS: 'http://www.w3.org/2000/svg',
+    P, AGENT: 'Claude Code', LOOK: 'panel', NEW_LOOK: true, head, log, document, SVG_NS: 'http://www.w3.org/2000/svg',
     nodes: new Map(), ordered: [], userEntries: [], turnLast: new Map(), toRender: new Set(), plainOpen: new Set(), resetting: false,
     entriesDrawn: 0, staged: node('div'), cardRows: new WeakMap(), statusEl: node('div', 'status'), queuedEl: node('div', 'queued'),
     el: (tag, cls, text) => node(tag, cls, text), icon: (n) => node('span', `codicon codicon-${n}`),
@@ -223,7 +223,7 @@ test("with a narration as the turn's last row, Focus view's fold before it no lo
 
 test("a narration's words take the reply's prose, on a line with the hint after their last paragraph, the hint in the quiet ink at the panel's secondary size", () => {
   const rule = (sel) => {
-    const at = PROSE.indexOf(`\nbody:not([data-agent="Codex"]) ${sel} {`);
+    const at = PROSE.indexOf(`\nbody[data-look="panel"] ${sel} {`);
     assert.ok(at >= 0, `claude-reply-prose.css has ${sel}`);
     return PROSE.slice(at, PROSE.indexOf('}', at));
   };

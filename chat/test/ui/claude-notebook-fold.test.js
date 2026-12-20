@@ -35,10 +35,10 @@ const changeLabel = (() => {
   const to = PAGE.indexOf('\n  }\n', PAGE.indexOf('  function countRole(', from)) + 4;
   assert.ok(from > 0 && to > from, 'the page has changeLabel');
   const window = { ClaudeRequestCard: RC, ClaudeCountLead: CL };
-  const MARKS = new Function('AGENT', 'window', `${pageLine('  const MARKS = ')}\nreturn MARKS;`)(AGENT, window);
-  const LEAD = new Function('AGENT', 'window', `${pageLine('  const CLEAD = ')}\nreturn CLEAD;`)(AGENT, window);
+  const MARKS = new Function('AGENT', 'window', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${pageLine('  const MARKS = ')}\nreturn MARKS;`)(AGENT, window);
+  const LEAD = new Function('AGENT', 'window', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${pageLine('  const CLEAD = ')}\nreturn CLEAD;`)(AGENT, window);
   const document = { createTextNode: (t) => { const n = fakeEl('#text'); n._text = String(t); return n; } };
-  return new Function('document', 'el', 'AGENT', 'MARKS', 'CLEAD', `${PAGE.slice(from, to)}\nreturn changeLabel;`)(document, el, AGENT, MARKS, LEAD);
+  return new Function('document', 'el', 'AGENT', 'MARKS', 'CLEAD', `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${PAGE.slice(from, to)}\nreturn changeLabel;`)(document, el, AGENT, MARKS, LEAD);
 })();
 
 /* The classes chat.js counts a state's children by when it asks whether the state shows a count (`counted`). */

@@ -245,7 +245,7 @@ test('the Share feedback dialog can be sent once a kind is picked and its detail
 });
 
 test('chat.js makes the part on a Codex page only and draws its rows in the / and @ list', () => {
-  assert.match(PAGE, /const CX = AGENT === 'Codex' && window\.CodexComposer \? window\.CodexComposer\.create\(/);
+  assert.match(PAGE, /const CX = LOOK === 'codex' && window\.CodexComposer \? window\.CodexComposer\.create\(/);
   assert.match(PAGE, /if \(CX && CX\.owns\(menu\.kind\)\) rows\.push\(\.\.\.CX\.rows\(menu\)\);/);
   assert.deepEqual(['skill', 'plus', 'approve', 'slash', 'at'].map((k) => CX.create({ api: { postMessage() {} }, el: () => ({}), icon: () => ({}) }).owns(k)), [true, true, true, false, true],
     'the @ list too, which on a Codex page is the "+" menu');

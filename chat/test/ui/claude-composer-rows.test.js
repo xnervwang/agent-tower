@@ -25,7 +25,7 @@ const RULES = css.rulesOf(CSS);
 const CHAT_RULES = css.rulesOf(CHAT_CSS);
 const of = (selector, rules = RULES) => css.of(rules, selector);
 
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-look="panel"]';
 const INPUT = `${P} #input`;
 const MARKS = `${P} .input-marks`;
 const HINT = `${P} #input:placeholder-shown + .input-hint`;

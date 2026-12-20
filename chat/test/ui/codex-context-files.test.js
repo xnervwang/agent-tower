@@ -56,13 +56,13 @@ test('the cards go with the message: the lines as its ranges, the whole files as
 
 test('the square is drawn as Codex\'s panel draws a context file: 122px, 10px corners, a 90px top and a 32px bar in 11px type', () => {
   const rule = (sel) => { const i = CSS.indexOf(`${sel} {`); assert.ok(i >= 0, sel); return CSS.slice(i, CSS.indexOf('}', i)); };
-  const tile = rule('body[data-agent="Codex"] #attachments .att-card.cx-file-tile');
+  const tile = rule('body[data-look="codex"] #attachments .att-card.cx-file-tile');
   for (const want of ['width: 122px;', 'height: 122px;', 'border-radius: 10px;', 'flex-direction: column;', 'font-size: 11px;', 'padding: 0;',
     'background: color-mix(in srgb, var(--vscode-editor-background, var(--page-bg)) 78%, #000);']) assert.ok(tile.includes(want), want);
-  assert.ok(rule('body[data-agent="Codex"] .cx-tile-top').includes('flex: 0 0 90px;'));
-  const bar = rule('body[data-agent="Codex"] .cx-tile-bar');
+  assert.ok(rule('body[data-look="codex"] .cx-tile-top').includes('flex: 0 0 90px;'));
+  const bar = rule('body[data-look="codex"] .cx-tile-bar');
   for (const want of ['flex: 0 0 32px;', 'gap: 4px;', 'padding: 0 8px;', 'background: var(--vscode-editor-background, var(--page-bg));']) assert.ok(bar.includes(want), want);
-  assert.ok(rule('body[data-agent="Codex"] #attachments .att-card.cx-file-tile:hover .cx-res-remove').includes('opacity: 1;'), 'its × shows while the pointer is on it');
+  assert.ok(rule('body[data-look="codex"] #attachments .att-card.cx-file-tile:hover .cx-res-remove').includes('opacity: 1;'), 'its × shows while the pointer is on it');
 });
 
 test('a ref without a path stays for the words, as before', () => {

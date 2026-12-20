@@ -132,6 +132,7 @@ test('the page starts it as it loads the file, first of its scripts, on a Claude
   for (const [agent, ground] of [['Claude Code', 'editor'], ['OpenCode', 'editor'], ['Codex', undefined]]) {
     const p = pageOf(bg('#121314', '#f3f3f3'), 'vscode-dark');
     p.body.dataset.agent = agent;
+    p.body.dataset.look = agent === 'Codex' ? 'codex' : 'panel';
     const ctx = vm.createContext({ document: p.doc, MutationObserver: p.Observer });
     ctx.self = ctx;
     vm.runInContext(SOURCE, ctx);
@@ -150,33 +151,33 @@ const wins = (selector, over) => {
 };
 
 test("chat.css draws a page with a ground as the panel draws its page: its background, its ink and its well", () => {
-  const TAB = ':root[data-place="tab"]:has(> body:not([data-agent="Codex"]))';
-  const ON_EDITOR = ':root:has(> body[data-ground="editor"]:not([data-agent="Codex"]))';
-  const ON_SIDE = ':root:has(> body[data-ground="side-bar"]:not([data-agent="Codex"]))';
+  const TAB = ':root[data-place="tab"]:has(> body[data-look="panel"])';
+  const ON_EDITOR = ':root:has(> body[data-ground="editor"][data-look="panel"])';
+  const ON_SIDE = ':root:has(> body[data-ground="side-bar"][data-look="panel"])';
   assert.equal(ruleFor(ON_EDITOR)['--page-bg'], 'var(--vscode-editor-background, var(--vscode-sideBar-background))', "'editor': on the editor's background");
   assert.equal(ruleFor(ON_SIDE)['--page-bg'], 'var(--vscode-sideBar-background, var(--vscode-editor-background))', "'side-bar': on the side bar's");
   assert.ok(wins(ON_EDITOR, ':root') && wins(ON_SIDE, ':root') && wins(ON_SIDE, TAB), 'wherever the page is, in a tab too');
 
-  const DARK_INK = ':root:has(> body.vscode-dark[data-ground]:not([data-agent="Codex"]))';
-  const LIGHT_INK = ':root:has(> body.vscode-light[data-ground]:not([data-agent="Codex"]))';
+  const DARK_INK = ':root:has(> body.vscode-dark[data-ground][data-look="panel"])';
+  const LIGHT_INK = ':root:has(> body.vscode-light[data-ground][data-look="panel"])';
   assert.equal(ruleFor(DARK_INK)['--at-fg'], 'oklab(from var(--vscode-foreground) max(l, 0.79) a b)', 'the ink at a lightness of at least .79 in a dark theme');
   assert.equal(ruleFor(LIGHT_INK)['--at-fg'], 'oklab(from var(--vscode-foreground) min(l, 0.5) a b)', 'and at most .5 in a light one');
   assert.ok(wins(DARK_INK, ':root') && wins(LIGHT_INK, ':root'), 'over the theme\'s own');
 
-  assert.deepEqual(ruleFor('body[data-ground]:not([data-agent="Codex"])'), { '--vscode-foreground': 'var(--at-fg)', '--vscode-icon-foreground': 'var(--at-fg)' },
+  assert.deepEqual(ruleFor('body[data-ground][data-look="panel"]'), { '--vscode-foreground': 'var(--at-fg)', '--vscode-icon-foreground': 'var(--at-fg)' },
     "the page's text and its icons in that ink");
-  assert.deepEqual(ruleFor('body[data-ground="side-bar"]:not([data-agent="Codex"])'), { '--vscode-editor-background': 'var(--vscode-sideBar-background)', '--vscode-editor-foreground': 'var(--at-fg)' },
+  assert.deepEqual(ruleFor('body[data-ground="side-bar"][data-look="panel"]'), { '--vscode-editor-background': 'var(--vscode-sideBar-background)', '--vscode-editor-foreground': 'var(--at-fg)' },
     "'side-bar': the side bar's background stands in for the editor's, the text of code in the page's ink");
-  assert.deepEqual(ruleFor('body[data-ground="both"]:not([data-agent="Codex"])'), { '--vscode-editor-foreground': 'var(--at-ink-strong)', '--cc-code-foreground': 'var(--at-fg)' },
+  assert.deepEqual(ruleFor('body[data-ground="both"][data-look="panel"]'), { '--vscode-editor-foreground': 'var(--at-ink-strong)', '--cc-code-foreground': 'var(--at-fg)' },
     "'both': the editor's text in the strong ink, the text of code in a call's box and a code block in the page's ink");
-  assert.equal(ruleFor('body:is([data-ground="side-bar"], [data-ground="both"]):not([data-agent="Codex"])').color, 'var(--vscode-editor-foreground)', 'and the page\'s text in that of code');
-  assert.ok(wins('body:is([data-ground="side-bar"], [data-ground="both"]):not([data-agent="Codex"])', 'body'));
+  assert.equal(ruleFor('body:is([data-ground="side-bar"], [data-ground="both"])[data-look="panel"]').color, 'var(--vscode-editor-foreground)', 'and the page\'s text in that of code');
+  assert.ok(wins('body:is([data-ground="side-bar"], [data-ground="both"])[data-look="panel"]', 'body'));
 
-  const LIGHT_WELL = 'body.vscode-light[data-ground]:not([data-agent="Codex"])';
+  const LIGHT_WELL = 'body.vscode-light[data-ground][data-look="panel"]';
   assert.equal(ruleFor(LIGHT_WELL)['--at-well'], '#00000008', "a light page's well is the faint one");
   assert.ok(wins(LIGHT_WELL, 'body.vscode-light'), "over a light theme's own");
 
-  const BOXES = ':root:not([data-place="tab"]) body[data-ground]:not([data-agent="Codex"]) :is(.tool-body, .changes-box, .child:not(.tool.has-prompt > .child), .question.settled .q-form:not(.q-box > .q-form), .plan-box, .md pre)';
+  const BOXES = ':root:not([data-place="tab"]) body[data-ground][data-look="panel"] :is(.tool-body, .changes-box, .child:not(.tool.has-prompt > .child), .question.settled .q-form:not(.q-box > .q-form), .plan-box, .md pre)';
   assert.equal(ruleFor(BOXES).background, 'var(--at-well)', "in the side bar the boxes that take the editor's background take the page's well, on any ground");
   for (const box of ['.tool-body', '.changes-box', '.child', '.plan-box', '.md pre']) assert.ok(wins(BOXES, box), `over ${box}'s own`);
 
@@ -185,6 +186,6 @@ test("chat.css draws a page with a ground as the panel draws its page: its backg
   /* A shell call's box has its well on a Codex page as on the other pages; none of the other rules reaches a Codex
      page. */
   const shellBox = (sel) => / \.tool\.cc-shell > \.tool-body$/.test(sel);
-  assert.deepEqual(grounds.filter((r) => !r.selector.includes(':not([data-agent="Codex"])') && !shellBox(r.selector)).map((r) => r.selector), [],
+  assert.deepEqual(grounds.filter((r) => !r.selector.includes('[data-look="panel"]') && !shellBox(r.selector)).map((r) => r.selector), [],
     "none of these rules reaches a Codex page except the one for a shell call's box");
 });

@@ -23,7 +23,7 @@ const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 const css = fs.readFileSync(path.join(ROOT, 'media', 'claude-command-note.css'), 'utf8');
-const P = 'body:not([data-agent="Codex"]) .notice.level-local.note-form';
+const P = 'body[data-look="panel"] .notice.level-local.note-form';
 
 /* The declarations of the rule whose selector is `sel`. */
 function rule(sel) {
@@ -56,8 +56,8 @@ test('the sheet comes after chat.css, whose rules for a command\'s line it repla
 });
 
 test('the page hands a command\'s line to claude-command-note.js, and stamps only a line of no kind', () => {
-  assert.match(PAGE, /const noted = NEW_LOOK && AGENT !== 'Codex' && CN \? CN\.kindOf\(item\) : '';\n\s*if \(CN\) CN\.paint\(entry, item, noted, \{ el, actButton, stamp \}\);\n\s*if \(!noted\) \{\n\s*entry\.lineTime\.hidden = rewound;\n\s*if \(!rewound\) stampIn\(entry\.lineTime, item\);\n\s*\}/);
-  assert.match(PAGE, /const CN = AGENT !== 'Codex' && window\.ClaudeCommandNote \? window\.ClaudeCommandNote : null;/);
+  assert.match(PAGE, /const noted = NEW_LOOK && LOOK === 'panel' && CN \? CN\.kindOf\(item\) : '';\n\s*if \(CN\) CN\.paint\(entry, item, noted, \{ el, actButton, stamp \}\);\n\s*if \(!noted\) \{\n\s*entry\.lineTime\.hidden = rewound;\n\s*if \(!rewound\) stampIn\(entry\.lineTime, item\);\n\s*\}/);
+  assert.match(PAGE, /const CN = LOOK === 'panel' && window\.ClaudeCommandNote \? window\.ClaudeCommandNote : null;/);
   assert.ok(at('page-extras.js') < at('claude-command-note.js') && at('claude-command-note.js') < at('chat.js'), 'after page-extras.js, before chat.js');
 });
 
@@ -126,14 +126,14 @@ test('the line under a /clear has no time and no Copy, and a line of no kind los
 });
 
 test('a note\'s time and Copy are in a 24px row 3px under its words, the time at its right in the stamp\'s size and the quiet ink, shown on pointing or under the last reply', () => {
-  assert.equal(rule('body:not([data-agent="Codex"]) .notice.level-local.said-note'), 'margin-bottom: -6px;');
-  assert.equal(rule('body:not([data-agent="Codex"]) .notice.said-note > .reply-acts'), 'height: 24px; margin-top: 3px; white-space: normal;');
-  assert.equal(rule('body:not([data-agent="Codex"]) .notice.said-note > .reply-acts > .reply-act'), 'margin-block: 0;');
-  assert.equal(rule('body:not([data-agent="Codex"]) .notice.said-note > .time'), 'position: absolute; right: 0; bottom: 0; margin: 0; font-family: inherit; font-size: calc(var(--vscode-chat-font-size, 13px) * 0.85); line-height: 24px; color: var(--at-ink-quiet);');
-  assert.match(css, /\.notice\.said-note > \.time,\nbody:not\(\[data-agent="Codex"\]\) \.notice\.said-note > \.reply-acts > \.reply-act \{\n {2}opacity: 0;\n\}/);
-  assert.match(css, /\.notice\.said-note:is\(:hover, :focus-within, \.last-reply\) > \.time,\nbody:not\(\[data-agent="Codex"\]\) \.notice\.said-note:is\(:hover, :focus-within, \.last-reply\) > \.reply-acts > \.reply-act \{\n {2}opacity: 1;\n\}/);
+  assert.equal(rule('body[data-look="panel"] .notice.level-local.said-note'), 'margin-bottom: -6px;');
+  assert.equal(rule('body[data-look="panel"] .notice.said-note > .reply-acts'), 'height: 24px; margin-top: 3px; white-space: normal;');
+  assert.equal(rule('body[data-look="panel"] .notice.said-note > .reply-acts > .reply-act'), 'margin-block: 0;');
+  assert.equal(rule('body[data-look="panel"] .notice.said-note > .time'), 'position: absolute; right: 0; bottom: 0; margin: 0; font-family: inherit; font-size: calc(var(--vscode-chat-font-size, 13px) * 0.85); line-height: 24px; color: var(--at-ink-quiet);');
+  assert.match(css, /\.notice\.said-note > \.time,\nbody\[data-look="panel"\] \.notice\.said-note > \.reply-acts > \.reply-act \{\n {2}opacity: 0;\n\}/);
+  assert.match(css, /\.notice\.said-note:is\(:hover, :focus-within, \.last-reply\) > \.time,\nbody\[data-look="panel"\] \.notice\.said-note:is\(:hover, :focus-within, \.last-reply\) > \.reply-acts > \.reply-act \{\n {2}opacity: 1;\n\}/);
   const tail = fs.readFileSync(path.join(ROOT, 'media', 'claude-reply-tail.css'), 'utf8');
-  assert.match(tail, /body:not\(\[data-agent="Codex"\]\) :is\(\.msg\.reply, \.notice\.said-note\) > \.reply-acts > \.reply-copy > \.codicon-copy::before \{/, 'the reply\'s Copy button and icon');
+  assert.match(tail, /body\[data-look="panel"\] :is\(\.msg\.reply, \.notice\.said-note\) > \.reply-acts > \.reply-copy > \.codicon-copy::before \{/, 'the reply\'s Copy button and icon');
   assert.match(PAGE, /const said = \(c\) => \(c\.contains\('msg'\) && c\.contains\('reply'\) && !c\.contains\('narration'\)\) \|\| c\.contains\('said-note'\);/, 'a note is a reply to markLines');
   assert.match(PAGE, /act\.title = act\.dataset\.words \|\| REPLY_COPY; act\.setAttribute\('aria-label', act\.dataset\.name \|\| REPLY_COPY_NAME\);/, 'Copy message gets its words back after it copied');
 });
@@ -180,8 +180,8 @@ test('a command\'s answer in no form is drawn as a reply of its own: its time an
 });
 
 test('its words are a reply\'s, 20px in, as far under your message as a reply\'s, after a dash in the quiet ink level with their first line, and its turn has no figures', () => {
-  assert.equal(rule('body:not([data-agent="Codex"]) .notice.level-local.command-answer'), 'position: relative; margin-top: 0; padding: 14.5px 0 0 20px; font-size: var(--vscode-chat-font-size, 13px); line-height: 1.5; color: var(--at-ink-read);');
-  assert.equal(rule('body:not([data-agent="Codex"]) .notice.level-local.command-answer::before'), 'content: ""; position: absolute; left: 3px; top: calc(14.5px + var(--vscode-chat-font-size, 13px) * 0.75 - 0.75px); width: 7px; height: 0; border-top: 1.5px solid var(--at-ink-quiet);');
+  assert.equal(rule('body[data-look="panel"] .notice.level-local.command-answer'), 'position: relative; margin-top: 0; padding: 14.5px 0 0 20px; font-size: var(--vscode-chat-font-size, 13px); line-height: 1.5; color: var(--at-ink-read);');
+  assert.equal(rule('body[data-look="panel"] .notice.level-local.command-answer::before'), 'content: ""; position: absolute; left: 3px; top: calc(14.5px + var(--vscode-chat-font-size, 13px) * 0.75 - 0.75px); width: 7px; height: 0; border-top: 1.5px solid var(--at-ink-quiet);');
   assert.match(PAGE, /it\.otherKind === 'localCommand' && \(!!it\.noteForm \|\| it\.commandAnswer === true \|\| it\.commandResult === true\)/);
 });
 
@@ -214,5 +214,5 @@ test('the page draws a note_and_more\'s more in a span of its own in the reading
   assert.deepEqual(out[1].children.map((c) => c.text), ['and more words']);
   assert.deepEqual(CN.words('note', { ...item, noteForm: 'note' }, 'Done · and more', spans, el), [{ text: 'Done · and more' }], 'a note in the form note keeps its separator');
   assert.deepEqual(CN.words('answer', { otherKind: 'localCommand', commandAnswer: true }, '  a · b', spans, el), [{ text: 'a · b' }], 'an answer is not split');
-  assert.equal(rule('body:not([data-agent="Codex"]) .notice.note-form[data-note-form="note_and_more"] .note-more'), 'color: var(--at-ink-read);');
+  assert.equal(rule('body[data-look="panel"] .notice.note-form[data-note-form="note_and_more"] .note-more'), 'color: var(--at-ink-read);');
 });

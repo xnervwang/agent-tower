@@ -33,57 +33,57 @@
   inherits: true;
   initial-value: 24px;
 }
-body:not([data-agent="Codex"]) .msg.reply.tl:not(.remark) {
+body[data-look="panel"] .msg.reply.tl:not(.remark) {
   --acts-height: 20px;
   --acts-below: 0px;
   --meta-end: 54px;
 }
-body:not([data-agent="Codex"]) .msg.reply.tl:is([data-acts-room], .last-reply) {
+body[data-look="panel"] .msg.reply.tl:is([data-acts-room], .last-reply) {
   --acts-height: max(24px, 1.2em);
   --acts-gap: 3px;
   --acts-below: 0px;
   padding-bottom: 0;
 }
-body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room="last-later"] {
+body[data-look="panel"] .msg.reply.tl[data-acts-room="last-later"] {
   --acts-below: 5px;
 }
-body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room="in-turn"] {
+body[data-look="panel"] .msg.reply.tl[data-acts-room="in-turn"] {
   --acts-height: max(20px, 1.2em);
   --acts-gap: -3px;
   --acts-below: 3px;
 }
-body:not([data-agent="Codex"]) .msg.reply.tl:not(.remark) > .meta {
+body[data-look="panel"] .msg.reply.tl:not(.remark) > .meta {
   margin-right: var(--meta-end);
 }
-body:not([data-agent="Codex"]) .msg.reply.tl:is([data-acts-room], .last-reply) > .meta {
+body[data-look="panel"] .msg.reply.tl:is([data-acts-room], .last-reply) > .meta {
   height: var(--acts-height);
   margin: var(--acts-gap) var(--meta-end) calc(var(--acts-below) + var(--line-room, 0px)) 0;
   line-height: var(--acts-height);
 }
-body:not([data-agent="Codex"]) .msg.reply.tl:not(.remark) > .reply-acts {
+body[data-look="panel"] .msg.reply.tl:not(.remark) > .reply-acts {
   box-sizing: border-box;
   width: max-content;
   height: var(--acts-height);
   gap: 0;
   margin: calc(-1 * var(--acts-height) - var(--acts-below) - var(--line-room, 0px)) 0 calc(var(--acts-below) + var(--line-room, 0px)) auto;
 }
-body:not([data-agent="Codex"]) .msg.reply.tl:not(.remark) > .reply-acts > .reply-act {
+body[data-look="panel"] .msg.reply.tl:not(.remark) > .reply-acts > .reply-act {
   width: 24px;
   height: min(var(--acts-height), 24px);
 }
-body:not([data-agent="Codex"]) .msg.reply.tl:not(.remark) > .reply-acts > .reply-act .codicon {
+body[data-look="panel"] .msg.reply.tl:not(.remark) > .reply-acts > .reply-act .codicon {
   font-size: 16px;
 }
-body:not([data-agent="Codex"]) .msg.reply.tl.remark > .reply-acts {
+body[data-look="panel"] .msg.reply.tl.remark > .reply-acts {
   display: none;
 }
-body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room="turn-end"] + .msg.user {
+body[data-look="panel"] .msg.reply.tl[data-acts-room="turn-end"] + .msg.user {
   margin-top: 10px;
 }
-body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room="turn-end"] + .msg.user:has(> .day-line:first-child) {
+body[data-look="panel"] .msg.reply.tl[data-acts-room="turn-end"] + .msg.user:has(> .day-line:first-child) {
   margin-top: 4px;
 }
-body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room][data-acts-line] {
+body[data-look="panel"] .msg.reply.tl[data-acts-room][data-acts-line] {
   --line-room: 2px;
 }
 /* In a log under 230px (chat.css makes #log the container), too narrow for the line beside the buttons once it has a
@@ -92,16 +92,16 @@ body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room][data-acts-line] {
    them on a shared row, and the line has the row's whole width. The class .tl named twice outweighs the rules above,
    claude-reply-tail.css's and claude-reply-body.css's under 381px. */
 @container (max-width: 229px) {
-  body:not([data-agent="Codex"]) .msg.reply.tl.tl:not(.remark) {
+  body[data-look="panel"] .msg.reply.tl.tl:not(.remark) {
     --meta-end: 0px;
   }
-  body:not([data-agent="Codex"]) .msg.reply.tl.tl:not(.remark) > .meta {
+  body[data-look="panel"] .msg.reply.tl.tl:not(.remark) > .meta {
     margin-bottom: 0;
   }
-  body:not([data-agent="Codex"]) .msg.reply.tl.tl:not(.remark) > .reply-acts {
+  body[data-look="panel"] .msg.reply.tl.tl:not(.remark) > .reply-acts {
     margin-top: 0;
   }
-  body:not([data-agent="Codex"]) .msg.reply.tl.tl:not(.remark) > .reply-acts > .reply-act {
+  body[data-look="panel"] .msg.reply.tl.tl:not(.remark) > .reply-acts > .reply-act {
     margin-block: 0;
   }
 }

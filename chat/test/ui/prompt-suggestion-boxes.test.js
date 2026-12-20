@@ -65,7 +65,7 @@ test("the placeholder the page draws itself sits in the message box's own wrappe
   assert.match(PAGE, /const inputHint = el\('div', 'input-hint'\);\n\s*inputHint\.setAttribute\('aria-hidden', 'true'\);\n\s*inputWrap\.append\(inputHint\);/);
   assert.match(PAGE, /else inputHint\.textContent = input\.placeholder;/, 'it shows the message box\'s placeholder');
   assert.match(CSS, /\.input-wrap \{\n\s*position: relative;\n\}/, 'the wrapper places it');
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #input:placeholder-shown \+ \.input-hint \{\n\s*display: block;\n\s*position: absolute;/, 'shown only beside an empty message box');
+  assert.match(CSS, /body\[data-look="panel"\] #input:placeholder-shown \+ \.input-hint \{\n\s*display: block;\n\s*position: absolute;/, 'shown only beside an empty message box');
 });
 
 test("a request card's box for what to do instead and a question card's Other box keep placeholders of their own", () => {

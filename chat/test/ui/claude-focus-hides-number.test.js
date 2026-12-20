@@ -23,8 +23,8 @@ const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8'
 const BASE = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 
-const DENY = 'body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row:focus-within .perm-key';
-const ASK = 'body:not([data-agent="Codex"]) .question.cc-ask:not(.settled) .q-field:has(> .q-other-row:focus-within) > .q-option > .q-num';
+const DENY = 'body[data-look="panel"] .permission:not(.settled) .perm-deny-row:focus-within .perm-key';
+const ASK = 'body[data-look="panel"] .question.cc-ask:not(.settled) .q-field:has(> .q-other-row:focus-within) > .q-option > .q-num';
 
 /* Every rule of the sheet, also those inside @media and @container blocks: { selector, decl } for each selector. */
 function everyRule(css) {
@@ -86,7 +86,7 @@ test("with the focus in the box for other words, the request card's 4 before it 
   assert.equal(rules.length, 1, `claude-look.css has one rule for ${DENY}`);
   assert.deepEqual(rules[0].decl, { visibility: 'hidden' }, 'it hides the number and changes nothing else');
   /* The number's room is its own width, which hiding it does not take away: the box's words stay 30px in. */
-  const key = of(LOOK_RULES, 'body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row .perm-key');
+  const key = of(LOOK_RULES, 'body[data-look="panel"] .permission:not(.settled) .perm-deny-row .perm-key');
   assert.deepEqual([key.flex, key.width, key['min-width']], ['none', '16px', '16px']);
   /* The page's row: the number and the box side by side in one label, the box an input with a name of its own. */
   assert.match(PAGE, /entry\.denyRow = el\('label', 'perm-deny-row'\);\s*entry\.denyRow\.append\(el\('span', 'perm-key', String\(entry\.decide\.length \+ 1\)\), entry\.denyBox\);/);
@@ -140,12 +140,12 @@ test('the keys do what they did: a digit typed in either box is typed, and 4 sti
   const box = { tagName: 'TEXTAREA' };
   assert.equal(keysAnswer({ tagName: 'INPUT', type: 'text' }, box, 60000, false), false, 'with the focus in a box on a card, 1 to 9 are typed into it');
   assert.equal(keysAnswer({ tagName: 'BUTTON' }, box, 0, false), true, 'with the focus on an answer, they answer');
-  assert.match(PAGE, /if \(entry && AGENT !== 'Codex' && e\.key === \(entry\.choiceKey \? entry\.denyKey : '4'\) && !entry\.denyBox\.hidden && !entry\.denyBox\.disabled && entry\.el\.contains\(entry\.denyBox\)\) \{ e\.preventDefault\(\); entry\.denyBox\.focus\(\); return; \}/,
+  assert.match(PAGE, /if \(entry && LOOK === 'panel' && e\.key === \(entry\.choiceKey \? entry\.denyKey : '4'\) && !entry\.denyBox\.hidden && !entry\.denyBox\.disabled && entry\.el\.contains\(entry\.denyBox\)\) \{ e\.preventDefault\(\); entry\.denyBox\.focus\(\); return; \}/,
     "4 takes the focus to the box, whose number then hides, on a Claude Code or OpenCode page");
 });
 
 test('no rule of it reaches a Codex page, and the sheet comes after the page\'s own', () => {
-  for (const s of [DENY, ASK]) assert.ok(s.startsWith('body:not([data-agent="Codex"]) '), `${s} leaves a Codex page out`);
+  for (const s of [DENY, ASK]) assert.ok(s.startsWith('body[data-look="panel"] '), `${s} leaves a Codex page out`);
   const names = pageFiles.STYLES.filter((s) => s[0] === 'media').map((s) => s[1]);
   assert.ok(names.includes('chat.css') && names.indexOf('claude-look.css') > names.indexOf('chat.css'), 'claude-look.css is loaded after chat.css');
 });

@@ -9,10 +9,10 @@
    16px less than the page; taking no pointer; faded in over 0.12s unless motion is reduced. The pointer shows a tip on
    a place's label, which fills its row up to the check, as the panel's does. A Codex page offers no places. */
 
-body:not([data-agent="Codex"]) .cc-place-item > .cc-place-label {
+body[data-look="panel"] .cc-place-item > .cc-place-label {
   flex: auto;
 }
-body:not([data-agent="Codex"]) .cc-place-tip {
+body[data-look="panel"] .cc-place-tip {
   position: fixed;
   overflow: hidden;
   box-sizing: border-box;
@@ -38,14 +38,14 @@ body:not([data-agent="Codex"]) .cc-place-tip {
   user-select: none;
   animation: cc-place-tip-in 0.12s cubic-bezier(0.165, 0.84, 0.44, 1);
 }
-body:not([data-agent="Codex"]) .cc-place-tip[hidden] {
+body[data-look="panel"] .cc-place-tip[hidden] {
   display: none;
 }
-body.vscode-reduce-motion:not([data-agent="Codex"]) .cc-place-tip {
+body.vscode-reduce-motion[data-look="panel"] .cc-place-tip {
   animation: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  body:not([data-agent="Codex"]) .cc-place-tip {
+  body[data-look="panel"] .cc-place-tip {
     animation: none;
   }
 }

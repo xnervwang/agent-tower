@@ -26,7 +26,7 @@ const slice = (from, to) => {
 };
 
 test('the log is a region named for the session that a click on its empty room gives the focus to, with no ring', () => {
-  assert.match(PAGE, /\n {2}log\.tabIndex = 0;\n {2}log\.setAttribute\('role', 'region'\);\n {2}log\.setAttribute\('aria-label', AGENT === 'Codex' \? 'Conversation' : `\$\{AGENT\} session`\);\n/,
+  assert.match(PAGE, /\n {2}log\.tabIndex = 0;\n {2}log\.setAttribute\('role', 'region'\);\n {2}log\.setAttribute\('aria-label', LOOK === 'codex' \? 'Conversation' : `\$\{AGENT\} session`\);\n/,
     "Claude Code session, OpenCode session, or Conversation on Codex's page, in the order of Tab");
   assert.match(CSS, /\n#log:focus \{\n {2}outline: none;\n\}\n/, 'no ring, as on both panels');
 });
@@ -49,7 +49,7 @@ test('Enter with the focus on the log answers the request waiting, as from nowhe
     "Claude Code's page: its card's lit answer, as from nowhere");
   assert.match(PAGE, /const at = document\.activeElement;\n\s*const on = openPermission\(at === log \? undefined : at\);\n\s*if \(on && \(at === log \? !menu && !on\.el\.classList\.contains\('folded'\) : P\.enterAnswers\(at, input, on\.el, !!menu\)\) && answerFirst\(on\)\) \{ e\.preventDefault\(\); return; \}/,
     'the other pages: the oldest request waiting, unless its card is folded');
-  assert.match(PAGE, /const reach = !!ask && !typing && !ownButton && \(AGENT === 'Codex' \? \(ask\.el\.contains\(at\) \? !cxCovered\(ask\.el\) : cxPageEnter\(ask, e, at\)\) : at === document\.body \|\| at === log \|\| ask\.el\.contains\(at\)\);\n[^\n]*\n\s*if \(reach && \(cxPickFirst\(ask, at\) \|\| can\)\) \{ e\.preventDefault\(\); answerAsk\(ask, true\); return; \}/,
+  assert.match(PAGE, /const reach = !!ask && !typing && !ownButton && \(LOOK === 'codex' \? \(ask\.el\.contains\(at\) \? !cxCovered\(ask\.el\) : cxPageEnter\(ask, e, at\)\) : at === document\.body \|\| at === log \|\| ask\.el\.contains\(at\)\);\n[^\n]*\n\s*if \(reach && \(cxPickFirst\(ask, at\) \|\| can\)\) \{ e\.preventDefault\(\); answerAsk\(ask, true\); return; \}/,
     "the answer picked on Claude Code's question card");
 });
 
