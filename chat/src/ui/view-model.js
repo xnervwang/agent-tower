@@ -2840,6 +2840,9 @@ function reduce(s, ev, now) {
          the Claude Code panel's new look draws as "Thought for Ns" only from THOUGHT_SHOWN_MS on. */
       if (!ev.delta) {
         const lastRow = s.items[s.items.length - 1];
+        /* A narration whose words streamed is told so with the message of its whole block: the row of those words is
+           marked (Claude Code's engine, mapper.js thoughtMarkOf). */
+        if (ev.narration === true && s.turn && lastRow && lastRow.kind === 'reasoning' && lastRow.turn === s.turn.id && lastRow.narration !== true) s = replace(s, lastRow.id, { narration: true });
         if (!Number.isFinite(ev.durationMs) || ev.durationMs < 0) return s;
         if (s.turn && lastRow && lastRow.kind === 'reasoning' && lastRow.turn === s.turn.id && lastRow.durationMs == null) return replace(s, lastRow.id, { durationMs: ev.durationMs });
         if (ev.durationMs < THOUGHT_SHOWN_MS) return s;
@@ -2854,6 +2857,8 @@ function reduce(s, ev, now) {
          "Thought for Ns" from it. */
       const last = s.items[s.items.length - 1];
       if (Number.isFinite(ev.durationMs) && ev.durationMs >= 0 && last && last.kind === 'reasoning') s = replace(s, last.id, { durationMs: ev.durationMs });
+      /* A thought the model wrote as narration (Claude Code's `narration`), which Focus view keeps out of its folds. */
+      if (ev.narration === true && last && last.kind === 'reasoning' && last.narration !== true) s = replace(s, last.id, { narration: true });
       /* The model that thought, which the page writes after the row's time; on a Claude Code page with the context
          share and the cost a call takes (rowFigures). */
       if (last && last.kind === 'reasoning' && last.rowModel == null) {
