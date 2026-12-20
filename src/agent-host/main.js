@@ -14,8 +14,9 @@
  * and .3 as it passes LOG_MAX; nothing a conversation says is logged. An exception nothing caught is logged and the
  * host goes on, as VS Code's extension host does: it may be running other conversations.
  *
- * Once it listens, the host removes the copies of older versions (install.js) and of other Nodes (node.js) that it
- * does not run from: being the only host, nothing else runs from them.
+ * Once it listens, the host removes the copies of the extension (install.js) and of Node (node.js) that it does not
+ * run from: being the only host, nothing else runs from them. It keeps the copy of the claimed build (handoff.js
+ * build.json) all the same, which the windows start next when it is newer than this one's.
  *
  * Beside the engines it runs the host's modules (modules.js): the supervisors and the messages between conversations,
  * carried out here while a window asks it to.
@@ -58,14 +59,21 @@ function folderUnder(dir, p) {
   return rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? rel.split(path.sep)[0] : '';
 }
 
-/* Removes the folders under `dir` other than `keep` whose names match `pattern`. */
+/* Removes the folders under `dir` whose names match `pattern`, but those of `keep`. */
 function prune(dir, keep, pattern, log) {
   let names = [];
   try { names = fs.readdirSync(dir); } catch (_) { return; }
   for (const n of names) {
-    if (n === keep || !pattern.test(n)) continue;
+    if (keep.includes(n) || !pattern.test(n)) continue;
     try { fs.rmSync(path.join(dir, n), { recursive: true, force: true }); log(`removed ${path.join(dir, n)}, which no host runs from`); } catch (_) { /* in use */ }
   }
+}
+
+/* Removes the copies under d.host (install.js) but `own`, the one this host runs from, and the claimed build's. */
+function pruneHosts(d, own, log) {
+  const c = require('./handoff').readClaim(d);
+  const claimed = c && c.main ? path.basename(path.resolve(path.dirname(c.main), '..', '..')) : '';
+  prune(d.host, [own, claimed].filter(Boolean), /^[0-9A-Za-z._]+-[0-9a-f]{12}$/, log);
 }
 
 function main(argv = process.argv.slice(2)) {
@@ -123,8 +131,8 @@ function main(argv = process.argv.slice(2)) {
       log('another conversation host answers already; this one exits');
       process.exit(0);
     }
-    if (copy) prune(d.host, own, /^[0-9A-Za-z._]+-[0-9a-f]{12}$/, log);
-    prune(d.runtime, folderUnder(d.runtime, process.execPath), /^[0-9a-f]{16}$/, log);
+    if (copy) pruneHosts(d, own, log);
+    prune(d.runtime, [folderUnder(d.runtime, process.execPath)], /^[0-9a-f]{16}$/, log);
   }, (e) => {
     log(`could not listen on ${d.socket}: ${(e && e.stack) || e}`);
     process.exit(1);
@@ -134,4 +142,4 @@ function main(argv = process.argv.slice(2)) {
 
 if (require.main === module) main();
 
-module.exports = { main, logTo, folderUnder };
+module.exports = { main, logTo, folderUnder, pruneHosts };

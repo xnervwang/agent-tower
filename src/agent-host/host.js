@@ -32,6 +32,13 @@
  * engine that cannot suspend stop with the host; a host that hands over to a newer build notes the messages they had
  * taken that no turn answered in carried.json (carried.js).
  *
+ * Handing over to a build, the host first reads what that build's host takes on (handoff.js takesOf(), from its copy's
+ * manifest): an engine whose programs it does not adopt (Codex's, for a build of an earlier release) is not suspended
+ * and counts as one that cannot suspend, so the hand-over waits until its conversations are idle (holdsHandover()).
+ * Where that host reads no carried.json of this format, the hand-over also waits while such a conversation has a
+ * message it took that no turn has answered, which nothing would carry. When no copy of that build tells, the host
+ * hands over as to one that takes everything on.
+ *
  * A window that asks for it (yield `each`) has the host hand its conversations over one at a time instead (retire()):
  * the host opens an entry of its own (dirs.js instanceDirs socket, named in retiring.json), lets go of the fixed
  * entry and of the lock, and tells its windows to go; they start or reach the host of the newer build, which connects
@@ -166,7 +173,7 @@ const { createState } = require('./state');
 const { privateDir, writeSecret, readJson, writeAtomic, proof, sameProof, processAlive, removeAside } = require('./files');
 const { PROTOCOLS, instanceDirs } = require('./dirs');
 const { handshake } = require('./client');
-const { createHandoff, newer, readClaim } = require('./handoff');
+const { createHandoff, newer, readClaim, takesOf } = require('./handoff');
 const carried = require('./carried');
 const relays = require('./relay');
 const { createModuleApi } = require('./module-api');
@@ -533,20 +540,44 @@ function createHost(deps) {
     if (st === 'working') return 'working';
     return busy(rec) ? 'background' : 'stopped';
   }
-  /* Whether engine `eid` leaves its programs running for the next host when this one hands over (suspend()). */
+  /* Whether engine `eid` can leave its programs running for the next host when this one hands over (suspend()). */
   const keepsPrograms = (eid) => {
     const e = backend && typeof backend.engine === 'function' ? backend.engine(eid) : null;
     return !!e && typeof e.suspend === 'function';
   };
+  /* The build this host hands over to and what its host takes on (handoff.js takesOf()): { build, programs, carried },
+     read once for that build; null while no hand-over to a build is asked, or when no copy of it tells. */
+  let next = null;
+  let nextBuild = '';
+  function handingTo(build) {
+    const b = String(build || '');
+    if (!b || b === nextBuild) return;
+    nextBuild = b;
+    const t = takesOf(d, b);
+    next = t ? { build: b, programs: new Set(t.programs), carried: t.carried } : null;
+    if (!next) { log(`no copy of build ${b} says what its host takes on; handing over as to one that takes everything on`); return; }
+    const kept = backend && typeof backend.engines === 'function' ? backend.engines().map((x) => x.id).filter((id) => keepsPrograms(id) && !next.programs.has(id)) : [];
+    if (kept.length) log(`the host of build ${b} does not take ${kept.join(', ')} programs on; the hand-over waits until those conversations are idle, and they stop with this host`);
+    if (next.carried !== carried.FORMAT) log(`the host of build ${b} reads no ${carried.FILE} of this format; the hand-over waits until each conversation whose program it does not take on has answered every message it took`);
+    /* A conversation of an engine kept back now waits for the turn its program starts for a message queued behind
+       the last one, as one of an engine that cannot suspend does from that turn's end (noteDue()). */
+    for (const rec of records.values()) if (!handsOn(rec.engine)) startDue(rec);
+  }
+  /* Whether engine `eid`'s programs go on running in the next host when this one hands over: it can suspend(), and the
+     host of the build it hands over to takes them on. */
+  const handsOn = (eid) => keepsPrograms(eid) && (!next || next.programs.has(eid));
   /* Whether the next host gets all `rec` has when this one hands over: its program, and the messages it holds back
      while a turn runs. An engine whose suspend() leaves those behind (suspendDropsHeld, as OpenCode's does) would lose
      them, and also one already taken up for the next turn, until its program reports taking it (takingUp: the engine
      has not given it to the program yet, and its checkpoint has no turn for it). */
   const keepsAll = (rec) => {
-    if (!keepsPrograms(rec.engine)) return false;
+    if (!handsOn(rec.engine)) return false;
     const e = backend && typeof backend.engine === 'function' ? backend.engine(rec.engine) : null;
     return !(e && e.suspendDropsHeld === true && (heldIds(rec) > 0 || rec.takingUp.size > 0));
   };
+  /* Whether `rec` has a message it took that no turn has answered, and that the user did not stop after it was handed:
+     what a hand-over carries to the next host for it (carryNow(), carriedOf()). */
+  const unanswered = (rec) => [...rec.answering.values()].some((m) => !(rec.abortAt >= m.at));
   /* Whether handing over to a newer build now would cut off what `rec` does, so that the hand-over waits for it: its
      engine cannot leave its program to the next host, and a turn runs, waits in it for its user's answer, or work it
      left runs in the background, which the restart command asks about first. An engine that suspends leaves all of
@@ -557,10 +588,11 @@ function createHost(deps) {
   function holdsHandover(rec) {
     /* An engine that would hand over its program but lose the messages held back behind its turn (keepsAll()) holds
        the hand-over until they have gone. */
-    if (keepsPrograms(rec.engine) && !keepsAll(rec)) return true;
-    if (!turnOver(rec.conv) && !keepsPrograms(rec.engine)) return true;
-    if (!keepsPrograms(rec.engine) && rec.dueUntil > now()) return true;
-    return !keepsPrograms(rec.engine) && stateOf(rec) !== 'stopped';
+    if (handsOn(rec.engine)) return !keepsAll(rec);
+    if (!turnOver(rec.conv) || rec.dueUntil > now()) return true;
+    /* Where the next host reads no carried.json of this format, a message no turn answered would be lost. */
+    if (next && next.carried !== carried.FORMAT && unanswered(rec)) return true;
+    return stateOf(rec) !== 'stopped';
   }
   /* Whether `rec` was made for a page that waits for its first message, with no thread (a Codex conversation's
      standsBy(), createSession opts.standby): it is no conversation yet, as Codex lists none before that message, so the
@@ -829,16 +861,24 @@ function createHost(deps) {
      not start again with every event of a queue that no turn takes. */
   const DUE_FROM = new Set(['turnEnd', 'queue', 'userMessage']);
   function noteDue(rec, ev) {
-    if (keepsPrograms(rec.engine)) return;
+    if (handsOn(rec.engine)) return;
     if (ev.type === 'turnStart' || (ev.type === 'queue' && rec.queuePaused)) { endDue(rec); return; }
-    if (!DUE_FROM.has(ev.type) || rec.dueUntil > now() || !turnOver(rec.conv) || !waitsToStart(rec)) return;
+    if (DUE_FROM.has(ev.type)) startDue(rec);
+  }
+  /* The hand-over waits turnDueMs for the turn `rec`'s program starts by itself, once no turn runs while messages wait
+     to start one; not again while it waits. */
+  function startDue(rec) {
+    if (rec.dueUntil > now() || !turnOver(rec.conv) || !waitsToStart(rec)) return;
     rec.dueUntil = now() + turnDueMs;
     if (rec.dueTimer) clearTimeout(rec.dueTimer);
     rec.dueTimer = setTimeout(() => {
       rec.dueTimer = null;
       if (records.get(rec.key) !== rec || !(rec.dueUntil > 0)) return;
       rec.dueUntil = 0;
-      if (handoff.wanted) log(`${rec.key}: no turn started within ${Math.round(turnDueMs / 1000)} s for the message(s) waiting in it; the hand-over no longer waits for one`);
+      if (handoff.wanted) {
+        const still = next && next.carried !== carried.FORMAT && unanswered(rec);
+        log(`${rec.key}: no turn started within ${Math.round(turnDueMs / 1000)} s for the message(s) waiting in it; ${still ? `the host of build ${next.build} would not take them up, so the hand-over waits for their answer` : 'the hand-over no longer waits for one'}`);
+      }
       noteState(rec);
     }, turnDueMs + 1);
     if (typeof rec.dueTimer.unref === 'function') rec.dueTimer.unref();
@@ -1788,6 +1828,7 @@ function createHost(deps) {
       if (relay) {
         if (!wantedLater) log(`a window of build ${String(o.build || 'unknown')} asks the host to hand over; that waits until the earlier host has handed over all it has`);
         wantedLater = { build: o.build, loadedAt: o.loadedAt, each };
+        handingTo(o.build);
         if (!each) handoff.want({ build: o.build, loadedAt: o.loadedAt });
         return { yielding: false };
       }
@@ -1797,6 +1838,7 @@ function createHost(deps) {
         return { yielding: true, each: true };
       }
       if (!handoff.wanted) log(`a window of build ${String(o.build || 'unknown')} asks the host to hand over`);
+      handingTo(o.build);
       return { yielding: handoff.want({ build: o.build, loadedAt: o.loadedAt }) };
     },
     /* The newer host connects as the one this host hands its conversations over to (retire()): the conversations that
@@ -2166,7 +2208,7 @@ function createHost(deps) {
   function carryNow() {
     const out = [];
     for (const rec of records.values()) {
-      if (keepsPrograms(rec.engine)) continue;
+      if (handsOn(rec.engine)) continue;
       const messages = [...rec.answering].map(([got, m]) => ({ ...m, ...(got.op ? { op: got.op } : {}) }));
       if (messages.length) out.push({ rec, messages });
     }
@@ -2193,6 +2235,7 @@ function createHost(deps) {
   async function retire(w) {
     if (retiring || closing) return;
     retiring = { to: String((w && w.build) || ''), at: now(), successor: null, timer: null, opencode: false, soon: false };
+    handingTo(retiring.to);
     log(`handing the conversations over to build ${retiring.to || 'unknown'} one at a time, each once its turn is over and nothing of it runs`);
     try {
       if (process.platform !== 'win32') { try { fs.unlinkSync(inst.socket); } catch (_) { /* none left over */ } }
@@ -2303,12 +2346,14 @@ function createHost(deps) {
       listings.stop(new HostError('stopping', 'the conversation host is stopping'));
       broadcast('stopping', { byUser, handoff: handingOver });
       for (const s of moduleSubs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } }
-      /* Handing over, an engine that can suspend() leaves its programs running for the next host. */
+      /* Handing over, an engine that can suspend() leaves its programs running for the next host, unless the host of the
+         build it hands over to does not take them on (handsOn()). */
       const suspended = new Set();
       if (handingOver && backend) {
         for (const x of typeof backend.engines === 'function' ? backend.engines() : []) {
           const e = typeof backend.engine === 'function' ? backend.engine(x.id) : null;
           if (!e || typeof e.suspend !== 'function') continue;
+          if (!handsOn(x.id)) { log(`${x.id}: its programs stop with this host, as the host of build ${next.build} does not take them on`); continue; }
           try { await e.suspend(); suspended.add(x.id); } catch (err) { log(`${x.id} could not leave its programs running: ${(err && err.message) || err}`); }
         }
       }
@@ -2335,10 +2380,13 @@ function createHost(deps) {
         while (open() && now() < until) await new Promise((r) => setTimeout(r, 10));
         if (open()) log(`closing the connections with ${open()} send(s) unanswered`);
       }
-      /* Written before the lock goes: the next host reads the file only once it holds the lock, so it reads all of it. */
+      /* Written before the lock goes: the next host reads the file only once it holds the lock, so it reads all of it.
+         Not for a host that reads none of this format. */
       const left = carriedOf(carry);
-      if (left.length && carried.write(d, { at: now(), from: self.build, to: (handoff.wanted && handoff.wanted.build) || '', conversations: left })) {
-        log(`left ${left.reduce((n, c) => n + c.messages.length, 0)} message(s) of ${left.length} conversation(s) that no turn had answered to the next conversation host (${carried.FILE})`);
+      const count = left.reduce((n, c) => n + c.messages.length, 0);
+      if (left.length && next && next.carried !== carried.FORMAT) log(`${count} message(s) of ${left.length} conversation(s) that no turn had answered are not carried over: the host of build ${next.build} reads no ${carried.FILE} of this format`);
+      else if (left.length && carried.write(d, { at: now(), from: self.build, to: (handoff.wanted && handoff.wanted.build) || '', conversations: left })) {
+        log(`left ${count} message(s) of ${left.length} conversation(s) that no turn had answered to the next conversation host (${carried.FILE})`);
       }
       for (const c of conns) { try { c.sock.end(); } catch (_) { /* gone */ } }
       if (server) await new Promise((r) => { const t = setTimeout(r, 2000); server.close(() => { clearTimeout(t); r(); }); });
