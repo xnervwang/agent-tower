@@ -4009,6 +4009,13 @@ async function main() {
        before or as the tab closes or the window reloads, holds no message back (lib/send-keep.js). A window of its own. */
     if (!real && step('cx-send-keep')) await require('./lib/send-keep').run({ check, shot, until, sleep, frameWith, second, root, home: p.home, folder: p.folder, out: OUT }, 'codex');
     if (!real && step('send-keep')) await require('./lib/send-keep').run({ check, shot, until, sleep, frameWith, second, root, home: p.home, folder: p.folder, out: OUT }, 'opencode');
+    /* A message sent with a pasted picture while a turn runs: its queued row draws the picture as the message it becomes
+       shows it, on a Claude Code, an OpenCode and a Codex page (Codex's small before its words), after its tab is closed
+       and opened again and after a reload, until the agent takes it up with the picture (lib/queued-pictures.js). A
+       window of its own each, its conversations in the conversation host. */
+    if (!real && step('queued-pictures')) await require('./lib/queued-pictures').run({ check, shot, until, sleep, frameWith, second, root, home: p.home, folder: p.folder, out: OUT }, 'claude');
+    if (!real && step('queued-pictures-opencode')) await require('./lib/queued-pictures').run({ check, shot, until, sleep, frameWith, second, root, home: p.home, folder: p.folder, out: OUT }, 'opencode');
+    if (!real && step('cx-queued-pictures')) await require('./lib/queued-pictures').run({ check, shot, until, sleep, frameWith, second, root, home: p.home, folder: p.folder, out: OUT }, 'codex');
     if (!real && step('host-behind')) await require('./lib/host-behind').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatUris, front });
     if (!real && step('host-alive')) await require('./lib/host-alive').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatHome: p.agentHome, chatUris });
     if (!real && step('host-supervisor')) await require('./lib/host-supervisor').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, front, folder: p.folder, home: p.agentHome, standIns: withStandIns });
@@ -4234,6 +4241,9 @@ async function main() {
     if (!real && step('page-parts-workspace')) await require('./lib/page-parts-workspace').run({ page, call, check, shot, until, folder: p.folder, root });
     /* Two windows of one conversation host, each with its own prompt suggestions setting (lib/host-window-settings.js). */
     if (!real && step('host-window-settings')) await require('./lib/host-window-settings').run({ check, shot, until, second, folder: p.folder, root });
+    /* Two windows of one conversation host that start Claude Code each its own way: a window that configures the host
+       again stops neither window's conversation's program (lib/host-window-launch.js). */
+    if (!real && step('host-window-launch')) await require('./lib/host-window-launch').run({ check, shot, until, sleep, second, folder: p.folder, home: p.home, root });
     /* Where each key of the extension's state is kept (lib/state-stores.js), after the steps before have used the window. */
     if (step('state-stores')) await require('./lib/state-stores').run({ check, shot, call, ext, home: p.home });
     if (!real && step('old-settings')) {
@@ -4322,6 +4332,8 @@ async function main() {
     if (!real && step('cx-tl-commands')) await require('./lib/cx-timeline-rows').commands({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('cx-tl-requests')) await require('./lib/cx-timeline-rows').requests({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('cx-tl-thinking')) await require('./lib/cx-timeline-rows').thinking({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
+    /* Focus view on a long Codex turn, folded as Codex's panel groups it (lib/cx-timeline-rows.js focus). */
+    if (!real && step('cx-tl-focus')) await require('./lib/cx-timeline-rows').focus({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     /* A turn the stand-in runs live, a row of each kind, and a conversation opened again (lib/cx-timeline-rows.js live). */
     if (!real && step('cx-tl-live')) await require('./lib/cx-timeline-rows').live({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     /* A question Codex's model asks with request_user_input, on codex itself with a model stand-in on 127.0.0.1 that
@@ -5593,6 +5605,13 @@ async function main() {
        colours, and View details and the section's head from there, on the stand-in claude program
        (lib/claude-list-usage.js). */
     if (!real && step('claude-list-usage')) await require('./lib/claude-list-usage').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Report a problem on a Claude Code page closes as soon as it is sent, and how the report went comes in a
+       notification, on the stand-in claude program (lib/claude-close-now.js). */
+    if (!real && step('claude-close-now')) await require('./lib/claude-close-now').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The Plugins dialog's Restart on a Claude Code page stops a running turn as Stop does and starts a new program,
+       is refused while work runs in the background, and its line stays when the dialog is opened again, on the stand-in
+       claude program (lib/claude-restart-turn.js). */
+    if (!real && step('claude-restart-turn')) await require('./lib/claude-restart-turn').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The web address in a turn's error is a link on an OpenCode, a Claude Code and a Codex page, on the stand-in programs
        (lib/error-links.js). */
     if (!real && step('error-links')) await require('./lib/error-links').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
@@ -5802,6 +5821,10 @@ async function main() {
     /* The chat sidebar's + on the empty sidebar's own page for a new conversation, with Codex and with Claude Code, and
        on its home page with OpenCode (lib/side-plus.js). */
     if (!real && step('side-plus')) await require('./lib/side-plus').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root, out: OUT });
+    /* Sketch on the empty chat sidebar with each agent for new conversations, drawn there and sent with the message that
+       starts the conversation: OpenCode's home page, with a picture pasted beside it, and Claude Code's and Codex's own
+       pages for a new conversation (lib/side-sketch.js). */
+    if (!real && step('side-sketch')) await require('./lib/side-sketch').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
     /* What a failed command printed, line by line on a Claude Code page about 742 pixels wide, as the new look draws
        it: its errors in the panel's error ink, a PowerShell record's message among them, the lines of a long output
        held to six, four, two or eight rows, Show more under them and every line whole after it, in a dark, a light
@@ -6560,6 +6583,9 @@ async function main() {
        that extension, on a new conversation before its first message, for the comparison with the chat sidebar's +
        (lib/side-plus-official.js). */
     if (!real && step('side-plus-official')) await require('./lib/side-plus-official').run(corpusT);
+    /* The "+" and "/" of Codex's own side bar on a new chat's page, with Sketch in them, in a VS Code of its own with only
+       that extension, for the comparison with the chat sidebar's Sketch (lib/side-plus-official.js runSketch). */
+    if (!real && step('side-sketch-official')) await require('./lib/side-plus-official').runSketch(corpusT);
     /* A follow-up queued while a turn runs, through a window reload, on Codex's own page and on Agent Tower's Codex page,
        both on the codex of Codex's extension (lib/cx-queue-reload-official.js). */
     if (!real && step('cx-queue-reload-official')) await require('./lib/cx-queue-reload-official').run({ ...corpusT, page, call, win: w });

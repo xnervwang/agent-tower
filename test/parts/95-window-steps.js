@@ -38,8 +38,8 @@ module.exports = ({ eq, tmp, root }) => {
     'each window test job has a timeout of its own, so one that stops moving ends well before GitHub\'s six hours');
   const workflow = (name) => fs.readFileSync(path.join(root, '.github', 'workflows', name), 'utf8');
   const release = workflow('release.yml');
-  eq([/schedule:\n(\s+#.*\n)?\s+- cron: '\d+ \d+ \* \* \*'/.test(yml), /\n  push:\n(\s+#.*\n)?\s+branches: \['ci\/\*\*'\]\n/.test(yml),
+  eq([!/^\s*schedule:/m.test(yml), /\n  push:\n(\s+#.*\n)?\s+branches: \['ci\/\*\*'\]\n/.test(yml),
     /push:\n\s+branches: \[main\]/.test(workflow('check.yml')),
     !/vscode\.yml/.test(release), /\n  publish:\n(?:\s+#.*\n)*\s+runs-on:/.test(release) && /the tagged commit is on main/i.test(release)],
-  [true, true, true, true, true], 'the window tests run daily and not on release, whose publish job checks that the tagged commit is on main; pushes to main run check.yml instead');
+  [true, true, true, true, true], 'the window tests run by hand, not on a schedule and not on release, whose publish job checks that the tagged commit is on main; pushes to main run check.yml instead');
 };

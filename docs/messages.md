@@ -24,7 +24,7 @@ Your conversation can list up to 100 other conversations on this machine that ar
 
 To receive a message, a conversation must be running in a VS Code window or in Agent Tower's background process. With `agentTower.chat.runInBackground` on (the default), you can close a conversation's tab and it keeps running in the background and receiving messages. If the conversation isn't open in a window or running in the background, Agent Tower doesn't open it or keep the message for later.
 
-Claude Code, Codex and OpenCode conversations in Agent Tower's own chat pages can send and receive messages. The list tells the sending agent to send through Agent Tower to every conversation running in its chat pages or background process. This also applies when both conversations use Claude Code, which has its own `SendMessage` tool. A conversation added by another extension through Agent Tower's protocol can take part only if that extension supports messaging. See [Known limits](known-limits.md#what-depends-on-the-agents-extension).
+Claude Code, Codex and OpenCode conversations in Agent Tower's own chat pages can send and receive messages. The list tells the sending agent to send through Agent Tower to every conversation running in its chat pages or background process. This also applies when both conversations use Claude Code, which has its own `SendMessage` tool. A Claude Code conversation running in a terminal or as a Claude Code background session (`claude --bg`) loads Agent Tower's work plan plugin and can send messages when it uses the same Claude Code configuration folder as the chat pages. Such a conversation can't receive messages. The environment variable `CLAUDE_CONFIG_DIR` names the configuration folder, `~/.claude` if it isn't set. A conversation added by another extension through Agent Tower's protocol can take part only if that extension supports messaging. See [Known limits](known-limits.md#what-depends-on-the-agents-extension).
 
 ### When a conversation can't receive a message
 
@@ -36,7 +36,7 @@ You need to send the first message in a new Codex conversation yourself. Until t
 
 ## A conversation can only send as itself
 
-Before sending a message, Agent Tower checks the sender's own events for a call that sends this text to this recipient. Only events seen by the VS Code window or background process since it opened the sending conversation count. A call from one of its subagents doesn't count.
+Before sending a message, Agent Tower checks the sender's own events for a call that sends this text to this recipient. If the sender runs in a VS Code window or the background process, only events seen there since the conversation opened count. For a Claude Code conversation running in a terminal or as a `claude --bg` session, Agent Tower checks the transcript for the work plan plugin's `message.py send` command with the same text and recipient. Agent Tower allows up to 5 minutes between the agent's call, as recorded in the transcript, and the moment the command runs and asks Agent Tower to send the message. This gives you time to approve the command at its permission prompt. Each matching command or call lets one message through. A call from one of the sender's subagents doesn't count.
 
 If it finds no such call within 10 seconds, Agent Tower refuses the message with `<agent> found no record that this conversation asked to send this message`.
 

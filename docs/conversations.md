@@ -101,7 +101,7 @@ Once you narrow the list with a filter or search, you see only sections with mat
 
 | Part | What it tells you |
 | --- | --- |
-| Stripe at the start | Solid blue: open in this window. Blue outline: open somewhere else: another VS Code window, a terminal or another program. A short muted-blue bar, half as tall as the others, in a blue halfway between the solid blue and grey: no tab or window shows it, but its agent still runs it in the background; it counts as open, stays out of `Recently closed`, and clicking it opens it in this window again. Grey: one of the 50 conversations in this list closed most recently in any VS Code window on this machine, and not open anywhere now |
+| Stripe at the start | Solid blue: open in this window. Blue outline: open somewhere else: another VS Code window, a terminal or another program. A muted-blue outline, in a blue halfway between the solid blue and grey: no tab or window shows it, but its agent still runs it in the background; it counts as open, stays out of `Recently closed`, and clicking it opens it in this window again. Grey: one of the 50 conversations in this list closed most recently in any VS Code window on this machine, and not open anywhere now |
 | Agent logo | The agent the conversation runs in |
 | Dot on the logo | Red: it waits for you: a dialog, a message from another conversation held for you to review, or a question in its plan asked after your last message. Green: a turn is running, even if it has a plan question for you. Green ring: only background work is running. No dot: none of these |
 | Title | Bold, on a tinted row, for the conversation in front; in the title colour you picked |

@@ -283,8 +283,9 @@ function pendingItems(ev) {
  * deps:
  *   d                      dirs.js dirs()
  *   makeBackend(engines)   the backend (src/engines/index.js createBackend's calls) for the first configure's engines
- *   onConfigure(params, previous)  hears every configure (context.js update, the window's environment); `previous` is
- *                          the environment from the same window's previous configure, null for its first
+ *   onConfigure(params, previous, from)  hears every configure (context.js update, the window's environment);
+ *                          `previous` is the environment from the same window's previous configure, null for its first;
+ *                          `from` the window, { pid, build, installed, version } as its hello named them
  *   currentEnv()           optional: the environment the configure just heard leaves (context.js lastEnv), kept for
  *                          that window and then for each conversation it creates or opens
  *   withEnv(env, fn)       optional: runs fn with `env` as the engines' ctx.env (context.js withEnv)
@@ -1306,7 +1307,7 @@ function createHost(deps) {
 
   function configure(params, c) {
     /* The window's environment of its configure before, by which the window's own settings follow it (context.js). */
-    if (deps.onConfigure) deps.onConfigure(params || {}, (c && c.env) || null);
+    if (deps.onConfigure) deps.onConfigure(params || {}, (c && c.env) || null, c ? { pid: c.pid, build: c.build, installed: c.installed, version: c.version } : null);
     if (c && typeof deps.currentEnv === 'function') c.env = deps.currentEnv() || null;
     if (backend) { envForOpenCode(c && c.env); return; }
     backend = deps.makeBackend((params && params.engines) || {});
@@ -1928,6 +1929,8 @@ function createHost(deps) {
     c.protocol = protocol;
     c.pid = Number(p.client && p.client.pid) || 0;
     c.build = String((p.client && p.client.build) || '');
+    /* When VS Code installed the window's build, 0 when it did not (build-order.js): which build may set the machine's
+       channels and settings (context.js). */
     c.installed = Number(p.client && p.client.installed) || 0;
     c.extensionDir = typeof (p.client && p.client.extensionDir) === 'string' ? p.client.extensionDir : '';
     /* A connection that names no extension folder (askHost's, a window of an older build) leaves this alone. */
@@ -2438,6 +2441,9 @@ function createHost(deps) {
     close,
     get instanceId() { return instanceId; },
     get records() { return records; },
+    /* The environment kept for engine `engine`'s conversation `id`, that of the window it is in, or null when there is
+       no record of it or no window created or opened it here (context.js inConversation). */
+    envOf: (engine, id) => { const r = records.get(keyOf(String(engine), String(id))); return (r && r.env) || null; },
     /* For the tests. */
     busy: (key) => { const r = records.get(key); return !!r && busy(r); },
     get leftStopped() { return leftStopped; },

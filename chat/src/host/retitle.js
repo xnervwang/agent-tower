@@ -43,6 +43,7 @@ const fs = require('fs');
 const path = require('path');
 const { supervisorOf, senderOf, taskNoticeOf } = require('../ui/view-model');
 const { scriptRuns } = require('./shell-calls');
+const { tailRecords } = require('./record-tail');
 const { notTyped } = require('../notices');
 const titles = require('./title-record');
 
@@ -93,34 +94,14 @@ const RELAYED = 'the latest message here before this rename that speaks for the 
 
 /* When this window does not show a conversation, it waits OTHERS_WAIT_MS so a window showing it can take the
    rename request first. For a Claude Code conversation no window watches, as when it runs in a terminal or
-   under claude --bg, this window then takes the request and looks for the call in the last TAIL_BYTES of the
-   transcript. Claude Code writes the call a moment after the command starts. If the call is missing, the window
+   under claude --bg, this window then takes the request and looks for the call at the end of the transcript
+   (record-tail.js). Claude Code writes the call a moment after the command starts. If the call is missing, the window
    reads the transcript again after each wait in RAN_RETRIES before refusing the request. */
 const OTHERS_WAIT_MS = 2000;
-const TAIL_BYTES = 2 * 1024 * 1024;
 const RAN_RETRIES = Object.freeze([500, 1000, 2000, 3000]);
 /* The answer when another program has the conversation open, in `where` as its agent names the place. */
 const held = (agent, where) => `${agent} in ${where || 'another process'} has this conversation open and would write its old title back; `
   + 'rename it once that process has ended';
-
-/* The records at the end of transcript or rollout `file`, oldest first; [] when it cannot be read. */
-function tailRecords(file) {
-  let text = '';
-  let fd;
-  try {
-    fd = fs.openSync(file, 'r');
-    const size = fs.fstatSync(fd).size, len = Math.min(size, TAIL_BYTES);
-    const b = Buffer.alloc(len);
-    const n = fs.readSync(fd, b, 0, len, size - len);
-    text = b.toString('utf8', 0, n);
-  } catch (_) { return []; } finally { if (fd !== undefined) { try { fs.closeSync(fd); } catch (_) { /* closed */ } } }
-  const out = [];
-  for (const line of text.split('\n')) {
-    if (line[0] !== '{') continue;
-    try { const r = JSON.parse(line); if (r && typeof r === 'object') out.push(r); } catch (_) { /* a line cut at the start of the tail */ }
-  }
-  return out;
-}
 /* The text a user record holds when the user typed it: '' for a tool's result, a meta record, a side chain's. */
 function typedText(r) {
   if (!r || r.type !== 'user' || r.isMeta === true || r.isSidechain === true || !r.message) return '';

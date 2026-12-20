@@ -310,7 +310,7 @@ test('two calls moved at once say why only once both answered, and nothing if ei
 
 test("the page wires the rows to what the turn in progress does and to the host's answers", () => {
   assert.match(PAGE, /thinking: \(key\) => \{ const turn = focusThinkingTurn\(\); return turn != null && focusLastRun\.get\(turn\) === key; \},\n\s*goOn: \(\) => focusGoOn\(\),/);
-  assert.match(PAGE, /function applyHead\(h\) \{\n\s*head = h;\n\s*paintFocusLive\(\);/, 'each new head may change who thinks and what runs on');
+  assert.match(PAGE, /function applyHead\(h\) \{\n\s*h = withPictures\(h\);\n\s*head = h;\n\s*paintFocusLive\(\);/, 'each new head may change who thinks and what runs on');
   assert.match(PAGE, /if \(m && m\.type === 'runInBackground' && m\.toolId\) focusLineOf\.answer\(m\.toolId, m\.outcome\);/);
   assert.match(PAGE, /return it\.kind === 'reasoning' \|\| Number\.isInteger\(head\.thinkingTokens\) \? it\.turn : null;/, 'the turn whose last row is a thought thinks');
   assert.match(PAGE, /new Set\(\(\(head && head\.background\) \|\| \[\]\)\.map\(\(b\) => b && b\.itemId\)\.filter\(Boolean\)\)/, 'what runs on is what the head lists in the background');

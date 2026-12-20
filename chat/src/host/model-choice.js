@@ -232,6 +232,7 @@ function withModelChoice(inner, deps) {
     'permissionRulesInfo',
     'pickHeldBy',
     'policy',
+    'programRun',
     'programVersion',
     'promptCache',
     'queueActions',

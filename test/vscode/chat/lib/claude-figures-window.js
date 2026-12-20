@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * The context share and the model named on the line over a Claude Code call and under its reply, for
+ * The context share and the model named on the line over a Claude Code call and over its reply, for
  * test/vscode/chat/run.js, on the stand-in claude program (lib/t3-replies-common.js, the turn
  * helper/stand-in-turns/claude-figures-window.js and the profile of the same name, which answer as Claude Code does on
  * Amazon Bedrock for a model whose own window is a million, the settings naming it with the [1m] mark), as the page
- * writes them over its calls and under its replies:
+ * writes them over its calls and over its replies:
  *   the share       of the model's whole window (chat/src/ui/view-model.js shareWindow), not of the 400,000 the
  *                   program counts in to compact sooner, which the ring shows: "ctx 2%" for 21,146 tokens, in the first
  *                   turn, whose call waits for the window the turn's result gives rather than take the 200,000 the
@@ -138,7 +138,7 @@ async function run(t) {
       check(!!s && !!w && s.opacity === w.opacity && s.opacity === (label === 'high-contrast' ? '1' : '0.6'),
         `${label}: at the stamp's opacity (--at-stamp-opacity), ${label === 'high-contrast' ? 'whole in a high contrast theme' : '.6'}`, { line: s && s.opacity, want: w && w.opacity });
       const opts = { features: ['claude-figures-window'], part: common.EDITOR,
-        expect: `A Claude Code conversation in ${name} with two turns, its page about ${WIDTH} pixels wide on the left, an empty group on the right, no box open over the message box. Over each "Read ${path.basename(READ.file)}" row a line in small monospace, the same grey or white as the time before it: "ctx 2% · stand-in-1" over the first, "ctx 2% · cost $0.010 · stand-in-1" over the second; the reply lines under "${END}" read "ctx 2% · cost $0.010 · stand-in-1" and "ctx 2% · cost $0.020 · stand-in-1". Not: "[1m]" after the model, "ctx 5%".` };
+        expect: `A Claude Code conversation in ${name} with two turns, its page about ${WIDTH} pixels wide on the left, an empty group on the right, no box open over the message box. Over each "Read ${path.basename(READ.file)}" row a line in small monospace, the same grey or white as the time before it: "ctx 2% · stand-in-1" over the first, "ctx 2% · cost $0.010 · stand-in-1" over the second; the reply lines over "${END}" read "ctx 2% · cost $0.010 · stand-in-1" and "ctx 2% · cost $0.020 · stand-in-1". Not: "[1m]" after the model, "ctx 5%".` };
       if (label === 'dark') await shot('claude-figures-window-01-dark', opts);
       else if (label === 'light') await shot('claude-figures-window-02-light', opts);
       else await shot('claude-figures-window-03-high-contrast', opts);
