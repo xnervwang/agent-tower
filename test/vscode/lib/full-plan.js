@@ -81,12 +81,13 @@ const CORPUS_STEPS = /^corpus-/;
 /*
  * The steps whose checks name the build of the package under test: each installs that package over another build of
  * Agent Tower in one VS Code, the released package (lib/host-mix.js oldPackage()) or a build of the window's own
- * (lib/own-build.js), and checks which build the background host claims. So they test the package that was given to the
+ * (lib/own-build.js), or beside a second package made from it (lib/second-package.js), and checks which build the
+ * background host claims or which build's copies stay. So they test the package that was given to the
  * runner and no other: a class of machine that packs a package of its own from the commit says cannot: ['build-id'].
  * test/parts checks that each name is a step and that every step whose code fetches the released package is here.
  */
 const BUILD_ID = ['host-mix', 'host-handover', 'host-handover-codex', 'host-handover-each', 'host-handover-mix', 'host-handover-queued',
-  'version-side-by-side'];
+  'version-side-by-side', 'version-side-by-side-builds'];
 /* The kinds of segment, and the tags a segment can have; a class of machine names those it cannot run in `cannot`. */
 const KINDS = ['chat', 'corpus', 'restricted', 'core', 'look'];
 const TAGS = ['build-id'];
