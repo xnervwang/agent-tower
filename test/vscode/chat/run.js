@@ -149,8 +149,16 @@
  * where their editor title buttons and the chat's land. AGENT_TOWER_CHAT_UI_STEPS, a regular expression of the step
  * names in test/vscode/chat/lib/steps.js, takes only the steps it matches and the earlier ones they rely on; each step
  * prints its name as it starts. A pattern that matches none of them runs none (the vscode workflow passes the same
- * pattern to test/vscode/run.js). A failed check keeps a screenshot and each frame's visible text in <out>/failures,
- * and VS Code's logs are copied to <out>/vscode-logs at the end. Exits non-zero if a check fails. Needs playwright-core
+ * pattern to test/vscode/run.js). --shard <index>/<count> (or AGENT_TOWER_CHAT_UI_SHARD) takes that shard of those
+ * steps, split by the step times in the records --shard-times names (or AGENT_TOWER_CHAT_UI_SHARD_TIMES: files, or
+ * folders to search, separated as in PATH), and with no record by the static table of step names (lib/shards.js).
+ * --plan prints that split, or with --within <minutes> the fewest shards that keep each within that time, and opens no
+ * window. As each step ends its time goes into <out>/step-times.json, a record a later split reads. After the summary
+ * line each step with a failed check runs once more alone, with the steps it needs, in a window of its own, up to
+ * --reruns <n> of them (10; 0 runs none), its results in <out>/rerun (lib/reruns.js); the steps are then listed as
+ * passed alone, failing alone or not run alone, also in <out>/reruns.json. A failed check keeps a screenshot and each
+ * frame's visible text in <out>/failures, and VS Code's logs are copied to <out>/vscode-logs at the end. Exits non-zero
+ * if a step fails alone too or could not run alone, and with --reruns 0 if a check fails. Needs playwright-core
  * (found through --deps or NODE_PATH). --fonts gives VS Code a fontconfig file of its own, for a machine with no CJK
  * font, where Chinese text would be drawn as boxes. With CI=true and no --vscode, the version of VS Code in
  * VSCODE_VERSION is downloaded with @vscode/test-electron (found the same way) into --cache, by default a folder under
@@ -184,6 +192,13 @@ const FONTS = flag('--fonts');
 const RESTRICTED = has('--restricted');
 const STEWARD_RUN = has('--steward');
 const TITLE_ORDER = has('--title-order');
+/* The shard of the steps this run takes, the records of step times its split reads, and how many failed steps run
+   again alone after the summary (lib/shards.js, lib/reruns.js). */
+const SHARD = flag('--shard', process.env.AGENT_TOWER_CHAT_UI_SHARD || '');
+const SHARD_TIMES = flag('--shard-times', process.env.AGENT_TOWER_CHAT_UI_SHARD_TIMES || '');
+const PLAN = has('--plan');
+const WITHIN = flag('--within');
+const RERUNS = flag('--reruns', '10');
 /* A conversation corpus to use as the window's home folder (test/vscode/lib/corpus.js): --corpus <folder> or
    AGENT_TOWER_TEST_CORPUS. */
 const corpusHome = require('../lib/corpus');
@@ -254,6 +269,8 @@ const titleOrder = require('./lib/title-order');
 const gapCi = require('./lib/gap-ci');
 const sessionList = require('./lib/session-list');
 const stepFilter = require('./lib/steps');
+const shards = require('./lib/shards');
+const reruns = require('./lib/reruns');
 const stepGuard = require('./lib/step-guard');
 const shotPlace = require('./lib/shot-place');
 const { stepLog } = require('./lib/step-log');
@@ -371,7 +388,71 @@ function stopLeftovers(stateDir) {
   return left.length ? `stopped OpenCode processes left by this run: ${left.join('; ')}` : 'no OpenCode process of this run was left running';
 }
 
+/* What main() leaves for afterRun(): the checks that failed in each step (by the step under way, 'start' before the
+   first), the package and VS Code the run used, and the VS Code version its window reported. */
+const RESULT = { failed: new Map(), vsix: '', exe: '', vscode: '' };
+/* The time each step took, from its start to the next step's (lib/shards.js clock()). */
+const CLOCK = shards.clock();
+/* The run with an option of its own, or '' for the run of the steps in lib/steps.js NEEDS. */
+const runName = () => (RESTRICTED ? 'restricted' : STEWARD_RUN ? 'steward' : TITLE_ORDER ? 'title-order' : '');
+const timesPaths = () => SHARD_TIMES.split(path.delimiter).filter(Boolean);
+/* Writes the step times so far to <out>/step-times.json, once some step has one. */
+const saveTimes = () => {
+  const steps = CLOCK.steps();
+  if (!Object.keys(steps).length) return;
+  try {
+    fs.mkdirSync(OUT, { recursive: true });
+    fs.writeFileSync(path.join(OUT, shards.RECORD), `${JSON.stringify(shards.record({ steps, run: runName(), vscode: RESULT.vscode }), null, 1)}\n`);
+  } catch (e) { console.log(`  note  the step times were not written: ${e.message}`); }
+};
+
+/* --plan: prints the split of the steps --shard or --within asks for, by the records of --shard-times. A command line it
+   cannot read is said in one line, with exit status 2. */
+function printPlan() {
+  try { plainPlan(); } catch (e) { console.error(`test/vscode/chat/run.js: ${e.message}`); process.exitCode = 2; }
+}
+function plainPlan() {
+  const run = runName();
+  const subset = stepFilter.chosen(process.env.AGENT_TOWER_CHAT_UI_STEPS || '', run);
+  const read = shards.readTimes(timesPaths());
+  const times = Object.keys(read.steps).length ? read.steps : null;
+  if (WITHIN) {
+    const minutes = Number(WITHIN);
+    if (!(minutes > 0)) throw new Error(`--within takes a number of minutes, not ${WITHIN}`);
+    if (!times && !run) throw new Error('--within needs records of step times: name them with --shard-times');
+    const f = shards.fewest({ limit: minutes * 60, times, subset, run });
+    const top = shards.longest(f.plan.shards);
+    const fits = top <= minutes * 60;
+    console.log(fits ? `${f.count} shard${f.count === 1 ? ' keeps' : 's keep'} each within ${WITHIN} min: the longest is about ${(Math.round(top / 6) / 10).toFixed(1)} min`
+      : `no number of shards keeps each within ${WITHIN} min: with ${f.count} the longest is about ${(Math.round(top / 6) / 10).toFixed(1)} min, which no more shards make shorter`);
+    for (const line of shards.describe(f.plan, { read })) console.log(line);
+    return;
+  }
+  if (!SHARD) throw new Error('--plan needs --shard <index>/<count>, or --within <minutes>');
+  const { index, count } = shards.parse(SHARD);
+  for (const line of shards.describe(shards.plan({ count, times, subset, run }), { index, read })) console.log(line);
+}
+
+/* After main(): the last step's time, then each step with a failed check run alone (lib/reruns.js), which sets the exit
+   status by what failed alone. */
+async function afterRun() {
+  CLOCK.stop();
+  saveTimes();
+  const limit = Number(RERUNS);
+  if (!RESULT.failed.size || !(limit > 0) || !RESULT.vsix) return;
+  /* Each step alone is run.js again, in a process of its own; one that stops moving is stopped after 45 minutes, so that
+     the steps after it still run alone. */
+  const spawnOne = (name, n, dir) => reruns.spawnRun({ script: __filename, dir, env: reruns.envFor(process.env, name),
+    args: reruns.argsFor(process.argv.slice(2), { out: dir, vsix: RESULT.vsix, exe: RESULT.exe }) });
+  console.log('');
+  const got = await reruns.rerunAll({ failed: RESULT.failed, limit, out: OUT, spawnOne, say: (line) => console.log(line) });
+  for (const line of reruns.lines(got, { out: OUT })) console.log(line);
+  try { fs.writeFileSync(path.join(OUT, 'reruns.json'), `${JSON.stringify(got, null, 2)}\n`); } catch (e) { console.log(`  note  reruns.json was not written: ${e.message}`); }
+  process.exitCode = reruns.exitCode(got);
+}
+
 async function main() {
+  if (PLAN) return printPlan();
   if (!LOCAL && process.env.CI !== 'true') throw new Error('runs only where CI=true, or with --local: it starts VS Code and installs extensions');
   if (!EXE && process.env.CI !== 'true') throw new Error('--vscode <executable> is needed: only a CI=true run downloads VS Code');
   if (EXE && !fs.existsSync(EXE)) throw new Error(`no VS Code at ${EXE}`);
@@ -382,18 +463,29 @@ async function main() {
   /* The steps this run takes (lib/steps.js), or null for all of them. */
   const RUN = RESTRICTED ? 'restricted' : STEWARD_RUN ? 'steward' : TITLE_ORDER ? 'title-order' : '';
   const only = process.env.AGENT_TOWER_CHAT_UI_STEPS || '';
-  const picked = stepFilter.chosen(only, RUN);
+  let picked = stepFilter.chosen(only, RUN);
+  let pickedBy = `AGENT_TOWER_CHAT_UI_STEPS (${only})`;
+  /* With --shard, the shard's part of those steps (lib/shards.js). */
+  if (SHARD) {
+    const { index, count } = shards.parse(SHARD);
+    const read = shards.readTimes(timesPaths());
+    const split = shards.plan({ count, times: Object.keys(read.steps).length ? read.steps : null, subset: picked, run: RUN });
+    console.log(`  note  shard ${index}/${count}: ${shards.describe(split, { index, read })[0]}`);
+    picked = shards.pick(split, index);
+    pickedBy = `shard ${index}/${count}${only ? ` of AGENT_TOWER_CHAT_UI_STEPS (${only})` : ''}`;
+  }
   if (picked && !picked.size) {
-    console.log(`  note  AGENT_TOWER_CHAT_UI_STEPS (${only}) picks none of this run's steps; nothing to run`);
+    console.log(`  note  ${pickedBy} picks none of this run's steps; nothing to run`);
     /* The summary line all the same, so that the job's annotations (test/vscode/annotate.js) read a run that ran no
        step as one that ended, not as one cut short before its first step. */
     console.log('\nVS Code window: 0 passed, 0 failed, 0 skipped; nothing to run');
     return;
   }
-  if (picked) console.log(`  note  AGENT_TOWER_CHAT_UI_STEPS (${only}) picks ${[...picked].join(', ')}`);
+  if (picked) console.log(`  note  ${pickedBy} picks ${[...picked].join(', ')}`);
   const playwright = need('playwright-core');
   const exe = EXE || await need('@vscode/test-electron').downloadAndUnzipVSCode({ version: VSCODE_VERSION,
     cachePath: path.resolve(CACHE || path.join(process.env.RUNNER_TEMP || os.tmpdir(), 'agent-tower-chat-vscode')) });
+  RESULT.exe = exe;
 
   /* Resolved, since macOS's temporary folder is a link and Windows's can come in its short 8.3 form. */
   const root = fs.realpathSync.native(fs.mkdtempSync(path.join(process.env.RUNNER_TEMP || os.tmpdir(), 'agent-tower-chat-ui-')));
@@ -432,6 +524,7 @@ async function main() {
     vsix = pack.stdout.trim().split('\n').pop();
     console.log(`Agent Tower packed to ${vsix}`);
   }
+  RESULT.vsix = vsix;
 
   /*
    * Both backends give the window a home of its own. The real one signs in with the AWS profile of --aws-profile, given
@@ -580,6 +673,7 @@ async function main() {
       return false;
     }
     failed++;
+    RESULT.failed.set(stepNow, (RESULT.failed.get(stepNow) || 0) + 1);
     console.log(`  FAIL  ${what}${detail === undefined ? '' : `: ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`}`);
     const n = failed;
     if (win && n <= KEPT_FAILURES) keeping.push(keepFailure(n, what).catch((e) => console.log(`  note  failure ${n} was not kept: ${e.message}`)));
@@ -685,7 +779,7 @@ async function main() {
     }
   })();
   /* Starts step `name` of lib/steps.js if this run takes it: prints the name, which the failures that follow are kept
-     under, and returns true. */
+     under, starts its time (the step before ends, its time written), and returns true. */
   /* How many steps this run has started, for a step whose checks a step before it can change (lib/cc-compare.js). */
   let stepsStarted = 0;
   const step = (name) => {
@@ -693,6 +787,8 @@ async function main() {
     claudeModelBack();
     stepNow = name;
     stepsStarted += 1;
+    CLOCK.start(name);
+    saveTimes();
     console.log(`  step  ${name}`);
     return true;
   };
@@ -715,6 +811,7 @@ async function main() {
   const drawn = await page.evaluate(() => ({ size: `${window.innerWidth} by ${window.innerHeight}`, version: (/Code\/([\d.]+)/.exec(navigator.userAgent) || [])[1] }))
     .catch(() => ({ size: 'of unknown size' }));
   console.log(`  note  VS Code ${drawn.version || 'of unknown version'} on ${process.platform}-${process.arch}, its window ${drawn.size}`);
+  RESULT.vscode = drawn.version || '';
   let previous = null;
   const logSince = stepLog({ page, call, logs: path.join(p.user, 'logs'), id: ID });
   /* A screenshot of the window and of one part of it, recorded in look.json with what was logged and shown since the
@@ -944,6 +1041,8 @@ async function main() {
     await f.click(`#subMenu .menu-item[data-view="${view}"]`);
     return entries;
   };
+  /* A run with an option of its own is one step, timed from here to its end. */
+  if (RUN) CLOCK.start(RUN);
   if (RESTRICTED) {
     try {
       await w.hostUp();
@@ -6631,4 +6730,4 @@ async function main() {
   process.exitCode = failed ? 1 : 0;
 }
 
-main().catch((e) => { console.error((e && e.stack) || e); process.exitCode = 1; });
+main().then(afterRun).catch((e) => { console.error((e && e.stack) || e); process.exitCode = 1; });
