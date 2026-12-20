@@ -197,6 +197,20 @@ function dimShare(fg, bg, least) {
   const light = () => /\bvscode-(light|high-contrast-light)\b/.test(document.body.className);
   const logoOf = (sourceId) => { const l = model && model.logos && model.logos[sourceId]; return l ? (light() ? l.light : l.dark) || '' : ''; };
   const labelOf = (sourceId) => { const s = model && (model.sources || []).find((x) => x.id === sourceId); return s ? s.label : sourceId; };
+  /* A row's icon for its dot (session-row.js), when its source gives one for each state (rowIcons): the icon its
+     conversation's tab has in that state, the dot drawn in it. False when there is none, and the row draws the logo and
+     its own dot. The New bar's agent button and its menu draw the stopped one, with no dot. */
+  const ROW_STATE = { '': 'stopped', none: 'stopped', green: 'working', red: 'waiting', greenRing: 'background' };
+  const rowLogo = (img, sourceId, dot) => {
+    const set = model && model.rowIcons && model.rowIcons[sourceId];
+    const state = Object.prototype.hasOwnProperty.call(ROW_STATE, dot || '') ? ROW_STATE[dot || ''] : '';
+    const icon = set && state && set[state];
+    const src = icon ? (light() ? icon.light : icon.dark) || '' : '';
+    if (!src) return false;
+    if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+    img.alt = labelOf(sourceId);
+    return true;
+  };
   const setLogo = (img, sourceId) => { const src = logoOf(sourceId) || agentTowerSessionRow.letterLogo(labelOf(sourceId)); if (img.getAttribute('src') !== src) img.setAttribute('src', src); img.alt = labelOf(sourceId); };
 
   /* ── the parts above the sections ── */
@@ -385,7 +399,7 @@ function dimShare(fg, bg, least) {
      section's rows are a list and each row an item of it, so that a screen reader reads the name the row is given
      (rowName); the buttons in a row stay buttons of their own. */
   const { makeRow, fillRow, markTitle } = agentTowerSessionRow.createRowPainter({
-    el, icon, button, setText, themeColor, setLogo,
+    el, icon, button, setText, themeColor, setLogo, rowLogo,
     term: () => term(),
     restricted: () => !!model.restricted,
     sig: () => [ui.searchOpen && ui.search, logos.version, light(), model.restricted],
@@ -461,7 +475,7 @@ function dimShare(fg, bg, least) {
 
   function apply(next) {
     model = next || { sections: [], counts: {}, sources: [], accounts: [], menu: [], colors: [], logos: {}, empty: true };
-    logos = logosNow(logos, model.logos);
+    logos = logosNow(logos, { logos: model.logos, rowIcons: model.rowIcons });
     drawTop();
     drawAccounts(model.accounts || []);
     const hold = still();
@@ -505,7 +519,7 @@ function dimShare(fg, bg, least) {
     const cur = srcs.find((s) => s.id === model.newSource) || srcs[0];
     newRow.classList.toggle('sl-hidden', !cur || !!model.restricted);
     if (cur) {
-      setLogo(newLogo, cur.id);
+      if (!rowLogo(newLogo, cur.id, '')) setLogo(newLogo, cur.id);
       nameButton(newAgent, `New conversations start in ${cur.label}. Click to choose another agent`);
       takeTemp(model);
       newTemp.disabled = !cur.temporary;
@@ -780,7 +794,7 @@ function dimShare(fg, bg, least) {
     const label = el('span', 'sl-ctx-label');
     if (ticks) { const c = el('span', it.checked ? 'sl-check sl-checked' : 'sl-check'); c.appendChild(icon('check')); label.append(c); }
     if (typeof it.swatch === 'string') { const s = el('span', it.swatch ? 'sl-swatch' : 'sl-swatch sl-swatch-none'); if (it.swatch) s.style.background = it.swatch; label.append(s); }
-    if (it.logo) { const img = el('img', 'sl-logo-img'); setLogo(img, it.logo); label.append(img); }
+    if (it.logo) { const img = el('img', 'sl-logo-img'); if (!(it.tabIcon && rowLogo(img, it.logo, ''))) setLogo(img, it.logo); label.append(img); }
     label.append(it.label);
     b.append(label);
     if (it.filter) b.dataset.filter = it.filter;
@@ -1033,7 +1047,7 @@ function dimShare(fg, bg, least) {
   /* The New bar's agent menu. */
   function openAgentMenu() {
     const srcs = (model.sources || []).filter((s) => (s.create || []).length);
-    const items = srcs.map((s) => ({ label: s.label, pick: s.id, logo: s.id, checked: s.id === model.newSource || (!model.newSource && s === srcs[0]) }));
+    const items = srcs.map((s) => ({ label: s.label, pick: s.id, logo: s.id, tabIcon: true, checked: s.id === model.newSource || (!model.newSource && s === srcs[0]) }));
     const at = rectOf(newBar);
     openCtx(at.left, at.bottom + 2, items, (it) => send({ kind: 'newSource', sourceId: it.pick, where: model.newWhere }));
   }

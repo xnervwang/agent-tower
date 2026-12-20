@@ -164,12 +164,32 @@ function extensionOf(source) {
   return typeof id === 'string' && /^[\w-]+\.[\w-]+$/.test(id) ? id : '';
 }
 
-function logoOf(source) {
-  const logo = get(source, 'logo');
+/* { light, dark } file paths of `pair`, { light, dark } of file Uris, one standing for the other when only it is given;
+   null for neither. */
+function themeFiles(pair) {
   const file = (u) => { const f = get(u, 'fsPath'); return typeof f === 'string' && f ? f : ''; };
-  const light = file(get(logo, 'light')), dark = file(get(logo, 'dark'));
+  const light = file(get(pair, 'light')), dark = file(get(pair, 'dark'));
   if (!light && !dark) return null;
   return { light: light || dark, dark: dark || light };
+}
+
+function logoOf(source) {
+  return themeFiles(get(source, 'logo'));
+}
+
+/* The states a source's row icons are given for (rowIcons), as its conversations' tab icons draw them. */
+const ROW_ICON_STATES = Object.freeze(['stopped', 'working', 'waiting', 'background']);
+/* The icons of the source's rows in the session list, one for each state: { [state]: { light, dark } } of file paths, or
+   null unless it gives all four. */
+function rowIconsOf(source) {
+  const icons = get(source, 'rowIcons');
+  const out = {};
+  for (const state of ROW_ICON_STATES) {
+    const files = themeFiles(get(icons, state));
+    if (!files) return null;
+    out[state] = files;
+  }
+  return out;
 }
 
 function planFileOf(source, sessionId) {
@@ -515,6 +535,6 @@ async function prefill(source, sessionId, text, waitMs) {
 
 module.exports = {
   PROTOCOL, ACCEPTS, FEATURES, STATES, ACTIVITIES, MAX_ID, MAX_CONVERSATIONS, MAX_STEWARDS, MAX_STEWARD_TITLE, MAX_MANAGED, REFUSED,
-  emitter, get, activityOfState, idOf, usableId, keyPart, verdict, refusal, supports, optional, call, listen, labelOf, extensionOf, logoOf,
+  emitter, get, activityOfState, idOf, usableId, keyPart, verdict, refusal, supports, optional, call, listen, labelOf, extensionOf, logoOf, rowIconsOf, ROW_ICON_STATES,
   planFileOf, planDirOf, planReadDirsOf, noticeOf, stewardOf, stewardsOf, managedBy, keepsStewards, prefill, PREFILL_OUTCOMES, timeZoneOf, conversation, conversations, Registry, Focus,
 };

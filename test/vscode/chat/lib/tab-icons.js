@@ -7,11 +7,12 @@
  * The icons of Claude Code's, Codex's and OpenCode's chat tabs, for test/vscode/chat/run.js on the fake backend, in two
  * windows of their own on one home of their own: the first with Agent Tower alone, the next with stand-ins of Claude
  * Code's and Codex's official extensions beside it, whose folders hold logos of their own, drawn here and unlike the
- * official ones. In both, each tab carries the three blocks of Agent Tower's icon in its agent's colour, the colour of
- * that agent's block in the icon (chat/src/host/logo.js): the very same icon files in the one window as in the other.
- * Each icon a tab is given is drawn in the window and read pixel by pixel: its three blocks are its agent's colour,
- * edged in the theme's grey, and its top right has the dot of the conversation's state, the blocks cut away round it,
- * or nothing once stopped. In each window, one conversation of each
+ * official ones. In both, each tab carries its agent's letter icon: C, X or O in white on a rounded square of the colour
+ * of that agent's block in Agent Tower's icon (chat/src/host/logo.js): the very same icon files in the one window as in
+ * the other. Each icon a tab is given is drawn in the window and read pixel by pixel: its square is its agent's colour,
+ * its letter is white where that letter has a stroke and the square's colour where it has none; once stopped the square
+ * fills the icon, and otherwise it is drawn smaller with the dot of the conversation's state in a black ring on its top
+ * right corner. In each window, one conversation of each
  * agent is open in a tab of one row: Claude Code's working, Codex's with a question in its plan for the user, OpenCode's
  * stopped. In a light and a dark theme, the row then shows a green dot, a red dot and no mark: every agent's tabs carry
  * the same dots. In the first window Claude Code's tab also goes through each of its states in both themes: stopped and
@@ -27,7 +28,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
-const { tabDrawings, towerBlocks, TAB_BLOCKS, TAB_LINE, DOTS } = require(path.join(ROOT, 'chat', 'src', 'host', 'logo.js'));
+const { tabDrawings, towerBlocks, TAB_BLOCKS, DOTS } = require(path.join(ROOT, 'chat', 'src', 'host', 'logo.js'));
 const { COLOUR, TEXT } = require(path.join(ROOT, 'chat', 'src', 'shared', 'envelope.js'));
 const SCHEME = 'agenttowerchat-session';
 const VIEW = 'agentTower.chat.chat';
@@ -55,21 +56,23 @@ const ENVELOPES = { dark: COLOUR, light: TEXT };
 /* Claude Code's tab icon in each state, with the same marks every agent's tab has. */
 const MARKS = {
   stopped: 'with no dot and no ring',
-  working: 'with a filled green dot at its top right, the top block cut away round it',
-  background: 'with a hollow green ring at its top right, the top block cut away round it',
-  waiting: 'with a filled red dot at its top right, the top block cut away round it',
+  working: 'the square a little smaller, with a filled green dot in a black ring on its top right corner, clear of the letter',
+  background: 'the square a little smaller, with a hollow green ring in a black ring on its top right corner, clear of the letter',
+  waiting: 'the square a little smaller, with a filled red dot in a black ring on its top right corner, clear of the letter',
 };
 /* Each agent's colour on its tabs: that of its block in Agent Tower's icon (images/icon.svg). */
 const BLOCKS = towerBlocks(path.join(ROOT, 'chat'));
 const COLOURS = Object.fromEntries(Object.entries(TAB_BLOCKS).map(([agent, k]) => [agent, BLOCKS ? BLOCKS[k.block].fill : '']));
-/* The figure the words of the pictures describe: Agent Tower's icon's three blocks. */
-const FIGURE = 'three blocks, a wide one on top whose lower corners are cut off and two side by side under it';
+/* The figure the words of the pictures describe: the agent's letter icon. */
+const LETTER = { claude: 'C', codex: 'X', opencode: 'O' };
+const FIGURE = (agent) => `a rounded square in ${{ claude: 'orange', codex: 'green', opencode: 'blue' }[agent]} with a bold white capital ${LETTER[agent]} on it`;
 const HUE = { claude: 'orange', codex: 'green', opencode: 'blue' };
 
 /* In the window: the icon file at `url` drawn 96px square (four pixels to each of its 24 units) and read at the points
-   that tell what it shows, each [r, g, b, a]: the middle of its top, bottom left and bottom right blocks, the top
-   block's upper edge, the middle of the dot, a point on the dot's ring, and a point in the gap cut round the dot that
-   the top block covers when there is no dot. */
+   that tell what it shows, each [r, g, b, a]: the square's lower left, away from the letter; on the full square and on
+   the small one an icon with a dot draws, the left of the letter, where C and O have a stroke and X has none, and the
+   letter's middle, where X's strokes cross and C and O are hollow; the middle of the dot, a point on a ring state's green
+   line, a point on the dot's black ring, and a point the full square covers and the small one leaves clear. */
 async function readIcon(url) {
   const load = (src) => new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = () => reject(new Error(`cannot load ${src.slice(0, 80)}`)); i.src = src; });
   const S = 4, cv = document.createElement('canvas');
@@ -82,7 +85,8 @@ async function readIcon(url) {
     data = paint(await load(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`));
   }
   const at = (u, v) => { const i = (Math.floor(v * S) * cv.width + Math.floor(u * S)) * 4; return [data[i], data[i + 1], data[i + 2], data[i + 3]]; };
-  return { top: at(12, 6), left: at(6, 17.5), right: at(18, 17.5), edge: at(12, 2.7), dot: at(20.5, 3.5), ring: at(22.9, 3.5), gap: at(16.5, 3.5) };
+  return { square: at(4, 20), side: at(8.4, 12.5), middle: at(12, 12.5), sideSmall: at(6.8, 14), middleSmall: at(10, 14),
+    dot: at(19.2, 4.8), ring: at(21.3, 4.8), rim: at(23.4, 4.8), gap: at(21.5, 12) };
 }
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -93,21 +97,26 @@ function wrongIn(px, agent, state, theme) {
   const out = [];
   if (!px || px.error) return [`not read: ${px ? px.error : 'nothing'}`];
   const colour = COLOURS[agent];
-  for (const b of ['top', 'left', 'right']) if (!isColour(px[b], colour)) out.push(`${b} block not ${colour}`);
-  if (!isColour(px.edge, TAB_LINE[theme])) out.push(`edge not ${TAB_LINE[theme]}`);
+  const WHITE = '#FFFFFF';
+  if (!isColour(px.square, colour)) out.push(`square not ${colour}`);
+  const crossed = LETTER[agent] === 'X';
   const dot = DOTS[state];
+  const [side, middle] = dot ? [px.sideSmall, px.middleSmall] : [px.side, px.middle];
+  if (!isColour(side, crossed ? colour : WHITE)) out.push(crossed ? 'a stroke left of the X' : `no stroke on the left of the ${LETTER[agent]}`);
+  if (!isColour(middle, crossed ? WHITE : colour)) out.push(crossed ? 'the X\'s strokes do not cross in its middle' : `the ${LETTER[agent]} is not hollow`);
   if (!dot) {
-    if (!isClear(px.dot)) out.push('a mark where the dot goes');
-    if (!isColour(px.gap, colour)) out.push('the top block cut away with no dot');
+    if (!isColour(px.dot, colour) || !isColour(px.gap, colour)) out.push('the square does not fill the icon with no dot');
+    if (!isClear(px.rim)) out.push('a mark where the dot goes');
   } else {
-    if (!isClear(px.gap)) out.push('the top block not cut away round the dot');
+    if (!isClear(px.gap)) out.push('the square not drawn smaller with a dot');
+    if (!isColour(px.rim, '#000000')) out.push('no black ring round the dot');
     if (typeof dot === 'string' && !isColour(px.dot, dot)) out.push(`dot not ${dot}`);
     if (typeof dot !== 'string' && !(isClear(px.dot) && isColour(px.ring, dot.ring))) out.push(`not a ${dot.ring} ring`);
   }
   return out;
 }
 /* The words of a check on that icon. */
-const drawnAs = (agent, state) => `the Tower icon's three blocks in ${HUE[agent]} (${COLOURS[agent]}), ${state === 'stopped' ? 'no dot' : state === 'background' ? `a ${DOTS.background.ring} ring` : `a ${DOTS[state]} dot`}`;
+const drawnAs = (agent, state) => `a white ${LETTER[agent]} on a square in ${HUE[agent]} (${COLOURS[agent]}), ${state === 'stopped' ? 'no dot' : state === 'background' ? `a ${DOTS.background.ring} ring` : `a ${DOTS[state]} dot`}`;
 
 /* The stand-ins' version, above any the Marketplace has, so that VS Code finds no update to put in their place. */
 const STAND_IN_VERSION = '999.0.0';
@@ -248,7 +257,7 @@ async function run(t) {
         for (const agent of Object.keys(want)) {
           const px = await lookOf(now[agent]);
           const wrong = wrongIn(px, agent, states[agent], which);
-          check(!wrong.length, `${name}, ${which} theme: ${agent}'s tab icon is drawn as ${drawnAs(agent, states[agent])}, edged in ${TAB_LINE[which]}`, { wrong, px });
+          check(!wrong.length, `${name}, ${which} theme: ${agent}'s tab icon is drawn as ${drawnAs(agent, states[agent])}, the same in either theme`, { wrong, px });
         }
         if (keep) seen.push(Object.fromEntries(Object.entries(now).map(([a, v]) => [a, fileOf(v)])));
         return now;
@@ -304,7 +313,7 @@ async function run(t) {
           check(!wrong.length, `${name}, ${which} theme: ${why}, Claude Code's tab icon is drawn as ${drawnAs('claude', state)}`, { wrong, px });
           await clear();
           await pic({ on: page, part: TAB_ROW, features: ['chat tab icons'], settle: 800,
-            expect: `A row of three tabs in a ${which} theme, the first one in front, titled "${TITLES.claude}"${unread ? `, followed by an envelope (${which === 'dark' ? 'a colour envelope with an arrow into it' : 'the outline of a plain envelope'})` : ''}. Its icon is ${FIGURE}, all three orange with a thin ${which === 'dark' ? 'light' : 'dark'} grey edge, ${MARKS[state]}. ${words.codex} ${words.opencode} Not: Claude Code's starburst logo, Codex's knot or OpenCode's frame; an orange or blue dot or ring.` });
+            expect: `A row of three tabs in a ${which} theme, the first one in front, titled "${TITLES.claude}"${unread ? `, followed by an envelope (${which === 'dark' ? 'a colour envelope with an arrow into it' : 'the outline of a plain envelope'})` : ''}. Its icon is ${FIGURE('claude')}, ${MARKS[state]}. ${words.codex} ${words.opencode} Not: Claude Code's starburst logo, Codex's knot or OpenCode's frame; an orange or blue dot or ring.` });
         };
         /* Only its background command runs once the turn has ended: a green ring. */
         await ext('api.test.send(arg.id, arg.text); return true;', { id: ids.claude, text: BACKGROUND });
@@ -335,11 +344,10 @@ async function run(t) {
   };
 
   const dot = (state) => (state === 'working' ? 'a filled green dot at its top right' : 'no dot');
-  const edge = 'a thin grey edge, dark grey in the light theme and light grey in the dark one';
   const words = {
-    claude: (state) => `The first tab's icon is ${FIGURE}, all three orange with ${edge}, with ${dot(state)}${state === 'working' ? ', the top block cut away round it' : ''}.`,
-    codex: `The second's is the same three blocks, all green with ${edge}, with a red dot at its top right and the top block cut away round it.`,
-    opencode: `The third's is the same three blocks, all blue with ${edge}, with no dot. No tab shows an agent's own logo: no starburst, no knot of loops, no rectangular frame.`,
+    claude: (state) => `The first tab's icon is ${FIGURE('claude')}, with ${dot(state)}${state === 'working' ? ', the square cut away round it and the dot clear of the letter' : ''}.`,
+    codex: `The second's is ${FIGURE('codex')}, with a red dot at its top right, the square cut away round it and the dot clear of the letter.`,
+    opencode: `The third's is ${FIGURE('opencode')}, with no dot. Each letter can be read at the tab's size. No tab shows an agent's own logo: no starburst, no knot of loops, no rectangular frame.`,
   };
   const alone = await look('none', [], true, words, '',
     [(o) => shot('tab-icons-none-01-light', o), (o) => shot('tab-icons-none-02-dark-working', o), (o) => shot('tab-icons-none-03-light-working', o)],

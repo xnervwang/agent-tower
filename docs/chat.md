@@ -55,9 +55,9 @@ Turn on `agentTower.chat.openSessionsInActiveGroup` to open conversations in you
 
 ### A chat tab's icon
 
-Agent Tower's Marketplace icon has an orange block on top, a green block at the bottom left and a blue block at the bottom right. A chat tab uses the same three blocks, all in the colour of its agent's block: orange for Claude Code, green for Codex or blue for OpenCode. Each block has a thin edge, dark grey in a light theme and light grey in a dark theme. The tab icon looks the same whether or not you have the official Claude Code and Codex extensions installed.
+A chat tab's icon is a rounded square with a white letter on it: an orange **C** for Claude Code, a green **X** for Codex or a blue **O** for OpenCode. The colours are those of the three blocks on Agent Tower's Marketplace icon. The icon is the same in light and dark themes, and whether or not you have the official Claude Code and Codex extensions installed. The rows of the **Conversations** sidebar and its **New** bar show the same icons.
 
-For all three agents, the top right of the icon shows the conversation's status. The blocks are cut away around the dot so you can see it at tab size.
+For all three agents, the top right corner of the icon shows the conversation's status. While there is a dot, the square is drawn a little smaller and the dot sits on its top right corner in a black ring, clear of the letter.
 
 - Green dot: A turn is running.
 - Green ring: Only background work started by the conversation is running.

@@ -1837,7 +1837,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         p.key === 'closed' ? { time: `closed ${age(r.closedAt, now())}` } : {})),
     }));
     const shown = byAgent(entries());
-    const srcs = shown.map((e) => { const c = per.sources.get(e.id).caps; return { id: e.id, label: per.sources.get(e.id).label, logo: sources.logoOf(e.source), create: c.create,
+    const srcs = shown.map((e) => { const c = per.sources.get(e.id).caps; return { id: e.id, label: per.sources.get(e.id).label, logo: sources.logoOf(e.source), rowIcons: sources.rowIconsOf(e.source), create: c.create,
       temporary: c.temporary.length > 0, temporaryAt: c.temporary }; });
     const accounts = [];
     for (const e of shown) {

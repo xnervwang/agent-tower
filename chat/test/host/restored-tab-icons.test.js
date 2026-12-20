@@ -9,7 +9,7 @@
  * theme's icon for the tab's resource, which goes by the language VS Code guesses from the resource's path. package.json
  * gives each agent's chat tab resources (agenttowerchat-session:/<session id>/<name>) a language of their own, named
  * nowhere, whose icon is the icon src/host/logo.js draws for that agent's stopped tab (tabDrawings), so that a tab looks
- * the same before its page is made as after: the three blocks of Agent Tower's icon in that agent's colour, with no dot.
+ * the same before its page is made as after: the agent's letter icon in its colour, with no dot.
  * Its file name pattern matches only paths that hold a session id of that agent, never an ordinary file's path.
  */
 const test = require('node:test');
@@ -23,7 +23,7 @@ fake.install(vscode);
 const ROOT = path.join(__dirname, '..', '..');
 const REPO = path.join(ROOT, '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8'));
-const { tabDrawings, towerBlocks } = require('../../src/host/logo');
+const { tabDrawings, towerBlocks, LETTERS } = require('../../src/host/logo');
 const { uriOf } = require('../../src/host/agenttower-source');
 
 const ENGINES = ['opencode', 'claude', 'codex'];
@@ -47,16 +47,17 @@ test('each agent\'s chat tabs have a language named nowhere, with the icon of th
         `${lang.icon[theme]} is what logo.js draws for a stopped ${engine} tab in a ${theme} theme; write it again from that drawing when the drawing changes`);
     }
   }
-  /* They are the three blocks of Agent Tower's icon in the agent's colour, with no dot, and none of them is an agent's
-     official logo. */
+  /* They are the agent's letter on a square in its block's colour, with no dot, and none of them is an agent's official
+     logo. */
   const blocks = towerBlocks(ROOT);
   const colour = { claude: blocks.top.fill, codex: blocks.left.fill, opencode: blocks.right.fill };
   const logos = fs.readdirSync(path.join(ROOT, 'images', 'logos')).map((f) => read(`chat/images/logos/${f}`));
   for (const engine of ENGINES) {
     for (const theme of ['light', 'dark']) {
       const icon = read(langOf(engine).icon[theme]);
-      assert.deepStrictEqual([...icon.matchAll(/<path d="([^"]+)" fill="([^"]+)"/g)].map((m) => [m[1], m[2]]),
-        [blocks.top, blocks.left, blocks.right].map((b) => [b.d, colour[engine]]), `${engine}, ${theme}: the three blocks in its colour`);
+      const letter = { claude: 'C', codex: 'X', opencode: 'O' }[engine];
+      assert.deepStrictEqual([[...icon.matchAll(/<rect x="1" [^>]*fill="([^"]+)"/g)].map((m) => m[1]), [...icon.matchAll(/<path d="([^"]+)"/g)].map((m) => m[1])],
+        [[colour[engine]], [LETTERS[letter]]], `${engine}, ${theme}: its letter ${letter} on a square in its colour`);
       assert.doesNotMatch(icon, /<circle|<mask/, `${engine}, ${theme}: with no dot`);
       assert.ok(!logos.includes(icon), `${engine}, ${theme}: not an official logo`);
     }
