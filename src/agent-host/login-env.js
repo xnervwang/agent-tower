@@ -11,17 +11,21 @@
  * writes it anywhere.
  *
  * The shell is the user's login shell from the account database: os.userInfo().shell, else the user's line of
- * /etc/passwd. $SHELL is not read: cron sets it to /bin/sh whatever the user's shell is. The shell runs as a login and
- * interactive shell (-l -i; csh and tcsh take -l only alone, so they run -i alone), with no input, in a process group of
- * its own, one command:
+ * /etc/passwd. $SHELL is not read: cron sets it to /bin/sh whatever the user's shell is. As VS Code reads the shell's
+ * environment for its own windows, the shell runs as an interactive login shell (-i -l -c; csh and tcsh take -l only
+ * alone, so they run -i -c), with no input, in a process group of its own, one command: the Node this host runs on
+ * (process.execPath, a node or VS Code's own program run as one) printing
  *
- *   printf '%s' <start>; /usr/bin/env -0; printf '%s' <end>
+ *   <start> JSON.stringify(process.env) <end>
  *
  * <start> and <end> are made anew for each read, so what the shell's startup files print before and after (a banner, a
- * fortune, a notice of updates) is told apart from the environment: only the bytes between the two marks are read,
- * NUL-separated as env -0 writes them, and the bytes outside are only counted (`noise`). env is named by its path, past
- * any alias or function an interactive shell has for it. The variables that describe the shell process itself (_,
- * SHLVL, PWD, OLDPWD) are left out.
+ * fortune, a notice of updates) is told apart from the environment: only the text between the two marks is read, and
+ * what is outside is only counted (`noise`). Node is on every system the host runs on, where an env that writes NUL
+ * separators is not. The shell gets AGENT_TOWER_RESOLVING_ENVIRONMENT=1 and VSCODE_RESOLVING_ENVIRONMENT=1, by which a
+ * startup file can tell that no one sits at this shell and skip what waits for a person, and ELECTRON_RUN_AS_NODE=1 for
+ * VS Code's program to run as Node; these, the variables that describe the shell process itself (_, SHLVL, PWD,
+ * OLDPWD) and XDG_RUNTIME_DIR, which belongs to the login session the shell ran in and not to the programs started
+ * later, are left out of what comes back.
  *
  * read() resolves { ok: true, env, shell, ms, noise } or { ok: false, reason, detail, shell, ms }, reason one of:
  *   no-shell    no login shell could be found, or it is not a program this user can run
@@ -30,6 +34,7 @@
  *               killed
  *   exit        it ended with a code other than 0, or by a signal, even when the environment came out whole
  *   no-markers  it ended with 0 but the marks were not both there, or not in order: the command did not run as given
+ *   bad-output  what came between the marks is not an environment in JSON
  *   too-big     it printed more than MAX_BYTES
  * There is no empty environment to fall back on: the caller decides what a failure means (the scheduler records the run
  * as failed with reason env-failed). On Windows there is no login shell to ask: the host's own environment is the
@@ -47,9 +52,10 @@ const path = require('path');
 const LOGIN_ENV_MS = 15000;
 /* The most the shell may print, banners included: an environment is tens of kilobytes. */
 const MAX_BYTES = 4 * 1024 * 1024;
-/* The variables of the shell process itself, not of the user's environment. */
-const SHELL_OWN = Object.freeze(['_', 'SHLVL', 'PWD', 'OLDPWD']);
-const ENV = '/usr/bin/env';
+/* The variables of the shell process itself and of the session it ran in, and those this read gives the shell: none of
+   them is the user's environment for the programs started later. */
+const SHELL_OWN = Object.freeze(['_', 'SHLVL', 'PWD', 'OLDPWD', 'XDG_RUNTIME_DIR']);
+const RESOLVING = Object.freeze({ AGENT_TOWER_RESOLVING_ENVIRONMENT: '1', VSCODE_RESOLVING_ENVIRONMENT: '1', ELECTRON_RUN_AS_NODE: '1' });
 /* How long after the shell ended its output may still come. */
 const EXIT_GRACE_MS = 1000;
 
@@ -76,7 +82,7 @@ function shellOf({ userInfo = () => os.userInfo(), readFile = (f) => fs.readFile
 function argsOf(shell, command) {
   const name = path.basename(shell);
   if (name === 'csh' || name === 'tcsh') return ['-i', '-c', command];
-  return ['-l', '-i', '-c', command];
+  return ['-i', '-l', '-c', command];
 }
 
 /* Marks that no startup file prints: a fixed word and random hex. */
@@ -85,10 +91,14 @@ function marks() {
   return { start: `__AGENT_TOWER_ENV_START_${id}__`, end: `__AGENT_TOWER_ENV_END_${id}__` };
 }
 
-const commandOf = (m) => `printf '%s' '${m.start}'; ${ENV} -0; printf '%s' '${m.end}'`;
+/* `s` in single quotes, as sh, bash, zsh, fish and csh all read it. */
+const quote = (s) => `'${String(s).replace(/'/g, "'\\''")}'`;
 
-/* The environment between the marks of `out` (a Buffer or string), as { env, noise }, or null when the marks are not
-   both there in order. */
+/* The command the shell runs: `node` printing the environment between the marks. */
+const commandOf = (m, node = process.execPath) => `${quote(node)} -e ${quote(`process.stdout.write(${JSON.stringify(m.start)} + JSON.stringify(process.env) + ${JSON.stringify(m.end)})`)}`;
+
+/* The environment between the marks of `out` (a Buffer or string), as { env, noise }; null when the marks are not both
+   there in order, { bad: true } when what is between them is not an object of strings in JSON. */
 function parse(out, m) {
   const text = Buffer.isBuffer(out) ? out.toString('utf8') : String(out || '');
   const s = text.indexOf(m.start);
@@ -96,21 +106,21 @@ function parse(out, m) {
   const from = s + m.start.length;
   const e = text.indexOf(m.end, from);
   if (e < 0) return null;
+  let got = null;
+  try { got = JSON.parse(text.slice(from, e)); } catch (_) { got = null; }
+  if (!got || typeof got !== 'object' || Array.isArray(got)) return { bad: true };
   const env = {};
-  for (const entry of text.slice(from, e).split('\0')) {
-    if (!entry) continue;
-    const eq = entry.indexOf('=');
-    if (eq <= 0) continue;
-    const k = entry.slice(0, eq);
-    if (SHELL_OWN.includes(k)) continue;
-    env[k] = entry.slice(eq + 1);
+  for (const [k, v] of Object.entries(got)) {
+    if (typeof v !== 'string' || SHELL_OWN.includes(k) || Object.prototype.hasOwnProperty.call(RESOLVING, k)) continue;
+    env[k] = v;
   }
   return { env, noise: s + (text.length - e - m.end.length) };
 }
 
 /*
- * opts: platform, env (the environment the shell starts from; the process's), timeoutMs (LOGIN_ENV_MS), now, and the
- * seams spawn (child_process.spawn), userInfo, readFile, access (fs.accessSync), killGroup(pid, signal).
+ * opts: platform, env (the environment the shell starts from; the process's), node (the Node the shell runs to print
+ * it; process.execPath), timeoutMs (LOGIN_ENV_MS), now, and the seams spawn (child_process.spawn), userInfo, readFile,
+ * access (fs.accessSync), killGroup(pid, signal).
  */
 function read(opts = {}) {
   const platform = opts.platform || process.platform;
@@ -131,8 +141,8 @@ function read(opts = {}) {
   return new Promise((resolve) => {
     let child;
     try {
-      child = spawn(shell, argsOf(shell, commandOf(m)), { stdio: ['ignore', 'pipe', 'pipe'], detached: true, windowsHide: true,
-        cwd: os.homedir(), env: { ...base, SHELL: shell, ...(base.TERM ? {} : { TERM: 'dumb' }) } });
+      child = spawn(shell, argsOf(shell, commandOf(m, opts.node || process.execPath)), { stdio: ['ignore', 'pipe', 'pipe'], detached: true, windowsHide: true,
+        cwd: os.homedir(), env: { ...base, SHELL: shell, ...(base.TERM ? {} : { TERM: 'dumb' }), ...RESOLVING } });
     } catch (e) {
       resolve(done({ ok: false, reason: 'spawn', detail: String((e && e.message) || e) }));
       return;
@@ -181,6 +191,7 @@ function read(opts = {}) {
       }
       const got = parse(Buffer.concat(out), m);
       if (!got) { finish({ ok: false, reason: 'no-markers', detail: `the login shell ${shell} did not print the environment between the marks${err ? `; it said: ${tail(err)}` : ''}` }); return; }
+      if (got.bad) { finish({ ok: false, reason: 'bad-output', detail: `the login shell ${shell} printed something other than an environment between the marks` }); return; }
       finish({ ok: true, env: got.env, noise: got.noise });
     }
   });
@@ -191,4 +202,4 @@ function tail(text) {
   return String(text).trim().split('\n').slice(-3).join(' / ').slice(0, 400);
 }
 
-module.exports = { read, shellOf, passwdShell, argsOf, parse, marks, commandOf, LOGIN_ENV_MS, MAX_BYTES, SHELL_OWN };
+module.exports = { read, shellOf, passwdShell, argsOf, parse, marks, commandOf, quote, LOGIN_ENV_MS, MAX_BYTES, SHELL_OWN, RESOLVING };

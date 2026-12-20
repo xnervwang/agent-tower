@@ -5,12 +5,15 @@
 'use strict';
 /*
  * The environment of the user's login shell (src/agent-host/login-env.js), read for a host that no window has
- * configured. The checks run stand-in shells: each takes the arguments a login shell gets (-l -i -c <command>) and runs
+ * configured. The checks run stand-in shells: each takes the arguments a login shell gets (-i -l -c <command>) and runs
  * the command with /bin/sh, around whatever its startup files would do.
  *
- * The shell comes from the account (userInfo().shell, else /etc/passwd), never from $SHELL. A banner before and after
- * the environment is left out and counted; a value with a line break in it comes through whole; the shell's own
- * variables are left out, and SHELL is the login shell. A shell that hangs is killed at the time limit (timeout), one
+ * The shell comes from the account (userInfo().shell, else /etc/passwd), never from $SHELL, and runs the host's own Node
+ * to print the environment as JSON between two marks; it is told that the environment is being read
+ * (AGENT_TOWER_RESOLVING_ENVIRONMENT, VSCODE_RESOLVING_ENVIRONMENT). A banner before and after the environment is left
+ * out and counted; a value with quotes and a line break in it comes through whole; the shell's own variables,
+ * XDG_RUNTIME_DIR and the ones the read gave the shell are left out, and SHELL is the login shell. What is between the
+ * marks and not an environment in JSON fails (bad-output). A shell that hangs is killed at the time limit (timeout), one
  * that ends with another code fails (exit) even with the environment printed whole, one that prints no marks fails
  * (no-markers), one that prints too much fails (too-big), one that cannot be run or is not set fails (no-shell), and a
  * program left running in the background holding the output open does not keep the read waiting. On Windows the
@@ -31,14 +34,21 @@ module.exports = async ({ eq, ok, bad, note, tmp, root }) => {
   const as = (sh) => ({ userInfo: () => ({ uid: 4242, username: 'someone', shell: sh }) });
   const RUN = '/bin/sh -c "$4"';
 
-  eq([L.argsOf('/bin/zsh', 'x'), L.argsOf('/usr/bin/tcsh', 'x'), L.argsOf('/bin/csh', 'x')], [['-l', '-i', '-c', 'x'], ['-i', '-c', 'x'], ['-i', '-c', 'x']],
-    'a login shell runs the command with -l -i; csh and tcsh, which take -l only alone, with -i');
+  eq([L.argsOf('/bin/zsh', 'x'), L.argsOf('/usr/bin/tcsh', 'x'), L.argsOf('/bin/csh', 'x')], [['-i', '-l', '-c', 'x'], ['-i', '-c', 'x'], ['-i', '-c', 'x']],
+    'a login shell runs the command with -i -l; csh and tcsh, which take -l only alone, with -i');
 
   {
-    const good = shell('good', `echo "Welcome to the machine"\nexport FROM_RC=yes\nexport MULTI='first\nsecond'\n${RUN}\necho "have a nice day"`);
+    const seen = path.join(dir, 'good-saw');
+    const good = shell('good', `echo "Welcome to the machine"\nprintf '%s|%s|%s' "$AGENT_TOWER_RESOLVING_ENVIRONMENT" "$VSCODE_RESOLVING_ENVIRONMENT" "$4" > ${seen}\n`
+      + `export FROM_RC=yes\nexport MULTI='first "quoted"\nsecond'\nexport XDG_RUNTIME_DIR=/run/user/4242\n${RUN}\necho "have a nice day"`);
     const r = await L.read({ ...as(good), env: { PATH: process.env.PATH, SHELL: '/bin/false', HOME: process.env.HOME } });
-    eq([r.ok, r.shell, r.env && r.env.FROM_RC, r.env && r.env.MULTI], [true, good, 'yes', 'first\nsecond'],
-      'the login shell from the account runs, not $SHELL, and what its startup files set comes back, a value with a line break whole');
+    eq([r.ok, r.shell, r.env && r.env.FROM_RC, r.env && r.env.MULTI], [true, good, 'yes', 'first "quoted"\nsecond'],
+      'the login shell from the account runs, not $SHELL, and what its startup files set comes back, a value with quotes and a line break whole');
+    const saw = fs.readFileSync(seen, 'utf8').split('|');
+    eq([saw[0], saw[1], saw.slice(2).join('|').startsWith(L.quote(process.execPath)), /env -0/.test(saw.slice(2).join('|'))], ['1', '1', true, false],
+      'the shell is told the environment is being read, and runs the host\'s own Node to print it');
+    eq(['XDG_RUNTIME_DIR', ...Object.keys(L.RESOLVING)].filter((k) => r.env && Object.prototype.hasOwnProperty.call(r.env, k)), [],
+      'XDG_RUNTIME_DIR and what the read gave the shell are left out');
     eq([r.env && r.env.SHELL, r.noise > 0], [good, true], 'SHELL is the login shell, and the banners around the environment are counted as noise');
     eq(L.SHELL_OWN.filter((k) => r.env && Object.prototype.hasOwnProperty.call(r.env, k)), [], 'the variables of the shell process itself are left out');
   }
@@ -68,6 +78,9 @@ module.exports = async ({ eq, ok, bad, note, tmp, root }) => {
     const r = await L.read({ ...as(shell('silent', 'echo hello')), env: { PATH: process.env.PATH } });
     eq([r.ok, r.reason], [false, 'no-markers'], 'a shell that ends with 0 without running the command fails as no-markers');
     eq(L.parse(`x${L.marks().end}y`, L.marks()), null, 'output without both marks of this read gives nothing');
+    const m = L.marks();
+    eq([L.parse(`${m.start}[1,2]${m.end}`, m), L.parse(`${m.start}{"A":"1","B":2}${m.end}`, m).env], [{ bad: true }, { A: '1' }],
+      'between the marks, what is not an object in JSON is no environment, and a value that is not a string is left out');
   }
 
   {
