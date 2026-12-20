@@ -14,8 +14,12 @@ body:not([data-agent="Codex"]) .tool.open:not(.has-prompt):has(.started-line)[da
 /* The working line that says the model call is retried or the conversation is being compacted, the failed reply's line
    and the line of a finished compaction sit as far under your message as on the panel: 20.75px from the message box to
    the words of the retrying line (which then start at the line's top), about 21px while compacting, and 30px to the
-   wavy line of a finished compaction. */
+   wavy line of a finished compaction. A reply's row kept out of sight until its first words are drawn (chat.js
+   paintUnwritten) between your message and the retrying line is passed over. */
 body:not([data-agent="Codex"]) #log > .msg.user + #status[data-retry-note] {
+  margin-top: 12.75px;
+}
+body:not([data-agent="Codex"]) #log > .msg.user + .msg.reply[hidden] + #status[data-retry-note] {
   margin-top: 12.75px;
 }
 body:not([data-agent="Codex"]) #log > #status[data-compacting] {

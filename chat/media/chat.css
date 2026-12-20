@@ -9969,15 +9969,21 @@ body #log > #status {
    into that room; while it compacts, 1px under the reply (claude-log-gaps.css puts it 11px under any other row): a note
    or a compaction coming and going moves the line's words and the rows over it together. The line ends where the log's
    rows end, its words over the bar's fading strip. On a Codex page it is a row 20px high, the room of the turn's
-   figures that come in its place (.figures-row). */
-body:not([data-agent="Codex"]) #log > .msg.reply:not(.remark) + #status:not([data-retry-note]):not([data-compacting]) {
+   figures that come in its place (.figures-row). The reply is the one shown last before the line: a reply's row kept out
+   of sight until its first words are drawn (chat.js paintUnwritten) is passed over, so that the line keeps the look of
+   the row it shows under, rather than taking a reply's 12px less room while nothing new shows, which would scroll a log
+   at its end up and back as the reply comes in. */
+body:not([data-agent="Codex"]) #log > .msg.reply:not(.remark):not([hidden]) + #status:not([data-retry-note]):not([data-compacting]),
+body:not([data-agent="Codex"]) #log > .msg.reply:not(.remark):not([hidden]) + .msg.reply[hidden] + #status:not([data-retry-note]):not([data-compacting]) {
   min-height: 20px;
   margin-top: -4px;
 }
-body:not([data-agent="Codex"]) #log > .msg.reply:not(.remark) + #status[data-retry-note]:not([data-compacting]) {
+body:not([data-agent="Codex"]) #log > .msg.reply:not(.remark):not([hidden]) + #status[data-retry-note]:not([data-compacting]),
+body:not([data-agent="Codex"]) #log > .msg.reply:not(.remark):not([hidden]) + .msg.reply[hidden] + #status[data-retry-note]:not([data-compacting]) {
   margin-top: -6px;
 }
-body:not([data-agent="Codex"]) #log > .msg.reply:not(.remark) + #status[data-compacting] {
+body:not([data-agent="Codex"]) #log > .msg.reply:not(.remark):not([hidden]) + #status[data-compacting],
+body:not([data-agent="Codex"]) #log > .msg.reply:not(.remark):not([hidden]) + .msg.reply[hidden] + #status[data-compacting] {
   margin-top: 1px;
 }
 body[data-agent="Codex"] #log > #status {

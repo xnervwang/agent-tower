@@ -31,7 +31,9 @@ const HINT = sheet('claude-stop-hint.css');
 const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
 const NOT_CODEX = 'body:not([data-agent="Codex"])';
 const LINE = 'body #log > #status';
-const UNDER = `${NOT_CODEX} #log > .msg.reply:not(.remark) + #status`;
+const UNDER = `${NOT_CODEX} #log > .msg.reply:not(.remark):not([hidden]) + #status`;
+/* The same line with a reply's row between them that is kept out of sight until its first words are drawn. */
+const PAST_HIDDEN = (sel) => sel.replace(' + #status', ' + .msg.reply[hidden] + #status');
 const PLAIN = `${UNDER}:not([data-retry-note]):not([data-compacting])`;
 const RETRY = `${UNDER}[data-retry-note]:not([data-compacting])`;
 const COMPACT = `${UNDER}[data-compacting]`;
@@ -112,6 +114,23 @@ test("under a reply, in each of the line's looks its words sit 10px higher relat
 test("the retry or compaction line under your message keeps its own room", () => {
   assert.equal(css.of(GAPS, `${NOT_CODEX} #log > .msg.user + #status[data-retry-note]`)['margin-top'], '12.75px');
   assert.ok(![PLAIN, RETRY, COMPACT].some((s) => s.includes('.msg.user')));
+});
+
+test("a reply's row kept out of sight until its first words are drawn is passed over: the line keeps the look of the row shown before it", () => {
+  /* paintUnwritten hides the row with its hidden attribute while it waits for its words. */
+  assert.ok(PAGE.includes("const hide = (!!heldAs(entry) && !!entry.full && !entry.rendered) || entry.item.hidden === true;"));
+  assert.ok(PAGE.includes('entry.el.hidden = hide;'));
+  /* Under a hidden reply right after your message the line keeps the room it has under your message, rather than a
+     reply's 12px less, which would scroll a log at its end up and then down again as the reply's words come. */
+  for (const sel of [PLAIN, RETRY, COMPACT]) {
+    assert.ok(sel.includes('.msg.reply:not(.remark):not([hidden]) +'), `${sel}: a hidden reply is not the one the line is under`);
+    assert.deepEqual(css.of(CHAT, PAST_HIDDEN(sel)), css.of(CHAT, sel), `${sel}: the same past a hidden reply after a shown one`);
+    assert.ok(css.compare(css.specificity(PAST_HIDDEN(sel)), css.specificity(LINE)) > 0);
+  }
+  const UNDER_YOURS = `${NOT_CODEX} #log > .msg.user + #status[data-retry-note]`;
+  assert.deepEqual(css.of(GAPS, PAST_HIDDEN(UNDER_YOURS)), css.of(GAPS, UNDER_YOURS), 'the retrying line under your message, past a hidden reply');
+  const plainBase = lineWith({});
+  assert.equal(plainBase.top + plainBase.height + plainBase.bottom, 28, 'under your message the line takes 28px, a hidden reply after it or not');
 });
 
 test("on a Codex page the turn's figures take up the same room as the line they replace", () => {
