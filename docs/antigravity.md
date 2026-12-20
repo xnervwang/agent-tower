@@ -147,6 +147,7 @@ If the turn is still running 10 seconds after you stop it, Agent Tower ends it, 
 | `agentTower.chat.engine` | `auto` | Until you pick an agent on the **New** bar, `antigravity` selects Antigravity there, and `auto` the first agent whose program Agent Tower finds, in the order Claude Code, Codex, Antigravity, OpenCode: [Start an Antigravity conversation](#start-an-antigravity-conversation) |
 | `agentTower.chat.model` | empty | The model of new conversations, written `antigravity/<model>` for an Antigravity model: [Models, thinking level and mode](#models-thinking-level-and-mode) |
 | `agentTower.chat.runInBackground` | `true` | Runs `agy` in Agent Tower's background process, which the windows on the machine share; off, each window runs its own: [The agy process](#the-agy-process) |
+| `agentTower.chat.tellAntigravityYourTimeZone` | `true` | Tells Antigravity's model your time zone when it differs from that of the machine `agy` runs on. Applies only in the Custom [token mode](token-costs.md) |
 
 ## Commands
 
