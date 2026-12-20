@@ -50,7 +50,8 @@ test('a change of the setting or of the token mode may change them, another sett
 });
 
 test('the window gives the Claude engine its settings, and the conversation host keeps those of the latest configure', () => {
-  assert.match(INDEX, /claude: \{ \.\.\.engineContext\('claude', 'Claude Code'\), claudeSettings: \(\) => claudeSettings\(vscode, context\.globalState\), onDidChangeSettings: \(fn\) => onDidChangeClaudeSettings\(vscode, fn\) \},/);
+  assert.match(INDEX, /claude: \(\) => \(\{ claudeSettings: \(\) => claudeSettings\(vscode, context\.globalState\), onDidChangeSettings: \(fn\) => onDidChangeClaudeSettings\(vscode, fn\) \}\),/);
+  assert.match(INDEX, /\[id, \{ \.\.\.engineContext\(id\), \.\.\.\(OWN_CONTEXT\[id\] \? OWN_CONTEXT\[id\]\(\) : \{\}\) \}\]/, "each engine's context takes its own fields");
   let value = { detachedEndNotices: false };
   const window = { claude: { channels: () => [], storageDir: '/s', claudeSettings: () => value } };
   assert.deepEqual(pack(window).claude.claudeSettings, { detachedEndNotices: false });

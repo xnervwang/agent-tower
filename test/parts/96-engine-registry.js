@@ -166,9 +166,11 @@ module.exports = async ({ eq, ok, bad, note, root, tmp }) => {
 
   /* ── No table written out by engine outside the registry ── */
   {
-    const files = cp.execFileSync('git', ['-C', root, 'ls-files', '*.js'], { encoding: 'utf8' }).split('\n').filter(Boolean)
+    let listed = '';
+    try { listed = cp.execFileSync('git', ['-C', root, 'ls-files', '*.js'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (_) { listed = ''; }
+    const files = listed.split('\n').filter(Boolean)
       .filter((f) => !/^(test|chat\/test|shared\/test|docs|node_modules)\//.test(f) && f !== 'src/engines/registry.js' && fs.existsSync(path.join(root, f)));
-    if (!files.length) { note('git lists no JavaScript files here: the scan for tables written out by engine was not run'); } else {
+    if (!files.length) { note('git lists no JavaScript files here (not a git checkout): the scan for tables written out by engine was not run'); } else {
       const known = {
         label: Object.fromEntries(ENGINES.map((d) => [d.id, d.label])),
         engineOf: Object.fromEntries(ENGINES.flatMap((d) => [[d.id, d.id], ...d.sourceIds.map((s) => [s, d.id])])),

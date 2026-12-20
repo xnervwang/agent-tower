@@ -64,5 +64,7 @@ test("the folder's conversations are told by the test the session list uses, whi
 
 test("the empty page's list names the engines it asks, and Antigravity is not among them: listing starts agy", () => {
   const fn = INDEX.slice(INDEX.indexOf('async function folderConversations('), INDEX.indexOf('/* The linked working tree of the window folder'));
-  assert.match(fn, /backend\.listSessions\(\{ engines: running \? \['claude', 'codex', 'opencode'\] : \['claude', 'codex'\] \}\)/);
+  assert.match(fn, /const quiet = engineRegistry\.ids\(\(d\) => d\.listsQuietly\);/);
+  assert.match(fn, /backend\.listSessions\(\{ engines: running \? \[\.\.\.quiet, 'opencode'\] : quiet \}\)/);
+  assert.deepEqual(require('../../../src/engines/registry').ids((d) => d.listsQuietly), ['claude', 'codex'], 'the engines listed at once: Claude Code and Codex');
 });
