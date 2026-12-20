@@ -9,7 +9,7 @@
  * model has been used.
  */
 const brand = require('../brand');
-const noticeTime = require('../shared/notice-time');
+const noticeTime = require('../../../src/notice-time');
 const { engineOfModel } = require('../../../src/engines/index');
 const { ORDER } = require('./new-engine');
 

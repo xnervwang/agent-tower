@@ -17,7 +17,7 @@
  * opens it with agentTower.openConversation, as Agent Tower's own pages do.
  */
 const ownId = require('./source-id');
-const ids = require('../shared/source-ids');
+const ids = require('../../../src/source-ids');
 /* A plan's row number, such as 2.1 (Agent Tower's src/workplan.js). */
 const ROW_NUMBER = /^[1-9][0-9]{0,5}(?:\.[1-9][0-9]{0,5}){0,7}$/;
 const SOURCE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;

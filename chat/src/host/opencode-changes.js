@@ -18,7 +18,7 @@
  *     changes again: each reading starts an OpenCode for a second or so, which is not done for every turn.
  */
 const path = require('path');
-const noticeTime = require('../shared/notice-time');
+const noticeTime = require('../../../src/notice-time');
 const { sidesOf, totalsOf } = require('../opencode/session-changes');
 
 const CHANGES_SCHEME = 'agenttowerchat-oc-changes';

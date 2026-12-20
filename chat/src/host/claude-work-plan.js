@@ -68,13 +68,13 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const plan = require('../claude-workplan');
-const tokenMode = require('../shared/token-mode');
+const tokenMode = require('../../../src/token-mode');
 const claudeSettings = require('./claude-settings');
 const planOffer = require('./plan-offer');
 const hookSettings = require('../shared/hook-settings');
 const pythons = require('../claude-workplan/pythons');
 const runtime = require('../shared/python-runtime');
-const noticeTime = require('../shared/notice-time');
+const noticeTime = require('../../../src/notice-time');
 const { findProgram } = require('../../../src/engines/claude/launch');
 
 const KEYS = Object.freeze({ workPlan: 'agentTower.chat.workPlan', conversationBrief: 'agentTower.chat.conversationBrief',

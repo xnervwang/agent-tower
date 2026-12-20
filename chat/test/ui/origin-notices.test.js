@@ -12,7 +12,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('../../src/ui/view-model');
-const messageLine = require('../../src/shared/message-line');
+const messageLine = require('../../../src/message-line');
 
 const T0 = Date.UTC(2026, 10, 23, 12, 0, 0);
 const notice = (id, summary) => `<task-notification>\n<task-id>${id}</task-id>\n<status>completed</status>\n<summary>${summary}</summary>\n</task-notification>`;

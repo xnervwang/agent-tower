@@ -23,7 +23,7 @@
  * the badge on a supervisor's message opens the supervisor by its id alone, setting or not (see there).
  */
 const ownId = require('./source-id');
-const ids = require('../shared/source-ids');
+const ids = require('../../../src/source-ids');
 /* The agent's name on this extension's own entries, as on its source (src/host/agenttower-source.js). */
 const LABEL = 'OpenCode';
 const MAX_LISTED = 2000;
@@ -36,7 +36,7 @@ const OPEN_WAIT_MS = 5000;
 const HISTORY_WAIT_MS = 250;
 
 const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
-/* A conversation's key in the lists; OpenCode's two ids name one source (src/shared/source-ids.js). */
+/* A conversation's key in the lists; OpenCode's two ids name one source (Agent Tower's src/source-ids.js). */
 const keyOf = (sourceId, sessionId) => `${ids.isOpencode(sourceId) ? ids.OPENCODE : sourceId}\n${sessionId}`;
 
 function entryOf(c, sourceId = '', label = '') {

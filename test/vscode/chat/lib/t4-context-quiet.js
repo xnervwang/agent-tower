@@ -27,7 +27,7 @@ const { openClaude } = require('./t4-context');
 const sessionList = require('./session-list');
 
 const SIDEBAR = '#workbench\\.parts\\.sidebar';
-const ENVELOPE = require('../../../../chat/src/shared/envelope').COLOUR;
+const ENVELOPE = require('../../../../src/envelope').COLOUR;
 const WORDS = 'The release notes are ready.';
 
 /* t: { page, call, ext, check, shot, until, sleep, folder, root } */

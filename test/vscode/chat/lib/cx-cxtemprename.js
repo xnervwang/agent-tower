@@ -32,7 +32,7 @@ const FROM_PAGE = 'Named from the header';
 const REFUSAL = 'A temporary Codex conversation cannot be renamed';
 const EDITOR = '#workbench\\.parts\\.editor';
 /* The envelope a dark theme draws after the title of a conversation with an unread reply. */
-const ENVELOPE = require(path.join(ROOT, 'chat', 'src', 'shared', 'envelope.js')).COLOUR;
+const ENVELOPE = require(path.join(ROOT, 'src', 'envelope.js')).COLOUR;
 
 /* Whether `r` (a tab's label and its snapshot's `unseen`, the conversation's own record of an unread reply) is `title`,
    followed by the envelope while that reply is unread. A reply that comes while the window has no focus is unread, and

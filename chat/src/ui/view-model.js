@@ -114,12 +114,12 @@
  * `allowDirectories`, `allowMode`, which the page names on that button) comes through as the engine sent it.
  *
  * A message that a supervisor conversation sent for the user starts with a line naming the supervisor by its key
- * (supervisorOf, by src/shared/supervisor-line.js): a Claude Code session id, or `<sourceId>:<sessionId>` for a Codex
+ * (supervisorOf, by ../src/supervisor-line.js): a Claude Code session id, or `<sourceId>:<sessionId>` for a Codex
  * or OpenCode supervisor. The model reads that line. A user item for such a message carries
  * `supervisor: { sourceId, sessionId, title }`, with the words after the line as its `text`; its entry in the queue
  * carries the same.
  *
- * A message another conversation sent through Agent Tower starts with the whole line that src/shared/message-line.js
+ * A message another conversation sent through Agent Tower starts with the whole line that ../src/message-line.js
  * parses; it is not the user's. Its user item and its entry in the queue carry `sender: { sourceId, sessionId,
  * title }`, with the words after the line as `text`. A message another Claude Code session sent with Claude Code's own
  * SendMessage tool comes in an envelope (crossSessionOf) and is drawn the same way, with `sourceId` 'claude-code', the
@@ -177,8 +177,8 @@
  * `backgroundOutcome`, live and in a replay alike, until an event says the command runs again; an end that does not
  * say keeps what an earlier end said.
  */
-const messageLine = require('../shared/message-line');
-const supervisorLine = require('../shared/supervisor-line');
+const messageLine = require('../../../src/message-line');
+const supervisorLine = require('../../../src/supervisor-line');
 const { isNotice, noticeParts, splitEnd } = require('../notices');
 const claudeToolNames = require('../../media/claude-tool-names');
 

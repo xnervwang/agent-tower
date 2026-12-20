@@ -574,7 +574,7 @@ test('a stopped turn empties the queue only for OpenCode, which drops those mess
 });
 
 test('a message that comes before its turn starts, as Codex sends it, belongs to that turn and says whose turn it is', () => {
-  const line = require('../../src/shared/message-line');
+  const line = require('../../../src/message-line');
   const peer = line.compose({ title: 'Docs pass', sourceId: 'codex', sessionId: 'ses_x', text: 'Check it.' });
   let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
   s = vm.reduceAll([
@@ -611,7 +611,7 @@ test("Claude Code's word that a background task ended is a line in the turn, not
 });
 
 test('a turn the agent started by itself ends with a chime for every agent, a turn started by another conversation\'s message without one', () => {
-  const line = require('../../src/shared/message-line');
+  const line = require('../../../src/message-line');
   const peer = line.compose({ title: 'Lead', sourceId: 'claude-code', sessionId: 'c1', text: 'Go.' });
   const ended = (engine, events) => {
     let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine });

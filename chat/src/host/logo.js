@@ -20,7 +20,7 @@
  * background work runs, red while it waits for the user, none otherwise. The square and the letter are the same with a
  * dot or without: the dot is laid over them, nothing cut away round it, in the rounded top right corner of the square,
  * whose edges go on past it on both sides, in a thin black ring of its own that parts it from the square in either
- * theme; it may cover the tip of the letter's top right. A reply nobody has read is not marked on the icon: the window puts an envelope after the tab's title (src/shared/title-marks.js). File names carry a hash of the drawing: VS Code keeps an image it has loaded
+ * theme; it may cover the tip of the letter's top right. A reply nobody has read is not marked on the icon: the window puts an envelope after the tab's title (../src/title-marks.js). File names carry a hash of the drawing: VS Code keeps an image it has loaded
  * for as long as its URL stays the same, so a new drawing, such as one from a changed icon.svg, is a new file.
  */
 const crypto = require('crypto');

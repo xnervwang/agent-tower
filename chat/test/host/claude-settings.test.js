@@ -16,7 +16,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { claudeSettings, affects, KEYS } = require('../../src/host/claude-settings');
-const tokenMode = require('../../src/shared/token-mode');
+const tokenMode = require('../../../src/token-mode');
 const { pack, createContexts } = require('../../../src/agent-host/context');
 
 const INDEX = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');

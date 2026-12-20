@@ -29,7 +29,7 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const { tabDrawings, towerBlocks, TAB_BLOCKS, TAB_LOOK, DOTS } = require(path.join(ROOT, 'chat', 'src', 'host', 'logo.js'));
-const { COLOUR, TEXT } = require(path.join(ROOT, 'chat', 'src', 'shared', 'envelope.js'));
+const { COLOUR, TEXT } = require(path.join(ROOT, 'src', 'envelope.js'));
 const SCHEME = 'agenttowerchat-session';
 const VIEW = 'agentTower.chat.chat';
 const TAB_ROW = '#workbench\\.parts\\.editor .tabs-and-actions-container';
@@ -51,7 +51,7 @@ const SLOWLY = `Slowly: ${Array.from({ length: 70 }, (_, i) => `word${i + 1}`).j
 /* A turn that leaves a command running in the background for long enough to take two pictures, then ends it with a turn
    of its own (chat/test/vscode/fake-backend.js). */
 const BACKGROUND = 'Use the shell tool to start the command "sleep 45" in the background for 45 seconds, and once it has ended reply on your own with only the word tabsback.';
-/* The envelope after a title with an unread reply, by theme (chat/src/shared/envelope.js). */
+/* The envelope after a title with an unread reply, by theme (src/envelope.js). */
 const ENVELOPES = { dark: COLOUR, light: TEXT };
 /* Claude Code's tab icon in each state, with the same marks every agent's tab has. */
 const MARKS = {

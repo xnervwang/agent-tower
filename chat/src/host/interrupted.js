@@ -16,7 +16,7 @@
 const fs = require('fs');
 const path = require('path');
 const { validId } = require('./session-manager');
-const { writeAtomic } = require('../shared/files');
+const { writeAtomic } = require('../../../src/files');
 
 const FORMAT = 1;
 const KEEP_MS = 10 * 60 * 1000;

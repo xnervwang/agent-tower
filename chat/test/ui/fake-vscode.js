@@ -6,7 +6,7 @@
 /* Just enough of the vscode API for the chat panel and the sessions view, recording what they call. */
 const path = require('path');
 
-/* Drops the time src/shared/notice-time.js puts before a notification. */
+/* Drops the time Agent Tower's src/notice-time.js puts before a notification. */
 const unstamp = (m) => (typeof m === 'string' ? m.replace(/^\[[^\]]+\] /, '') : m);
 
 class Uri {

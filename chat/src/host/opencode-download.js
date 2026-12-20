@@ -12,7 +12,7 @@
  */
 const brand = require('../brand');
 const { single } = require('../shared/python-offer');
-const noticeTime = require('../shared/notice-time');
+const noticeTime = require('../../../src/notice-time');
 
 const COMMAND = `${brand.prefix}.downloadOpenCode`;
 const BUTTON = 'Download OpenCode';

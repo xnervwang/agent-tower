@@ -27,7 +27,7 @@
 const fs = require('fs');
 const path = require('path');
 const brand = require('../brand');
-const noticeTime = require('../shared/notice-time');
+const noticeTime = require('../../../src/notice-time');
 
 const PLAN_MAX = 200000;
 const SCHEME = 'agent-tower-codex-diff';
