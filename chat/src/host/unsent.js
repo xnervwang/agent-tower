@@ -18,6 +18,11 @@
  *
  * When the tab of a conversation in the conversation host closes or the window reloads, the messages no host has said
  * it has yet are kept here with their ids (keep()).
+ *
+ * Windows of every build that share this global storage take these files, and builds before `op` was kept drop it and
+ * send the message under an id of their own; the host knows such a copy by its words instead (src/agent-host/host.js
+ * keptCopy()). A field that an earlier build would drop in the same way, where dropping it does harm, goes to a file
+ * beside these rather than into them.
  */
 const fs = require('fs');
 const path = require('path');
