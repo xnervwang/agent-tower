@@ -415,6 +415,69 @@ function plan({ os, paths = [], config = null, limit, corpusLimit = CORPUS_LIMIT
   };
 }
 
+/* ── the steps a run left to be run alone on another machine ── */
+
+/* What a run writes of its failed steps run alone (test/vscode/chat/lib/reruns.js), and the folders of a results
+   folder that hold none of a run's own. */
+const RERUNS_FILE = 'reruns.json';
+const RERUNS_SKIP = new Set(['rerun', 'node_modules', '.git', 'shots', 'failures', 'state', 'logs', 'vscode-logs', 'xdg']);
+
+/* The kind and tags of a segment that runs `step` of the window test `runner` alone with `args`: those of the segment
+   a plan of a whole run puts it in, so that it goes to a class of machine that can run it. */
+function aloneKind(runner, step, args) {
+  if (runner === 'core') return { kind: args.includes('--look') ? 'look' : 'core', tags: [] };
+  const tags = BUILD_ID.includes(step) ? ['build-id'] : [];
+  if (args.includes('--restricted')) return { kind: 'restricted', tags };
+  return { kind: ccCompare.wanted(new Set([step])) || CORPUS_STEPS.test(step) ? 'corpus' : 'chat', tags };
+}
+
+/**
+ * The plan of the steps that the runs whose results `paths` holds (folders searched for reruns.json, or such files)
+ * did not run alone because they take too long alone (the `elsewhere` of an entry of notRerun): a segment each that
+ * runs that step alone (`alone`, so that it runs none of its own failed steps alone again), handed out over the classes
+ * of `config` for `os` as a plan of a whole run is. A step two runs left, with the same options, is run once.
+ * { kind, os, reruns, classes, segments, queue, read, skipped }: `read` the files read, `skipped` those that could not be.
+ */
+function rerunPlan({ os, paths = [], config = null }) {
+  if (!SYSTEMS.includes(os)) throw new Error(`--os takes ${SYSTEMS.join(', ')}, not ${JSON.stringify(os)}`);
+  const classes = classesOf(config, os);
+  const read = [], skipped = [], left = new Map();
+  for (const file of common.findRecords(paths, { name: RERUNS_FILE, skip: RERUNS_SKIP })) {
+    let got;
+    try { got = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { skipped.push({ file, why: `it cannot be read: ${e.message}` }); continue; }
+    if (!got || !Array.isArray(got.notRerun)) { skipped.push({ file, why: 'it is not what a run writes into reruns.json' }); continue; }
+    read.push(file);
+    for (const r of got.notRerun) {
+      const e = r && r.elsewhere;
+      if (!e || !['chat', 'core'].includes(e.runner) || typeof e.step !== 'string' || !e.step) continue;
+      const args = Array.isArray(e.args) ? e.args.map(String) : [];
+      const key = JSON.stringify([e.runner, args, e.step]);
+      if (!left.has(key)) left.set(key, { runner: e.runner, step: e.step, args, seconds: Number(e.seconds) > 0 ? Number(e.seconds) : 0, from: file });
+    }
+  }
+  const segments = [...left.values()].sort((a, b) => b.seconds - a.seconds || (a.step < b.step ? -1 : a.step > b.step ? 1 : 0)).map((x, i) => {
+    const { kind, tags } = aloneKind(x.runner, x.step, x.args);
+    const pattern = common.exact([x.step]);
+    return { name: `alone-${String(i + 1).padStart(2, '0')}`, kind, runner: x.runner, steps: [x.step], pattern, args: x.args,
+      env: { [x.runner === 'core' ? 'AGENT_TOWER_UI_STEPS' : 'AGENT_TOWER_CHAT_UI_STEPS']: pattern }, seconds: Math.round(x.seconds * 10) / 10, tags,
+      alone: true, from: x.from, classes: classes.filter((c) => runs(c, { kind, tags })).map((c) => c.name) };
+  });
+  return { kind: 'agent-tower-full-plan', os, reruns: true, classes, segments, queue: simulate(segments, classes), read, skipped };
+}
+
+/** The lines that say rerunPlan() `p` for a reader. */
+function rerunText(p) {
+  const lines = [`steps to run alone on another machine, on ${p.os}: ${p.segments.length}, from ${p.read.length} reruns.json`
+    + `${p.skipped.length ? `; not read: ${p.skipped.map((s) => `${s.file} (${s.why})`).join('; ')}` : ''}`];
+  for (const s of p.segments) {
+    lines.push(`  ${s.name.padEnd(9)} ${s.runner.padEnd(5)} ${s.kind.padEnd(10)} ${minutes(s.seconds).padStart(9)}  ${s.steps[0]}${s.args.length ? ` ${s.args.join(' ')}` : ''}`
+      + `  on ${s.classes.join(', ') || 'no class'}`);
+  }
+  if (p.segments.length) lines.push(`queue: ends at ${minutes(p.queue.end)} on ${p.queue.slowest.slot || 'no slot'}`);
+  if (p.queue.unplaced.length) lines.push(`no class of machine can run: ${p.queue.unplaced.join(', ')}`);
+  return lines;
+}
+
 /* ── the summary ── */
 
 const minutes = (s) => `${(Math.round(s / 6) / 10).toFixed(1)} min`;
@@ -451,4 +514,5 @@ function readConfig(file) {
 }
 
 module.exports = { SYSTEMS, DEFAULTS, ACCEPTANCE_OS, acceptance, CORPUS_LIMIT, MOST, FACTOR, MIN_COMMON, FLOOR, DEFAULT_STEP, DEFAULT_OUTSIDE, CORPUS_STEPS, BUILD_ID, KINDS, TAGS,
-  classesOf, timesBySystem, ratio, estimate, familiesOf, chatNames, chatSegments, coreSegments, simulate, plan, text, readConfig };
+  classesOf, timesBySystem, ratio, estimate, familiesOf, chatNames, chatSegments, coreSegments, simulate, plan, text, readConfig,
+  RERUNS_FILE, aloneKind, rerunPlan, rerunText };

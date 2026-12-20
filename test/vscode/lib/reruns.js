@@ -59,17 +59,19 @@ function lines(got, { out, look = false }) {
 /**
  * Runs alone each step of `failed` (a Map of step name to its failed checks, as lib/stage.js windowStage() fills it), up
  * to `limit` of them, each as `script` (run.js) with argsFor(`argv`) and envFor(`env`), through `spawnRun`
- * (chat.spawnRun() by default); `say(line)` hears each line of the report. Writes <out>/reruns.json and resolves to
+ * (chat.spawnRun() by default); `say(line)` hears each line of the report. A step whose `seconds(step)` is above `most`
+ * is not run alone, and keeps what `elsewhere(step)` gives (chat.rerunAll()). Writes <out>/reruns.json and resolves to
  * { passedAlone, failsAlone, notRerun }, or to null when nothing failed or `limit` is not above 0.
  */
-async function afterStage({ failed, limit, argv, out, exe, script, env = process.env, look = false, say = () => {}, spawnRun = chat.spawnRun }) {
+async function afterStage({ failed, limit, argv, out, exe, script, env = process.env, look = false, say = () => {}, spawnRun = chat.spawnRun,
+  seconds = () => null, most = chat.MOST_ALONE, elsewhere = () => ({}) }) {
   if (!failed || !failed.size || !(limit > 0)) return null;
   const spawnOne = (name, n, dir) => spawnRun({ script, dir, env: envFor(env, name), args: argsFor(argv, { out: dir, exe }) });
   say('');
-  const got = await rerunAll({ failed, limit, out, spawnOne, say });
+  const got = await rerunAll({ failed, limit, out, spawnOne, say, seconds, most, elsewhere });
   for (const line of lines(got, { out, look })) say(line);
   try { fs.writeFileSync(path.join(out, 'reruns.json'), `${JSON.stringify(got, null, 2)}\n`); } catch (e) { say(`  note  reruns.json was not written: ${e.message}`); }
   return got;
 }
 
-module.exports = { summaryOf, argsFor, envFor, rerunAll, lines, afterStage };
+module.exports = { summaryOf, argsFor, envFor, rerunAll, lines, afterStage, aloneSeconds: chat.aloneSeconds };

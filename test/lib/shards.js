@@ -176,9 +176,10 @@ function exact(names) {
 
 /**
  * The segment named `name` of the plan of a whole run in `file` (test/vscode/full-plan.js), for the window test `runner`
- * ('chat' or 'core'): { name, pattern, args }, `pattern` the regular expression of its steps ('' for every step) and
- * `args` the options it runs with. Throws, saying why, for a file that is not such a plan, a name it does not have, or a
- * segment of the other window test.
+ * ('chat' or 'core'): { name, pattern, args, alone }, `pattern` the regular expression of its steps ('' for every step),
+ * `args` the options it runs with, and `alone` whether it runs one step alone for a run that failed it (a plan of
+ * full-plan.js --reruns-from), so that the run does not run its failed step alone once more. Throws, saying why, for a
+ * file that is not such a plan, a name it does not have, or a segment of the other window test.
  */
 function segmentOf(file, name, runner) {
   let p;
@@ -187,7 +188,7 @@ function segmentOf(file, name, runner) {
   const s = p.segments.find((x) => x && x.name === name);
   if (!s) throw new Error(`the plan ${file} has no segment ${JSON.stringify(name)}; it has ${p.segments.map((x) => x.name).join(', ')}`);
   if (s.runner !== runner) throw new Error(`segment ${name} of ${file} is one of the ${s.runner} window test, not of the ${runner} one`);
-  return { name, pattern: String(s.pattern || ''), args: Array.isArray(s.args) ? s.args.map(String) : [] };
+  return { name, pattern: String(s.pattern || ''), args: Array.isArray(s.args) ? s.args.map(String) : [], alone: s.alone === true };
 }
 
 /* The step filter each window test reads from the environment, and the chat window test's options that make a run of
