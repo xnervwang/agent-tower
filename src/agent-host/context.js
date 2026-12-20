@@ -177,6 +177,8 @@ function createContexts({ log = () => {}, spawn, d, envOf, scratchDir } = {}) {
      which the window's next configure updates and links its new environment to. `launch` is its launch of Claude
      Code as last logged (launchOf), `left` the build whose values it was last told it leaves to. */
   const records = new WeakMap();
+  /* Gives each window record its name (windowOfConversation). */
+  let windows = 0;
   /* The window that set the machine's values last (senderOf). */
   let setter = null;
   const ownWindow = () => {
@@ -217,6 +219,8 @@ function createContexts({ log = () => {}, spawn, d, envOf, scratchDir } = {}) {
        reads, including after its awaits, and with the machine's when the host knows no window for it; returns what
        fn returns. */
     inConversation: (engine, id, fn) => scope.run({ env: conversationEnv(engine, id) }, fn),
+    /* The name of the window the host knows engine `engine`'s conversation `id` by, '' when it knows none for it. */
+    windowOfConversation: (engine, id) => { const e = conversationEnv(engine, id); const w = e ? records.get(e) : null; return (w && w.key) || ''; },
     /* Takes a configure's { engines, env }; `previous`, the environment the same window configured with before, if
        any; and `from`, the window it came from ({ pid, build, installed, version } of its hello). Returns the ids
        whose channels changed for that window or for the machine. */
@@ -232,7 +236,7 @@ function createContexts({ log = () => {}, spawn, d, envOf, scratchDir } = {}) {
       if (p.env && env) {
         w = (previous && records.get(previous)) || null;
         for (const id of Object.keys(packed || {})) before[id] = { channels: channelsIn(w, id), settings: settingsIn(w, id) };
-        if (!w) w = { settings: {}, channels: {}, launch: '', left: null };
+        if (!w) { windows += 1; w = { key: `window-${windows}`, settings: {}, channels: {}, launch: '', left: null }; }
         for (const [id, key] of Object.entries(SETTINGS)) if (next[id]) w.settings[id] = next[id][key] || null;
         for (const id of Object.keys(LABELS)) if (next[id]) w.channels[id] = next[id].channels || [];
         records.set(env, w);
@@ -291,6 +295,8 @@ function createContexts({ log = () => {}, spawn, d, envOf, scratchDir } = {}) {
           channels: () => channelsOf(id),
           /* Runs fn() with conversation `cid`'s window, or the machine's values when the host knows none (inConversation). */
           inConversation: (cid, fn) => self.inConversation(id, cid, fn),
+          /* The name of conversation `cid`'s window, '' when the host knows none for it (windowOfConversation). */
+          windowOfConversation: (cid) => self.windowOfConversation(id, cid),
           onDidChangeChannels: listen(id),
           storageDir: packed[id].storageDir || dataDir,
           dataDir,

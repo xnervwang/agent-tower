@@ -86,6 +86,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(ctx.withEnv(older, () => inConv('not-open', () => c.claude.claudeSettings().windowName)), 'newer',
       "a conversation whose window the host does not know reads the machine's settings, even inside another window's work");
     eq(inConv('conv-newer', () => 7), 7, 'inConversation returns what its function returns');
+    /* windowOfConversation: which window the host knows a conversation by, '' for one it does not know. */
+    eq(typeof c.claude.windowOfConversation, 'function', 'each engine context has windowOfConversation');
+    const ofConv = (id) => (typeof c.claude.windowOfConversation === 'function' ? c.claude.windowOfConversation(id) : undefined);
+    const [knownNewer, knownOlder] = [ofConv('conv-newer'), ofConv('conv-older')];
+    eq([typeof knownNewer, !!knownNewer, !!knownOlder, knownNewer !== knownOlder], ['string', true, true, true],
+      "windowOfConversation names each known conversation's window, a different name for each window");
+    eq(ofConv('not-open'), '', "windowOfConversation is '' for a conversation whose window the host does not know");
+    eq(ctx.withEnv(older, () => ofConv('conv-newer')), knownNewer, "windowOfConversation gives the same answer inside another window's work");
     const later = inConv('conv-older', async () => { await wait(10); return programOf(c.claude.channels()); });
     eq(await later, '/older/claude-0', 'what inConversation runs keeps its window after an await');
 

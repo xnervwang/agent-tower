@@ -26,6 +26,9 @@
  *                              settings in fn, after its awaits too, are that window's; the machine's channels and
  *                              settings, those of the newest build's windows (src/agent-host/context.js), when the host
  *                              knows no window for it. Returns what fn returns. Without it, fn() runs as it is
+ *   windowOfConversation(id)   optional (the conversation host's): the name of the window the host knows conversation
+ *                              `id` by, or '' when it knows none for it, as for a process taken over from an earlier
+ *                              host that no window has opened yet. Without it, the engine cannot tell
  *   storageDir                 the extension's storage folder for the engine, in the VS Code profile of the window
  *   dataDir                    the engine's own folder for the whole machine, ~/.agent-tower/engines/<engine>
  *                              (src/engines/data-dir.js), the same in a window and in the conversation host: what the
