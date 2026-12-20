@@ -1971,6 +1971,8 @@
   "steps": ["page-parts-workspace"], "looks": ["page-parts-workspace-01"], "settings": [], "commands": [], "views": [] }
 ,{ "id": "host-window-settings", "what": "Two windows of one conversation host, one with prompt suggestions turned off in its settings: each window's Claude Code conversation starts its program with its own window's value, and both windows give their engines the same folder for the whole machine",
   "steps": ["host-window-settings"], "looks": ["host-window-settings-01"], "settings": [], "commands": [], "views": [] }
+,{ "id": "host-window-launch", "what": "Two windows of one conversation host whose Claude Code channels start the program differently: after one window changes a Claude Code setting, which has it configure the host again, neither window's conversation has its program stopped, and the host logs each window's launch",
+  "steps": ["host-window-launch"], "looks": ["host-window-launch-01"], "settings": [], "commands": [], "views": [] }
 ,{ "id": "state-stores", "what": "What Agent Tower keeps in VS Code's global and workspace state: every key in the store the table of states gives it, the Amazon Bedrock key in neither, and the work plan plugin's copies in one folder for the whole machine",
   "steps": ["state-stores"], "looks": ["state-stores-01"], "settings": [], "commands": [], "views": [] }
 ,{ "id": "claude-list-worktree", "what": "A Claude Code conversation started in another working tree of the window folder's Git repository, beside the folder, is in the folder's session list with the tree's name as its badge, as Codex and OpenCode conversations of such a tree are",

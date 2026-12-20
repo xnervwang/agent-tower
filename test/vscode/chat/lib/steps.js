@@ -147,6 +147,7 @@ const NEEDS = {
   walkthrough: [],
   'page-parts-workspace': [],
   'host-window-settings': [],
+  'host-window-launch': [],
   'state-stores': [],
   'old-settings': [],
   'official-move': [],
