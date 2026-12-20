@@ -13,7 +13,8 @@
  *
  *   under the pointer   the row on the menu's fill, the text colour 8% over nothing (6% in a light theme); in a high
  *                       contrast theme no fill and a dashed ring of the focus colour 1px wide, 1px inside the row
- *   after a press       the same while the pointer stays on it, the switch turned on
+ *   after a press       the same while the pointer stays on it, the switch turned on, read once the browser counts
+ *                       the row the press drew anew as under the pointer
  *   with the keys on it the model menu's row ringed 2px inside it: the theme's accent with nothing let through, 1px
  *                       wide, the focus colour 2px wide in a high contrast theme
  *   the command menu    /ultracode's row the same under the pointer and after a press
@@ -95,6 +96,10 @@ async function run(t) {
     /* Row `x` under the pointer as the panel draws one: on `want.fill`, and in a high contrast theme the dashed ring. */
     const pointed = (x, want, hc) => !!x && x.hover && same(x.bg, want.fill)
       && (hc ? x.outline.style === 'dashed' && near(x.outline.width, 1) && near(x.outline.offset, -1) && same(x.outline.color, want.ring) : x.outline.style === 'none');
+    /* A press draws the menu's rows anew (chat.js renderSwitches, and the command menu's list), and the browser counts
+       the new row as under the pointer, which has not moved, only when it next looks, which can come after the switch
+       already reads on; so a pressed row is read once it is on and under the pointer. */
+    const pressedRow = async (where) => (await until(async () => { const x = await row(where); return x.on && x.hover ? x : null; }, 10000, 100)) || row(where);
     const words = (hc) => hc ? "no fill and a dashed ring of the focus colour 1px inside it" : "the menu's fill and no ring";
 
     for (const [name, idOf, kind] of THEMES) {
@@ -110,7 +115,7 @@ async function run(t) {
       const over = await until(async () => { const x = await row('model'); return x.hover ? x : null; }, 5000, 100) || await row('model');
       check(pointed(over, want, hc), `(${name}) Ultracode's row in the model menu under the pointer: ${words(hc)}`, { over, want });
       await f.click(MODEL_ROW);
-      const pressed = await until(async () => { const x = await row('model'); return x.on ? x : null; }, 10000, 200) || await row('model');
+      const pressed = await pressedRow('model');
       check(pressed.on && pointed(pressed, want, hc), `(${name}) once pressed, its switch on and the pointer on it: ${words(hc)}`, { pressed, want });
       if (name === 'dark') await shot('claude-menu-switch-ring-01-model-dark', { features: ['claude-menu-switch-ring'], part: EDITOR,
         expect: 'The model popup open over the message box in Default Dark Modern, the pointer on its last row "Ultracode", whose switch is on (a purple track, the knob at its right end). That row sits on a faint grey fill a little lighter than the popup, with rounded corners; no ring or outline round it.' });
@@ -137,7 +142,7 @@ async function run(t) {
         const o = await until(async () => { const x = await row('slash'); return x.hover ? x : null; }, 5000, 100) || await row('slash');
         check(pointed(o, want, hc), `(${name}) /ultracode's row under the pointer: ${words(hc)}`, { row: o, want });
         await SLASH_ROW.click();
-        const p = await until(async () => { const x = await row('slash'); return x.on ? x : null; }, 10000, 200) || await row('slash');
+        const p = await pressedRow('slash');
         check(p.on && pointed(p, want, hc), `(${name}) once pressed, its switch on and the pointer on it: ${words(hc)}`, { row: p, want });
         if (name === 'hc') await shot('claude-menu-switch-ring-03-command-hc', { features: ['claude-menu-switch-ring'], part: EDITOR,
           expect: 'The command menu open over the message box, which holds "/ultracode", in Default High Contrast: the row "Ultracode" with its switch on at the right, the pointer on it, framed by a thin orange dashed line just inside its edges and with no grey fill.' });
