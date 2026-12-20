@@ -43,7 +43,7 @@ module.exports = async ({ eq, root }) => {
     err({ preset: 'hourly', minute: '60' }), err({ preset: 'daily', time: '' }), err({ preset: 'cron', cron: '0 9 * *' }), err({ preset: 'once', at: '2026-12-18T09:00' }), err({ preset: 'once', at: '2026-13-01T09:00' })],
   ['', 'Give the task a name.', 'The name is longer than 100 characters.', 'Choose the conversation it sends the prompt to.', 'Write the prompt it sends.',
     'The prompt is longer than 20,000 characters.', '"Mars/Base" is not a time zone this machine knows.', 'When: the minute is a number from 0 to 59.', 'When: choose a time.',
-    'When: a cron schedule has 5 fields (minute hour day month weekday), not 4.', 'That time has passed.', 'When: choose a date and a time.'],
+    'When: a cron schedule has five fields, not 4.', 'That time has passed.', 'When: choose a date and a time.'],
   'it refuses what cannot make a task, saying what to fix');
 
   /* ── What it sends ── */
@@ -78,7 +78,7 @@ module.exports = async ({ eq, root }) => {
     ['Tue, Dec 22, 01:03 GMT+8', 'Wed, Dec 23, 01:03 GMT+8', 'Thu, Dec 24, 01:03 GMT+8']], 'the next three times in the task\'s zone and, as it is another, in the reader\'s');
   eq([F.previewOf(d({}), { now: NOW, readerZone: LA }).local, F.previewOf(d({ preset: 'cron', cron: '0 0 31 2 *' }), { now: NOW }).error,
     F.previewOf(d({ preset: 'once', at: '2026-12-18T09:00' }), { now: NOW }).error, F.previewOf(d({ preset: 'cron', cron: 'bad' }), { now: NOW }).error],
-  [[], 'it never falls due', 'that time has passed', 'a cron schedule has 5 fields (minute hour day month weekday), not 1'], 'in the reader\'s own zone once; and why there is no time');
+  [[], 'it never falls due', 'that time has passed', 'a cron schedule has five fields, not 1'], 'in the reader\'s own zone once; and why there is no time');
   eq(/<span class="label">Next runs<\/span><ol><li>Mon, Dec 21, 09:03 PST<\/li>/.test(F.previewHtml(p)), true, 'drawn as a list');
 
   /* ── The tab ── */

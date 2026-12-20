@@ -80,22 +80,30 @@ module.exports = async ({ ok, eq, tmp, root, note }) => {
 
   /* ── enabled.json ── */
   const b2 = tmp('sched-enabled');
-  eq([enabled.read(b2), enabled.write(true, { base: b2, now: 42 })], [null, { written: true }], 'before it is written there is no value; then it is written');
+  eq([enabled.read(b2), enabled.write(true, { base: b2, now: 42, runInBackground: true })], [null, { written: true }], 'before it is written there is no value; then it is written');
   const file = path.join(b2, 'schedules', 'enabled.json');
   const v = JSON.parse(fs.readFileSync(file, 'utf8'));
-  eq([v.format, v.enabled, v.writer.at, v.writer.pid, enabled.read(b2)], [1, true, 42, process.pid, true], 'with its format, the value and this window\'s writer stamp');
+  eq([v.format, v.enabled, v.runInBackground, v.writer.at, v.writer.pid, v.writer.machine === require(path.join(root, 'src', 'schedules', 'machine.js')).machineId(), enabled.read(b2)],
+    [1, true, true, 42, process.pid, true, { enabled: true, runInBackground: true }], 'with its format, the two settings and this window\'s writer stamp, as the scheduler stamps its files');
   if (process.platform === 'win32') note('file modes are not checked on Windows');
   else eq([(fs.statSync(path.dirname(file)).mode & 0o777).toString(8), (fs.statSync(file).mode & 0o777).toString(8)], ['700', '600'], 'the folder is 0700 and the file 0600');
-  enabled.write(false, { base: b2 });
-  eq([enabled.read(b2), fs.readdirSync(path.dirname(file))], [false, ['enabled.json']], 'a change replaces it and leaves no temporary file');
+  enabled.write(false, { base: b2, runInBackground: false });
+  eq([enabled.read(b2), fs.readdirSync(path.dirname(file))], [{ enabled: false, runInBackground: false }, ['enabled.json']], 'a change replaces it and leaves no temporary file');
+  const kept = require(path.join(root, 'src', 'schedules', 'store.js')).createStore({ base: b2 });
+  const runs = () => { const e = kept.enabled(); return e.enabled && e.runInBackground; };
+  enabled.write(true, { base: b2, runInBackground: false });
+  const offInBackground = runs();
+  enabled.write(true, { base: b2, runInBackground: true });
+  eq([offInBackground, runs()], [false, true], 'the scheduler reads it: with background running off the tasks do not run');
   if (process.platform !== 'win32') {
     const b3 = tmp('sched-link'), elsewhere = tmp('sched-elsewhere');
     fs.symlinkSync(elsewhere, path.join(b3, 'schedules'));
     const r = enabled.write(true, { base: b3 });
-    eq([r.written, /is not a folder/.test(r.reason), fs.readdirSync(elsewhere)], [false, true, []], 'schedules/ as a symbolic link is not written through');
+    eq([r.written, /is a symbolic link/.test(r.reason), fs.readdirSync(elsewhere)], [false, true, []], 'schedules/ as a symbolic link is not written through');
     const b4 = tmp('sched-filelink');
-    fs.mkdirSync(path.join(b4, 'schedules'));
+    fs.mkdirSync(path.join(b4, 'schedules'), { mode: 0o700 });
     fs.symlinkSync(path.join(elsewhere, 'target.json'), path.join(b4, 'schedules', 'enabled.json'));
-    eq([enabled.write(true, { base: b4 }).written, fs.existsSync(path.join(elsewhere, 'target.json'))], [false, false], 'nor enabled.json as one');
+    eq([enabled.write(true, { base: b4 }).written, fs.existsSync(path.join(elsewhere, 'target.json')), fs.lstatSync(path.join(b4, 'schedules', 'enabled.json')).isFile()], [true, false, true],
+      'enabled.json as a link is replaced by the file, not written through');
   }
 };

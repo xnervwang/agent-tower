@@ -48,7 +48,8 @@ const unseenOf = (item, runs) => (Number.isInteger(item.unseen) && item.unseen >
 
 /*
  * The view's content for `list` (the scheduler's last answer to schedules.list, or null before one came) and `ctx`:
- *   now, folders (this window's folders), machine (this machine's id), trusted, background (runInBackground on),
+ *   now, folders (this window's folders), machine (this machine's id, when the list does not give it), trusted,
+ *   background (runInBackground on),
  *   host: { state, reason }, state one of 'ok', 'loading', 'gone', 'stopped', 'unsupported', 'failed'
  *   titleOf(target) -> { title, sourceId, sessionId } of the conversation a task sends to ('' title when not known)
  *   open: the ids of the tasks whose runs are shown
@@ -62,6 +63,8 @@ function model(list, ctx = {}) {
   const host = ctx.host && ctx.host.state ? { state: ctx.host.state, reason: String(ctx.host.reason || '') } : { state: list ? 'ok' : 'loading', reason: '' };
   const out = { host, background: ctx.background !== false, trusted: ctx.trusted !== false, loaded: !!list, active: 0, unseen: 0, attention: 0, groups: [] };
   const items = list && Array.isArray(list.tasks) ? list.tasks.filter((x) => x && x.task && typeof x.task.id === 'string') : [];
+  /* This machine as the scheduler names it, else as this window works it out. */
+  const here = (list && typeof list.machine === 'string' && list.machine) || ctx.machine || '';
   const folders = (Array.isArray(ctx.folders) ? ctx.folders : []).filter(Boolean);
   const open = ctx.open instanceof Set ? ctx.open : new Set(ctx.open || []);
   const titleOf = typeof ctx.titleOf === 'function' ? ctx.titleOf : () => ({ title: '', sourceId: '', sessionId: '' });
@@ -72,9 +75,9 @@ function model(list, ctx = {}) {
     const target = task.target || {};
     const runs = (Array.isArray(item.lastRuns) ? item.lastRuns : []).filter((r) => r && typeof r === 'object').slice(0, RUNS_SHOWN);
     const last = state.lastRun && state.lastRun.outcome ? state.lastRun : runs[0] || null;
-    const status = words.statusOf(task, state, ctx.machine || '');
-    const newer = Number(task.format) > FORMAT || String(state.pausedReason || '').split(':')[0] === 'format-newer';
-    const elsewhere = !!(task.machine && ctx.machine && task.machine !== ctx.machine);
+    const status = words.statusOf(task, state, here);
+    const newer = item.readOnly === 'format-newer' || Number(task.format) > FORMAT || String(state.pausedReason || '').split(':')[0] === 'format-newer';
+    const elsewhere = item.readOnly === 'machine-other' || !!(task.machine && here && task.machine !== here);
     const readOnly = newer ? 'A newer Agent Tower made this task; update Agent Tower to change it'
       : elsewhere ? `It runs on ${task.machineLabel || 'another machine'}, which keeps its schedule`
         : target.kind && target.kind !== 'conversation' ? 'It starts a new conversation each time, which this version of Agent Tower shows but does not run' : '';
@@ -89,7 +92,10 @@ function model(list, ctx = {}) {
     const named = titleOf(target) || {};
     const lastOut = last ? words.outcomeOf(last) : null;
     const unseen = unseenOf(item, runs);
-    const due = st === 'active' ? (Number(state.nextDueAt) > 0 ? Number(state.nextDueAt) : (nextRuns(task, { from: now, count: 1 })[0] || 0)) : 0;
+    /* When it runs next: the scheduler's next run, else its next slot with the task's offset, else worked out here. */
+    const given = Array.isArray(item.next) && item.next[0] && Number(item.next[0].at) > 0 ? Number(item.next[0].at)
+      : Number(state.nextDueAt) > 0 ? Number(state.nextDueAt) + (Number(state.offsetMs) || 0) : 0;
+    const due = st === 'active' ? given || nextRuns(task, { from: now, count: 1 })[0] || 0 : 0;
     const attention = (unseen > 0 && runs.some((r) => r.seen === false && words.unsuccessful(r))) || status.auto;
     if (st === 'active' && !readOnly) out.active++;
     out.unseen += unseen;

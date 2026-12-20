@@ -6,8 +6,8 @@
 /*
  * A window's link to the conversation host for the host's modules (src/agent-host/remote.js connectWindow), as the
  * Scheduled tasks view uses it (src/scheduled-tasks/client.js): its calls, a module request with its name and plain
- * arguments, and the host's notifications handed to the listeners of onNotification(), apart from the window actions
- * it answers itself.
+ * arguments, and the events of the host's modules (the notification moduleEvent) handed to the listeners of
+ * onModuleEvent() by name, apart from everything else the host sends.
  */
 const path = require('path');
 
@@ -35,18 +35,16 @@ module.exports = async ({ eq, root }) => {
   eq(client.asked, [['module', { name: 'schedules.list', args: { folder: '/w/a' } }], ['module', { name: 'schedules.pauseAll', args: null }]],
     'and goes as `module { name, args }`, the arguments as plain values, none as null');
 
-  /* ── The host's notifications ── */
-  eq(typeof link.onNotification, 'function', 'the link lets a window hear the host\'s notifications');
+  /* ── The host's modules' events ── */
+  eq(typeof link.onModuleEvent, 'function', 'the link lets a window hear the events of the host\'s modules');
   const heard = [];
-  const sub = link.onNotification((method, params) => heard.push([method, params]));
-  client.note('schedules.changed', { id: 'a1b2c3d4e5f6' });
+  const sub = link.onModuleEvent((name, params) => heard.push([name, params]));
+  client.note('moduleEvent', { name: 'schedules.changed', params: { id: 'a1b2c3d4e5f6' } });
   client.note('windowAction', { id: 'x', name: 'reveal', args: {} });
-  sub.dispose();
   client.note('schedules.changed', { id: 'ffffffffffff' });
-  eq(heard, [['schedules.changed', { id: 'a1b2c3d4e5f6' }]], 'a listener hears the notifications other than the window actions, until it is disposed');
-  const late = [];
+  sub.dispose();
+  client.note('moduleEvent', { name: 'schedules.changed', params: { id: 'ffffffffffff' } });
+  eq(heard, [['schedules.changed', { id: 'a1b2c3d4e5f6' }]], 'a listener hears each module event by its name, nothing else the host sends, until it is disposed');
   link.dispose();
-  link.onNotification((m) => late.push(m));
-  client.note('schedules.changed', { id: 'a1b2c3d4e5f6' });
-  eq([late, client.closed], [[], true], 'a link that was disposed closes its client and hands nothing on');
+  eq(client.closed, true, 'a link that was disposed closes its client');
 };

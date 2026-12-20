@@ -35,6 +35,13 @@ const REASONS = Object.freeze({
   'format-newer': 'a newer Agent Tower made it',
   'machine-other': 'it runs on another machine',
   'dispatch-stub': 'the scheduler recorded it without sending it',
+  'dispatch-error': 'sending it failed',
+  'host-stopped': 'the background host stopped before it ran',
+  'host-gone': 'the background host stopped while it ran',
+  'catch-up-off': 'it was missed and the task does not catch up',
+  'too-old': 'it was missed more than 7 days ago',
+  'switched-off': 'scheduled tasks were off',
+  off: 'scheduled tasks are off', busy: 'it is already running or waiting to run',
 });
 
 function reasonText(reason) {

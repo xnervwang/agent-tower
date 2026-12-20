@@ -74,7 +74,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
             return { ok: op };
           },
           onConnect: (fn) => { connects.add(fn); return { dispose: () => connects.delete(fn) }; },
-          onNotification: (fn) => { notes.add(fn); return { dispose: () => notes.delete(fn) }; },
+          onModuleEvent: (fn) => { notes.add(fn); return { dispose: () => notes.delete(fn) }; },
           dispose: () => { s.disposed++; },
         };
       },
@@ -127,7 +127,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   control.answer('While you were away', 'Show Scheduled Tasks');
   const w = W.create(deps);
   await settle();
-  eq([enabled.read(base), sch.made, [...new Set(sch.ops())]], [true, 1, ['list']], 'turned on, the setting is written for the host and the list is read, on one link');
+  eq([enabled.read(base), sch.made, [...new Set(sch.ops())]], [{ enabled: true, runInBackground: true }, 1, ['list']], 'turned on, the setting is written for the host and the list is read, on one link');
   const said = control.state.said.filter((x) => /While you were away/.test(x.message));
   eq(said.map((x) => [x.message, x.buttons]), [['While you were away, scheduled tasks ran 1 time and 1 did not succeed.', ['Show Scheduled Tasks']]],
     'the summary of the run that failed comes once the list is read');
@@ -183,7 +183,18 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   lists = sch.ops().filter((o) => o === 'list').length;
   sch.connect();
   await settle();
-  eq([enabled.read(base), sch.ops().filter((o) => o === 'list').length > lists], [true, true], 'reaching a host writes the setting again and reads the list');
+  eq([enabled.read(base).enabled, sch.ops().filter((o) => o === 'list').length > lists], [true, true], 'reaching a host writes the setting again and reads the list');
+
+  /* ── Background running ── */
+  control.state.config['agentTower.chat.runInBackground'] = false;
+  control.changeConfig(['agentTower.chat.runInBackground']);
+  await settle();
+  eq([enabled.read(base), /Scheduled tasks do not run\./.test(view.webview.html + view.posted.map((p) => p.html).join(''))], [{ enabled: true, runInBackground: false }, true],
+    'background running turned off is written for the host, and the view says no task runs');
+  control.state.config['agentTower.chat.runInBackground'] = true;
+  control.changeConfig(['agentTower.chat.runInBackground']);
+  await settle();
+  eq(enabled.read(base), { enabled: true, runInBackground: true }, 'and turned on again');
 
   /* ── No host ── */
   sch.gone = true;
@@ -228,7 +239,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   control.state.config['agentTower.chat.scheduledTasks'] = false;
   control.changeConfig(['agentTower.chat.scheduledTasks']);
   await settle();
-  eq([enabled.read(base), sch.disposed >= 1], [false, true], 'turned off, the setting is written and the link let go');
+  eq([enabled.read(base), sch.disposed >= 1], [{ enabled: false, runInBackground: true }, true], 'turned off, the setting is written and the link let go');
   w.dispose();
   undo();
   fake.fresh(root);

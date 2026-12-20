@@ -28,7 +28,7 @@
 const crypto = require('crypto');
 const path = require('path');
 const words = require('./words');
-const { nextRuns, scheduleError, zoneOk, wallOf, wallText, wallToEpoch } = require('./from-core');
+const { nextRuns, scheduleError, zoneOk, wallOf, atLocal, instantOf } = require('./from-core');
 
 const FORM = 'agentTower.scheduledTaskForm';
 const PROMPT_MAX = 20000;
@@ -73,7 +73,7 @@ function scheduleOf(d) {
       const day = int(d.weekday, 0, 6);
       return hm && day !== null ? { type: 'cron', cron: `${hm.m} ${hm.h} * * ${day}` } : { error: 'choose a day and a time' };
     }
-    case 'once': return wallText(d.at) ? { type: 'at', at: String(d.at) } : { error: 'choose a date and a time' };
+    case 'once': return Number.isFinite(atLocal(d.at)) ? { type: 'at', at: String(d.at) } : { error: 'choose a date and a time' };
     case 'every': { const n = int(d.minutes, 1, 525600); return n === null ? { error: 'the interval is a whole number of minutes, 1 or more' } : { type: 'every', minutes: n }; }
     case 'cron': return { type: 'cron', cron: String(d.cron || '').trim().replace(/\s+/g, ' ') };
     default: return { error: 'choose when it runs' };
@@ -93,7 +93,7 @@ function draftError(d, { choice, now = Date.now() } = {}) {
   if (s.error) return `When: ${s.error}.`;
   const why = scheduleError(s, tz);
   if (why) return `When: ${why}.`;
-  if (s.type === 'at' && !(wallToEpoch(wallText(s.at), tz) > now)) return 'That time has passed.';
+  if (s.type === 'at' && !(instantOf(atLocal(s.at), tz) > now)) return 'That time has passed.';
   return '';
 }
 
@@ -165,11 +165,11 @@ function startOf(task, { readerZone = '', front = '', now = Date.now() } = {}) {
   const t = task || {};
   const p = presetOf(t.schedule || { type: 'cron', cron: '0 9 * * 1-5' });
   const tz = zoneOk(t.tz) ? t.tz : zoneOk(readerZone) ? readerZone : 'UTC';
-  const soon = wallOf(now + 3600000, tz) || { y: 2026, mo: 1, d: 1, h: 9, mi: 0 };
+  const soon = wallOf(now + 3600000, tz);
   return {
     name: String(t.name || ''), target: t.target ? `${t.target.sourceId || ''}\n${t.target.sessionId || ''}` : front, prompt: String(t.prompt || ''),
     preset: p.preset, minute: p.minute === undefined ? 0 : p.minute, time: p.time || '09:00', weekday: p.weekday === undefined ? 1 : p.weekday,
-    at: p.at || `${soon.y}-${pad(soon.mo)}-${pad(soon.d)}T${pad(soon.h)}:00`, cron: p.cron || '0 9 * * 1-5', minutes: p.minutes || 30,
+    at: p.at || `${soon.year}-${pad(soon.month)}-${pad(soon.day)}T${pad(soon.hour)}:00`, cron: p.cron || '0 9 * * 1-5', minutes: p.minutes || 30,
     tz, catchUp: t.catchUp !== false, whenClosed: t.whenClosed !== false,
   };
 }

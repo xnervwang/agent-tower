@@ -21,7 +21,8 @@
  *   pauseAll()                    { paused: n }
  *   markSeen(id, runIds)          {}
  *   running()                     whether a host answers, connecting when one runs
- *   onChanged(fn)                 fn(id) for each notification schedules.changed { id } the host sends: { dispose }
+ *   onChanged(fn)                 fn(id) for each event schedules.changed { id } the host's scheduler sends to the
+ *                                 windows (the link's onModuleEvent): { dispose }
  *   onConnect(fn)                 fn() on each connection to a host: { dispose }
  *
  * deps: link() (the link, made when first asked for), log(line).
@@ -58,8 +59,8 @@ function createClient({ link, log = () => {} }) {
     onChanged(fn) {
       let l = null;
       try { l = link(); } catch (_) { l = null; }
-      if (!l || typeof l.onNotification !== 'function' || typeof fn !== 'function') return { dispose() {} };
-      return l.onNotification((method, params) => { if (method === EVENT) fn(params && typeof params.id === 'string' ? params.id : ''); });
+      if (!l || typeof l.onModuleEvent !== 'function' || typeof fn !== 'function') return { dispose() {} };
+      return l.onModuleEvent((name, params) => { if (name === EVENT) fn(params && typeof params.id === 'string' ? params.id : ''); });
     },
     onConnect(fn) {
       let l = null;

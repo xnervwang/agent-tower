@@ -11,8 +11,9 @@
  * the host of its own, made while the setting is on (remote.js connectWindow, which never starts a host: a host runs
  * while a conversation does).
  *
- * The setting's value goes to <base>/schedules/enabled.json (enabled.js), which the host reads, each time it changes and
- * each time this window reaches a host. A trusted window writes it; in Restricted Mode the window only reads.
+ * The setting's value, with agentTower.chat.runInBackground's, goes to <base>/schedules/enabled.json (enabled.js), which
+ * the host reads, each time either changes and each time this window reaches a host. A trusted window writes it; in
+ * Restricted Mode the window only reads.
  *
  * The list is read again when the host says a task changed (schedules.changed), when this window reaches a host, after
  * each change made here, and every POLL_MS while the view is shown. The runs of a task whose arrow is open are marked
@@ -97,8 +98,8 @@ function create(deps) {
      is always written, and so is a file that still says on. */
   const writeEnabled = (always = false) => {
     if (!trusted()) return;
-    if (!on() && !always && enabledFile.read(...(deps.base ? [deps.base] : [])) !== true) return;
-    const r = enabledFile.write(on(), deps.base ? { base: deps.base, now: now() } : { now: now() });
+    if (!on() && !always && (enabledFile.read(...(deps.base ? [deps.base] : [])) || {}).enabled !== true) return;
+    const r = enabledFile.write(on(), { ...(deps.base ? { base: deps.base } : {}), now: now(), runInBackground: background() });
     if (!r.written) say(`scheduled tasks: ${enabledFile.FILE} not written: ${r.reason}`);
   };
   function ask() {
@@ -232,7 +233,7 @@ function create(deps) {
     if (e.affectsConfiguration(SETTING)) {
       writeEnabled(true);
       if (on()) { told = false; ask(); refresh(); } else { stop(); forms.dispose(); paint(); }
-    } else if (e.affectsConfiguration('agentTower.chat.runInBackground')) paint();
+    } else if (e.affectsConfiguration('agentTower.chat.runInBackground')) { writeEnabled(); paint(); }
   });
   /* While the view is hidden the list is read only until a host has answered once and the summary has been looked at:
      a host that starts after the window (a conversation starts it) is reached then, and the summary still comes. */

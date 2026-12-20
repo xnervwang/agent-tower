@@ -72,6 +72,20 @@ module.exports = async ({ eq, root }) => {
     eq(ro.active, 0, 'and none of them counts as active');
   }
 
+  /* ── What the scheduler's list gives ── */
+  {
+    const given = V.model({ machine: 'm-list', tasks: [
+      item(task('eeeeeeeeeee1', 'Next given', { machine: 'm-list' }), { nextDueAt: Date.UTC(2026, 11, 21, 17, 3), offsetMs: 12000 }),
+      { ...item(task('eeeeeeeeeee2', 'Next listed', { machine: 'm-list' })), next: [{ slot: Date.UTC(2026, 11, 22, 17, 3), at: Date.UTC(2026, 11, 22, 17, 3, 30) }] },
+      { ...item(task('eeeeeeeeeee3', 'Listed elsewhere', { machine: 'm-list' })), readOnly: 'machine-other' },
+      { ...item(task('eeeeeeeeeee4', 'Listed newer', { machine: 'm-list' })), readOnly: 'format-newer' }] }, ctx({ machine: 'm-window' }));
+    const by = (n) => given.groups.flatMap((g) => g.rows).find((r) => r.name === n);
+    eq([by('Next given').next.text, by('Next listed').next.text, by('Next given').readOnly], ['Mon, Dec 21, 09:03 PST', 'Tue, Dec 22, 09:03 PST', ''],
+      'the next time is the scheduler\'s next run, else its next slot with the offset; the machine is the one the list names');
+    eq([/runs on/.test(by('Listed elsewhere').readOnly), by('Listed elsewhere').can.remove, /newer Agent Tower/.test(by('Listed newer').readOnly)], [true, false, true],
+      'and a task the scheduler lists as read only is read only here');
+  }
+
   /* ── The page ── */
   const h = V.body(m);
   eq([/<button class="primary" data-act="new" title="New Scheduled Task">New Task<\/button>/.test(h), /<button data-act="pauseAll" title="Pause every active task">Pause All<\/button>/.test(h)], [true, true],
