@@ -4433,9 +4433,21 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     const rows = await open();
     const heading = await page.evaluate(() => { const i = document.querySelector('.quick-input-widget .quick-input-box input'); return i ? i.getAttribute('placeholder') || '' : ''; });
     const row = (rows || []).find((r) => r.text.includes(made));
-    check(!!row && /dir · 4 KB · made by this conversation/.test(row.text) && heading === 'Checked items are removed with it. You can’t undo deleting the conversation.',
+    check(!!row && /dir · 4 KB · made by this conversation/.test(row.text) && heading === 'You can’t undo this. Checked items go with it.',
       'Delete... on a conversation that registered a folder confirms in a list naming the folder, its kind, size and whose it is', { rows, heading });
-    await look('sessions-delete-resources', { expect: 'A VS Code quick pick titled Delete “Claude Code, stopped”? whose box says "Checked items are removed with it. You can’t undo deleting the conversation.", listing a folder under the temporary folder, ticked, described as "dir · 4 KB · made by this conversation", with a Delete button in its title bar.' },
+    /* Where the box's words end, as its font draws them, and where the count of what is ticked starts over its right end. */
+    const fit = await page.evaluate(() => {
+      const i = document.querySelector('.quick-input-widget .quick-input-box input');
+      const b = document.querySelector('.quick-input-widget .quick-input-count .monaco-count-badge');
+      if (!i || !b || !b.getClientRects().length) return null;
+      const st = getComputedStyle(i);
+      const c = document.createElement('canvas').getContext('2d');
+      c.font = `${st.fontStyle} ${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+      const end = i.getBoundingClientRect().left + parseFloat(st.borderLeftWidth) + parseFloat(st.paddingLeft) + c.measureText(i.getAttribute('placeholder') || '').width;
+      return { end: Math.round(end), count: Math.round(b.getBoundingClientRect().left), badge: b.textContent.trim() };
+    });
+    check(!!fit && fit.end <= fit.count, 'and the box\'s words end before the count of what is ticked begins', fit);
+    await look('sessions-delete-resources', { expect: 'A VS Code quick pick titled Delete “Claude Code, stopped”? whose box says "You can’t undo this. Checked items go with it." in full, ending before the "1 Selected" at its right end, listing a folder under the temporary folder, ticked, described as "dir · 4 KB · made by this conversation", with a Delete button in its title bar.' },
       page.locator('.quick-input-widget'));
     await page.keyboard.press('Escape');
     await sleep(500);
