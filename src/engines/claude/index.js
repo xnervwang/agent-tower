@@ -140,7 +140,7 @@ const { EngineError } = require('../contract');
 const { createConversation, modelName, settingsMode, settingsModel, LIVE_FORMAT } = require('./conversation');
 const { modelRowOf, runsAuto } = require('./program-dialogs');
 const { findProgram, programAndPlace, givenExtension, atStart, sessionNamed, pythonActivated, SESSION_ID, EFFORTS, MODES, startingMode, NOT_FOUND,
-  processWrapperOf, processWrapperSettingOf, withProcessWrapper } = require('./launch');
+  processWrapperOf, processWrapperSettingOf, withProcessWrapper, missingStartPath } = require('./launch');
 const { createPythonEnvironments } = require('./python-env');
 const { withVersion, versionOf, statusLines } = require('./program');
 const { createEditorTools } = require('./ide-tools');
@@ -322,14 +322,48 @@ function createEngine(ctx = {}) {
      plugin change is told to the programs of the conversations open here. */
   const extras = createExtras({ log, storageDir: dataDir, env, channels, program: () => ownProgram(), homeOf: (c) => sessions.homeOf({ ...env, ...(pick(channels(), c.channel()).env || {}) }), conversations: () => [...open.values()],
     trusted: (cwd, channel) => folders.trustedNow(cwd, channel) });
+  /* Runs fn() with the channels and settings of the window conversation `c` is in, as the conversation host has them
+     (ctx.inConversation): a change comes in the scope of the window that configured, and each conversation was started
+     with its own window's. A window's own engine context, and an older host's, have no such function: fn() runs as it
+     is there. */
+  const inOwnWindow = (c, fn) => (typeof ctx.inConversation === 'function' ? ctx.inConversation(c.id, fn) : fn());
+  /* How each window starts the program, as last logged, by the window's name (ctx.claudeSettings().windowName). */
+  const windowStarts = new Map();
+  /* Logs how the window whose scope this runs in starts the program, when that differs from what was last logged for
+     that window's name: each channel's program (the one the engine finds when it names none), its arguments, the names
+     of its variables (their values can hold keys), whether through Claude Code's process wrapper, and which of its
+     paths is not there. A channel change comes in the scope of the window that configured, so the log tells which
+     window brought which way of starting it. */
+  const noteWindowStart = () => {
+    let s = null;
+    try { s = typeof ctx.claudeSettings === 'function' ? ctx.claudeSettings() : null; } catch (_) { s = null; }
+    const name = s && typeof s.windowName === 'string' ? s.windowName.trim() : '';
+    let said = '';
+    try {
+      said = channels().map((ch) => {
+        const program = String((ch && ch.program) || '').trim();
+        const vars = Object.keys((ch && ch.env) || {}).sort();
+        const gone = missingStartPath(ch);
+        return `channel "${ch.name}" runs ${program || `the program Agent Tower finds, now ${bundledNow() || 'none'}`} with ${JSON.stringify(Array.isArray(ch.args) ? ch.args : [])}`
+          + (vars.length ? `, variables ${vars.join(', ')}` : '')
+          + (ch.wrapper ? `, through the process wrapper of ${ch.wrapperSetting || processWrapperSettingOf(ctx)}` : '')
+          + (gone ? `; ${gone} is not there` : '');
+      }).join('; ');
+    } catch (e) { said = `not known: ${e.message}`; }
+    if (windowStarts.get(name) === said) return;
+    windowStarts.set(name, said);
+    log(`how ${name ? `window ${name}` : 'a window with no name'} starts the program: ${said || 'no channel'}`);
+  };
   /* The channels or the process wrapper changed: an open conversation whose process its channel would now start
      otherwise lets it go (conversation.js launchChanged), its pages are given its options again, with the channels as
      they now are and the one it runs on (channelsChanged), and Account & usage reads how it signs in again, for those
-     with no process running too (account.js launchesChanged). */
+     with no process running too (account.js launchesChanged). Each conversation is judged by its own window's settings
+     (inOwnWindow()), not by those of the window that configured. */
   const relaunchOpen = () => {
+    noteWindowStart();
     for (const c of open.values()) {
-      try { if (typeof c.launchChanged === 'function' && c.launchChanged()) account.programChanged(c.id); } catch (_) { /* the next start uses the settings */ }
-      try { if (typeof c.channelsChanged === 'function') c.channelsChanged(); } catch (_) { /* the pages keep the options they have */ }
+      try { if (typeof c.launchChanged === 'function' && inOwnWindow(c, () => c.launchChanged())) account.programChanged(c.id); } catch (_) { /* the next start uses the settings */ }
+      try { if (typeof c.channelsChanged === 'function') inOwnWindow(c, () => c.channelsChanged()); } catch (_) { /* the pages keep the options they have */ }
     }
     account.launchesChanged();
   };
@@ -515,7 +549,10 @@ function createEngine(ctx = {}) {
       /* Each start names the program's session after the conversation and activates its folder's Python environment;
          the file checkpoints are on whatever the environment and the channel say (extras.js). */
       ctx: { ...ctx, env: atStart(ctx.env || env, (e) => extras.envOf(pythonActivated(sessionNamed(e, c.title), python.forFolder(cwd)))),
-        channels: () => channels().map(extras.channelOf) }, cwd, sessionId: o.sessionId, unsent: o.unsent,
+        channels: () => channels().map(extras.channelOf),
+        /* The conversation judges its process by its own window's settings when it looks again on its own
+           (conversation.js relaunchGo). */
+        inConversation: (id, fn) => (typeof ctx.inConversation === 'function' ? ctx.inConversation(id, fn) : fn()) }, cwd, sessionId: o.sessionId, unsent: o.unsent,
       ...extras.wire(() => c),
       model: o.model, effort: fixedEffort(o.channel, cwd) ? undefined : o.effort, channel: o.channel, permissionMode: o.permissionMode,
       /* The channel it runs on is kept with it, for the next time it opens (keptChannel). */
@@ -700,12 +737,13 @@ function createEngine(ctx = {}) {
       watchers.set(h.dir, sessions.watchOpen({ env: h.env, onChange: () => { catchUp(); changed({}); } }));
     }
   };
-  /* When the window's settings for Claude Code change, each open conversation says its options again. */
+  /* When the window's settings for Claude Code change, each open conversation says its options again, as its own
+     window's settings have them. */
   let settingsSub = null;
   if (typeof ctx.onDidChangeSettings === 'function') {
     try {
       settingsSub = ctx.onDidChangeSettings(() => {
-        for (const c of open.values()) { try { if (typeof c.settingsChanged === 'function') c.settingsChanged(); } catch (_) { /* the next options change says it */ } }
+        for (const c of open.values()) { try { if (typeof c.settingsChanged === 'function') inOwnWindow(c, () => c.settingsChanged()); } catch (_) { /* the next options change says it */ } }
         /* The process wrapper decides how a channel starts and signs in. */
         relaunchOpen();
       });
