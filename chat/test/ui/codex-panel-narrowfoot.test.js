@@ -69,14 +69,11 @@ test('Plan and IDE context keep their icons and take for their words only the ro
     'the words shrink to nothing, cut short with an ellipsis on the way');
 });
 
-test("Plan shows its icon alone where the row is no wider than 440px, where Codex's footer hides its Plan label, and IDE context at 325px", () => {
+test("Plan shows its icon alone where the row is no wider than 440px, where Codex's footer hides its Plan label, and IDE context by no width", () => {
   const narrow = atRule(CHROME, '@container tools (max-width: 440px)');
   assert.ok(narrow, 'a rule for a row no wider than 440px');
   assert.equal(value(rule(narrow, 'body.cx-chrome #tools #planToggle > span:not(.codicon)'), 'display'), 'none');
-  const narrower = atRule(CHROME, '@container tools (max-width: 325px)');
-  assert.ok(narrower, 'a rule for a row no wider than 325px');
-  assert.equal(value(rule(narrower, 'body.cx-chrome #tools #ideCtx > span:not(.codicon)'), 'display'), 'none');
-  assert.ok(!/\n\s*body\.cx-chrome #tools #(?:planToggle|ideCtx)[^{]*\{[^}]*display:\s*none/.test(CHROME.replace(narrow, '').replace(narrower, '')),
+  assert.ok(!/\n\s*body\.cx-chrome #tools #(?:planToggle|ideCtx)[^{]*\{[^}]*display:\s*none/.test(CHROME.replace(narrow, '')),
     'and only there: wider, their words take the room left');
 });
 

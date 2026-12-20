@@ -1,0 +1,124 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* Agent Tower's scheduled tasks that send their prompt to this conversation (scheduled-tasks.js), the same rules on
+   every agent's page, each page's own colours coming from the variables it defines (chat.css): its mark, the orange
+   of a Claude Code page, the green of a Codex page and the blue of an OpenCode page (--at-page-mark), and its main
+   button (--at-main-button-fill, -text and -hover).
+
+   In the agent map, a task's state and how its last run ended are in the theme's warning or error colour when they
+   are one, as the Scheduled tasks view draws them; its card and buttons are the map's own (chat.css .map-card and
+   .map-act).
+
+   Over the message box, the card for a task that waits for your approval is drawn as an open permission request is
+   (chat.css .permission): framed in the page's mark mixed with the box's ground, 8px corners and padding, its question a
+   size larger and bold, its answers stacked, each across the card, the first filled with the page's main button. Its
+   prompt is in a well of the editor's font, scrolled within it past 160 pixels; the card itself scrolls past 60% of
+   the page's height, so that the log keeps room above it. In a card narrower than 300 pixels, as in a narrow side bar,
+   each fact's value goes under its name. */
+.map-sched-status.tone-warn, .map-sched-out.tone-warn {
+  color: var(--vscode-editorWarning-foreground);
+}
+.map-sched-status.tone-bad, .map-sched-out.tone-bad {
+  color: var(--vscode-errorForeground);
+}
+.task-ask-wrap {
+  container: task-ask / inline-size;
+  margin-bottom: 8px;
+}
+.task-ask {
+  box-sizing: border-box;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid color-mix(in srgb, var(--at-page-mark) 55%, var(--vscode-input-background));
+  border-radius: 8px;
+  background: var(--vscode-input-background);
+  color: var(--vscode-foreground);
+}
+.task-ask-title {
+  font-size: 1.15em;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.task-ask-desc {
+  margin-top: 2px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.task-ask-prompt {
+  box-sizing: border-box;
+  max-height: 160px;
+  overflow-y: auto;
+  margin: 8px 0 0;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: var(--at-well, var(--vscode-textCodeBlock-background));
+  font-family: var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.task-ask-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+  margin-top: 8px;
+}
+.task-ask-fact {
+  display: contents;
+}
+.task-ask-key {
+  color: var(--muted);
+}
+.task-ask-val {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.task-ask-times {
+  margin: 0;
+  padding-left: 1.4em;
+}
+.task-ask-local {
+  margin-top: 2px;
+  color: var(--muted);
+}
+.task-ask-acts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+.task-ask-acts button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 3px 8px;
+  text-align: left;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--vscode-input-background);
+  color: var(--vscode-foreground);
+}
+.task-ask-acts button:hover:not(:disabled) {
+  border-color: var(--vscode-focusBorder);
+}
+.task-ask-acts button.primary {
+  background: var(--at-main-button-fill);
+  color: var(--at-main-button-text);
+  border-color: var(--at-main-button-fill);
+  font-weight: 700;
+}
+.task-ask-acts button.primary:hover:not(:disabled) {
+  background: var(--at-main-button-hover);
+}
+@container task-ask (max-width: 299.98px) {
+  .task-ask-facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .task-ask-val {
+    margin-bottom: 4px;
+  }
+}

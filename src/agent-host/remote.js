@@ -176,8 +176,10 @@ async function askHost(method, { d = dirsOf(home()), version = '', log = () => {
 
 /*
  * options: { engines, log } as src/engines/index.js createBackend takes them; only the contexts of `hostEngines` go to
- * the host. Test seams: dirs (dirs.js dirs()), start() (in place of install.js and launch.js), makeClient(deps),
- * version, connectMs, reconnectMs, build, installed and loadedAt (this window's, handoff.js), notice(text) (the status bar line),
+ * the host. `folder()`, optional, gives the window's first folder, which each configure names (`folder`), so that the
+ * host keeps the window's settings for that folder (engines-config.js); onDidChangeFolders(fn), optional, has the window
+ * configure again when it changes. Test seams: dirs (dirs.js dirs()), start() (in place of install.js and launch.js),
+ * makeClient(deps), version, connectMs, reconnectMs, build, installed and loadedAt (this window's, handoff.js), notice(text) (the status bar line),
  * install() (in place of install.js, for the claim), launch({ main, d, log }) (in place of launch.js), behindCheckMs,
  * oldHostCheckMs, oldYieldCheckMs, oldYieldSettleMs, oldYieldDueMs, env (in place of process.env).
  */
@@ -271,7 +273,9 @@ function connectHost(options = {}) {
     if (ahead && handoff.noteBehind(d, { build, claimed: ahead.build, pid })) log(`the claimed build ${ahead.build} is newer than this window's, but its copy is gone; its windows are told to have this host hand over`);
   });
 
-  const configuration = () => ({ engines: pack(contexts), env: windowEnv(options.env || process.env) });
+  /* The window's first folder, '' for none. */
+  const firstFolder = () => { try { const f = typeof options.folder === 'function' ? options.folder() : ''; return typeof f === 'string' ? f : ''; } catch (_) { return ''; } };
+  const configuration = () => { const folder = firstFolder(); return { engines: pack(contexts), env: windowEnv(options.env || process.env), ...(folder ? { folder } : {}) }; };
   const make = options.makeClient || createClient;
   const client = make(relay ? {
     d, version, log,
@@ -440,6 +444,7 @@ function connectHost(options = {}) {
       try { subs.push(ctx[on](reconfigure)); } catch (_) { /* no settings */ }
     }
   }
+  if (typeof options.onDidChangeFolders === 'function') { try { subs.push(options.onDidChangeFolders(reconfigure)); } catch (_) { /* no folder events */ } }
 
   function fireSessions(e) { for (const fn of [...sessionListeners]) { try { fn(e); } catch (_) { /* the others still run */ } } }
 
@@ -1288,8 +1293,9 @@ function connectHost(options = {}) {
  * options: actions ({ name: (args) => result }, window-actions.js NAMES), shouldReconnect() (whether to connect again
  * after a drop; by default always), log; test seams as connectHost's (dirs, makeClient, version, connectMs,
  * reconnectMs). Returns { running(), request(method, params), module(name, args),
- * onConnect(fn), dispose() }: running() connects when it can and resolves whether a host answers; module() rejects with
- * a code of client.js GONE when none does.
+ * onConnect(fn), onModuleEvent(fn), dispose() }: running() connects when it can and resolves whether a host answers;
+ * module() rejects with a code of client.js GONE when none does; onModuleEvent's fn(name, params) hears each event a host
+ * module sends (host.js moduleEvent) while this link is connected, and returns { dispose }.
  */
 function connectWindow(options = {}) {
   const log = (line) => { try { if (options.log) options.log(line); } catch (_) { /* not logged */ } };
@@ -1318,6 +1324,10 @@ function connectWindow(options = {}) {
     request,
     module: (name, args) => request('module', { name, args: plain(args === undefined ? null : args) }),
     onConnect(fn) { connects.add(fn); return { dispose: () => connects.delete(fn) }; },
+    onModuleEvent: (fn) => client.onNotification((method, params) => {
+      if (method !== 'moduleEvent' || !params || typeof params.name !== 'string') return;
+      fn(params.name, params.params === undefined ? null : params.params);
+    }),
     onDisconnect: (fn) => client.onDisconnect(fn),
     /* Connects again now if a drop left it apart and shouldReconnect() says so. */
     nudge: () => client.nudge(),

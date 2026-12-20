@@ -28,10 +28,23 @@
  * skills. MARKER records the digest of the plugin's files here and what the copy was fitted to, and an install that
  * finds both as they would be, with the same `disabled`, changes nothing.
  *
- *   install({ home, source, python, platform, machine, load })
- *            `load` true or false sets whether the copy loads, 'keep' (the default) keeps what the copy had. Resolves to
+ * Every window of every build of Agent Tower on the machine installs into the one folder, so MARKER also records the
+ * build that put the copy there (`build`: its version and install stamp, build-order.js buildOrder; its build id,
+ * src/build-id.js; the process that wrote it and where that build runs from). As for the other agents' copies of the
+ * plugin (src/engines/codex/plugin.js, chat/src/claude-workplan), an install by a build older than that one leaves the
+ * copy in place, and so does one by a build that cannot be put in order against it (the same version with no install
+ * time to compare) while the process that put it there runs, unless both run from one folder on one machine, which holds
+ * one build at a time; so the windows of two builds do not put their own copies back in turn, and a window of an older
+ * build reloaded after a newer one installed does not take the newer copy away. A copy whose MARKER names no build, as
+ * the builds before this record wrote it, may be replaced.
+ *
+ *   install({ home, source, python, platform, machine, load, build })
+ *            `load` true or false sets whether the copy loads, 'keep' (the default) keeps what the copy had. `build` is
+ *            the build installing ({ version, installed, id, root }, this one's by default). Resolves to
  *            { changed, version, path, loaded, python } (`python` is what the copy was fitted to), or to
- *            { skipped: 'foreign', path, loaded } for another plugin's folder of the same name.
+ *            { skipped: 'foreign', path, loaded } for another plugin's folder of the same name. When the copy in place
+ *            is left as above, it resolves to { changed: false, newer, ... } or { changed: false, tied, ... }, `newer`
+ *            or `tied` the build MARKER names; `load` true or false still sets whether that copy loads.
  *   status({ home, source, python, platform, machine })
  *            { installed, ours, current, why, loaded, configEntry, version }: `configEntry` is config.json's `enabled`
  *            for the plugin, null without one; `why` is 'current', 'not installed', 'not ours', 'files differ' or
@@ -52,6 +65,10 @@ const os = require('os');
 const path = require('path');
 const hookSettings = require('../../../chat/src/shared/hook-settings');
 const pythons = require('../../../chat/src/claude-workplan/pythons');
+/* Which of two builds of Agent Tower is newer, as for the other agents' copies of the plugin. */
+const { buildOrder, newerBuild } = require('../../build-order');
+/* When a process started, to tell the one that put a copy in place from a later process given its pid. */
+const procStart = require('../../supervisors/proc-start');
 
 const PLUGIN = 'agent-work-plan';
 const DATA_DIR = 'agent-work-plan-agent-tower';
@@ -86,6 +103,42 @@ function writeAtomic(file, text) {
 }
 
 const pluginVersion = (source = SOURCE) => (readJson(path.join(source, 'plugin.json')) || {}).version || '';
+
+const OWN_ROOT = path.join(__dirname, '..', '..', '..');
+/* This build of Agent Tower: { version, installed } (build-order.js buildOrder), its build id and its folder. */
+let ownOrder = null;
+function ownBuild() {
+  if (ownOrder) return ownOrder;
+  let id = '';
+  try { id = require('../../build-id').id(OWN_ROOT); } catch (_) { id = ''; }
+  ownOrder = { ...buildOrder(OWN_ROOT), id, root: path.resolve(OWN_ROOT) };
+  return ownOrder;
+}
+
+/* The build MARKER `m` names as the one that put its copy in place, or null for none (the builds before that record). */
+function builtBy(m) {
+  const b = m && m.build && typeof m.build === 'object' && !Array.isArray(m.build) ? m.build : null;
+  if (!b || typeof b.version !== 'string') return null;
+  const at = Number(b.installed);
+  const str = (v) => (typeof v === 'string' ? v : '');
+  return { version: b.version, installed: Number.isFinite(at) && at > 0 ? at : 0, id: str(b.id), pid: Number(b.pid) || 0, start: str(b.start),
+    domain: str(b.domain), root: str(b.root), machine: str(b.machine) };
+}
+/* Whether neither of builds `a` and `b` is newer than the other (build-order.js newerBuild). */
+const tied = (a, b) => !!a && !!b && !newerBuild(a, b) && !newerBuild(b, a);
+/* Whether build `b` (builtBy) runs from the folder `root` on this machine, which holds one build at a time. */
+const sameFolder = (b, root) => !!b && !!b.root && !!root && b.root === path.resolve(root) && b.machine === pythons.machineName();
+/* Whether the process `b` (builtBy) names may still be running. One of another pid domain (another machine sharing the
+   home folder) cannot be checked and counts as running. */
+function putterRuns(b) {
+  if (!b || !Number.isInteger(b.pid) || b.pid <= 0) return true;
+  if (b.domain && b.domain !== pythons.ownDomain()) return true;
+  return procStart.alive(b.pid, b.start || null);
+}
+/* MARKER's `build` for build `build` written by this process. */
+const stampOf = (build) => ({ version: String(build.version || ''), installed: Number(build.installed) || 0, id: String(build.id || ''),
+  pid: process.pid, start: procStart.startOf(process.pid) || '', domain: pythons.ownDomain(), root: build.root ? path.resolve(build.root) : '',
+  machine: pythons.machineName() });
 
 /* A digest of every file of the plugin tree in `source`, by path and content. */
 function sourceDigest(source = SOURCE) {
@@ -212,7 +265,8 @@ function stage(dir, { source, python, platform, others, disabled, marker }) {
   }
 }
 
-async function install({ home, source = SOURCE, python = SHIPPED_PYTHON, platform = process.platform, machine = pythons.machineName(), load = 'keep' } = {}) {
+async function install({ home, source = SOURCE, python = SHIPPED_PYTHON, platform = process.platform, machine = pythons.machineName(), load = 'keep',
+  build = ownBuild() } = {}) {
   const dir = pluginDir(home);
   const mine = markerOf(dir);
   if (!mine && fs.existsSync(dir)) return { skipped: 'foreign', path: dir, loaded: loadedIn(home) };
@@ -226,7 +280,15 @@ async function install({ home, source = SOURCE, python = SHIPPED_PYTHON, platfor
   if (mine && mine.digest === digest && mine.fit === fit && was === disabled) {
     return { changed: false, version, path: dir, loaded: loadedIn(home), python: fit };
   }
-  stage(dir, { source, python, platform, others, disabled, marker: { by: 'agent-tower', version, digest, fit } });
+  const by = builtBy(mine);
+  const leave = !by || !build ? ''
+    : newerBuild(by, build) ? 'newer'
+      : load !== true && tied(by, build) && mine.digest !== digest && !sameFolder(by, build.root) && putterRuns(by) ? 'tied' : '';
+  if (leave) {
+    if (typeof load === 'boolean' && was !== disabled) setDisabled(dir, disabled);
+    return { changed: false, [leave]: by, version: mine.version || '', path: dir, loaded: loadedIn(home), python: mine.fit || '' };
+  }
+  stage(dir, { source, python, platform, others, disabled, marker: { by: 'agent-tower', version, digest, fit, ...(build ? { build: stampOf(build) } : {}) } });
   return { changed: true, version, path: dir, loaded: loadedIn(home), python: fit };
 }
 
@@ -278,5 +340,5 @@ const writeClientZone = (home, zone) => hookSettings.writeClientZone(planDir(hom
 
 module.exports = {
   PLUGIN, DATA_DIR, SOURCE, MARKER, SHIPPED_PYTHON, RUN_PYTHON_HOOK, RUN_PYTHON_MCP, homeIn, pluginDir, planDir, configFile,
-  pluginVersion, sourceDigest, fitOf, fitCopy, configEntry, install, status, setLoaded, uninstall, writeSettings, writeClientZone,
+  pluginVersion, sourceDigest, fitOf, fitCopy, configEntry, install, status, setLoaded, uninstall, writeSettings, writeClientZone, builtBy, ownBuild,
 };

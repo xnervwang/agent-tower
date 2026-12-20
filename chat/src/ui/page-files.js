@@ -64,6 +64,9 @@ const STYLES = Object.freeze([
   /* An OpenCode page's own rules from chat.css, right after chat.css, the sheets cut from it and the panel look's,
      where they keep their place before every other sheet and after the panel look's. */
   ['media', 'opencode-chat.css'],
+  /* An Antigravity page's own rules, its magenta where an OpenCode page has its blue, right after opencode-chat.css,
+     each where its OpenCode rule is: no rule of either reaches the other's page. */
+  ['media', 'antigravity-chat.css'],
   /* A Codex page's own rules from chat.css, after it and the sheets cut from it, where they keep their place before
      every other sheet. */
   ['media', 'codex-chat.css'],
@@ -250,6 +253,10 @@ const STYLES = Object.freeze([
   ['media', 'claude-trust-line.css'],
   /* The ask for a token mode over the message box of every chat page, after chat.css, whose button rules it replaces. */
   ['media', 'token-ask.css'],
+  /* The scheduled tasks of the conversation: their cards in the agent map, after chat.css, whose map cards they are, and
+     the card over the message box for one that waits for approval, before dock-yield.css, which hides that card while a
+     request waits. */
+  ['media', 'scheduled-tasks.css'],
   /* The cards over the message box that ask about a setting stepping aside for a request, after token-ask.css and
      codex-composer.css, which draw two of them. */
   ['media', 'dock-yield.css'],
@@ -279,7 +286,8 @@ const STYLES = Object.freeze([
      and its row of headers and whose ink for one question's header it replaces there. */
   ['media', 'claude-folded-ask.css'],
   /* A Claude Code page's request card 6px over the message box, after chat.css, whose rules for the card's place, the
-     bar's fade and the button to the latest message it replaces. */
+     bar's fade and the button to the latest message it replaces; and that button 8px over an OpenCode page's request
+     held in the log. */
   ['media', 'claude-card-gap.css'],
   /* A Claude Code question's card over the message box: its room, its questions scrolling in their own box and the row
      under them, after chat.css, claude-look.css and claude-folded-ask.css, whose height and spacing of the card and its
@@ -584,6 +592,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'send-blocked.js'],
   ['media', 'side-question.js'],
   ['media', 'token-ask.js'],
+  /* The scheduled tasks of the conversation in the agent map and over the message box, after token-ask.js, whose parts
+     joined to the box it reads, and before chat.js, which makes it (window.ScheduledTasks). */
+  ['media', 'scheduled-tasks.js'],
   /* Those cards stepping aside for a request, after rail-over.js, whose requests it counts, and before chat.js, which
      makes it. */
   ['media', 'dock-yield.js'],
@@ -735,7 +746,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-edit-search.js'],
   /* The states of the Claude Code request that waits first, which chat.js gives its cards. */
   ['media', 'claude-card-states.js'],
-  /* Marks the bar under the log while a request card waits there, for claude-card-gap.css; it starts itself. */
+  /* Marks the bar under the log while a request card waits there, for claude-card-gap.css; it starts itself on a Claude
+     Code and an OpenCode page. */
   ['media', 'claude-card-gap.js'],
   /* The title button of a Claude Code conversation's header, which chat.js reads as window.ClaudePageHead. */
   ['media', 'claude-page-head.js'],
@@ -817,15 +829,15 @@ const SCRIPTS = Object.freeze([
 /*
  * What chat.css and chat.js hold is cut into style sheets and scripts of their own, each listed in STYLES or SCRIPTS at
  * its place: the parts every page shares are named chat-<part>.css and chat-<part>.js, and one page's parts after the
- * page, claude-chat.css, codex-chat.css and opencode-chat.css (or <page>-chat-<part>.css), the same for scripts. No
- * other file of the page has such a name. chatParts('style') gives the entries of STYLES that hold what chat.css held,
- * in the order the page loads them, and chatParts('script') those of SCRIPTS for chat.js. The plan's tab
- * (src/host/plan-preview.js) loads the style sheets among them as a chat page does, and the checks read each kind as one
- * text (test/ui/page-text.js).
+ * page, claude-chat.css, codex-chat.css, opencode-chat.css and antigravity-chat.css (or <page>-chat-<part>.css), the
+ * same for scripts. No other file of the page has such a name. chatParts('style') gives the entries of STYLES that hold
+ * what chat.css held, in the order the page loads them, and chatParts('script') those of SCRIPTS for chat.js. The plan's
+ * tab (src/host/plan-preview.js) loads the style sheets among them as a chat page does, and the checks read each kind as
+ * one text (test/ui/page-text.js).
  */
 const PARTS = Object.freeze({
-  style: /^(?:chat|chat-[a-z0-9]+(?:-[a-z0-9]+)*|(?:claude|codex|opencode)-chat(?:-[a-z0-9]+)*)\.css$/,
-  script: /^(?:chat|chat-[a-z0-9]+(?:-[a-z0-9]+)*|(?:claude|codex|opencode)-chat(?:-[a-z0-9]+)*)\.js$/,
+  style: /^(?:chat|chat-[a-z0-9]+(?:-[a-z0-9]+)*|(?:claude|codex|opencode|antigravity)-chat(?:-[a-z0-9]+)*)\.css$/,
+  script: /^(?:chat|chat-[a-z0-9]+(?:-[a-z0-9]+)*|(?:claude|codex|opencode|antigravity)-chat(?:-[a-z0-9]+)*)\.js$/,
 });
 function chatParts(kind) {
   if (!Object.prototype.hasOwnProperty.call(PARTS, kind)) throw new Error(`chatParts: no such kind ${kind}`);

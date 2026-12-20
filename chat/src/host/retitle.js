@@ -46,6 +46,7 @@ const { scriptRuns } = require('./shell-calls');
 const engineRegistry = require('../../../src/engines/registry');
 const { tailRecords } = require('./record-tail');
 const { notTyped } = require('../notices');
+const { isTimerMessage } = require('../timer-line');
 const titles = require('./title-record');
 
 const FORMAT = 1;
@@ -112,7 +113,9 @@ function typedText(r) {
   if (!Array.isArray(c) || c.some((b) => b && b.type === 'tool_result')) return '';
   return c.filter((b) => b && b.type === 'text' && typeof b.text === 'string').map((b) => b.text).join('\n');
 }
-const typedByUser = (text) => !!String(text || '').trim() && !supervisorOf(text) && !notTyped(text) && !senderOf(text) && !taskNoticeOf(text);
+/* A message a wake-up or a scheduled task sent is no more the user's words than another conversation's
+   (chat/src/timer-line.js). */
+const typedByUser = (text) => !!String(text || '').trim() && !supervisorOf(text) && !notTyped(text) && !senderOf(text) && !taskNoticeOf(text) && !isTimerMessage(text);
 /* Going back from a call over messages' texts (`textAt(j)`, j down from `from`): when the user typed the latest one
    that speaks for the user, -1 when that is one a supervisor passed on, or 0 when there is none. */
 function typedBefore(from, textAt, timeAt) {
@@ -206,7 +209,7 @@ function cleanTitle(title, strip) {
 }
 
 /* `synthetic` marks a message a plugin added; one `held` behind the running turn comes again once a turn takes it up. */
-const typed = (ev) => !!ev && ev.type === 'userMessage' && ev.synthetic !== true && ev.held !== true && !supervisorOf(ev.text) && !notTyped(ev.text) && !senderOf(ev.text) && !taskNoticeOf(ev.text);
+const typed = (ev) => !!ev && ev.type === 'userMessage' && ev.synthetic !== true && ev.held !== true && !supervisorOf(ev.text) && !notTyped(ev.text) && !senderOf(ev.text) && !taskNoticeOf(ev.text) && !isTimerMessage(ev.text);
 /* A message a supervisor passed on for the user, which speaks for the user without being the user's own words. */
 const relayed = (ev) => !!ev && ev.type === 'userMessage' && ev.synthetic !== true && ev.held !== true && !!supervisorOf(ev.text);
 
@@ -514,4 +517,4 @@ function createRetitles(deps) {
   };
 }
 
-module.exports = { createRetitles, commandCalls, cleanTitle, transcriptCall, rolloutCall, held, DIR, ASKED_MS, OTHERS_WAIT_MS, POLL_MS, CODEX_POLL_MS };
+module.exports = { createRetitles, typedMessage: typed, typedByUser, commandCalls, cleanTitle, transcriptCall, rolloutCall, held, DIR, ASKED_MS, OTHERS_WAIT_MS, POLL_MS, CODEX_POLL_MS };

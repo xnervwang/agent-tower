@@ -6,7 +6,7 @@
 /*
  * Whose turn a conversation's events show, as a chat page's session manager and the conversation host both keep it
  * (lastTurnByUser). Messages from another conversation, the notices and hand-offs a supervisor gets (src/notices.js),
- * and the message a Codex wake-up sends are not the user's, nor is a synthetic message a scheduled prompt or another
+ * and the messages Agent Tower's timers send (a wake-up's, a scheduled task's: chat/src/timer-line.js) are not the user's, nor is a synthetic message a scheduled prompt or another
  * session sent; a turn that had such a message and none from the user is not the user's. Claude Code's word to the
  * model that a background task ended leaves the turn the user's. A message that comes before its turnStart, as Codex
  * sends it, counts in the turn that starts next.
@@ -16,9 +16,8 @@
  */
 const { supervisorOf, senderOf, taskNoticeOf } = require('../ui/view-model');
 const { isNotice } = require('../notices');
-
-/* The message a Codex wake-up sends (src/engines/codex/wakeup.js): its timer's, not the user's. */
-const WAKEUP_HEAD = '[Wake-up set in this conversation:';
+/* The messages a wake-up or a scheduled task sends: their timer's, not the user's. */
+const { WAKEUP_HEAD, startsAsTimer } = require('../timer-line');
 
 /* The origins of a synthetic message that starts a turn not the user's: a scheduled prompt, an event from outside the
    conversation, another conversation's message, and a subagent's report or what it sent while it ran. */
@@ -30,7 +29,7 @@ function messageOwner(ev) {
   if (ev.synthetic === true) return OTHER_ORIGINS.includes(ev.origin) ? 'other' : '';
   if (taskNoticeOf(ev.text)) return 'task';
   if (senderOf(ev.text)) return 'other';
-  const woke = typeof ev.text === 'string' && ev.text.startsWith(WAKEUP_HEAD);
+  const woke = startsAsTimer(ev.text);
   return woke || (!supervisorOf(ev.text) && isNotice(ev.text)) ? 'other' : 'user';
 }
 

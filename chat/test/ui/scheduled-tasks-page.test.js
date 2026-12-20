@@ -1,0 +1,213 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The page's side of the scheduled tasks that send their prompt to its conversation (media/scheduled-tasks.js,
+ * media/scheduled-tasks.css, and how media/chat.js and media/composer.js use them): the agent map's Scheduled tasks
+ * section, a card for each task with its name, its next run in the task's zone and in the reader's, how its last run
+ * ended, its state and its buttons, and the entry that schedules a task for this conversation; the card over the message
+ * box for a task a model made or changed, which shows all the task will do and is answered with Approve or Reject for
+ * the revision it shows, and goes once the task no longer waits. The pill counts the tasks with the timers. Every page
+ * draws them the same way, in its own colours.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const ST = require('../../media/scheduled-tasks.js');
+const C = require('../../media/composer');
+const D = require('../../media/agent-map-detail');
+const pageFiles = require('../../src/ui/page-files');
+const chatText = require('./page-text');
+
+const MEDIA = path.join(__dirname, '..', '..', 'media');
+const PAGE = chatText.script();
+
+function fakeEl(tag = 'div') {
+  const e = {
+    tagName: String(tag).toUpperCase(), children: [], parent: null, className: '', attrs: {}, dataset: {}, _text: '', listeners: {}, disabled: false, type: '', title: '',
+    get parentNode() { return this.parent; },
+    get textContent() { return this._text + this.children.map((k) => (typeof k === 'string' ? k : k.textContent)).join(''); },
+    set textContent(v) { this._text = String(v); this.children = []; },
+    get classList() {
+      const self = this;
+      const list = () => self.className.split(/\s+/).filter(Boolean);
+      return { contains: (c) => list().includes(c), add: (...c) => { self.className = [...new Set([...list(), ...c])].join(' '); },
+        remove: (...c) => { self.className = list().filter((x) => !c.includes(x)).join(' '); } };
+    },
+    append(...kids) { for (const k of kids) { if (k == null) continue; if (typeof k === 'object') { if (k.parent) k.remove(); k.parent = this; } this.children.push(k); } },
+    insertBefore(k, ref) { if (k.parent) k.remove(); k.parent = this; const i = this.children.indexOf(ref); if (i < 0) this.children.push(k); else this.children.splice(i, 0, k); },
+    replaceWith(k) { const p = this.parent; if (!p) return; p.insertBefore(k, this); this.remove(); },
+    replaceChildren(...kids) { for (const k of this.children) if (k && typeof k === 'object') k.parent = null; this.children = []; this._text = ''; this.append(...kids); },
+    get previousElementSibling() { if (!this.parent) return null; const kids = this.parent.children.filter((c) => c && typeof c === 'object'); return kids[kids.indexOf(this) - 1] || null; },
+    remove() { if (this.parent) { this.parent.children = this.parent.children.filter((c) => c !== this); this.parent = null; } },
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
+    addEventListener(t, fn) { (this.listeners[t] = this.listeners[t] || []).push(fn); },
+    click() { for (const fn of this.listeners.click || []) fn({ preventDefault() {}, stopPropagation() {} }); },
+    find(pred) { for (const c of this.children) { if (!c || typeof c !== 'object') continue; if (pred(c)) return c; const f = c.find(pred); if (f) return f; } return null; },
+    all(pred, out = []) { for (const c of this.children) { if (!c || typeof c !== 'object') continue; if (pred(c)) out.push(c); c.all(pred, out); } return out; },
+  };
+  return e;
+}
+const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+/* As chat.js metaParts: each part after the first starts with its own " · ". */
+const metaParts = (meta, parts) => meta.replaceChildren(...parts.filter(Boolean).map((p, i) => { const s = el('span', 'map-part'); if (i) s.append(el('span', 'map-sep', ' · ')); s.append(p); return s; }));
+const has = (cls) => (c) => c.classList.contains(cls);
+const row = (extra = {}) => ({ key: 'schedule:a1a1a1a1a1a1', kind: 'schedule', id: 'a1a1a1a1a1a1', name: 'Morning triage', revision: 2, dot: 'timer', status: { text: '', tone: 'ok' },
+  next: { text: 'Mon, Dec 21, 09:03 EST', zone: 'America/New_York', local: 'Mon, Dec 21, 06:03 PST', localZone: 'America/Los_Angeles' },
+  last: { text: 'Failed', tone: 'bad', why: 'the agent could not sign in', ago: '2h ago' }, actions: ['run', 'pause', 'edit', 'remove'], off: {}, readOnly: '', ...extra });
+
+test('a task\'s card in the agent map: its name, its next run in both zones, its last run, its state and its buttons', () => {
+  const [item] = ST.mapItems([row()], { el, metaParts, acting: new Set() });
+  assert.deepEqual([item.className, item.dataset.key], ['map-item', 'schedule:a1a1a1a1a1a1']);
+  const card = item.find(has('map-card'));
+  assert.deepEqual([card.className, card.find(has('map-dot')).className, card.find(has('map-name')).textContent],
+    ['map-card bg-row bg-schedule', 'map-dot dot-timer', 'Morning triage'], 'drawn as the map\'s other cards are, orange while it will run');
+  const lines = card.all(has('map-meta')).map((m) => m.textContent);
+  assert.deepEqual(lines, ['next Mon, Dec 21, 09:03 EST · your time Mon, Dec 21, 06:03 PST', 'last Failed · the agent could not sign in · 2h ago'],
+    'its next run in its own zone and in yours; how its last run ended, why, and when');
+  assert.equal(card.dataset.ownHover, '', 'its hover text is its own, which the map\'s clock leaves alone');
+  assert.match(card.title, /^Morning triage\nNext run: Mon, Dec 21, 09:03 EST \(America\/New_York\)\nIn your time zone: Mon, Dec 21, 06:03 PST \(America\/Los_Angeles\)\nLast run: Failed: the agent could not sign in$/);
+  const buttons = item.find(has('map-acts')).children;
+  assert.deepEqual(buttons.map((b) => [b.tagName, b.type, b.textContent, b.dataset.key, b.dataset.act, b.className]), [
+    ['BUTTON', 'button', 'Run now', 'schedule:a1a1a1a1a1a1', 'run', 'map-act'], ['BUTTON', 'button', 'Pause', 'schedule:a1a1a1a1a1a1', 'pause', 'map-act'],
+    ['BUTTON', 'button', 'Edit', 'schedule:a1a1a1a1a1a1', 'edit', 'map-act'], ['BUTTON', 'button', 'Delete', 'schedule:a1a1a1a1a1a1', 'remove', 'map-act']],
+  'Run now, Pause, Edit and Delete, which the map\'s buttons send as mapAction');
+
+  const paused = ST.mapItems([row({ dot: 'idle', status: { text: 'Paused', tone: 'warn' }, next: { text: '', zone: 'UTC', local: '', localZone: '' }, last: null,
+    actions: ['run', 'resume', 'edit', 'remove'] })], { el, metaParts, acting: new Set() })[0];
+  assert.deepEqual(paused.find(has('map-card')).all(has('map-meta')).map((m) => m.textContent), ['Paused', 'not run yet'], 'a paused one says so, and one that never ran');
+  assert.equal(paused.find(has('map-dot')).className, 'map-dot dot-idle');
+  assert.deepEqual(paused.find(has('map-acts')).children.map((b) => b.textContent), ['Run now', 'Resume', 'Edit', 'Delete'], 'Resume in place of Pause');
+  assert.equal(paused.find(has('map-sched-status')).className, 'map-sched-status tone-warn', 'its state in its tone');
+
+  const off = ST.mapItems([row({ off: { run: 'It waits for your approval', pause: 'It is not active' } })], { el, metaParts, acting: new Set(['schedule:a1a1a1a1a1a1']) })[0];
+  const [run, pause, edit] = off.find(has('map-acts')).children;
+  assert.deepEqual([run.className, run.getAttribute('aria-disabled'), run.title, pause.title], ['map-act off', 'true', 'It waits for your approval', 'It is not active'],
+    'a button it cannot use is greyed out and says why');
+  assert.equal(edit.disabled, true, 'while one of its buttons waits for an answer the others wait too');
+  assert.deepEqual(ST.mapItems([null, { id: 'x' }, row()], { el, metaParts, acting: new Set() }).length, 1, 'an entry that is not a task is left out');
+
+  const entry = ST.newButton({ el });
+  assert.deepEqual([entry.tagName, entry.type, entry.className, entry.textContent], ['BUTTON', 'button', 'map-act map-new-task', 'Schedule a task for this conversation']);
+});
+
+test('a card over the message box for each task that waits for approval, answered with its revision, and gone once it no longer waits', () => {
+  const dock = el('div', 'dock');
+  const form = el('form', 'form');
+  dock.append(el('div', 'goal-bar'), form);
+  const sent = [];
+  const part = ST.create({ api: { postMessage: (m) => sent.push(m) }, el, dock, form, joined: ['goal-bar'] });
+  assert.deepEqual([part.handles('scheduling'), part.handles('taskAnswered'), part.handles('tokenAsk'), part.on()], [true, true, false, false]);
+  const ask = { id: 'a7a7a7a7a7a7', revision: 1, name: 'From the model', prompt: 'Read the build log\nand say what broke', made: 'made', by: { title: 'Budget desk', self: true },
+    schedule: 'Weekdays at 09:03', zone: 'America/New_York', next: ['Mon, Dec 21, 09:03 EST', 'Tue, Dec 22, 09:03 EST', 'Wed, Dec 23, 09:03 EST'],
+    local: ['Mon, Dec 21, 06:03 PST', 'Tue, Dec 22, 06:03 PST', 'Wed, Dec 23, 06:03 PST'], localZone: 'America/Los_Angeles', target: 'Budget desk', catchUp: true,
+    whenClosed: true, expires: 'Sat, Dec 26, 15:00 EST', permission: 'default' };
+  part.onMessage({ type: 'scheduling', on: true, asks: [] });
+  assert.deepEqual([part.on(), part.shown(), dock.children.length], [true, false, 2], 'with the section on and no task waiting, no card');
+  part.onMessage({ type: 'scheduling', on: true, asks: [ask] });
+  const card = () => dock.find(has('task-ask-wrap'));
+  assert.ok(card() && part.shown(), 'a card is drawn');
+  assert.deepEqual(dock.children.map((c) => (c === card() ? 'card' : c.className)), ['card', 'goal-bar', 'form'], 'over the message box and what is joined to its top');
+  assert.equal(card().className, 'task-ask-wrap dock-yields', 'it steps aside while a request of the conversation waits');
+  const bit = (cls) => card().find(has(cls));
+  assert.deepEqual([bit('task-ask').getAttribute('role'), bit('task-ask-title').textContent, bit('task-ask-desc').textContent, bit('task-ask-prompt').tagName,
+    bit('task-ask-prompt').textContent], ['group', 'Approve the scheduled task "From the model"?', "This conversation's agent made it. It runs only once you approve it.", 'PRE',
+    'Read the build log\nand say what broke'], 'what it asks, who made the task, and its whole prompt');
+  const facts = card().all(has('task-ask-fact')).map((f) => [f.find(has('task-ask-key')).textContent, f.find(has('task-ask-val')).textContent]);
+  assert.deepEqual(facts, [['When', 'Weekdays at 09:03 (America/New_York)'],
+    ['Next runs', 'Mon, Dec 21, 09:03 ESTTue, Dec 22, 09:03 ESTWed, Dec 23, 09:03 ESTIn your time zone (America/Los_Angeles)Mon, Dec 21, 06:03 PSTTue, Dec 22, 06:03 PSTWed, Dec 23, 06:03 PST'],
+    ['Sends to', 'Budget desk'], ['Catch up', 'A time missed in the last 7 days runs once when it can'], ['VS Code closed', 'Runs also while no VS Code window is open'],
+    ['Expires', 'Sat, Dec 26, 15:00 EST'], ['Permission mode', 'default']], 'its schedule and next three times in both zones, its conversation, catch-up, running while closed, when it expires');
+  const approve = bit('task-ask-approve'), reject = bit('task-ask-reject');
+  assert.deepEqual([approve.tagName, approve.type, approve.textContent, approve.className, reject.textContent, reject.className],
+    ['BUTTON', 'button', 'Approve', 'primary task-ask-approve', 'Reject', 'secondary task-ask-reject']);
+  approve.click();
+  assert.deepEqual(sent, [{ type: 'taskAnswer', id: 'a7a7a7a7a7a7', revision: 1, answer: 'approve' }], 'Approve answers for the revision the card shows');
+  assert.deepEqual([bit('task-ask-approve').disabled, bit('task-ask-reject').disabled], [true, true], 'and both buttons wait for the answer');
+  bit('task-ask-reject').click();
+  assert.equal(sent.length, 1, 'nothing more is sent meanwhile');
+  part.onMessage({ type: 'taskAnswered', id: 'a7a7a7a7a7a7', ok: false });
+  assert.deepEqual([bit('task-ask-approve').disabled, bit('task-ask-reject').disabled], [false, false], 'an answer that was not done gives the buttons back');
+  bit('task-ask-reject').click();
+  assert.deepEqual(sent.pop(), { type: 'taskAnswer', id: 'a7a7a7a7a7a7', revision: 1, answer: 'reject' });
+  part.onMessage({ type: 'scheduling', on: true, asks: [{ ...ask, revision: 2, made: 'changed', by: { title: 'Release notes', self: false }, catchUp: false, whenClosed: false, expires: '',
+    permission: '', local: [], localZone: '' }] });
+  assert.equal(dock.children.filter(has('task-ask-wrap')).length, 1, 'one card for the task, drawn again in its place');
+  assert.deepEqual([bit('task-ask-desc').textContent, bit('task-ask-approve').disabled], ['Release notes changed it. This version runs only once you approve it.', false],
+    'a new revision is a new question, its buttons ready');
+  const again = card().all(has('task-ask-fact')).map((f) => [f.find(has('task-ask-key')).textContent, f.find(has('task-ask-val')).textContent]);
+  assert.deepEqual(again.slice(1), [['Next runs', 'Mon, Dec 21, 09:03 ESTTue, Dec 22, 09:03 ESTWed, Dec 23, 09:03 EST'], ['Sends to', 'Budget desk'], ['Catch up', 'A missed time is not run'],
+    ['VS Code closed', 'Runs only while VS Code is open'], ['Expires', 'Never']], 'no second zone when there is none, no permission mode when none was recorded');
+  bit('task-ask-approve').click();
+  assert.deepEqual(sent.pop(), { type: 'taskAnswer', id: 'a7a7a7a7a7a7', revision: 2, answer: 'approve' }, 'answered for the revision it shows now');
+  part.onMessage({ type: 'scheduling', on: true, asks: [] });
+  assert.deepEqual([card(), part.shown()], [null, false], 'once the task no longer waits its card goes');
+  part.onMessage({ type: 'scheduling', on: false, asks: [ask] });
+  assert.deepEqual([card(), part.on()], [null, false], 'with the setting off there is no card and no section');
+});
+
+test('chat.js makes it on every page and draws the section in the agent map, with the entry while the setting is on', () => {
+  assert.match(PAGE, /const ST = window\.ScheduledTasks \? window\.ScheduledTasks\.create\(\{ api, el, dock, form, joined: window\.TokenAsk \? window\.TokenAsk\.JOINED : \[\] \}\) : null;/,
+    'on every page, whatever its agent');
+  assert.match(PAGE, /if \(ST && ST\.handles\(m\.type\)\) \{ ST\.onMessage\(m\); if \(agentMap \|\| soloOpen\) drawMap\(\); return; \}/, 'its messages, and the map drawn again');
+  const dialog = PAGE.slice(PAGE.indexOf('  function mapDialog(m) {'), PAGE.indexOf('  function shownMap(m) {'));
+  assert.match(dialog, /if \(m\.goal && typeof m\.goal === 'object'\) body\.append\(mapSection\('map-goal', 'Goal', 1, GOAL_NOTE, \[goalItem\(m\.goal\)\]\)\);\n\s+const timed = listOf\(m\.schedules\);\n\s+if \(ST && \(timed\.length \|\| ST\.on\(\)\)\) body\.append\(scheduleSection\(timed\)\);/,
+    'after the wake-ups and the goal, on every page, also on the map /tasks opens while nothing runs');
+  const section = PAGE.slice(PAGE.indexOf('  function scheduleSection(list) {'), PAGE.indexOf('\n  }\n', PAGE.indexOf('  function scheduleSection(list) {')));
+  assert.match(section, /mapSection\('map-sched', 'Scheduled tasks', list\.length, SCHED_NOTE, items\)/);
+  assert.match(section, /if \(ST\.on\(\)\) items\.push\(window\.ScheduledTasks\.newButton\(\{ el \}\)\);/, 'the entry while the setting is on');
+  assert.match(PAGE, /const SCHED_NOTE = 'Agent Tower\\'s scheduled tasks that send their prompt to this conversation\. The Scheduled tasks view lists every task\.';/);
+  assert.match(PAGE, /\['background', 'detached', 'runs', 'subagents', 'codexExec', 'claudeWorkers', 'claudeBg', 'workers', 'sessions', 'scheduled', 'wakeups', 'schedules'\]\.some/,
+    'a map whose tasks are all that is left is still shown');
+  assert.match(PAGE, /const sched = e\.target\.closest\('\.map-new-task'\);\n\s+if \(sched\) \{\n\s+bgEl\.open = false;\n\s+api\.postMessage\(\{ type: 'scheduleTask' \}\);\n\s+return;\n\s+\}/,
+    'the entry closes the map and asks for the form');
+  assert.match(PAGE, /if \(!key \|\| act\.disabled \|\| act\.classList\.contains\('off'\) \|\| acting\.has\(key\)\) return;/, 'a greyed out button sends nothing');
+  assert.match(PAGE, /if \(act\.dataset\.act === 'edit' && key\.startsWith\('schedule:'\)\) bgEl\.open = false;/, 'Edit closes the map for the form');
+  const scripts = pageFiles.SCRIPTS.map((f) => f[1]);
+  const styles = pageFiles.STYLES.map((f) => f[1]);
+  assert.ok(scripts.includes('scheduled-tasks.js') && scripts.indexOf('scheduled-tasks.js') > scripts.indexOf('token-ask.js') && scripts.indexOf('scheduled-tasks.js') < scripts.indexOf('chat.js'),
+    'its script loads after token-ask.js, whose joined parts it reads, and before chat.js');
+  assert.ok(styles.includes('scheduled-tasks.css') && styles.indexOf('scheduled-tasks.css') > styles.indexOf('chat.css') && styles.indexOf('scheduled-tasks.css') < styles.indexOf('dock-yield.css'),
+    'its style sheet after chat.css, and before dock-yield.css, which hides it while a request waits');
+});
+
+test('the pill counts the tasks with the timers, and is orange while one will run', () => {
+  const map = (o) => ({ shown: true, me: { title: 'T', dot: 'stopped' }, background: [], detached: [], runs: [], subagents: [], ...o });
+  assert.equal(C.mapSummary(map({ schedules: [{ dot: 'timer' }] })), '1 timer');
+  assert.equal(C.mapSummary(map({ wakeups: [{}], schedules: [{ dot: 'idle' }] }), 'Codex'), '2 timers', 'with a wake-up');
+  assert.equal(C.mapSummary(map({ scheduled: [{}], schedules: [{ dot: 'timer' }, { dot: 'timer' }] }), 'Claude Code'), '3 timers', 'with Claude Code\'s own scheduled prompts');
+  assert.equal(D.pillWords(map({ scheduled: [{}], schedules: [{ dot: 'timer' }] })), '2 timers', 'a Claude Code page\'s words too');
+  assert.equal(C.mapDot(map({ schedules: [{ dot: 'timer' }] })), 'timer');
+  assert.equal(C.mapDot(map({ schedules: [{ dot: 'idle' }] })), 'idle', 'a paused task sends nothing');
+  assert.equal(C.mapDot(map({ detached: [{}], schedules: [{ dot: 'timer' }] })), 'working', 'running work before the timer');
+  assert.equal(C.holdsWork(map({ schedules: [{ dot: 'timer' }] })), false, 'a task is no work a rewind would leave behind');
+});
+
+test('its look takes each page\'s own colours, the same rules on every page', () => {
+  const css = fs.readFileSync(path.join(MEDIA, 'scheduled-tasks.css'), 'utf8');
+  /* The pages' own colours: what chat.css holds, and the palette the pages' colours are named in. */
+  const chat = `${chatText.style()}\n${fs.readFileSync(path.join(MEDIA, 'palette.css'), 'utf8')}`;
+  const rule = (sel) => { const m = new RegExp(`(^|\\n)${sel.replace(/[.:()[\]=">]/g, '\\$&')} \\{([^}]*)\\}`).exec(css); assert.ok(m, `${sel} has a rule`); return m[2]; };
+  assert.match(rule('.task-ask'), /border: 1px solid color-mix\(in srgb, var\(--at-page-mark\) 55%, var\(--vscode-input-background\)\);/, 'framed in the page\'s orange, green or blue');
+  assert.match(rule('.task-ask'), /border-radius: 8px;/);
+  assert.match(rule('.task-ask-title'), /font-size: 1\.15em;\n\s+font-weight: 700;/, 'its question as large and bold as an open request\'s');
+  const main = rule('.task-ask-acts button.primary');
+  assert.match(main, /background: var\(--at-main-button-fill\);/);
+  assert.match(main, /color: var\(--at-main-button-text\);/);
+  assert.match(rule('.task-ask-acts button.primary:hover:not(:disabled)'), /background: var\(--at-main-button-hover\);/);
+  assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i, 'it writes no colour of its own');
+  assert.doesNotMatch(css, /data-agent/, 'nor does it ask which agent the page is');
+  for (const [page, sel] of [['Claude Code', 'body[data-agent="Claude Code"]'], ['OpenCode', 'body[data-agent="OpenCode"]'], ['Codex', 'body[data-look="codex"]']]) {
+    assert.ok(new RegExp(`${sel.replace(/[[\]"=]/g, '\\$&')} \\{\\n\\s+--at-page-mark: `).test(chat), `the ${page} page has its mark colour`);
+  }
+  assert.match(chat, /body\[data-agent="Claude Code"\]:is\(\.vscode-dark, \.vscode-light\) \{[^}]*--at-main-button-fill: var\(--palette-claude-code-deep\);/);
+  assert.match(chat, /--palette-claude-code-deep: #c35422;/);
+  assert.match(chat, /body\[data-agent="OpenCode"\]:is\(\.vscode-dark, \.vscode-light\) \{[^}]*--at-main-button-fill: var\(--palette-opencode-deep\);/);
+  assert.match(chat, /--palette-opencode-deep: #2a78cc;/);
+  assert.match(chat, /body\[data-look="codex"\]:not\(\.vscode-high-contrast\) \{[^}]*--at-main-button-fill: var\(--cx-accent-fill\);/);
+  assert.match(rule('.map-sched-status.tone-bad, .map-sched-out.tone-bad'), /color: var\(--vscode-errorForeground\);/, 'a task in trouble in the theme\'s error colour');
+});

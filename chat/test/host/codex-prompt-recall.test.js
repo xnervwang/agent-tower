@@ -27,7 +27,7 @@ const timersOf = () => {
     run() { for (const t of set.splice(0)) if (!t.off) t.fn(); } };
 };
 const tick = () => new Promise((res) => setImmediate(res));
-const WAKE = '[Wake-up set in this conversation: every hour]\nlook again';
+const WAKE = '[Wake-up set in this conversation: sent by its timer, not by the user, and not an answer to anything waiting for one.]\nlook again';
 const SUPERVISED = `${supervisorLine.firstLine({ title: 'Lead', key: 'claude-code:11111111-2222-4333-8444-555555555555' })}\nRun the tests.`;
 const OLD = 'agentTower.chat.codexPromptHistory';
 

@@ -283,6 +283,8 @@ Agent Tower sends you notices on this schedule:
   minutes have already passed, it comes right away.
 - Closed top-level rows and withdrawn questions don't bring a notice of their own. They come with the next one.
 
+The 10 minutes are the user's `agentTower.supervisors.noticeBatchMinutes`; with 0, each change comes as it happens.
+
 If a notice does not reach you, Agent Tower tries again a minute later.
 
 After "finished its turn.", you see "Its plan says:" if the conversation recorded its plan's status during the turn.
@@ -397,3 +399,9 @@ Rows of your own plan that wait on `build` or `other` get no notice: they wait f
 a point in time, or a long task elsewhere.
 
 {{alarms}}
+
+## Scheduled tasks
+
+A scheduled task of Agent Tower's sends a prompt to one conversation at the times it names, also while no VS Code window is open. Agent Tower does not tell you that a conversation such a task will wake has stopped with rows in progress, or that its rows wait on something outside it: the task wakes it, and you hear from it then as from any conversation you lead.
+
+When the user wants something to happen later or again in a conversation, such as a check every morning, you can suggest a scheduled task. The user makes it in Agent Tower's Scheduled tasks view, choosing the conversation, the prompt and the times. Do not make one for the user, and do not ask a conversation to make one: a task a conversation asks for still waits for the user's approval there.

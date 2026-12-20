@@ -47,8 +47,8 @@ test('a turn whose last row is a call you stopped has no Interrupted row, on a C
   assert.doesNotMatch(body, /Declined/, 'a declined call keeps the Interrupted row');
 });
 
-test('the plan bar of a Claude Code or OpenCode page is on the menu background with 8px corners; Codex keeps its look', () => {
-  assert.match(BAR, /'body\[data-agent="Claude Code"\] \[' \+ MARK \+ '\],body\[data-agent="OpenCode"\] \[' \+ MARK \+ '\]\{background:var\(--vscode-menu-background, var\(--vscode-input-background, #252526\)\);border-radius:8px\}'/);
+test('the plan bar of a Claude Code, OpenCode or Antigravity page is on the menu background with 8px corners; Codex keeps its look', () => {
+  assert.match(BAR, /'body\[data-agent="Claude Code"\] \[' \+ MARK \+ '\],body\[data-agent="OpenCode"\] \[' \+ MARK \+ '\],body\[data-agent="Antigravity"\] \[' \+ MARK \+ '\]\{background:var\(--vscode-menu-background, var\(--vscode-input-background, #252526\)\);border-radius:8px\}'/);
   assert.match(BAR, /background:var\(--vscode-input-background, #252526\);'\n\s*\+ 'border:1px solid [^']*border-radius:6px;'/, 'the base rule, which Codex keeps');
 });
 

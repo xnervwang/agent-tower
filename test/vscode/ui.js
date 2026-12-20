@@ -50,8 +50,9 @@ const ALONE = 'Agent Tower does nothing on its own';
 const LONG = 'A long title that is cut short in a narrow panel, while the envelope at the end of the row stays in view';
 const Q1 = 'Release from main or from the hotfix branch?';
 const Q2 = 'Should the log keep JSON lines or plain text?';
-/* What Agent Tower's tooltip lists for the six features, in the order of FEATURES in src/token-mode.js. */
-const ALL_FEATURES = ['work plan', 'time-zone note', 'conversation brief', 'wake-ups', 'notices when a detached command stops', 'resource registration'];
+/* What Agent Tower's tooltip lists for the seven features, in the order of FEATURES in src/token-mode.js. */
+const ALL_FEATURES = ['work plan', 'time-zone note', 'conversation brief', 'wake-ups', 'notices when a detached command stops', 'resource registration',
+  'scheduled-task tools'];
 /* What the work plan plugin adds in every mode that loads it, listed after the features. */
 const PLUGIN_NOTES = ['image note', 'supervisor note'];
 /* Skill search ends the hover's list. No step changes agentTower.skillSearch, so it stays at auto and the item reads
@@ -62,7 +63,8 @@ const SEARCH_AUTO = 'skill search (auto)';
 const CX_LETTER = "Codex's letter icon (an X in a rounded square: a white X on a green square for a conversation that is started, open in a tab, in the chat sidebar or in another window, or running; a green X in a green outline for one that is not)";
 const CHAT_SWITCHES = ['agentTower.chat.workPlan', 'agentTower.chat.tellClaudeYourTimeZone', 'agentTower.chat.tellCodexYourTimeZone',
   'agentTower.chat.tellAntigravityYourTimeZone', 'agentTower.chat.tellOpenCodeYourTimeZone', 'agentTower.chat.conversationBrief', 'agentTower.chat.codex.wakeUps', 'agentTower.chat.codex.detachedEndNotices',
-  'agentTower.chat.claude.detachedEndNotices', 'agentTower.chat.opencode.wakeUps', 'agentTower.chat.opencode.detachedEndNotices', 'agentTower.chat.resources'];
+  'agentTower.chat.claude.detachedEndNotices', 'agentTower.chat.opencode.wakeUps', 'agentTower.chat.opencode.detachedEndNotices', 'agentTower.chat.resources',
+  'agentTower.chat.scheduleTools'];
 
 /* The buttons the session list's title bar shows, in order: the view/title entries of package.json for its view in the
    navigation group, each { label, icon } as VS Code draws it; the rest of its entries go under the bar's more menu. */
@@ -5677,6 +5679,19 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     const flag = (id) => { const c = (everyone || []).find((x) => x.sessionId === id); return c ? c.supervises : null; };
     check(flag(SUP) === true && flag('sup-cx') === 'none',
       'allConversations() gives supervises: true to the OpenCode conversation and no such field to the Codex conversation, whose source does not list supervise', everyone);
+
+    /* The length of a batch of supervisor notices, which the window writes beside the supervisors' table so that the
+       conversation host batches them the same way (src/supervisors/notice-batch.js), and writes again once it changes. */
+    const batchFile = path.join(profile.shared, 'supervisors', 'notice-batch.json');
+    const batchMinutes = () => { try { return JSON.parse(fs.readFileSync(batchFile, 'utf8')).minutes; } catch (_) { return null; } };
+    const keptBatch = await until(async () => batchMinutes() !== null, 15000, 300) ? batchMinutes() : null;
+    await setting('agentTower.supervisors.noticeBatchMinutes', 4);
+    const setBatch = await until(async () => batchMinutes() === 4, 15000, 300) ? 4 : batchMinutes();
+    await setting('agentTower.supervisors.noticeBatchMinutes', undefined);
+    const clearedBatch = await until(async () => batchMinutes() === 10, 15000, 300) ? 10 : batchMinutes();
+    check(keptBatch === 10 && setBatch === 4 && clearedBatch === 10,
+      'the window writes agentTower.supervisors.noticeBatchMinutes beside the supervisors\' table, 10 while it is not set, and writes 4 at once when it is set to 4 and 10 again once it is removed',
+      { keptBatch, setBatch, clearedBatch });
 
     const confirm = (sourceId, sessionId, kind, text, details) => call(`${API} return api.confirmRequest(...arg);`, [sourceId, sessionId, kind, text, details]);
     const relayOf = (to = LOOKED) => ({ to, action: 'send', asked: false, at: Date.now(), via: 'tool' });

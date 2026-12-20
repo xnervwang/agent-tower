@@ -168,6 +168,23 @@ test('an OpenCode page offers the deny box; its words, which OpenCode\'s answer 
   gone.chat.dispose();
 });
 
+test('an Antigravity page offers the deny box; its words, which agy\'s answer cannot carry either, go as the next message once the request is denied', async () => {
+  const { panel, chat, answers, sent, order, fire } = setup('antigravity');
+  panel.fromPage({ type: 'ready' });
+  await settle();
+  assert.equal(posted(panel, 'caps').pop().denyMessage, true, 'the page shows the box');
+  fire({ type: 'turnStart', turnId: 't1', at: 10 });
+  fire({ type: 'userMessage', text: 'go', at: 10 });
+  panel.fromPage({ type: 'permission', requestId: 'p1', decision: 'deny', message: '  Use yarn test instead  ' });
+  await settle();
+  assert.deepEqual(answers, [['p1', 'deny']], 'the request is denied with no words');
+  assert.deepEqual(order, ['respond p1', 'send Use yarn test instead'], 'the words, trimmed, are sent as a message of their own after the denial');
+  panel.fromPage({ type: 'permission', requestId: 'p2', decision: 'deny' });
+  await settle();
+  assert.deepEqual([answers.pop(), sent.length], [['p2', 'deny'], 1], 'a plain denial alone');
+  chat.dispose();
+});
+
 test('on an OpenCode page Stop gives the words in the box for other words to the message box, as on a Claude Code page', () => {
   assert.match(PAGE, /const asked = CESC && NEW_LOOK \? openPermission\(\) : null;/);
 });

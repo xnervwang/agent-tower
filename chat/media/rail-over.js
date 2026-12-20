@@ -13,16 +13,18 @@
  * and so does the bottom bar with a request in the message box's place where the rail reaches within 4px of what of the
  * bar covers it: the foot of the bar's fading strip where the rail stands over the bar (a Claude Code or OpenCode page,
  * claude-menu-look.css), the bar's top where the bar stands over the rail (a Codex page, whose rail ends 4px over it,
- * codex-chrome.css); the rail takes rail-by in either case. What that does is the same on every agent's page (claude-row-look.css):
- * the rail is hidden while it has no room, the request and the bar keeping the message box's width. A Codex page's
+ * codex-chrome.css); the rail takes rail-by in either case. With no request at all, the rail alone takes rail-by where it
+ * reaches as far into the bar: a window too short for it, where the page's #rail rules leave it 4px under the log's top
+ * with its foot over the message box and its buttons. What that does is the same on every agent's page
+ * (claude-row-look.css): the rail is hidden while it has no room, the request and the bar keeping the message box's width. A Codex page's
  * suggestion of Approve for me (codex-composer.js) waits in the message box's place as such a request does and counts
  * as one; it never settles, it goes. A request in the log scrolled out above the log's top, all of it, does not count:
  * the rail, below it, cannot meet it. Measured again in the next frame once a request is painted, opens, settles or
  * goes, and as one's size, the bottom bar's or the log's changes, so that the rail comes back once it has room again;
  * as the log scrolls while a request waits, which moves a request in the log that is not its last row (a message you
  * queued while it waits comes after it, and the log following its end pushes the request up); once the page has drawn a
- * whole view it was sent again (measure), which can take away a request without painting it; and as a request's figure
- * is drawn or hidden.
+ * whole view it was sent again (measure), which can take away a request without painting it, and from then on as the
+ * bar's or the log's size changes, with no request too; and as a request's figure is drawn or hidden.
  *
  * Every length is a layout length in CSS pixels, as getBoundingClientRect returns it: a window drawn at a scale that is
  * not a whole number (a zoomed-out or scaled screen) lays some edges on whole screen pixels, so that a box can be a
@@ -103,12 +105,20 @@
     const z = (v) => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : 0; };
     return !!barStyle && z(barStyle.zIndex) > z(getComputedStyle(rail).zIndex);
   }
+  /* Whether `rail` reaches within 4px of what of bar `bar` covers it: the foot of the bar's fading strip where the rail
+     stands over the bar, the bar's top where the bar stands over the rail. */
+  function pastBar(rail, bar) {
+    const barStyle = getComputedStyle(bar);
+    const fade = coveredBy(rail, barStyle) ? 0 : parseFloat(barStyle.paddingTop) || 0;
+    return rail.getBoundingClientRect().bottom > bar.getBoundingClientRect().top + fade - 4 + 0.5;
+  }
   /* A figure on a request's top edge drawn or hidden (claude-perch.js toggles these on it and on its stage). */
   const FIGURE = ['data-off', 'data-cut'];
   const isFigure = (n) => !!n && !!n.classList && (n.classList.contains('cc-perch') || n.classList.contains('cc-perch-stage'));
 
   function create() {
     let watch = null;
+    let scrolling = false;
     let shown = null;
     let frame = 0;
     const watched = new Set();
@@ -148,26 +158,31 @@
          top), the bar takes rail-by. */
       const bar = document.getElementById('bottom');
       if (bar && bar.classList) {
-        let low = false;
-        if (h > 0 && asks.some((c) => c.parentElement && c.parentElement.id === 'dock')) {
-          const barStyle = getComputedStyle(bar);
-          const fade = coveredBy(rail, barStyle) ? 0 : parseFloat(barStyle.paddingTop) || 0;
-          low = rail.getBoundingClientRect().bottom > bar.getBoundingClientRect().top + fade - 4 + 0.5;
-        }
+        const low = h > 0 && asks.some((c) => c.parentElement && c.parentElement.id === 'dock') && pastBar(rail, bar);
         if (bar.classList.contains('rail-by') !== low) bar.classList.toggle('rail-by');
-        if (rail.classList && rail.classList.contains('rail-by') !== (by || low)) rail.classList.toggle('rail-by');
+        /* With no request, a rail reaching into the bar stands over the message box and its buttons: hidden as well, the
+           bar, which holds no request, left unmarked. */
+        const none = h > 0 && !asks.length && pastBar(rail, bar);
+        if (rail.classList && rail.classList.contains('rail-by') !== (by || low || none)) rail.classList.toggle('rail-by');
       } else if (rail.classList && rail.classList.contains('rail-by') !== by) rail.classList.toggle('rail-by');
     }
     /* Called once the request of `entry` is painted: the rail is measured in the next frame while the request is open,
        and once more as it settles or goes. */
+    /* The bar's, the log's and the status line's sizes, followed once the rail is first measured. */
+    function watchSizes() {
+      if (watch || typeof ResizeObserver !== 'function') return;
+      watch = new ResizeObserver(() => { if (!frame) keep(); });
+      for (const id of ['log', 'bottom', 'status']) { const n = document.getElementById(id); if (n) watch.observe(n); }
+      for (const c of watched) watch.observe(c);
+    }
     function request(entry) {
       if (!entry || !entry.el || typeof document === 'undefined' || typeof document.getElementById !== 'function' || !document.getElementById('rail')) return;
       const open = !entry.el.classList.contains('settled');
       if (!open && !entry.railAsk) return;
       entry.railAsk = open;
-      if (!watch && typeof ResizeObserver === 'function') {
-        watch = new ResizeObserver(() => { if (!frame) keep(); });
-        for (const id of ['log', 'bottom', 'status']) { const n = document.getElementById(id); if (n) watch.observe(n); }
+      if (!scrolling && typeof ResizeObserver === 'function') {
+        scrolling = true;
+        watchSizes();
         /* The log scrolled moves a request in it, which changes none of these sizes: measured once a frame while one
            waits. */
         const log = document.getElementById('log');
@@ -194,6 +209,7 @@
        again. */
     function measure() {
       if (typeof document === 'undefined' || typeof document.getElementById !== 'function' || !document.getElementById('rail')) return;
+      watchSizes();
       if (frame) return;
       if (typeof requestAnimationFrame === 'function') frame = requestAnimationFrame(keep);
       else keep();

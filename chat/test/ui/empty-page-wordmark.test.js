@@ -37,7 +37,8 @@ const WORDMARK_PATHS = [...WORDMARK.matchAll(/<path( fill-rule="evenodd" clip-ru
 
 test("every agent's empty page has its wordmark (the official one on Claude Code's) and holds every agent's mark for the rows", () => {
   for (const [engine, name, piece] of [['claude', 'Claude Code', null],
-    ['codex', 'Codex', 'd="M13.795 23.856'], ['opencode', 'OpenCode', 'M180 60H60V240H180V60ZM240 300H0V0H240V300Z']]) {
+    ['codex', 'Codex', 'd="M13.795 23.856'], ['opencode', 'OpenCode', 'M180 60H60V240H180V60ZM240 300H0V0H240V300Z'],
+    ['antigravity', 'Antigravity', 'd="M89.6992 93.695C']]) {
     const w = welcomeOf(pageHtml(engine));
     const head = /^<div id="welcome"><div class="welcome-words"><div class="wordmark">([\s\S]*?)<\/div><p>/.exec(w);
     assert.ok(head, `${engine}: the wordmark first, then the line: ${w.slice(0, 200)}`);
@@ -52,7 +53,7 @@ test("every agent's empty page has its wordmark (the official one on Claude Code
     }
     const marks = /<template id="agentMarks">([\s\S]*?)<\/template>/.exec(w);
     assert.ok(marks, `${engine}: the marks for the rows`);
-    assert.deepEqual([...marks[1].matchAll(/<svg data-agent="([^"]+)"/g)].map((m) => m[1]).sort(), ['Claude Code', 'Codex', 'OpenCode']);
+    assert.deepEqual([...marks[1].matchAll(/<svg data-agent="([^"]+)"/g)].map((m) => m[1]).sort(), ['Antigravity', 'Claude Code', 'Codex', 'OpenCode']);
   }
 });
 

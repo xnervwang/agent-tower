@@ -27,6 +27,7 @@
 - [Notifications and the status bar](notifications.md): when Agent Tower tells you a conversation needs you
 - [Messages between conversations](messages.md): how a message arrives, who can be messaged, and the limit on messages between two conversations
 - [Supervisor panel](supervisor.md): letting one conversation look after others
+- [Scheduled tasks](scheduled-tasks.md): prompts sent to a conversation at set times, also while VS Code is closed
 - [Skill search](skill-search.md): finding skills that the agent's own list leaves out
 - [VS Code's request limit](request-limit.md): why a webview tab can stay blank, and the fix
 

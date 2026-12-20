@@ -16,6 +16,12 @@
  * after that is ticked for Alive lead, since it started after the setting was turned on. Once Stop Background
  * Conversations has stopped the host, openConversation opens the conversation in this window without asking the
  * others, since no window's entry shows it. The setting goes back off.
+ *
+ * Each turn that keeps Alive docs busy waits on the fake backend's release file (chat/test/vscode/fake-backend.js
+ * AGENT_TOWER_CHAT_FAKE_RELEASE): the step ends it once it has done what needs the turn running, and its seconds remain
+ * the longest it waits. The variable goes into OpenCode's environment once the window runs its conversations in the
+ * host, so that the change restarts the host's OpenCode with it, whether the host started now or an earlier step left it
+ * running.
  */
 const fs = require('fs');
 const path = require('path');
@@ -25,9 +31,9 @@ const CORE = 'const e = vscode.extensions.getExtension("xnervwang.agent-tower");
 const SCHEME = 'agenttowerchat-session:/';
 const EDITOR = '#workbench\\.parts\\.editor';
 
-/* t: { page, call, ext, check, shot, until, sleep, frameWith, reload, home, chatHome, chatUris } */
+/* t: { page, call, ext, check, shot, until, sleep, frameWith, reload, home, chatHome, chatUris, root } */
 async function run(t) {
-  const { page, call, ext, check, shot, until, sleep, frameWith, reload, home, chatHome, chatUris } = t;
+  const { page, call, ext, check, shot, until, sleep, frameWith, reload, home, chatHome, chatUris, root } = t;
   const { setting } = require('./window').helpers(call);
   const { dirs } = require(path.join(ROOT, 'src', 'agent-host', 'dirs.js'));
   const { askHost } = require(path.join(ROOT, 'src', 'agent-host', 'remote.js'));
@@ -48,12 +54,19 @@ async function run(t) {
   const shared = await call('const p = require("path"), os = require("os"); return process.env.AGENT_WORK_PLAN_HOME || p.join(os.homedir(), ".agent-work-plan");');
   const openRequests = () => { try { return fs.readdirSync(path.join(shared, 'open')).filter((n) => /\.(json|gone|taken|done)$/.test(n)); } catch (_) { return []; } };
   const notOpenToasts = () => page.evaluate(() => [...document.querySelectorAll('.notification-toast')].map((e) => e.textContent).filter((x) => /is not open in any VS Code window/.test(x)));
-  const done = async () => { await setting('agentTower.chat.runInBackground', false); await reloaded(); };
+  /* Ends the "Wait <n> seconds" turn under way: each call writes the release file something it did not say before. */
+  const releaseFile = path.join(root, 'alive-release');
+  let releases = 0;
+  const release = () => { try { fs.writeFileSync(releaseFile, String(++releases)); } catch (_) { /* the turn waits all its seconds */ } };
+  /* The environment goes once the window runs its conversations here again, so that its change restarts only this
+     window's OpenCode. */
+  const done = async () => { await setting('agentTower.chat.runInBackground', false); await reloaded(); await setting('agentTower.chat.opencode.environment', undefined); };
 
   // A1. The setting on, after a reload.
   await setting('agentTower.chat.runInBackground', true);
   await reloaded();
   check(await ext('return api.test.usesHost();') === true, 'with agentTower.chat.runInBackground on, the chat pages use the conversation host');
+  await setting('agentTower.chat.opencode.environment', { AGENT_TOWER_CHAT_FAKE_RELEASE: releaseFile });
 
   // A2. Two conversations, named.
   const say = async (f, text) => { await f.fill('#input', text); await f.press('#input', 'Enter'); };
@@ -81,6 +94,8 @@ async function run(t) {
   await until(async () => { const h = await held(D); return h.length === 1 && h[0].state === 'working' ? h : null; }, 15000);
   const away = await closeTab(D);
   check(!!away && away[0].state === 'working', 'with its tab closed the host goes on with its turn, and no window shows it', away || await held(D));
+  /* The turn has run on with its tab closed; its reply now comes while the tab is still closed. */
+  release();
 
   // A4. openConversation opens its tab again here at once, asking no other window, and its page has the reply.
   const asked = openRequests().length;
@@ -146,6 +161,8 @@ async function run(t) {
     return Array.isArray(got) && got.some((x) => x.sessionId === L && x.lead === true) ? got : null;
   }, 20000) : null;
   check(!!ticked, 'ticking it there makes Alive lead its lead supervisor', ticked);
+  /* The panel listed it and took the tick while its turn ran; what follows needs that turn over. */
+  release();
   const quiet = working ? await until(async () => { const h = await held(D); return h.length === 1 && h[0].state === 'stopped' && h[0].attached === 0 ? h : null; }, 90000) : null;
   const off = quiet ? await until(async () => {
     const f = await frameWith(page, NEW_SWITCH, 5000);

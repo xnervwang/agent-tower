@@ -10,11 +10,11 @@
  * the save of the edited files before it is sent, which the window waits for at most SAVE_MS
  * (chat/src/ui/chat-panel.js saveFirst()). Each step runs in a window of its own on the run's home, with agentTower.chat.runInBackground on;
  * Codex runs on the stand-in app-server (test/fake-codex/conv.js, with release-file.js letting the step release its
- * held turn through a file), OpenCode on the fake backend.
+ * held turn through a file), OpenCode on the fake backend, whose turn the step releases through a file the same way
+ * (chat/test/vscode/fake-backend.js AGENT_TOWER_CHAT_FAKE_RELEASE, in the window's OpenCode environment).
  *
  *   SK1  the window's conversations run in the host;
- *   SK2  a turn starts and keeps running (Codex's is held until the step releases it; OpenCode's waits a while), and a
- *        message sent meanwhile shows Queued;
+ *   SK2  a turn starts and keeps running, held until the step releases it, and a message sent meanwhile shows Queued;
  *   SK3  after its tab is closed and opened again, and after the window reloads, the message still shows Queued;
  *   SK4  once the turn ends the message is answered exactly once;
  *   SK5  while saving the edited files hangs (an edited file whose file system never finishes writing it, HANG), a
@@ -39,16 +39,18 @@ const RELEASE_FILE = path.join(ROOT, 'test', 'fake-codex', 'release-file.js');
 const EDITOR = '#workbench\\.parts\\.editor';
 /* The words of each part of the step, as each page's agent answers them: Codex's stand-in answers "Done: <words>", the
    fake backend "Reply with only the word <word>." with the word, and waits as told. `first` is a turn that runs until
-   released (Codex) or for a while (OpenCode). Each `<part>` names words the page shows twice once the message is
-   answered: in the message and in its reply. */
+   released: OpenCode's waits at most 90 seconds, ended sooner by the release file. Each `<part>` names words the page
+   shows twice once the message is answered: in the message and in its reply. */
 const WORDS = {
   codex: { first: 'hold', queued: 'Keep check queued behind the turn', saved: 'Keep check sent while saving hangs', closed: 'Keep check sent as its tab closes',
     reloaded: 'Keep check sent as the window reloads' },
   opencode: { first: 'Wait 90 seconds, then reply with only the word keepfirst.', queued: 'keepqueued', saved: 'keepsaved', closed: 'keepclosed', reloaded: 'keepreload' },
 };
 const MESSAGE = { codex: (w) => w, opencode: (w) => `Reply with only the word ${w}.` };
-/* How long the turn of `first` may still run once it was released, or waited out. */
-const FIRST_ENDS_MS = { codex: 30000, opencode: 110000 };
+/* How long the turn of `first` may still run once it was released, and the queued message's turn after it. On both
+   pages it ends as soon as it is released (the fake backend reads its release file every 100 ms, as Codex's stand-in
+   does), so both share one bound. */
+const FIRST_ENDS_MS = { codex: 30000, opencode: 30000 };
 
 /* In the page: its status, its queued rows, how many of its messages hold `w`, and how many replies come after the
    last of them. */
@@ -127,7 +129,7 @@ async function run(t, engine) {
   const settings = engine === 'codex' ? { 'agentTower.chat.runInBackground': true, 'agentTower.chat.engine': 'codex',
     'agentTower.chat.codex.channels': [{ name: 'Codex stand-in', program: process.execPath, args: [FAKE_CODEX],
       env: { FAKE_CODEX_LOG: codexLog, FAKE_CODEX_EXTRA: RELEASE_FILE, FAKE_CONV_STATE: state, FAKE_CODEX_RELEASE: release } }] }
-    : { 'agentTower.chat.runInBackground': true };
+    : { 'agentTower.chat.runInBackground': true, 'agentTower.chat.opencode.environment': { AGENT_TOWER_CHAT_FAKE_RELEASE: release } };
   const w = await t.second(settings, name);
   const reloaded = async () => { await w.reload(); return until(() => w.ext('return !!(api && api.test);').catch(() => false), 60000); };
   const tabs = () => w.call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
@@ -202,7 +204,7 @@ async function run(t, engine) {
     if (engine === 'codex') await t.shot('sk1-codex-queued', picture); else await t.shot('sk1-opencode-queued', picture);
 
     // SK4.
-    if (engine === 'codex') fs.writeFileSync(release, '1');
+    fs.writeFileSync(release, '1');
     const q = await answeredOnce(id, W.queued, FIRST_ENDS_MS[engine]);
     check(q.ok, `${label}: once the turn ends the queued message is answered exactly once`, q.page);
 

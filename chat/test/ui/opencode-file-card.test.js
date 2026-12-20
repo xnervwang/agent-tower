@@ -63,5 +63,5 @@ test('an OpenCode write or edit is asked about in the words of Claude Code\'s pa
   assert.deepEqual(plain, { label: 'Allow', tool: 'webfetch' }, 'any other request keeps its words');
   /* A Codex page draws it with the same painter (codex-panel-cx101shared7.test.js). */
   assert.match(PAGE, /const cxFileAsks = hook\('fileLineAsks'\);\n\s*if \(OCFILE\) paintOcFileLine\(entry, \(NEW_LOOK \|\| \(cxFileAsks \? cxFileAsks\(\) : false\)\) && !decided \? req : \{\}, change\);\n\s*else paintFileCard\(entry, file\);/, 'an OpenCode page draws the line with its own painter');
-  assert.match(PAGE, /const OCFILE = \(AGENT === 'OpenCode' \|\| AGENT === 'Codex'\) && window\.ClaudeRequestCard \? window\.ClaudeRequestCard : null;/);
+  assert.match(PAGE, /const OCFILE = \(CAPS\.has\('acpRequests'\) \|\| AGENT === 'Codex'\) && window\.ClaudeRequestCard \? window\.ClaudeRequestCard : null;/);
 });

@@ -538,7 +538,7 @@
    */
   const NOTICE_LABEL = 'Agent Tower notice';
   const NOTICE_LABELS = /^(?:Agent Tower notice|Codex Plus notice|(?:Supervisor|Steward) notice from .+)$/;
-  const SESSION_KEY = /\s\((?:codex:|opencode(?:-plus)?:|claude:)?(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)\)/g;
+  const SESSION_KEY = /\s\((?:codex:|opencode(?:-plus)?:|claude:|antigravity:)?(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)\)/g;
   /* Whether chat.js draws `item` as Agent Tower's card (its fillAside, which matches ChatPage.TOWER_CARD): a line
      from the program with such a label. The tests require chat.js; the page loads it after this file, so it is read
      when an aside is drawn. */

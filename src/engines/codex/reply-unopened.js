@@ -18,7 +18,8 @@
  *                              turns are read (thread/turns/list, every item) and replayed as createReplyState builds
  *                              the file: what a person did not type (a plugin's text, another conversation's message, an
  *                              Agent Tower notice or hand-off) stays out of `said` and `lastUserAt`, and so does a
- *                              message a wake-up sent (wakeup.js PREFIX), which starts a new reply as a notice does.
+ *                              message a wake-up or a scheduled task sent (chat/src/timer-line.js), which starts a new
+ *                              reply as a notice does.
  *   idle()                     Promise, settled once the reads asked for so far are done: for the checks
  *
  * The reads go READS_AT_ONCE at a time after the listing, which they do not hold up.
@@ -27,7 +28,7 @@ const fs = require('fs');
 const path = require('path');
 const names = require('./plugin-names');
 const { historyEvents, sessionInfoOf } = require('./mapper');
-const { wakeupMessage } = require('./wakeup');
+const { isTimerMessage } = require('../../../chat/src/timer-line');
 const { createReplyFiles, createReplyState } = require('../../../chat/src/host/reply-file');
 
 /* Turns read for a conversation's file: enough for the user's last messages (reply-file.js MAX_SAID) and the reply. */
@@ -41,7 +42,7 @@ function bodyOf(events) {
   const r = createReplyState();
   let ended = false;
   for (const ev of events) {
-    if (ev && ev.type === 'userMessage' && !ev.synthetic && wakeupMessage(ev.text)) {
+    if (ev && ev.type === 'userMessage' && !ev.synthetic && isTimerMessage(ev.text)) {
       r.state.reply = '';
       r.state.turn = '';
       r.state.turnAt = Number(ev.at) || 0;

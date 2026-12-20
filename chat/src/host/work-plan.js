@@ -41,7 +41,10 @@ const noticeTime = require('../../../src/notice-time');
 
 /* By the token mode's feature id. */
 const KEYS = Object.freeze({ workPlan: `${brand.prefix}.workPlan`, conversationBrief: `${brand.prefix}.conversationBrief`,
-  timeZone: `${brand.prefix}.tellOpenCodeYourTimeZone`, wakeUps: `${brand.prefix}.opencode.wakeUps`, resources: `${brand.prefix}.resources` });
+  timeZone: `${brand.prefix}.tellOpenCodeYourTimeZone`, wakeUps: `${brand.prefix}.opencode.wakeUps`, resources: `${brand.prefix}.resources`,
+  scheduleTools: `${brand.prefix}.scheduleTools` });
+/* The scheduled tasks' own switch, without which the scheduled-task tools are not offered. */
+const SCHEDULED = `${brand.prefix}.scheduledTasks`;
 /* Whether the chat pages draw a reply's images, and so whether the plugin tells the model it can show one. */
 const REPLY_IMAGES = `${brand.prefix}.replyImages`;
 const DOWNLOAD = `${brand.prefix}.downloadPython`;
@@ -90,6 +93,7 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
     const unloaded = tokenMode.unloadsPlugin(tokenMode.modeNow(vscode));
     return { enabled: runs('workPlan'), brief: runs('conversationBrief'), tellTimeZone: runs('timeZone'), wakeUps: !unloaded && runs('wakeUps'),
       resources: !unloaded && runs('resources'),
+      scheduleTools: !unloaded && runs('scheduleTools') && vscode.workspace.getConfiguration(brand.prefix).get('scheduledTasks', false) === true,
       replyImages: !unloaded && vscode.workspace.getConfiguration(brand.prefix).get('replyImages', true) !== false,
       skillSearch: tokenMode.skillSearchValue(vscode), unloaded, ...planOffer.offerValues(vscode) };
   };
@@ -177,7 +181,7 @@ function createWorkPlan({ vscode, extensionPath, storage, memo = null, tell = ()
 
   subs.push(
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (tokenMode.affectsSkillSearch(e) || planOffer.affectsOffer(e) || [...Object.values(KEYS), REPLY_IMAGES].some((k) => e.affectsConfiguration(k))) writeSettings();
+      if (tokenMode.affectsSkillSearch(e) || planOffer.affectsOffer(e) || [...Object.values(KEYS), REPLY_IMAGES, SCHEDULED].some((k) => e.affectsConfiguration(k))) writeSettings();
     }),
     tokenMode.warnOutsideCustom(vscode, Object.values(KEYS), { log }),
     vscode.commands.registerCommand(DOWNLOAD, async () => {

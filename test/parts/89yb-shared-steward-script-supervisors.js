@@ -112,7 +112,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
      the commands follow, name both agents whose supervisors run steward-relay.py. */
   {
     const doc = fs.readFileSync(path.join(root, 'docs', 'supervisor.md'), 'utf8');
-    const part = doc.split('## Ask a supervisor to act')[1] || '';
+    const part = (doc.split('## Ask a supervisor to act')[1] || '').split('\n## ')[0];
     const rows = part.split('\n').filter((l) => /^\| [A-Z]/.test(l) && !l.startsWith('| Request |')).map((l) => l.split('|').map((c) => c.trim()))
       .map((c) => c[2]);
     const protocol = fs.readFileSync(path.join(root, 'docs', 'protocol.md'), 'utf8');

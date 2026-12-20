@@ -517,7 +517,7 @@ test('while an approval has the message box out of the page, its row keeps its l
   /* codex-chrome.js: the button row of a message box wider than the narrow layout. */
   const i = OWN.indexOf('      const fitWords = () => {');
   assert.ok(i > 0);
-  assert.match(OWN, /const outOfPage = \(\) => row\.getClientRects\(\)\.length === 0;\n\s*let missed = false;\n\s*const fitWords = \(\) => \{\n\s*queued = false;\n\s*if \(outOfPage\(\)\) \{ missed = true; return; \}\n\s*missed = false;\n\s*mark\(\[\]\);/,
+  assert.match(OWN, /const outOfPage = \(\) => row\.getClientRects\(\)\.length === 0;\n\s*let missed = false;\n\s*const fitWords = \(\) => \{\n\s*queued = false;\n\s*if \(outOfPage\(\)\) \{ missed = true; return; \}\n\s*missed = false;\n\s*const was = row\.dataset\.cxIcons \|\| '';\n\s*mark\(\[\]\);/,
     'not laid out while out of the page, and its marks are kept');
   assert.match(OWN, /if \(outOfPage\(\) \|\| \(row\.clientWidth === width && !missed\)\) return;\n\s*width = row\.clientWidth;\n\s*if \(missed\) fitWords\(\); else later\(\);/,
     'out of the page, its width of 0 is not recorded');

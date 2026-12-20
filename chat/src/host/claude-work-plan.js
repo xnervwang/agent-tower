@@ -10,7 +10,10 @@
  * Claude Code stop loading the plugin, and the next mode load it again. The staged copy keeps the resources skill only
  * while resource registration runs (All features, or Custom with agentTower.chat.resources on), and a change of the
  * token mode or of that setting that turns it on or off stages the copy again at once (restage()); the copy goes by the
- * latest such choice of the windows that share it (src/claude-workplan stage()).
+ * latest such choice of the windows that share it (src/claude-workplan stage()). The schedules skill is kept the same
+ * way only while the scheduled-task tools are offered: agentTower.chat.scheduledTasks on, and the token mode running
+ * them (All features, or Custom with agentTower.chat.scheduleTools on); config.json's scheduleTools says the same to the
+ * script.
  *
  * Claude Code may load the plugin from another marketplace too. A copy no installed extension keeps, which an
  * extension's uninstall can leave behind, is disabled first (dropStrays()), and so is the copy of an extension Agent
@@ -81,7 +84,9 @@ const noticeTime = require('../../../src/notice-time');
 const { findProgram } = require('../../../src/engines/claude/launch');
 
 const KEYS = Object.freeze({ workPlan: 'agentTower.chat.workPlan', conversationBrief: 'agentTower.chat.conversationBrief',
-  timeZone: 'agentTower.chat.tellClaudeYourTimeZone', resources: 'agentTower.chat.resources' });
+  timeZone: 'agentTower.chat.tellClaudeYourTimeZone', resources: 'agentTower.chat.resources', scheduleTools: 'agentTower.chat.scheduleTools' });
+/* The scheduled tasks' own switch, without which the scheduled-task tools are not offered. */
+const SCHEDULED = 'agentTower.chat.scheduledTasks';
 /* The token mode switches only Claude Code conversations have. */
 const OWN_SWITCHES = Object.freeze([KEYS.timeZone, claudeSettings.KEYS.detachedEndNotices]);
 /* Whether the chat pages draw a reply's images, and so whether the plugin tells Claude it can show one. */
@@ -201,6 +206,16 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     return resourcesHeld;
   };
   resourcesChoice();
+  /* The same for the scheduled-task tools, and the schedules skill the staged copy keeps only while they are offered. */
+  const schedulesRun = () => runs('scheduleTools') && !tokenMode.unloadsPlugin(tokenMode.modeNow(vscode))
+    && vscode.workspace.getConfiguration('agentTower.chat').get('scheduledTasks', false) === true;
+  let schedulesHeld = null;
+  const schedulesChoice = () => {
+    const on = schedulesRun();
+    if (!schedulesHeld || schedulesHeld.on !== on) schedulesHeld = { on, at: now(), writer };
+    return schedulesHeld;
+  };
+  schedulesChoice();
   const windowName = () => { try { return String((vscode.workspace && vscode.workspace.name) || ''); } catch (_) { return ''; } };
   const appName = () => { try { return String((vscode.env && vscode.env.appName) || ''); } catch (_) { return ''; } };
   /* What a notice has said in this window, so that each is said once. */
@@ -216,6 +231,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     return vscode.workspace.getConfiguration(section).get(name, true) !== false;
   }
   const values = () => ({ enabled: runs('workPlan'), brief: runs('conversationBrief'), tellTimeZone: runs('timeZone'), resources: runs('resources'),
+    scheduleTools: schedulesRun(),
     replyImages: vscode.workspace.getConfiguration('agentTower.chat').get('replyImages', true) !== false,
     skillSearch: tokenMode.skillSearchValue(vscode), unloaded: tokenMode.unloadsPlugin(tokenMode.modeNow(vscode)),
     ...planOffer.offerValues(vscode) });
@@ -316,7 +332,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
       }
       for (const l of strays.left) log(`Claude Code work plan: disabling ${l.ref} failed: ${l.said}`);
       const wasListed = plan.listed(config, plan.REF);
-      const reg = await plan.register({ claude: program(), env, config, home, python, resources: resourcesChoice() });
+      const reg = await plan.register({ claude: program(), env, config, home, python, resources: resourcesChoice(), schedules: schedulesChoice() });
       if (!wasListed) forgetOwn();
       if (!reg.ok || reg.changed) said('the plugin', reg);
       /* The plans taken from the copies Claude Code Plus's uninstall left (chat/src/claude-workplan/index.js takeCopies). */
@@ -342,18 +358,20 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     return running;
   }
 
-  /* The copy staged again at once after a change that turns resource registration on or off here, so that the next
-     conversation Claude Code starts lists the resources skill as the setting now has it: after a pass under way, which
-     may have staged it as the setting had it before. */
+  /* The copy staged again at once after a change that turns resource registration or the scheduled-task tools on or off
+     here, so that the next conversation Claude Code starts lists the resources and schedules skills as the settings now
+     have them: after a pass under way, which may have staged it as the settings had it before. */
   async function restage() {
     if (!started || !trusted()) return null;
     if (running) await running;
     const choice = resourcesChoice();
+    const sChoice = schedulesChoice();
     try {
-      const r = plan.stage({ home, python, resources: choice });
-      if (r.changed) log(`Claude Code work plan: the plugin staged again ${r.resources ? 'with' : 'without'} the resources skill`);
-      else if (r.resources !== undefined && r.resources !== choice.on) {
-        log(`Claude Code work plan: the staged plugin ${r.resources ? 'keeps' : 'leaves out'} the resources skill, as a window chose later`);
+      const r = plan.stage({ home, python, resources: choice, schedules: sChoice });
+      const kept = (on, name) => `${on ? 'with' : 'without'} the ${name} skill`;
+      if (r.changed) log(`Claude Code work plan: the plugin staged again ${kept(r.resources, 'resources')} and ${kept(r.schedules, 'schedules')}`);
+      else if ((r.resources !== undefined && r.resources !== choice.on) || (r.schedules !== undefined && r.schedules !== sChoice.on)) {
+        log(`Claude Code work plan: the staged plugin is ${kept(r.resources, 'resources')} and ${kept(r.schedules, 'schedules')}, as a window chose later`);
       }
       return r;
     } catch (e) { log(`Claude Code work plan: staging the plugin again failed: ${(e && e.message) || e}`); return null; }
@@ -384,7 +402,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
   async function load() {
     if (!trusted()) return { ok: false, step: 'registering the plugin', said: 'this workspace is not trusted' };
     if (!python) await locate();
-    const r = await plan.load({ claude: program(), env, config, home, python, resources: resourcesChoice() });
+    const r = await plan.load({ claude: program(), env, config, home, python, resources: resourcesChoice(), schedules: schedulesChoice() });
     forgetOwn();
     said('installing the plugin', r);
     writeSettings();
@@ -434,9 +452,10 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     return r.ok;
   }));
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
-    if ([...Object.values(KEYS), REPLY_IMAGES].some((k) => e.affectsConfiguration(k)) || tokenMode.affectsSkillSearch(e) || planOffer.affectsOffer(e)) writeSettings();
+    if ([...Object.values(KEYS), REPLY_IMAGES, SCHEDULED].some((k) => e.affectsConfiguration(k)) || tokenMode.affectsSkillSearch(e) || planOffer.affectsOffer(e)) writeSettings();
     if (e.affectsConfiguration(tokenMode.SETTING)) { heldMode(); writeSettings(); if (trusted()) followMode().catch(() => {}); }
-    if ((e.affectsConfiguration(tokenMode.SETTING) || e.affectsConfiguration(KEYS.resources)) && resourcesHeld && resourcesHeld.on !== runs('resources')) restage();
+    const flipped = (resourcesHeld && resourcesHeld.on !== runs('resources')) || (schedulesHeld && schedulesHeld.on !== schedulesRun());
+    if ([tokenMode.SETTING, KEYS.resources, KEYS.scheduleTools, SCHEDULED].some((k) => e.affectsConfiguration(k)) && flipped) restage();
   }));
   subs.push(tokenMode.warnOutsideCustom(vscode, OWN_SWITCHES, { log }));
   if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(() => { start(); }));

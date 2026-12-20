@@ -24,7 +24,11 @@
  *                      the chat page attached, so that the page holds it while Claude Code does not trust the folder.
  *                      Refused only while a window shows it, naming that window
  *   open               a new conversation of the supervisor's agent in `folder`, started in the host and given its first
- *                      message the same way, only while a window has `folder` as its first folder
+ *                      message the same way, only while a window has `folder` as its first folder: a supervisor's new
+ *                      conversation is one the user is to see. The new conversation a scheduled task starts each run
+ *                      does not come here and needs no window (src/agent-host/schedule-dispatch.js, the host's
+ *                      create()); the user finds it in the session list and from the task's run in the Scheduled
+ *                      tasks view
  *   model              a window that shows the conversation changes it as its chat tab does, and tells the user there;
  *                      with none, the host changes the conversation's own model and effort
  *   draft, archive     a window does them; with none open they are not received
@@ -34,6 +38,9 @@
  * window is stopped, with its engine's stopProcess() (moduleApi stopProcess), and its lead is told. The session table's
  * `procs` come from the engines' list, which is read in the background and may be some seconds old, so it is read again
  * before a stop.
+ *
+ * A conversation a scheduled task of Agent Tower's will wake (src/schedules/wakes.js) counts as having an alarm of its
+ * own, as in a window's table, so its supervisor is not told it stopped or that its rows wait on something outside it.
  *
  * start() begins the passes (PASS_MS) and the relay folder's watch; stop() ends them, waits for what it carries out to
  * finish, and hands back what it took and had not started (src/supervisors/relay.js release()). The windows' panel
@@ -64,7 +71,8 @@ const no = (reason) => ({ outcome: 'notReceived', reason });
 
 /*
  * api: the host's moduleApi(); checks: checks.js; engines: the engines running in the host; shared (the shared folder,
- * whose supervisors/ holds the table); passMs, now(), log(line).
+ * whose supervisors/ holds the table); passMs, now(), log(line); wakes (src/schedules/wakes.js createWakes(), over the
+ * host's folder when left out).
  */
 function createHostSupervisors(api, deps) {
   const say = (l) => { try { if (deps.log) deps.log(l); } catch (_) { /* not logged */ } };
@@ -74,6 +82,8 @@ function createHostSupervisors(api, deps) {
   let svc = null, running = false, passTimer = 0, watcher = null, disposed = false;
   /* When each conversation's turn last ended, which tells the notices of a turn that ran between two passes. */
   const ends = createTurnEnds({ onEvent: api.onEvent, now });
+  /* The conversations a scheduled task will wake. */
+  const wakes = deps.wakes || require('../schedules/wakes').createWakes({});
   /* The latest message typed in each conversation, which a request only the user may make needs to be the user's. */
   const typedLast = createLastTyped({ onEvent: api.onEvent });
 
@@ -172,7 +182,7 @@ function createHostSupervisors(api, deps) {
     let isDir = false;
     try { isDir = fs.statSync(folder).isDirectory(); } catch (_) { isDir = false; }
     if (!isDir) return { outcome: 'refused', reason: `${folder} is not a folder on this machine` };
-    /* A conversation is opened only where a window can show it. */
+    /* A supervisor's new conversation is opened only where a window can show it; a scheduled task's does not pass here. */
     if (!entries().some((e) => Array.isArray(e.folders) && sameFolder(e.folders[0], folder))) {
       return { outcome: 'refused', reason: `no VS Code window has ${folder} as its first folder, so no window would show the new conversation; the user opens that folder in VS Code first` };
     }
@@ -241,7 +251,7 @@ function createHostSupervisors(api, deps) {
     fs.mkdirSync(path.join(dir, 'relay'), { recursive: true });
     return service.create({
       dir, pid: process.pid, now: deps.now, log: say,
-      sessions: () => shownOn(archivedOn(ends.annotate(api.sessions(), (r) => api.hostKeyOf(r.sourceId, r.sessionId)))),
+      sessions: () => wakes.mark(shownOn(archivedOn(ends.annotate(api.sessions(), (r) => api.hostKeyOf(r.sourceId, r.sessionId))))),
       actsFor: (k) => running && ours(k),
       lastTyped: (k) => typedLast.of(hostKey(k)),
       latestOf: (k, before) => typedLast.latest(hostKey(k), before),

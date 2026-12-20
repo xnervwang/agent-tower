@@ -52,12 +52,12 @@ module.exports = async ({ eq, root, tmp }) => {
     'the reopened tabs are named for Claude Code or Codex, as their own extensions word it, and as conversation tabs for any other');
     const splash = R('chat', 'src', 'ui', 'opening-splash.js');
     eq([splash.AGENT_NAMES, ...[...FOUR, 'nope'].map((e) => [splash.nameLine(e, 'T'), (/data-engine="([^"]*)"/.exec(splash.markup({ engine: e })) || [])[1]])],
-      [{ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' }, ['OpenCode · T', 'opencode'], ['Claude Code · T', 'claude'], ['Codex · T', 'codex'],
-        ['Agent Tower · T', ''], ['Agent Tower · T', '']],
-      "the opening block names the three agents with a page of their own, and Agent Tower for any other");
+      [{ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' }, ['OpenCode · T', 'opencode'], ['Claude Code · T', 'claude'], ['Codex · T', 'codex'],
+        ['Antigravity · T', 'antigravity'], ['Agent Tower · T', '']],
+      "the opening block names the four agents, each with a page of its own, and Agent Tower for any other");
     const vm = R('chat', 'src', 'ui', 'view-model.js');
-    eq([...FOUR, 'nope'].map((e) => vm.reduce(vm.initialState(), { type: 'ui.agent', engine: e }).engine), ['opencode', 'claude', 'codex', 'opencode', 'opencode'],
-      "a page's state takes the agent of a page of its own; an Antigravity page is drawn as OpenCode's, and so is one of an agent not known");
+    eq([...FOUR, 'nope'].map((e) => vm.reduce(vm.initialState(), { type: 'ui.agent', engine: e }).engine), ['opencode', 'claude', 'codex', 'antigravity', 'opencode'],
+      "a page's state takes the agent of a page of its own, Antigravity's too; one of an agent not known is drawn as OpenCode's");
     const { notOffered } = R('chat', 'src', 'host', 'set-model.js');
     eq([...FOUR, 'nope'].map((e) => notOffered(e, 'm', []).split(' ')[0]), ['OpenCode', 'Claude', 'Codex', 'Antigravity', 'This'],
       "a refused model change names the conversation's agent, and none for an agent not known");

@@ -74,7 +74,7 @@
  *   started(key)       { s, at }: the supervisor whose message reached the conversation last and when, or ''
  *   send(key, text)    -> Promise<boolean>: the notice reached the supervisor
  *   graceMs            optional: UNWOKEN_GRACE_MS in its place
- *   batchMs            optional: notice-batch.js BATCH_MS in its place
+ *   batchMs            optional: the length of a batch in place of the one notice-batch.js batchOf() reads
  *   limits()           optional: the refusal records of conversation pairs at their message limit, as
  *                      src/messages.js limitNotices gives them, [{ id, a, b, at, n, until, from, titles }], the keys
  *                      as src/messages.js names conversations
@@ -233,7 +233,7 @@ function create(deps) {
   /* The endedAt each conversation had as a pass first counted it running background work after its turn. */
   const bgFrom = new Map();
   let first = true;
-  const batchMs = noticeBatch.batchOf(deps), reachedAt = new Map();
+  const reachedAt = new Map();
 
   /* { s, at }: the supervisor whose message reached the conversation last and when; deps.started may give the key alone. */
   const startedOf = (k) => {
@@ -491,7 +491,8 @@ function create(deps) {
     states.clear();
     for (const [k, v] of after) states.set(k, v);
     first = false;
-    const sent = [];
+    /* Read each pass, as a window writes it again once the setting changes (notice-batch.js). */
+    const sent = [], batchMs = noticeBatch.batchOf(deps, deps.dir);
     for (const [s, items] of [...pending]) {
       if (!t[s] || !deps.actsFor(s)) { pending.delete(s); continue; }
       const me = byKey.get(s);

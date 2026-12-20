@@ -170,14 +170,15 @@
     const taken = new Set(theirs.map((c) => c.name.toLowerCase()).filter((n) => !beside.has(n)));
     const typed = !!String(query || '').trim();
     const own = named(page).filter((c) => !taken.has(c.name.toLowerCase()) && (typed || c.filterOnly !== true));
-    /* An OpenCode conversation's menu is laid out as a Claude Code one's, as the command menu of Claude Code's panel; a
+    /* The menu of an OpenCode conversation, and of any other on a page of the panel look (`look` 'panel': an
+       Antigravity one's), is laid out as a Claude Code one's, as the command menu of Claude Code's panel; a
        Codex one's in that panel's sections too, with Codex's own commands in a section of their own (codexPanel),
        without those Codex lists only in an empty box while the box (`box`) holds a message's words (codexDraft). */
     if (how.agentName === CODEX) {
       const kept = (list) => (codexDraft(how.box) ? list.filter((c) => !CODEX_EMPTY_ONLY.includes(c.name)) : list);
       return codexPanel(kept(theirs), kept(own), query, how);
     }
-    if (how.agentName === CLAUDE || how.agentName === OPENCODE) return claudePanel(theirs, own, query, how.agentName, { afterSlash: how.afterSlash === true });
+    if (how.agentName === CLAUDE || how.agentName === OPENCODE || how.look === 'panel') return claudePanel(theirs, own, query, how.agentName, { afterSlash: how.afterSlash === true });
     return matchGroups([{ page: true, list: own }, { page: false, list: theirs }], query, how)
       .flatMap((g) => g.list.slice(0, COMMANDS_SHOWN).map((c) => ({ ...c, page: g.page })));
   }
@@ -194,6 +195,7 @@
    */
   const CLAUDE = 'Claude Code';
   const OPENCODE = 'OpenCode';
+  const ANTIGRAVITY = 'Antigravity';
   const CLAUDE_SECTIONS = Object.freeze(['Context', 'Session', 'Model', 'Customize', 'Settings', 'Account', 'Slash Commands', 'Support']);
   const SLASH_SECTION = 'Slash Commands';
   const CLAUDE_ACTIONS = Object.freeze({
@@ -250,9 +252,10 @@
   });
 
   /* The words another agent's page uses for an action instead of the panel's, where the panel's name Claude Code's own
-     things: an OpenCode or Codex conversation's instructions are its AGENTS.md, an OpenCode conversation's Export session
-     writes Markdown, as OpenCode's own export does (session-export.js), and Codex's Status shows what Codex's /status
-     does. An OpenCode page's MCP servers are those its configuration sets, with no state, and its Permissions are the
+     things: an OpenCode or Codex conversation's instructions are its AGENTS.md and an Antigravity one's its GEMINI.md,
+     an OpenCode conversation's Export session writes Markdown, as OpenCode's own export does (session-export.js), an
+     Antigravity one's saves the conversation as Markdown to a file (the host's /export), and Codex's Status shows what
+     Codex's /status does. An OpenCode page's MCP servers are those its configuration sets, with no state, and its Permissions are the
      rules saved by Allow in this project, which it can remove (src/host/opencode-store.js). */
   /* Open in Terminal on those pages names the agent's program and says that it opens a new session of it, not this
      conversation. */
@@ -262,6 +265,8 @@
       mcp: Object.freeze({ description: 'List and add Model Context Protocol servers', note: 'Configured servers' }),
       permissions: Object.freeze({ description: 'View and remove saved permission rules' }),
       terminal: Object.freeze({ label: 'Open new opencode session in Terminal', description: 'Open a new opencode session in the Terminal, not this conversation' }) }),
+    [ANTIGRAVITY]: Object.freeze({ instructions: Object.freeze({ description: 'Edit GEMINI.md files', note: 'GEMINI.md files' }),
+      export: Object.freeze({ description: 'Save the session as Markdown to a file', note: 'Save as Markdown' }) }),
     [CODEX]: Object.freeze({ instructions: Object.freeze({ description: 'Edit AGENTS.md files', note: 'AGENTS.md files' }),
       status: Object.freeze({ description: 'Show chat ID, context usage, and rate limits', note: 'Chat ID, context, rate limits' }),
       terminal: Object.freeze({ label: 'Open new Codex session in Terminal', description: 'Open a new Codex session in the Terminal, not this chat' }) }),
@@ -1127,6 +1132,8 @@
   /*
    * The words on the background pill for an agent map. In this order, the running work before
    * the timers and the goal: "2 subagents · 1 detached · 1 command · 1 opencode run · 1 codex exec · 1 timer · goal".
+   * The timers are the wake-ups, or a Claude Code conversation's scheduled prompts, with Agent Tower's scheduled tasks
+   * that send to the conversation (`schedules`).
    * `agent` is the page's agent. A Codex conversation's subagents are all those Codex keeps, finished ones too, counted
    * so: "2 agents". A Claude Code conversation's work is counted with the
    * subagents that run first: "1 agent · 2 detached · 1 timer · 3 tasks · 1 worker · 1 bg (1 waiting)". Its ended
@@ -1145,7 +1152,7 @@
       if (failures > 0) return `${failures} ${failures === 1 ? 'agent' : 'agents'} failed`;
       const subs = listOf(map, 'subagents'), sessions = listOf(map, 'sessions');
       const live = sessions.filter(runsNow), waiting = live.filter((x) => x.state === 'blocked' || x.needs).length;
-      const parts = [part(subs.filter(runsNow).length, 'agent', 'agents'), part(n('detached'), 'detached', 'detached'), part(n('scheduled'), 'timer', 'timers'),
+      const parts = [part(subs.filter(runsNow).length, 'agent', 'agents'), part(n('detached'), 'detached', 'detached'), part(n('scheduled') + n('schedules'), 'timer', 'timers'),
         part(commands, 'task', 'tasks'), part(n('workers'), 'worker', 'workers'), live.length ? `${live.length} bg${waiting ? ` (${waiting} waiting)` : ''}` : ''].filter(Boolean);
       if (parts.length) return parts.join(' · ');
       return sessions.length ? part(sessions.length, 'bg done', 'bg done') : subs.length ? 'Agents' : '';
@@ -1154,7 +1161,7 @@
     return [agent === 'Codex' ? part(n('subagents'), 'agent', 'agents') : part(n('subagents'), 'subagent', 'subagents'), part(n('detached'), 'detached', 'detached'),
       agent === 'Codex' ? part(commands, 'terminal', 'terminals') : part(commands, 'command', 'commands'), part(n('runs'), 'opencode run', 'opencode runs'), part(n('codexExec'), 'codex exec', 'codex exec'),
       part(n('claudeWorkers'), 'claude -p', 'claude -p'), part(n('claudeBg'), 'claude --bg', 'claude --bg'),
-      part(n('wakeups'), 'timer', 'timers'), goal].filter(Boolean).join(' · ');
+      part(n('wakeups') + n('schedules'), 'timer', 'timers'), goal].filter(Boolean).join(' · ');
   }
 
   /* How many commands the running turn runs now, from the page's head (head().runningInTurn): 0 when it gives none. */
@@ -1186,8 +1193,8 @@
 
   /* The pill's dot for an agent map: 'waiting' (red) while the conversation waits for the user, 'working' (green) while
      any work it started runs, the commands its turn runs (`inTurn`) too, 'timer' (orange) while all that is left is a
-     wake-up or a scheduled prompt that will be sent, and 'idle' (grey) for a paused wake-up, a goal or ended work
-     alone. */
+     wake-up, a scheduled prompt or an Agent Tower scheduled task that will be sent, and 'idle' (grey) for a paused
+     wake-up, a goal or ended work alone. */
   /* How many of a Claude Code conversation's subagents failed since `since` (the user's last message), as the Claude
      Code panel's new look counts the failures its pill tells of: none while a subagent still runs. */
   function mapFailures(map, since = 0) {
@@ -1205,7 +1212,8 @@
     if (failures > 0) return 'failed';
     if (agent === 'Codex' ? listOf(map, 'subagents').some((x) => x.dot === 'waiting') : map.me && map.me.dot === 'waiting') return 'waiting';
     if (inTurn > 0 || ['subagents', 'detached', 'background', 'runs', 'codexExec', 'claudeWorkers', 'claudeBg', 'workers', 'sessions'].some((k) => listOf(map, k).some(runsNow))) return 'working';
-    if (listOf(map, 'wakeups').some((w) => w.paused !== true) || listOf(map, 'scheduled').some((x) => x.armed === true)) return 'timer';
+    if (listOf(map, 'wakeups').some((w) => w.paused !== true) || listOf(map, 'scheduled').some((x) => x.armed === true)
+      || listOf(map, 'schedules').some((x) => x.dot === 'timer')) return 'timer';
     return 'idle';
   }
 

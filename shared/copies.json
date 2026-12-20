@@ -4,7 +4,7 @@
       "to": "chat/claude-plugin/agent-work-plan",
       "hooks": ["*"],
       "own": ["claude/*"],
-      "skills": ["maintain", "messages", "retitle", "skill-search", "supervisor", "resources"],
+      "skills": ["maintain", "messages", "retitle", "skill-search", "supervisor", "resources", "schedules"],
       "vendor": ["skillfind"]
     },
     "codex": {

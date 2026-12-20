@@ -165,7 +165,7 @@ const { withEnd } = require('../../../chat/src/notices');
 const { createQuietTurn } = require('../../../chat/src/host/quiet-turn');
 const turnFigures = require('./turn-figures');
 const { createLiveOutput } = require('./live-output');
-const { wakeupMessage } = require('./wakeup');
+const { isTimerMessage } = require('../../../chat/src/timer-line');
 
 /* The approval modes of Codex's own panel, with its words. */
 const MODES = Object.freeze([
@@ -1902,9 +1902,9 @@ function createConversation(opts) {
     const trigger = extra && !Array.isArray(extra) && typeof extra.turnTrigger === 'string' && TRIGGER.test(extra.turnTrigger) ? { turnTrigger: extra.turnTrigger } : {};
     asksOpen = false;
     asksAsked = false;
-    /* The user's message answers the suggestion of Approve for me, as far as holding automatic turns goes; a wake-up's,
-       which goes while it stands (wakeup.js), does not. */
-    if (!wakeupMessage(text)) nudgeOpen = false;
+    /* The user's message answers the suggestion of Approve for me, as far as holding automatic turns goes; a wake-up's
+       or a scheduled task's, which goes while it stands (wakeup.js, chat/src/timer-line.js), does not. */
+    if (!isTimerMessage(text)) nudgeOpen = false;
     lastUserAt = now();
     const attachments = attachmentsOf(input, extra);
     const shown = { type: 'userMessage', ...goalShown(text), at: lastUserAt, ...(attachments.length ? { attachments } : {}), clientId };
