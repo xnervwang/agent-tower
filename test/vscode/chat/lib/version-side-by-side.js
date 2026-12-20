@@ -17,16 +17,19 @@
  * activated (src/build-id.js): A's the release's version, B's the version and build id of the installed package.
  *
  * From 2 minutes after B opened, a watcher here, outside VS Code, counts for 12 minutes every time a file or folder is
- * written, made, removed or replaced (a folder of another inode) under what Agent Tower writes outside its extension:
- * the home folder's .claude, .claude.json, .agent-tower and .agent-work-plan, the chat pages' folder
- * (AGENT_TOWER_CHAT_HOME), Codex's (CODEX_HOME) and the user data's globalStorage/xnervwang.agent-tower. It takes a stat
- * of each every second and keeps fs.watch's events beside them. 12 minutes take in the Claude Code work plan plugin's
- * check every 10 minutes, about 140 of the Codex plugin's 5-second checks and 24 of the hosts' 30-second ones. Then:
- *   - the user's own configuration files are written 0 times: Codex's config.toml, Claude Code's settings.json,
- *     .claude.json, plugins/installed_plugins.json and plugins/known_marketplaces.json;
- *   - no copy of the work plan plugin is replaced or written (Codex's plugin cache, the Codex and Claude Code
- *     marketplaces under .agent-tower, the chat pages' opencode-plugin), and neither window logs that it installed or
- *     copied the plugin, but for the released build's marks of this machine's Python record (OLD_MARK below);
+ * written, made, removed or replaced (a folder of another inode) under what Agent Tower writes outside its extension
+ * (watchedRoots()): the home folder's .claude, .claude.json, .agent-tower, .agent-work-plan and Antigravity's .gemini,
+ * the chat pages' folder (AGENT_TOWER_CHAT_HOME), Codex's (CODEX_HOME) and the user data's
+ * globalStorage/xnervwang.agent-tower. It takes a stat of each every second and keeps fs.watch's events beside them.
+ * 12 minutes take in the Claude Code work plan plugin's check every 10 minutes, about 140 of the Codex plugin's 5-second
+ * checks and 24 of the hosts' 30-second ones. Then:
+ *   - the user's own configuration files are written 0 times (userFiles()): Codex's config.toml, Claude Code's
+ *     settings.json, .claude.json, plugins/installed_plugins.json and plugins/known_marketplaces.json, and Antigravity's
+ *     config/config.json;
+ *   - no copy of the work plan plugin is replaced or written (pluginCopies(): Codex's plugin cache, the Codex and Claude
+ *     Code marketplaces under .agent-tower, the chat pages' opencode-plugin, Antigravity's config/plugins/agent-work-plan),
+ *     and neither window logs that it installed or copied the plugin (INSTALLED), but for the released build's marks of
+ *     this machine's Python record (OLD_MARK below);
  *   - the host's log has no "the program its channel starts changed", at most one "handing the host over", and does
  *     not remove the copy of the build a window claimed;
  *   - any other file is written no more often than HEARTBEATS allows it, and a file HEARTBEATS does not name at most
@@ -88,9 +91,18 @@ const allowed = (rel, ms) => {
 
 /* The user's own configuration files and the copies of the work plan plugin, by folder. */
 const userFiles = ({ home, codexHome }) => [path.join(codexHome, 'config.toml'), path.join(home, '.claude', 'settings.json'), path.join(home, '.claude.json'),
-  path.join(home, '.claude', 'plugins', 'installed_plugins.json'), path.join(home, '.claude', 'plugins', 'known_marketplaces.json')];
+  path.join(home, '.claude', 'plugins', 'installed_plugins.json'), path.join(home, '.claude', 'plugins', 'known_marketplaces.json'),
+  path.join(home, '.gemini', 'config', 'config.json')];
 const pluginCopies = ({ home, codexHome, agentHome }) => [path.join(codexHome, 'plugins', 'cache', 'agent-tower'),
-  path.join(home, '.agent-tower', 'marketplace', 'codex'), path.join(home, '.agent-tower', 'marketplace', 'claude'), path.join(agentHome, 'opencode-plugin')];
+  path.join(home, '.agent-tower', 'marketplace', 'codex'), path.join(home, '.agent-tower', 'marketplace', 'claude'), path.join(agentHome, 'opencode-plugin'),
+  path.join(home, '.gemini', 'config', 'plugins', 'agent-work-plan')];
+/* The folders watched: what Agent Tower writes outside its extension, for the home folders `homes` and the user data
+   folders `users`. */
+const watchedRoots = ({ home, codexHome, agentHome }, users) => [path.join(home, '.claude'), path.join(home, '.claude.json'), path.join(home, '.agent-tower'),
+  path.join(home, '.agent-work-plan'), path.join(home, '.gemini'), agentHome, codexHome, ...users.map((u) => path.join(u, 'User', 'globalStorage', ID))];
+/* A window's log line for a copy of the work plan plugin it put in place: Codex's, Claude Code's and OpenCode's, and
+   Antigravity's (chat/src/host/antigravity-work-plan.js). */
+const INSTALLED = /installed the plugin|work plan plugin copied|Antigravity work plan: the plugin \S+ is in /;
 
 /*
  * Counts the writes under `roots` from start() to stop(): a stat of every file and folder each second, by inode, size
@@ -262,8 +274,7 @@ async function run(t) {
       expect: `Window B's Output panel at the bottom shows the channel "Agent Tower Chat" with a line "activated ${newVersion}, build ${built}": the version and the build id of the package under test.` });
 
     // V3. Settle, then watch both windows for 12 minutes.
-    const roots = [path.join(t.home, '.claude'), path.join(t.home, '.claude.json'), base, path.join(t.home, '.agent-work-plan'), homes.agentHome, homes.codexHome,
-      path.join(user, 'User', 'globalStorage', ID)];
+    const roots = watchedRoots(homes, [user]);
     const rel = (p) => { const r0 = roots.find((x) => under(p, x)); return r0 ? `${path.basename(r0)}/${path.relative(r0, p).split(path.sep).join('/')}` : p; };
     await sleep(SETTLE_MS);
     const hostLog = path.join(d.run, 'host.log');
@@ -282,7 +293,7 @@ async function run(t) {
     if (marks.length) console.log(`  note  version-side-by-side: the released build marked this machine's Python record as rewritten: ${JSON.stringify(marks)}`);
     check(copyWrites.length === 0, 'version-side-by-side: and no copy of the work plan plugin is replaced or written', copyWrites.slice(0, 40));
     const said = Object.fromEntries(Object.entries(chatLogs(user)).map(([f, l]) => [f, l.slice(logsAt[f] || 0)]));
-    const installs = Object.entries(said).map(([f, l]) => [f, l.filter((x) => /installed the plugin|work plan plugin copied/.test(x))]).filter(([, l]) => l.length);
+    const installs = Object.entries(said).map(([f, l]) => [f, l.filter((x) => INSTALLED.test(x))]).filter(([, l]) => l.length);
     check(installs.length === 0, 'version-side-by-side: neither window logs that it installed or copied the work plan plugin', installs);
     let hostLines = [];
     try { hostLines = fs.readFileSync(hostLog, 'utf8').slice(hostAt).split(/\r?\n/); } catch (_) { hostLines = []; }
@@ -333,4 +344,5 @@ async function run(t) {
   }
 }
 
-module.exports = { run, watcher, allowed, oldMarks, chatLogs, HEARTBEATS };
+module.exports = { run, watcher, allowed, oldMarks, chatLogs, HEARTBEATS, userFiles, pluginCopies, watchedRoots, INSTALLED, times, under, installedIn, versionIn, buildIdIn,
+  SETTLE_MS, WATCH_MS, AFTER_MS };
