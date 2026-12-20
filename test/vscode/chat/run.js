@@ -3835,7 +3835,7 @@ async function main() {
       check(!!mark, "the editor title bar has Agent Tower's button that opens the chat tab used last");
       await page.mouse.move(800, 600);
       await shot('07b-editor-title-mark-dark', { features: ['the last conversation from the editor title bar'],
-        expect: 'At the right end of the chat tab\'s title bar, beside the split editor and "..." buttons, is a small light grey Agent Tower icon, the figure of its Marketplace icon drawn in outline: a panel on top with its lower corners cut off and two panels below it, left and right, with their inner upper corners cut off, the three joined by short lines. It is the same size and tone as the buttons next to it, its lines as sharp as theirs, and it is not three circles beside long lines like a list.',
+        expect: 'At the right end of the chat tab\'s title bar, beside the split editor and "..." buttons, is a small light grey Agent Tower icon, the figure of its Marketplace icon drawn in outline: a panel on top with its lower corners cut off and two panels below it, left and right, with their inner upper corners cut off, the three joined by short lines. It is the same size and tone as the buttons next to it and the same shape as the Conversations icon in the activity bar, only smaller: the top panel wider than it is tall, the two below it about square, each with a slanted cut corner; it is not three circles beside long lines like a list.',
         part: '#workbench\\.parts\\.editor' });
       check(await setTheme('Default Light Modern', 'vs'), 'the window switches to the light theme for the title bar shots');
       await page.mouse.move(800, 600);
