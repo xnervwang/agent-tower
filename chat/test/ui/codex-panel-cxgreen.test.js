@@ -13,6 +13,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const { colour, resolve } = require('./palette');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (name) => fs.readFileSync(path.join(MEDIA, name), 'utf8');
@@ -45,8 +46,8 @@ test('a Codex page has the icon green as its accent: the green in a dark theme, 
   const dark = 'body[data-look="codex"]';
   const light = 'body.vscode-light[data-look="codex"]';
   const hc = 'body.vscode-high-contrast[data-look="codex"]';
-  assert.equal(valueIn(CHAT, dark, '--cx-green'), '#3dd68c');
-  assert.equal(valueIn(CHAT, dark, '--cx-green-deep'), '#147f4e');
+  assert.equal(resolve(valueIn(CHAT, dark, '--cx-green')), colour('codex', 'icon'));
+  assert.equal(resolve(valueIn(CHAT, dark, '--cx-green-deep')), colour('codex', 'deep'));
   assert.equal(valueIn(CHAT, dark, '--cx-accent'), 'var(--cx-green)');
   assert.equal(valueIn(CHAT, dark, '--cx-accent-fill'), 'var(--cx-green)');
   assert.equal(valueIn(CHAT, dark, '--cx-on-accent'), '#07210f', 'near black words on the bright green');
@@ -64,9 +65,10 @@ test('the words on the green can be read: at least 4.5 to 1 against the fill in 
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
   const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-  assert.ok(ratio('#3dd68c', '#07210f') >= 4.5);
-  assert.ok(ratio('#147f4e', '#ffffff') >= 4.5);
-  assert.ok(ratio('#147f4e', '#ffffff') > ratio('#3dd68c', '#ffffff'), 'the deep green is the one for a pale page');
+  const green = colour('codex', 'icon'), deep = colour('codex', 'deep');
+  assert.ok(ratio(green, '#07210f') >= 4.5);
+  assert.ok(ratio(deep, '#ffffff') >= 4.5);
+  assert.ok(ratio(deep, '#ffffff') > ratio(green, '#ffffff'), 'the deep green is the one for a pale page');
 });
 
 test('outside a high contrast theme a Codex page points the theme’s focus, button and progress colours at the tokens', () => {

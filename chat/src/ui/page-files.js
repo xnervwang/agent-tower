@@ -46,6 +46,8 @@ const OWN = new Set(['media', 'rows']);
 const STYLES = Object.freeze([
   /* VS Code's icon font, before the page's own style. */
   ['codicons', 'codicon.css'],
+  /* Each agent's colours, the one sheet that writes them, before every sheet that takes them from its variables. */
+  ['media', 'palette.css'],
   ['media', 'chat.css'],
   /* A Codex page's green, the tokens chat.css's rules for a Codex page point the theme's colours at, right after
      chat.css: on a Codex page in a light or a high contrast theme they replace the accent chat.css gives the page. The

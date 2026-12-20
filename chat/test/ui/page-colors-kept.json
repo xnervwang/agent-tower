@@ -2542,6 +2542,9 @@
   "color": "{--vscode-foreground}"
  },
  "sidebar home page, codex look, dark / body": {
+  "--at-page-mark": "rgba(61, 214, 140, 1)",
+  "--at-page-logo": "rgba(61, 214, 140, 1)",
+  "--at-page-fill": "rgba(61, 214, 140, 1)",
   "--at-accent": "rgba(61, 214, 140, 1)",
   "--cx-green": "rgba(61, 214, 140, 1)",
   "--cx-green-deep": "rgba(20, 127, 78, 1)",
@@ -2560,6 +2563,9 @@
   "color": "{--vscode-foreground}"
  },
  "sidebar home page, codex look, light / body": {
+  "--at-page-mark": "rgba(20, 127, 78, 1)",
+  "--at-page-logo": "rgba(61, 214, 140, 1)",
+  "--at-page-fill": "rgba(20, 127, 78, 1)",
   "--at-accent": "rgba(20, 127, 78, 1)",
   "--cx-green": "rgba(61, 214, 140, 1)",
   "--cx-green-deep": "rgba(20, 127, 78, 1)",
@@ -2578,6 +2584,8 @@
   "color": "{--vscode-foreground}"
  },
  "sidebar home page, codex look, hc / body": {
+  "--at-page-mark": "rgba(61, 214, 140, 1)",
+  "--at-page-logo": "rgba(61, 214, 140, 1)",
   "--at-accent": "{--vscode-focusBorder}",
   "--cx-green": "rgba(61, 214, 140, 1)",
   "--cx-green-deep": "rgba(20, 127, 78, 1)",
@@ -2596,6 +2604,8 @@
   "color": "{--vscode-foreground}"
  },
  "sidebar home page, codex look, hc-light / body": {
+  "--at-page-mark": "rgba(20, 127, 78, 1)",
+  "--at-page-logo": "rgba(61, 214, 140, 1)",
   "--at-accent": "{--vscode-focusBorder}",
   "--cx-green": "rgba(61, 214, 140, 1)",
   "--cx-green-deep": "rgba(20, 127, 78, 1)",

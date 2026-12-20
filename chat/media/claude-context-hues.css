@@ -13,7 +13,7 @@ body[data-look="panel"] {
   --cu-deep: .62;
   --cu-mid: .72;
   --cu-pale: .83;
-  --cu-orange: #d97757;
+  --cu-orange: var(--palette-claude-code-orange);
   --context-messages: oklch(from var(--cu-orange) var(--cu-mid) .12 calc(h + 210));
   --context-prompt: oklch(from var(--cu-orange) var(--cu-pale) .12 calc(h + 50));
   --context-tools: oklch(from var(--cu-orange) var(--cu-deep) .15 calc(h + 260));

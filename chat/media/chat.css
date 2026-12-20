@@ -261,14 +261,9 @@ body.vscode-light[data-look="codex"] {
 body.vscode-high-contrast[data-look="codex"] {
   --at-ink-quiet: var(--vscode-descriptionForeground);
 }
-/* Each agent's page has colours of its own, those of the three parts of the extension's icon (images/icon.png): its
-   orange on a Claude Code page, its green on a Codex page and its blue on an OpenCode page.
-   --at-page-mark  an edge or a mark: the icon's colour in a dark theme, a deeper one that reads on a pale page in a
-                   light theme (#c35422, #147f4e, #2a78cc, each at least 4.5 to 1 on white), in a high contrast theme too
-   --at-page-logo  the icon's own colour, which tints your message's fill
-   --at-page-fill  the fill of a part drawn in the colour with no words on it, outside a high contrast theme; a main
-                   button with words on it is filled in a colour its white words read on at 4.5 to 1 or more (#c35422
-                   4.57, #2a78cc 4.51), and a Codex page's keeps its green (its accent, codex-accent.css)
+/* Each agent's page has colours of its own, the icon's (palette.css, which a page loads before this sheet): its
+   orange on a Claude Code page, its green on a Codex page and its blue on an OpenCode page, which palette.css gives
+   the page's body as --at-page-mark, --at-page-logo, --at-page-fill and the main button's colours.
    --at-theme-focus the theme's own focus colour, worked out on the root, where a Codex page has not yet pointed the
                    theme's colours at its green (its accent, codex-accent.css, pointed at by the last rules of this
                    sheet), and --at-theme-accent the accent the keyboard's focus ring takes from it on every page, as
@@ -286,48 +281,6 @@ body.vscode-high-contrast[data-look="codex"] {
 /* A Codex page's keyboard focus ring is the theme's, as the other pages' are, not its green. */
 body[data-look="codex"] {
   --at-focus-outline: 1px solid var(--at-theme-accent);
-}
-body[data-agent="Claude Code"] {
-  --at-page-mark: #ff8a5b;
-  --at-page-logo: #ff8a5b;
-}
-body[data-look="codex"] {
-  --at-page-mark: #3dd68c;
-  --at-page-logo: #3dd68c;
-}
-body[data-agent="OpenCode"] {
-  --at-page-mark: #5aa9ff;
-  --at-page-logo: #5aa9ff;
-}
-body:is(.vscode-light, .vscode-high-contrast-light)[data-agent="Claude Code"] {
-  --at-page-mark: #c35422;
-}
-body:is(.vscode-light, .vscode-high-contrast-light)[data-look="codex"] {
-  --at-page-mark: #147f4e;
-}
-body:is(.vscode-light, .vscode-high-contrast-light)[data-agent="OpenCode"] {
-  --at-page-mark: #2a78cc;
-}
-body[data-agent="Claude Code"]:is(.vscode-dark, .vscode-light) {
-  --at-page-fill: #c35422;
-  --at-main-button-fill: #c35422;
-  --at-main-button-text: #ffffff;
-  --at-main-button-hover: color-mix(in srgb, #c35422 88%, black);
-}
-body[data-look="codex"]:is(.vscode-dark, .vscode-light) {
-  --at-page-fill: #3dd68c;
-}
-body[data-look="codex"].vscode-light {
-  --at-page-fill: #147f4e;
-}
-body[data-agent="OpenCode"]:is(.vscode-dark, .vscode-light) {
-  --at-page-fill: #3f94ed;
-  --at-main-button-fill: #2a78cc;
-  --at-main-button-text: #ffffff;
-  --at-main-button-hover: color-mix(in srgb, #2a78cc 88%, black);
-}
-body[data-agent="OpenCode"].vscode-light {
-  --at-page-fill: #2a78cc;
 }
 /* The effort's steps are filled in it, and the slider's fill is worked out again on the body, where a Codex page's
    button colour is its green. */
@@ -6138,9 +6091,9 @@ body.vscode-high-contrast[data-look="panel"] #send.empty {
    button with nothing to send a faint orange with a dimmed mark. Claude's own orange (--cc-orange) stays for what the
    Claude Code panel draws in it (claude-perch.css). A high contrast theme keeps the theme's colours. */
 body[data-agent="Claude Code"]:not(.vscode-high-contrast) {
-  --cc-orange: #d97757;
-  --cc-mark: #ff8a5b;
-  --cc-clay: #c35422;
+  --cc-orange: var(--palette-claude-code-orange);
+  --cc-mark: var(--palette-claude-code-icon);
+  --cc-clay: var(--palette-claude-code-deep);
   --cc-ivory: #faf9f5;
   --cc-edge: var(--cc-mark);
   --cc-tint: color-mix(in srgb, var(--cc-mark) 18%, transparent);
@@ -6164,7 +6117,7 @@ body[data-agent="Claude Code"]:not(.vscode-high-contrast) #send.empty {
 /* In a high contrast theme, dark or light, the Claude Code panel's stop button stays in Claude's clay with an ivory
    mark, edge included. */
 body.vscode-high-contrast[data-agent="Claude Code"] #stop {
-  --cc-clay: #c35422;
+  --cc-clay: var(--palette-claude-code-deep);
   background: var(--cc-clay);
   border-color: var(--cc-clay);
   color: #faf9f5;
@@ -6175,13 +6128,13 @@ body.vscode-high-contrast[data-agent="Claude Code"] #stop {
    contrast theme the stop button alone in the deeper blue. --cc-edge carries the blue to the box's edge, a card's edge
    with the focus in it, the context ring and the agent map's working mark. */
 body[data-agent="OpenCode"]:not(.vscode-high-contrast) {
-  --oc-blue: #5aa9ff;
-  --oc-deep: #3f94ed;
+  --oc-blue: var(--palette-opencode-icon);
+  --oc-deep: var(--palette-opencode-mid);
   --cc-edge: var(--oc-blue);
   --cc-tint: color-mix(in srgb, var(--oc-blue) 18%, transparent);
 }
 body.vscode-light[data-agent="OpenCode"] {
-  --oc-deep: #2a78cc;
+  --oc-deep: var(--palette-opencode-deep);
   --cc-edge: var(--oc-deep);
   --cc-tint: color-mix(in srgb, var(--oc-blue) 16%, transparent);
 }
@@ -6198,13 +6151,13 @@ body[data-agent="OpenCode"]:not(.vscode-high-contrast) #send.empty {
   color: color-mix(in srgb, var(--oc-blue) 64%, transparent);
 }
 body.vscode-high-contrast[data-agent="OpenCode"] #stop {
-  --oc-deep: #3f94ed;
+  --oc-deep: var(--palette-opencode-mid);
   background: var(--oc-deep);
   border-color: var(--oc-deep);
   color: #ffffff;
 }
 body.vscode-high-contrast-light[data-agent="OpenCode"] #stop {
-  --oc-deep: #2a78cc;
+  --oc-deep: var(--palette-opencode-deep);
 }
 /* An OpenCode page's MCP form card has its Send in the page's main button colours, over claude-mcp-form-card.css's
    theme button colours. */
@@ -8890,14 +8843,14 @@ body #toBottom.has-new::after {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #ff8a5b;
+  background: var(--palette-claude-code-icon);
   box-shadow: 0 0 0 2px var(--page-bg);
 }
 body[data-agent="OpenCode"] #toBottom.has-new::after {
-  background: #5aa9ff;
+  background: var(--palette-opencode-icon);
 }
 body[data-look="codex"] #toBottom.has-new::after {
-  background: #3dd68c;
+  background: var(--palette-codex-icon);
 }
 /* The channel picker, hidden when the agent has only one channel. */
 .mode-pick.channel-pick:has(#channel[hidden]) {
@@ -9908,22 +9861,22 @@ body .tool-head .tool-act.tool-bg:hover {
   text-decoration: underline;
 }
 body[data-agent="Claude Code"]:not(.vscode-high-contrast) .tool.tl.state-running:not(.waiting, .asking)::before {
-  background: #ff8a5b;
-  box-shadow: 0 0 0 2.5px rgb(255 138 91 / 0.35);
+  background: var(--palette-claude-code-icon);
+  box-shadow: 0 0 0 2.5px rgb(from var(--palette-claude-code-icon) r g b / 0.35);
   animation: none;
 }
 body.vscode-light[data-agent="Claude Code"] .tool.tl.state-running:not(.waiting, .asking)::before {
-  background: #c35422;
-  box-shadow: 0 0 0 2.5px rgb(195 84 34 / 0.3);
+  background: var(--palette-claude-code-deep);
+  box-shadow: 0 0 0 2.5px rgb(from var(--palette-claude-code-deep) r g b / 0.3);
 }
 body[data-agent="OpenCode"]:not(.vscode-high-contrast) .tool.tl.state-running:not(.waiting, .asking)::before {
-  background: #5aa9ff;
-  box-shadow: 0 0 0 2.5px rgb(90 169 255 / 0.35);
+  background: var(--palette-opencode-icon);
+  box-shadow: 0 0 0 2.5px rgb(from var(--palette-opencode-icon) r g b / 0.35);
   animation: none;
 }
 body.vscode-light[data-agent="OpenCode"] .tool.tl.state-running:not(.waiting, .asking)::before {
-  background: #2a78cc;
-  box-shadow: 0 0 0 2.5px rgb(42 120 204 / 0.3);
+  background: var(--palette-opencode-deep);
+  box-shadow: 0 0 0 2.5px rgb(from var(--palette-opencode-deep) r g b / 0.3);
 }
 
 /* agentTower.chat.contextUsageThreshold (chat.js applyHead). */
@@ -9989,19 +9942,19 @@ body[data-look="codex"] #log > #status {
 body #status.working {
   gap: 0;
   color: var(--vscode-foreground);
-  --st-dots: #ff8a5b;
+  --st-dots: var(--palette-claude-code-icon);
 }
 body.vscode-light #status.working,
 body.vscode-high-contrast-light #status.working {
-  --st-dots: #c35422;
+  --st-dots: var(--palette-claude-code-deep);
 }
 /* On an OpenCode page the dots are OpenCode's blue, a deeper blue in a light theme. */
 body[data-agent="OpenCode"] #status.working {
-  --st-dots: #5aa9ff;
+  --st-dots: var(--palette-opencode-icon);
 }
 body.vscode-light[data-agent="OpenCode"] #status.working,
 body.vscode-high-contrast-light[data-agent="OpenCode"] #status.working {
-  --st-dots: #2a78cc;
+  --st-dots: var(--palette-opencode-deep);
 }
 /* On a Codex page they are the page's green, a deep green in a light theme. */
 body[data-look="codex"] #status.working {

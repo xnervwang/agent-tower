@@ -52,9 +52,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const rowScript = html.indexOf(`<script nonce="${nonce}" src="webview:/ext/src/page/session-row.js">`);
     const pageScript = html.indexOf(`<script nonce="${nonce}" src="webview:/ext/src/page/session-list-page.js">`);
     const pageStyle = html.indexOf('href="webview:/ext/src/page/session-list-page.css"'), rowStyle = html.indexOf('href="webview:/ext/src/page/session-row.css"');
-    eq([!!nonce && rowScript > 0 && pageScript > rowScript, pageStyle > 0 && rowStyle > pageStyle,
-      view.webview.options.enableScripts, view.webview.options.localResourceRoots.map((u) => u.path)], [true, true, true, ['/ext/src/page']],
-    'the page loads its script after the one that draws a row, each with a nonce, and its style before the row\'s, from this extension\'s page folder, and nothing else');
+    const palette = html.indexOf('href="webview:/ext/chat/media/palette.css"');
+    eq([!!nonce && rowScript > 0 && pageScript > rowScript, palette > 0 && pageStyle > palette && rowStyle > pageStyle, (html.match(/<link /g) || []).length,
+      view.webview.options.enableScripts, view.webview.options.localResourceRoots.map((u) => u.path)], [true, true, 3, true, ['/ext/src/page', '/ext/chat/media']],
+    'the page loads its script after the one that draws a row, each with a nonce, and its style before the row\'s, from this extension\'s page folder, after each agent\'s colours from the chat pages\' folder, and nothing else');
     const css = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.css'), 'utf8');
     eq(/^html \{ scrollbar-color: auto; \}$/m.test(css), true,
       'the list\'s page gets the thin scroll bar of VS Code\'s views');

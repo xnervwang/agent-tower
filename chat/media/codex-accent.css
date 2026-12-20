@@ -20,8 +20,8 @@
    colours, as a Claude Code page does, but for the stop button, which stays in the green with a dark mark as a Claude
    Code page's stays in its clay. */
 body[data-look="codex"] {
-  --cx-green: #3dd68c;
-  --cx-green-deep: #147f4e;
+  --cx-green: var(--palette-codex-icon);
+  --cx-green-deep: var(--palette-codex-deep);
   --cx-accent: var(--cx-green);
   --cx-accent-fill: var(--cx-green);
   --cx-on-accent: #07210f;

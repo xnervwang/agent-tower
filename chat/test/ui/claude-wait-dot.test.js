@@ -16,6 +16,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const { colour, resolve } = require('./palette');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
@@ -153,9 +154,9 @@ test("a Codex page keeps its ringed dot in the theme's own focus colour, not the
 });
 
 test("the dots of a running, a finished and a failed call stay as they were", () => {
-  assert.equal(decls('body[data-agent="Claude Code"]:not(.vscode-high-contrast) .tool.tl.state-running:not(.waiting, .asking)::before').background, '#ff8a5b',
+  assert.equal(resolve(decls('body[data-agent="Claude Code"]:not(.vscode-high-contrast) .tool.tl.state-running:not(.waiting, .asking)::before').background), colour('claude-code', 'icon'),
     "a running call's dot is Claude's orange, not on a waiting row");
-  assert.equal(decls('body.vscode-light[data-agent="Claude Code"] .tool.tl.state-running:not(.waiting, .asking)::before').background, '#c35422');
+  assert.equal(resolve(decls('body.vscode-light[data-agent="Claude Code"] .tool.tl.state-running:not(.waiting, .asking)::before').background), colour('claude-code', 'deep'));
   /* A finished call's green, Claude's on a Claude Code page (claude-done-dot.test.js). */
   assert.equal(decls('.tl.state-done::before').background, 'var(--done-dot, var(--ok))');
   assert.equal(decls('.tl.state-error::before').background, 'var(--fail-dot, var(--fail))');
