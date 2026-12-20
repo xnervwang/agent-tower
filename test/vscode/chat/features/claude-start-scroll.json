@@ -1,0 +1,18 @@
+{
+  "id": "claude-start-scroll",
+  "what": "A Claude Code page's empty page scrolling as the Claude Code panel's new look's column scrolls, in Dark Modern and Light Modern: while it fits it keeps a lane of 8px at each side, the block of the wordmark 16px in from the page's left and the page's width less 32px wide, Recent sessions at most 26em and the page's width less 32px wide and centred, and lets the pointer through to the log; in a window about 320 pixels high with a block 260px high that does not give way, it scrolls and takes the pointer, the block stays centred, its thumb is drawn 4px wide 2px from the page's right and 8px under its top in the slider colour at rest, its bottom 24px fade out; a turn of the wheel scrolls it to its end, where its top 16px fade out and the thumb stops 8px over its bottom; once it fits again it lets the pointer through again",
+  "steps": [
+    "claude-start-scroll"
+  ],
+  "looks": [
+    "claude-start-scroll-01-dark",
+    "claude-start-scroll-02-light-end"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

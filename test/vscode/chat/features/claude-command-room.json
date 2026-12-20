@@ -1,0 +1,14 @@
+{
+  "id": "claude-command-room",
+  "what": "A long command on Claude Code's command card, its page about 393 pixels wide, in Dark Modern, Light Modern and Default High Contrast: its words 8px in from the box's left side inside a 1px edge and stopping 8px short of its right side, where the box, as the Claude Code panel's, has no padding but keeps a stable 8px gutter for its scrollbar; a long run of characters with no space in it wraps at that edge, each full line ending less than a character short of it",
+  "steps": [
+    "claude-command-room"
+  ],
+  "looks": [
+    "claude-command-room-01-dark",
+    "claude-command-room-02-high-contrast"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

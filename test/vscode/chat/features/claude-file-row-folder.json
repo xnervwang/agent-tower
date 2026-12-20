@@ -1,0 +1,18 @@
+{
+  "id": "claude-file-row-folder",
+  "what": "A Read's or an Edit's row on a Claude Code page about 393 pixels wide, as the Claude Code panel's new look draws a file's row, in a dark and a light theme: the file's name whole, as wide as its words; its folder after it in the rest of the row, one line of smaller words in the panel's quiet ink, cut at its start so that its last folders show; a file's name too long for the row wrapping under the tool's name with its folder on the line under it; a folder's dot and bracket at its ends where the path has them; a file outside the workspace with its whole folder from the root on lines under its name, broken after slashes",
+  "steps": [
+    "tool-file-row"
+  ],
+  "looks": [
+    "tool-file-row-01-dark",
+    "tool-file-row-02-light"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

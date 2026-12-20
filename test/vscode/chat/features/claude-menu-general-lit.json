@@ -1,0 +1,17 @@
+{
+  "id": "claude-menu-general-lit",
+  "what": "In a Claude Code conversation's command menu, /general lights Extension settings, the row Claude Code's panel also names General config, and Enter on it opens the Settings editor without sending a message",
+  "steps": [
+    "t1-menu-picks"
+  ],
+  "looks": [
+    "t1-menu-03b-general"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

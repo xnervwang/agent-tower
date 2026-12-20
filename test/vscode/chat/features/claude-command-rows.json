@@ -1,0 +1,20 @@
+{
+  "id": "claude-command-rows",
+  "what": "The rows of a Claude Code page's command menu across the list as the Claude Code panel's new look lays them out, in Dark Modern, Light Modern and Default High Contrast: each row 5 pixels in from the menu's left edge with 7 pixels of padding at each end, so Effort's slider ends 7 pixels from its row's right edge; with only the slash typed a thin scroll bar 14 pixels wide whose room is kept, the rows running on up to it and 551 pixels wide in a menu 572 pixels wide; with words after the slash a bar 9 pixels wide only while the list scrolls, each row ending 5 pixels from the menu's edge or the bar",
+  "steps": [
+    "claude-command-rows"
+  ],
+  "looks": [
+    "command-rows-01-dark",
+    "command-rows-02-light",
+    "command-rows-03-hc",
+    "command-rows-04-words"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

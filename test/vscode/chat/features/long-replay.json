@@ -1,0 +1,17 @@
+{
+  "id": "long-replay",
+  "what": "A long conversation of each agent (about 4000 rows) opens with its rows drawn a slice at a time: the message box takes a click and keys while they are drawn, a message sent meanwhile reaches the conversation, a Claude Code or OpenCode page, as Claude Code's panel does, draws about its latest 600 rows under Show older messages, reads nothing more when scrolled to the top, and on each press brings about 200 older rows in above, the button reading Loading older messages… meanwhile at the same height and the row read then put half the log's height below the button; a Codex page, as Codex's own does, opens on its latest 5 turns and reads 5 turns further back each time the reader comes within 64 pixels of the log's top, with no words at the top while or after it reads and the reader's row kept in place",
+  "steps": [
+    "big-history"
+  ],
+  "looks": [
+    "long-history-claude",
+    "long-history-claude-older",
+    "long-history-codex",
+    "long-history-opencode",
+    "long-history-opencode-older"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

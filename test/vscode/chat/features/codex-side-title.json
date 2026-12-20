@@ -1,0 +1,13 @@
+{
+  "id": "codex-side-title",
+  "what": "The title of a Codex conversation in the side bar's Codex header, too long for it, ends in an ellipsis short of the header's buttons, as in a tab's header and on Codex's own page, rather than being cut mid-letter",
+  "steps": [
+    "cx-frame"
+  ],
+  "looks": [
+    "cx-frame-side-title"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

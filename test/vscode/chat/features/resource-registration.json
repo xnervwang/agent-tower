@@ -1,0 +1,12 @@
+{
+  "id": "resource-registration",
+  "what": "Whether a conversation may register the files, folders and worktrees it made: in Custom agentTower.chat.resources off is written into the plugin's config.json, resources.py then registers nothing and OpenCode is not given the resources tool",
+  "steps": [],
+  "looks": [],
+  "settings": [
+    "agentTower.chat.resources"
+  ],
+  "commands": [],
+  "views": [],
+  "notInWindow": "Registering takes a model that calls the resources tool or runs resources.py, and the window test's agents are stand-ins that play recorded turns. test/parts/84d-shared-resources.js covers what the switch does to the script, test/parts/84e-shared-resources-tools.js the OpenCode tool, and test/parts/76-token-mode.js which modes turn it on."
+}

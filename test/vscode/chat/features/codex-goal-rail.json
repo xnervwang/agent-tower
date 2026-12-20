@@ -1,0 +1,18 @@
+{
+  "id": "codex-goal-rail",
+  "what": "A Codex conversation's goal bar and Work locally under it as Codex's rail over its message box: both with matching left and right edges and equal insets from the sides of the box, the target before and level with the unclipped goal text, running on under the box's round top corners so that no notch shows there; and \"Goal achieved\" under the reply from the turn that met the goal, its words and the rule before them in colours that read on the page, after the reply's buttons and clear of them when it fits there, otherwise on its own line at the start of the row, and gone once a new goal is set, as Codex's page drops it (held by the unit checks chat/test/ui/codex-panel-cx101goal2.test.js and test/parts/96zp-cx101goal2-achieved.js)",
+  "steps": [
+    "cx-cx101goal2"
+  ],
+  "looks": [
+    "cxg2-1-achieved-262",
+    "cxg2-2-goal-rail-541"
+  ],
+  "settings": [
+    "agentTower.chat.codex.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newCodexConversation"
+  ],
+  "views": []
+}

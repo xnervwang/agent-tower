@@ -1,0 +1,17 @@
+{
+  "id": "claude-ring-empty",
+  "what": "On a new Claude Code conversation with nothing in it: the context ring named '0% context used, see usage or compact' before and after a hover; hovered, a box of only '100% of context remaining until auto-compact.' and 'Click to see usage or compact.', at most 286px wide, from the ring's left edge, ending 7px above the message box, with 8px corners and the theme's menu background, its lines at 12/13 and 0.85 of the chat's font size; the hovered ring with the 14% hover fill in Dark Modern and a 1px dashed outline of the accent in Default High Contrast",
+  "steps": [
+    "claude-ring-empty"
+  ],
+  "looks": [
+    "claude-ring-empty-01-dark"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

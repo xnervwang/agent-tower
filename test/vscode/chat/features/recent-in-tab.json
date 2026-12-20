@@ -1,0 +1,18 @@
+{
+  "id": "recent-in-tab",
+  "what": "On the page of a new OpenCode, Claude Code and Codex conversation with nothing sent yet, a click on a row of its Recent sessions opens that conversation in the same tab, as the Claude Code panel opens a recent session where it was picked: no tab opens beside it on any read of the tab bar, the tab shows its messages under its title, and the new conversation is let go of",
+  "steps": [
+    "recent-in-tab"
+  ],
+  "looks": [
+    "recent-in-tab-01"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newOpenCodeConversation",
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.newCodexConversation",
+    "agentTower.chat.openConversation"
+  ],
+  "views": []
+}

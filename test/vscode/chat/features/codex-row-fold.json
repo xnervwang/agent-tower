@@ -1,0 +1,15 @@
+{
+  "id": "codex-row-fold",
+  "what": "What opens and folds each kind of row of a Codex conversation, in the default and the everyday detail mode (agentTower.chat.codex.conversationDetailMode), held to Codex's own page on the same conversation in the same window: a command whose output is longer than its box, a command that failed, one too long for two lines, a file change, an MCP call, two images looked at, on Agent Tower's page a command automatic review declined, and the command of a turn each page then runs; a click on the row's words, at the start of its head, after its whole output is shown, on the first line drawn under an open row's head and in its output, Enter and the space bar on its head, each opening or folding the row as Codex's page does, opening no editor tab where Codex's page opens none and leaving its head where Codex's page leaves it; a row that does not open in the everyday mode takes no keyboard focus, as there; a run takes it only when its steps name it",
+  "steps": [
+    "cx-row-fold"
+  ],
+  "looks": [
+    "cx-row-fold-last"
+  ],
+  "settings": [
+    "agentTower.chat.codex.conversationDetailMode"
+  ],
+  "commands": [],
+  "views": []
+}

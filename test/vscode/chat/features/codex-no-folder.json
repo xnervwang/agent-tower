@@ -1,0 +1,14 @@
+{
+  "id": "codex-no-folder",
+  "what": "A Codex conversation that takes no message, as one started with no folder open: a message sent brings up Codex's dialog in the page, Unable to send message with the reason, a wide OK and a close button, each of which and Escape close it, the message staying in the box, the page behind it showing through the editor's background at 80%; the red block of a conversation that did not open floats at the top in the middle, as wide as its words, with a close button after Retry that puts it away, and its message box takes words, Enter leaving them there and sending nothing, the model pill reading Model unavailable",
+  "steps": [
+    "codex-route"
+  ],
+  "looks": [
+    "cx3-codex-no-folder",
+    "cx3-codex-failed"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

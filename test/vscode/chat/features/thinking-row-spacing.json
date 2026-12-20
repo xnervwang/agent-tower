@@ -1,0 +1,13 @@
+{
+  "id": "thinking-row-spacing",
+  "what": "A thinking row's room as in the Claude Code panel's new look after a reply's words and after an open call, and before the call and the reply's words under it",
+  "steps": [
+    "timeline-rows"
+  ],
+  "looks": [
+    "tt03-thinking-rows"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

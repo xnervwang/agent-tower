@@ -1,0 +1,14 @@
+{
+  "id": "tab-bar-button",
+  "what": "What the button in every editor's title bar does: a new conversation in a tab, the chat sidebar, or no button",
+  "steps": [],
+  "looks": [],
+  "settings": [
+    "agentTower.chat.tabBarButton"
+  ],
+  "commands": [
+    "agentTower.chat.openSidebar"
+  ],
+  "views": [],
+  "notInWindow": "No window step changes the title bar's button. chat/test/host/extension-trust.test.js covers which button the menus show for each value, and chat/test/host/chat-sidebar.test.js that Open the Chat Sidebar focuses the view."
+}

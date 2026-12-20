@@ -1,0 +1,15 @@
+{
+  "id": "plan-bar-hover-parts",
+  "what": "Which parts of Agent Tower's plan bar open a hover list, on a Claude Code, an OpenCode and a Codex page as wide as the editor: the list of every open row opens from the list icon and from the word Plan, and nowhere else on the bar, not over the space between the parts, the arrow or the bar's edge above a bubble; moved off Plan onto that space the list goes, and a bubble then shows its own list; a bar narrower than 400px keeps only the list icon in that part, and the list opens from it; the bar stays the one part that takes the keyboard focus",
+  "steps": [
+    "narrow-menus"
+  ],
+  "looks": [
+    "pbh-claude-plan-list",
+    "pbh-opencode-plan-list",
+    "pbh-codex-plan-list"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

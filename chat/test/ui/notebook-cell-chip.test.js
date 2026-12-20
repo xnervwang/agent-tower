@@ -28,7 +28,7 @@ const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const HOST = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 const CONTRACT = fs.readFileSync(path.join(ROOT, '..', 'src', 'engines', 'contract.js'), 'utf8');
 const ENTRIES = fs.readFileSync(path.join(ROOT, 'src', 'host', 'editor-entries.js'), 'utf8');
-const FEATURES = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'test', 'vscode', 'chat', 'ui-features.json'), 'utf8'));
+const FEATURES = require(path.join(ROOT, '..', 'test', 'vscode', 'chat', 'lib', 'features.js')).load();
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
 
 const bytes = (s) => new TextEncoder().encode(s);

@@ -2952,6 +2952,181 @@
     return null;
   }
 
+  /* ---------- the log's blocks ---------- */
+
+  /* A long conversation's rows go in boxes of their own (`cls`, chat.css #log > .log-block), a block of about `rows`
+     rows and at most `most`, so that a key typed in the message box lays out and paints the blocks in sight and not
+     every row: the log keeps a few hundred children however long the conversation is, and a block out of sight is
+     skipped as a whole. Blocks are made once the log has more than `from` rows of its own; its latest `tail` rows stay
+     its own, where what changes as a turn runs changes. A run of rows between rows that stay out of blocks goes in a
+     block once it has `least` rows. */
+  const LOG_BLOCK = Object.freeze({ cls: 'log-block', rows: 50, most: 100, least: 10, tail: 100, from: 200 });
+
+  /* The blocks to make of `rows`, the log's rows in order ({ kind: 'user' | 'call' | 'reply' | 'other', free }), as
+     [start, end) pairs: each a run of free rows. A row that is not free stays where it is. The rows from `tail` on stay
+     out of blocks, and a run that goes on into them waits until it has `size` rows.
+     A block starts and ends only where no style rule joins a row to the row before it: before a call or a reply, but
+     never right after your message, nor within two rows before one (a call's open box, or a reply that ends its turn,
+     styles the gap over the message after it, past up to two hidden rows). Where it can, a block ends after a reply,
+     before the calls that follow it, or before a reply, so that a run of calls Focus view folds into one line stays in
+     one block. */
+  function blockCuts(rows, opts = {}) {
+    const list = Array.isArray(rows) ? rows : [];
+    const n = list.length;
+    const size = opts.size || LOG_BLOCK.rows;
+    const most = opts.most || LOG_BLOCK.most;
+    const least = opts.least || LOG_BLOCK.least;
+    const tail = Number.isInteger(opts.tail) ? Math.min(opts.tail, n) : n;
+    const kind = (i) => (i >= 0 && i < n && list[i] ? list[i].kind : '');
+    const free = (i) => i < tail && !!list[i] && list[i].free === true;
+    const cuts = (b) => b <= 0 || b >= n || (kind(b - 1) !== 'user' && (kind(b) === 'call' || kind(b) === 'reply') && kind(b + 1) !== 'user' && kind(b + 2) !== 'user');
+    const good = (b) => kind(b) === 'reply' || (kind(b - 1) === 'reply' && kind(b) === 'call');
+    const out = [];
+    let i = 0;
+    while (i < n) {
+      if (!free(i) || !cuts(i)) { i++; continue; }
+      let stop = i;
+      while (stop < n && free(stop) && stop - i < most) stop++;
+      /* The run goes on into the latest rows, which may yet bring it to a block's size. */
+      const open = stop - i < most && stop >= tail;
+      let end = -1, past = -1, last = -1;
+      for (let e = i + 1; e <= stop; e++) {
+        if (!cuts(e)) continue;
+        last = e;
+        if (e - i < size) continue;
+        if (past < 0) past = e;
+        if (good(e)) { end = e; break; }
+      }
+      if (end < 0) end = past;
+      if (end < 0 && !open && last - i >= least) end = last;
+      if (end < 0) { i = stop > i ? stop : i + 1; continue; }
+      out.push([i, end]);
+      i = end;
+    }
+    return out;
+  }
+
+  /* The rows of `log`, its own children and those of its blocks, and the blocks made of them. `opts`: fixed(n), true
+     for a child of the log that is no row of the conversation (the working line, the queue, the button for earlier
+     messages), which stays out of blocks and keeps its place; live(n, sight), true for a row that may not move now (one
+     the focus or the selection is in, or with `sight` one in sight); doc, the document that makes the blocks; made(b),
+     told of each block made.
+     kids() the rows in order, a block's in its place; first(), last(), next(n), prev(n) through the blocks; rowOf(node)
+     the row it is in; blockOf(row) its block, null for a row of the log's own; count() how many rows; pack({ sight })
+     makes the blocks (blockCuts) and gives how many; sweep() takes out a block left with no row; fresh(again) has each
+     block laid out again, calling again(block). Left out of blocks are what sticks to an edge of the log or stands over
+     its end (a request or a question that waits, the perch over it, the notice of the next message, Focus view's rows of
+     the subagents that run), and the rows styled as the log's own children (chat.css, claude-log-gaps.css,
+     claude-own-message.css): a note of the panel's own, your message with a failed turn's notice, a compaction or a
+     blocked prompt right under it, and the log's first row when it is your message. */
+  function logBlocks(log, opts = {}) {
+    const cls = LOG_BLOCK.cls;
+    const fixed = typeof opts.fixed === 'function' ? opts.fixed : () => false;
+    const live = typeof opts.live === 'function' ? opts.live : () => false;
+    const has = (n, c) => !!n && !!n.classList && n.classList.contains(c);
+    const isBlock = (n) => !!n && n.nodeType === 1 && n.parentNode === log && has(n, cls);
+    function kids() {
+      const out = [];
+      for (let n = log.firstElementChild; n; n = n.nextElementSibling) {
+        if (isBlock(n)) for (let r = n.firstElementChild; r; r = r.nextElementSibling) out.push(r);
+        else out.push(n);
+      }
+      return out;
+    }
+    const down = (s) => { while (s && isBlock(s)) { if (s.firstElementChild) return s.firstElementChild; s = s.nextElementSibling; } return s || null; };
+    const up = (s) => { while (s && isBlock(s)) { if (s.lastElementChild) return s.lastElementChild; s = s.previousElementSibling; } return s || null; };
+    const first = () => down(log.firstElementChild);
+    const last = () => up(log.lastElementChild);
+    function next(n) {
+      if (!n) return null;
+      const s = n.nextElementSibling;
+      if (n.parentNode === log) return down(s);
+      if (s) return s;
+      return isBlock(n.parentNode) ? down(n.parentNode.nextElementSibling) : null;
+    }
+    function prev(n) {
+      if (!n) return null;
+      const s = n.previousElementSibling;
+      if (n.parentNode === log) return up(s);
+      if (s) return s;
+      return isBlock(n.parentNode) ? up(n.parentNode.previousElementSibling) : null;
+    }
+    function rowOf(node) {
+      for (let a = node; a && a !== log; a = a.parentNode) if (a.parentNode === log ? !isBlock(a) : isBlock(a.parentNode)) return a;
+      return null;
+    }
+    const blockOf = (row) => (row && isBlock(row.parentNode) ? row.parentNode : null);
+    function count() {
+      let k = 0;
+      for (let n = log.firstElementChild; n; n = n.nextElementSibling) k += isBlock(n) ? n.childElementCount : 1;
+      return k;
+    }
+    function blocks() {
+      const out = [];
+      for (let n = log.firstElementChild; n; n = n.nextElementSibling) if (isBlock(n)) out.push(n);
+      return out;
+    }
+    const kindOf = (n) => (has(n, 'msg') && has(n, 'user') ? 'user' : has(n, 'msg') && has(n, 'reply') ? 'reply' : has(n, 'tool') ? 'call' : 'other');
+    const stays = (n) => has(n, 'cc-perch') || has(n, 'next-notice') || has(n, 'panel-note') || has(n, 'focus-sub') || has(n, 'focus-bg')
+      || ((has(n, 'permission') || has(n, 'question')) && !has(n, 'settled'));
+    /* A row styled by your message right before it, as the log's own children both (claude-log-gaps.css). */
+    const underUser = (n) => (has(n, 'notice') && (has(n, 'turn-error') || has(n, 'prompt-blocked'))) || has(n, 'compaction');
+    function sweep() { for (const b of blocks()) if (!b.firstElementChild) b.remove(); }
+    function pack(o = {}) {
+      const tail = Number.isInteger(o.tail) ? o.tail : LOG_BLOCK.tail;
+      const from = Number.isInteger(o.from) ? o.from : LOG_BLOCK.from;
+      sweep();
+      let own = 0;
+      for (let n = log.firstElementChild; n; n = n.nextElementSibling) if (!isBlock(n) && !fixed(n)) own++;
+      if (own <= from) return 0;
+      /* The rows in order, a block's by its first three and its last, which are all a cut next to it looks at; `start`
+         the place in `list` of each of the log's own children. The latest `tail` rows begin at `t`. */
+      const list = [];
+      const children = [];
+      const start = [];
+      for (let c = log.firstElementChild; c; c = c.nextElementSibling) {
+        children.push(c);
+        start.push(list.length);
+        if (!isBlock(c)) { list.push(c); continue; }
+        const a = c.firstElementChild, b = a && a.nextElementSibling, d = b && b.nextElementSibling, z = c.lastElementChild;
+        for (const r of [a, b, d]) if (r) list.push(r);
+        if (z && z !== a && z !== b && z !== d) list.push(z);
+      }
+      const n = list.length;
+      let t = n;
+      for (let i = children.length - 1, k = 0; i >= 0 && k < tail; i--) {
+        if (fixed(children[i])) continue;
+        k += isBlock(children[i]) ? children[i].childElementCount : 1;
+        t = start[i];
+      }
+      const rows = list.map((x, i) => {
+        const out = !fixed(x);
+        return { kind: out ? kindOf(x) : 'other', free: out && i < t && x.parentNode === log && !stays(x) };
+      });
+      for (let i = 0; i + 1 < n; i++) if (rows[i].kind === 'user' && !fixed(list[i + 1]) && underUser(list[i + 1])) { rows[i].free = false; rows[i + 1].free = false; }
+      const head = list.findIndex((x) => !fixed(x));
+      if (head >= 0 && rows[head].kind === 'user') rows[head].free = false;
+      for (let i = 0; i < t; i++) if (rows[i].free && live(list[i], !!o.sight)) rows[i].free = false;
+      const cuts = blockCuts(rows, { size: o.size, most: o.most, least: o.least, tail: t });
+      const doc = opts.doc || log.ownerDocument;
+      for (const [s, e] of cuts) {
+        const b = doc.createElement('div');
+        b.classList.add(cls);
+        list[s].before(b);
+        b.append(...list.slice(s, e));
+        if (typeof opts.made === 'function') opts.made(b);
+      }
+      return cuts.length;
+    }
+    function fresh(again) {
+      for (const b of blocks()) {
+        if (b.hasAttribute('data-drawn')) b.removeAttribute('data-drawn');
+        if (typeof again === 'function') again(b);
+      }
+    }
+    return { cls, isBlock, kids, first, last, next, prev, rowOf, blockOf, count, blocks, pack, sweep, fresh };
+  }
+
   /* What the top of a long conversation's log shows for { busy, error, none }, as Claude Code's panel does: Show older
      messages (`button`), which reads Loading older messages\u2026 while they are read, so that the log does not move;
      once none turned out to be there a line that says so in its place; after a failure the button again, with a line
@@ -3495,7 +3670,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, runWords, TOWER_NOTICE, TOWER_CARD, noticeTitle, noticeAllWords, noticeCard, noticeLong, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, queuedCards, codexQueueWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, endedOut, resultShown, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtsShown, thoughtShownOpen, thoughtsAfterKey, thoughtsAfterClick, thoughtsShifted, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX, focusSubCalls, numberInCard, CARD_WORDS, pageCardKey, layerShown, REPLY_STREAMING, replyStreamingOf, LINE_HOLD_MS, LONG_BLOCK_CHARS, LONG_BLOCK_MS, replyShown, asItWillLook, upToArrivingItem, paragraphShown, paragraphSettled, replyHold };
+  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, runWords, TOWER_NOTICE, TOWER_CARD, noticeTitle, noticeAllWords, noticeCard, noticeLong, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, queuedCards, codexQueueWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, LOG_BLOCK, blockCuts, logBlocks, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, endedOut, resultShown, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtsShown, thoughtShownOpen, thoughtsAfterKey, thoughtsAfterClick, thoughtsShifted, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX, focusSubCalls, numberInCard, CARD_WORDS, pageCardKey, layerShown, REPLY_STREAMING, replyStreamingOf, LINE_HOLD_MS, LONG_BLOCK_CHARS, LONG_BLOCK_MS, replyShown, asItWillLook, upToArrivingItem, paragraphShown, paragraphSettled, replyHold };
 }));
 
 (function () {
@@ -3576,14 +3751,34 @@
   const sendBtn = $('send');
   const statusEl = $('status');
   const queuedEl = $('queued');
-  /* Each row of the log is marked data-drawn a frame after the first frame it is laid out at a height of its own, once
-     the browser has recorded that height (chat.css #log > *): from then on it is skipped while out of sight and keeps
-     that height. A row that comes hidden, or under display: none, has no height until it shows, so it is marked only
-     after it has been drawn, and never skipped at the 40px of a row not yet drawn. The frame a row is marked in lays
-     it out at the height the browser recorded for it until the browser finds it in sight later in that frame, so a row
-     that grew since its height was recorded (the box of a running command's output shown in it) is marked only a frame
-     after its new height is: marked at once, a log following its end would be scrolled in that frame to an end short of
-     the row by what it grew, and stay there. */
+  /* A long conversation's rows in blocks (P.logBlocks): what walks the log's rows walks them through LB. The working
+     line, the queue, the button for earlier messages and the line saying they could not be read (#loadBar) are the
+     log's own children throughout. */
+  const LB = P.logBlocks(log, {
+    doc: document,
+    fixed: (n) => n === statusEl || n === queuedEl || n.id === 'loadBar' || n.classList.contains('earlier'),
+    live: (n, sight) => rowBusy(n, sight),
+    made: (b) => { if (emptied) emptied.observe(b, { childList: true }); },
+  });
+  /* A block whose last row is taken out goes with it, so that a log with no rows has no children but the working line
+     and the queue (paintWelcome, and claude-command-cap.js, which counts the log's children that are not requests). */
+  const emptied = typeof MutationObserver === 'function'
+    ? new MutationObserver((list) => { for (const m of list) if (LB.isBlock(m.target) && !m.target.firstElementChild) m.target.remove(); })
+    : null;
+  /* Asks for a block to be drawn again (freshBlocks), set by the marking below; and the subagent filter's choice and
+     Focus view as the blocks were last laid out again for them. */
+  let drawAgain = null;
+  let subFresh = 'all';
+  let focusFresh = false;
+  /* Each child of the log, a row of its own or a block of rows, is marked data-drawn a frame after the first frame it is
+     laid out at a height of its own, once the browser has recorded that height (chat.css #log > *): from then on it is
+     skipped while out of sight and keeps that height. A row that comes hidden, or under display: none, has no height
+     until it shows, so it is marked only after it has been drawn, and never skipped at the 40px of a row not yet drawn.
+     The frame a row is marked in lays it out at the height the browser recorded for it until the browser finds it in
+     sight later in that frame, so a row that grew since its height was recorded (the box of a running command's output
+     shown in it) is marked only a frame after its new height is: marked at once, a log following its end would be
+     scrolled in that frame to an end short of the row by what it grew, and stay there. A row put in a block is no
+     longer watched: its block is. */
   if (log && typeof MutationObserver === 'function' && typeof ResizeObserver === 'function' && typeof requestAnimationFrame === 'function') {
     /* Each row waiting to be marked, with the height last reported for it. */
     const fresh = new Map();
@@ -3591,7 +3786,8 @@
     const mark = () => {
       marking = 0;
       for (const [e, h] of fresh) {
-        if (!e.isConnected || Math.abs(e.getBoundingClientRect().height - h) > 0.5) continue;
+        if (e.parentNode !== log) { sized.unobserve(e); continue; }
+        if (Math.abs(e.getBoundingClientRect().height - h) > 0.5) continue;
         sized.unobserve(e);
         e.setAttribute('data-drawn', '');
       }
@@ -3606,14 +3802,15 @@
       }
       if (fresh.size && !marking) marking = requestAnimationFrame(mark);
     });
-    const take = (nodes) => { for (const n of nodes) if (n.nodeType === 1 && !n.hasAttribute('data-drawn')) sized.observe(n); };
+    const take = (nodes) => { for (const n of nodes) if (n.nodeType === 1 && n.parentNode === log && !n.hasAttribute('data-drawn')) sized.observe(n); };
     new MutationObserver((list) => {
       for (const m of list) {
-        for (const n of m.removedNodes) if (n.nodeType === 1 && !n.isConnected) { sized.unobserve(n); fresh.delete(n); }
+        for (const n of m.removedNodes) if (n.nodeType === 1 && n.parentNode !== log) { sized.unobserve(n); fresh.delete(n); }
         take(m.addedNodes);
       }
     }).observe(log, { childList: true });
     take(log.children);
+    drawAgain = (b) => { fresh.delete(b); sized.observe(b); };
   }
   const menuEl = $('menu');
   const attachEl = $('attachments');
@@ -3668,6 +3865,13 @@
   const META_OVER = AGENT === 'Claude Code' || AGENT === 'OpenCode' || AGENT === 'Codex';
   /* An OpenCode page's Implement this plan?, about a turn run in plan mode (opencode-plan.js). */
   const OP = AGENT === 'OpenCode' && window.OpenCodePlan ? window.OpenCodePlan : null;
+  /* Whether `it` is a thought with words that the model wrote as narration, its words to the user between its steps
+     (Claude Code's `narration`), which the Claude Code panel draws as the model's words and not as a thinking row: it
+     reads the mark only on a thinking block with words. */
+  const narrationSaid = (it) => P.thoughtSaid(it) && it.narration === true;
+  /* What the panel writes after a narration's words, " · summary", for the hint its extension gives the narration of a
+     conversation it reads back ('faint'); Claude Code's engine gives the page none. */
+  const NARRATION_HINT = 'summary';
   /* The messages sent while a turn runs wait at the end of the log, under its last row, as the Claude Code panel keeps
      them at the end of its transcript, on every agent's page. The working line goes there too, right after the rows and
      over the queue, where the Claude Code panel's new look has its spinner row; on a Claude Code or OpenCode page, while
@@ -5049,6 +5253,8 @@
      (view-model rowModel), with the figures a call takes, without the parts a setting turns off, as a call's row
      writes them (callFiguresInto). */
   function thoughtModelInto(entry, item) {
+    /* A narration has no thinking row's words to put it before (createNarration). */
+    if (!entry.label) return;
     const text = String(item.rowModel || '');
     if (!entry.rowModel) {
       if (!text) return;
@@ -5162,7 +5368,7 @@
   function remarkRows(shown) {
     const list = [];
     const rows = [];
-    for (let at = log.firstElementChild; at; at = at.nextElementSibling) {
+    for (let at = LB.first(); at; at = LB.next(at)) {
       if (at === earlierEl || !shown(at)) continue;
       const n = cardRows.get(at) || at;
       const e = nodes.get(n.dataset.id);
@@ -5219,7 +5425,7 @@
       }
       passed = [];
     };
-    for (let n = log.firstElementChild; n; n = n.nextElementSibling) {
+    for (let n = LB.first(); n; n = LB.next(n)) {
       if (n === earlierEl || !shown(n)) continue;
       if (passes(n)) {
         passed.push(n);
@@ -5264,10 +5470,11 @@
        out of sight (the rows of a review's folded work, among others) ends no reply. On the other pages a step ends the
        replies before it, except the Interrupted row of a turn you stopped: the panel's new look shows Copy and Bookmark
        under the reply it follows as under the resting turn's last one. */
-    const kids = [...log.children];
+    const kids = LB.kids();
     const ends = (c, n) => (c.contains('tl') && (AGENT === 'Codex' ? shown(n) : !c.contains('interrupted-row'))) || (c.contains('msg') && c.contains('user') && !c.contains('queued-msg'));
-    /* A command's answer with its Copy (claude-command-note.js `said-note`) is a reply here, as the panel's is. */
-    const said = (c) => (c.contains('msg') && c.contains('reply')) || c.contains('said-note');
+    /* A command's answer with its Copy (claude-command-note.js `said-note`) is a reply here, as the panel's is; a
+       narration, which has no Copy or Bookmark (createNarration), is not. */
+    const said = (c) => (c.contains('msg') && c.contains('reply') && !c.contains('narration')) || c.contains('said-note');
     const last = new Set(P.lastReplies(kids.map((n) => {
       const c = n.classList;
       return { reply: said(c), ends: ends(c, n) };
@@ -5292,7 +5499,7 @@
       kids.forEach((n, i) => {
         if (rooms[i]) { if (n.dataset.actsRoom !== rooms[i]) n.dataset.actsRoom = rooms[i]; } else if (n.dataset.actsRoom !== undefined) delete n.dataset.actsRoom;
         /* With the line saying the model switched right after it, which has room over its line on the panel. */
-        const line = !!rooms[i] && !!n.nextElementSibling && n.nextElementSibling.classList.contains('switch-line');
+        const line = !!rooms[i] && !!kids[i + 1] && kids[i + 1].classList.contains('switch-line');
         if (line !== n.hasAttribute('data-acts-line')) n.toggleAttribute('data-acts-line', line);
       });
     }
@@ -5323,6 +5530,47 @@
       }
     }
   }
+  /* ---------- the log's blocks ---------- */
+
+  /* The rows of the log go into blocks (LB.pack) as a reset's rows go in at its top, and a while after a row comes on
+     its own. With a screen reader on no row moves: a row taken out of the log and put back in a block would be read out
+     again, and no row is skipped out of sight then anyway (chat.css). With `sight`, a row in sight stays where it is, as
+     one the focus or the selection is in always does. */
+  function packRows(sight, least) {
+    if (document.body.classList.contains('vscode-using-screen-reader')) return 0;
+    return LB.pack({ sight, least });
+  }
+  /* A row that comes asks for a packing PACK_MS later, in a moment the page has nothing else to do, once the log has
+     more children than it packs from; not while a reset's rows still go in, which are packed as they go (showStaged). */
+  const PACK_MS = 1500;
+  let packTimer = 0;
+  function packSoon() {
+    if (!packTimer && log.childElementCount > P.LOG_BLOCK.from) packTimer = setTimeout(packLater, PACK_MS);
+  }
+  function packLater() {
+    packTimer = 0;
+    if (staged.lastChild || makingRows) { packSoon(); return; }
+    const go = () => { packRows(true); };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: PACK_MS }); else go();
+  }
+  /* Whether row `n` may not move now: the focus or the selection is in it, or with `sight` it is in sight. Moved, a row
+     loses the focus, a selection in it is cut short, and a row in sight loses its pointer's hover and starts its
+     animations again. */
+  function rowBusy(n, sight) {
+    const a = document.activeElement;
+    if (a && a !== document.body && n.contains(a)) return true;
+    const sel = typeof window.getSelection === 'function' ? window.getSelection() : null;
+    if (sel && sel.rangeCount && (typeof sel.containsNode === 'function' ? sel.containsNode(n, true) : n.contains(sel.anchorNode) || n.contains(sel.focusNode))) return true;
+    if (!sight || !n.getClientRects().length) return false;
+    const r = n.getBoundingClientRect(), l = log.getBoundingClientRect();
+    return r.bottom > l.top && r.top < l.bottom;
+  }
+  /* Rows hidden or shown in a block out of sight (Focus view, the subagent filter) leave it at the height it was last
+     drawn at until it comes in sight, and the log's height with it: each block is laid out again, once, and skipped
+     again from the frame after. */
+  function freshBlocks() {
+    LB.fresh(drawAgain);
+  }
   function showStaged(until, through) {
     if (!staged.lastChild || makingRows) return false;
     const slice = document.createDocumentFragment();
@@ -5341,6 +5589,10 @@
     let at = earlierEl.parentNode === log ? earlierEl : null;
     for (let n = at ? at.nextElementSibling : log.firstElementChild; n && n.id === 'loadBar'; n = n.nextElementSibling) at = n;
     if (at) at.after(slice); else log.prepend(slice);
+    /* The rows put in go into blocks now, before the frame lays them out, so that a long conversation's log has a few
+       hundred children from its first frames on; while rows are still staged, a run of them at the top too short for a
+       block waits for the slice that goes in over it. */
+    packRows(false, staged.lastChild ? P.LOG_BLOCK.rows : 0);
     markLines();
     /* Fold them now, before the frame's layout. If foldWatch folded them after it, the whole log would be laid out
        and prepainted a second time. */
@@ -5542,10 +5794,14 @@
   log.addEventListener('wheel', (e) => { if (e.deltaY < 0) wheelUp = true; }, { passive: true });
   log.addEventListener('scroll', askEarlier, { passive: true });
   log.addEventListener('wheel', (e) => { if (e.deltaY < 0) askEarlier(); }, { passive: true });
-  /* The row at the top of the log, the one being read, and how far below the log's top it starts. */
+  /* The row at the top of the log, the one being read, and how far below the log's top it starts. A block that ends
+     above the log's top holds no such row, and its rows are not measured: a block out of sight is not laid out, and
+     measuring a row in it would lay it out. */
   function readingAt() {
     const top = log.getBoundingClientRect().top;
-    for (let n = log.firstElementChild; n; n = n.nextElementSibling) {
+    for (let n = LB.first(); n; n = LB.next(n)) {
+      const block = LB.blockOf(n);
+      if (block && block.firstElementChild === n && block.getBoundingClientRect().bottom - top <= 0) { n = block.lastElementChild; continue; }
       if (!nodes.has(n.dataset.id) || !n.getClientRects().length) continue;
       const r = n.getBoundingClientRect();
       const got = P.readingRow([{ id: n.dataset.id, top: r.top - top, bottom: r.bottom - top }]);
@@ -5647,7 +5903,8 @@
      with the turn's (chat.css). A row of text has the model with its effort there instead (view-model rowModel),
      written after the delay of each answer of the model. */
   function callFiguresInto(entry, item) {
-    const text = String((item && (item.kind === 'text' ? item.rowModel : item.callFigures)) || '');
+    const says = !!item && (item.kind === 'text' || narrationSaid(item));
+    const text = String((item && (says ? item.rowModel : item.callFigures)) || '');
     if (!entry.callFigures) {
       if (!text || !entry.time || !entry.time.parentNode) return;
       entry.callFigures = el('span', 'call-figures');
@@ -5656,7 +5913,7 @@
     P.figuresInto(entry.callFigures, { text, durationMs: 0 }, partsOff());
     /* A reply's figures, on its single time line, carry their full text in their hover: in a narrow log the line leaves
        out the cost and the model (chat.css). */
-    const tip = item && item.kind === 'text' ? [...entry.callFigures.children].map((c) => c.textContent).join('') : '';
+    const tip = says ? [...entry.callFigures.children].map((c) => c.textContent).join('') : '';
     if (entry.callFigures.title !== tip) entry.callFigures.title = tip;
   }
 
@@ -8943,6 +9200,24 @@
     api.postMessage({ type: 'send', text });
   }
 
+  /* The row of a thought the model wrote as narration (narrationSaid), as the Claude Code panel's new look draws one:
+     the row of the model's words, as a reply's (its dot on the turn's line, its time line over its words, the words in
+     the reply's ink and size), with no Thinking, no caret and no fold, and with no Copy or Bookmark, which the panel puts
+     only under a message with text; after its words, in the panel's quiet ink, " · summary" (claude-reply-prose.css). */
+  function createNarration(entry) {
+    entry.el = el('div', 'msg reply tl narration');
+    const { meta, time, stamp } = metaRow('', true);
+    entry.meta = meta;
+    entry.time = time;
+    entry.stamp = stamp || null;
+    entry.body = el('div', 'md');
+    entry.hint = el('span', 'narration-hint');
+    entry.hint.append(el('span', 'narration-dot', '\u00a0\u00b7\u00a0'), document.createTextNode(NARRATION_HINT));
+    if (META_OVER) entry.el.append(meta, entry.body, entry.hint);
+    else entry.el.append(entry.body, entry.hint, meta);
+    entry.narration = true;
+  }
+
   function create(item) {
     const entry = { item: null, text: null, rendered: null };
     switch (item.kind) {
@@ -9031,6 +9306,7 @@
         break;
       }
       case 'reasoning': {
+        if (narrationSaid(item)) { createNarration(entry); break; }
         entry.el = el('details', 'reasoning tl');
         const summary = el('summary');
         entry.time = el('span', 'time');
@@ -10276,7 +10552,8 @@
         /* A quiet reply (a dash or [[quiet]]) is hidden. */
         if (item.kind === 'text') entry.el.classList.toggle('quiet', item.quiet === true);
         stampIn(entry.time, item);
-        if (item.kind === 'text' && AGENT !== 'Codex') callFiguresInto(entry, item);
+        /* A narration's time line carries the model as a reply's does (createNarration). */
+        if ((item.kind === 'text' || entry.narration === true) && AGENT !== 'Codex') callFiguresInto(entry, item);
         /* On a Claude Code or OpenCode page each block of a reply has Copy and Bookmark, as the Claude Code panel has
            them under each of its messages, not only the turn's last; a Codex page has them under a turn's reply. */
         if (item.kind === 'text' && AGENT !== 'Codex') replyActions(entry);
@@ -12249,6 +12526,12 @@
       return;
     }
     let entry = nodes.get(item.id);
+    /* A thought whose words streamed into a thinking row and that the engine marks as narration once its block is whole
+       is drawn again in its place as the model's words (createNarration), so that it stays one row. */
+    if (entry && item.kind === 'reasoning' && entry.item && entry.item.kind === 'reasoning' && (entry.narration === true) !== narrationSaid(item)) {
+      relook(item);
+      return;
+    }
     try {
       if (!entry) {
         entry = create(item);
@@ -12259,7 +12542,7 @@
         /* A row of the agent's own or an aside after the reply (a turn's diff, a hook) leaves the reply its figures. */
         else if (item.kind !== 'figures' && item.kind !== 'other' && item.kind !== 'aside') turnLast.set(item.turn, entry);
         if (item.kind !== 'figures') (resetting ? staged : log).appendChild(entry.el);
-        if (!resetting) keepQueuedLast();
+        if (!resetting) { keepQueuedLast(); packSoon(); }
       }
       fill(entry, item);
     } catch (err) {
@@ -12347,6 +12630,13 @@
     for (const e of ordered) if (e.item && brokenKey(e.item) === key) e.el.classList.remove('turn-hidden');
     for (const item of broken.failed.values()) redrawRow(item);
     for (const e of ordered) if (e.item && brokenKey(e.item) === key && e.text != null) scheduleRender(e);
+  }
+  /* A row drawn anew in another look (upsert), in its place: the last row of its turn stays the one it was. */
+  function relook(item) {
+    const old = nodes.get(item.id);
+    const last = turnLast.get(item.turn);
+    redrawRow(item);
+    if (last && last !== old) turnLast.set(item.turn, last);
   }
   /* A row that threw while it was drawn, drawn anew from `item` in its place among the rows; if it throws again, its
      card goes back in that place with it. */
@@ -12523,13 +12813,15 @@
     if (line) api.postMessage({ type: 'focusFoldToggled', ...FF.toggled(line, focusOpen.has(key), focusSubOf(key) || []) });
   }
   /* The turn whose model thinks now between its calls, for Focus view's "Thinking…": the turn in progress while its last
-     row is a thought, or while Claude Code estimates the tokens of one it does not show; null for none. */
+     row is a thought other than a narration, or while Claude Code estimates the tokens of one it does not show; null
+     for none. */
   function focusThinkingTurn() {
     if (!head || head.status === 'idle' || head.status === 'waiting') return null;
     for (let i = ordered.length - 1; i >= 0; i--) {
       const it = ordered[i].item;
       if (!it || it.subagent || it.turn == null) continue;
-      return it.kind === 'reasoning' || Number.isInteger(head.thinkingTokens) ? it.turn : null;
+      /* A narration is the model's words, not its thinking (narrationSaid). */
+      return (it.kind === 'reasoning' && !narrationSaid(it)) || Number.isInteger(head.thinkingTokens) ? it.turn : null;
     }
     return null;
   }
@@ -12781,6 +13073,8 @@
      say what is on screen, then what a click does (media/focus-view.js buttonLabel). */
   function paintFocus() {
     document.body.classList.toggle('focus-view', view.focus);
+    /* The rows Focus view hides or shows again in the blocks out of sight change the blocks' heights too. */
+    if (view.focus !== focusFresh) { focusFresh = view.focus; freshBlocks(); }
     focusBtn.hidden = !view.toggle;
     const opened = view.focus && focusOpen.size > 0;
     focusBtn.setAttribute('aria-pressed', view.focus ? 'true' : 'false');
@@ -12870,7 +13164,7 @@
       while (j < users.length && !shownAt(j)) j++;
       const stop = j < users.length ? users[j].el : null;
       let last = null;
-      for (let n = users[k].el.nextElementSibling; n && n !== stop; n = n.nextElementSibling) if (n.getClientRects().length) last = n;
+      for (let n = LB.next(users[k].el); n && n !== stop; n = LB.next(n)) if (n.getClientRects().length) last = n;
       if (!last) return undefined;
       return last.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(last).paddingBottom) || 0) - top;
     };
@@ -13169,7 +13463,20 @@
     /* A subagent's entry in the filter hides your messages too (sub-out). */
     const users = [...nodes.values()].filter((e) => !e.el.classList.contains('sub-out'))
       .filter((e) => e.item && e.item.kind === 'user' && !e.el.hidden && !staged.contains(e.el));
-    const off = (e) => e.el.getBoundingClientRect().top - top - 8;
+    /* How far a message is under the log's top, less 8px; only whether it is more than 4px above or below counts. A
+       message in a block wholly above or below that place is as far as the block's edge says, not measured: a block
+       out of sight is not laid out, and measuring a row in it would lay it out. */
+    const blockAt = new Map();
+    const off = (e) => {
+      const b = LB.blockOf(e.el);
+      if (b) {
+        if (!blockAt.has(b)) blockAt.set(b, b.getBoundingClientRect());
+        const r = blockAt.get(b);
+        if (r.bottom - top - 8 < -4) return r.bottom - top - 8;
+        if (r.top - top - 8 > 4) return r.top - top - 8;
+      }
+      return e.el.getBoundingClientRect().top - top - 8;
+    };
     const target = dir < 0 ? users.filter((e) => off(e) < -4).pop() || lastStagedUser() || users[0]
       : users.find((e) => off(e) > 4) || (toEnd ? null : users[users.length - 1]);
     if (target) jumpTo(target);
@@ -13275,6 +13582,8 @@
     if (one || subOut) for (const e of entries) markSubOut(e);
     subOut = one;
     if (SU) SU.paint(one ? entries.map((e) => e.item) : [], subView);
+    /* The rows the filter hides or shows again in the blocks out of sight change the blocks' heights too. */
+    if (subView !== subFresh) { subFresh = subView; freshBlocks(); }
     if (!subMenu.hidden) renderSubMenu();
   }
   function renderSubMenu() {
@@ -15926,8 +16235,10 @@
   /* Ctrl+F (Cmd+F on a Mac) on every agent's page opens Find in session in place of VS Code's find box, as on the Claude
      Code panel (media/claude-find.js), Esc there closing it before what is below; a closed call's words come from its
      item. Where a call's row folds its change (DF), the lines it leaves out are looked in and shown when gone to, as
-     the panel's find shows them; DF is undeclared where a check runs this line on its own. */
-  if (window.ClaudeFind) window.ClaudeFind.create({ log, item: (id) => (nodes.get(id) || {}).item || null, back: boxBack, untilFound: typeof DF !== 'undefined' && !!DF });
+     the panel's find shows them; DF is undeclared where a check runs this line on its own. The log's rows are given as
+     the page walks them (`rows`, `rowOf`, `prev`): a long conversation's are in blocks (P.logBlocks), not the log's
+     own children. */
+  if (window.ClaudeFind) window.ClaudeFind.create({ log, rows: () => LB.kids(), rowOf: (n) => LB.rowOf(n), prev: (n) => LB.prev(n), item: (id) => (nodes.get(id) || {}).item || null, back: boxBack, untilFound: typeof DF !== 'undefined' && !!DF });
 
   /* Whether something is open over a Codex page that its card `card` leaves its keys to, as Codex's card takes none
      while a dialog, a menu or a list is open: the list under the message box, a box or menu of the page's own, the
@@ -19371,7 +19682,7 @@
      nothing more here. */
   const KT = window.KeyTimes ? window.KeyTimes.create({
     raf: (fn) => requestAnimationFrame(fn), now: () => performance.now(), channel: () => new MessageChannel(),
-    post: (m) => api.postMessage(m), rows: () => log.childElementCount,
+    post: (m) => api.postMessage(m), rows: () => LB.count(),
   }) : null;
   if (KT) {
     input.addEventListener('keydown', (e) => { KT.key(e); });
@@ -19772,11 +20083,12 @@
     let rowsFrame = 0;
     const rowsGone = () => { if (!rowsFrame) rowsFrame = requestAnimationFrame(() => { rowsFrame = 0; resized(); }); };
     for (const e of log.children) rowSizes.observe(e);
+    /* A block is watched as a row is, and a row put in a block no longer is: the block's size changes with it. */
     new MutationObserver((list) => {
       let gone = false;
       for (const m of list) {
-        for (const n of m.addedNodes) if (n.nodeType === 1) rowSizes.observe(n);
-        for (const n of m.removedNodes) if (n.nodeType === 1 && !n.isConnected) { rowSizes.unobserve(n); gone = true; }
+        for (const n of m.addedNodes) if (n.nodeType === 1 && n.parentNode === log) rowSizes.observe(n);
+        for (const n of m.removedNodes) if (n.nodeType === 1 && n.parentNode !== log) { rowSizes.unobserve(n); if (!n.isConnected) gone = true; }
       }
       if (gone) rowsGone();
     }).observe(log, { childList: true });

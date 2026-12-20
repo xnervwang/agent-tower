@@ -1,0 +1,14 @@
+{
+  "id": "claude-quiet-reply-list",
+  "what": "A turn of a Claude Code conversation that answers only a dash or [[quiet]], after a tool call or with none, while its tab is behind another: its session list row and its tab get no envelope and its last reply stays the one before, while a reply with words in its place marks the row unread",
+  "steps": [
+    "t4-context-quiet"
+  ],
+  "looks": [
+    "t4ctx-quiet-unread",
+    "t4ctx-quiet-read"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

@@ -1,0 +1,15 @@
+{
+  "id": "next-conversation-sidebar",
+  "what": "Agent Tower's Next and Previous Conversation with a conversation in the chat sidebar: from a chat tab Next lands on the sidebar's conversation and the next Next goes on past it, a click into a chat tab's page puts the step back on that tab, and the empty view's new conversation with no message is passed over from a tab and is where the step starts once its page has the focus",
+  "steps": [
+    "next-conversation"
+  ],
+  "looks": [
+    "next-01-sidebar",
+    "next-02-past-sidebar",
+    "next-03-past-new"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

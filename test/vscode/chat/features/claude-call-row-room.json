@@ -1,0 +1,13 @@
+{
+  "id": "claude-call-row-room",
+  "what": "Call rows of a Claude Code turn, while they run together and after they end (Read, Grep, Glob, WebFetch, WebSearch, an MCP call), 300 and 240 pixels wide and as wide as the editor area: the gap from each row's last line of text to the next row's first line is the same, a row whose words wrap onto a second line adding only that line, in a dark and a light theme",
+  "steps": [
+    "claude-tail-rows"
+  ],
+  "looks": [
+    "ctr4-claude-calls-narrow"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

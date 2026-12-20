@@ -1,0 +1,16 @@
+{
+  "id": "claude-row-context",
+  "what": "The unchanged lines an edit's or a write's row shows around its change, as Claude Code's panel keeps them in its new look: one line with text on each side of a change, none past the first and the last, and between two changes or two hunks a row saying how many unchanged lines are left out, in the quiet ink between two hairlines, following a change of theme; a declined edit's row the change of its own strings, unnumbered",
+  "steps": [
+    "claude-row-context"
+  ],
+  "looks": [
+    "row-context-01-dark",
+    "row-context-02-declined",
+    "row-context-03-light",
+    "row-context-04-high-contrast"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

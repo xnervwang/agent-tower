@@ -1,0 +1,13 @@
+{
+  "id": "prefill",
+  "what": "Agent Tower's prefill reopening a conversation with a draft in its message box",
+  "steps": [
+    "prefill"
+  ],
+  "looks": [
+    "15-prefill"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

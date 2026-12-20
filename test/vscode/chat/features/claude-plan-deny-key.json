@@ -1,0 +1,17 @@
+{
+  "id": "claude-plan-deny-key",
+  "what": "The box for other words on a Claude Code plan request's card is numbered one more than the answers shown, as the Claude Code panel numbers it: 4 under the plan's three answers, and 2 once a comment added in the plan's tab leaves Send feedback and keep planning, numbered 1, alone; its number typed in the empty message box goes into the box, typing nothing in the message box",
+  "steps": [
+    "claude-plan-deny-key"
+  ],
+  "looks": [
+    "claude-plan-deny-key-01-comment"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

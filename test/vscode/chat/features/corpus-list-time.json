@@ -1,0 +1,13 @@
+{
+  "id": "corpus-list-time",
+  "what": "On a conversation corpus, after the three windows reload together, no window's conversation list says that an agent did not list its conversations in time, and each comes to every conversation of each agent the corpus's manifest says its folder holds, OpenCode's left out on the fake backend, which does not read the corpus",
+  "steps": [
+    "corpus-list-time"
+  ],
+  "looks": [
+    "corpus-list-time-01"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

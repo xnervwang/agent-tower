@@ -1,0 +1,19 @@
+{
+  "id": "claude-editor-cards",
+  "what": "What the editor adds to a Claude Code conversation: Add Cell to Chat on a notebook cell, Fix with Agent Tower on a JSON error and on a failed test each put a few words with the place's @ reference in the message box and the rest in a card above it (Cell 1 of <notebook>, Problem: <message>, Failed test: <name>) with an x, the cell's card opening its text in an editor named Attachment",
+  "steps": [
+    "claude-editor-cards"
+  ],
+  "looks": [
+    "claude-attach-01-cell",
+    "claude-attach-02-problem",
+    "claude-attach-03-test"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.addCellToConversation",
+    "agentTower.chat.fixWithOpenCode",
+    "agentTower.chat.fixTestFailure"
+  ],
+  "views": []
+}

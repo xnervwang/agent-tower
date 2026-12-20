@@ -1,0 +1,19 @@
+{
+  "id": "attachments",
+  "what": "What goes with a message: an image pasted or dropped on the box, a file picked from the @ list, and the editor's selection, which goes by itself while agentTower.chat.attachSelection is on; on the sent message the selection's card has the Claude Code panel's eye, Show the text that was sent, which opens the text that went for it in an editor named Attachment",
+  "steps": [
+    "input"
+  ],
+  "looks": [
+    "10a-drop-cover",
+    "10-pasted-image",
+    "11-at-menu",
+    "11b-sent-attachments",
+    "11c-selection"
+  ],
+  "settings": [
+    "agentTower.chat.attachSelection"
+  ],
+  "commands": [],
+  "views": []
+}

@@ -1,0 +1,14 @@
+{
+  "id": "supervisor-transfer",
+  "what": "A Claude Code supervisor moving a conversation it leads to another Claude Code conversation with the shipped steward-relay.py --transfer: Agent Tower asks the supervisor's source whether it ran that command, moves it, tells the new supervisor once, and the moved conversation's plan bar and the Supervisor panel, with the new supervisor chosen in its Supervisor box, show the new lead. The supervisors are a stand-in source's, the script run as their Bash call would run it; a real Claude Code supervisor choosing to run it is test/parts/64l-supervisor-transfer.js and the Claude Code steps'",
+  "steps": [
+    "supervisors"
+  ],
+  "looks": [
+    "sv11-moved-plan-bar",
+    "sv11b-moved-supervisor-panel"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

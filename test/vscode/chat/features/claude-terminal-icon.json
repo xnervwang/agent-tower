@@ -1,0 +1,17 @@
+{
+  "id": "claude-terminal-icon",
+  "what": "The terminal Open Claude Code in Terminal opens has Claude Code's logo on its tab, as the Claude Code panel's terminal has, not VS Code's terminal icon",
+  "steps": [
+    "claude-page-menu"
+  ],
+  "looks": [
+    "claude-page-menu-04-terminal-icon"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.openClaudeInTerminal"
+  ],
+  "views": []
+}

@@ -1,0 +1,19 @@
+{
+  "id": "claude-time-line-prefix",
+  "what": "What comes first on a Claude Code reply's first line: its words, at the column's edge with nothing before them, its time line a line of its own over them, on the stand-in claude program. A reply that starts with a heading has the heading's first letter at the column's edge and the time line over the reply's words in the reading ink, not the heading's, in Dark 2026 and Light 2026; on a reply so narrow that its heading wraps, each of the heading's lines starts at the column's edge and the time line stays over the words and inside the reply; a reply that starts with a paragraph has its first letter at the column's edge and the time line over its words",
+  "steps": [
+    "claude-time-line-prefix"
+  ],
+  "looks": [
+    "claude-time-line-prefix-01-heading-dark",
+    "claude-time-line-prefix-02-heading-light",
+    "claude-time-line-prefix-03-narrow-heading-dark"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

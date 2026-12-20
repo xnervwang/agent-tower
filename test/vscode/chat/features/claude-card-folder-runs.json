@@ -1,0 +1,18 @@
+{
+  "id": "claude-card-folder-runs",
+  "what": "The folder Claude Code's request card names for a Write whose path has two separators or a '.' name between two of its names, as the Claude Code panel's new look names it: the run written as one separator before the folder is found, so created//a/notes.txt in the conversation's folder shows created/a and created/./b/notes.txt shows created/b (backslashes on Windows); the folder on one line, its words as wide as the folder's words alone, in the quiet ink; its hover and the words it is read out as the path as Claude asked for it, the run in it; in Dark Modern and Light Modern",
+  "steps": [
+    "claude-card-folder-runs"
+  ],
+  "looks": [
+    "claude-card-folder-runs-01-doubled-dark",
+    "claude-card-folder-runs-02-dotted-light"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

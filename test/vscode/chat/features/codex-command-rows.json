@@ -1,0 +1,14 @@
+{
+  "id": "codex-command-rows",
+  "what": "On a Codex page, a command automatic review let run is named without its shell; one it declined is one folded row with a shield in the warning colour, Command declined by auto-review and the line, opening on why it was denied; automatic review has no row of its own; a command still running once its turn ended says Started in the background, with Show output and Hide output, and Running at the end of its row",
+  "steps": [
+    "cx-tl-commands"
+  ],
+  "looks": [
+    "cx-tl-commands",
+    "cx-tl-bg-shown"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

@@ -1,0 +1,14 @@
+{
+  "id": "history-list-words",
+  "what": "The history list in the Claude Code panel's words: its field says Search sessions…, no heading is over its rows, and words that match none say No sessions found",
+  "steps": [
+    "narrow-sidebar"
+  ],
+  "looks": [
+    "ns7-history-open",
+    "ns7-history-none-found"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

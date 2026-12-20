@@ -1,0 +1,20 @@
+{
+  "id": "claude-composer-row",
+  "what": "On a Claude Code page, the message box and its row of buttons appear as in the Claude Code panel's new look: the / button's tooltip is 'Show command menu (/)'; a recent session's row and its time have no tooltip, its title does; with nothing to send the send button is filled with the theme's accent at 18% in Plan, and its arrow uses the accent at 70% over the box's raised background. In Accept edits, the fill uses the text's ink at 10% (7% in a light theme) and the arrow uses the ink at 40%, not Manual's orange; the mode button, when its list has keyboard focus, has a 1px solid outline around its full perimeter, in Dark Modern and Light Modern; with the / button's menu open and the keyboard in its filter the box keeps its mode's colour on its edge, and in a high contrast theme with the model menu open from a click its edge is the contrast border with no ring; while a turn runs only the stop button shows with the box empty, only the send button with words typed and the working line says 'Esc to stop'. A message sent during the turn waits in the queue, where its only actions are Remove from queue and Send now.",
+  "steps": [
+    "claude-composer-row"
+  ],
+  "looks": [
+    "claude-composer-row-01-plan-dark",
+    "claude-composer-row-02-menu-edge-dark",
+    "claude-composer-row-03-typed-running",
+    "claude-composer-row-04-queued"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

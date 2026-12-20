@@ -1,0 +1,13 @@
+{
+  "id": "codex-open-elsewhere",
+  "what": "A Codex conversation another Codex process holds: its history under Codex's banner, the title \"This is open in another app\" on a line of its own over \"Close it there to continue here.\", with Retry, the message box out of use",
+  "steps": [
+    "cx-hiddenmodel"
+  ],
+  "looks": [
+    "cxh2-open-elsewhere"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

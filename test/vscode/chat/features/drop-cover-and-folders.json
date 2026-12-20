@@ -1,0 +1,13 @@
+{
+  "id": "drop-cover-and-folders",
+  "what": "The drop cover over a Claude Code or OpenCode page as the Claude Code panel's new look draws it, VS Code's drop colour with no frame and a small label of regular weight, and a folder dropped from the Explorer going into the box as @<folder>/",
+  "steps": [
+    "shared-page"
+  ],
+  "looks": [
+    "pt04-drop-cover"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

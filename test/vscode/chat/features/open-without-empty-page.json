@@ -1,0 +1,20 @@
+{
+  "id": "open-without-empty-page",
+  "what": "A conversation that has messages, opened from its id while no tab shows it, on an OpenCode, a Codex and a Claude Code page: from the first frame the page can be read in, it never shows a new conversation's empty page (the agent's wordmark, its hint and the latest conversations) before its messages come, and from its first paint its message box is at the foot of the page; from the first frame it is seen (it is hidden until its last style sheet applies) its header, log and foot keep their place, the buttons under its message box show together and keep theirs, its model's button names the model and never reads Loading models…, and its empty box's words do not change (held by chat/test/ui/open-held-welcome.test.js and chat/test/ui/page-opening.test.js)",
+  "steps": [
+    "open-flash"
+  ],
+  "looks": [
+    "open-flash-01-opencode",
+    "open-flash-02-codex",
+    "open-flash-03-claude"
+  ],
+  "settings": [
+    "agentTower.chat.codex.channels",
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.openConversation"
+  ],
+  "views": []
+}

@@ -22,6 +22,14 @@
  * carries its `durationMs`, the way Claude Code's engine reports a thinking block that streamed, so that a page drawn
  * again from the conversation's events still writes "Thought for Ns". A replay's comes from the export (times.js).
  *
+ * Nor does OpenCode say when a part of the reply's text is whole: ACP has text chunks and no end of one. Live, the text
+ * a reply is writing is whole once something other than its next chunk comes: a call, the first sign of which is the
+ * pending tool_call OpenCode sends as the model starts writing the call's input, long before the call can run; the
+ * model's thinking; a permission request; a compaction; a note for the model; text of another reply; or the turn's
+ * end, unless it failed or was stopped. A `textEnd` with the reply's `replyId` then goes before it
+ * (src/engines/contract.js), so that a page holding back the end of the text draws it at once rather than when the
+ * call's row comes. A usage, title or retry update ends nothing, and neither does a replay, whose text is whole.
+ *
  * OpenCode 2.x reports a retry it has scheduled as a session_info_update whose _meta["opencode/retry"] holds the next
  * attempt, and clears it with null when that attempt starts. Each becomes a `retry` event; the clearing one has
  * attempt 0. A retry carries its reason in the Claude Code panel's terms (retryReason()), or else the error's message.
@@ -77,6 +85,8 @@ const INPUT_KEPT = 2000;
 const RETRY_META = 'opencode/retry';
 /* The kinds of event that end the thought the model is writing (timeThoughts()). */
 const ENDS_THOUGHT = new Set(['text', 'toolCall', 'toolResult', 'userMessage', 'compaction', 'permission', 'turnEnd']);
+/* The kinds of event that end the text a reply is writing (endText()); a reasoning event ends it only with words. */
+const ENDS_TEXT = new Set(['toolCall', 'toolResult', 'question', 'userMessage', 'compaction', 'permission', 'turnEnd']);
 
 function normalizeTitle(t) {
   const s = typeof t === 'string' ? t.trim() : '';
@@ -426,6 +436,8 @@ function createMapper({ now = Date.now, dialect = 'opencode' } = {}) {
   let contextWindow = 0;
   /* The thought the model is writing live: the reply it is part of and when its first chunk came. */
   let thought = null;
+  /* The text a reply is writing live, { reply }, until something ends it (endText()). */
+  let texting = null;
   const tools = new Map();
   const summaries = new Map();
 
@@ -448,9 +460,30 @@ function createMapper({ now = Date.now, dialect = 'opencode' } = {}) {
     return timed;
   }
 
+  /* `out`, with a textEnd before the first event that ends the text a reply is writing, as the top of this file says,
+     and after them all when `callStarts`, an update that names a call not seen before and so far gives no event of its
+     own; live only. */
+  function endText(out, callStarts) {
+    if (replaying) return out;
+    const ended = [];
+    const close = () => {
+      ended.push({ type: 'textEnd', ...(texting.reply ? { replyId: texting.reply } : {}) });
+      texting = null;
+    };
+    for (const e of out) {
+      const reply = typeof e.replyId === 'string' ? e.replyId : '';
+      if (texting && (ENDS_TEXT.has(e.type) || (e.type === 'reasoning' && !!e.delta) || (e.type === 'text' && reply !== texting.reply))) close();
+      if (e.type === 'text' && e.delta) texting = { reply };
+      ended.push(e);
+    }
+    if (texting && callStarts) close();
+    return ended;
+  }
+
   /* `mode`: the mode (OpenCode's agent: build, plan) the turn runs in, where it is known. */
   function turnStart(turnId, t, modelId, effort, mode) {
     thought = null;
+    texting = null;
     turn = { id: turnId, startedAt: t, agentOutput: false };
     const start = { type: 'turnStart', turnId, at: t };
     if (modelId) start.modelId = modelId;
@@ -566,7 +599,9 @@ function createMapper({ now = Date.now, dialect = 'opencode' } = {}) {
 
   /* One session/update payload. */
   function update(u) {
-    return timeThoughts(updateOf(u));
+    const call = !!u && (u.sessionUpdate === 'tool_call' || u.sessionUpdate === 'tool_call_update') && typeof u.toolCallId === 'string';
+    const callStarts = call && !tools.has(u.toolCallId);
+    return timeThoughts(endText(updateOf(u), callStarts));
   }
   function updateOf(u) {
     const out = [];
@@ -672,7 +707,7 @@ function createMapper({ now = Date.now, dialect = 'opencode' } = {}) {
     const ev = { type: 'permission', requestId, request };
     if (typeof tc.toolCallId === 'string' && tc.toolCallId) ev.toolId = tc.toolCallId;
     out.push(ev);
-    return { events: timeThoughts(out), request, tool: request.tool };
+    return { events: timeThoughts(endText(out, false)), request, tool: request.tool };
   }
 
   const settled = (requestId, decision) => [{ type: 'permissionSettled', requestId, decision }];
@@ -703,12 +738,14 @@ function createMapper({ now = Date.now, dialect = 'opencode' } = {}) {
       const pe = toProviderError(error.message, error.code);
       if (pe.kind === 'aborted') ev.reason = 'aborted';
       else { ev.reason = 'error'; ev.error = pe; }
+      /* Text a failed or stopped turn was writing did not end: it was cut off. */
+      texting = null;
     } else {
       ev.reason = STOP[result && result.stopReason] || 'endTurn';
     }
     out.push(ev);
     turn = null;
-    return timeThoughts(out);
+    return timeThoughts(endText(out, false));
   }
 
   return {
@@ -720,7 +757,7 @@ function createMapper({ now = Date.now, dialect = 'opencode' } = {}) {
     end,
     /* The session's running cost is taken whole from the next usage_update, as for a session just opened. */
     resetCost() { lastCost = null; },
-    replayStart() { replaying = true; replayCount = 0; turn = null; pendingUser = ''; pendingAttachments = []; lastUserMessage = null; noteMessage = null; thought = null; },
+    replayStart() { replaying = true; replayCount = 0; turn = null; pendingUser = ''; pendingAttachments = []; lastUserMessage = null; noteMessage = null; thought = null; texting = null; },
     replayEnd() { const out = endReplayTurn(); replaying = false; return out; },
     get inTurn() { return !!turn; },
     get turnId() { return turn ? turn.id : null; },
@@ -730,7 +767,7 @@ function createMapper({ now = Date.now, dialect = 'opencode' } = {}) {
     snapshot() {
       const small = (input) => { try { return JSON.stringify(input || {}).length <= INPUT_KEPT ? input || {} : {}; } catch (_) { return {}; } };
       const kept = [...tools].slice(-TOOLS_KEPT).map(([id, t]) => [id, t.done ? { name: t.name, kind: t.kind, called: t.called, done: true, input: small(t.input) } : { ...t }]);
-      return { turn, replaying, replayCount, pendingUser, pendingAttachments, lastUserMessage, noteMessage, lastCost, lastUsed, contextWindow, thought, tools: kept, summaries: [...summaries] };
+      return { turn, replaying, replayCount, pendingUser, pendingAttachments, lastUserMessage, noteMessage, lastCost, lastUsed, contextWindow, thought, texting, tools: kept, summaries: [...summaries] };
     },
     restore(s) {
       if (!s || typeof s !== 'object') return;
@@ -745,6 +782,7 @@ function createMapper({ now = Date.now, dialect = 'opencode' } = {}) {
       lastUsed = Number(s.lastUsed) || 0;
       contextWindow = Number(s.contextWindow) || 0;
       thought = s.thought && typeof s.thought === 'object' && Number.isFinite(s.thought.at) ? { reply: String(s.thought.reply || ''), at: s.thought.at } : null;
+      texting = s.texting && typeof s.texting === 'object' ? { reply: String(s.texting.reply || '') } : null;
       tools.clear();
       for (const [id, t] of Array.isArray(s.tools) ? s.tools : []) if (typeof id === 'string' && t && typeof t === 'object') tools.set(id, { input: {}, called: false, done: false, ...t });
       summaries.clear();

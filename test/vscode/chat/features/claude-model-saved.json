@@ -1,0 +1,19 @@
+{
+  "id": "claude-model-saved",
+  "what": "Where a model picked from a Claude Code page's model list goes: saved as the user settings' model, as Claude Code's own panel saves a pick, the file's other keys kept, a settings file that is a link staying that link and its target keeping its permission bits, and the next new conversation starts with it. With agentTower.chat.rememberModelPerConversation at its default, on, Sonnet picked is kept for its conversation too and saved, and the next new conversation is on Sonnet 5.5, its list checking Sonnet. With it off, nothing is kept for the conversation; Haiku picked is saved and Default picked takes the model out, and the next new conversation is on the program's Default, its button reading Opus 5.5 and its list checking Default; in a dark and a light theme",
+  "steps": [
+    "claude-model-saved"
+  ],
+  "looks": [
+    "claude-model-saved-01-kept-dark",
+    "claude-model-saved-02-saved-light"
+  ],
+  "settings": [
+    "agentTower.chat.rememberModelPerConversation",
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

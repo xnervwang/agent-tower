@@ -1,0 +1,13 @@
+{
+  "id": "work-plan-plugin",
+  "what": "At start the extension's folder holds the OpenCode work plan plugin, its scripts and config.json, and Agent Tower's session list has no OpenCode rows yet",
+  "steps": [
+    "basics"
+  ],
+  "looks": [
+    "01-sessions-empty"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

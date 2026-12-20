@@ -1,0 +1,20 @@
+{
+  "id": "claude-long-folds",
+  "what": "How a Claude Code page shows more of a long command output once the count of its fold is pressed, and cuts a change's long lines, as the Claude Code panel's new look does, on a page about 565 pixels wide in Dark Modern, Light Modern and Default High Contrast: an output of 30 lines folded about a row with '22 more lines'; pressed, more of the middle shows, Show less at the top right and beside the count, the box growing with what it shows, and Show less folds it again; an output of 11 lines shows whole; cat's output keeps its first 5 lines and '5 more lines' under them; an Edit's lines of 951 and 2398 characters show what is left and '... N more characters' adding up to the line's length, after Show more 498 and 500 characters with '... 453 more characters' and '... 1,903 more characters', the unchanged line of 866 under them cut to 495 with '... 371 more characters'.",
+  "steps": [
+    "claude-long-folds"
+  ],
+  "looks": [
+    "claude-long-folds-01-output-dark",
+    "claude-long-folds-02-output-open-dark",
+    "claude-long-folds-03-output-light",
+    "claude-long-folds-04-lines-dark"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

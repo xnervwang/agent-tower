@@ -1,0 +1,17 @@
+{
+  "id": "fork-from-tab",
+  "what": "Fork Conversation in the chat tab's menu opens a copy in a new tab, which Agent Tower's session list shows beside the conversation and a reply links by its title",
+  "steps": [
+    "fake-chat",
+    "fork"
+  ],
+  "looks": [
+    "23-fork-rows",
+    "23b-conversation-link"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.forkConversation"
+  ],
+  "views": []
+}

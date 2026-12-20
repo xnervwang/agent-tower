@@ -1,0 +1,13 @@
+{
+  "id": "claude-late-transcript-record",
+  "what": "A Claude Code conversation whose program adds the record of its reply to the transcript only after the turn ended, as Claude Code writes its transcript in batches: the conversation does not take that late record for a turn another process added, so it keeps its program; the same program answers the next message, and the reply shows once",
+  "steps": [
+    "claude-late-record"
+  ],
+  "looks": [
+    "cl1-late-record"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

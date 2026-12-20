@@ -1,0 +1,17 @@
+{
+  "id": "claude-info-transcripts",
+  "what": "The info box of a Claude Code conversation names the folder of its transcripts from the home folder, ~/.claude/projects/<the project's folder name>, and a click copies it as shown",
+  "steps": [
+    "claude-transcripts"
+  ],
+  "looks": [
+    "claude-transcripts-01-info"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

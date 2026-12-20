@@ -1,0 +1,15 @@
+{
+  "id": "connect-provider",
+  "what": "Connect a provider, from the model list and from the Command Palette: OpenCode's sign-in in a terminal with the extension's environment, and once it closes OpenCode restarts and a notice says what changed",
+  "steps": [
+    "gap-host"
+  ],
+  "looks": [
+    "host-01-connect-terminal"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.connectProvider"
+  ],
+  "views": []
+}

@@ -1,0 +1,20 @@
+{
+  "id": "claude-failed-calls",
+  "what": "A failed call's row of any kind on a Claude Code page as the Claude Code panel's new look draws it: Failed at the right of the row's head in the pill a failed Read has, for a Glob, a Grep, a WebFetch, a WebSearch, a TodoWrite, an MCP call, a Skill and an LSP call as for a Read, but not for a shell command, whose row says its exit code; the box of a failed Glob, Grep, WebFetch, WebSearch or Skill shows the error's words alone, without the call's input, no rule over them and their OUT label for a screen reader only, as a failed Read's box does, while a TodoWrite's box shows its list over them under a rule and an LSP call's box its input above them with both its IN and OUT labels; in a high contrast theme, dark or light, the box's edge in the error text's colour; in Dark Modern, Light Modern, Default High Contrast and Default High Contrast Light",
+  "steps": [
+    "claude-failed-calls"
+  ],
+  "looks": [
+    "claude-failed-calls-01-dark",
+    "claude-failed-calls-02-light",
+    "claude-failed-calls-03-hc",
+    "claude-failed-calls-04-hcl"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

@@ -1,0 +1,18 @@
+{
+  "id": "claude-request-view",
+  "what": "The view of every Claude Code request card, with a command or not, as the Claude Code panel's new look works out the view of a card over its message box, its page 393 pixels wide: the log's height and the 35px over it, at most the page's, less the blocks the bar under the log shows in its flow and the panel's 26px for its button to the latest message, and not the fade over the bar or the 16px under the message box; a long command's box held to 40% of that view; a WebFetch's card, which has no command, given the same view on the same page and its address's box held to 40% of it; on a page about three quarters as high a view less by what the page is less; the same in Dark Modern and Light Modern",
+  "steps": [
+    "claude-request-view"
+  ],
+  "looks": [
+    "claude-request-view-01-dark",
+    "claude-request-view-02-light"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

@@ -1,0 +1,27 @@
+{
+  "id": "page-steady",
+  "what": "A Claude Code, a Codex and an OpenCode page hold still sideways while a turn runs: from the page at rest before a message, through the turn running before its reply, the reply streaming in word by word, a status line coming and going (on a Claude Code page a retry the program announces, named on the working line with a note under it) and the turn ending, until a few seconds after it, the left and right edges of the conversation's log and of the message box each move by no more than a screen pixel and the page itself never scrolls sideways or down; and from the message sent to a few seconds after its turn the log, at its end, keeps its last row's place against the bar under it, neither moving and coming back within 800ms nor one way and then the other (the message and the turn's working line under it come on one frame), on pages 393 pixels wide and as wide as the editor area, in Dark 2026 and Light 2026. And when a turn ends with the log scrolled to its end, the working line goes and the rows the log ended with stay where they were, within a pixel, as the Claude Code panel puts its row of Copy and Bookmark in its spinner row's place; each page has such a turn (held by the unit check chat/test/ui/turn-end-room.test.js).",
+  "steps": [
+    "claude-page-steady",
+    "cx-page-steady",
+    "opencode-page-steady"
+  ],
+  "looks": [
+    "claude-page-steady-01",
+    "claude-page-steady-02-working",
+    "cx-page-steady-01",
+    "cx-page-steady-02-working",
+    "opencode-page-steady-01",
+    "opencode-page-steady-02-working"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels",
+    "agentTower.chat.codex.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.newCodexConversation",
+    "agentTower.chat.newConversation"
+  ],
+  "views": []
+}

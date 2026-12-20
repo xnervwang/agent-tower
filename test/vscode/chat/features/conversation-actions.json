@@ -1,0 +1,14 @@
+{
+  "id": "conversation-actions",
+  "what": "Agent Tower's closeConversation() closing an idle conversation's tab, and a busy one's only once confirmed, and resumeConversation() reopening it with a message it replies to",
+  "steps": [
+    "conversation-actions"
+  ],
+  "looks": [
+    "ca1-closed-by-agent-tower",
+    "ca2-resumed-by-agent-tower"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

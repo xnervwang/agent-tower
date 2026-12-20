@@ -1,0 +1,15 @@
+{
+  "id": "codex-detail-mode",
+  "what": "How much turn detail a Codex conversation's log shows (agentTower.chat.codex.conversationDetailMode, as Codex's own conversationDetailMode): each command named by what it ran, or in the everyday mode only as a command, with no card to open, no diff under a file change and no turn's change card; the page drawn again when the setting changes",
+  "steps": [
+    "cx-row-fold"
+  ],
+  "looks": [
+    "cx-row-fold-last"
+  ],
+  "settings": [
+    "agentTower.chat.codex.conversationDetailMode"
+  ],
+  "commands": [],
+  "views": []
+}

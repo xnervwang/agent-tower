@@ -1,0 +1,15 @@
+{
+  "id": "restored-tab-reveal",
+  "what": "A chat tab VS Code brought back behind another, with no page yet, comes to the front with its conversation from its row in Agent Tower's session list and from Go to a Conversation, after a reload and after VS Code quits and opens again; before it is shown it is named by its conversation's title and listed in the window's entry, so that a second window lists it as open in this one and its row there brings the tab forward here, opening no copy of its own",
+  "steps": [
+    "restored-reveal"
+  ],
+  "looks": [
+    "restored-reveal-00-named",
+    "restored-reveal-00b-other-window",
+    "restored-reveal-01-row"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

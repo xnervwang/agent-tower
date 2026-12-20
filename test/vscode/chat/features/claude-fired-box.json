@@ -1,0 +1,20 @@
+{
+  "id": "claude-fired-box",
+  "what": "A Claude Code page reads each scheduled prompt's words back from the transcript while the conversation runs, whether the program wrote its record of the prompt just before or just after it said the prompt fired. The page draws the prompt as the Claude Code panel draws a prompt nobody typed: a box headed by a clock, the time and Scheduled task started or Loop woke up, with no badge or bar, in the page's own colour with a 1px edge all round, in a dark, a light and a high contrast theme; a long prompt starts folded, Show more displays the full prompt, and Show less folds it again; one the program fired with no record is the line Scheduled task started; under the pointer only the message the user typed shows Fork or rewind, not the boxes or the line, and /rewind lists only that message; drawn again from the transcript the boxes are the same, still with no Fork or rewind",
+  "steps": [
+    "claude-fired-box"
+  ],
+  "looks": [
+    "claude-fired-box-01-running-dark",
+    "claude-fired-box-02-open-dark",
+    "claude-fired-box-03-hover-dark"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels",
+    "agentTower.chat.runInBackground"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

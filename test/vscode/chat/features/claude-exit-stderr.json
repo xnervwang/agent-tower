@@ -1,0 +1,18 @@
+{
+  "id": "claude-exit-stderr",
+  "what": "The box over a Claude Code page's log once the claude program quits with exit code 1 after writing text to stderr, as in the Claude Code panel's new look: an ordinary error, \"Error: Claude Code process exited with code 1.\" Below it, with a 6px gap, the output open in its well, a line to a row, its log line left out, the well reaching under the column of the close button, then Show logs and Troubleshooting; the box omits \"stopped unexpectedly\", \"Send a message to continue this session.\" and \"Details\"; in a dark and a light theme, the error mark in the panel's error icon colour, × under the pointer in its primary ink on its hover fill, and Show logs under the pointer in its strong ink, underlined in all of it",
+  "steps": [
+    "claude-exit-stderr"
+  ],
+  "looks": [
+    "claude-exit-stderr-01-dark",
+    "claude-exit-stderr-02-light"
+  ],
+  "settings": [
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation"
+  ],
+  "views": []
+}

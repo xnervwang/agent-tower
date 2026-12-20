@@ -1,0 +1,14 @@
+{
+  "id": "replaced-extension-settings",
+  "what": "On its first start Agent Tower carries the settings of the extensions it replaces over to its own, once each: OpenCode Agent Plus's opencodeAgentPlus.* to the agentTower.chat setting of the same name, loadRestoredTabs left out, and a page setting more than one of them had from the first of Claude Code Plus, Codex Plus and OpenCode Agent Plus that set it; their own settings stay as they were. With useCtrlEnterToSend carried over, a chat page's message box says Ctrl+Enter sends, Enter starts a new line and Ctrl+Enter sends",
+  "steps": [
+    "old-settings"
+  ],
+  "looks": [
+    "os1-carried-settings",
+    "os2-enter-new-line"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

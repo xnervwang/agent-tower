@@ -1,0 +1,10 @@
+{
+  "id": "claude-editor-tools",
+  "what": "The editor's problems for a Claude Code conversation's getDiagnostics tool, read by the window whose chat page shows it",
+  "steps": [],
+  "looks": [],
+  "settings": [],
+  "commands": [],
+  "views": [],
+  "notInWindow": "The window test's only claude program is a stand-in that plays one turn of three calls (claude-tool-rows), so no model calls the tool. chat/test/host/claude-ide.test.js covers which requests the window answers and what it reads, test/parts/96m-engine-claude-program.js the engine's side."
+}

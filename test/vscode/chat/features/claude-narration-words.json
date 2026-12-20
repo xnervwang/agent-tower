@@ -1,0 +1,19 @@
+{
+  "id": "claude-narration-words",
+  "what": "A thought the model wrote as narration on a Claude Code page, as the Claude Code panel's new look draws one: while its words have come and its signature has not they are in a thinking row; once the block is whole the same place holds one row for them drawn as the model's words, a reply's row with its time line over them and · summary after their last line in the quiet ink at a smaller size, with no Thinking, no caret and no Copy or Bookmark, the thought before it staying a thinking row; Focus view keeps it in view between two folded lines; /copy copies the reply and not the narration",
+  "steps": [
+    "claude-narration-words"
+  ],
+  "looks": [
+    "claude-narration-words-01-marked"
+  ],
+  "settings": [
+    "agentTower.chat.focusView",
+    "agentTower.chat.claude.channels"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.toggleFocusView"
+  ],
+  "views": []
+}

@@ -1,0 +1,13 @@
+{
+  "id": "model-menu-place",
+  "what": "A Claude Code or OpenCode page's model menu keeps its left edge on the model button's while it is open and the box's width changes, as far as the box has room for it, as the Claude Code panel's menu keeps to its button: opened as wide as a narrow box from its left edge, then on the button on the buttons' line once the box is wide",
+  "steps": [
+    "narrow-sidebar"
+  ],
+  "looks": [
+    "ns13-opencode-model-menu-786-dark"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

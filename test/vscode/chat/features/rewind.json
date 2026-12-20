@@ -1,0 +1,14 @@
+{
+  "id": "rewind",
+  "what": "Rewind to here on a message: cancelled it changes nothing, confirmed it puts back the files the later turns wrote and drops those turns",
+  "steps": [
+    "rewind"
+  ],
+  "looks": [
+    "17-rewind-confirm",
+    "17b-rewound"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}

@@ -1,0 +1,28 @@
+{
+  "id": "agent-logos",
+  "what": "Each agent's official logo packed with Agent Tower wherever Agent Tower draws the agent outside its chat tabs, with no official extension installed: Claude Code's, Codex's and OpenCode's conversations in the session list and its New bar's agent menu, the Conversations view and a chat page's history list, and the empty page's wordmark and its latest conversations of a new Claude Code and a new Codex conversation (a Claude Code page's wordmark Claude Code's official one, packed too), Codex's logo black in a light theme and white in a dark one; the editor title bar's Codex button drawn as Codex's logo in one colour beside the Agent Tower button with Agent Tower's own icon, with that button opening a tab and opening the sidebar",
+  "steps": [
+    "agent-logos"
+  ],
+  "looks": [
+    "agent-logos-01-list-light",
+    "agent-logos-02-list-dark",
+    "agent-logos-03-new-menu-light",
+    "agent-logos-04-new-menu-dark",
+    "agent-logos-05-conversations-light",
+    "agent-logos-06-conversations-dark",
+    "agent-logos-07-history-light",
+    "agent-logos-08-history-dark",
+    "agent-logos-09-claude-empty-light",
+    "agent-logos-10-claude-empty-dark",
+    "agent-logos-11-codex-empty-light",
+    "agent-logos-12-codex-empty-dark",
+    "agent-logos-13-title-tab-light",
+    "agent-logos-14-title-tab-dark",
+    "agent-logos-15-title-sidebar-light",
+    "agent-logos-16-title-sidebar-dark"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": []
+}
