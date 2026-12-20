@@ -11,7 +11,7 @@
  * a 20px column; Open in editor's ArrowOutSquare on a write's row; the turn error's Copy, 16px; the arrow of a held
  * message's Send now and of the side question's send button, the thin ArrowUp at a mark's size (on buttons made for the
  * check, the page's own rules drawing them); and the tab: its icon with no dot while the conversation is
- * stopped, read or not, and once it is marked unread an envelope after its title, in the form the theme gives it, with
+ * stopped, read or not, and once it is marked unread a bell after its title, in the form the theme gives it, with
  * none of the panel's badges on the icon. Sizes within half a pixel; the drawings are compared with the panel's
  * icon table word for word. In Dark 2026, a file written outside VS Code after the @ list has been read comes into
  * the list, and leaves it once deleted, each within 10 seconds, well before the 30 seconds the extension keeps a list
@@ -234,7 +234,7 @@ async function look(t) {
       await page.keyboard.press('Escape').catch(() => {});
 
       /* The tab: its icon with no dot while the conversation is stopped and read, and still once it is marked
-         unread, which puts an envelope after its title instead. */
+         unread, which puts a bell after its title instead. */
       if (tag === 'dark') {
         /* A reply counts as read only while the window has the system's focus (src/session-list.js markSeen). An
            earlier step, or the desktop the run is on, may have moved the focus elsewhere, and on Windows another
@@ -253,11 +253,11 @@ async function look(t) {
       const plain = iconName('stopped', tag);
       const envelope = ` ${tag === 'dark' ? COLOUR : TEXT}`;
       const after = await until(async () => { const v = await tabIcon(); const l = await tabLabel(); return fileOf(v) === plain && l.endsWith(envelope) ? { icon: v, label: l } : null; }, 15000, 200);
-      check(!!after, `${name}: marked unread, the tab keeps its icon with no dot (${plain}) and its title ends in an envelope (${JSON.stringify(envelope)})`,
+      check(!!after, `${name}: marked unread, the tab keeps its icon with no dot (${plain}) and its title ends in a bell (${JSON.stringify(envelope)})`,
         { icon: await tabIcon(), label: await tabLabel() });
       if (tag === 'dark') {
         await shot('claude-official-glyphs-02-dark-tab-unread', { features: ['claude-official-glyphs'], part: TAB_ROW,
-          expect: `${name}. The tab row with the Claude Code conversation's tab: its icon is three orange blocks with a thin light grey edge, a wide one on top whose lower corners are cut off and two side by side under it, with no dot of any colour and no ring, and its title is followed by a colour envelope with an arrow into it.` });
+          expect: `${name}. The tab row with the Claude Code conversation's tab: its icon is three orange blocks with a thin light grey edge, a wide one on top whose lower corners are cut off and two side by side under it, with no dot of any colour and no ring, and its title is followed by a bell, a golden bell where the machine has a colour emoji font, and otherwise a bell outline.` });
       }
     }
   } finally {

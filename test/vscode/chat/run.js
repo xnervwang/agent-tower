@@ -25,7 +25,7 @@
  * picked with @ and an editor selection go with a message, a subagent's progress shows on its card, and the question
  * tool's form is answered in the page; the plan bar shows the plan's row and opens the Work plan view, the conversation
  * is renamed from its tab's menu, a delivery through the source is refused while a request waits, and a reply in a tab
- * not in front puts an envelope after its title. The chat tab's icon is checked for its state dot. Then a permission
+ * not in front puts a bell after its title. The chat tab's icon is checked for its state dot. Then a permission
  * request is answered from its diff's title bar, the conversation is rewound (cancelled first, which puts the files
  * back, then for real, in a workspace with an empty git repository so OpenCode can restore files), a reply shows a
  * local image, a shell command moved to the background shows on the background pill until it ends, Esc stops a turn,
@@ -49,7 +49,7 @@
  * its supervisor's (lib/host-supervisor.js). A chat tab VS Code brings back behind another, after a reload and after VS Code quits and opens
  * again, comes to the front from its session list row (lib/restored-reveal.js). Two windows of their own show a tab of
  * each agent's conversation, working, waiting for the user and stopped, in a light and a dark theme, and in the first
- * of them Claude Code's tab in each of its states, an unread reply as an envelope after its title: each tab with Agent
+ * of them Claude Code's tab in each of its states, an unread reply as a bell after its title: each tab with Agent
  * Tower's icon's three blocks in its agent's colour, the same icons in a window with stand-ins of Claude Code's and
  * Codex's official extensions installed as in one without (lib/tab-icons.js). Another window of its own, with stand-ins for
  * the claude and codex programs, shows the agents' official logos packed with Agent Tower everywhere else they are
@@ -109,7 +109,7 @@
  * conversation's context ring, the box over it and its Context usage dialog say one share of the window
  * (lib/t4-context-ring.js), count in the new window as soon as the model list moves the conversation to the other
  * model, and the model list draws the model in use as the Claude Code panel does (lib/t4-context-switch.js); a turn
- * that answers only a dash or [[quiet]] leaves its session list row without the envelope (lib/t4-context-quiet.js).
+ * that answers only a dash or [[quiet]] leaves its session list row without the bell (lib/t4-context-quiet.js).
  * A message typed and sent with Enter as soon as a new tab shows its message box, before the page's scripts have run or
  * before it has heard the host, goes: in a Claude Code conversation on the stand-in, started at once or late, in an
  * OpenCode one, and /tasks opens the Agent map rather than going to the program (lib/b44-earlysend.js).
@@ -3052,7 +3052,7 @@ async function main() {
               'a message delivered through the source while the user has typed something runs as its own turn and leaves the message box as it was', { withDraft, kept });
             await chat.fill('#input', '');
 
-            // 3n. A reply in a tab not in front: an envelope after its title, gone once the tab comes to the front.
+            // 3n. A reply in a tab not in front: a bell after its title, gone once the tab comes to the front.
             await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");');
             const secondId = await until(async () => {
               const u = await call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom ? "agenttowerchat-session:/" + t.input.uri.path.split("/")[1] : null;');
@@ -3062,13 +3062,13 @@ async function main() {
             const unread = await until(async () => {
               const sn = await ext('return api.test.snapshot(arg);', sessionId);
               const t = await tabOf(sessionId);
-              return sn && sn.activity === 'stopped' && sn.unseen && t && t.label.endsWith('\u{1F4E9}') ? { label: t.label, active: t.active } : null;
+              return sn && sn.activity === 'stopped' && sn.unseen && t && t.label.endsWith('\u{1F514}') ? { label: t.label, active: t.active } : null;
             }, 180000);
             const apUnseen = ((await ext('return api.test.source.listConversations();')) || []).find((x) => x.sessionId === sessionId);
             check(!!secondId && !!delivered && delivered.outcome === 'submitted' && !!unread && !unread.active && !!apUnseen && apUnseen.unseen === true,
-              'a reply in a tab not in front puts an envelope after its title, and Agent Tower hears it is unseen', { secondId, delivered, unread, apUnseen });
+              'a reply in a tab not in front puts a bell after its title, and Agent Tower hears it is unseen', { secondId, delivered, unread, apUnseen });
             await shot('15-unread-envelope', { features: ['unread envelope', 'tab state dot'],
-              expect: `Two chat tabs, each with the OpenCode mark as its icon and no dot (neither conversation is working or waiting): the one in front is a new, empty conversation; the other reads "${NEW_TAB} 📩", the envelope after its title. The mark is an upright rectangular frame, fainter in the lower half inside.`,
+              expect: `Two chat tabs, each with the OpenCode mark as its icon and no dot (neither conversation is working or waiting): the one in front is a new, empty conversation; the other reads "${NEW_TAB} 🔔", the bell after its title. The mark is an upright rectangular frame, fainter in the lower half inside.`,
               part: '#workbench\\.parts\\.editor' });
             const all = (await ext('return api.test.source.listAllConversations();')) || [];
             let windowFile = null;
@@ -3078,13 +3078,13 @@ async function main() {
               { all: all.map((c) => c.sessionId), file: windowFile && windowFile.conversations.map((c) => c.sessionId) });
             await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', sessionId);
             const seen = await until(async () => { const t = await tabOf(sessionId); return t && t.active && t.label === NEW_TAB ? t : null; }, 15000);
-            check(!!seen, 'once that tab comes to the front, the envelope is gone', seen || await tabOf(sessionId));
+            check(!!seen, 'once that tab comes to the front, the bell is gone', seen || await tabOf(sessionId));
             await call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.uri.path.split("/")[1] === arg);
               await vscode.window.tabGroups.close(tabs); return true;`, secondId).catch(() => {});
             await sleep(1000);
             chat = await frameWith(page, '#input', 30000);
             await shot('15b-envelope-gone', { features: ['unread envelope'],
-              expect: `One chat tab, "${NEW_TAB}", in front with no envelope; its page ends with the reply "five".`,
+              expect: `One chat tab, "${NEW_TAB}", in front with no bell; its page ends with the reply "five".`,
               part: '#workbench\\.parts\\.editor' });
           }
 

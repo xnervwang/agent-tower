@@ -118,7 +118,7 @@ test("a Codex conversation's sub-agents: SUB-AGENTS, an envelope while unread, n
   assert.match(CODEX_CARD, /if \(e\.unseen\) c\.querySelector\('\.map-line'\)\.append\(mapEnvelope\(\)\);/, 'the envelope after the name');
   const ENV = PAGE.slice(PAGE.indexOf('function mapEnvelope()'), PAGE.indexOf('\n  }\n', PAGE.indexOf('function mapEnvelope()')));
   assert.match(ENV, /createElementNS\(SVG_NS, 'svg'\)/, 'drawn as an SVG');
-  assert.doesNotMatch(PAGE.slice(PAGE.indexOf('const UNSEEN_NOTE'), PAGE.indexOf('const UNSEEN_NOTE') + 4000), /\\u\{1F4E9\}|\\u2709/,
+  assert.doesNotMatch(PAGE.slice(PAGE.indexOf('const UNSEEN_NOTE'), PAGE.indexOf('const UNSEEN_NOTE') + 4000), /\\u\{1F514\}|\\u\{1F4E9\}|\\u2709/,
     'not the emoji, which a machine without a colour emoji font shows as a box');
   assert.match(CODEX_CARD, /e\.unseen \? UNSEEN_NOTE : ''/);
   assert.match(PAGE, /const UNSEEN_NOTE = 'Has a reply you have not read\.';/);

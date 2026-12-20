@@ -106,9 +106,10 @@ const NEW_WHY = 'Ticks every conversation that starts from now on, except superv
 const EYE = '<svg viewBox="0 0 16 16" width="1.1em" height="1.1em" aria-hidden="true"><path fill="none" stroke="currentColor" '
   + 'stroke-width="1.3" d="M1.5 8C3.2 5 5.4 3.5 8 3.5S12.8 5 14.5 8C12.8 11 10.6 12.5 8 12.5S3.2 11 1.5 8Z"/>'
   + '<circle cx="8" cy="8" r="2.2" fill="currentColor"/></svg>';
-/* The envelope of a reply not read yet, drawn as the session list draws it (src/page/session-list-page.js) rather than
-   as the emoji, which a machine without a colour emoji font shows as a box; it takes the colour of the row's text. */
-const ENVELOPE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11v8h-11z"/><path d="M2.5 4.5L8 9l5.5-4.5"/></svg>';
+/* The bell of a reply not read yet, drawn as the session list draws it (src/page/session-list-page.js) rather than as
+   the emoji, which a machine without a colour emoji font shows as a box; it takes the colour of the row's text. */
+const ENVELOPE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 11.5V7a4 4 0 0 1 8 0v4.5l1.5 1h-11z"/>'
+  + '<path d="M6.5 12.5a1.5 1.5 0 0 0 3 0"/><path d="M8 1.5V3"/></svg>';
 /* The agent whose letter icon a conversation's key names (chat/src/host/logo.js TAB_BLOCKS), '' for another. */
 function engineOfKey(key) {
   const p = keys.parse(key);

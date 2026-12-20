@@ -24,7 +24,7 @@ const MAX_TITLE = 200;
 const MAX_ID = 200;
 const SOURCE = /^[A-Za-z0-9._-]{1,64}$/;
 /* The marks of src/title-marks.js, each with an optional variation selector. */
-const MARKS = /(?:\u{1F451}|\u{1F6CE}|\u{1F4E9}|\u2709|\u23F3)[\uFE0E\uFE0F]?/gu;
+const MARKS = /(?:\u{1F451}|\u{1F6CE}|\u{1F514}|\u{1F4E9}|\u2709|\u23F3)[\uFE0E\uFE0F]?/gu;
 
 const points = (s) => Array.from(s);
 /* A control character, or one of the line and paragraph separators. */

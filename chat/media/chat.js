@@ -14120,14 +14120,14 @@
   const SUBS_NOTE = LOOK === 'codex' ? 'The sub-agents this conversation started. Click one to open it in a tab.'
     : 'The subagents this conversation runs. Click one for its details.';
   const UNSEEN_NOTE = 'Has a reply you have not read.';
-  /* The envelope after a sub-agent's name while it has a reply nobody has read, drawn as the session list draws its icons
+  /* The bell after a sub-agent's name while it has a reply nobody has read, drawn as the session list draws its icons
      rather than as the emoji, which a machine without a colour emoji font shows as a box. */
   function mapEnvelope() {
     const box = el('span', 'map-env');
     const svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('viewBox', '0 0 16 16');
     svg.setAttribute('aria-hidden', 'true');
-    for (const d of ['M2.5 4h11v8h-11z', 'M2.5 4.5L8 9l5.5-4.5']) { const p = document.createElementNS(SVG_NS, 'path'); p.setAttribute('d', d); svg.append(p); }
+    for (const d of ['M4 11.5V7a4 4 0 0 1 8 0v4.5l1.5 1h-11z', 'M6.5 12.5a1.5 1.5 0 0 0 3 0', 'M8 1.5V3']) { const p = document.createElementNS(SVG_NS, 'path'); p.setAttribute('d', d); svg.append(p); }
     box.append(svg);
     return box;
   }
