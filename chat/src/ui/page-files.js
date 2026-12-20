@@ -64,6 +64,9 @@ const STYLES = Object.freeze([
   /* An OpenCode page's own rules from chat.css, right after chat.css, the sheets cut from it and the panel look's,
      where they keep their place before every other sheet and after the panel look's. */
   ['media', 'opencode-chat.css'],
+  /* An Antigravity page's own rules, its magenta where an OpenCode page has its blue, right after opencode-chat.css,
+     each where its OpenCode rule is: no rule of either reaches the other's page. */
+  ['media', 'antigravity-chat.css'],
   /* A Codex page's own rules from chat.css, after it and the sheets cut from it, where they keep their place before
      every other sheet. */
   ['media', 'codex-chat.css'],
@@ -817,15 +820,15 @@ const SCRIPTS = Object.freeze([
 /*
  * What chat.css and chat.js hold is cut into style sheets and scripts of their own, each listed in STYLES or SCRIPTS at
  * its place: the parts every page shares are named chat-<part>.css and chat-<part>.js, and one page's parts after the
- * page, claude-chat.css, codex-chat.css and opencode-chat.css (or <page>-chat-<part>.css), the same for scripts. No
- * other file of the page has such a name. chatParts('style') gives the entries of STYLES that hold what chat.css held,
- * in the order the page loads them, and chatParts('script') those of SCRIPTS for chat.js. The plan's tab
- * (src/host/plan-preview.js) loads the style sheets among them as a chat page does, and the checks read each kind as one
- * text (test/ui/page-text.js).
+ * page, claude-chat.css, codex-chat.css, opencode-chat.css and antigravity-chat.css (or <page>-chat-<part>.css), the
+ * same for scripts. No other file of the page has such a name. chatParts('style') gives the entries of STYLES that hold
+ * what chat.css held, in the order the page loads them, and chatParts('script') those of SCRIPTS for chat.js. The plan's
+ * tab (src/host/plan-preview.js) loads the style sheets among them as a chat page does, and the checks read each kind as
+ * one text (test/ui/page-text.js).
  */
 const PARTS = Object.freeze({
-  style: /^(?:chat|chat-[a-z0-9]+(?:-[a-z0-9]+)*|(?:claude|codex|opencode)-chat(?:-[a-z0-9]+)*)\.css$/,
-  script: /^(?:chat|chat-[a-z0-9]+(?:-[a-z0-9]+)*|(?:claude|codex|opencode)-chat(?:-[a-z0-9]+)*)\.js$/,
+  style: /^(?:chat|chat-[a-z0-9]+(?:-[a-z0-9]+)*|(?:claude|codex|opencode|antigravity)-chat(?:-[a-z0-9]+)*)\.css$/,
+  script: /^(?:chat|chat-[a-z0-9]+(?:-[a-z0-9]+)*|(?:claude|codex|opencode|antigravity)-chat(?:-[a-z0-9]+)*)\.js$/,
 });
 function chatParts(kind) {
   if (!Object.prototype.hasOwnProperty.call(PARTS, kind)) throw new Error(`chatParts: no such kind ${kind}`);

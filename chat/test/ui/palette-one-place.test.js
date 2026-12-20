@@ -45,10 +45,10 @@ function sources() {
 const COLOURS = Object.entries(palette.PALETTE).flatMap(([agent, named]) => Object.entries(named).map(([name, hex]) => ({ agent, name, hex, rgb: palette.rgb(hex) })));
 
 test('palette.css names each agent\'s colours, one block for each agent', () => {
-  assert.deepEqual(Object.keys(palette.PALETTE).sort(), ['claude-code', 'codex', 'opencode']);
+  assert.deepEqual(Object.keys(palette.PALETTE).sort(), ['antigravity', 'claude-code', 'codex', 'opencode']);
   for (const [agent, named] of Object.entries(palette.PALETTE)) assert.ok(named.icon && named.deep, `${agent}: its icon colour and a deeper one`);
   const blocks = [...palette.CSS.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/:root \{([^}]*)\}/g)].map((m) => [...m[1].matchAll(/--palette-([a-z]+(?:-[a-z]+)*?)-[a-z]+:/g)].map((x) => x[1]));
-  assert.deepEqual(blocks.map((b) => [...new Set(b)]), [['claude-code'], ['codex'], ['opencode']], 'a root block of its own for each agent, in which every colour is that agent\'s');
+  assert.deepEqual(blocks.map((b) => [...new Set(b)]), [['claude-code'], ['codex'], ['opencode'], ['antigravity']], 'a root block of its own for each agent, in which every colour is that agent\'s');
 });
 
 test('no other sheet or page script writes one of those colours', () => {
