@@ -32,16 +32,49 @@ const codexPlanOn = require('../codex-plan-on');
 const antigravityPlanOn = require('../antigravity-plan-on');
 const engineRegistry = require('../engines/registry');
 
-/* The transcript of Claude Code conversation `id` in the Claude Code folder of the host's environment, or ''. */
-const claudeTranscriptOf = (id) => require('../engines/claude/sessions').transcriptOf(id, { env: process.env });
+/* The environments the conversation host's engine `engine` runs its programs with for conversation `id`, one per
+   channel (moduleApi engineEnvs: the conversation's window's or the machine's, with each channel's variables), else
+   this process's own. */
+const envsOf = (api, engine, id) => {
+  let l = null;
+  try { l = api && typeof api.engineEnvs === 'function' ? api.engineEnvs(engine, id) : null; } catch (_) { l = null; }
+  return Array.isArray(l) && l.length ? l : [process.env];
+};
+
+/* The transcript of Claude Code conversation `id`, or '': looked for in the Claude Code folder of each channel, as the
+   engine looks for one (src/engines/claude/index.js), and not in the host's own environment's, which has no
+   CLAUDE_CONFIG_DIR when the launcher started the host. */
+function claudeTranscriptIn(api, id) {
+  const { transcriptOf } = require('../engines/claude/sessions');
+  for (const env of envsOf(api, 'claude', id)) {
+    const file = transcriptOf(id, { env });
+    if (file) return file;
+  }
+  return '';
+}
+
+/* The CODEX_HOME of Codex's first channel in the machine's environment (moduleApi engineEnv), else this process's. */
+function codexHomeIn(api) {
+  let env = null;
+  try { env = api && typeof api.engineEnv === 'function' ? api.engineEnv('codex', '', '') : null; } catch (_) { env = null; }
+  return require('../engines/codex/plugin-names').codexHomeIn(env && typeof env === 'object' ? env : process.env);
+}
+
+/* The Antigravity folder of its first channel in the machine's environment (moduleApi engineEnv), else this process's. */
+function antigravityHomeIn(api) {
+  let env = null;
+  try { env = api && typeof api.engineEnv === 'function' ? api.engineEnv('antigravity', '', '') : null; } catch (_) { env = null; }
+  return require('../engines/antigravity/plugin').homeIn(env && typeof env === 'object' ? env : process.env);
+}
 
 /*
  * api: the host's moduleApi(); engines: the engine ids running in the host; confirmMs, pollMs (test seams), log(line);
  * codexHome() and antigravityHome() (test seams), the Codex home and the Antigravity folder whose plugin and work plan
- * settings the Codex and Antigravity sources' 'supervise' follow; transcriptOf(id) (a test seam), the path of a Claude
- * Code conversation's transcript.
+ * settings the Codex and Antigravity sources' 'supervise' follow, by default codexHomeIn(api) and antigravityHomeIn(api);
+ * transcriptOf(id) (a test seam), the path of a Claude Code conversation's transcript, by default
+ * claudeTranscriptIn(api, id).
  */
-function createChecks(api, { engines = ['opencode'], confirmMs, pollMs, log = () => {}, codexHome, antigravityHome, transcriptOf = claudeTranscriptOf } = {}) {
+function createChecks(api, { engines = ['opencode'], confirmMs, pollMs, log = () => {}, codexHome, antigravityHome, transcriptOf = (id) => claudeTranscriptIn(api, id) } = {}) {
   const say = (l) => { try { log(l); } catch (_) { /* not logged */ } };
   /* session id -> engine, for the conversations the host has open */
   const engineById = new Map();
@@ -100,10 +133,11 @@ function createChecks(api, { engines = ['opencode'], confirmMs, pollMs, log = ()
   const sourceOf = new Map();
   /* A Codex or Antigravity conversation supervises while the work plan runs in its agent: the plugin is installed (in
      Antigravity, this build's copy, and loaded) and the settings a window wrote for its hooks keep the plan on, as a
-     window's planOn with `full` has it (chat/index.js). */
-  const codexPlan = codexPlanOn.createCodexPlanOn(codexHome ? { home: codexHome } : {});
-  const homeOfCodex = codexHome || (() => require('../engines/codex/plugin-names').codexHomeIn(process.env));
-  const homeOfAntigravity = antigravityHome || (() => require('../engines/antigravity/plugin').homeIn(process.env));
+     window's planOn with `full` has it (chat/index.js). Both homes are read from the environment the host runs that
+     agent's programs with (moduleApi engineEnv), not the host's own, which a launcher may have started bare. */
+  const homeOfCodex = codexHome || (() => codexHomeIn(api));
+  const codexPlan = codexPlanOn.createCodexPlanOn({ home: homeOfCodex });
+  const homeOfAntigravity = antigravityHome || (() => antigravityHomeIn(api));
   const agyPlan = antigravityPlanOn.createAntigravityPlanOn({ home: homeOfAntigravity });
   const BOTH = Object.freeze(['messages', 'supervise']);
   const MESSAGES = Object.freeze(['messages']);
@@ -207,4 +241,4 @@ function createScheduleChecks(api, { confirmMs, pollMs, log = () => {} } = {}) {
   };
 }
 
-module.exports = { createChecks, createScheduleChecks };
+module.exports = { createChecks, createScheduleChecks, claudeTranscriptIn, codexHomeIn, antigravityHomeIn };

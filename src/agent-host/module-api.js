@@ -91,6 +91,15 @@
  *   handle(name, fn)       answers the windows' request `module { name, args }` with fn(args, { pid, window }), `window`
  *                          as the host tells it of the window that asks (host.js windowOf: { id, build: { build,
  *                          installed, version }, live() }), absent when the host does not; { dispose }
+ *   planOf(engine, id)     the plan file of the conversation, '' for an engine that keeps none: in the work plan's data
+ *                          folder of the agent's own folder that the environment of its program names (engineEnv), so
+ *                          that it is where that program keeps it. The session table's `plan`, the files beside it
+ *                          (the latest reply, the title and model records) and Claude Code's crossSessionInbound are
+ *                          read and written there too
+ *   engineEnv(engine, id, channel?), engineEnvs(engine, id)
+ *                          that environment, on the channel it runs on (`channel`, else the one the host's record or
+ *                          the engine's list names), and on each channel for one whose channel is not known (host.js
+ *                          deps: context.js engineEnv); this process's own where the host gives none, as in the checks
  *
  * No editor API here.
  */
@@ -109,20 +118,21 @@ const HANDED_WAIT_MS = 300;
 const sourceIdOf = (engine) => engineRegistry.sourceIdOf(engine);
 const engineOfSource = (sourceId) => engineRegistry.engineOfSource(sourceId);
 
-/* The plan file of conversation `id` of `engine`, as the chat pages find it, or ''. */
-function planOf(engine, id) {
+/* The plan file of conversation `id` of `engine`, as the chat pages find it, or '': in the agent's own folder that
+   `env` names (CLAUDE_CONFIG_DIR, CODEX_HOME), by default this process's environment. OpenCode's plans are in Agent
+   Tower's own folder. */
+function planOf(engine, id, { env } = {}) {
   try {
     if (engine === 'opencode') return require('../../chat/src/workplan').planPath(id) || '';
     const es = require('../../chat/src/host/engine-source');
     const agent = es.AGENTS.find((a) => a.engine === engine);
-    return agent ? path.join(es.planDirFor(agent), `${id}.json`) : '';
+    return agent ? path.join(es.planDirFor(agent, env ? { env } : {}), `${id}.json`) : '';
   } catch (_) { return ''; }
 }
 
-/* Whether conversation record `rec`'s plan asks the user a question since the user's last message
+/* Whether the plan `file` of conversation record `rec` asks the user a question since the user's last message
    (chat/src/host/plan-asks.js asksAfter). */
-function planAsksOf(rec) {
-  const file = planOf(rec.engine, rec.id);
+function planAsksOf(rec, file) {
   const since = Number(rec.conv && rec.conv.lastUserAt) || 0;
   if (!file || !(since > 0)) return false;
   try {
@@ -164,6 +174,30 @@ function createModuleApi(inner) {
   let listed = [];
   let listedAt = 0;
   let listing = null;
+
+  /* The channel conversation `id` of `engine` runs on, as the host's record of it or the engine's list names it, ''
+     when neither does. */
+  const channelFor = (engine, id) => {
+    const rec = inner.records.get(`${engine}:${id}`);
+    const named = rec ? channelOf(rec.conv) : '';
+    if (named) return named;
+    const row = listed.find((r) => r.id === id);
+    return row && typeof row.channel === 'string' ? row.channel : '';
+  };
+  /* The environment conversation `id` of `engine` runs with (inner.engineEnv: its window's, or the machine's, with its
+     channel's variables), from which its engine's folder and its plans' folder follow; undefined where the host gives
+     none, and so this process's own. */
+  const envFor = (engine, id, channel) => {
+    if (typeof inner.engineEnv !== 'function') return undefined;
+    const e = String(engine || ''), i = String(id || '');
+    try { return inner.engineEnv(e, i, typeof channel === 'string' && channel ? channel : channelFor(e, i)) || undefined; } catch (_) { return undefined; }
+  };
+  const envsFor = (engine, id) => {
+    if (typeof inner.engineEnvs !== 'function') return [];
+    try { const l = inner.engineEnvs(String(engine || ''), String(id || '')); return Array.isArray(l) ? l.filter((x) => x && typeof x === 'object') : []; } catch (_) { return []; }
+  };
+  /* The plan file of conversation `id` of `engine` where its own program keeps it. */
+  const planHere = (engine, id, channel) => planOf(engine, id, { env: envFor(engine, id, channel) });
 
   const keyOf = (rec) => {
     const keys = require('../supervisors/keys');
@@ -225,7 +259,7 @@ function createModuleApi(inner) {
       out.push({ key, sourceId: sourceIdOf(rec.engine), sessionId: rec.id, engine: rec.engine, label: engineRegistry.labelOf(rec.engine) || rec.engine,
         title: String(c.title || ''), cwd: String(c.cwd || ''), activity: inner.stateOf(rec), running: true, waitingFor: waitingFor(c),
         lastUserAt: userAtOf(rec), lastActiveAt: Number(rec.lastActiveAt) || 0, createdAt: createdOf.get(rec.id) || 0,
-        plan: planOf(rec.engine, rec.id), open: true, shown: rec.clients.size > 0, supervises: true, procs: procsOf(rec.id),
+        plan: planHere(rec.engine, rec.id, channelOf(c)), open: true, shown: rec.clients.size > 0, supervises: true, procs: procsOf(rec.id),
         ...(codexDeliver.unstartedRecord(rec) ? { unstarted: true } : {}), ...(empty ? { empty: true } : {}) });
     }
     for (const r of listed) {
@@ -238,7 +272,7 @@ function createModuleApi(inner) {
       const a = (engine === 'codex' && require('../../chat/src/host/codex-listed').activityOfRow(r, now())) || { running: false, activity: 'stopped' };
       out.push({ key, sourceId: sourceIdOf(engine), sessionId: r.id, engine, label: engineRegistry.labelOf(engine) || engine, title: String(r.title || ''),
         cwd: String(r.cwd || ''), activity: a.activity, running: a.running, waitingFor: a.waitingFor || null, lastUserAt: Number(r.lastUserAt) || 0,
-        lastActiveAt: Number(r.lastActiveAt) || 0, createdAt: Number(r.createdAt) || 0, plan: planOf(engine, r.id), open: false, shown: false,
+        lastActiveAt: Number(r.lastActiveAt) || 0, createdAt: Number(r.createdAt) || 0, plan: planHere(engine, r.id, typeof r.channel === 'string' ? r.channel : ''), open: false, shown: false,
         supervises: true, procs: procsOf(r.id) });
     }
     return out;
@@ -288,7 +322,7 @@ function createModuleApi(inner) {
     try {
       const after = Number(rec.conv.lastUserAt) || 0;
       if (!after) return '';
-      const plan = JSON.parse(require('fs').readFileSync(planOf(rec.engine, rec.id), 'utf8'));
+      const plan = JSON.parse(require('fs').readFileSync(planHere(rec.engine, rec.id, channelOf(rec.conv)), 'utf8'));
       if (!require('../folders').planQuestions(plan && plan.nodes).some((q) => Number(q.since) > after)) return '';
       return require('../../chat/src/host/engine-source').busyReason({ activity: 'waiting', waitingFor: { kind: 'planQuestion' } }, rec.engine);
     } catch (_) { return ''; }
@@ -302,7 +336,7 @@ function createModuleApi(inner) {
     try {
       const agent = require('../../chat/src/host/engine-source').AGENTS.find((a) => a.engine === 'claude');
       const read = typeof inner.inbound === 'function' ? inner.inbound : require('../../chat/src/host/peer-inbound').crossSessionInbound;
-      return String(read({ config: agent.home(process.env, require('os').homedir()), cwd: String(rec.conv.cwd || '') }) || '');
+      return String(read({ config: agent.home(envFor('claude', rec.id, channelOf(rec.conv)) || process.env, require('os').homedir()), cwd: String(rec.conv.cwd || '') }) || '');
     } catch (_) { return ''; }
   }
 
@@ -334,7 +368,7 @@ function createModuleApi(inner) {
     if (ro) return { outcome: 'notReceived', reason: 'its chat page shows no message box for it' };
     /* A Codex conversation whose plan asks the user a question since the user's last message, with no turn running,
        takes no message from another conversation (codex-deliver.js PLAN_ASKS). */
-    if (message && rec.engine === 'codex' && rec.conv.status !== 'working' && planAsksOf(rec)) return { outcome: 'notReceived', reason: codexDeliver.PLAN_ASKS, waiting: true };
+    if (message && rec.engine === 'codex' && rec.conv.status !== 'working' && planAsksOf(rec, planHere(rec.engine, rec.id, channelOf(rec.conv)))) return { outcome: 'notReceived', reason: codexDeliver.PLAN_ASKS, waiting: true };
     /* Nor another conversation's message while a question its plan put to the user since the user's last message
        waits, as in a window (chat/src/host/engine-source.js deliver). */
     if (message) {
@@ -393,7 +427,7 @@ function createModuleApi(inner) {
      reads the model from it. `list` is the models listed already, if any. */
   async function noteChange(engine, id, to, from, list, by) {
     if (engine !== 'codex' && engine !== 'claude' && engine !== 'antigravity') return;
-    const plan = planOf(engine, id);
+    const plan = planHere(engine, id);
     if (!plan) return;
     try {
       let models = Array.isArray(list) ? list : [];
@@ -466,7 +500,7 @@ function createModuleApi(inner) {
   const recordsOf = (engine) => {
     if (!records.has(engine)) {
       const { createTitleRecords } = require('../../chat/src/host/title-record');
-      records.set(engine, createTitleRecords({ dir: (id) => path.dirname(planOf(engine, id)) }));
+      records.set(engine, createTitleRecords({ dir: (id) => path.dirname(planHere(engine, id)) }));
     }
     return records.get(engine);
   };
@@ -479,7 +513,7 @@ function createModuleApi(inner) {
     if (!t) return { outcome: 'refused', reason: 'the title is empty' };
     if (!b || typeof b.renameSession !== 'function') return { outcome: 'refused', reason: 'its agent cannot rename a conversation' };
     try {
-      if (!planOf(engine, id)) { await b.renameSession(id, t); return { outcome: 'done', reason: '' }; }
+      if (!planHere(engine, id)) { await b.renameSession(id, t); return { outcome: 'done', reason: '' }; }
       return await require('../../chat/src/host/rename-record').renameRecorded(recordsOf(engine), id, t, { by, steward }, (i, x) => b.renameSession(i, x));
     } catch (e) { return { outcome: 'refused', reason: String((e && e.message) || e).slice(0, 200) }; }
   }
@@ -540,6 +574,9 @@ function createModuleApi(inner) {
     relist,
     canStopProcess,
     stopProcess,
+    planOf: (engine, id) => planHere(String(engine || ''), String(id || '')),
+    engineEnv: (engine, id, channel) => envFor(engine, id, channel) || process.env,
+    engineEnvs: (engine, id) => { const l = envsFor(engine, id); return l.length ? l : [process.env]; },
     handle(name, fn) {
       const n = String(name || '');
       requests.set(n, fn);

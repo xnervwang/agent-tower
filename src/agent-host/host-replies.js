@@ -21,9 +21,12 @@ const { planOf } = require('./module-api');
 /* How many conversations' states are kept; the oldest is built again from the host's events if it comes back. */
 const MAX_KEPT = 500;
 
-/* api: the host's moduleApi (onEvent, events); deps: log(line), dirOf(engine, id) (in place of the plans folder). */
+/* api: the host's moduleApi (onEvent, events, planOf: where the conversation's own program keeps its plan, which a host
+   the launcher started finds from the conversation's environment, not its own); deps: log(line), dirOf(engine, id) (in
+   place of the plans folder). */
 function createHostReplies(api, deps = {}) {
-  const dirOf = deps.dirOf || ((engine, id) => { const p = planOf(engine, id); return p ? path.dirname(p) : ''; });
+  const planFile = typeof api.planOf === 'function' ? api.planOf : planOf;
+  const dirOf = deps.dirOf || ((engine, id) => { const p = planFile(engine, id); return p ? path.dirname(p) : ''; });
   const states = new Map();
   const files = new Map();
   const writerOf = (engine) => {
