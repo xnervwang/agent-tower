@@ -3680,6 +3680,15 @@
        made from the page's rows when it opens (session-export.js); the code that takes either knows it as EX. */
     : AGENT === 'OpenCode' && window.SessionExport ? window.SessionExport.create({ api, el, input, items: () => ordered.map((e) => e.item), head: () => head,
       words: () => DECISION_WORDS }) : null;
+  /* An OpenCode page's Rewind to before…, the list of your messages that /rewind and Esc pressed twice in the empty box
+     open, as a Claude Code page's own list (claude-extras.js) opens for them: the same messages, and picking one rewinds
+     as Rewind to here on it does (rewind-list.js). It closes the / menu and Export session as it opens. */
+  const REW = AGENT === 'OpenCode' && window.RewindList ? window.RewindList.create({ el, input, now: () => hostNow(),
+    userMessages: () => userEntries.filter((u) => u.item && u.item.id).map((u) => ({ id: u.item.id, text: String(u.item.text || ''), at: u.item.at,
+      wakeup: u.item.wakeup === true, origin: u.item.origin || '', sender: (u.item.sender && u.item.sender.kind) || '', sending: u.item.sending === true,
+      hidden: u.item.hidden === true })),
+    rewindTo: (itemId) => api.postMessage({ type: 'rewind', itemId }),
+    before: () => { closeMenu(); if (EX && EX.dialogOpen()) EX.close(); } }) : null;
   /* A Claude Code page's side question box (media/side-question.js), there while its conversation answers side questions
      (caps.sideQuestion). */
   const SQ = AGENT === 'Claude Code' && window.SideQuestion ? window.SideQuestion.create({ api, el, icon, dock, before: form,
@@ -17659,6 +17668,12 @@
       }
       own({ name: 'help', description: 'Browse slash commands', icon: 'question', filterOnly: true,
         run: () => { input.value = '/'; input.setSelectionRange(1, 1); input.focus(); updateMenu(); } });
+      /* /rewind, the command menu's Rewind under Session, and /checkpoint and /undo, as a Claude Code page has them:
+         the list of your messages (REW), where the conversation can rewind. */
+      if (REW && caps.rewind) {
+        own({ name: 'rewind', description: 'Go back to before one of your messages', icon: 'discard', aliases: ['checkpoint', 'undo'],
+          run: () => openAfterPick(() => REW.open()) });
+      }
     }
     button('info', 'About this conversation: context, cost and files', 'info', infoBtn);
     /* /focus, and /focus on or off typed, as on the Claude Code panel: Focus view as the button under the box sets it,
@@ -18567,6 +18582,17 @@
         return;
       }
     }
+    /* On an OpenCode page, Esc pressed twice the same way opens its own list (listRewindsOnEsc). */
+    if (AGENT === 'OpenCode' && e.key === 'Escape' && !composing && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.repeat && !goalMode) {
+      const twice = C.escTwice({ last: escAt, now: Date.now(), closes: !nothingOpen(), counts: listRewindsOnEsc() });
+      escAt = twice.last;
+      if (twice.open) {
+        e.preventDefault();
+        e.stopPropagation();
+        REW.open();
+        return;
+      }
+    }
     if (menu && menu.items.length && !composing) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
@@ -18718,6 +18744,11 @@
   let escAt = 0;
   const rewindsOnEsc = () => AGENT === 'Claude Code' && !!CL && typeof CL.openRewind === 'function' && caps.rewind === true && !input.value
     && !!head && head.status === 'idle' && !pageAsk && !CL.dialogOpen() && !openPermission() && !dockedAsk();
+  /* The same on an OpenCode page that can rewind, for its own list (REW). The part of the box's keys that counts for a
+     Claude Code page runs first on the same key, and on an OpenCode page changes the count only where the key closed
+     something, as this one does too. */
+  const listRewindsOnEsc = () => AGENT === 'OpenCode' && !!REW && caps.rewind === true && !input.value
+    && !!head && head.status === 'idle' && !pageAsk && !REW.dialogOpen() && !openPermission() && !dockedAsk();
   const nothingOpen = () => !menu && infoBox.hidden && !bgEl.open && subMenu.hidden && ctxBox.hidden && !(outlineOpen && !outlineEl.hidden);
   /* On a Codex page, when the button at the end of the row under the box (Send, Queue or Steer) has the focus, as a
      click on it gives it, the focus moves to the message box as the button sends, the way Codex's own page keeps it in
