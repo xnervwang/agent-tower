@@ -7020,6 +7020,12 @@ exports.handle = (method, p, fake) => {
       return null;
     }, ms, 300);
     const pageText = (f) => f.evaluate(() => (document.body.innerText || '').replace(/\s+/g, ' ').trim()).catch(() => '');
+    /* The words of the rows the log of page `f` shows, those out of sight too: the log skips laying out and painting a
+       row out of sight (chat.css content-visibility), and innerText leaves out a skipped row's words, so a reply above
+       a short log, as in a sidebar at twice the pixel density, would read as not shown. A row hidden or not displayed
+       is left out (checkVisibility, which counts a skipped row as shown). */
+    const logWords = async (f) => (f ? f.evaluate(() => [...document.querySelectorAll('#log .msg')].filter((r) => r.checkVisibility())
+      .map((r) => r.textContent).join(' ').replace(/\s+/g, ' ').trim()).catch(() => '') : '');
     const cxType = async (f, text) => { await f.click('#input'); await f.fill('#input', text); await f.press('#input', 'Enter'); };
     /* A new Codex conversation in a tab, sent `text` from its page: the id of the conversation started for it, once
        its first turn is over. */
@@ -7175,8 +7181,8 @@ exports.handle = (method, p, fake) => {
       const side = await until(async () => { const s = await chatTest('return t.sidebar();'); return s && s.current && s.current !== standby && s; }, 20000, 300);
       check(!!side, 'and the conversation started for it takes the chat sidebar', side);
       const id = side && side.current;
-      const shown = await until(async () => { const p = await cxPage('side', '', 5000); const x = p ? await pageText(p) : ''; return x.includes('Reply from the sidebar') && x.includes(REPLIED) && x; }, 20000, 500);
-      check(!!shown, 'where the page shows the message and the reply', shown || await pageText(await cxPage('side', '', 3000)));
+      const shown = await until(async () => { const p = await cxPage('side', '', 5000); const x = p ? await logWords(p) : ''; return x.includes('Reply from the sidebar') && x.includes(REPLIED) && x; }, 20000, 500);
+      check(!!shown, 'where the page shows the message and the reply', shown || await logWords(await cxPage('side', '', 3000)));
       const listed = id && await cxRowWait(id, () => true, 20000);
       /* The chat pages report the conversation the sidebar shows as the one in front, which the session list counts
          as read once it has been in front for a moment. */
